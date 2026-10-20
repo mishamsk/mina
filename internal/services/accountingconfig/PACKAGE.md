@@ -8,7 +8,7 @@
 
 - Each registered section's introduction default is persisted at startup, before requests; later default-code changes cannot reinterpret existing rows. Existing-data backfills for new sections belong in migrations.
 - Definitions normalize and validate their complete payload, including rejecting unsupported fields, before any replacement reaches the store.
-- Operation snapshots detach JSON bytes and capture all registered sections in one database read transaction.
+- Operation snapshots detach JSON bytes and capture all registered sections in one database read.
 - Unknown persisted sections are preserved for future registrations; discovery and mutation expose only currently registered sections.
 
 ## Boundaries

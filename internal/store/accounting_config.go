@@ -62,26 +62,23 @@ func readAccountingConfig(ctx context.Context, db *AppDB, section string) (accou
 
 // Snapshot reads all persisted sections from one database snapshot.
 func (s *AccountingConfigStore) Snapshot(ctx context.Context) ([]accountingconfig.Record, error) {
+	rows, err := s.db.query().QueryContext(ctx,
+		`SELECT section, CAST(value AS VARCHAR), revision FROM `+s.db.accountingName("accounting_config")+` ORDER BY section`)
+	if err != nil {
+		return nil, fmt.Errorf("list accounting configuration: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
 	var result []accountingconfig.Record
-	err := s.db.WithTx(ctx, nil, func(tx *AppDB) error {
-		rows, err := tx.query().QueryContext(ctx,
-			`SELECT section, CAST(value AS VARCHAR), revision FROM `+tx.accountingName("accounting_config")+` ORDER BY section`)
-		if err != nil {
-			return fmt.Errorf("list accounting configuration: %w", err)
+	for rows.Next() {
+		var record accountingconfig.Record
+		var value string
+		if err := rows.Scan(&record.Section, &value, &record.Revision); err != nil {
+			return nil, fmt.Errorf("scan accounting configuration: %w", err)
 		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var record accountingconfig.Record
-			var value string
-			if err := rows.Scan(&record.Section, &value, &record.Revision); err != nil {
-				return fmt.Errorf("scan accounting configuration: %w", err)
-			}
-			record.Value = json.RawMessage(value)
-			result = append(result, record)
-		}
-		return rows.Err()
-	})
-	return result, err
+		record.Value = json.RawMessage(value)
+		result = append(result, record)
+	}
+	return result, rows.Err()
 }
 
 // Replace conditionally advances one section revision and preserves exact no-ops.
