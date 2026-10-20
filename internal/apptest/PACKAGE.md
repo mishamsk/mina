@@ -15,7 +15,7 @@
 - Accounting schema helpers provide process-unique names without wall time, randomness, or UUIDs so repeated test runs can safely share one DuckDB process.
 - Clients configured with `WithDuckDBTimeZone` own one DuckDB session whose timezone is set before database startup.
 - Complete-replacement helpers send the transaction ETag so scenarios exercise the public concurrency contract; `ReplaceTransactionRetainingRecords` retains identities by position, while `ReplaceTransactionWithNewRecords` intentionally omits them.
-- Accounting-configuration scenarios register feature definitions through runtime composition, then use only the generated REST client for behavior assertions.
+- Accounting-configuration fixtures inject feature definitions through runtime composition.
 
 ## Boundaries
 
