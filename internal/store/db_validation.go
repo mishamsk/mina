@@ -242,7 +242,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 func (s *DBValidationStore) accountingConfigFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	return s.existsFinding(ctx, `SELECT EXISTS (
 SELECT 1 FROM `+s.db.accountingName("accounting_config")+`
-WHERE section = '' OR NOT regexp_full_match(section, '[a-z0-9_-]+')
+WHERE NOT regexp_full_match(section, '[a-z0-9_-]+')
    OR revision < 1 OR json_type(value) <> 'OBJECT'
 )`, dbvalidation.SeverityError, "accounting_config contains an invalid section, revision, or JSON object")
 }
