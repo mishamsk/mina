@@ -85,7 +85,7 @@ func (s *Service) Initialize(ctx context.Context) error {
 	defaults := make([]Record, 0, len(s.sections))
 	for _, section := range s.sections {
 		definition := s.definitions[section]
-		defaults = append(defaults, Record{Section: section, Value: bytes.Clone(definition.Default), Revision: 1})
+		defaults = append(defaults, Record{Section: section, Value: bytes.Clone(definition.Default)})
 	}
 	return s.repo.EnsureDefaults(ctx, defaults)
 }
