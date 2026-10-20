@@ -6,7 +6,7 @@ Show household, Category, and Tag flow history in nominal dollars, general-CPI d
 
 ## Constraints
 
-- Execute sequentially. First complete [portable provider configuration](2026-10-11-accounting-provider-config.md) on its separate branch, then base `cpi` on that verified branch before implementing CPI. Keep the foundation and CPI independently reviewable; do not push, publish, or merge to trunk as part of execution.
+- Execute sequentially. First complete [portable accounting configuration](2026-10-11-accounting-config.md) on its separate branch, then base `cpi` on that verified branch before implementing CPI. Keep the foundation and CPI independently reviewable; do not push, publish, or merge to trunk as part of execution.
 - Preserve ephemeral groups and the existing FQN hierarchy. Store one CPI mapping per category path in a separate relation; one CPI component may serve many paths. Do not add group identities, category-path arrays on CPI rows, weighted CPI blends, or a generic hierarchy metadata system.
 - Mappings belong to literal paths: category rename/move never rewrites or deletes CPI rules. A rule with no active matching path is inactive, remains manageable, and applies again if the path reappears. Existing budget restructure behavior is unchanged; CPI does not add another rename dependency.
 - Resolve exact path, then nearest mapped ancestor, then the selected provider's general all-items component. Current configuration and mappings apply to all reported history; no effective-dated assignments, release-vintage reconstruction, or automatic category classification.
@@ -19,7 +19,7 @@ Show household, Category, and Tag flow history in nominal dollars, general-CPI d
 
 ## Success Criteria
 
-- [ ] The separately reviewed foundation is the CPI branch's parent; accounting provider settings and CPI data survive database reopen and backup/restore independently of host configuration.
+- [ ] The separately reviewed foundation is the CPI branch's parent; accounting configuration and CPI data survive database reopen and backup/restore independently of host configuration.
 - [ ] Users can select the provider-supported geography, choose imported CPI components, inspect source/coverage, manage explicit category-path mappings, inspect effective inheritance, and run/inspect refreshes through REST, CLI, MCP, and appropriate browser controls.
 - [ ] Existing flow reports expose nominal, general-CPI, and category-CPI modes, a selectable reference month, and the actual data cutoff. Default mode remains nominal; default adjusted reference is the latest month in applicable common loaded coverage.
 - [ ] The same adjusted contribution basis feeds ranks, stacks, totals, comparisons, and trends for both month and year grain. Group and household totals respect descendant overrides, Account breakdown retains each source category's CPI, and refunds/clawbacks use their own initiated month with existing signs and attribution.
@@ -27,20 +27,20 @@ Show household, Category, and Tag flow history in nominal dollars, general-CPI d
 - [ ] App-test evidence covers mapping precedence and path boundaries, rename/move/recreation, geography changes and unsupported capabilities, provider failures and sparse coverage, both adjustment directions, category/group/household/Tag attribution, contributor filtering and trends, decimal precision and overflow, and nominal regression behavior. Every migration has archived-fixture forward-upgrade coverage.
 - [ ] A narrow launched-process smoke proves config persistence, manual loading, local CLI run-wait behavior, and applicable MCP wiring. Browser evidence proves one complete geography/import/mapping/report journey plus essential nominal/default and coverage behavior at roomy and compact widths; it does not duplicate backend matrices.
 - [ ] For every application-code commit, run `just pre-commit` and `just test`; before committing applicable transport/startup changes run `just test-integration`, and before committing browser or frontend-consumed JSON changes run `just test-frontend-e2e`. All four commands pass on the completed CPI stack. Run `just prose-fmt` for documentation; no manual benchmarks.
-- [ ] From a clean worktree, run `just review-loop --plan "docs/plans/2026-10-11-category-cpi-reports.md" cpi accounting-provider-config` once, resolve its findings, and rerun affected validation. Do not run review-loop more than once; report remaining findings. The explicit base keeps this review on the CPI change above its prerequisite.
+- [ ] From a clean worktree, run `just review-loop --plan "docs/plans/2026-10-11-category-cpi-reports.md" cpi accounting-config` once, resolve its findings, and rerun affected validation. Do not run review-loop more than once; report remaining findings. The explicit base keeps this review on the CPI change above its prerequisite.
 - [ ] Close Kata `ckjw` with implementation commits and validation evidence; move this plan to `docs/plans/completed/`, repair its prerequisite link for the completed location, commit the move, and leave the worktree clean.
 
 ## Tasks
 
 ### Task 1: Establish the portable configuration prerequisite and branch stack
 
-- Execute the linked foundation plan in a `gt` worktree on `accounting-provider-config`, forked from the committed planning state. Keep `cpi` free of CPI implementation commits until that plan is complete.
+- Execute the linked foundation plan in a `gt` worktree on `accounting-config`, forked from the committed planning state. Keep `cpi` free of CPI implementation commits until that plan is complete.
 - After foundation validation and review, fast-forward `cpi` to its tip when possible. If either branch has advanced independently, inspect the divergence and preserve all work; do not force-reset, amend, or silently rewrite unrelated history. Both branches stay available for separate review.
 - [ ] The foundation capability is committed and verified, and `cpi` contains it without duplicated or discarded work.
 
 ### Task 2: Persist CPI selection, geography, and inherited mappings
 
-- Add a CPI domain service and consuming repository/provider contracts, using the foundation's registered typed provider configuration for geography. The BLS configuration defaults explicitly to U.S. city average; its effective selection is portable, not an environment override. A provider without geography support works without a geography value and rejects attempts to configure one.
+- Add a CPI domain service and consuming repository/provider contracts, using the foundation's registered typed accounting configuration section for geography. The BLS configuration defaults explicitly to U.S. city average; its effective selection is portable, not an environment override. A provider without geography support works without a geography value and rejects attempts to configure one.
 - Separate the stable component selection used by mappings from its concrete geographic time series. Persist provider/component identity and import selection; identify observation datasets by component plus provider geography and source-series identity, with one observation per dataset/month. Changing geography preserves component mappings and retained old observations, but reports select only the new geography and never combine index levels across places or incompatible series bases.
 - Persist one explicit `(category_path, component_id)` mapping. New mappings must target an existing active leaf or implicit group, including explicitly selected hidden categories; existing orphaned rules remain listable and removable. Removing a rule restores inheritance. Validate positive index values, canonical months, source keys, uniqueness, and referenced selections at the owning service/store boundaries.
 - Distinguish import selection from report availability: disabling refresh preserves observations and mappings. Reject deleting a referenced component; no observation deletion or arbitrary manual index editing is required. Initially enable the general all-items component and let users enable others explicitly.
