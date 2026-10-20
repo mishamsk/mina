@@ -6,7 +6,7 @@ Show household, Category, and Tag flow history in nominal dollars, general-CPI d
 
 ## Constraints
 
-- Execute sequentially. First complete [portable accounting configuration](2026-10-11-accounting-config.md) on its separate branch, then base `cpi` on that verified branch before implementing CPI. Keep the foundation and CPI independently reviewable; do not push, publish, or merge to trunk as part of execution.
+- Execute sequentially. First complete [portable accounting configuration](completed/2026-10-11-accounting-config.md) on its separate branch, then base `cpi` on that verified branch before implementing CPI. Keep the foundation and CPI independently reviewable; do not push, publish, or merge to trunk as part of execution.
 - Preserve ephemeral groups and the existing FQN hierarchy. Store one CPI mapping per category path in a separate relation; one CPI component may serve many paths. Do not add group identities, category-path arrays on CPI rows, weighted CPI blends, or a generic hierarchy metadata system.
 - Mappings belong to literal paths: category rename/move never rewrites or deletes CPI rules. A rule with no active matching path is inactive, remains manageable, and applies again if the path reappears. Existing budget restructure behavior is unchanged; CPI does not add another rename dependency.
 - Resolve exact path, then nearest mapped ancestor, then the selected provider's general all-items component. Current configuration and mappings apply to all reported history; no effective-dated assignments, release-vintage reconstruction, or automatic category classification.
