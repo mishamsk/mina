@@ -99,19 +99,12 @@ func (s *AccountingConfigStore) Replace(ctx context.Context, section string, rev
 			updated = current
 			return nil
 		}
-		result, err := tx.query().ExecContext(ctx,
+		_, err = tx.query().ExecContext(ctx,
 			`UPDATE `+tx.accountingName("accounting_config")+`
 SET value = ?, revision = revision + 1
-WHERE section = ? AND revision = ?`, string(value), section, revision)
+WHERE section = ?`, string(value), section)
 		if err != nil {
 			return err
-		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected != 1 {
-			return services.ErrPreconditionFailed
 		}
 		updated, err = readAccountingConfig(ctx, tx, section)
 		return err
