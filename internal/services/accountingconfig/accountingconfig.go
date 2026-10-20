@@ -31,18 +31,6 @@ type Record struct {
 	Revision int64
 }
 
-// Snapshot is a coherent, detached view of registered sections for one operation.
-type Snapshot struct {
-	records map[string]Record
-}
-
-// Get returns a copy of a section in this operation's snapshot.
-func (s Snapshot) Get(section string) (Record, bool) {
-	record, ok := s.records[section]
-	record.Value = bytes.Clone(record.Value)
-	return record, ok
-}
-
 // Repository persists section documents and reads a coherent multi-section snapshot.
 type Repository interface {
 	EnsureDefaults(context.Context, []Record) error
@@ -90,7 +78,7 @@ func (s *Service) Initialize(ctx context.Context) error {
 	return s.repo.EnsureDefaults(ctx, defaults)
 }
 
-// List returns registered sections and their current effective values.
+// List returns a coherent, detached view of registered sections and their current effective values.
 func (s *Service) List(ctx context.Context) ([]Record, error) {
 	all, err := s.repo.Snapshot(ctx)
 	if err != nil {
@@ -151,19 +139,6 @@ func (s *Service) Replace(ctx context.Context, section string, revision int64, v
 	}
 	record.Label = definition.Label
 	return record, nil
-}
-
-// Snapshot reads all registered sections under one database read transaction.
-func (s *Service) Snapshot(ctx context.Context) (Snapshot, error) {
-	records, err := s.List(ctx)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	snapshot := Snapshot{records: make(map[string]Record, len(records))}
-	for _, record := range records {
-		snapshot.records[record.Section] = record
-	}
-	return snapshot, nil
 }
 
 // ValidationFindings checks persisted documents against currently registered feature semantics.
