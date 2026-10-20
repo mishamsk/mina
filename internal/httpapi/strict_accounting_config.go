@@ -14,11 +14,7 @@ func (s *strictServer) ListAccountingConfig(ctx context.Context, _ openapi.ListA
 	}
 	response := openapi.AccountingConfigListResponse{Sections: make([]openapi.AccountingConfigRecord, 0, len(records))}
 	for _, record := range records {
-		mapped, err := accountingConfigResponse(record)
-		if err != nil {
-			return nil, err
-		}
-		response.Sections = append(response.Sections, mapped)
+		response.Sections = append(response.Sections, accountingConfigResponse(record))
 	}
 	return openapi.ListAccountingConfig200JSONResponse(response), nil
 }
@@ -28,11 +24,7 @@ func (s *strictServer) GetAccountingConfig(ctx context.Context, request openapi.
 	if err != nil {
 		return nil, err
 	}
-	mapped, err := accountingConfigResponse(record)
-	if err != nil {
-		return nil, err
-	}
-	return openapi.GetAccountingConfig200JSONResponse(mapped), nil
+	return openapi.GetAccountingConfig200JSONResponse(accountingConfigResponse(record)), nil
 }
 
 func (s *strictServer) ReplaceAccountingConfig(ctx context.Context, request openapi.ReplaceAccountingConfigRequestObject) (openapi.ReplaceAccountingConfigResponseObject, error) {
@@ -40,15 +32,11 @@ func (s *strictServer) ReplaceAccountingConfig(ctx context.Context, request open
 	if err != nil {
 		return nil, err
 	}
-	mapped, err := accountingConfigResponse(record)
-	if err != nil {
-		return nil, err
-	}
-	return openapi.ReplaceAccountingConfig200JSONResponse(mapped), nil
+	return openapi.ReplaceAccountingConfig200JSONResponse(accountingConfigResponse(record)), nil
 }
 
-func accountingConfigResponse(record accountingconfig.Record) (openapi.AccountingConfigRecord, error) {
+func accountingConfigResponse(record accountingconfig.Record) openapi.AccountingConfigRecord {
 	return openapi.AccountingConfigRecord{
 		Section: record.Section, Label: record.Label, Value: record.Value, Revision: record.Revision,
-	}, nil
+	}
 }
