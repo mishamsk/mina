@@ -194,12 +194,8 @@ type Service struct {
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader, configValidator ...AccountingConfigValidator) *Service {
-	service := &Service{repo: repo, transactions: transactionRepo}
-	if len(configValidator) > 0 {
-		service.accountingConfig = configValidator[0]
-	}
-	return service
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator AccountingConfigValidator) *Service {
+	return &Service{repo: repo, transactions: transactionRepo, accountingConfig: configValidator}
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -313,16 +309,14 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		sortFindings(report.Findings)
 		return report, nil
 	}
-	if s.accountingConfig != nil {
-		configFindings, err := s.accountingConfig.ValidationFindings(ctx)
-		if err != nil {
-			return Report{}, err
-		}
-		report.Findings = append(report.Findings, configFindings...)
-		if hasErrorFindings(report.Findings) {
-			sortFindings(report.Findings)
-			return report, nil
-		}
+	configFindings, err := s.accountingConfig.ValidationFindings(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Findings = append(report.Findings, configFindings...)
+	if hasErrorFindings(report.Findings) {
+		sortFindings(report.Findings)
+		return report, nil
 	}
 	classificationFindings, err := s.classificationFindings(ctx)
 	if err != nil {
