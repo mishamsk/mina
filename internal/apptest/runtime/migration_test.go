@@ -52,6 +52,21 @@ func TestMigrationV13BackfillsTransactionUpdatedAt(t *testing.T) {
 	})
 }
 
+func TestMigrationV20AddsPortableConfigurationWithoutChangingExistingAccountingData(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 18)
+	ctx := context.Background()
+	configuration, err := client.REST().ListAccountingConfigWithResponse(ctx)
+	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
+	if len(configuration.JSON200.Sections) != 0 {
+		t.Fatalf("migrated configuration sections = %+v, want none before feature registration", configuration.JSON200.Sections)
+	}
+	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
+	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
+	if transactions.JSON200.TotalCount == 0 {
+		t.Fatal("pre-migration fixture transactions were lost")
+	}
+}
+
 func TestMigrationV17PreservesUTCInstantsAndCivilDates(t *testing.T) {
 	client := apptest.NewFromMigrationFixture(t, 16)
 	ctx := context.Background()

@@ -10,6 +10,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/appconfig"
 	"github.com/mishamsk/mina/internal/background"
+	"github.com/mishamsk/mina/internal/services/accountingconfig"
 	"github.com/mishamsk/mina/internal/services/backups"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
@@ -99,6 +100,7 @@ type Clock interface {
 
 // Dependencies contains side-effect boundary dependencies supplied by composition or tests.
 type Dependencies struct {
+	AccountingConfigDefinitions        []accountingconfig.Definition
 	Clock                              Clock
 	BackupProvider                     backups.Provider
 	ExchangeRateProviderFactory        exchangerateloading.RateProvider

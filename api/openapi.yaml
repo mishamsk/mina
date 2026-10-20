@@ -219,6 +219,78 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/accounting-config:
+    get:
+      operationId: listAccountingConfig
+      tags:
+        - accounting-config
+      summary: Discover registered portable accounting configuration sections and their current values.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current registered sections, ordered by section identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingConfigListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/accounting-config/{section}:
+    parameters:
+      - name: section
+        in: path
+        required: true
+        description: Stable feature-owned section identity from discovery.
+        schema:
+          type: string
+          minLength: 1
+    get:
+      operationId: getAccountingConfig
+      tags:
+        - accounting-config
+      summary: Read one portable accounting configuration section.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current section value and revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingConfigRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    put:
+      operationId: replaceAccountingConfig
+      tags:
+        - accounting-config
+      summary: Replace a complete section value only at its observed revision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountingConfigReplaceRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current section value and revision after replacement or an exact no-op.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountingConfigRecord"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/accounting-history/range:
     get:
       operationId: getAccountingHistoryRange
@@ -7008,6 +7080,53 @@ components:
       type: string
       minLength: 1
       description: Opaque setting identifier supplied by the settings snapshot.
+    AccountingConfigValue:
+      type: object
+      description: Complete feature-owned JSON document; the registered feature validates its fields and values.
+      additionalProperties: true
+      x-go-type: json.RawMessage
+    AccountingConfigRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - section
+        - label
+        - value
+        - revision
+      properties:
+        section:
+          type: string
+        label:
+          type: string
+        value:
+          $ref: "#/components/schemas/AccountingConfigValue"
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+    AccountingConfigListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - sections
+      properties:
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountingConfigRecord"
+    AccountingConfigReplaceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_revision
+        - value
+      properties:
+        expected_revision:
+          type: integer
+          format: int64
+          minimum: 1
+        value:
+          $ref: "#/components/schemas/AccountingConfigValue"
     SettingControlKind:
       type: string
       enum:

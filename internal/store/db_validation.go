@@ -19,7 +19,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "3a7aa989b0c52414676cf07d5862e73a6ee38ef0b61a270fd937e8078c07cb2c"
+const PinnedMigrationContentHash = "59b2d85eaebd43a7a54a0ba1e640b7e276742a8e5d368e90d0aba68a17fac60a"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -206,6 +206,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.negativeCreditLimitFindings,
 		s.unpairedExternalIdentifierFindings,
 		s.memoWhitespaceFindings,
+		s.accountingConfigFindings,
 	}
 	for _, check := range queryChecks {
 		checkFindings, err := check(ctx)
@@ -236,6 +237,14 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 	findings = append(findings, duplicateFindings...)
 
 	return findings, nil
+}
+
+func (s *DBValidationStore) accountingConfigFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("accounting_config")+`
+WHERE section = '' OR NOT regexp_full_match(section, '[a-z0-9_-]+')
+   OR revision < 1 OR json_type(value) <> 'OBJECT'
+)`, dbvalidation.SeverityError, "accounting_config contains an invalid section, revision, or JSON object")
 }
 
 func (s *DBValidationStore) fixedSystemAccountFindings(ctx context.Context) ([]dbvalidation.Finding, error) {

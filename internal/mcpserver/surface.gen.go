@@ -1686,6 +1686,29 @@ func Operations() []Operation {
 			Invoke: invokeGetAccount,
 		},
 		{
+			ID:          "getAccountingConfig",
+			Method:      "GET",
+			Path:        "/api/accounting-config/{section}",
+			Summary:     "Read one portable accounting configuration section.",
+			Description: "Read one registered portable accounting configuration section by its stable section identity.",
+			MCP: MCPOperation{
+				Group: "accounting_config", Name: "get",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"section\":{\"description\":\"Stable feature-owned section identity from discovery.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"section\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "section",
+						Type:        "string",
+						Description: "Stable feature-owned section identity from discovery.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetAccountingConfig,
+		},
+		{
 			ID:          "getAccountingHistoryRange",
 			Method:      "GET",
 			Path:        "/api/accounting-history/range",
@@ -2564,6 +2587,20 @@ func Operations() []Operation {
 			Invoke: invokeListAccountGroups,
 		},
 		{
+			ID:          "listAccountingConfig",
+			Method:      "GET",
+			Path:        "/api/accounting-config",
+			Summary:     "Discover registered portable accounting configuration sections and their current values.",
+			Description: "Discover registered portable accounting configuration sections and their current values and revisions.",
+			MCP: MCPOperation{
+				Group: "accounting_config", Name: "list",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeListAccountingConfig,
+		},
+		{
 			ID:          "listAccounts",
 			Method:      "GET",
 			Path:        "/api/accounts",
@@ -3300,6 +3337,50 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokePauseRecurringDefinition,
+		},
+		{
+			ID:          "replaceAccountingConfig",
+			Method:      "PUT",
+			Path:        "/api/accounting-config/{section}",
+			Summary:     "Replace a complete section value only at its observed revision.",
+			Description: "Replace a complete portable accounting configuration value after reading its current revision; stale revisions fail.",
+			MCP: MCPOperation{
+				Group: "accounting_config", Name: "replace",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"expected_revision\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"value\":{\"additionalProperties\":true,\"description\":\"Complete feature-owned JSON document; the registered feature validates its fields and values.\",\"type\":\"object\"}},\"required\":[\"expected_revision\",\"value\"],\"type\":\"object\"},\"section\":{\"description\":\"Stable feature-owned section identity from discovery.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"body\",\"section\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "section",
+						Type:        "string",
+						Description: "Stable feature-owned section identity from discovery.",
+						Required:    true,
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "Complete feature-owned JSON document; the registered feature validates its fields and values.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplaceAccountingConfig,
 		},
 		{
 			ID:          "replaceRecurringDefinition",
@@ -5554,6 +5635,29 @@ func invokeGetAccount(ctx context.Context, client httpclient.ClientWithResponses
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetAccountingConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"section"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 string
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "section",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetAccountingConfigWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetAccountingHistoryRange(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -7121,6 +7225,20 @@ func invokeListAccountGroups(ctx context.Context, client httpclient.ClientWithRe
 		params.IncludeHidden = &queryValue0
 	}
 	response, err := client.ListAccountGroupsWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeListAccountingConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListAccountingConfigWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -8848,6 +8966,29 @@ func invokePauseRecurringDefinition(ctx context.Context, client httpclient.Clien
 		}
 	}
 	response, err := client.PauseRecurringDefinitionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeReplaceAccountingConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"section"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 string
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "section",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.ReplaceAccountingConfigWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

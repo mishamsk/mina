@@ -19,6 +19,7 @@ import (
 	"github.com/mishamsk/mina/internal/mcpserver"
 	backupfile "github.com/mishamsk/mina/internal/providers/backups/file"
 	"github.com/mishamsk/mina/internal/providers/exchangerates/frankfurter"
+	"github.com/mishamsk/mina/internal/services/accountingconfig"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
@@ -123,7 +124,7 @@ func newApp(
 		return nil, closeAppDBAfterError(appDB, fmt.Errorf("migrate database: %w", err))
 	}
 	if opts.startupValidationEnabled() {
-		if err := validateStartupDatabase(ctx, cfg, appDB); err != nil {
+		if err := validateStartupDatabase(ctx, cfg, appDB, opts); err != nil {
 			return nil, closeAppDBAfterError(appDB, err)
 		}
 	}
@@ -160,9 +161,14 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 		return dbvalidation.Report{}, fmt.Errorf("accounting schema %q does not exist in database %s", appDB.Location().Schema(), cfg.DatabasePath)
 	}
 
+	accountingConfig, err := newAccountingConfigService(appDB, nil)
+	if err != nil {
+		return dbvalidation.Report{}, err
+	}
 	return dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
+		accountingConfig,
 	).Validate(ctx, level)
 }
 
@@ -177,7 +183,7 @@ func IsDatabaseValidationInternalError(err error) bool {
 	return dbvalidation.IsInternal(err)
 }
 
-func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *store.AppDB) error {
+func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *store.AppDB, opts Options) error {
 	if cfg.DatabasePath == "" {
 		return nil
 	}
@@ -188,9 +194,14 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 	if !enabled {
 		return nil
 	}
+	accountingConfig, err := newAccountingConfigService(appDB, opts.Dependencies.AccountingConfigDefinitions)
+	if err != nil {
+		return err
+	}
 	report, err := dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
+		accountingConfig,
 	).Validate(ctx, level)
 	if err != nil {
 		return err
@@ -341,6 +352,9 @@ func newAppServices(
 	services, err := newAccountingServices(appDB, cfg, opts, operationRepo, leases)
 	if err != nil {
 		return appServices{}, err
+	}
+	if err := services.AccountingConfig.Initialize(ctx); err != nil {
+		return appServices{}, fmt.Errorf("initialize accounting configuration: %w", err)
 	}
 	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB)
 	if err != nil {
@@ -493,9 +507,14 @@ func newAccountingServices(
 	accountService.SetTypeChangeValidator(transactionService)
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
+	accountingConfig, err := newAccountingConfigService(appDB, opts.Dependencies.AccountingConfigDefinitions)
+	if err != nil {
+		return appServices{}, err
+	}
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),
+			AccountingConfig: accountingConfig,
 			APIAudit:         apiAuditService,
 			Health:           newHealthService(store.NewHealthStore(appDB)),
 			Operations:       operationRuns,
@@ -516,6 +535,12 @@ func newAccountingServices(
 		StartupExchangeRateLoading: startupExchangeRateLoading,
 		Leases:                     leases,
 	}, nil
+}
+
+func newAccountingConfigService(appDB *store.AppDB, extra []accountingconfig.Definition) (*accountingconfig.Service, error) {
+	// Production feature definitions join this registry as their features ship.
+	definitions := append([]accountingconfig.Definition(nil), extra...)
+	return accountingconfig.NewService(store.NewAccountingConfigStore(appDB), definitions)
 }
 
 func newSettingsService(cfg appconfig.Config) (*settingservice.Service, error) {

@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
+	"github.com/mishamsk/mina/internal/services/accountingconfig"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
@@ -35,6 +36,7 @@ const maxAPIRequestBodyBytes = 16 << 20
 // Dependencies are router inputs owned by higher-level composition.
 type Dependencies struct {
 	AccountingSchema  *accountingschema.Service
+	AccountingConfig  *accountingconfig.Service
 	Settings          *settingservice.Service
 	Health            *health.Service
 	Operations        *operationruns.Service

@@ -1795,6 +1795,32 @@ type AccountSearchResponse struct {
 // AccountType Account semantic type. Owned and party accounts hold tracked household state; flow records carry categorized economic activity; system accounts are fixed Mina mechanics.
 type AccountType string
 
+// AccountingConfigListResponse defines model for AccountingConfigListResponse.
+type AccountingConfigListResponse struct {
+	Sections []AccountingConfigRecord `json:"sections"`
+}
+
+// AccountingConfigRecord defines model for AccountingConfigRecord.
+type AccountingConfigRecord struct {
+	Label    string `json:"label"`
+	Revision int64  `json:"revision"`
+	Section  string `json:"section"`
+
+	// Value Complete feature-owned JSON document; the registered feature validates its fields and values.
+	Value AccountingConfigValue `json:"value"`
+}
+
+// AccountingConfigReplaceRequest defines model for AccountingConfigReplaceRequest.
+type AccountingConfigReplaceRequest struct {
+	ExpectedRevision int64 `json:"expected_revision"`
+
+	// Value Complete feature-owned JSON document; the registered feature validates its fields and values.
+	Value AccountingConfigValue `json:"value"`
+}
+
+// AccountingConfigValue Complete feature-owned JSON document; the registered feature validates its fields and values.
+type AccountingConfigValue = json.RawMessage
+
 // AccountingHistoryRange defines model for AccountingHistoryRange.
 type AccountingHistoryRange struct {
 	EndDate   openapi_types.Date `json:"end_date"`
@@ -4456,6 +4482,9 @@ type ReplaceTransactionParams struct {
 	IfMatch string `json:"If-Match"`
 }
 
+// ReplaceAccountingConfigJSONRequestBody defines body for ReplaceAccountingConfig for application/json ContentType.
+type ReplaceAccountingConfigJSONRequestBody = AccountingConfigReplaceRequest
+
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
 type CreateAccountJSONRequestBody = CreateAccountRequest
 
@@ -4776,6 +4805,17 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// ListAccountingConfig request
+	ListAccountingConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAccountingConfig request
+	GetAccountingConfig(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceAccountingConfigWithBody request with any body
+	ReplaceAccountingConfigWithBody(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplaceAccountingConfig(ctx context.Context, section string, body ReplaceAccountingConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAccountingHistoryRange request
 	GetAccountingHistoryRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5213,6 +5253,54 @@ type ClientInterface interface {
 
 	// RestoreTransaction request
 	RestoreTransaction(ctx context.Context, transactionId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *Client) ListAccountingConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAccountingConfigRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetAccountingConfig(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccountingConfigRequest(c.Server, section)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceAccountingConfigWithBody(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceAccountingConfigRequestWithBody(c.Server, section, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceAccountingConfig(ctx context.Context, section string, body ReplaceAccountingConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceAccountingConfigRequest(c.Server, section, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *Client) GetAccountingHistoryRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7133,6 +7221,114 @@ func (c *Client) RestoreTransaction(ctx context.Context, transactionId int64, re
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListAccountingConfigRequest generates requests for ListAccountingConfig
+func NewListAccountingConfigRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/accounting-config")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAccountingConfigRequest generates requests for GetAccountingConfig
+func NewGetAccountingConfigRequest(server string, section string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "section", section, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/accounting-config/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceAccountingConfigRequest calls the generic ReplaceAccountingConfig builder with application/json body
+func NewReplaceAccountingConfigRequest(server string, section string, body ReplaceAccountingConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceAccountingConfigRequestWithBody(server, section, "application/json", bodyReader)
+}
+
+// NewReplaceAccountingConfigRequestWithBody generates requests for ReplaceAccountingConfig with any type of body
+func NewReplaceAccountingConfigRequestWithBody(server string, section string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "section", section, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/accounting-config/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewGetAccountingHistoryRangeRequest generates requests for GetAccountingHistoryRange
@@ -14367,6 +14563,17 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// ListAccountingConfigWithResponse request
+	ListAccountingConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAccountingConfigResponse, error)
+
+	// GetAccountingConfigWithResponse request
+	GetAccountingConfigWithResponse(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*GetAccountingConfigResponse, error)
+
+	// ReplaceAccountingConfigWithBodyWithResponse request with any body
+	ReplaceAccountingConfigWithBodyWithResponse(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAccountingConfigResponse, error)
+
+	ReplaceAccountingConfigWithResponse(ctx context.Context, section string, body ReplaceAccountingConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAccountingConfigResponse, error)
+
 	// GetAccountingHistoryRangeWithResponse request
 	GetAccountingHistoryRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountingHistoryRangeResponse, error)
 
@@ -14804,6 +15011,106 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreTransactionWithResponse request
 	RestoreTransactionWithResponse(ctx context.Context, transactionId int64, reqEditors ...RequestEditorFn) (*RestoreTransactionResponse, error)
+}
+
+type ListAccountingConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AccountingConfigListResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAccountingConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAccountingConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAccountingConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAccountingConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AccountingConfigRecord
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccountingConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccountingConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccountingConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceAccountingConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AccountingConfigRecord
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceAccountingConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceAccountingConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceAccountingConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetAccountingHistoryRangeResponse struct {
@@ -18721,6 +19028,41 @@ func (r RestoreTransactionResponse) ContentType() string {
 	return ""
 }
 
+// ListAccountingConfigWithResponse request returning *ListAccountingConfigResponse
+func (c *ClientWithResponses) ListAccountingConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAccountingConfigResponse, error) {
+	rsp, err := c.ListAccountingConfig(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAccountingConfigResponse(rsp)
+}
+
+// GetAccountingConfigWithResponse request returning *GetAccountingConfigResponse
+func (c *ClientWithResponses) GetAccountingConfigWithResponse(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*GetAccountingConfigResponse, error) {
+	rsp, err := c.GetAccountingConfig(ctx, section, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccountingConfigResponse(rsp)
+}
+
+// ReplaceAccountingConfigWithBodyWithResponse request with arbitrary body returning *ReplaceAccountingConfigResponse
+func (c *ClientWithResponses) ReplaceAccountingConfigWithBodyWithResponse(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAccountingConfigResponse, error) {
+	rsp, err := c.ReplaceAccountingConfigWithBody(ctx, section, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceAccountingConfigResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReplaceAccountingConfigWithResponse(ctx context.Context, section string, body ReplaceAccountingConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAccountingConfigResponse, error) {
+	rsp, err := c.ReplaceAccountingConfig(ctx, section, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceAccountingConfigResponse(rsp)
+}
+
 // GetAccountingHistoryRangeWithResponse request returning *GetAccountingHistoryRangeResponse
 func (c *ClientWithResponses) GetAccountingHistoryRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountingHistoryRangeResponse, error) {
 	rsp, err := c.GetAccountingHistoryRange(ctx, reqEditors...)
@@ -20117,6 +20459,154 @@ func (c *ClientWithResponses) RestoreTransactionWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseRestoreTransactionResponse(rsp)
+}
+
+// ParseListAccountingConfigResponse parses an HTTP response from a ListAccountingConfigWithResponse call
+func ParseListAccountingConfigResponse(rsp *http.Response) (*ListAccountingConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAccountingConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountingConfigListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAccountingConfigResponse parses an HTTP response from a GetAccountingConfigWithResponse call
+func ParseGetAccountingConfigResponse(rsp *http.Response) (*GetAccountingConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccountingConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountingConfigRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceAccountingConfigResponse parses an HTTP response from a ReplaceAccountingConfigWithResponse call
+func ParseReplaceAccountingConfigResponse(rsp *http.Response) (*ReplaceAccountingConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceAccountingConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountingConfigRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetAccountingHistoryRangeResponse parses an HTTP response from a GetAccountingHistoryRangeWithResponse call

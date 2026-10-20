@@ -86,6 +86,11 @@ type TransactionReader interface {
 	List(context.Context, transactions.ListOptions) (transactions.ListResult, error)
 }
 
+// AccountingConfigValidator checks registered feature payloads without owning their semantics.
+type AccountingConfigValidator interface {
+	ValidationFindings(context.Context) ([]Finding, error)
+}
+
 // MigrationHashCheck reports whether the embedded migration SQL matches the pinned validator hash.
 type MigrationHashCheck struct {
 	Pinned string
@@ -183,13 +188,18 @@ type ValidationSequence struct {
 
 // Service orchestrates gated database validation layers.
 type Service struct {
-	repo         Repository
-	transactions TransactionReader
+	repo             Repository
+	transactions     TransactionReader
+	accountingConfig AccountingConfigValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader) *Service {
-	return &Service{repo: repo, transactions: transactionRepo}
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator ...AccountingConfigValidator) *Service {
+	service := &Service{repo: repo, transactions: transactionRepo}
+	if len(configValidator) > 0 {
+		service.accountingConfig = configValidator[0]
+	}
+	return service
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -302,6 +312,17 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 	if hasErrorFindings(report.Findings) {
 		sortFindings(report.Findings)
 		return report, nil
+	}
+	if s.accountingConfig != nil {
+		configFindings, err := s.accountingConfig.ValidationFindings(ctx)
+		if err != nil {
+			return Report{}, err
+		}
+		report.Findings = append(report.Findings, configFindings...)
+		if hasErrorFindings(report.Findings) {
+			sortFindings(report.Findings)
+			return report, nil
+		}
 	}
 	classificationFindings, err := s.classificationFindings(ctx)
 	if err != nil {

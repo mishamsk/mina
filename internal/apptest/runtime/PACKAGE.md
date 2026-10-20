@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - Scenarios use `internal/apptest` fake time, schema allocation, REST-state waits, and controlled side-effect events; direct wall-clock waits, host-local time, random fixtures, and UUID fixtures are forbidden.
+- Accounting-configuration scenarios register provider-related and provider-independent definitions through the harness, then assert behavior through generated REST calls.
 
 ## Boundaries
 

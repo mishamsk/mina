@@ -1,0 +1,11 @@
+# A fresh file migrates to the current schema, and generated configuration commands are wired.
+env MINA_FX_AUTO_LOAD_ENABLED=false
+exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config list
+stdout '"sections":\[\]'
+exists accounting-config.duckdb
+
+# Unknown sections are not implicitly created by reads or writes.
+! exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config get unregistered
+stderr 'unknown accounting configuration section'
+exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config list
+stdout '"sections":\[\]'

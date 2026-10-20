@@ -11,6 +11,7 @@
 - Generated entity search requests preserve separate typed Account, Category, Tag, Member, Transaction Template, and Recurring Definition contexts, caller bounds, exclusions, entity-shaped rows, and `has_more`; Account, Category, and Tag availability reads remain separate, and no generic entity-kind union is exposed.
 - Generated entity-list requests expose shared fuzzy membership independently from canonical sorting and preserve repeated Account type filtering.
 - Generated journal-record search responses expose the optional server-derived transaction display title used by record browsers.
+- Accounting-configuration values cross generated request and response models as raw JSON, retaining exact numeric literals for feature validation and storage.
 - In-process requests synchronously invoke the supplied handler without a listener; the synthetic base URL is only for generated request construction.
 - In-process responses are fully buffered, so this transport cannot support streaming response behavior.
 - Callers supply an in-process handler that remains valid for the client's use; they own its runtime and lifecycle.

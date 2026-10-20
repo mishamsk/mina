@@ -1465,6 +1465,29 @@ export type AccountingSchemaResponse = {
  */
 export type SettingKey = string;
 
+/**
+ * Complete feature-owned JSON document; the registered feature validates its fields and values.
+ */
+export type AccountingConfigValue = {
+    [key: string]: unknown;
+};
+
+export type AccountingConfigRecord = {
+    section: string;
+    label: string;
+    value: AccountingConfigValue;
+    revision: number;
+};
+
+export type AccountingConfigListResponse = {
+    sections: Array<AccountingConfigRecord>;
+};
+
+export type AccountingConfigReplaceRequest = {
+    expected_revision: number;
+    value: AccountingConfigValue;
+};
+
 export type SettingControlKind = 'text' | 'integer' | 'boolean' | 'select';
 
 export type SettingSource = 'default' | 'config_file' | 'environment' | 'cli_override';
@@ -2330,6 +2353,119 @@ export type GetSettingsResponses = {
 };
 
 export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
+
+export type ListAccountingConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/accounting-config';
+};
+
+export type ListAccountingConfigErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListAccountingConfigError = ListAccountingConfigErrors[keyof ListAccountingConfigErrors];
+
+export type ListAccountingConfigResponses = {
+    /**
+     * Current registered sections, ordered by section identity.
+     */
+    200: AccountingConfigListResponse;
+};
+
+export type ListAccountingConfigResponse = ListAccountingConfigResponses[keyof ListAccountingConfigResponses];
+
+export type GetAccountingConfigData = {
+    body?: never;
+    path: {
+        /**
+         * Stable feature-owned section identity from discovery.
+         */
+        section: string;
+    };
+    query?: never;
+    url: '/api/accounting-config/{section}';
+};
+
+export type GetAccountingConfigErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetAccountingConfigError = GetAccountingConfigErrors[keyof GetAccountingConfigErrors];
+
+export type GetAccountingConfigResponses = {
+    /**
+     * Current section value and revision.
+     */
+    200: AccountingConfigRecord;
+};
+
+export type GetAccountingConfigResponse = GetAccountingConfigResponses[keyof GetAccountingConfigResponses];
+
+export type ReplaceAccountingConfigData = {
+    body: AccountingConfigReplaceRequest;
+    path: {
+        /**
+         * Stable feature-owned section identity from discovery.
+         */
+        section: string;
+    };
+    query?: never;
+    url: '/api/accounting-config/{section}';
+};
+
+export type ReplaceAccountingConfigErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplaceAccountingConfigError = ReplaceAccountingConfigErrors[keyof ReplaceAccountingConfigErrors];
+
+export type ReplaceAccountingConfigResponses = {
+    /**
+     * Current section value and revision after replacement or an exact no-op.
+     */
+    200: AccountingConfigRecord;
+};
+
+export type ReplaceAccountingConfigResponse = ReplaceAccountingConfigResponses[keyof ReplaceAccountingConfigResponses];
 
 export type GetAccountingHistoryRangeData = {
     body?: never;
