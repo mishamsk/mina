@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -161,26 +162,52 @@ func TestAccountingConfigFullValidationChecksRegisteredPayload(t *testing.T) {
 	}
 }
 
-func TestAccountingConfigAuditOmitsSubmittedValues(t *testing.T) {
+func TestAccountingConfigAuditOmitsBodies(t *testing.T) {
 	client := apptest.New(t, apptest.WithAccountingConfigFixture(7, 0))
 	ctx := context.Background()
 	valid, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":8}`)})
 	requireClientResponse(t, "store audited accounting configuration", err, valid.StatusCode(), http.StatusOK, valid.Body)
-	const secret = "should-not-enter-audit"
-	invalid, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 2, Value: json.RawMessage(`{"threshold":9,"credential":"` + secret + `"}`)})
-	requireClientResponse(t, "reject unsupported credential field", err, invalid.StatusCode(), http.StatusBadRequest, invalid.Body)
+	if valid.JSON200 == nil || string(valid.JSON200.Value) != `{"threshold":8}` || valid.JSON200.Revision != 2 {
+		t.Fatalf("successful public response = %s, want replaced value and revision", valid.Body)
+	}
+	const secret = "synthetic-test-secret"
+	for _, testCase := range []struct {
+		name string
+		body string
+	}{
+		{name: "secret inside value", body: `{"expected_revision":2,"value":{"threshold":9,"credential":"` + secret + `"}}`},
+		{name: "unexpected top-level secret", body: `{"expected_revision":2,"value":{"threshold":9},"credential":"` + secret + `"}`},
+		{name: "non-object body", body: `[]`},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			invalid, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{}, func(_ context.Context, request *http.Request) error {
+				request.Body = io.NopCloser(strings.NewReader(testCase.body))
+				request.ContentLength = int64(len(testCase.body))
+				return nil
+			})
+			requireClientResponse(t, "reject invalid configuration body", err, invalid.StatusCode(), http.StatusBadRequest, invalid.Body)
+			if invalid.JSON400 == nil {
+				t.Fatalf("rejected public response = %s, want JSON error", invalid.Body)
+			}
+		})
+	}
 	operation := "replaceAccountingConfig"
 	entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
-	if entries.TotalCount != 2 {
-		t.Fatalf("configuration audit count = %d, want 2", entries.TotalCount)
+	if entries.TotalCount != 4 || len(entries.Entries) != 4 {
+		t.Fatalf("configuration audit entries = %+v, want 4", entries)
 	}
+	statuses := map[int]int{}
 	for _, entry := range entries.Entries {
-		if _, present := auditJSONMap(t, entry.RequestJson)["value"]; present {
-			t.Fatalf("audited request includes configuration value: %+v", entry)
+		if entry.OperationId != operation || entry.Method != http.MethodPut || entry.RequestUri != "/api/accounting-config/reporting-policy" || entry.ClientSurface != httpclient.Rest || entry.OccurredAt.IsZero() || entry.DurationMicroseconds < 0 {
+			t.Fatalf("configuration audit metadata = %+v", entry)
 		}
-		if _, present := auditJSONMap(t, entry.ResponseJson)["value"]; present {
-			t.Fatalf("audited response includes configuration value: %+v", entry)
+		if entry.RequestJsonPresent || entry.RequestJson != nil || entry.ResponseJsonPresent || entry.ResponseJson != nil {
+			t.Fatalf("configuration audit retained a body: %+v", entry)
 		}
+		statuses[entry.ResponseStatus]++
+	}
+	if statuses[http.StatusOK] != 1 || statuses[http.StatusBadRequest] != 3 {
+		t.Fatalf("configuration audit statuses = %+v, want one success and three rejections", statuses)
 	}
 }
 

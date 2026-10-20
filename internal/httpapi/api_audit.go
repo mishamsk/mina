@@ -38,8 +38,8 @@ type auditDenylistRule struct {
 
 var apiAuditDenylist = []auditDenylistRule{
 	{OperationID: "login", Direction: auditRequestPayload, JSONPointer: "/password"},
-	{OperationID: "replaceAccountingConfig", Direction: auditRequestPayload, JSONPointer: "/value"},
-	{OperationID: "replaceAccountingConfig", Direction: auditResponsePayload, JSONPointer: "/value"},
+	{OperationID: "replaceAccountingConfig", Direction: auditRequestPayload, JSONPointer: ""},
+	{OperationID: "replaceAccountingConfig", Direction: auditResponsePayload, JSONPointer: ""},
 }
 
 func mustNewAPIAuditMiddleware(
@@ -194,6 +194,9 @@ func captureAuditJSON(body []byte, operationID string, direction auditPayloadDir
 	rules := make([]auditDenylistRule, 0, len(denylist))
 	for _, rule := range denylist {
 		if rule.OperationID == operationID && rule.Direction == direction {
+			if len(rule.parts) == 0 {
+				return nil
+			}
 			rules = append(rules, rule)
 		}
 	}
@@ -266,7 +269,7 @@ func compileAPIAuditDenylist(spec *openapi3.T, rules []auditDenylistRule) ([]aud
 			return nil, fmt.Errorf("operation %q does not exist", rule.OperationID)
 		}
 		parts, err := parseJSONPointer(rule.JSONPointer)
-		if err != nil || len(parts) == 0 {
+		if err != nil {
 			return nil, fmt.Errorf("operation %q has invalid JSON Pointer %q", rule.OperationID, rule.JSONPointer)
 		}
 		rule.parts = parts
