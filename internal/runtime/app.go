@@ -539,8 +539,7 @@ func newAccountingServices(
 
 func newAccountingConfigService(appDB *store.AppDB, extra []accountingconfig.Definition) (*accountingconfig.Service, error) {
 	// Production feature definitions join this registry as their features ship.
-	definitions := append([]accountingconfig.Definition(nil), extra...)
-	return accountingconfig.NewService(store.NewAccountingConfigStore(appDB), definitions)
+	return accountingconfig.NewService(store.NewAccountingConfigStore(appDB), extra)
 }
 
 func newSettingsService(cfg appconfig.Config) (*settingservice.Service, error) {
