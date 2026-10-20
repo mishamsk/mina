@@ -4450,13 +4450,13 @@ components:
         client_surface:
           $ref: "#/components/schemas/APIAuditClientSurface"
         request_json:
-          description: Captured valid JSON request value, or null when no valid JSON body was present.
+          description: Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
           nullable: true
         request_json_present:
           type: boolean
           description: Whether request_json contains a captured valid JSON value, including JSON null.
         response_json:
-          description: Captured valid JSON response value, or null when no valid JSON body was present.
+          description: Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
           nullable: true
         response_json_present:
           type: boolean

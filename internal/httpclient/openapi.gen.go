@@ -1645,14 +1645,14 @@ type APIAuditEntry struct {
 	OccurredAt           time.Time             `json:"occurred_at"`
 	OperationId          string                `json:"operation_id"`
 
-	// RequestJson Captured valid JSON request value, or null when no valid JSON body was present.
+	// RequestJson Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
 	RequestJson interface{} `json:"request_json"`
 
 	// RequestJsonPresent Whether request_json contains a captured valid JSON value, including JSON null.
 	RequestJsonPresent bool   `json:"request_json_present"`
 	RequestUri         string `json:"request_uri"`
 
-	// ResponseJson Captured valid JSON response value, or null when no valid JSON body was present.
+	// ResponseJson Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
 	ResponseJson interface{} `json:"response_json"`
 
 	// ResponseJsonPresent Whether response_json contains a captured valid JSON value, including JSON null.

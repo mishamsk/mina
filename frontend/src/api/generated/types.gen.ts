@@ -31,7 +31,7 @@ export type ApiAuditEntry = {
     duration_microseconds: number;
     client_surface: ApiAuditClientSurface;
     /**
-     * Captured valid JSON request value, or null when no valid JSON body was present.
+     * Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
      */
     request_json: unknown;
     /**
@@ -39,7 +39,7 @@ export type ApiAuditEntry = {
      */
     request_json_present: boolean;
     /**
-     * Captured valid JSON response value, or null when no valid JSON body was present.
+     * Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
      */
     response_json: unknown;
     /**
