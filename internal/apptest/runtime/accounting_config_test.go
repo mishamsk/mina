@@ -14,7 +14,7 @@ import (
 )
 
 func TestAccountingConfigDiscoveryReplacementAndValidation(t *testing.T) {
-	client := apptest.New(t, apptest.WithAccountingConfigFixture(7))
+	client := apptest.New(t, apptest.WithAccountingConfigFixture(7, 0))
 	ctx := context.Background()
 	listed, err := client.REST().ListAccountingConfigWithResponse(ctx)
 	requireClientResponse(t, "discover accounting configuration", err, listed.StatusCode(), http.StatusOK, listed.Body)
@@ -76,7 +76,7 @@ func TestAccountingConfigDiscoveryReplacementAndValidation(t *testing.T) {
 }
 
 func TestConcurrentAccountingConfigReplacementRejectsLostUpdate(t *testing.T) {
-	client := apptest.New(t, apptest.WithAccountingConfigFixture(7))
+	client := apptest.New(t, apptest.WithAccountingConfigFixture(7, 0))
 	ctx := context.Background()
 	type outcome struct {
 		status int
@@ -121,7 +121,7 @@ func TestAccountingConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "household.duckdb")
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithAccountingConfigFixture(7))
+	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithAccountingConfigFixture(7, 0))
 	replaced, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":13}`)})
 	requireClientResponse(t, "store portable configuration", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
 	started, err := client.REST().StartDatabaseBackupRunWithResponse(ctx)
@@ -137,32 +137,32 @@ func TestAccountingConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 		t.Fatalf("unregistered persisted sections leaked into discovery: %+v", hidden.JSON200.Sections)
 	}
 	withoutDefinitions.Close()
-	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithAccountingConfigFixture(99))
+	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithAccountingConfigFixture(99, 0))
 	reopened.AssertAccountingConfigValue("reporting-policy", `{"threshold":13}`, 2)
 	reopened.Close()
 	files := providerBackupFiles(t, backupDir)
 	if len(files) != 1 {
 		t.Fatalf("backup files = %v", files)
 	}
-	restored := apptest.New(t, apptest.WithDatabasePath(filepath.Join(backupDir, files[0])), apptest.WithAccountingConfigFixture(99))
+	restored := apptest.New(t, apptest.WithDatabasePath(filepath.Join(backupDir, files[0])), apptest.WithAccountingConfigFixture(99, 0))
 	restored.AssertAccountingConfigValue("reporting-policy", `{"threshold":13}`, 2)
 }
 
 func TestAccountingConfigFullValidationChecksRegisteredPayload(t *testing.T) {
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "household.duckdb")
-	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithAccountingConfigFixture(7))
+	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithAccountingConfigFixture(7, 0))
 	replaced, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":13}`)})
 	requireClientResponse(t, "store previously valid payload", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
 	client.Close()
-	_, err = apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithAccountingConfigFixtureMaxThreshold(7, 10))
+	_, err = apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithAccountingConfigFixture(7, 10))
 	if err == nil || !strings.Contains(err.Error(), "threshold exceeds supported maximum") {
 		t.Fatalf("full validation error = %v, want registered payload finding", err)
 	}
 }
 
 func TestAccountingConfigAuditOmitsSubmittedValues(t *testing.T) {
-	client := apptest.New(t, apptest.WithAccountingConfigFixture(7))
+	client := apptest.New(t, apptest.WithAccountingConfigFixture(7, 0))
 	ctx := context.Background()
 	valid, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":8}`)})
 	requireClientResponse(t, "store audited accounting configuration", err, valid.StatusCode(), http.StatusOK, valid.Body)
@@ -187,8 +187,8 @@ func TestAccountingConfigAuditOmitsSubmittedValues(t *testing.T) {
 func TestAccountingConfigIsolatedAcrossDatabasesWithSameHostSettings(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	first := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "first.duckdb")), apptest.WithAccountingConfigFixture(7))
-	second := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "second.duckdb")), apptest.WithAccountingConfigFixture(7))
+	first := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "first.duckdb")), apptest.WithAccountingConfigFixture(7, 0))
+	second := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "second.duckdb")), apptest.WithAccountingConfigFixture(7, 0))
 	response, err := first.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":21}`)})
 	requireClientResponse(t, "change first database", err, response.StatusCode(), http.StatusOK, response.Body)
 	first.AssertAccountingConfigValue("reporting-policy", `{"threshold":21}`, 2)

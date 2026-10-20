@@ -12,34 +12,12 @@ import (
 )
 
 // WithAccountingConfigFixture registers provider-related and independent feature definitions for app scenarios.
-func WithAccountingConfigFixture(reportingDefault int64) Option {
-	return WithAccountingConfigDefinitions(accountingConfigFixtureDefinitions(reportingDefault)...)
+// A positive reportingMaximum limits the reporting threshold.
+func WithAccountingConfigFixture(reportingDefault, reportingMaximum int64) Option {
+	return WithAccountingConfigDefinitions(accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum)...)
 }
 
-// WithAccountingConfigFixtureMaxThreshold simulates a registered feature whose current payload rules are stricter.
-func WithAccountingConfigFixtureMaxThreshold(reportingDefault, maximum int64) Option {
-	definitions := accountingConfigFixtureDefinitions(reportingDefault)
-	normalize := definitions[0].Normalize
-	definitions[0].Normalize = func(raw json.RawMessage) (json.RawMessage, error) {
-		canonical, err := normalize(raw)
-		if err != nil {
-			return nil, err
-		}
-		var value struct {
-			Threshold int64 `json:"threshold"`
-		}
-		if err := json.Unmarshal(canonical, &value); err != nil {
-			return nil, err
-		}
-		if value.Threshold > maximum {
-			return nil, fmt.Errorf("threshold exceeds supported maximum")
-		}
-		return canonical, nil
-	}
-	return WithAccountingConfigDefinitions(definitions...)
-}
-
-func accountingConfigFixtureDefinitions(reportingDefault int64) []accountingconfig.Definition {
+func accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum int64) []accountingconfig.Definition {
 	return []accountingconfig.Definition{
 		{
 			Section: "reporting-policy", Label: "Reporting policy",
@@ -53,6 +31,9 @@ func accountingConfigFixtureDefinitions(reportingDefault int64) []accountingconf
 				}
 				if value.Threshold < 1 {
 					return nil, fmt.Errorf("threshold must be positive")
+				}
+				if reportingMaximum > 0 && value.Threshold > reportingMaximum {
+					return nil, fmt.Errorf("threshold exceeds supported maximum")
 				}
 				return json.Marshal(value)
 			},
