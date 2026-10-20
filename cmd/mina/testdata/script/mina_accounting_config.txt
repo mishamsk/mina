@@ -4,8 +4,6 @@ exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config lis
 stdout '"sections":\[\]'
 exists accounting-config.duckdb
 
-# Unknown sections are not implicitly created by reads or writes.
+# Generated reads reach REST before production sections are registered.
 ! exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config get unregistered
-stderr 'unknown accounting configuration section'
-exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config list
-stdout '"sections":\[\]'
+stderr '"error":'

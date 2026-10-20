@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -37,6 +38,13 @@ func TestAccountingConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	}
 	unknown, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "unregistered", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{}`)})
 	requireClientResponse(t, "reject unregistered section", err, unknown.StatusCode(), http.StatusNotFound, unknown.Body)
+	unknownRead, err := client.REST().GetAccountingConfigWithResponse(ctx, "unregistered")
+	requireClientResponse(t, "reject unregistered section read", err, unknownRead.StatusCode(), http.StatusNotFound, unknownRead.Body)
+	unchanged, err := client.REST().ListAccountingConfigWithResponse(ctx)
+	requireClientResponse(t, "discover configuration after rejected requests", err, unchanged.StatusCode(), http.StatusOK, unchanged.Body)
+	if !reflect.DeepEqual(unchanged.JSON200, listed.JSON200) {
+		t.Fatalf("configuration changed after rejected requests: got %+v, want %+v", unchanged.JSON200, listed.JSON200)
+	}
 
 	const exact = `{"threshold":9007199254740993}`
 	replaced, err := client.REST().ReplaceAccountingConfigWithResponse(ctx, "reporting-policy", httpclient.AccountingConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(exact)})
