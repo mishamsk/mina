@@ -53,7 +53,7 @@ func TestMigrationV13BackfillsTransactionUpdatedAt(t *testing.T) {
 }
 
 func TestMigrationV20AddsPortableConfigurationWithoutChangingExistingAccountingData(t *testing.T) {
-	client := apptest.NewFromMigrationFixture(t, 18)
+	client := apptest.NewFromMigrationFixture(t, 19)
 	ctx := context.Background()
 	configuration, err := client.REST().ListAccountingConfigWithResponse(ctx)
 	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
@@ -62,8 +62,24 @@ func TestMigrationV20AddsPortableConfigurationWithoutChangingExistingAccountingD
 	}
 	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
 	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
-	if transactions.JSON200.TotalCount == 0 {
-		t.Fatal("pre-migration fixture transactions were lost")
+	if transactions.JSON200.TotalCount != 1 || len(transactions.JSON200.Transactions) != 1 {
+		t.Fatalf("preserved transactions = total %d rows %d, want 1", transactions.JSON200.TotalCount, len(transactions.JSON200.Transactions))
+	}
+	assertTransactionIDs(t, transactions.JSON200.Transactions, []int64{7})
+	assertMigratedTransaction(t, transactions.JSON200.Transactions[0], migratedTransactionExpectation{
+		createdAt:       apptest.Timestamp("2026-10-20T00:34:05.328713Z"),
+		updatedAt:       apptest.Timestamp("2026-10-20T00:34:05.328713Z"),
+		initiatedDate:   "2026-10-01",
+		lifecycleStatus: httpclient.Active,
+		records: []migratedRecordExpectation{
+			{id: 8, accountID: 5, amount: "-12.34000000"},
+			{id: 9, accountID: 6, amount: "12.34000000"},
+		},
+	})
+	for _, record := range transactions.JSON200.Transactions[0].Records {
+		if record.Source != httpclient.Manual || record.ReconciliationStatus != httpclient.Unreconciled || record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2026-10-01T23:59:59Z")) || record.AmountUsd == nil || *record.AmountUsd != record.Amount {
+			t.Fatalf("preserved journal record = %+v", record)
+		}
 	}
 }
 
