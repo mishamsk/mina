@@ -205,15 +205,14 @@ func normalize(definition Definition, raw json.RawMessage) (json.RawMessage, err
 	if len(canonical) == 0 || !json.Valid(canonical) {
 		return nil, fmt.Errorf("configuration validator returned invalid JSON")
 	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(canonical, &object); err != nil || object == nil {
-		return nil, fmt.Errorf("configuration value must be a JSON object")
-	}
 	decoder := json.NewDecoder(bytes.NewReader(canonical))
 	decoder.UseNumber()
 	var normalized any
 	if err := decoder.Decode(&normalized); err != nil {
 		return nil, err
+	}
+	if _, ok := normalized.(map[string]any); !ok {
+		return nil, fmt.Errorf("configuration value must be a JSON object")
 	}
 	return json.Marshal(normalized)
 }
