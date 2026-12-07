@@ -44,9 +44,9 @@ type findingInput struct {
 
 var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// declinesFix spots replies that decline a fix, which the authority's threads
-// may not be resolved with.
-var declinesFix = regexp.MustCompile(`(?i)\b(not fix(ing|ed)?|won'?t fix|will not fix|wontfix)\b`)
+// resolvesAuthority matches the only replies that may resolve a thread holding
+// authority comments: a fix ("fixed in <sha>: <how>") or an in-place answer.
+var resolvesAuthority = regexp.MustCompile(`(?i)^(fixed in |answered\b)`)
 
 var mentionPattern = regexp.MustCompile(`@([A-Za-z0-9])`)
 
@@ -401,10 +401,17 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 			}
 		}
 	} else {
+		// A posted round is immutable; inline findings it lacks mean the
+		// round file changed after posting.
 		for i, f := range in.Findings {
-			if placements[i].inline {
-				result.Findings = append(result.Findings, postedFinding{ID: findingID(in.Round, i+1), Severity: f.Severity, Placement: "inline"})
+			if !placements[i].inline {
+				continue
 			}
+			id := findingID(in.Round, i+1)
+			if !existingFindings[id] {
+				return fmt.Errorf("round %d is already posted without inline finding %s; post new findings in a new round", in.Round, id)
+			}
+			result.Findings = append(result.Findings, postedFinding{ID: id, Severity: f.Severity, Placement: "inline"})
 		}
 	}
 	for i, f := range in.Findings {
@@ -506,10 +513,10 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		defaultKey(thread.ID, latest)
 		result["key"], result["thread"] = *key, thread.ID
-		if *resolve && declinesFix.MatchString(body) {
+		if *resolve && !resolvesAuthority.MatchString(body) {
 			for _, c := range thread.Comments.Nodes {
 				if classify(c, pr.Viewer, auth) == originAuthority {
-					return errors.New("threads with authority comments cannot be resolved as not fixing; reply with reasoning and leave the thread open")
+					return errors.New("threads with authority comments resolve only with a reply starting \"fixed in <sha>:\" or \"answered\"; otherwise reply and leave them open")
 				}
 			}
 		}

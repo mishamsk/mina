@@ -21,7 +21,7 @@ var (
 	evidenceBlockPattern = regexp.MustCompile(`(?s)<!-- mina-pr-review (\{"kind":"evidence".*?\}) -->.*?` + regexp.QuoteMeta(evidenceEnd))
 	markdownImage        = regexp.MustCompile(`!\[([^\]]*)\]\(([^)\s]+)\)`)
 	htmlImage            = regexp.MustCompile(`<img[^>]*>`)
-	htmlAttr             = regexp.MustCompile(`\b(alt|src)="([^"]*)"`)
+	htmlAttr             = regexp.MustCompile(`\s(alt|src)="([^"]*)"`)
 )
 
 type evidenceImage struct {
@@ -79,6 +79,9 @@ func (s *shotList) Set(value string) error {
 	scenario = strings.Join(strings.Fields(scenario), " ")
 	if !ok || path == "" || scenario == "" {
 		return errors.New("--shot must be <image path>=<one-line demo scenario>")
+	}
+	if strings.ContainsAny(scenario, "<>*[]") {
+		return errors.New("--shot scenarios cannot contain <, >, *, [ or ]")
 	}
 	*s = append(*s, shot{path: path, scenario: scenario})
 	return nil

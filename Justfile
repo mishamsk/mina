@@ -564,9 +564,10 @@ ui-evidence port="18083": build
 pr-review *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    bin={{ quote(justfile_directory() / "build/prreview/prreview") }}
-    go -C {{ quote(justfile_directory()) }} build -o "$bin" ./internal/tools/prreview
-    exec "$bin" "$@"
+    dir="$(mktemp -d "${TMPDIR:-/tmp}/prreview.XXXXXX")"
+    trap 'rm -rf "$dir"' EXIT
+    go -C {{ quote(justfile_directory()) }} build -o "$dir/prreview" ./internal/tools/prreview
+    "$dir/prreview" "$@"
 
 # Start an interactive agent: role [-C workdir] [--prompt-file path | prompt].
 [group('agents')]

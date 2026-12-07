@@ -16,12 +16,12 @@
 - `post` reads a JSON round with `round`, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, and optional `sessions`, `counts`, `signals`, `nits`, `summary`, `findings`.
 - Each finding has `severity` (`major`/`minor`), `path`, `line`, optional `start_line`, `title`, and `body`; IDs are `R<round>-F<n>` in input order.
 - A round posts as one COMMENT review on `reviewed_sha`; findings are placed against the PR diff, off-hunk lines become file-level threads, and files outside the PR diff are rejected.
-- Posting is idempotent per round and finding ID, serialized per PR by a `flock` under the git common dir, and refused while the shared account has a pending draft review.
+- A posted round is immutable: rerunning it with an inline finding it lacks fails. serialized per PR by a `flock` under the git common dir, and refused while the shared account has a pending draft review.
 - Replies are idempotent per `--key`, defaulting to a hash of target (the head for PR notes), its latest non-agent edit, and text.
-- Threads with authority comments cannot be resolved with a reply that declines the fix.
+- Threads with authority comments resolve only with a reply starting `fixed in` or `answered`.
 - Every rendered agent post and key passes a privacy lint for local paths, private hosts and addresses, and the machine name; acknowledgement quotes are exempt and their mentions are neutralized.
 - Thread comments past 100 and open PRs past 100 fail closed; CI reads `UNKNOWN` when the last listed PR commit is not the head.
-- The diff fingerprint hashes the exact base...head compare diff of the fetched commits; updates from main that touch none of the PR's files keep it. Diffs past GitHub's render limit cannot be fingerprinted.
+- The diff fingerprint hashes the exact base...head compare diff of the fetched commits; updates from main that touch none of the PR's files keep it. Diffs past GitHub's render limit cannot be fingerprinted; `state` reports the error and `merge` refuses.
 - Evidence is one marked PR-description block with scenario-titled images uploaded by `gh pr edit --attach`; `attach` requires the capture SHA to be the PR head.
 - Reconcile requires a current, fully fetchable evidence block when one exists or the description says `UI impact: yes`.
 - `approve` requires `--head` to equal the PR head, so an approval never pins a later push; the `approved` label is advisory and merge never reads it.

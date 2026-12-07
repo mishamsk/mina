@@ -86,34 +86,35 @@ type unacknowledged struct {
 }
 
 type digest struct {
-	Repo           string           `json:"repo"`
-	PR             int              `json:"pr"`
-	URL            string           `json:"url"`
-	Title          string           `json:"title"`
-	State          string           `json:"state"`
-	Draft          bool             `json:"draft"`
-	HeadRef        string           `json:"head_ref"`
-	HeadSHA        string           `json:"head_sha"`
-	BaseRef        string           `json:"base_ref"`
-	BaseSHA        string           `json:"base_ref_sha"`
-	Labels         []string         `json:"labels"`
-	CI             string           `json:"ci"`
-	Mergeable      string           `json:"mergeable"`
-	MergeState     string           `json:"merge_state"`
-	MergedAt       *time.Time       `json:"merged_at,omitempty"`
-	MergedBy       string           `json:"merged_by,omitempty"`
-	MergeCommit    string           `json:"merge_commit,omitempty"`
-	Viewer         string           `json:"viewer"`
-	Authority      authority        `json:"authority"`
-	Fingerprint    string           `json:"diff_fingerprint,omitempty"`
-	Description    string           `json:"description"`
-	Rounds         []roundDigest    `json:"rounds"`
-	Threads        []threadDigest   `json:"threads"`
-	Comments       []commentDigest  `json:"comments"`
-	OtherComments  int              `json:"other_comments"`
-	Unacknowledged []unacknowledged `json:"unacknowledged"`
-	Evidence       *evidenceBlock   `json:"evidence,omitempty"`
-	Reconcile      *reconcileReport `json:"reconcile,omitempty"`
+	Repo             string           `json:"repo"`
+	PR               int              `json:"pr"`
+	URL              string           `json:"url"`
+	Title            string           `json:"title"`
+	State            string           `json:"state"`
+	Draft            bool             `json:"draft"`
+	HeadRef          string           `json:"head_ref"`
+	HeadSHA          string           `json:"head_sha"`
+	BaseRef          string           `json:"base_ref"`
+	BaseSHA          string           `json:"base_ref_sha"`
+	Labels           []string         `json:"labels"`
+	CI               string           `json:"ci"`
+	Mergeable        string           `json:"mergeable"`
+	MergeState       string           `json:"merge_state"`
+	MergedAt         *time.Time       `json:"merged_at,omitempty"`
+	MergedBy         string           `json:"merged_by,omitempty"`
+	MergeCommit      string           `json:"merge_commit,omitempty"`
+	Viewer           string           `json:"viewer"`
+	Authority        authority        `json:"authority"`
+	Fingerprint      string           `json:"diff_fingerprint,omitempty"`
+	FingerprintError string           `json:"diff_fingerprint_error,omitempty"`
+	Description      string           `json:"description"`
+	Rounds           []roundDigest    `json:"rounds"`
+	Threads          []threadDigest   `json:"threads"`
+	Comments         []commentDigest  `json:"comments"`
+	OtherComments    int              `json:"other_comments"`
+	Unacknowledged   []unacknowledged `json:"unacknowledged"`
+	Evidence         *evidenceBlock   `json:"evidence,omitempty"`
+	Reconcile        *reconcileReport `json:"reconcile,omitempty"`
 }
 
 func newCommentDigest(c comment, kind, origin string) commentDigest {
@@ -132,7 +133,7 @@ func buildDigest(pr *pullRequest) *digest {
 	d := &digest{
 		Repo: pr.Repo.repo, PR: pr.Number, URL: pr.URL, Title: pr.Title, State: pr.State, Draft: pr.IsDraft,
 		HeadRef: pr.HeadRefName, HeadSHA: pr.HeadRefOid, BaseRef: pr.BaseRefName, BaseSHA: pr.BaseRefOid,
-		Labels: pr.Labels, CI: pr.ci(), Mergeable: pr.Mergeable, MergeState: pr.MergeStateStatus,
+		Labels: append([]string{}, pr.Labels...), CI: pr.ci(), Mergeable: pr.Mergeable, MergeState: pr.MergeStateStatus,
 		MergedAt: pr.MergedAt, MergedBy: pr.MergedBy, MergeCommit: pr.MergeCommit,
 		Viewer: pr.Viewer, Authority: auth, Description: stripMarkers(pr.Body),
 		Rounds: []roundDigest{}, Threads: []threadDigest{}, Comments: []commentDigest{}, Unacknowledged: []unacknowledged{},
@@ -323,8 +324,10 @@ func runState(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	d := buildDigest(pr)
 	if pr.State == "OPEN" {
+		// Fingerprinting can fail on oversized diffs; the rest of the digest
+		// stays readable.
 		if d.Fingerprint, err = diffFingerprint(ctx, g, pr); err != nil {
-			return err
+			d.FingerprintError = err.Error()
 		}
 	}
 	if *withReconcile {
