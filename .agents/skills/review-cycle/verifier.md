@@ -28,7 +28,7 @@ Does this defect exist at `{{HEAD}}`, caused by this PR, and at what severity?
 - A reply by the repo owner is the ruling of record. A defect that opposes it, or an earlier ruling or fix, stands only as a regression or on new evidence.
 - Refute a defect that is speculative, unreachable in a supported workflow, merely stylistic, the intended behavior, duplicate defensive validation, or based on internal misuse or corrupt state the diff does not make likely.
 - Keep local simplifications when the diff adds a redundant wrapper, one-use helper, duplicated API, single-implementation abstraction, dead exported surface or unused generic mechanism. Refute broad or aesthetic refactors.
-- Anchor `path` and `line` to the changed line that causes the defect. If no changed line does, it is pre-existing: refute it.
+- Anchor `path` and `line` to the line in the PR diff nearest the change that causes the defect, deleted lines included. If no change in the PR causes it, it is pre-existing: refute it.
 - Severity: `major` for definite regressions, bugs, implementation gaps, data loss or security issues; `minor` for concrete lower-impact defects; `nit` for local, low-impact maintainability issues.
 - `waived` is allowed only when the latest reply is `not fixing` and the defect holds as a minor not worth fixing in this PR.
 
