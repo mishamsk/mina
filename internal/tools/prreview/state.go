@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -237,56 +235,17 @@ func unacknowledgedItems(pr *pullRequest, auth authority) []unacknowledged {
 	return items
 }
 
-// diffFingerprint hashes the branch diff between the fetched base and head
-// commits without line offsets and blob IDs, so an update from main that leaves
-// the PR's own hunks intact keeps it.
+// diffFingerprint hashes the exact branch diff between the fetched base and
+// head commits. A file's hunks, offsets and blob IDs depend only on the merge
+// base and head versions of that file, so an update from main that touches none
+// of the PR's files keeps the fingerprint and any other change renews it.
 func diffFingerprint(ctx context.Context, g github, pr *pullRequest) (string, error) {
 	diff, err := g.raw(ctx, fmt.Sprintf("repos/%s/compare/%s...%s", pr.Repo.repo, pr.BaseRefOid, pr.HeadRefOid), "application/vnd.github.diff")
 	if err != nil {
 		return "", fmt.Errorf("read PR diff: %w", err)
 	}
-	return normalizedDiffHash(bytes.NewReader(diff))
-}
-
-var (
-	fingerprintLine = regexp.MustCompile(`^(diff --git |[-+ ]|rename (from|to) |(old|new) mode |new file mode |deleted file mode )`)
-	indexLine       = regexp.MustCompile(`^index [0-9a-f]+\.\.([0-9a-f]+)`)
-	// Hunk headers keep their section heading but drop line offsets, which
-	// shift whenever main changes earlier lines of the file.
-	hunkOffsets = regexp.MustCompile(`^@@ -\d+(,\d+)? \+\d+(,\d+)? @@`)
-)
-
-func normalizedDiffHash(diff io.Reader) (string, error) {
-	hash := sha256.New()
-	scanner := bufio.NewScanner(diff)
-	scanner.Buffer(make([]byte, 1024*1024), 64*1024*1024)
-	var postImage []byte
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		switch {
-		case bytes.HasPrefix(line, []byte("index ")):
-			if m := indexLine.FindSubmatch(line); m != nil {
-				postImage = append(postImage[:0], m[1]...)
-			}
-		case bytes.HasPrefix(line, []byte("Binary files ")):
-			// Binary diffs carry no content lines; the post-image blob stands in.
-			hash.Write(line)
-			hash.Write([]byte(" " + string(postImage) + "\n"))
-		case hunkOffsets.Match(line):
-			hash.Write(hunkOffsets.ReplaceAll(line, []byte("@@")))
-			hash.Write([]byte{'\n'})
-		case fingerprintLine.Match(line):
-			if bytes.HasPrefix(line, []byte("diff --git ")) {
-				postImage = postImage[:0]
-			}
-			hash.Write(line)
-			hash.Write([]byte{'\n'})
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return "", err
-	}
-	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
+	sum := sha256.Sum256(diff)
+	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
 type reconcileReport struct {

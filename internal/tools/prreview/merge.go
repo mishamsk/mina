@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 const (
@@ -127,7 +128,25 @@ func runMerge(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	mergeBody := map[string]any{"merge_method": "squash", "sha": pr.HeadRefOid}
 	if err := g.rest(ctx, "PUT", fmt.Sprintf("repos/%s/pulls/%d/merge", t.repo, t.pr), mergeBody, &merged); err != nil {
-		_ = g.rest(ctx, "DELETE", fmt.Sprintf("repos/%s/issues/comments/%d", t.repo, posted.ID), nil, nil)
+		// The request may have landed before failing or being interrupted, so
+		// check the outcome on a fresh context and drop the intent only when
+		// the PR is not merged.
+		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		var state struct {
+			Merged         bool   `json:"merged"`
+			MergeCommitSHA string `json:"merge_commit_sha"`
+		}
+		if checkErr := g.rest(cleanup, "GET", fmt.Sprintf("repos/%s/pulls/%d", t.repo, t.pr), nil, &state); checkErr != nil {
+			return fmt.Errorf("merge: %w; outcome unknown and the merge intent was kept: %v", err, checkErr)
+		}
+		if state.Merged {
+			report.Merged, report.MergeSHA = true, state.MergeCommitSHA
+			return writeJSON(stdout, report)
+		}
+		if delErr := g.rest(cleanup, "DELETE", fmt.Sprintf("repos/%s/issues/comments/%d", t.repo, posted.ID), nil, nil); delErr != nil {
+			return fmt.Errorf("merge: %w; delete merge intent: %v", err, delErr)
+		}
 		return fmt.Errorf("merge: %w", err)
 	}
 	report.Merged, report.MergeSHA = merged.Merged, merged.SHA
