@@ -96,7 +96,7 @@ const (
 )
 
 func runEvidence(ctx context.Context, args []string, stdout io.Writer) error {
-	if len(args) == 0 {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		return errors.New("usage: just pr-review evidence attach|verify [flags]")
 	}
 	switch args[0] {

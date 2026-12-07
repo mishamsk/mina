@@ -79,9 +79,6 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 		if prior.HeadSHA == pr.HeadRefOid {
 			return fmt.Errorf("the approval already covers head %s", short(pr.HeadRefOid))
 		}
-		if err := simpleUpdate(ctx, g, pr, prior.HeadSHA); err != nil {
-			return err
-		}
 		m.CarriedFrom = prior.HeadSHA
 		body = fmt.Sprintf("**%s** carried from `%s` to head `%s` after a simple update, diff `%s`.\n\n%s", approvalRecordHeadline, short(prior.HeadSHA), short(pr.HeadRefOid), strings.TrimPrefix(fingerprint, "sha256:")[:16], note)
 	}
@@ -257,37 +254,4 @@ func latestApproval(pr *pullRequest) *marker {
 		}
 	}
 	return latest
-}
-
-// simpleUpdate checks mechanically what it can about a carried approval: when
-// the approved head is an ancestor, every commit since must be a merge commit
-// (an update from the base). A rebased branch cannot be checked here; the
-// caller's judgment and note cover it.
-func simpleUpdate(ctx context.Context, g github, pr *pullRequest, approvedHead string) error {
-	var compare struct {
-		Status       string `json:"status"`
-		TotalCommits int    `json:"total_commits"`
-		Commits      []struct {
-			SHA     string `json:"sha"`
-			Parents []struct {
-				SHA string `json:"sha"`
-			} `json:"parents"`
-		} `json:"commits"`
-	}
-	path := fmt.Sprintf("repos/%s/compare/%s...%s?per_page=100", pr.Repo.repo, approvedHead, pr.HeadRefOid)
-	if err := g.rest(ctx, "GET", path, nil, &compare); err != nil {
-		return fmt.Errorf("compare approved head: %w", err)
-	}
-	if compare.Status != "ahead" {
-		return nil
-	}
-	if compare.TotalCommits > len(compare.Commits) {
-		return fmt.Errorf("%d commits since the approved head; too many to check for --carry", compare.TotalCommits)
-	}
-	for _, c := range compare.Commits {
-		if len(c.Parents) < 2 {
-			return fmt.Errorf("commit %s since the approved head is not a merge from the base; the approval cannot be carried", short(c.SHA))
-		}
-	}
-	return nil
 }

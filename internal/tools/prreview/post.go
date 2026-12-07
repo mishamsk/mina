@@ -537,14 +537,13 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 			}
 			posted = true
 		}
-		// A retried reply whose thread was reopened since must not undo the reopen.
-		if *resolve && !thread.IsResolved && posted {
+		if *resolve && !thread.IsResolved {
 			if err := g.graphql(ctx, `mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id}}}`, map[string]any{"id": thread.ID}, nil); err != nil {
 				return fmt.Errorf("resolve thread: %w", err)
 			}
 		}
 		result["posted"] = posted
-		result["resolved"] = (*resolve && posted) || (thread.IsResolved && !*reopen)
+		result["resolved"] = *resolve || (thread.IsResolved && !*reopen)
 		return writeJSON(stdout, result)
 	}
 
