@@ -202,7 +202,12 @@ type pullRequest struct {
 	Comments          []comment
 }
 
+// ci is the head commit's check rollup; it is UNKNOWN when the last listed
+// commit is not the head (for example past GitHub's 250-commit list cap).
 func (p *pullRequest) ci() string {
+	if p.Head.Oid != p.HeadRefOid {
+		return "UNKNOWN"
+	}
 	if p.Head.StatusCheckRollup == nil {
 		return "NONE"
 	}

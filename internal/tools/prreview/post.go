@@ -311,6 +311,9 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if err := noPendingReview(pr); err != nil {
+		return err
+	}
 	if pr.State != "OPEN" {
 		return fmt.Errorf("PR #%d is %s", pr.Number, strings.ToLower(pr.State))
 	}
@@ -454,6 +457,9 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if err := noPendingReview(pr); err != nil {
+		return err
+	}
 	auth := resolveAuthority(pr)
 	// The default key covers the target's latest non-agent content, so new or
 	// edited feedback gets a fresh reply even with the same text.
@@ -584,4 +590,15 @@ func quote(body string) string {
 		b.WriteString("> " + line)
 	}
 	return b.String()
+}
+
+// noPendingReview refuses to post while the shared account has a pending
+// draft review: GitHub allows one per user and may fold replies into it.
+func noPendingReview(pr *pullRequest) error {
+	for _, r := range pr.Reviews {
+		if r.State == "PENDING" && r.login() == pr.Viewer {
+			return fmt.Errorf("account %s has a pending draft review on PR #%d; submit or discard it before agents post", pr.Viewer, pr.Number)
+		}
+	}
+	return nil
 }

@@ -173,7 +173,9 @@ func prEvents(pr *pullRequest, before, after prSnapshot, unacked []unacknowledge
 		return append(events, watchEvent{Type: "pr_closed", PR: n})
 	}
 	if before.Head != after.Head {
-		external := pr.Head.Committer.Email == "noreply@github.com" || (pr.Head.Committer.User != nil && pr.Head.Committer.User.Login == "web-flow")
+		committer := pr.Head.Committer
+		webFlow := committer.Email == "noreply@github.com" || (committer.User != nil && committer.User.Login == "web-flow")
+		external := pr.Head.Oid == pr.HeadRefOid && webFlow
 		events = append(events, watchEvent{Type: "head_moved", PR: n, From: before.Head, To: after.Head, External: &external, By: pr.Head.Committer.Name})
 	}
 	if before.Draft != after.Draft {

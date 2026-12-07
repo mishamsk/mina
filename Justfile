@@ -559,11 +559,14 @@ ui-evidence port="18083": build
 
 # Read and post PR review state on GitHub: state, post, reply, evidence, approve, merge, or watch.
 [group('dev-tooling')]
+[no-cd]
 [positional-arguments]
 pr-review *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    exec go run ./internal/tools/prreview "$@"
+    bin={{ quote(justfile_directory() / "build/prreview/prreview") }}
+    go -C {{ quote(justfile_directory()) }} build -o "$bin" ./internal/tools/prreview
+    exec "$bin" "$@"
 
 # Start an interactive agent: role [-C workdir] [--prompt-file path | prompt].
 [group('agents')]

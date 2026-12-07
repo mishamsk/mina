@@ -87,7 +87,10 @@ func (s *shotList) Set(value string) error {
 
 var imageExtensions = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true}
 
-const maxImageBytes = 10 << 20
+const (
+	maxImageBytes  = 10 << 20
+	maxAttachments = 50
+)
 
 func runEvidence(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 {
@@ -146,8 +149,8 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
-	if len(shots) == 0 {
-		return errors.New("at least one --shot is required")
+	if len(shots) == 0 || len(shots) > maxAttachments {
+		return fmt.Errorf("pass 1 to %d --shot flags (gh attaches at most %d files per edit)", maxAttachments, maxAttachments)
 	}
 	if *captureSHA == "" {
 		out, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()

@@ -87,12 +87,12 @@ var privacyPatterns = []struct {
 	name    string
 	pattern *regexp.Regexp
 }{
-	{"local home path", regexp.MustCompile(`(?i)(/Users/|/home/|[A-Z]:\\Users\\)[^\s/\\]+`)},
+	{"local home path", regexp.MustCompile(`(?i)(^|[^\w./-])(/Users/|/home/|[A-Z]:\\Users\\)[^\s/\\]+`)},
 	{"local temp path", regexp.MustCompile(`(/private/var/|/var/folders/|/private/tmp/|/tmp/claude)`)},
 	{"agent thread storage", regexp.MustCompile(`\.bb/thread-storage`)},
 	{"file URL", regexp.MustCompile(`(?i)file://`)},
 	{"tailnet host", regexp.MustCompile(`(?i)\b[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net\b`)},
-	{"mDNS host", regexp.MustCompile(`(?i)\b[a-z0-9-]+\.local\b`)},
+	{"mDNS host", regexp.MustCompile(`(^|[^\w.])[A-Za-z0-9-]+\.local\b`)},
 	{"private network address", regexp.MustCompile(`\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b`)},
 }
 

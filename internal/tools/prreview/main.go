@@ -89,6 +89,19 @@ func parseFlags(flags *flag.FlagSet, args []string) error {
 // resolve fills in the repository and PR number from the current checkout when
 // they were not given.
 func (t *target) resolve(ctx context.Context, gh github, needPR bool) error {
+	if needPR && t.pr == 0 {
+		// gh selects the current branch's PR only without --repo.
+		if t.repo != "" {
+			return errors.New("--pr is required with --repo")
+		}
+		var pr struct {
+			Number int `json:"number"`
+		}
+		if err := gh.cliJSON(ctx, &pr, "pr", "view", "--json", "number"); err != nil {
+			return fmt.Errorf("resolve the current branch's PR (pass --pr): %w", err)
+		}
+		t.pr = pr.Number
+	}
 	if t.repo == "" {
 		var repo struct {
 			NameWithOwner string `json:"nameWithOwner"`
@@ -100,15 +113,6 @@ func (t *target) resolve(ctx context.Context, gh github, needPR bool) error {
 	}
 	if _, _, ok := strings.Cut(t.repo, "/"); !ok {
 		return fmt.Errorf("--repo must be owner/name, got %q", t.repo)
-	}
-	if needPR && t.pr == 0 {
-		var pr struct {
-			Number int `json:"number"`
-		}
-		if err := gh.cliJSON(ctx, &pr, "pr", "view", "--repo", t.repo, "--json", "number"); err != nil {
-			return fmt.Errorf("resolve the current branch's PR (pass --pr): %w", err)
-		}
-		t.pr = pr.Number
 	}
 	return nil
 }
