@@ -1,19 +1,26 @@
-# Repository guardrails: no admin merges, no pushes to main, no repository settings changes.
+# Repository guardrails: no raw merges or PR comments, no pushes to main, no repository settings changes.
 # Codex rules match exact argument prefixes only, so they cover the listed leading command forms; GitHub branch rules stay the real gate.
 
 prefix_rule(
-    pattern = ["gh", "pr", "merge", "--admin"],
+    pattern = ["gh", "pr", "merge"],
     decision = "forbidden",
-    justification = "Admin merges bypass branch protection. Merge an approved PR with gh pr merge without --admin.",
-    match = [["gh", "pr", "merge", "--admin", "12"]],
+    justification = "Merge an approved PR with just pr-review merge; it checks the recorded approval and merge guards.",
+    match = [["gh", "pr", "merge", "12", "--squash"], ["gh", "pr", "merge", "--admin", "12"]],
+    not_match = [["gh", "pr", "view", "12"]],
 )
 
 prefix_rule(
-    pattern = ["gh", "pr", "merge"],
-    decision = "prompt",
-    justification = "Codex rules cannot see --admin after the PR argument, so every merge needs approval.",
-    match = [["gh", "pr", "merge", "12", "--squash"]],
-    not_match = [["gh", "pr", "view", "12"]],
+    pattern = ["gh", "pr", ["comment", "review"]],
+    decision = "forbidden",
+    justification = "Post PR comments, reviews and replies with just pr-review so every agent post carries its marker.",
+    match = [["gh", "pr", "comment", "12", "--body", "x"], ["gh", "pr", "review", "12", "--approve"]],
+    not_match = [["gh", "pr", "edit", "12", "--add-label", "x"]],
+)
+
+prefix_rule(
+    pattern = ["just", "pr-review"],
+    decision = "allow",
+    justification = "Mina's factory interface for PR review state, posts, evidence, approvals, guarded merges and change detection.",
 )
 
 MAIN_REFS = ["main", "+main", ":main", "HEAD:main", "+HEAD:main", "main:main", "refs/heads/main", "+refs/heads/main", ":refs/heads/main", "HEAD:refs/heads/main", "+HEAD:refs/heads/main"]

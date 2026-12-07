@@ -22,8 +22,6 @@ This repository is Mina, a local-first personal finance system implemented in Go
 
 ## Infra & Dev Practices
 
-- Never touch any deployed Mina instance, such as a personal home deployment: do not connect to it, deploy to it, restart it, read its data or change its configuration. Agent work is project development only.
-- Repository deny rules in `.claude/settings.json` and `.codex/rules/` block common command forms of admin merges, pushes to `main` and repository settings changes. Never work around them or use unmatched forms; `main` changes only through pull requests.
 - Project-related environment issues: diagnose and fix them yourself — e.g. kill stale `mina` dev/test server processes holding project ports (18080/18081, `just dev`), remove leftover project processes or artifacts, then retry. Stop and ask only for failures outside the project's scope (shell, Go toolchain, OS-level breakage).
 - The Justfile is the only owner of developer recipes. Run formatting, tests, checks, hooks, and scripts through `just`.
 - `scripts/` contains repo scripts, not product code. Manual benchmark recipes are never agent-required checks and must not be run unless the user explicitly asks.
@@ -52,5 +50,29 @@ For every commit:
 - Do not run tests or broad validation for pure documentation changes, or for tooling/developer-recipe changes that do not touch application code.
 - For changes that alter implicit contracts, side effects, ownership boundaries, or invariants that are not obvious from API docs update the relevant package docs in the same commit.
 
-- When working from a plan document, follow its verification workflow verbatim; its review-loop invocation must use `just review-loop --plan "<repo-relative plan path>"`.
-- Otherwise, run `just review-loop --goal "<short task/goal summary; review-relevant constraints or decisions>"` at the end of your work. Rebase sessions are exempt and must not run review-loop.
+- When working from a plan document, follow its verification workflow verbatim.
+- Factory PRs are reviewed only through the review rounds their PR owner schedules; see Software Factory.
+
+## Software Factory
+
+Agents deliver work as pull requests: one Kata issue, one branch, one PR, one gt worktree.
+
+Standing rules:
+
+- Never touch any deployed Mina instance, such as the repo owner's home deployment: do not connect to it, deploy to it, restart it, read its data or change its configuration. Agent work is project development only.
+- `main` is PR-only. Never push to it. Repository deny rules in `.claude/settings.json` and `.codex/rules/` block common command forms of raw merges, raw PR comments, pushes to `main` and settings changes; never work around them or use unmatched forms.
+- The human authority is the owner of the PR's base repository, read at runtime by `just pr-review`. Approvals count only when the repo owner gives them in agent chat or bb; nothing on GitHub is an approval.
+- Agents resolve the review threads they addressed, each with a terse reply saying how; a thread that waits on the repo owner stays open.
+- No lost work. A branch with progress joins its feature's PR effort and goes away only when that PR merges. Back up before risky updates; never reset, discard or force-push work.
+- Kata is the only tracker.
+
+Roles and skills:
+
+- Coordinator: `merge-train`, which replaces the general coordinator skill's review loop and merge rules in this repo.
+- PR owner, one bb thread per PR in its worktree: `pr-owner`.
+- Implementer, in the same worktree: `pr-implementer`.
+- Review-cycle owner, a fresh bb thread per round in the same worktree: `review-cycle`, which holds the role cards.
+- Native reviews, role cards, aggregators and verifiers run as headless CLI sessions (`claude -p`, `codex exec`), never as bb threads. Each selected role card runs in its own session.
+- Every PR uses exactly two review providers, starting with one other than the implementer's; the coordinator picks the two when more are available.
+
+Work authority: push task branches, open and update PRs, post and resolve through `just pr-review`, set labels, rerun a failed required job once per SHA, run pr-watch, and merge a PR the repo owner approved with `just pr-review merge`. Repository settings change only through an action list the repo owner approved.

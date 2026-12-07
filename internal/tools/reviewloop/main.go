@@ -872,7 +872,7 @@ func createNumberedFile(dir string, baseName string, ext string) (string, error)
 }
 
 func loadTemplates(root string) (reviewTemplates, error) {
-	reviewRoot := filepath.Join(root, "docs", "agents", "review")
+	reviewRoot := filepath.Join(root, "internal", "tools", "reviewloop", "templates")
 
 	claudeReviewer, err := readTemplate(filepath.Join(reviewRoot, "claude_reviewer_template.md"))
 	if err != nil {
@@ -919,12 +919,12 @@ func readTemplate(path string) (string, error) {
 }
 
 func loadReviewerPrompts(root string) (map[string]reviewerPrompt, error) {
-	pattern := filepath.Join(root, "docs", "agents", "review", "reviewer-prompts", "*.md")
+	pattern := filepath.Join(root, ".agents", "skills", "review-cycle", "roles", "*.md")
 	return loadReviewerPromptSet(pattern, true)
 }
 
 func loadFrontendReviewerPrompts(root string) (map[string]reviewerPrompt, error) {
-	pattern := filepath.Join(root, "docs", "agents", "review", "frontend-reviewer-prompts", "*.md")
+	pattern := filepath.Join(root, ".agents", "skills", "review-cycle", "roles", "frontend", "*.md")
 	return loadReviewerPromptSet(pattern, false)
 }
 

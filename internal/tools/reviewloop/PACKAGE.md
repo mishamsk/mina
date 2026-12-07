@@ -13,10 +13,11 @@
 - Aggregation only deduplicates supplied findings and suppresses duplicates of earlier validator rejections; it retains one original version per finding without judging validity or evidence. Only independent Codex validators reject findings, and only their rejections enter review history; aggregator rejection blocks fail the invocation.
 - The guardian is consulted before fixing validated findings and after each completed review; its clean stop requires a completed review with no pending findings. Selecting no reviewers also succeeds without a review or guardian decision. Clean exits succeed, stalled reviews exit 1, and unavailable providers or stage failures exit 2; decisions, findings, and fix summaries remain in ignored review history.
 - Backend application selection includes configuration, background execution, concrete providers, shared backend helpers, and hand-written CLI and MCP surface code so accounting-data migration risks receive compatibility review wherever they originate.
+- Prompt templates live in `templates/`; reviewer focus comes from the `review-cycle` skill's role cards, `roles/*.md` for repository reviewers and `roles/frontend/*.md` for frontend reviewers, so card edits change this loop too.
 - Generated application outputs are excluded; their declarative inputs and generators remain reviewable.
 - Each invocation owns one unique ignored `build/.reviewloop-*` scratch directory, gives it to child agents through `TMPDIR` and `GOTMPDIR`, and removes only that directory best-effort without changing the review outcome when cleanup is incomplete.
 
 ## Boundaries
 
-- Owns: reviewer selection, prompt generation, local review-session orchestration, and enforcement of the guardian decision protocol.
-- Does not own: application behavior, contract policy, reviewer judgment, or issue tracking.
+- Owns: reviewer selection, its prompt templates, prompt generation, local review-session orchestration, and enforcement of the guardian decision protocol.
+- Does not own: application behavior, contract policy, role card content, reviewer judgment, or issue tracking.
