@@ -53,7 +53,7 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := g.rest(ctx, "GET", fmt.Sprintf("repos/%s/labels/%s", t.repo, labelApproved), nil, nil); err != nil {
 		return fmt.Errorf("label %q must exist in the repository: %w", labelApproved, err)
 	}
-	fingerprint, err := diffFingerprint(ctx, g, t)
+	fingerprint, err := diffFingerprint(ctx, g, pr)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func mergeGuards(ctx context.Context, g github, pr *pullRequest) (*mergeReport, 
 		problem("PR is labelled %s", labelNotCrossReviewed)
 	}
 	var err error
-	if report.Fingerprint, err = diffFingerprint(ctx, g, pr.Repo); err != nil {
+	if report.Fingerprint, err = diffFingerprint(ctx, g, pr); err != nil {
 		return nil, err
 	}
 	for _, c := range pr.Comments {

@@ -147,7 +147,8 @@ type reviewThread struct {
 	Path       string `json:"path"`
 	Line       *int   `json:"line"`
 	Comments   struct {
-		Nodes []comment `json:"nodes"`
+		TotalCount int       `json:"totalCount"`
+		Nodes      []comment `json:"nodes"`
 	} `json:"comments"`
 }
 
@@ -323,8 +324,13 @@ func (g github) fetchPR(ctx context.Context, t target) (*pullRequest, error) {
 	}
 	var err error
 	if pr.Threads, err = connection[reviewThread](ctx, g, t, "reviewThreads",
-		"id isResolved isOutdated path line comments(first:100){nodes{"+commentFields+"}}"); err != nil {
+		"id isResolved isOutdated path line comments(first:100){totalCount nodes{"+commentFields+"}}"); err != nil {
 		return nil, err
+	}
+	for _, thread := range pr.Threads {
+		if thread.Comments.TotalCount > len(thread.Comments.Nodes) {
+			return nil, fmt.Errorf("thread %s has %d comments; more than 100 per thread is unsupported", thread.ID, thread.Comments.TotalCount)
+		}
 	}
 	if pr.Reviews, err = connection[review](ctx, g, t, "reviews", commentFields+" state commit{oid}"); err != nil {
 		return nil, err

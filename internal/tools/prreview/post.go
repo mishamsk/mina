@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // roundInput is the review-cycle owner's round record and verified findings.
@@ -76,14 +77,12 @@ func (in *roundInput) validate() error {
 	if len(problems) > 0 {
 		return errors.New("invalid round input: " + strings.Join(problems, "; "))
 	}
-	texts := append([]string{in.Summary, in.Provider, in.ImplementerProvider}, in.Sessions...)
-	texts = append(texts, in.Signals...)
-	texts = append(texts, in.Nits...)
-	if err := privacyLint("round record", strings.Join(texts, "\n")); err != nil {
+	// Lint the rendered payloads so every published field is covered.
+	if err := privacyLint("round record", in.record()); err != nil {
 		return err
 	}
 	for i, f := range in.Findings {
-		if err := privacyLint(fmt.Sprintf("finding %d", i+1), f.Title+"\n"+f.Body); err != nil {
+		if err := privacyLint(fmt.Sprintf("finding %d", i+1), in.findingBody(i+1, f, true)+"\n"+f.Path); err != nil {
 			return err
 		}
 	}
@@ -407,7 +406,7 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 	file := flags.String("body-file", "", "reply text file (\"-\" for stdin)")
 	resolve := flags.Bool("resolve", false, "resolve the thread after replying")
 	reopen := flags.Bool("reopen", false, "reopen the thread before replying")
-	key := flags.String("key", "", "idempotency key (default: hash of target and text)")
+	key := flags.String("key", "", "idempotency key (default: hash of target, its latest non-agent edit, and text)")
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
@@ -426,7 +425,7 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 	case *resolve && *reopen:
 		return errors.New("pass either --resolve or --reopen")
 	}
-	if err := privacyLint("reply", body); err != nil {
+	if err := privacyLint("reply", body+"\n"+*key); err != nil {
 		return err
 	}
 	g := github{}
@@ -443,9 +442,12 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		return err
 	}
 	auth := resolveAuthority(pr)
-	targetID := *threadRef + *ackRef
-	if *key == "" {
-		*key = shortHash(targetID + "\x00" + body)
+	// The default key covers the target's latest non-agent content, so new or
+	// edited feedback gets a fresh reply even with the same text.
+	defaultKey := func(targetID string, version time.Time) {
+		if *key == "" {
+			*key = shortHash(targetID + "\x00" + version.Format(time.RFC3339Nano) + "\x00" + body)
+		}
 	}
 	alreadyPosted := func(comments []comment) bool {
 		for _, c := range comments {
@@ -455,14 +457,21 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		return false
 	}
-	result := map[string]any{"key": *key}
+	result := map[string]any{}
 
 	if *threadRef != "" {
 		thread, err := findThread(pr, *threadRef)
 		if err != nil {
 			return err
 		}
-		result["thread"] = thread.ID
+		var latest time.Time
+		for _, c := range thread.Comments.Nodes {
+			if classify(c, pr.Viewer, auth) != originAgent && c.version().After(latest) {
+				latest = c.version()
+			}
+		}
+		defaultKey(thread.ID, latest)
+		result["key"], result["thread"] = *key, thread.ID
 		if len(thread.Comments.Nodes) > 0 && classify(thread.Comments.Nodes[0], pr.Viewer, auth) == originAuthority &&
 			*resolve && strings.HasPrefix(strings.ToLower(body), "not fixing") {
 			return errors.New("the authority's threads cannot be resolved as not fixing; reply with reasoning and leave the thread open")
@@ -491,17 +500,22 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		return writeJSON(stdout, result)
 	}
 
-	m := marker{Kind: kindNote, Key: *key}
+	var m marker
 	full := body
 	if *ackRef != "" {
-		quoted, err := findAckTarget(pr, *ackRef)
+		acked, err := findAckTarget(pr, *ackRef)
 		if err != nil {
 			return err
 		}
+		defaultKey(acked.ID, acked.version())
 		m = marker{Kind: kindAck, Ack: *ackRef, Key: *key}
-		full = quote(quoted) + "\n\n" + body
+		full = quote(acked.Body) + "\n\n" + body
 		result["ack"] = *ackRef
+	} else {
+		defaultKey("", time.Time{})
+		m = marker{Kind: kindNote, Key: *key}
 	}
+	result["key"] = *key
 	posted := false
 	if !alreadyPosted(pr.Comments) {
 		if err := g.rest(ctx, "POST", fmt.Sprintf("repos/%s/issues/%d/comments", t.repo, t.pr), map[string]any{"body": withMarker(full, m)}, nil); err != nil {
@@ -528,18 +542,18 @@ func findThread(pr *pullRequest, ref string) (reviewThread, error) {
 	return reviewThread{}, fmt.Errorf("thread %q not found on PR #%d", ref, pr.Number)
 }
 
-func findAckTarget(pr *pullRequest, id string) (string, error) {
+func findAckTarget(pr *pullRequest, id string) (comment, error) {
 	for _, c := range pr.Comments {
 		if c.ID == id {
-			return c.Body, nil
+			return c, nil
 		}
 	}
 	for _, r := range pr.Reviews {
 		if r.ID == id {
-			return r.Body, nil
+			return r.comment, nil
 		}
 	}
-	return "", fmt.Errorf("timeline comment or review %q not found on PR #%d", id, pr.Number)
+	return comment{}, fmt.Errorf("timeline comment or review %q not found on PR #%d", id, pr.Number)
 }
 
 // quote renders the first lines of an acknowledged comment as a blockquote.

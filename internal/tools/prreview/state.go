@@ -237,25 +237,43 @@ func unacknowledgedItems(pr *pullRequest, auth authority) []unacknowledged {
 	return items
 }
 
-// diffFingerprint hashes the PR's branch diff reduced to file headers and
-// changed lines, so an update from main that leaves the PR's own changes
-// intact keeps the fingerprint.
-func diffFingerprint(ctx context.Context, g github, t target) (string, error) {
-	diff, err := g.raw(ctx, fmt.Sprintf("repos/%s/pulls/%d", t.repo, t.pr), "application/vnd.github.diff")
+// diffFingerprint hashes the branch diff between the fetched base and head
+// commits, reduced to file headers, modes, binary blob identities and changed
+// lines, so an update from main that leaves the PR's own changes intact keeps
+// it.
+func diffFingerprint(ctx context.Context, g github, pr *pullRequest) (string, error) {
+	diff, err := g.raw(ctx, fmt.Sprintf("repos/%s/compare/%s...%s", pr.Repo.repo, pr.BaseRefOid, pr.HeadRefOid), "application/vnd.github.diff")
 	if err != nil {
 		return "", fmt.Errorf("read PR diff: %w", err)
 	}
 	return normalizedDiffHash(bytes.NewReader(diff))
 }
 
-var fingerprintLine = regexp.MustCompile(`^(diff --git |[-+]|rename (from|to) |new file mode |deleted file mode |Binary files )`)
+var (
+	fingerprintLine = regexp.MustCompile(`^(diff --git |[-+]|rename (from|to) |(old|new) mode |new file mode |deleted file mode )`)
+	indexLine       = regexp.MustCompile(`^index [0-9a-f]+\.\.([0-9a-f]+)`)
+)
 
 func normalizedDiffHash(diff io.Reader) (string, error) {
 	hash := sha256.New()
 	scanner := bufio.NewScanner(diff)
 	scanner.Buffer(make([]byte, 1024*1024), 64*1024*1024)
+	var postImage []byte
 	for scanner.Scan() {
-		if line := scanner.Bytes(); fingerprintLine.Match(line) {
+		line := scanner.Bytes()
+		switch {
+		case bytes.HasPrefix(line, []byte("index ")):
+			if m := indexLine.FindSubmatch(line); m != nil {
+				postImage = append(postImage[:0], m[1]...)
+			}
+		case bytes.HasPrefix(line, []byte("Binary files ")):
+			// Binary diffs carry no content lines; the post-image blob stands in.
+			hash.Write(line)
+			hash.Write([]byte(" " + string(postImage) + "\n"))
+		case fingerprintLine.Match(line):
+			if bytes.HasPrefix(line, []byte("diff --git ")) {
+				postImage = postImage[:0]
+			}
 			hash.Write(line)
 			hash.Write([]byte{'\n'})
 		}
@@ -341,7 +359,7 @@ func runState(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	d := buildDigest(pr)
 	if pr.State == "OPEN" {
-		if d.Fingerprint, err = diffFingerprint(ctx, g, t); err != nil {
+		if d.Fingerprint, err = diffFingerprint(ctx, g, pr); err != nil {
 			return err
 		}
 	}
