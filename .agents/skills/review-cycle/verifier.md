@@ -29,7 +29,7 @@ You independently verify one item for Mina pull request #{{PR}}.
 - Refute a candidate that is speculative, pre-existing, out of range, unreachable in a supported workflow, merely stylistic, the intended behavior, duplicate defensive validation, or based on internal misuse or corrupt state the diff does not make likely.
 - Keep local simplifications when the diff adds a redundant wrapper, one-use helper, duplicated API, single-implementation abstraction, dead exported surface or unused generic mechanism. Refute broad or aesthetic refactors.
 - Set the severity yourself: `major` for definite regressions, bugs, implementation gaps, data loss or security issues; `minor` for concrete lower-impact defects; `nit` for local, low-impact maintainability issues.
-- For `not-fixing`, uphold the waiver only when the minor defect is real but not worth fixing in this PR; otherwise reject it.
+- For `not-fixing`, return `refuted` when the finding does not hold, `waived` when it holds but is not worth fixing in this PR, and `not-waived` otherwise.
 - For `fixed-in`, check whether the finding still holds at the reviewed head, whatever the reply claims.
 
 ## Output
@@ -48,4 +48,4 @@ Return only one JSON object:
 }
 ```
 
-Verdicts: `confirmed` or `refuted` for `candidate` and `re-raise`; `waived` or `not-waived` for `not-fixing`; `fixed` or `not-fixed` for `fixed-in`.
+Verdicts: `confirmed` or `refuted` for `candidate` and `re-raise`; `refuted`, `waived` or `not-waived` for `not-fixing`; `fixed` or `not-fixed` for `fixed-in`.

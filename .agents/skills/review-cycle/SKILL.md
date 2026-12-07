@@ -44,6 +44,7 @@ The PR owner's brief gives: the PR number, the mode (`round` or `disposition`), 
    - a confirmed re-raise on a resolved thread: `--reopen`;
    - `not-fixed`: `--reopen` with `not fixed at <sha>: <ruling>`;
    - `waived`: `--resolve` with the ruling, unless the repo owner commented on the thread, which then stays open for the repo owner; add the item to the PR's single follow-up Kata issue, creating it on the first waiver;
+   - `refuted` on a `not fixing` reply: `--resolve` with the ruling, under the same repo owner exception and with no follow-up;
    - `not-waived` and refuted re-raises: the ruling only; the thread stays as it is.
 8. Report to the PR owner: round ID, reviewed SHA, phase and provider, counts, new finding IDs, reopened and `not-waived` thread IDs, signals, and the phase state: `clean` (no new verified major or minor), `findings`, or `limit`.
 
