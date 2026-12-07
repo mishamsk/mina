@@ -16,52 +16,55 @@ prefix_rule(
     not_match = [["gh", "pr", "view", "12"]],
 )
 
+MAIN_REFS = ["main", "+main", ":main", "HEAD:main", "+HEAD:main", "main:main", "refs/heads/main", "+refs/heads/main", ":refs/heads/main", "HEAD:refs/heads/main", "+HEAD:refs/heads/main"]
+PUSH_FLAGS = ["-f", "--force", "--force-with-lease", "--force-if-includes", "--no-verify", "-u", "--set-upstream", "-d", "--delete", "--atomic"]
+ALL_REFS = ["--all", "--mirror"]
+PUSH_MAIN = "main is PR-only. Push a task branch and open a pull request."
+
 prefix_rule(
-    pattern = [
-        "git",
-        "push",
-        "origin",
-        ["main", "+main", "HEAD:main", "main:main", "refs/heads/main", "HEAD:refs/heads/main", "--all", "--mirror"],
-    ],
+    pattern = ["git", "push", "origin", MAIN_REFS + ALL_REFS],
     decision = "forbidden",
-    justification = "main is PR-only. Push a task branch and open a pull request.",
-    match = [["git", "push", "origin", "main"], ["git", "push", "origin", "HEAD:main"]],
+    justification = PUSH_MAIN,
+    match = [["git", "push", "origin", "main"], ["git", "push", "origin", ":main"], ["git", "push", "origin", "--all"]],
     not_match = [["git", "push", "origin", "feature-branch"], ["git", "push", "-f", "origin", "feature-branch"]],
 )
 
 prefix_rule(
-    pattern = [
-        "git",
-        "push",
-        ["-f", "--force", "--force-with-lease", "--no-verify", "-u", "--set-upstream"],
-        "origin",
-        ["main", "+main", "HEAD:main", "main:main", "refs/heads/main", "HEAD:refs/heads/main"],
-    ],
+    pattern = ["git", "push", PUSH_FLAGS, "origin", MAIN_REFS],
     decision = "forbidden",
-    justification = "main is PR-only. Push a task branch and open a pull request.",
-    match = [["git", "push", "-u", "origin", "main"], ["git", "push", "--force", "origin", "HEAD:main"]],
+    justification = PUSH_MAIN,
+    match = [["git", "push", "-u", "origin", "main"], ["git", "push", "--delete", "origin", "main"]],
     not_match = [["git", "push", "-u", "origin", "feature-branch"]],
 )
 
 prefix_rule(
-    pattern = [
-        "git",
-        "push",
-        "origin",
-        ["-f", "--force", "--force-with-lease", "--no-verify", "-u", "--set-upstream"],
-        ["main", "+main", "HEAD:main", "main:main", "refs/heads/main", "HEAD:refs/heads/main"],
-    ],
+    pattern = ["git", "push", "origin", PUSH_FLAGS, MAIN_REFS],
     decision = "forbidden",
-    justification = "main is PR-only. Push a task branch and open a pull request.",
-    match = [["git", "push", "origin", "--force", "main"]],
+    justification = PUSH_MAIN,
+    match = [["git", "push", "origin", "--force", "main"], ["git", "push", "origin", "--delete", "main"]],
     not_match = [["git", "push", "origin", "--force", "feature-branch"]],
 )
 
 prefix_rule(
-    pattern = ["git", "push", ["--all", "--mirror"]],
+    pattern = ["git", "push", PUSH_FLAGS, PUSH_FLAGS, "origin", MAIN_REFS],
+    decision = "forbidden",
+    justification = PUSH_MAIN,
+    match = [["git", "push", "-f", "-u", "origin", "main"]],
+    not_match = [["git", "push", "-f", "-u", "origin", "feature-branch"]],
+)
+
+prefix_rule(
+    pattern = ["git", "push", ALL_REFS],
     decision = "forbidden",
     justification = "Pushing all refs includes main, which is PR-only. Push one task branch.",
     match = [["git", "push", "--all"], ["git", "push", "--mirror", "origin"]],
+)
+
+prefix_rule(
+    pattern = ["git", "push", PUSH_FLAGS, ALL_REFS],
+    decision = "forbidden",
+    justification = "Pushing all refs includes main, which is PR-only. Push one task branch.",
+    match = [["git", "push", "--force", "--all", "origin"]],
 )
 
 prefix_rule(
@@ -103,7 +106,7 @@ prefix_rule(
 prefix_rule(
     pattern = ["gh", "api", ["-X", "--method"], ["POST", "PUT", "PATCH", "DELETE"]],
     decision = "forbidden",
-    justification = "Raw REST writes can change repository settings or main. Use the dedicated gh subcommand.",
+    justification = "Raw REST writes can change repository settings or main. Use a dedicated gh subcommand, or ask the user.",
     match = [["gh", "api", "-X", "PUT", "repos/o/r/rulesets/1"]],
     not_match = [["gh", "api", "-X", "GET", "repos/o/r"], ["gh", "api", "graphql"]],
 )
@@ -111,5 +114,5 @@ prefix_rule(
 prefix_rule(
     pattern = ["gh", "api", ["-XPOST", "-XPUT", "-XPATCH", "-XDELETE", "--method=POST", "--method=PUT", "--method=PATCH", "--method=DELETE"]],
     decision = "forbidden",
-    justification = "Raw REST writes can change repository settings or main. Use the dedicated gh subcommand.",
+    justification = "Raw REST writes can change repository settings or main. Use a dedicated gh subcommand, or ask the user.",
 )

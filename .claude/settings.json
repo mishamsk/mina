@@ -50,11 +50,20 @@
       "Bash(gh api *--method=PUT*)",
       "Bash(gh api *--method=PATCH*)",
       "Bash(gh api *--method=DELETE*)",
-      "Bash(gh api *repos/* -f *)",
-      "Bash(gh api *repos/* -F *)",
-      "Bash(gh api *repos/* --field *)",
-      "Bash(gh api *repos/* --raw-field *)",
-      "Bash(gh api *repos/* --input *)"
+      "Bash(gh api *repos/* -f*)",
+      "Bash(gh api *repos/* -F*)",
+      "Bash(gh api *repos/* --field*)",
+      "Bash(gh api *repos/* --raw-field*)",
+      "Bash(gh api * -f*repos/*)",
+      "Bash(gh api * -F*repos/*)",
+      "Bash(gh api * --field*repos/*)",
+      "Bash(gh api * --raw-field*repos/*)",
+      "Bash(gh api -f*repos/*)",
+      "Bash(gh api -F*repos/*)",
+      "Bash(gh api --field*repos/*)",
+      "Bash(gh api --raw-field*repos/*)",
+      "Bash(gh api *--input*)",
+      "Bash(gh api graphql*mutation*)"
     ]
   }
 }
