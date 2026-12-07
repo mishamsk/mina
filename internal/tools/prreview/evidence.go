@@ -212,6 +212,9 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 	if err != nil {
 		return err
 	}
+	if *captureSHA != pr.HeadRefOid {
+		return fmt.Errorf("capture SHA %s is not the PR head %s; push first and capture at the head", short(*captureSHA), short(pr.HeadRefOid))
+	}
 	body := replaceEvidenceBlock(pr.Body, block.String())
 	bodyFile := filepath.Join(dir, "body.md")
 	if err := os.WriteFile(bodyFile, []byte(body), 0o600); err != nil {

@@ -20,6 +20,7 @@ const (
 func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	var t target
 	flags := newFlags("approve", &t)
+	head := flags.String("head", "", "full head SHA the authority approved (required)")
 	text := flags.String("note", "", "where and when the authority approved, e.g. a bb message reference")
 	file := flags.String("note-file", "", "note file (\"-\" for stdin)")
 	if err := parseFlags(flags, args); err != nil {
@@ -31,6 +32,9 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	if note = strings.TrimSpace(note); note == "" {
 		return errors.New("--note is required")
+	}
+	if !shaPattern.MatchString(*head) {
+		return errors.New("--head must be the full SHA the authority approved")
 	}
 	if err := privacyLint("approval note", note); err != nil {
 		return err
@@ -50,6 +54,9 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	if pr.State != "OPEN" {
 		return fmt.Errorf("PR #%d is %s", pr.Number, strings.ToLower(pr.State))
+	}
+	if *head != pr.HeadRefOid {
+		return fmt.Errorf("approved head %s is not the PR head %s; ask the authority to approve the current head", short(*head), short(pr.HeadRefOid))
 	}
 	if err := g.rest(ctx, "GET", fmt.Sprintf("repos/%s/labels/%s", t.repo, labelApproved), nil, nil); err != nil {
 		return fmt.Errorf("label %q must exist in the repository: %w", labelApproved, err)

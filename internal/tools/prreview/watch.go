@@ -39,6 +39,7 @@ type watchEvent struct {
 	By          string           `json:"by,omitempty"`
 	MergeCommit string           `json:"merge_commit,omitempty"`
 	Items       []unacknowledged `json:"items,omitempty"`
+	Error       string           `json:"error,omitempty"`
 }
 
 // runWatch compares main and every factory PR (open, same-repository) with
@@ -125,7 +126,17 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 	for _, n := range sorted {
 		pr, err := g.fetchPR(ctx, target{repo: t.repo, pr: n})
 		if err != nil {
-			return err
+			// Keep watching the rest; carry this PR's last snapshot forward.
+			if ctx.Err() != nil {
+				return err
+			}
+			events = append(events, watchEvent{Type: "pr_error", PR: n, Error: err.Error()})
+			if previous != nil {
+				if before, ok := previous.PRs[strconv.Itoa(n)]; ok {
+					current.PRs[strconv.Itoa(n)] = before
+				}
+			}
+			continue
 		}
 		auth := resolveAuthority(pr)
 		unacked := unacknowledgedItems(pr, auth)

@@ -79,6 +79,11 @@ func (in *roundInput) validate() error {
 			add("finding %d: title and body are required", i+1)
 		}
 	}
+	for _, reserved := range []string{"findings", "major", "minor", "nits"} {
+		if _, ok := in.Counts[reserved]; ok {
+			add("counts key %q is computed by the tool", reserved)
+		}
+	}
 	if len(problems) > 0 {
 		return errors.New("invalid round input: " + strings.Join(problems, "; "))
 	}
@@ -334,7 +339,10 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	placements := make([]placement, len(in.Findings))
 	for i, f := range in.Findings {
 		lines, inDiff := files[f.Path]
-		if !inDiff && !truncated {
+		if !inDiff && truncated {
+			return fmt.Errorf("finding %d: %s is not in the first 300 files GitHub lists for this diff; post it in the round record", i+1, f.Path)
+		}
+		if !inDiff {
 			return fmt.Errorf("finding %d: %s is not in the PR diff at %s; report it in the round record instead", i+1, f.Path, short(in.ReviewedSHA))
 		}
 		placements[i] = placement{inline: inHunk(lines, f)}
@@ -541,7 +549,7 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		full = quote(acked.Body) + "\n\n" + body
 		result["ack"] = *ackRef
 	} else {
-		defaultKey("", time.Time{})
+		defaultKey(pr.HeadRefOid, time.Time{})
 		m = marker{Kind: kindNote, Key: *key}
 	}
 	result["key"] = *key
