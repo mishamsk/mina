@@ -19,6 +19,7 @@ type prSnapshot struct {
 	Draft          bool     `json:"draft"`
 	CI             string   `json:"ci"`
 	Mergeable      string   `json:"mergeable"`
+	Unresolved     int      `json:"unresolved_threads"`
 	Unacknowledged []string `json:"unacknowledged"`
 }
 
@@ -129,6 +130,11 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 		auth := resolveAuthority(pr)
 		unacked := unacknowledgedItems(pr, auth)
 		snap := prSnapshot{State: pr.State, Head: pr.HeadRefOid, Draft: pr.IsDraft, CI: pr.ci(), Mergeable: pr.Mergeable, Unacknowledged: []string{}}
+		for _, thread := range pr.Threads {
+			if !thread.IsResolved {
+				snap.Unresolved++
+			}
+		}
 		for _, item := range unacked {
 			snap.Unacknowledged = append(snap.Unacknowledged, item.ID+"@"+item.Version.Format(time.RFC3339))
 		}
@@ -142,7 +148,7 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 		before, known := previous.PRs[key]
 		if !known {
 			events = append(events, watchEvent{Type: "pr_opened", PR: n, To: pr.HeadRefOid})
-			before = prSnapshot{State: "OPEN", Head: pr.HeadRefOid, Draft: pr.IsDraft, CI: snap.CI, Mergeable: snap.Mergeable}
+			before = prSnapshot{State: "OPEN", Head: pr.HeadRefOid, Draft: pr.IsDraft, CI: snap.CI, Mergeable: snap.Mergeable, Unresolved: snap.Unresolved}
 		}
 		events = append(events, prEvents(pr, before, snap, unacked)...)
 	}
@@ -178,6 +184,9 @@ func prEvents(pr *pullRequest, before, after prSnapshot, unacked []unacknowledge
 	}
 	if before.Mergeable != after.Mergeable {
 		events = append(events, watchEvent{Type: "mergeable_changed", PR: n, From: before.Mergeable, To: after.Mergeable})
+	}
+	if before.Unresolved != after.Unresolved {
+		events = append(events, watchEvent{Type: "threads_changed", PR: n, From: strconv.Itoa(before.Unresolved), To: strconv.Itoa(after.Unresolved)})
 	}
 	seen := map[string]bool{}
 	for _, id := range before.Unacknowledged {

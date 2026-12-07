@@ -15,7 +15,12 @@ import (
 // escapes '>' so a marker payload can never close the comment early.
 const markerOpen = "<!-- mina-pr-review "
 
-var markerPattern = regexp.MustCompile(`<!-- mina-pr-review (\{.*?\}) -->`)
+var (
+	markerPattern = regexp.MustCompile(`<!-- mina-pr-review (\{.*?\}) -->`)
+	// The tool-owned marker is the one withMarker appends on the last line;
+	// markers quoted earlier in a body are ignored.
+	trailingMarker = regexp.MustCompile(`(?m)^<!-- mina-pr-review (\{[^\n]*?\}) -->\s*\z`)
+)
 
 // Marker kinds.
 const (
@@ -62,7 +67,7 @@ func withMarker(body string, m marker) string {
 }
 
 func parseMarker(body string) (marker, bool) {
-	match := markerPattern.FindStringSubmatch(body)
+	match := trailingMarker.FindStringSubmatch(body)
 	if match == nil {
 		return marker{}, false
 	}

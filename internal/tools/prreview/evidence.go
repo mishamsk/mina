@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -36,12 +37,13 @@ type evidenceBlock struct {
 
 // parseEvidenceBlock reads the marked UI evidence block from a PR description.
 func parseEvidenceBlock(body string) (evidenceBlock, bool) {
-	block := evidenceBlockPattern.FindString(body)
-	if block == "" {
+	match := evidenceBlockPattern.FindStringSubmatch(body)
+	if match == nil {
 		return evidenceBlock{}, false
 	}
-	m, ok := parseMarker(block)
-	if !ok {
+	block := match[0]
+	var m marker
+	if err := json.Unmarshal([]byte(match[1]), &m); err != nil {
 		return evidenceBlock{}, false
 	}
 	result := evidenceBlock{CaptureSHA: m.CaptureSHA, Images: []evidenceImage{}}
