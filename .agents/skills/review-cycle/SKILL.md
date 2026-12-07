@@ -27,13 +27,13 @@ The PR owner's brief gives: the PR number, the mode (`round` or `disposition`), 
    - the native review of the phase provider:
      - Codex: `codex exec review --base "$BASE" --json --ephemeral </dev/null`
      - Claude: `claude -p "/code-review high $BASE...HEAD" --output-format json </dev/null`, with `max` instead of `high` for a risk-flagged PR; never pass `--comment`
-   - one session per selected card, prompted with [card-session.md](card-session.md) filled in with the card's text from `roles/<card>.md` and the PR description as the intent:
+   - one session per selected card, prompted with [card-session.md](card-session.md) filled in with the card's text from `roles/<card>.md`, the plan path from the PR description or `none`, and the description as the intent:
      - Codex: `codex exec --ephemeral - <prompt-file`
      - Claude: `claude -p --output-format json <prompt-file`
 4. Aggregate: one session with [aggregator.md](aggregator.md), all raw outputs and the threads.
 5. Verify, one session per item with [verifier.md](verifier.md); small candidates may be batched:
    - every candidate, `re-raise` and `contradiction`;
-   - every thread resolved since the last round with a `fixed in <sha>` reply;
+   - every finding thread resolved since the last round, as `fixed-in`;
    - every `not fixing` reply on a minor thread since the last round.
 6. Post one round with `just pr-review post --pr <n> --round-file <file>` (schema: [prreview package doc](../../../internal/tools/prreview/PACKAGE.md)):
    - `round` from step 2, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, the sessions run, counts (`candidates`, `duplicates`, `refuted`, `verified`) and signals;
@@ -43,7 +43,7 @@ The PR owner's brief gives: the PR number, the mode (`round` or `disposition`), 
 7. Post rulings with `just pr-review reply --pr <n> --thread <id> --body "<ruling>"`:
    - a confirmed re-raise on a resolved thread: `--reopen`;
    - `not-fixed`: `--reopen` with `not fixed at <sha>: <ruling>`;
-   - `waived`: `--resolve` with the ruling; add the item to the PR's single follow-up Kata issue, creating it on the first waiver;
+   - `waived`: `--resolve` with the ruling, unless the repo owner commented on the thread, which then stays open for the repo owner; add the item to the PR's single follow-up Kata issue, creating it on the first waiver;
    - `not-waived` and refuted re-raises: the ruling only; the thread stays as it is.
 8. Report to the PR owner: round ID, reviewed SHA, phase and provider, counts, new finding IDs, reopened thread IDs, signals, and the phase state: `clean` (no new verified major or minor), `findings`, or `limit`.
 

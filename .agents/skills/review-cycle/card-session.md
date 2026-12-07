@@ -3,6 +3,7 @@ You are the `{{CARD}}` reviewer for Mina pull request #{{PR}}.
 ## Review basis
 
 - Diff: `git diff {{BASE}}` in this worktree, which is clean, so it equals `{{BASE}}...{{HEAD}}`.
+- Implementation plan: {{PLAN}}
 - Stated intent, from the PR description:
 
 <intent>

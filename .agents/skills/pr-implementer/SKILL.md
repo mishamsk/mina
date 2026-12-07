@@ -39,7 +39,7 @@ Commit everything, push once, and report `ready@<sha>` to the PR owner. The work
 Read threads with `just pr-review state`. Commit the narrowest correct fix for each, push once, then reply on every thread with `just pr-review reply --thread <id>`:
 
 - fixed: reply `fixed in <sha>: <how>` with `--resolve`;
-- a question: reply `answered: <answer>` with `--resolve`;
+- a question, not a finding: reply `answered: <answer>` with `--resolve`;
 - disagree on a minor finding: reply `not fixing: <reason>` and leave it open; a verifier rules on it;
 - disagree on a major finding, or on any thread of the repo owner: reply with your reasoning and leave it open.
 
