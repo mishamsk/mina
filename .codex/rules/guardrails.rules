@@ -1,5 +1,5 @@
 # Repository guardrails: no admin merges, no pushes to main, no repository settings changes.
-# Codex rules match exact argument prefixes only, so they cover the leading command forms below.
+# Codex rules match exact argument prefixes only, so they cover the listed leading command forms; GitHub branch rules stay the real gate.
 
 prefix_rule(
     pattern = ["gh", "pr", "merge", "--admin"],
@@ -20,7 +20,7 @@ prefix_rule(
     pattern = [
         "git",
         "push",
-        ["origin", "-f", "--force", "--force-with-lease", "--no-verify", "-u", "--set-upstream"],
+        "origin",
         ["main", "+main", "HEAD:main", "main:main", "refs/heads/main", "HEAD:refs/heads/main", "--all", "--mirror"],
     ],
     decision = "forbidden",
@@ -41,6 +41,20 @@ prefix_rule(
     justification = "main is PR-only. Push a task branch and open a pull request.",
     match = [["git", "push", "-u", "origin", "main"], ["git", "push", "--force", "origin", "HEAD:main"]],
     not_match = [["git", "push", "-u", "origin", "feature-branch"]],
+)
+
+prefix_rule(
+    pattern = [
+        "git",
+        "push",
+        "origin",
+        ["-f", "--force", "--force-with-lease", "--no-verify", "-u", "--set-upstream"],
+        ["main", "+main", "HEAD:main", "main:main", "refs/heads/main", "HEAD:refs/heads/main"],
+    ],
+    decision = "forbidden",
+    justification = "main is PR-only. Push a task branch and open a pull request.",
+    match = [["git", "push", "origin", "--force", "main"]],
+    not_match = [["git", "push", "origin", "--force", "feature-branch"]],
 )
 
 prefix_rule(
