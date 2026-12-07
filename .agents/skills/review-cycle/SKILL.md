@@ -33,24 +33,24 @@ The PR owner's brief gives: the PR number, the mode (`round` or `disposition`), 
 4. Aggregate: one session with [aggregator.md](aggregator.md), all raw outputs and the threads.
 5. Verify, one session per item with [verifier.md](verifier.md); small candidates may be batched:
    - every candidate except those tagged `open`, whose unresolved thread already blocks;
-   - every finding thread the implementer resolved since the last round, as `fixed-in`;
-   - every `not fixing` reply on a minor thread since the last round.
+   - every finding thread the implementer resolved after its latest agent ruling, as `fixed-in`;
+   - every `not fixing` reply on a minor thread with no later ruling.
 6. Post one round with `just pr-review post --pr <n> --round-file <file>` (schema: [prreview package doc](../../../internal/tools/prreview/PACKAGE.md)):
    - `round` from step 2, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, the sessions run, counts (`candidates`, `duplicates`, `refuted`, `verified`) and signals;
-   - `findings`: each newly confirmed major or minor inside the PR diff;
+   - `findings`: each newly confirmed major or minor inside the PR diff, with only the schema's fields;
    - `nits`: confirmed nits and confirmed findings outside the PR diff, one line each; they never extend the loop;
    - `summary`: the PR owner's reasons for leaving out matching cards.
 7. Post rulings with `just pr-review reply --pr <n> --thread <id> --body "<ruling>"`:
    - a confirmed `re-raise` or `contradiction`: `--reopen` the thread it matches;
    - `not-fixed`: `--reopen` with `not fixed at <sha>: <ruling>`;
-   - `waived`: `--resolve` with the ruling, unless the repo owner commented on the thread, which then stays open for the repo owner; add the item to the PR's single follow-up Kata issue, creating it on the first waiver;
+   - `waived`: `--resolve` with the ruling, unless the repo owner commented on the thread, which then stays open for the repo owner; add the item to the PR's single follow-up Kata issue, creating it on the first waiver, and name that issue in the ruling;
    - `refuted` on a `not fixing` reply: `--resolve` with the ruling, under the same repo owner exception and with no follow-up;
    - `not-waived` and refuted re-raises: the ruling only; the thread stays as it is.
 8. Report to the PR owner: round ID, reviewed SHA, phase and provider, counts, new finding IDs, reopened and `not-waived` thread IDs, signals, and the phase state: `clean` (no new verified major or minor), `findings`, or `limit`.
 
 ## Disposition pass
 
-When implementer replies arrive without a push, run only steps 1–2, 5 and 7, for the threads with new replies. Post no round record.
+When implementer replies arrive without a push, run only steps 1–2, 5, 7 and 8, for the threads with new replies. Post no round record; report only thread IDs.
 
 ## Signals
 
