@@ -16,7 +16,7 @@
 - Every rendered agent post and key passes a privacy lint for local paths, private hosts and addresses, and the machine name before anything is posted; acknowledgement quotes of authority text are exempt.
 - The diff fingerprint hashes the exact base...head compare diff of the fetched commits; an update from main that touches none of the PR's files keeps it, any other diff change renews it, and GitHub's diff size limit bounds it.
 - Evidence lives in one marked block in the PR description holding the capture SHA and scenario-titled images uploaded with `gh pr edit --attach`; reconcile requires a current, fully fetchable block when the block exists or the description says `UI impact: yes`.
-- `merge` squash-merges only on the latest approval record whose fingerprint matches, with green CI, a mergeable branch not behind its base, no unresolved thread, no unacknowledged authority comment, and no `not-cross-reviewed` label; it posts a merge-intent record first so `watch` can tell its merges from external ones.
+- `merge` squash-merges only on the latest approval record whose fingerprint matches, with green CI, a mergeable branch not behind its base, no unresolved thread, no unacknowledged authority comment, and no `not-cross-reviewed` label; it posts a merge-intent record first, and `watch` counts a merge as the factory's only when that intent matches the merged head and the gh viewer merged it.
 - `watch` prints events only when main or a same-repository PR changed since the snapshot; a head commit made through GitHub's web flow counts as an external head move, unresolved-thread count changes are reported, and the first run only records the snapshot. More than 100 open PRs fail closed.
 
 ## Boundaries

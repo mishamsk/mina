@@ -204,9 +204,13 @@ func prEvents(pr *pullRequest, before, after prSnapshot, unacked []unacknowledge
 	return events
 }
 
-// factoryMerged reports whether the merge command recorded its intent for the
-// head that was merged.
+// factoryMerged reports whether the gh viewer merged the PR after the merge
+// command recorded its intent for that head. Agents share the authority's
+// account, so a click by the authority on the same head is indistinguishable.
 func factoryMerged(pr *pullRequest) bool {
+	if pr.MergedBy != pr.Viewer {
+		return false
+	}
 	auth := resolveAuthority(pr)
 	for _, c := range pr.Comments {
 		if m, ok := parseMarker(c.Body); ok && m.Kind == kindMerge && m.HeadSHA == pr.HeadRefOid && classify(c, pr.Viewer, auth) == originAgent {

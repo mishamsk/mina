@@ -547,9 +547,15 @@ ui-evidence port="18083": build
     echo "UI evidence: demo data anchored at $anchor_date on a throwaway database; capture at a 1440x900 viewport"
     ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --demo --demo-anchor-date "$anchor_date" &
     pid="$!"
-    trap 'kill -TERM "$pid" 2>/dev/null || true' INT TERM
-    wait "$pid" || true
-    wait "$pid" 2>/dev/null || true
+    interrupted=false
+    trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM
+    status=0
+    wait "$pid" || status="$?"
+    if [ "$interrupted" = true ]; then
+        wait "$pid" 2>/dev/null || true
+        exit 0
+    fi
+    exit "$status"
 
 # Read and post PR review state on GitHub: state, post, reply, evidence, approve, merge, or watch.
 [group('dev-tooling')]
