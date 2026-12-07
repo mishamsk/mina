@@ -45,7 +45,7 @@ Converged means:
 - the sequence owes no round, or the `not-cross-reviewed` label is set;
 - `just pr-review state --pr <n> --reconcile` reports ready.
 
-A thread waiting on the repo owner is not converged: report it up and keep the PR a draft. Then post the call with `just pr-review reply --pr <n> --body "converged: <reason>"`, file one follow-up Kata issue from the threads whose last ruling is `waived:`, mark the PR ready with `gh pr ready`, and report `PR #<n> ready` to the coordinator.
+A thread waiting on the repo owner is not converged: report it up and keep the PR a draft. Before the call, have the implementer move the plan to `docs/plans/completed/`; that head needs one more pass. Then post the call with `just pr-review reply --pr <n> --body "converged: <reason>"`, file one follow-up Kata issue from the threads whose last ruling is `waived:`, mark the PR ready with `gh pr ready`, and report `PR #<n> ready` to the coordinator.
 
 ## Signals and deadlocks
 

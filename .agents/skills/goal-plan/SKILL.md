@@ -59,7 +59,7 @@ Create a reliable implementation plan through focused collaboration. Ground the 
 
 - [ ] <State the observable final outcomes and evidence that prove the goal is complete.>
 - [ ] `<Only repository validation commands that provide relevant evidence>` pass.
-- [ ] Move this plan to `docs/plans/completed/`, commit the move, and leave the worktree clean.
+- [ ] Move this plan to `docs/plans/completed/`, commit the move, and leave the worktree clean; in a factory PR, only when the PR owner asks after review converges.
 
 ## Tasks
 

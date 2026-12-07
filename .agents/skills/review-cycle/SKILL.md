@@ -52,7 +52,7 @@ Post rulings with `just pr-review reply --pr <n> --thread <id> --body "<ruling>"
 | Candidate matching an open thread | dropped as a duplicate, unverified |  |  |
 | Candidate matching a resolved thread | `--reopen` with the ruling | dropped locally | — |
 | Thread, latest reply `fixed in` | `--reopen`, `not fixed at <sha>: …` | reply `verified at <sha>` | — |
-| Thread, latest reply `not fixing` | reply, stays open | `--resolve` | `--resolve` with `waived: …` |
+| Thread, latest reply `not fixing` | `--reopen` with the ruling | `--resolve` | `--resolve` with `waived: …` |
 
 ## Signals
 
