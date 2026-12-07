@@ -749,92 +749,6 @@ codex-goal plan_file="":
 
     exec just agent implement "/goal Implement @${plan_file}. The plan's completion criteria define when the goal is complete."
 
-# Run a Codex operator against a sequential fleet plan.
-[group('agents')]
-codex-goal-fleet plan_file="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    plan_file={{ quote(plan_file) }}
-    command -v codex >/dev/null || { echo "missing required tool: codex" >&2; exit 1; }
-    if [ -z "$plan_file" ]; then
-        command -v fzf >/dev/null || { echo "missing required tool: fzf" >&2; exit 1; }
-        if ! plan_file="$(
-            find docs/plans -maxdepth 1 -type f -name '*-fleet.md' | \
-                while IFS= read -r candidate; do
-                    if [[ "$candidate" =~ ^docs/plans/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*-fleet\.md$ ]]; then
-                        printf '%s\n' "$candidate"
-                    fi
-                done | sort | fzf \
-                --prompt='Fleet plan> ' \
-                --preview='sed -n "1,160p" {}'
-        )"; then
-            echo "no fleet plan selected" >&2
-            exit 1
-        fi
-        [ -n "$plan_file" ] || { echo "no fleet plan selected" >&2; exit 1; }
-    fi
-
-    [[ "$plan_file" =~ ^docs/plans/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*-fleet\.md$ ]] || {
-        echo "fleet plan must match docs/plans/YYYY-MM-DD-<topic>-fleet.md" >&2
-        exit 1
-    }
-    [ -f "$plan_file" ] || { echo "fleet plan not found: $plan_file" >&2; exit 1; }
-
-    exec just agent fleet-codex "/goal Operate @${plan_file}. The plan's completion criteria define when the goal is complete."
-
-# List currently actionable, unclaimed parent Kata issues as tab-separated rows.
-[private]
-kata-open-issues:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    command -v jq >/dev/null || { echo "missing required tool: jq" >&2; exit 1; }
-    command -v kata >/dev/null || { echo "missing required tool: kata" >&2; exit 1; }
-
-    jq -r -s '
-        (.[1].issues
-            | map(select(.parent != null) | .parent.short_id)
-            | unique) as $parents
-        | .[0].issues
-        | map(select((.short_id as $id | $parents | index($id) | not)))
-        | group_by(.priority // 5)[]
-        | sort_by(.updated_at)
-        | reverse[]
-        | [
-            .short_id,
-            ("P" + (.priority | tostring)),
-            .updated_at,
-            .title
-        ]
-        | @tsv
-    ' <(kata ready --unowned --json --limit 0) <(kata list --status all --limit 1000 --json)
-
-# Start a kata plan-only worktree through Codex.
-[group('agents')]
-codex-kata-plan:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    command -v codex >/dev/null || { echo "missing required tool: codex" >&2; exit 1; }
-    command -v fzf >/dev/null || { echo "missing required tool: fzf" >&2; exit 1; }
-
-    if ! selected="$(
-        just --quiet kata-open-issues | fzf \
-            --prompt='Kata> ' \
-            --delimiter=$'\t' \
-            --with-nth=1,2,4 \
-            --preview='kata show {1} --agent' \
-            --preview-window='right:50%:wrap-word'
-    )"; then
-        echo "no kata issue selected" >&2
-        exit 1
-    fi
-    [ -n "$selected" ] || { echo "no kata issue selected" >&2; exit 1; }
-
-    issue="${selected%%$'\t'*}"
-    exec just agent-exec plan "\$kata-plan-worktree #${issue}"
-
 # Create a worktree for a selected Kata issue and launch an implementation agent.
 [group('agents')]
 kata-implement:
@@ -847,8 +761,25 @@ kata-implement:
     command -v jq >/dev/null || { echo "missing required tool: jq" >&2; exit 1; }
     command -v kata >/dev/null || { echo "missing required tool: kata" >&2; exit 1; }
 
+    # List actionable, unclaimed parent issues as tab-separated id, priority, updated-at and title rows.
     if ! selected="$(
-        just --quiet kata-open-issues | fzf \
+        jq -r -s '
+            (.[1].issues
+                | map(select(.parent != null) | .parent.short_id)
+                | unique) as $parents
+            | .[0].issues
+            | map(select((.short_id as $id | $parents | index($id) | not)))
+            | group_by(.priority // 5)[]
+            | sort_by(.updated_at)
+            | reverse[]
+            | [
+                .short_id,
+                ("P" + (.priority | tostring)),
+                .updated_at,
+                .title
+            ]
+            | @tsv
+        ' <(kata ready --unowned --json --limit 0) <(kata list --status all --limit 1000 --json) | fzf \
             --prompt='Kata> ' \
             --delimiter=$'\t' \
             --with-nth=1,2,4 \
