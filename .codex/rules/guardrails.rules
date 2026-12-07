@@ -112,7 +112,7 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = ["gh", "api", ["-XPOST", "-XPUT", "-XPATCH", "-XDELETE", "--method=POST", "--method=PUT", "--method=PATCH", "--method=DELETE"]],
+    pattern = ["gh", "api", ["-XPOST", "-XPUT", "-XPATCH", "-XDELETE", "-X=POST", "-X=PUT", "-X=PATCH", "-X=DELETE", "--method=POST", "--method=PUT", "--method=PATCH", "--method=DELETE"]],
     decision = "forbidden",
     justification = "Raw REST writes can change repository settings or main. Use a dedicated gh subcommand, or ask the user.",
 )

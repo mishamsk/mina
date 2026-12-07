@@ -10,7 +10,6 @@
 - Fleet provider selection is manual: use `just agent fleet` or `just agent fleet-codex`. There is no fleet provider fallback.
 - Overrides use `just --set <variable> <value>` or `MINA_DEV_<UPPERCASE_VARIABLE>` environment variables, such as `MINA_DEV_VALIDATE_MODEL`. Only the namespaced settings are exported so nested recipes and agents inherit them; an explicit `--set` wins over the environment. Restart without inherited overrides to pick up changed defaults.
 - Launcher options `--model` and `--effort` override only that launch, leaving inherited role settings unchanged; the interactive model picker in `just kata-implement` uses these options.
-- Completed plans remain historical artifacts.
 - The [review-loop package documentation](../../internal/tools/reviewloop/PACKAGE.md) owns review scheduling, fallback, aggregation, and validation behavior.
 
 ```bash
