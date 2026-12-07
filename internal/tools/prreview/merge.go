@@ -21,13 +21,14 @@ const (
 func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	var t target
 	flags := newFlags("approve", &t)
-	head := flags.String("head", "", "full head SHA the authority approved (required)")
-	text := flags.String("note", "", "where and when the authority approved, e.g. a bb message reference")
+	head := flags.String("head", "", "full head SHA the authority approved, or the updated head with --carry (required)")
+	carry := flags.Bool("carry", false, "carry the latest approval to the head after a simple update from main (no logical conflicts reapplied, tests pass)")
+	text := flags.String("note", "", "where and when the authority approved, or with --carry why the update was simple")
 	file := flags.String("note-file", "", "note file (\"-\" for stdin)")
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
-	note, err := readText(*text, *file)
+	note, err := readText("note", *text, *file)
 	if err != nil {
 		return err
 	}
@@ -68,6 +69,19 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	body := fmt.Sprintf("**%s** for head `%s`, diff `%s`.\n\n%s", approvalRecordHeadline, short(pr.HeadRefOid), strings.TrimPrefix(fingerprint, "sha256:")[:16], note)
 	m := marker{Kind: kindApproval, HeadSHA: pr.HeadRefOid, Fingerprint: fingerprint}
+	if *carry {
+		// A simple update from main keeps the authority's approval; the caller
+		// judged that no logical conflict was reapplied and tests pass.
+		prior := latestApproval(pr)
+		if prior == nil {
+			return errors.New("--carry needs an earlier approval record")
+		}
+		if prior.HeadSHA == pr.HeadRefOid {
+			return fmt.Errorf("the approval already covers head %s", short(pr.HeadRefOid))
+		}
+		m.CarriedFrom = prior.HeadSHA
+		body = fmt.Sprintf("**%s** carried from `%s` to head `%s` after a simple update, diff `%s`.\n\n%s", approvalRecordHeadline, short(prior.HeadSHA), short(pr.HeadRefOid), strings.TrimPrefix(fingerprint, "sha256:")[:16], note)
+	}
 	if err := g.rest(ctx, "POST", fmt.Sprintf("repos/%s/issues/%d/comments", t.repo, t.pr), map[string]any{"body": withMarker(body, m)}, nil); err != nil {
 		return fmt.Errorf("post approval record: %w", err)
 	}
@@ -193,17 +207,12 @@ func mergeGuards(ctx context.Context, g github, pr *pullRequest) (*mergeReport, 
 	if report.Fingerprint, err = diffFingerprint(ctx, g, pr); err != nil {
 		return nil, err
 	}
-	for _, c := range pr.Comments {
-		if m, ok := parseMarker(c.Body); ok && m.Kind == kindApproval && classify(c, pr.Viewer, auth) == originAgent {
-			approval := m
-			report.Approval = &approval
-		}
-	}
+	report.Approval = latestApproval(pr)
 	switch {
 	case report.Approval == nil:
 		problem("no recorded approval")
 	case report.Approval.Fingerprint != report.Fingerprint:
-		problem("branch diff changed since the approval at %s; renew the approval", short(report.Approval.HeadSHA))
+		problem("branch diff changed since the approval at %s; renew it, or carry it with approve --carry after a simple update", short(report.Approval.HeadSHA))
 	}
 	if ci := pr.ci(); ci != "SUCCESS" {
 		problem("CI on head is %s", ci)
@@ -233,4 +242,16 @@ func mergeGuards(ctx context.Context, g github, pr *pullRequest) (*mergeReport, 
 		problem("%d authority comment(s) unacknowledged", n)
 	}
 	return report, nil
+}
+
+// latestApproval returns the newest agent approval record, original or carried.
+func latestApproval(pr *pullRequest) *marker {
+	auth := resolveAuthority(pr)
+	var latest *marker
+	for _, c := range pr.Comments {
+		if m, ok := parseMarker(c.Body); ok && m.Kind == kindApproval && classify(c, pr.Viewer, auth) == originAgent {
+			latest = &m
+		}
+	}
+	return latest
 }

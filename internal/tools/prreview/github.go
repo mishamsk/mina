@@ -121,16 +121,21 @@ type comment struct {
 	Author       *actor     `json:"author"`
 	Body         string     `json:"body"`
 	CreatedAt    time.Time  `json:"createdAt"`
+	PublishedAt  *time.Time `json:"publishedAt"`
 	LastEditedAt *time.Time `json:"lastEditedAt"`
 	URL          string     `json:"url"`
 }
 
-// version is the time of the comment's latest content.
+// version is when the comment's latest content became visible: its edit, or
+// its publication for comments drafted in a pending review.
 func (c comment) version() time.Time {
-	if c.LastEditedAt != nil && c.LastEditedAt.After(c.CreatedAt) {
-		return *c.LastEditedAt
+	latest := c.CreatedAt
+	for _, t := range []*time.Time{c.PublishedAt, c.LastEditedAt} {
+		if t != nil && t.After(latest) {
+			latest = *t
+		}
 	}
-	return c.CreatedAt
+	return latest
 }
 
 func (c comment) login() string {
@@ -231,13 +236,13 @@ const prHeaderQuery = `query($owner:String!,$name:String!,$number:Int!){
     pullRequest(number:$number){
       number state isDraft title body url headRefName headRefOid baseRefName baseRefOid
       isCrossRepository mergeable mergeStateStatus mergedAt mergedBy{login} mergeCommit{oid}
-      labels(first:100){nodes{name}}
+      labels(first:100){totalCount nodes{name}}
       commits(last:1){nodes{commit{oid committer{name email user{login}} statusCheckRollup{state}}}}
     }
   }
 }`
 
-const commentFields = `id databaseId author{login} body createdAt lastEditedAt url`
+const commentFields = `id databaseId author{login} body createdAt publishedAt lastEditedAt url`
 
 // fetchPR reads the PR header, then pages through threads, reviews and
 // timeline comments. Thread comments are read up to the first 100 per thread.
@@ -272,7 +277,8 @@ func (g github) fetchPR(ctx context.Context, t target) (*pullRequest, error) {
 					Oid string `json:"oid"`
 				} `json:"mergeCommit"`
 				Labels struct {
-					Nodes []struct {
+					TotalCount int `json:"totalCount"`
+					Nodes      []struct {
 						Name string `json:"name"`
 					} `json:"nodes"`
 				} `json:"labels"`
@@ -320,6 +326,9 @@ func (g github) fetchPR(ctx context.Context, t target) (*pullRequest, error) {
 	}
 	if h.MergeCommit != nil {
 		pr.MergeCommit = h.MergeCommit.Oid
+	}
+	if h.Labels.TotalCount > len(h.Labels.Nodes) {
+		return nil, fmt.Errorf("PR #%d has %d labels; more than 100 is unsupported", h.Number, h.Labels.TotalCount)
 	}
 	for _, label := range h.Labels.Nodes {
 		pr.Labels = append(pr.Labels, label.Name)

@@ -255,7 +255,7 @@ type reconcileReport struct {
 	Evidence *evidenceReport `json:"evidence,omitempty"`
 }
 
-var uiImpactYes = regexp.MustCompile(`(?im)UI impact\W*yes\b`)
+var uiImpactYes = regexp.MustCompile(`(?im)^\W*UI impact\W*:\W*yes\b`)
 
 // reconcile re-reads GitHub-derived facts that must hold before a PR is
 // marked ready.

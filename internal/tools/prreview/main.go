@@ -134,9 +134,9 @@ func writeJSON(w io.Writer, value any) error {
 }
 
 // readText returns the flag text or the named file's content ("-" is stdin).
-func readText(text, file string) (string, error) {
+func readText(flag, text, file string) (string, error) {
 	if text != "" && file != "" {
-		return "", errors.New("pass either --body or --body-file, not both")
+		return "", fmt.Errorf("pass either --%s or --%s-file, not both", flag, flag)
 	}
 	if file == "" {
 		return text, nil

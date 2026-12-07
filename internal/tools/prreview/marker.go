@@ -51,6 +51,7 @@ type marker struct {
 	Key                 string         `json:"key,omitempty"`
 	HeadSHA             string         `json:"head_sha,omitempty"`
 	Fingerprint         string         `json:"fingerprint,omitempty"`
+	CarriedFrom         string         `json:"carried_from,omitempty"`
 	CaptureSHA          string         `json:"capture_sha,omitempty"`
 }
 

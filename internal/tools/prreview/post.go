@@ -294,7 +294,7 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	if *input == "" {
 		return errors.New("--round-file is required")
 	}
-	data, err := readText("", *input)
+	data, err := readText("round", "", *input)
 	if err != nil {
 		return err
 	}
@@ -451,7 +451,7 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
-	body, err := readText(*text, *file)
+	body, err := readText("body", *text, *file)
 	if err != nil {
 		return err
 	}

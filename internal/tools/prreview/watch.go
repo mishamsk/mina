@@ -147,7 +147,13 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 			}
 		}
 		for _, item := range unacked {
-			snap.Unacknowledged = append(snap.Unacknowledged, item.ID+"@"+item.Version.Format(time.RFC3339))
+			snap.Unacknowledged = append(snap.Unacknowledged, item.ID+"@"+item.Version.Format(time.RFC3339Nano))
+		}
+		if snap.Mergeable == "UNKNOWN" && previous != nil {
+			// GitHub recomputes mergeability after pushes; keep the last known value.
+			if before, ok := previous.PRs[strconv.Itoa(n)]; ok {
+				snap.Mergeable = before.Mergeable
+			}
 		}
 		key := strconv.Itoa(n)
 		if pr.State == "OPEN" {

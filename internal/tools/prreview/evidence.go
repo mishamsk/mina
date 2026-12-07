@@ -19,6 +19,8 @@ const evidenceEnd = "<!-- /mina-pr-review evidence -->"
 
 var (
 	evidenceBlockPattern = regexp.MustCompile(`(?s)<!-- mina-pr-review (\{"kind":"evidence".*?\}) -->.*?` + regexp.QuoteMeta(evidenceEnd))
+	evidenceOpen         = regexp.MustCompile(`<!-- mina-pr-review (\{"kind":"evidence"[^\n]*?\}) -->`)
+	evidenceStray        = regexp.MustCompile(`<!-- mina-pr-review \{"kind":"evidence"[^\n]*?\} -->|` + regexp.QuoteMeta(evidenceEnd))
 	markdownImage        = regexp.MustCompile(`!\[([^\]]*)\]\(([^)\s]+)\)`)
 	htmlImage            = regexp.MustCompile(`<img[^>]*>`)
 	htmlAttr             = regexp.MustCompile(`\s(alt|src)="([^"]*)"`)
@@ -41,8 +43,13 @@ func parseEvidenceBlock(body string) (evidenceBlock, bool) {
 		return evidenceBlock{}, false
 	}
 	block := match[0]
+	// A stray opening marker before the real one would widen the match; keep
+	// only the last opening marker.
+	if opens := evidenceOpen.FindAllStringIndex(block, -1); len(opens) > 1 {
+		block = block[opens[len(opens)-1][0]:]
+	}
 	var m marker
-	if err := json.Unmarshal([]byte(match[1]), &m); err != nil {
+	if err := json.Unmarshal([]byte(evidenceOpen.FindStringSubmatch(block)[1]), &m); err != nil {
 		return evidenceBlock{}, false
 	}
 	result := evidenceBlock{CaptureSHA: m.CaptureSHA, Images: []evidenceImage{}}
@@ -196,8 +203,7 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
 			return err
 		}
-		alt := strings.NewReplacer("[", "(", "]", ")").Replace(s.scenario)
-		fmt.Fprintf(&block, "\n**%s**\n\n![%s](./%s)\n", s.scenario, alt, name)
+		fmt.Fprintf(&block, "\n**%s**\n\n![%s](./%s)\n", s.scenario, s.scenario, name)
 		attachArgs = append(attachArgs, "--attach", filepath.Join(dir, name))
 	}
 	block.WriteString("\n" + evidenceEnd)
@@ -244,17 +250,11 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 	return nil
 }
 
+// replaceEvidenceBlock drops every existing block and any stray evidence
+// markers left by web edits, then appends the new block.
 func replaceEvidenceBlock(body, block string) string {
-	if evidenceBlockPattern.MatchString(body) {
-		replaced := false
-		return evidenceBlockPattern.ReplaceAllStringFunc(body, func(string) string {
-			if replaced {
-				return ""
-			}
-			replaced = true
-			return block
-		})
-	}
+	body = evidenceBlockPattern.ReplaceAllString(body, "")
+	body = evidenceStray.ReplaceAllString(body, "")
 	return strings.TrimRight(body, "\n") + "\n\n" + block + "\n"
 }
 
