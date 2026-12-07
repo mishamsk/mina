@@ -325,7 +325,7 @@ func fetchImage(ctx context.Context, image evidenceImage, token *string) imageCh
 		return client.Do(req)
 	}
 	resp, err := get("")
-	if err == nil && resp.StatusCode != http.StatusOK && parsed.Host == "github.com" {
+	if err == nil && parsed.Host == "github.com" && (resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "image/")) {
 		_ = resp.Body.Close()
 		if *token == "" {
 			if out, tokenErr := (github{}).exec(ctx, nil, "auth", "token"); tokenErr == nil {

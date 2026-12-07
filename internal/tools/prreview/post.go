@@ -361,6 +361,9 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	for _, r := range pr.Reviews {
 		if m, ok := parseMarker(r.Body); ok && m.Kind == kindRound && m.Round == in.Round && r.login() == pr.Viewer {
+			if m.ReviewedSHA != in.ReviewedSHA || m.BaseSHA != in.BaseSHA || m.Phase != in.Phase || m.Provider != in.Provider {
+				return fmt.Errorf("round %d is already posted for a different record (reviewed %s, phase %d, %s); use a new round number", in.Round, short(m.ReviewedSHA), m.Phase, m.Provider)
+			}
 			result.ReviewID, result.ReviewURL = r.ID, r.URL
 		}
 	}
@@ -550,6 +553,9 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		acked, err := findAckTarget(pr, *ackRef)
 		if err != nil {
 			return err
+		}
+		if classify(acked, pr.Viewer, auth) != originAuthority {
+			return fmt.Errorf("%s is not an authority comment; only authority comments are acknowledged", *ackRef)
 		}
 		defaultKey(acked.ID, acked.version())
 		m = marker{Kind: kindAck, Ack: *ackRef, Key: *key}

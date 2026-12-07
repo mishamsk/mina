@@ -108,7 +108,7 @@ func privacyLint(label, text string) error {
 	if host, err := os.Hostname(); err == nil {
 		short, _, _ := strings.Cut(host, ".")
 		for _, name := range []string{host, short} {
-			if len(name) >= 4 && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(name)+`\b`).MatchString(text) {
+			if len(name) >= 4 && !strings.EqualFold(name, "localhost") && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(name)+`\b`).MatchString(text) {
 				problems = append(problems, "local machine name")
 				break
 			}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -76,6 +77,9 @@ func runApprove(ctx context.Context, args []string, stdout io.Writer) error {
 	return writeJSON(stdout, map[string]any{"pr": pr.Number, "head_sha": pr.HeadRefOid, "diff_fingerprint": fingerprint})
 }
 
+// httpRefusal matches gh's report of a 4xx API response.
+var httpRefusal = regexp.MustCompile(`\(HTTP 4\d\d\)`)
+
 type mergeReport struct {
 	PR          int      `json:"pr"`
 	HeadSHA     string   `json:"head_sha"`
@@ -135,9 +139,12 @@ func runMerge(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	mergeBody := map[string]any{"merge_method": "squash", "sha": pr.HeadRefOid}
 	if err := g.rest(ctx, "PUT", fmt.Sprintf("repos/%s/pulls/%d/merge", t.repo, t.pr), mergeBody, &merged); err != nil {
-		// The request may have landed before failing or being interrupted, so
-		// check the outcome on a fresh context and drop the intent only when
-		// the PR is not merged.
+		// Only a clear refusal (HTTP 4xx) proves the merge did not start; an
+		// interrupted or transport failure keeps the intent so a merge that
+		// still lands is attributed to the factory.
+		if ctx.Err() != nil || !httpRefusal.MatchString(err.Error()) {
+			return fmt.Errorf("merge: %w; outcome unknown, the merge intent was kept", err)
+		}
 		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		var state struct {
