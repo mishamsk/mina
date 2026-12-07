@@ -74,4 +74,5 @@ Handle its events:
 - `authority_comment`: forward to the PR owner; the PR leaves the queue.
 - `main_moved`, `ci_changed`, `mergeable_changed`: apply the queue rules.
 - A control thread whose provider is out: restart that role on the other harness; it rebuilds from GitHub.
+- `pr_closed` without a merge: take the PR out of the queue, free its slot, and report it with its Kata issue.
 - `pr_error`: investigate; the PR's last snapshot is kept.

@@ -8,6 +8,6 @@ Download each screenshot in the block into `$TMPDIR`, view it, and read its one-
 - A screenshot shows anything other than the demo dataset: real names, accounts, amounts, local paths, hostnames or a personal deployment.
 - The capture SHA is not the reviewed head.
 
-Do not request before-and-after pairs, extra viewports or exhaustive state coverage. Broken or unfetchable images are checked by `just pr-review state --reconcile`, not here.
+Anchor each finding to the changed UI file whose screen it concerns. Do not request before-and-after pairs, extra viewports or exhaustive state coverage. Broken or unfetchable images are checked by `just pr-review state --reconcile`, not here.
 
 Report problems only - no positive observations.
