@@ -32,7 +32,7 @@ func resolveAuthority(pr *pullRequest) authority {
 	if pr.OwnerType == "User" && pr.OwnerLogin != "" {
 		return authority{Login: pr.OwnerLogin, Source: "repository owner"}
 	}
-	return authority{Error: fmt.Sprintf("repository owner %q is a %s; no human authority without a committed allowlist", pr.OwnerLogin, pr.OwnerType)}
+	return authority{Error: fmt.Sprintf("repository owner %q has type %s; no human authority without a committed allowlist", pr.OwnerLogin, pr.OwnerType)}
 }
 
 // classify tells agent posts (marked and made by the gh viewer) from the
