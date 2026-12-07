@@ -36,7 +36,7 @@ The PR owner's brief gives: the PR number, the mode (`round` or `disposition`), 
    - every thread resolved since the last round with a `fixed in <sha>` reply;
    - every `not fixing` reply on a minor thread since the last round.
 6. Post one round with `just pr-review post --pr <n> --round-file <file>` (schema: [prreview package doc](../../../internal/tools/prreview/PACKAGE.md)):
-   - `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, the sessions run, counts (`candidates`, `duplicates`, `refuted`, `verified`) and signals;
+   - `round` from step 2, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, the sessions run, counts (`candidates`, `duplicates`, `refuted`, `verified`) and signals;
    - `findings`: each newly confirmed major or minor inside the PR diff;
    - `nits`: confirmed nits and confirmed findings outside the PR diff, one line each; they never extend the loop;
    - `summary`: the PR owner's reasons for leaving out matching cards.

@@ -8,7 +8,7 @@ You merge this round's review candidates for Mina pull request #{{PR}} before in
 ## Rules
 
 - Use only these inputs. Do not inspect code, run checks or launch sessions.
-- Normalize every reported problem into one candidate. Keep its severity, location, explanation and evidence as reported; do not rewrite, strengthen, downgrade or invent them. Drop a candidate only when it is an exact duplicate of another one.
+- Normalize every reported problem into one candidate. Keep its severity, location, explanation and evidence as reported; do not rewrite, strengthen, downgrade or invent them. Map a tool's own severity scale to the nearest of `major`, `minor` or `nit`; verifiers set the final severity. Drop a candidate only when it is an exact duplicate of another one.
 - Exact duplicates describe the same underlying issue and failing scenario. Sharing a file, line or topic is not enough; when unsure, keep both.
 - When a candidate matches an existing thread, attach that thread's ID and tag it:
   - `re-raise` when the thread is resolved, answered, waived or ruled on;

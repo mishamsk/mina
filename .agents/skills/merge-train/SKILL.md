@@ -35,7 +35,7 @@ When a PR owner reports `PR #<n> ready`, set the Kata `work.attention` flag and 
 ## Queue
 
 - Order: the repo owner's, if given; otherwise independent and small PRs first, and the more foundational of two conflicting PRs first.
-- Merge path 1: on a recorded approval, `just pr-review merge --pr <n>`; it squash-merges only when the approval stands, the branch is up to date, required checks are green and threads are resolved. Use `--dry-run` to check the guards.
+- Merge path 1: on a recorded approval, `just pr-review merge --pr <n>`; it squash-merges only when the approval stands, the branch is up to date, required checks are green, threads are resolved and the PR is not labelled `not-cross-reviewed`. Use `--dry-run` to check the guards. An approved `not-cross-reviewed` PR waits for its cross-provider round unless the repo owner merges it.
 - Merge path 2: the repo owner merges at any time. pr-watch reports it; run the same after-merge steps. An out-of-order merge, or one without a record, is accepted as is.
 - Stops: a red `main` halts the queue. A PR leaves the queue when CI fails twice on one SHA or the repo owner comments.
 - Reruns: one rerun of a failed required job per SHA (`gh run rerun <run> --failed`), recorded on the PR and on that test's flake issue. A second failure is real.

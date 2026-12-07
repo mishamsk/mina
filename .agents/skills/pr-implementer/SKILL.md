@@ -60,4 +60,4 @@ A conflict that repository evidence cannot settle goes to the PR owner.
 
 ## Never
 
-Merge a PR, push `main`, or edit while a round runs.
+Record approvals, merge a PR, push `main`, or edit while a round runs.
