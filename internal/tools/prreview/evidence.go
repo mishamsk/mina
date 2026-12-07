@@ -18,12 +18,11 @@ import (
 const evidenceEnd = "<!-- /mina-pr-review evidence -->"
 
 var (
-	evidenceBlockPattern = regexp.MustCompile(`(?s)<!-- mina-pr-review (\{"kind":"evidence".*?\}) -->.*?` + regexp.QuoteMeta(evidenceEnd))
-	evidenceOpen         = regexp.MustCompile(`<!-- mina-pr-review (\{"kind":"evidence"[^\n]*?\}) -->`)
-	evidenceStray        = regexp.MustCompile(`<!-- mina-pr-review \{"kind":"evidence"[^\n]*?\} -->|` + regexp.QuoteMeta(evidenceEnd))
-	markdownImage        = regexp.MustCompile(`!\[([^\]]*)\]\(([^)\s]+)\)`)
-	htmlImage            = regexp.MustCompile(`<img[^>]*>`)
-	htmlAttr             = regexp.MustCompile(`\s(alt|src)="([^"]*)"`)
+	evidenceOpen  = regexp.MustCompile(`<!-- mina-pr-review (\{"kind":"evidence"[^\n]*?\}) -->`)
+	evidenceStray = regexp.MustCompile(`<!-- mina-pr-review \{"kind":"evidence"[^\n]*?\} -->|` + regexp.QuoteMeta(evidenceEnd))
+	markdownImage = regexp.MustCompile(`!\[([^\]]*)\]\(([^)\s]+)\)`)
+	htmlImage     = regexp.MustCompile(`<img[^>]*>`)
+	htmlAttr      = regexp.MustCompile(`\s(alt|src)="([^"]*)"`)
 )
 
 type evidenceImage struct {
@@ -38,16 +37,11 @@ type evidenceBlock struct {
 
 // parseEvidenceBlock reads the marked UI evidence block from a PR description.
 func parseEvidenceBlock(body string) (evidenceBlock, bool) {
-	match := evidenceBlockPattern.FindStringSubmatch(body)
-	if match == nil {
+	spans := evidenceSpans(body)
+	if len(spans) == 0 {
 		return evidenceBlock{}, false
 	}
-	block := match[0]
-	// A stray opening marker before the real one would widen the match; keep
-	// only the last opening marker.
-	if opens := evidenceOpen.FindAllStringIndex(block, -1); len(opens) > 1 {
-		block = block[opens[len(opens)-1][0]:]
-	}
+	block := body[spans[0][0]:spans[0][1]]
 	var m marker
 	if err := json.Unmarshal([]byte(evidenceOpen.FindStringSubmatch(block)[1]), &m); err != nil {
 		return evidenceBlock{}, false
@@ -253,7 +247,10 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 // replaceEvidenceBlock drops every existing block and any stray evidence
 // markers left by web edits, then appends the new block.
 func replaceEvidenceBlock(body, block string) string {
-	body = evidenceBlockPattern.ReplaceAllString(body, "")
+	spans := evidenceSpans(body)
+	for i := len(spans) - 1; i >= 0; i-- {
+		body = body[:spans[i][0]] + body[spans[i][1]:]
+	}
 	body = evidenceStray.ReplaceAllString(body, "")
 	return strings.TrimRight(body, "\n") + "\n\n" + block + "\n"
 }
@@ -309,8 +306,8 @@ func verifyEvidence(ctx context.Context, pr *pullRequest) *evidenceReport {
 func fetchImage(ctx context.Context, image evidenceImage, token *string) imageCheck {
 	check := imageCheck{Scenario: image.Scenario, URL: image.URL}
 	parsed, err := url.Parse(image.URL)
-	if err != nil || parsed.Scheme != "https" {
-		check.Error = "not an uploaded https attachment"
+	if err != nil || parsed.Scheme != "https" || !attachmentHost(parsed) {
+		check.Error = "not a GitHub attachment URL; not fetched"
 		return check
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
@@ -353,4 +350,29 @@ func fetchImage(ctx context.Context, image evidenceImage, token *string) imageCh
 		check.OK = true
 	}
 	return check
+}
+
+// evidenceSpans finds each block as the last single-line opening marker before
+// an end marker, so stray markers never widen a block over other text.
+func evidenceSpans(body string) [][2]int {
+	var spans [][2]int
+	from := 0
+	for {
+		end := strings.Index(body[from:], evidenceEnd)
+		if end < 0 {
+			return spans
+		}
+		end += from
+		if opens := evidenceOpen.FindAllStringIndex(body[from:end], -1); len(opens) > 0 {
+			spans = append(spans, [2]int{from + opens[len(opens)-1][0], end + len(evidenceEnd)})
+		}
+		from = end + len(evidenceEnd)
+	}
+}
+
+// attachmentHost limits fetches to GitHub's attachment hosts, since the
+// description is editable text.
+func attachmentHost(u *url.URL) bool {
+	return (u.Host == "github.com" && strings.HasPrefix(u.Path, "/user-attachments/")) ||
+		strings.HasSuffix(u.Host, ".githubusercontent.com")
 }

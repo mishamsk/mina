@@ -207,8 +207,8 @@ type pullRequest struct {
 	Comments          []comment
 }
 
-// ci is the head commit's check rollup; it is UNKNOWN when the last listed
-// commit is not the head (for example past GitHub's 250-commit list cap).
+// ci is the head commit's check rollup; it is UNKNOWN when neither the head
+// ref nor the last listed commit is the head.
 func (p *pullRequest) ci() string {
 	if p.Head.Oid != p.HeadRefOid {
 		return "UNKNOWN"
@@ -237,6 +237,7 @@ const prHeaderQuery = `query($owner:String!,$name:String!,$number:Int!){
       number state isDraft title body url headRefName headRefOid baseRefName baseRefOid
       isCrossRepository mergeable mergeStateStatus mergedAt mergedBy{login} mergeCommit{oid}
       labels(first:100){totalCount nodes{name}}
+      headRef{target{... on Commit{oid committer{name email user{login}} statusCheckRollup{state}}}}
       commits(last:1){nodes{commit{oid committer{name email user{login}} statusCheckRollup{state}}}}
     }
   }
@@ -282,6 +283,9 @@ func (g github) fetchPR(ctx context.Context, t target) (*pullRequest, error) {
 						Name string `json:"name"`
 					} `json:"nodes"`
 				} `json:"labels"`
+				HeadRef *struct {
+					Target headCommit `json:"target"`
+				} `json:"headRef"`
 				Commits struct {
 					Nodes []struct {
 						Commit headCommit `json:"commit"`
@@ -333,7 +337,12 @@ func (g github) fetchPR(ctx context.Context, t target) (*pullRequest, error) {
 	for _, label := range h.Labels.Nodes {
 		pr.Labels = append(pr.Labels, label.Name)
 	}
-	if len(h.Commits.Nodes) > 0 {
+	// Prefer the head ref's commit; the last listed PR commit is a fallback for
+	// deleted branches and need not be the head after a rebase.
+	switch {
+	case h.HeadRef != nil && h.HeadRef.Target.Oid == h.HeadRefOid:
+		pr.Head = h.HeadRef.Target
+	case len(h.Commits.Nodes) > 0:
 		pr.Head = h.Commits.Nodes[0].Commit
 	}
 	var err error

@@ -46,7 +46,7 @@ var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // resolvesAuthority matches the only replies that may resolve a thread holding
 // authority comments: a fix ("fixed in <sha>: <how>") or an in-place answer.
-var resolvesAuthority = regexp.MustCompile(`(?i)^(fixed in |answered\b)`)
+var resolvesAuthority = regexp.MustCompile(`(?i)^(fixed in [0-9a-f]{7,40}\b|answered\b)`)
 
 var mentionPattern = regexp.MustCompile(`@([A-Za-z0-9])`)
 
@@ -537,13 +537,14 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 			}
 			posted = true
 		}
-		if *resolve && !thread.IsResolved {
+		// A retried reply whose thread was reopened since must not undo the reopen.
+		if *resolve && !thread.IsResolved && posted {
 			if err := g.graphql(ctx, `mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id}}}`, map[string]any{"id": thread.ID}, nil); err != nil {
 				return fmt.Errorf("resolve thread: %w", err)
 			}
 		}
 		result["posted"] = posted
-		result["resolved"] = *resolve || (thread.IsResolved && !*reopen)
+		result["resolved"] = (*resolve && posted) || (thread.IsResolved && !*reopen)
 		return writeJSON(stdout, result)
 	}
 

@@ -51,6 +51,9 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
+	if t.pr != 0 {
+		return errors.New("watch covers every factory PR; --pr is not supported")
+	}
 	if *statePath == "" {
 		return errors.New("--state is required")
 	}
