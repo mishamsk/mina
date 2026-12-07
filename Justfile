@@ -528,7 +528,8 @@ evidence-serve:
     go run ./internal/tools/evidencegallery
 
 [doc('''Serve demo data for PR UI evidence until interrupted; capture screenshots at a 1440x900 viewport.
-Uses a throwaway in-memory database, the pinned demo anchor date, an empty config, and no login.''')]
+Uses a throwaway in-memory database, the pinned demo anchor date, an empty config, and no login.
+Recurring catch-up and the browser still follow the wall clock, so capture date-relative views with explicit periods.''')]
 [group('demo')]
 ui-evidence port="18083": build
     #!/usr/bin/env bash

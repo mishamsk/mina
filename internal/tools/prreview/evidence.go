@@ -325,12 +325,14 @@ func fetchImage(ctx context.Context, image evidenceImage, token *string) imageCh
 		return check
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxImageBytes))
+	_, readErr := io.Copy(io.Discard, io.LimitReader(resp.Body, maxImageBytes))
 	check.Status = resp.StatusCode
 	check.ContentType = resp.Header.Get("Content-Type")
 	switch {
 	case resp.StatusCode != http.StatusOK:
 		check.Error = fmt.Sprintf("HTTP %d", resp.StatusCode)
+	case readErr != nil:
+		check.Error = "read: " + readErr.Error()
 	case !strings.HasPrefix(check.ContentType, "image/"):
 		check.Error = "content type " + check.ContentType
 	default:

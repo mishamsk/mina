@@ -14,10 +14,10 @@
 - Rounds post as one COMMENT review on `reviewed_sha`; findings outside diff hunks become file-level threads, and findings on files outside the diff are rejected. Posting is idempotent per round and finding ID and serialized per PR by a `flock` under the git common dir.
 - Replies are idempotent per `--key`, defaulting to a hash of target, its latest non-agent edit, and text; the authority's threads cannot be resolved with a "not fixing" reply.
 - Every rendered agent post and key passes a privacy lint for local paths, private hosts and addresses, and the machine name before anything is posted; acknowledgement quotes of authority text are exempt.
-- The diff fingerprint hashes the fetched base...head compare diff reduced to file headers, modes, binary post-image blobs, and changed lines, so an update from main that leaves the PR's changes intact keeps it; GitHub's diff size limit bounds it.
+- The diff fingerprint hashes the fetched base...head compare diff without line offsets and blob IDs (binary files keep their post-image blob), so an update from main that leaves the PR's changes intact keeps it; GitHub's diff size limit bounds it.
 - Evidence lives in one marked block in the PR description holding the capture SHA and scenario-titled images uploaded with `gh pr edit --attach`; reconcile requires a current, fully fetchable block when the block exists or the description says `UI impact: yes`.
 - `merge` squash-merges only on the latest approval record whose fingerprint matches, with green CI, a mergeable branch not behind its base, no unresolved thread, no unacknowledged authority comment, and no `not-cross-reviewed` label; it posts a merge-intent record first so `watch` can tell its merges from external ones.
-- `watch` prints events only when main or a same-repository PR changed since the snapshot; a head commit made through GitHub's web flow counts as an external head move, and the first run only records the snapshot.
+- `watch` prints events only when main or a same-repository PR changed since the snapshot; a head commit made through GitHub's web flow counts as an external head move, and the first run only records the snapshot. More than 100 open PRs fail closed.
 
 ## Boundaries
 

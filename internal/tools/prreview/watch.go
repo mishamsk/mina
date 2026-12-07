@@ -73,6 +73,9 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 				} `json:"target"`
 			} `json:"defaultBranchRef"`
 			PullRequests struct {
+				PageInfo struct {
+					HasNextPage bool `json:"hasNextPage"`
+				} `json:"pageInfo"`
 				Nodes []struct {
 					Number            int  `json:"number"`
 					IsCrossRepository bool `json:"isCrossRepository"`
@@ -82,9 +85,12 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	if err := g.graphql(ctx, `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
   defaultBranchRef{name target{oid}}
-  pullRequests(states:OPEN,first:100){nodes{number isCrossRepository}}
+  pullRequests(states:OPEN,first:100){pageInfo{hasNextPage} nodes{number isCrossRepository}}
 }}`, map[string]any{"owner": t.owner(), "name": t.name()}, &repo); err != nil {
 		return err
+	}
+	if repo.Repository.PullRequests.PageInfo.HasNextPage {
+		return errors.New("more than 100 open PRs; watch cannot see them all")
 	}
 	current := &watchSnapshot{
 		Repo:    t.repo,

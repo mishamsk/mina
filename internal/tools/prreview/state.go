@@ -238,9 +238,8 @@ func unacknowledgedItems(pr *pullRequest, auth authority) []unacknowledged {
 }
 
 // diffFingerprint hashes the branch diff between the fetched base and head
-// commits, reduced to file headers, modes, binary blob identities and changed
-// lines, so an update from main that leaves the PR's own changes intact keeps
-// it.
+// commits without line offsets and blob IDs, so an update from main that leaves
+// the PR's own hunks intact keeps it.
 func diffFingerprint(ctx context.Context, g github, pr *pullRequest) (string, error) {
 	diff, err := g.raw(ctx, fmt.Sprintf("repos/%s/compare/%s...%s", pr.Repo.repo, pr.BaseRefOid, pr.HeadRefOid), "application/vnd.github.diff")
 	if err != nil {
@@ -250,8 +249,11 @@ func diffFingerprint(ctx context.Context, g github, pr *pullRequest) (string, er
 }
 
 var (
-	fingerprintLine = regexp.MustCompile(`^(diff --git |[-+]|rename (from|to) |(old|new) mode |new file mode |deleted file mode )`)
+	fingerprintLine = regexp.MustCompile(`^(diff --git |[-+ ]|rename (from|to) |(old|new) mode |new file mode |deleted file mode )`)
 	indexLine       = regexp.MustCompile(`^index [0-9a-f]+\.\.([0-9a-f]+)`)
+	// Hunk headers keep their section heading but drop line offsets, which
+	// shift whenever main changes earlier lines of the file.
+	hunkOffsets = regexp.MustCompile(`^@@ -\d+(,\d+)? \+\d+(,\d+)? @@`)
 )
 
 func normalizedDiffHash(diff io.Reader) (string, error) {
@@ -270,6 +272,9 @@ func normalizedDiffHash(diff io.Reader) (string, error) {
 			// Binary diffs carry no content lines; the post-image blob stands in.
 			hash.Write(line)
 			hash.Write([]byte(" " + string(postImage) + "\n"))
+		case hunkOffsets.Match(line):
+			hash.Write(hunkOffsets.ReplaceAll(line, []byte("@@")))
+			hash.Write([]byte{'\n'})
 		case fingerprintLine.Match(line):
 			if bytes.HasPrefix(line, []byte("diff --git ")) {
 				postImage = postImage[:0]
