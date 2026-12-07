@@ -73,6 +73,5 @@ Roles and skills:
 - Implementer, in the same worktree: `pr-implementer`.
 - Review-cycle owner, a fresh bb thread per round in the same worktree: `review-cycle`, which holds the role cards.
 - Native reviews, role cards, aggregators and verifiers run as headless CLI sessions (`claude -p`, `codex exec`), never as bb threads. Each selected role card runs in its own session.
-- Every PR uses exactly two review providers, starting with one other than the implementer's; the coordinator picks the two when more are available.
 
 Work authority: push task branches, open and update PRs, post and resolve through `just pr-review`, set labels, rerun a failed required job once per SHA, run pr-watch, and, as the coordinator only, record the repo owner's approvals and merge an approved PR with `just pr-review merge`. Repository settings change only through an action list the repo owner approved.

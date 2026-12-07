@@ -12,21 +12,13 @@ In this repo this skill replaces the review loop and merge rules of the general 
 - Dispatch only Kata issues labelled `ready`; regressions and flakes are pre-approved. Keep at most two factory PRs open at once.
 - Spawn one PR owner per issue, on Opus, in a gt-worktree environment with the `pr-owner` skill. New branches are `<kata-id>-<slug>` from `main`; an adopted branch keeps its name (`requireExisting`).
 - Claim the issue and set its Kata metadata `work.branch` and `work.owner_thread`.
-- In the brief, name the implementer's model and, when more than two review providers are available, the two the PR uses.
+- In the brief, name the implementer's model and the PR's two review providers in order, the first not the implementer's when possible.
 - When a PR owner reports `not-cross-reviewed`, schedule a cross-provider round for that provider's reset with `bb thread tell <pr owner> --send-at <reset>`.
 
 ## Approvals
 
 - Only the repo owner approves, and only in agent chat or bb; nothing on GitHub counts. Record it: `just pr-review approve --pr <n> --head <sha> --note "<where and when>"`.
-- After an update from main that the PR owner reports `simple`, carry it: `just pr-review approve --pr <n> --carry --head <new sha> --note "<why simple>"`.
-
-| After an update | Approval |
-| --- | --- |
-| Simple, clean or not | Stands; the PR keeps its queue position; no new round |
-| New round: no reapplied or changed code, no new verified major or minor, still cross-reviewed | Stands; keeps its position |
-| New round: changes were reapplied, or code changed to fix the tests | Back to the repo owner with what changed |
-| New round: a new verified major or minor | Back into the loop, then to the repo owner |
-| New round: newly `not-cross-reviewed` | Back to the repo owner |
+- After an update the PR owner reports `simple`, carry it: `just pr-review approve --pr <n> --carry --head <new sha> --note "<why simple>"`. Any other change to the diff voids the approval and needs a new packet.
 
 ## Merge packet
 
@@ -35,14 +27,14 @@ When a PR owner reports `PR #<n> ready`, set the Kata `work.attention` flag and 
 ## Queue
 
 - Order: the repo owner's, if given; otherwise independent and small PRs first, and the more foundational of two conflicting PRs first.
-- Merge path 1: on a recorded approval, `just pr-review merge --pr <n>`; it squash-merges only when the approval stands, the branch is up to date, required checks are green, threads are resolved and the PR is not labelled `not-cross-reviewed`. Use `--dry-run` to check the guards. An approved `not-cross-reviewed` PR waits for its cross-provider round unless the repo owner merges it.
+- Merge path 1: on a recorded approval, `just pr-review merge --pr <n>`; `--dry-run` names what blocks.
 - Merge path 2: the repo owner merges at any time. pr-watch reports it; run the same after-merge steps. An out-of-order merge, or one without a record, is accepted as is.
 - Stops: a red `main` halts the queue. A PR leaves the queue when CI fails twice on one SHA or the repo owner comments.
 - Reruns: one rerun of a failed required job per SHA (`gh run rerun <run> --failed`), recorded on the PR and on that test's flake issue. A second failure is real.
 
 | When `main` moves | Without asking |
 | --- | --- |
-| Approved, head of the queue | Order the PR owner to update now; review only if it reports `reapplied` or `red` |
+| Approved, head of the queue | Order the PR owner to update now; review only if it reports `rework` |
 | Approved, further back | Mark stale; prepare at the head |
 | Converged, not approved | Mark stale; include the conflict prediction in the packet |
 | In the review loop | Takes `main` in with its next fix push |
@@ -70,7 +62,7 @@ A bb script automation that wakes you with GitHub and provider changes. Create i
 Handle its events:
 
 - `pr_merged` not made by the factory: merge path 2; run the after-merge steps.
-- `head_moved` not made by the factory, such as an "Update branch" click: treat it as an update from main and ask the PR owner for its report.
+- `head_moved` not made by the factory, such as an "Update branch" click: ask the PR owner for its `simple` or `rework` report.
 - `authority_comment`: forward to the PR owner; the PR leaves the queue.
 - `main_moved`, `ci_changed`, `mergeable_changed`: apply the queue rules.
 - A control thread whose provider is out: restart that role on the other harness; it rebuilds from GitHub.
