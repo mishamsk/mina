@@ -152,13 +152,13 @@ func runWatch(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		events = append(events, prEvents(pr, before, snap, unacked)...)
 	}
-	if err := writeSnapshot(*statePath, current); err != nil {
-		return err
+	// Report before saving, so events that fail to print are reported again.
+	if len(events) > 0 {
+		if err := writeJSON(stdout, map[string]any{"repo": t.repo, "checked_at": time.Now().UTC().Format(time.RFC3339), "events": events}); err != nil {
+			return err
+		}
 	}
-	if len(events) == 0 {
-		return nil
-	}
-	return writeJSON(stdout, map[string]any{"repo": t.repo, "checked_at": time.Now().UTC().Format(time.RFC3339), "events": events})
+	return writeSnapshot(*statePath, current)
 }
 
 func prEvents(pr *pullRequest, before, after prSnapshot, unacked []unacknowledged) []watchEvent {

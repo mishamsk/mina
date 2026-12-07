@@ -92,7 +92,7 @@ var privacyPatterns = []struct {
 	{"agent thread storage", regexp.MustCompile(`\.bb/thread-storage`)},
 	{"file URL", regexp.MustCompile(`(?i)file://`)},
 	{"tailnet host", regexp.MustCompile(`(?i)\b[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net\b`)},
-	{"mDNS host", regexp.MustCompile(`(^|[^\w.])[A-Za-z0-9-]+\.local\b`)},
+	{"mDNS host", regexp.MustCompile(`(^|[^\w.])[A-Za-z0-9-]+\.local($|[^\w.])`)},
 	{"private network address", regexp.MustCompile(`\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b`)},
 }
 
@@ -107,9 +107,8 @@ func privacyLint(label, text string) error {
 	}
 	if host, err := os.Hostname(); err == nil {
 		short, _, _ := strings.Cut(host, ".")
-		lower := strings.ToLower(text)
 		for _, name := range []string{host, short} {
-			if len(name) >= 4 && strings.Contains(lower, strings.ToLower(name)) {
+			if len(name) >= 4 && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(name)+`\b`).MatchString(text) {
 				problems = append(problems, "local machine name")
 				break
 			}

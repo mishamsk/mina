@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -153,11 +152,11 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 		return fmt.Errorf("pass 1 to %d --shot flags (gh attaches at most %d files per edit)", maxAttachments, maxAttachments)
 	}
 	if *captureSHA == "" {
-		out, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()
+		head, err := gitOutput(ctx, "rev-parse", "HEAD")
 		if err != nil {
 			return fmt.Errorf("resolve local HEAD (pass --sha): %w", err)
 		}
-		*captureSHA = strings.TrimSpace(string(out))
+		*captureSHA = head
 	}
 	if !shaPattern.MatchString(*captureSHA) {
 		return errors.New("--sha must be a full commit SHA")
@@ -220,6 +219,10 @@ func runEvidenceAttach(ctx context.Context, args []string, stdout io.Writer) err
 	}
 	editArgs := append([]string{"pr", "edit", fmt.Sprint(t.pr), "--repo", t.repo, "--body-file", bodyFile}, attachArgs...)
 	if _, err := g.exec(ctx, nil, editArgs...); err != nil {
+		// gh may have rewritten the description before failing; show its state.
+		if after, fetchErr := fetchBody(ctx, g, t); fetchErr == nil {
+			_ = writeJSON(stdout, verifyEvidence(ctx, after))
+		}
 		return fmt.Errorf("attach evidence: %w", err)
 	}
 	if pr, err = fetchBody(ctx, g, t); err != nil {
@@ -319,7 +322,7 @@ func fetchImage(ctx context.Context, image evidenceImage, token *string) imageCh
 	if err == nil && resp.StatusCode != http.StatusOK && parsed.Host == "github.com" {
 		_ = resp.Body.Close()
 		if *token == "" {
-			if out, tokenErr := exec.CommandContext(ctx, "gh", "auth", "token").Output(); tokenErr == nil {
+			if out, tokenErr := (github{}).exec(ctx, nil, "auth", "token"); tokenErr == nil {
 				*token = strings.TrimSpace(string(out))
 			}
 		}

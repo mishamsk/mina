@@ -2,24 +2,34 @@
 
 ## Purpose
 
-- Gives factory agents one mechanical GitHub interface for PR review state, round and reply posting, UI evidence, approval records, guarded merges, and change detection through `just pr-review`; it makes no review, convergence, or scheduling judgment.
+- Gives factory agents one mechanical GitHub interface for PR review state, posting, UI evidence, approvals, guarded merges, and change detection through `just pr-review`.
+- Makes no review, convergence, or scheduling judgment.
 
 ## Implicit Contracts
 
-- Every GitHub call goes through the `gh` CLI under the gh viewer's account; CI reads UNKNOWN when the last listed PR commit is not the head; GitHub is the only carried state and the tool keeps none besides the posting lock and the caller-owned `watch --state` snapshot. Threads over 100 comments fail closed.
-- The human authority is the base repository's owner read at runtime when the owner is a user; organization-owned repositories fail closed and have no authority. No login is configured anywhere.
-- Every post carries a hidden `<!-- mina-pr-review {json} -->` marker on its last line (earlier quoted markers are ignored); only marked posts by the gh viewer count as agent records, unmarked authority posts count as the authority's comments, and everything else is only counted in the digest.
-- An authority comment is acknowledged by a later agent reply in its thread, or by an agent `ack` comment naming its node ID created after its latest edit; edits make it unacknowledged again.
-- `post` reads a JSON round: `round`, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, optional `sessions`, `counts`, `signals`, `nits`, `summary`, and `findings` of `severity` (`major`/`minor`), `path`, `line`, optional `start_line`, `title`, `body`. Finding IDs are `R<round>-F<n>` in input order.
-- Rounds post as one COMMENT review on `reviewed_sha`; findings outside diff hunks become file-level threads, and findings on files outside the diff are rejected. Posting is idempotent per round and finding ID and serialized per PR by a `flock` under the git common dir.
-- Replies are idempotent per `--key`, defaulting to a hash of target, its latest non-agent edit, and text; the authority's threads cannot be resolved with a "not fixing" reply. Posting refuses while the shared account has a pending draft review.
-- Every rendered agent post and key passes a privacy lint for local paths, private hosts and addresses, and the machine name before anything is posted; acknowledgement quotes of authority text are exempt.
-- The diff fingerprint hashes the exact base...head compare diff of the fetched commits; an update from main that touches none of the PR's files keeps it, any other diff change renews it, and GitHub's diff size limit bounds it.
-- Evidence lives in one marked block in the PR description holding the capture SHA and scenario-titled images uploaded with `gh pr edit --attach`; reconcile requires a current, fully fetchable block when the block exists or the description says `UI impact: yes`.
-- `merge` squash-merges only on the latest approval record whose fingerprint matches, with green CI, a mergeable branch not behind its base, no unresolved thread, no unacknowledged authority comment, and no `not-cross-reviewed` label; it posts a merge-intent record first, and `watch` counts a merge as the factory's only when that intent matches the merged head and the gh viewer merged it.
-- `watch` prints events only when main or a same-repository PR changed since the snapshot; a head commit made through GitHub's web flow counts as an external head move, unresolved-thread count changes are reported, and the first run only records the snapshot. More than 100 open PRs fail closed.
+- Every GitHub call goes through the `gh` CLI under the gh viewer's account.
+- GitHub is the only carried state; the tool keeps only the posting lock and the caller-owned `watch --state` snapshot.
+- The human authority is the base repository's user owner, read at runtime; organization-owned repositories fail closed and no login is configured anywhere.
+- Every post ends with a hidden `<!-- mina-pr-review {json} -->` marker line; markers quoted earlier in a body are ignored.
+- Only marked posts by the gh viewer are agent records; unmarked authority posts are the authority's comments; everything else is only counted.
+- An authority comment is acknowledged by a later agent reply in its thread, or by a later agent `ack` comment naming its node ID; edits reopen it.
+- `post` reads a JSON round with `round`, `base_sha`, `reviewed_sha`, `phase`, `provider`, `implementer_provider`, and optional `sessions`, `counts`, `signals`, `nits`, `summary`, `findings`.
+- Each finding has `severity` (`major`/`minor`), `path`, `line`, optional `start_line`, `title`, and `body`; IDs are `R<round>-F<n>` in input order.
+- A round posts as one COMMENT review on `reviewed_sha`; findings are placed against the PR diff, off-hunk lines become file-level threads, and files outside the PR diff are rejected.
+- Posting is idempotent per round and finding ID, serialized per PR by a `flock` under the git common dir, and refused while the shared account has a pending draft review.
+- Replies are idempotent per `--key`, defaulting to a hash of target, its latest non-agent edit, and text.
+- Threads with authority comments cannot be resolved with a reply that declines the fix.
+- Every rendered agent post and key passes a privacy lint for local paths, private hosts and addresses, and the machine name; acknowledgement quotes are exempt and their mentions are neutralized.
+- Thread comments past 100 and open PRs past 100 fail closed; CI reads `UNKNOWN` when the last listed PR commit is not the head.
+- The diff fingerprint hashes the exact base...head compare diff of the fetched commits; updates from main that touch none of the PR's files keep it.
+- Evidence is one marked PR-description block with the capture SHA and scenario-titled images uploaded by `gh pr edit --attach`.
+- Reconcile requires a current, fully fetchable evidence block when one exists or the description says `UI impact: yes`.
+- `merge` needs the latest approval record's fingerprint to match, green CI, a mergeable branch not behind its base, no unresolved thread or unacknowledged authority comment, and no `not-cross-reviewed` label.
+- `merge` posts a merge-intent record first; `watch` attributes a merge to the factory only when that intent matches the merged head and the gh viewer merged.
+- `watch` prints events only on change and before saving its snapshot; the first run only records it.
+- A head commit made through GitHub's web flow counts as an external head move.
 
 ## Boundaries
 
-- Owns: GitHub reads and writes for factory PRs, markers, the digest and reconcile checks, privacy lint, evidence upload and verification, approval records, and merge guards.
+- Owns: GitHub reads and writes for factory PRs, markers, digest and reconcile checks, privacy lint, evidence upload and verification, approval records, and merge guards.
 - Does not own: review sessions, aggregation, verification, convergence, queue order, labels other than `approved`, repository settings, or screenshot capture (`just ui-evidence` serves the demo data).

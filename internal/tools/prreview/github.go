@@ -379,3 +379,12 @@ func connection[T any](ctx context.Context, g github, t target, field, nodeField
 		after = conn.PageInfo.EndCursor
 	}
 }
+
+// gitOutput runs a read-only git command in the current checkout.
+func gitOutput(ctx context.Context, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, "git", args...).Output()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}

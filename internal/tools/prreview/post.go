@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -44,6 +43,12 @@ type findingInput struct {
 }
 
 var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// declinesFix spots replies that decline a fix, which the authority's threads
+// may not be resolved with.
+var declinesFix = regexp.MustCompile(`(?i)\b(not fix(ing|ed)?|won'?t fix|will not fix|wontfix)\b`)
+
+var mentionPattern = regexp.MustCompile(`@([A-Za-z0-9])`)
 
 func (in *roundInput) validate() error {
 	var problems []string
@@ -222,11 +227,11 @@ func inHunk(lines map[int]bool, f findingInput) bool {
 
 // lockPR serializes posting per PR across processes on this machine.
 func lockPR(ctx context.Context, t target) (func(), error) {
-	out, err := exec.CommandContext(ctx, "git", "rev-parse", "--git-common-dir").Output()
+	commonDir, err := gitOutput(ctx, "rev-parse", "--git-common-dir")
 	if err != nil {
 		return nil, fmt.Errorf("locate git common dir for the posting lock: %w", err)
 	}
-	dir := filepath.Join(strings.TrimSpace(string(out)), "prreview")
+	dir := filepath.Join(commonDir, "prreview")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -317,7 +322,9 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	if pr.State != "OPEN" {
 		return fmt.Errorf("PR #%d is %s", pr.Number, strings.ToLower(pr.State))
 	}
-	files, truncated, err := diffLines(ctx, g, t, in.BaseSHA, in.ReviewedSHA)
+	// GitHub anchors review comments to the PR diff for commit_id, so place
+	// findings against the PR base rather than the record's base_sha.
+	files, truncated, err := diffLines(ctx, g, t, pr.BaseRefOid, in.ReviewedSHA)
 	if err != nil {
 		return err
 	}
@@ -328,7 +335,7 @@ func runPost(ctx context.Context, args []string, stdout io.Writer) error {
 	for i, f := range in.Findings {
 		lines, inDiff := files[f.Path]
 		if !inDiff && !truncated {
-			return fmt.Errorf("finding %d: %s is not in the diff %s...%s; report it in the round record instead", i+1, f.Path, short(in.BaseSHA), short(in.ReviewedSHA))
+			return fmt.Errorf("finding %d: %s is not in the PR diff at %s; report it in the round record instead", i+1, f.Path, short(in.ReviewedSHA))
 		}
 		placements[i] = placement{inline: inHunk(lines, f)}
 	}
@@ -491,9 +498,12 @@ func runReply(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 		defaultKey(thread.ID, latest)
 		result["key"], result["thread"] = *key, thread.ID
-		if len(thread.Comments.Nodes) > 0 && classify(thread.Comments.Nodes[0], pr.Viewer, auth) == originAuthority &&
-			*resolve && strings.HasPrefix(strings.ToLower(body), "not fixing") {
-			return errors.New("the authority's threads cannot be resolved as not fixing; reply with reasoning and leave the thread open")
+		if *resolve && declinesFix.MatchString(body) {
+			for _, c := range thread.Comments.Nodes {
+				if classify(c, pr.Viewer, auth) == originAuthority {
+					return errors.New("threads with authority comments cannot be resolved as not fixing; reply with reasoning and leave the thread open")
+				}
+			}
 		}
 		if *reopen && thread.IsResolved {
 			if err := g.graphql(ctx, `mutation($id:ID!){unresolveReviewThread(input:{threadId:$id}){thread{id}}}`, map[string]any{"id": thread.ID}, nil); err != nil {
@@ -577,7 +587,8 @@ func findAckTarget(pr *pullRequest, id string) (comment, error) {
 
 // quote renders the first lines of an acknowledged comment as a blockquote.
 func quote(body string) string {
-	lines := strings.Split(stripMarkers(body), "\n")
+	// A zero-width space after @ keeps quoted mentions from notifying again.
+	lines := strings.Split(mentionPattern.ReplaceAllString(stripMarkers(body), "@\u200b$1"), "\n")
 	const maxLines = 6
 	if len(lines) > maxLines {
 		lines = append(lines[:maxLines], "…")
