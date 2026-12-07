@@ -25,7 +25,7 @@ You implement one PR in its gt worktree. The PR owner holds the turn: work only 
 
 ## UI evidence
 
-For `UI impact: yes`, capture evidence at every new head before a round:
+For `UI impact: yes`, capture evidence at every new head after pushing it and before reporting `ready@<sha>`:
 
 1. Serve demo data with `just ui-evidence` and capture each changed state at 1440x900 with browser automation.
 2. Attach it with `just pr-review evidence attach --shot <image>=<one-line demo scenario>`, one `--shot` per screenshot.

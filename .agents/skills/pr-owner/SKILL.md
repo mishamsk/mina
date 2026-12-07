@@ -32,7 +32,7 @@ You own one PR, as a bb thread in the PR's gt worktree, from dispatch until it m
 
 - Start one fresh review-cycle owner per round, a bb thread in this environment on any available provider, with the `review-cycle` skill. Brief it with the PR number, mode, phase, phase provider, implementer's provider, cards, reasons for cards left out, and risk flags.
 - Pick cards from [roles/INDEX.md](../review-cycle/roles/INDEX.md) by complexity and risk. State a reason for every card left out whose hint matches.
-- After a round, hand the new finding and reopened thread IDs to the implementer. It answers every thread, pushes once and reports `ready@<sha>`; then start the next round.
+- After a round or disposition pass, hand the new finding, reopened and `not-waived` thread IDs to the implementer. It answers every thread, pushes once and reports `ready@<sha>`; then start the next round.
 - When the implementer replies without pushing, start a disposition pass instead of a round.
 - Any fix push starts a new round on the whole branch.
 
@@ -42,7 +42,7 @@ Use exactly the two providers the coordinator named; otherwise the two available
 
 | Phase | Provider | Runs until |
 | --- | --- | --- |
-| 1 | The one that is not the implementer's; if neither is, the first available in configured order | A round posts no new verified finding, or the provider hits its limit |
+| 1 | The one that is not the implementer's; if neither is, the first available in configured order | A round posts no new verified major or minor, or the provider hits its limit |
 | 2 | The other one, which may be the implementer's | At least one round, then until a round is clean or the provider hits its limit |
 
 - A provider that is unavailable at the start of its phase is skipped. If both are out, the PR waits for the earliest reset.
