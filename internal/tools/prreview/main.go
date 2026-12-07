@@ -23,6 +23,7 @@ commands:
   post      post one review round from a JSON file (idempotent per round)
   reply     reply on a thread (--resolve/--reopen), acknowledge a comment (--ack), or post a PR note
   evidence  attach | verify the UI evidence block in the PR description
+  update    record a simple update from main that keeps the review and approval
   approve   record a chat or bb approval with the head SHA and diff fingerprint
   merge     guarded squash merge on a recorded approval
   watch     report PR and main changes since the last run
@@ -48,6 +49,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		"post":     runPost,
 		"reply":    runReply,
 		"evidence": runEvidence,
+		"update":   runUpdate,
 		"approve":  runApprove,
 		"merge":    runMerge,
 		"watch":    runWatch,

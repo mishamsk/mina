@@ -211,8 +211,8 @@ func mergeGuards(ctx context.Context, g github, pr *pullRequest) (*mergeReport, 
 	switch {
 	case report.Approval == nil:
 		problem("no recorded approval")
-	case report.Approval.Fingerprint != report.Fingerprint:
-		problem("branch diff changed since the approval at %s; renew it, or carry it with approve --carry after a simple update", short(report.Approval.HeadSHA))
+	case report.Approval.Fingerprint != report.Fingerprint && !simplyUpdated(pr, report.Approval.HeadSHA)[pr.HeadRefOid]:
+		problem("branch diff changed since the approval at %s; renew it, or record a simple update", short(report.Approval.HeadSHA))
 	}
 	if ci := pr.ci(); ci != "SUCCESS" {
 		problem("CI on head is %s", ci)
@@ -254,4 +254,79 @@ func latestApproval(pr *pullRequest) *marker {
 		}
 	}
 	return latest
+}
+
+// runUpdate records that the head is a simple update from main of an earlier
+// reviewed or approved head: no logical conflicts were reapplied and tests
+// pass. That judgment belongs to the caller; the tool records and honours it.
+func runUpdate(ctx context.Context, args []string, stdout io.Writer) error {
+	var t target
+	flags := newFlags("update", &t)
+	from := flags.String("from", "", "full reviewed or approved head SHA the update started from (required)")
+	head := flags.String("head", "", "full updated head SHA; must be the PR head (required)")
+	text := flags.String("note", "", "why the update was simple")
+	file := flags.String("note-file", "", "note file (\"-\" for stdin)")
+	if err := parseFlags(flags, args); err != nil {
+		return err
+	}
+	note, err := readText("note", *text, *file)
+	if err != nil {
+		return err
+	}
+	if note = strings.TrimSpace(note); note == "" {
+		return errors.New("--note is required")
+	}
+	if !shaPattern.MatchString(*from) || !shaPattern.MatchString(*head) {
+		return errors.New("--from and --head must be full SHAs")
+	}
+	if *from == *head {
+		return errors.New("--from and --head are the same commit")
+	}
+	if err := privacyLint("update note", note); err != nil {
+		return err
+	}
+	g := github{}
+	if err := t.resolve(ctx, g, true); err != nil {
+		return err
+	}
+	unlock, err := lockPR(ctx, t)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	pr, err := g.fetchPR(ctx, t)
+	if err != nil {
+		return err
+	}
+	if pr.State != "OPEN" {
+		return fmt.Errorf("PR #%d is %s", pr.Number, strings.ToLower(pr.State))
+	}
+	if *head != pr.HeadRefOid {
+		return fmt.Errorf("updated head %s is not the PR head %s", short(*head), short(pr.HeadRefOid))
+	}
+	result := map[string]any{"pr": pr.Number, "from": *from, "head_sha": *head, "recorded": false}
+	if simplyUpdated(pr, *from)[*head] {
+		return writeJSON(stdout, result)
+	}
+	body := fmt.Sprintf("**Simple update** from `%s` to head `%s`: no logical conflicts reapplied and tests pass.\n\n%s", short(*from), short(*head), note)
+	m := marker{Kind: kindUpdate, HeadSHA: *head, CarriedFrom: *from}
+	if err := g.rest(ctx, "POST", fmt.Sprintf("repos/%s/issues/%d/comments", t.repo, t.pr), map[string]any{"body": withMarker(body, m)}, nil); err != nil {
+		return fmt.Errorf("post update record: %w", err)
+	}
+	result["recorded"] = true
+	return writeJSON(stdout, result)
+}
+
+// simplyUpdated returns start plus every head reached from it through agent
+// simple-update records and carried approvals, in posting order.
+func simplyUpdated(pr *pullRequest, start string) map[string]bool {
+	auth := resolveAuthority(pr)
+	reached := map[string]bool{start: true}
+	for _, c := range pr.Comments {
+		m, ok := parseMarker(c.Body)
+		if ok && (m.Kind == kindUpdate || m.Kind == kindApproval) && reached[m.CarriedFrom] && classify(c, pr.Viewer, auth) == originAgent {
+			reached[m.HeadSHA] = true
+		}
+	}
+	return reached
 }

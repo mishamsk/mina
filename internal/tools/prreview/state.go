@@ -272,8 +272,8 @@ func reconcile(ctx context.Context, pr *pullRequest, d *digest) *reconcileReport
 	}
 	if len(d.Rounds) == 0 {
 		problem("no review round posted")
-	} else if last := d.Rounds[len(d.Rounds)-1]; last.ReviewedSHA != pr.HeadRefOid {
-		problem("head %s differs from last reviewed SHA %s (round %d)", short(pr.HeadRefOid), short(last.ReviewedSHA), last.Round)
+	} else if last := d.Rounds[len(d.Rounds)-1]; !simplyUpdated(pr, last.ReviewedSHA)[pr.HeadRefOid] {
+		problem("head %s differs from last reviewed SHA %s (round %d) with no simple update recorded", short(pr.HeadRefOid), short(last.ReviewedSHA), last.Round)
 	}
 	if ci := pr.ci(); ci != "SUCCESS" {
 		problem("CI on head is %s", ci)

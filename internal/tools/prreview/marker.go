@@ -32,6 +32,7 @@ const (
 	kindApproval = "approval"
 	kindMerge    = "merge"
 	kindEvidence = "evidence"
+	kindUpdate   = "update"
 )
 
 type marker struct {

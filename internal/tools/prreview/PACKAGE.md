@@ -25,9 +25,10 @@
 - The diff fingerprint hashes the exact base...head compare diff of the fetched commits; updates from main that touch none of the PR's files keep it. Diffs past GitHub's render limit cannot be fingerprinted; `state` reports the error and `merge` refuses.
 - Evidence checks fetch only GitHub attachment URLs.
 - Evidence is one marked PR-description block with scenario-titled images uploaded by `gh pr edit --attach`; `attach` requires the capture SHA to be the PR head. It rewrites the whole description, so concurrent web edits to it are lost.
-- Reconcile requires a current, fully fetchable evidence block when one exists or a description line says `UI impact: yes`.
-- `approve` requires `--head` to equal the PR head, so an approval never pins a later push; `approve --carry` re-records the latest approval at the current head after a simple update from main; that judgment (no logical conflicts reapplied, tests pass) belongs to the caller; the `approved` label is advisory and merge never reads it.
-- `merge` needs the latest approval record's fingerprint to match, green CI, a mergeable branch not behind its base, no unresolved thread or unacknowledged authority comment, and no `not-cross-reviewed` label.
+- Reconcile requires the head to be the last reviewed SHA or simply updated from it, and a current, fully fetchable evidence block when one exists or a description line says `UI impact: yes`.
+- `approve` requires `--head` to equal the PR head, so an approval never pins a later push; the `approved` label is advisory and merge never reads it.
+- A simple update from main (no logical conflicts reapplied, tests pass) is the caller's judgment; `update --from --head` records it, `approve --carry` also re-records the latest approval, and reconcile and merge accept a head reached from the last reviewed SHA or the approved head through such records.
+- `merge` needs the latest approval record to match the diff fingerprint or reach the head through simple updates, green CI, a mergeable branch not behind its base, no unresolved thread or unacknowledged authority comment, and no `not-cross-reviewed` label.
 - `merge` posts a merge-intent record first; it deletes the record only after a clear 4xx refusal; `watch` attributes a merge to the factory only when that intent matches the merged head and the gh viewer merged.
 - `watch` ignores transient `UNKNOWN` mergeability.
 - `watch` prints events only on change and before saving its snapshot; the first run only records it, though load failures always yield `pr_error` and keep the PR's last snapshot.
