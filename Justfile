@@ -527,6 +527,24 @@ pre-commit:
 evidence-serve:
     go run ./internal/tools/evidencegallery
 
+# List a PR's review threads with their state and comments: [--pr N] [--unresolved].
+[group('dev-tooling')]
+[positional-arguments]
+pr-threads *args:
+    @go run ./internal/tools/prtool threads "$@"
+
+# Reply in a review thread: --thread ID (--body TEXT | --body-file PATH) [--resolve | --reopen].
+[group('dev-tooling')]
+[positional-arguments]
+pr-reply *args:
+    @go run ./internal/tools/prtool reply "$@"
+
+# Print what changed on main and the open PRs since the last run: [--state PATH].
+[group('dev-tooling')]
+[positional-arguments]
+pr-watch *args:
+    @go run ./internal/tools/prtool watch "$@"
+
 # Start an interactive agent: role [-C workdir] [--prompt-file path | prompt].
 [group('agents')]
 [positional-arguments]
