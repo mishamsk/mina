@@ -22,6 +22,8 @@ This repository is Mina, a local-first personal finance system implemented in Go
 
 ## Infra & Dev Practices
 
+- Never touch any deployed Mina instance, such as a personal home deployment: do not connect to it, deploy to it, restart it, read its data or change its configuration. Agent work is project development only.
+- GitHub remote: agents may push task branches and open or update pull requests; they never push to `main`, merge with `--admin` or any other bypass, or change repository settings such as rulesets, secrets or label definitions.
 - Project-related environment issues: diagnose and fix them yourself — e.g. kill stale `mina` dev/test server processes holding project ports (18080/18081, `just dev`), remove leftover project processes or artifacts, then retry. Stop and ask only for failures outside the project's scope (shell, Go toolchain, OS-level breakage).
 - The Justfile is the only owner of developer recipes. Run formatting, tests, checks, hooks, and scripts through `just`.
 - `scripts/` contains repo scripts, not product code. Manual benchmark recipes are never agent-required checks and must not be run unless the user explicitly asks.
