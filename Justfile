@@ -707,6 +707,33 @@ codex-goal plan_file="":
 
     exec just agent implement "/goal Implement @${plan_file}. The plan's completion criteria define when the goal is complete."
 
+# List currently actionable, unclaimed parent Kata issues as tab-separated rows.
+[private]
+kata-open-issues:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    command -v jq >/dev/null || { echo "missing required tool: jq" >&2; exit 1; }
+    command -v kata >/dev/null || { echo "missing required tool: kata" >&2; exit 1; }
+
+    jq -r -s '
+        (.[1].issues
+            | map(select(.parent != null) | .parent.short_id)
+            | unique) as $parents
+        | .[0].issues
+        | map(select((.short_id as $id | $parents | index($id) | not)))
+        | group_by(.priority // 5)[]
+        | sort_by(.updated_at)
+        | reverse[]
+        | [
+            .short_id,
+            ("P" + (.priority | tostring)),
+            .updated_at,
+            .title
+        ]
+        | @tsv
+    ' <(kata ready --unowned --json --limit 0) <(kata list --status all --limit 1000 --json)
+
 # Create a worktree for a selected Kata issue and launch an implementation agent.
 [group('agents')]
 kata-implement:
@@ -719,25 +746,8 @@ kata-implement:
     command -v jq >/dev/null || { echo "missing required tool: jq" >&2; exit 1; }
     command -v kata >/dev/null || { echo "missing required tool: kata" >&2; exit 1; }
 
-    # List actionable, unclaimed parent issues as tab-separated id, priority, updated-at and title rows.
     if ! selected="$(
-        jq -r -s '
-            (.[1].issues
-                | map(select(.parent != null) | .parent.short_id)
-                | unique) as $parents
-            | .[0].issues
-            | map(select((.short_id as $id | $parents | index($id) | not)))
-            | group_by(.priority // 5)[]
-            | sort_by(.updated_at)
-            | reverse[]
-            | [
-                .short_id,
-                ("P" + (.priority | tostring)),
-                .updated_at,
-                .title
-            ]
-            | @tsv
-        ' <(kata ready --unowned --json --limit 0) <(kata list --status all --limit 1000 --json) | fzf \
+        just --quiet kata-open-issues | fzf \
             --prompt='Kata> ' \
             --delimiter=$'\t' \
             --with-nth=1,2,4 \
