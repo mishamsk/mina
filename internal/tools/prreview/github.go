@@ -219,15 +219,6 @@ func (p *pullRequest) ci() string {
 	return p.Head.StatusCheckRollup.State
 }
 
-func (p *pullRequest) hasLabel(name string) bool {
-	for _, label := range p.Labels {
-		if label == name {
-			return true
-		}
-	}
-	return false
-}
-
 const prHeaderQuery = `query($owner:String!,$name:String!,$number:Int!){
   viewer{login}
   repository(owner:$owner,name:$name){

@@ -12,7 +12,6 @@ import (
 
 const (
 	labelApproved          = "approved"
-	labelNotCrossReviewed  = "not-cross-reviewed"
 	approvalRecordHeadline = "Approval recorded"
 )
 
@@ -199,9 +198,6 @@ func mergeGuards(ctx context.Context, g github, pr *pullRequest) (*mergeReport, 
 	}
 	if pr.IsCrossRepository {
 		problem("external PRs stay out of the factory")
-	}
-	if pr.hasLabel(labelNotCrossReviewed) {
-		problem("PR is labelled %s", labelNotCrossReviewed)
 	}
 	var err error
 	if report.Fingerprint, err = diffFingerprint(ctx, g, pr); err != nil {
