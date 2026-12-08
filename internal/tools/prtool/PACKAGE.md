@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - Every GitHub call goes through `gh`, which supplies authentication and the checkout's repository; nothing names a repository or a login.
-- `pr-reply` posts the body as given and adds no signature; reopening happens before the reply and resolving after it, in one GraphQL mutation.
+- `pr-reply` posts the body trimmed of surrounding whitespace and adds no signature; reopening happens before the reply and resolving after it, in one GraphQL mutation.
 - `pr-watch` prints only what differs from its snapshot, then overwrites the snapshot; without a snapshot it prints the current state of `main` and every open PR.
 - The snapshot path is relative to the Justfile directory and defaults to the ignored `build/pr-watch.json`.
 - An owner comment is a published, non-empty comment by the repository owner's login whose last line is not `— agent: <role>`; each is reported once.
