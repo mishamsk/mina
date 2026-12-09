@@ -23,7 +23,6 @@ const (
 	modulePath        = "github.com/mishamsk/mina"
 	gardenSentinel    = "[garden-docs]"
 	maxParallelAgents = 4
-	reviewLoopActive  = "MINA_REVIEW_LOOP_ACTIVE"
 )
 
 type targetKind string
@@ -552,7 +551,6 @@ func renderPrompt(target gardenTarget, template string, graph projectGraph) (str
 	fmt.Fprintf(&prompt, "- Target classification: %s\n", target.kind)
 	prompt.WriteString("- Edit only the target document.\n")
 	prompt.WriteString("- Do not create commits; the gardening orchestrator owns commits.\n")
-	prompt.WriteString("- Do not run review-loop.\n")
 	if target.kind != kindGoPackage {
 		return prompt.String(), nil
 	}
@@ -685,7 +683,6 @@ func runAgent(ctx context.Context, root string, task agentTask) agentResult {
 	cmd := exec.CommandContext(ctx, task.invocation[0], task.invocation[1:]...)
 	cmd.Dir = root
 	cmd.Stdin = strings.NewReader(task.prompt)
-	cmd.Env = append(os.Environ(), reviewLoopActive+"=1")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
