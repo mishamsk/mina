@@ -30,6 +30,7 @@ These tools do not ship, touch no accounting data and are cheap to fix later.
   - guards that repeat a `gh`, `git` or GitHub error;
   - tests, abstractions, options, wider portability or style changes.
 - A finding is major or minor only if it shows one of the first three checks failing, with the command that fails. Anything else is a nit at most.
+- For an instruction file, such as a skill or `AGENTS.md`, the failing check is a concrete scenario in which an agent that follows the text takes a wrong action or cannot proceed.
 
 ## Docs
 

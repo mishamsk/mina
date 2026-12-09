@@ -48,6 +48,7 @@ After the round:
 
 - Run rounds on the first provider, the one that is not the implementer's, until a round is clean or the provider hits its limit.
 - Then run at least one round on the second provider, and repeat there the same way.
+- After a fix made during the second provider's rounds, the next round stays on the second provider. Rounds return to the first provider only after an update that was not simple.
 - A docs-only pull request needs one clean round on the first provider.
 - A round is clean when every session finished and it posted no major or minor finding.
 - While no round has run on a provider other than the implementer's, keep the `not-cross-reviewed` label on the pull request and say so when you report. Run that round once the provider is available, then remove the label.
