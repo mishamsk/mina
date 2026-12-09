@@ -49,12 +49,18 @@ Whoever started you gives: the pull request number, the provider for the review 
        "event": "COMMENT",
        "body": "<nits, one line each>\n\n— agent: review-round",
        "comments": [
-         {"path": "<path>", "line": 42, "side": "RIGHT", "body": "**[major]** <title>\n\n<body>\n\n— agent: review-round"}
+         {
+           "path": "<path>",
+           "line": 42,
+           "side": "RIGHT",
+           "body": "**[major]** <title>\n\n<body>\n\n— agent: review-round"
+         }
        ]
      }
      ```
 
      Post it with `gh api "repos/{owner}/{repo}/pulls/<n>/reviews" --input review.json`.
+
    - If GitHub rejects a line outside the diff, replace that comment's `line` and `side` with `"subject_type": "file"`.
    - If GitHub refuses because a review is pending, the repository owner is mid-review: stop and report.
    - Post no review when there is neither a finding nor a nit.
@@ -67,6 +73,7 @@ Whoever started you gives: the pull request number, the provider for the review 
    - `stats.md` names the tiers reviewed and gives one table row per session: candidates, confirmed, refuted.
    - `refuted.txt` holds one line per newly refuted claim, with its reason. Leave the flag out when there is none.
    - The verdict is `CLEAN` when every session finished and the round posted no major or minor, `INCOMPLETE` when a session failed or hit its limit and nothing was posted, and otherwise `FINDINGS`.
+
 8. **Report** the verdict, the counts, any session that failed or hit its limit, and anything that needs a decision.
 
 ## Rules
