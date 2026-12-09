@@ -592,18 +592,20 @@ func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.F
 	}
 	return `EXISTS (
 		WITH classified AS (
-			SELECT jr.currency, jr.amount, jr.amount_usd, a.account_type,
+			SELECT jr.transaction_id, jr.currency, jr.amount, jr.amount_usd, a.account_type,
 				` + s.recordRoleExpression() + ` AS role
 			FROM ` + s.db.accountingName("journal_record") + ` jr
 			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 			LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
 			WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL
+		), flags AS (
+			SELECT transaction_id, bool_or(role = 'exchange') AS has_exchange,
+				bool_or(role = 'balance' AND amount > 0) AS has_positive,
+				bool_or(role = 'balance' AND amount < 0) AS has_negative,
+				bool_or(role = 'balance' AND account_type = 'PARTY') AS has_party
+			FROM classified GROUP BY transaction_id
 		), flagged AS (
-			SELECT *, bool_or(role = 'exchange') OVER () AS has_exchange,
-				bool_or(role = 'balance' AND amount > 0) OVER () AS has_positive,
-				bool_or(role = 'balance' AND amount < 0) OVER () AS has_negative,
-				bool_or(role = 'balance' AND account_type = 'PARTY') OVER () AS has_party
-			FROM classified
+			SELECT * FROM classified JOIN flags USING (transaction_id)
 		), contributions AS (
 			SELECT *, CASE
 				WHEN role IN ('expense', 'refund', 'income', 'clawback', 'adjustment') THEN role
