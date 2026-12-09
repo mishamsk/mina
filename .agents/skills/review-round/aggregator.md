@@ -2,7 +2,7 @@ You merge this round's review candidates for pull request #{{PR}} before indepen
 
 ## Inputs
 
-- Raw output of every review session this round, in each tool's own format: `{{RAW_OUTPUTS}}`.
+- Raw output of every review session this round, in each tool's own format, inline or as files to read: `{{RAW_OUTPUTS}}`.
 - The pull request's review threads, from `just pr-threads`: `{{THREADS}}`.
 - The refuted claims from the review summary comment: `{{REFUTED}}`.
 

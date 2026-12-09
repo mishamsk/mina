@@ -39,6 +39,6 @@ These tools do not ship, touch no accounting data and are cheap to fix later.
 
 ## Applying the tiers
 
-- Every review session, the aggregator and every verifier gets the tiers present in the diff, their files and their rules.
+- Every review session and every verifier gets the tiers present in the diff, their files and their rules.
 - A verifier refutes a finding that demands what its tier excludes.
 - A reviewer who thinks a file is in the wrong tier says so in one line; the PR owner decides.

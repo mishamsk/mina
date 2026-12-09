@@ -1,6 +1,6 @@
 ---
 name: review-round
-description: Run one review round on a Mina pull request - launch the native review and role-card sessions, aggregate and verify their findings, and post the round on GitHub. Use when a PR owner starts you for one round.
+description: Run one review round on a Mina pull request - launch the native review and role-card sessions, aggregate and verify their findings, and post the round on GitHub. Invoked explicitly by a PR owner, once per round.
 disable-model-invocation: true
 ---
 
@@ -26,15 +26,17 @@ Whoever started you gives: the pull request number, the provider for the review 
    BASE=$(git merge-base "origin/$base_ref" HEAD)
    ```
 
+   Keep the base branch and the merge-base commit as literal values; shell variables rarely survive between commands. Later steps show them as `<base-branch>` and `<base>`.
+
 2. **Read the state.** Run `just pr-threads --pr <n>`, and read the refuted claims in the review summary comment with `gh pr view <n> --comments`.
-3. **Build the tier block.** Sort `git diff --name-only "$BASE"` by [tiers.md](tiers.md). The block lists each tier present, its files and that tier's rules.
-4. **Launch the sessions in parallel.** Each is a headless CLI session of the brief's provider, with stdin from a file or `/dev/null` and output to its own file in a scratch directory outside the repository.
+3. **Build the tier block.** Sort `git diff --name-only <base>` by [tiers.md](tiers.md). The block lists each tier present, its files and that tier's rules.
+4. **Launch the sessions in parallel.** Each is a headless CLI session of the brief's provider, with stdin from a file or `/dev/null` and output to its own file in a scratch directory outside the repository. Refer to every file there by absolute path, shown below as `<scratch>/`: `just` runs recipes from the repository root.
    - The native review, unless the diff is docs-only:
-     - Codex: `codex exec review --base "origin/$base_ref" --json --ephemeral -c developer_instructions="$(cat tier-block.md)" </dev/null`
-     - Claude: `claude -p "/code-review high <n>" --output-format json </dev/null`
+     - Codex: `codex exec review --base "origin/<base-branch>" --json --ephemeral -c developer_instructions="$(cat <scratch>/tier-block.md)" </dev/null`
+     - Claude: `claude -p "/code-review high <n>" --append-system-prompt "$(cat <scratch>/tier-block.md)" --output-format json </dev/null`
    - One session per role card, prompted with [card-session.md](card-session.md) filled in with the card's text, the tier block, the plan path and the pull request description as the intent:
-     - Codex: `codex exec --ephemeral --json - <prompt.md`
-     - Claude: `claude -p --output-format json <prompt.md`
+     - Codex: `codex exec --ephemeral --json - < <scratch>/prompt.md`
+     - Claude: `claude -p --output-format json < <scratch>/prompt.md`
 5. **Aggregate and verify, when any role card ran.**
    - One session with [aggregator.md](aggregator.md) turns every raw output, native included, into candidates.
    - Sessions with [verifier.md](verifier.md) confirm or refute them. Put small candidates together in one session; give a candidate that needs real reproduction its own.
@@ -59,15 +61,15 @@ Whoever started you gives: the pull request number, the provider for the review 
      }
      ```
 
-     Post it with `gh api "repos/{owner}/{repo}/pulls/<n>/reviews" --input review.json`.
+     Post it with `gh api "repos/{owner}/{repo}/pulls/<n>/reviews" --input <scratch>/review.json`.
 
-   - If GitHub rejects a line outside the diff, take that comment out of the review and post the finding as a file-level thread: `gh api "repos/{owner}/{repo}/pulls/<n>/comments" -f commit_id=<HEAD> -f path=<path> -f subject_type=file -F body=@finding.md`.
+   - If GitHub rejects a line outside the diff, take that comment out of the review and post the finding as a file-level thread: `gh api "repos/{owner}/{repo}/pulls/<n>/comments" -f commit_id=<HEAD> -f path=<path> -f subject_type=file -F body=@<scratch>/finding.md`.
    - If GitHub refuses because a review is pending, the repository owner is mid-review: stop and report.
    - Post no review when there is neither a finding nor a nit.
 7. **Append the round to the review summary comment:**
 
    ```bash
-   just pr-summary --pr <n> --verdict <verdict> --round "<provider> · <short HEAD>" --body-file stats.md --refuted-file refuted.txt
+   just pr-summary --pr <n> --verdict <verdict> --round "<provider> · <short HEAD>" --body-file <scratch>/stats.md --refuted-file <scratch>/refuted.txt
    ```
 
    - `stats.md` names the tiers reviewed and gives one table row per session: candidates, confirmed, refuted.
