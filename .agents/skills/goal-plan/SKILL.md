@@ -1,6 +1,6 @@
 ---
 name: goal-plan
-description: "Use when creating implementation plans with the user interactively. Do not use for unattended sessions. Produces lean, sequential, outcome-oriented plans with explicit constraints, completion evidence, relevant validation, and task decomposition only when useful."
+description: "Use when creating implementation plans with the user interactively, or as a planner started by a PR owner. Do not use for other unattended sessions. Produces lean, sequential, outcome-oriented plans with explicit constraints, completion evidence, relevant validation, and task decomposition only when useful."
 ---
 
 # Goal Plan Creation
@@ -19,7 +19,7 @@ Create a reliable implementation plan through focused collaboration. Ground the 
    - Identify the requested outcome, constraints, approval boundaries, completion bar, and validation requirements.
 2. Resolve material decisions.
    - Infer details that repository evidence answers clearly.
-   - Ask the smallest useful question only when the answer would materially change scope, architecture, behavior, or acceptance.
+   - Ask the smallest useful question only when the answer would materially change scope, architecture, behavior, or acceptance. A planner started by a PR owner asks the PR owner.
    - Offer alternatives only when there is a real tradeoff; lead with the recommended choice and its evidence.
 3. Shape the work.
    - Keep plan execution sequential. Split it into tasks only when distinct ordered outcomes make execution clearer or safer.

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -23,6 +24,18 @@ func gh(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("gh %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return out, nil
+}
+
+// prNumber returns the given PR number, or the current branch's PR for zero.
+func prNumber(ctx context.Context, pr int) (string, error) {
+	if pr != 0 {
+		return strconv.Itoa(pr), nil
+	}
+	out, err := gh(ctx, "pr", "view", "--json", "number", "--jq", ".number")
+	if err != nil {
+		return "", fmt.Errorf("find the current branch's PR (or pass --pr): %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 type page[T any] struct {

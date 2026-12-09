@@ -1,0 +1,5 @@
+interface:
+  display_name: "PR Owner"
+  short_description: "Own one pull request until it is ready to merge"
+policy:
+  allow_implicit_invocation: false

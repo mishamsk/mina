@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review Round"
+  short_description: "Run one review round on a pull request"
+policy:
+  allow_implicit_invocation: false
