@@ -48,13 +48,9 @@ func runThreads(ctx context.Context, args []string) error {
 	if flags.NArg() != 0 {
 		return errors.New(usage)
 	}
-	number := strconv.Itoa(*pr)
-	if *pr == 0 {
-		out, err := gh(ctx, "pr", "view", "--json", "number", "--jq", ".number")
-		if err != nil {
-			return fmt.Errorf("find the current branch's PR (or pass --pr): %w", err)
-		}
-		number = strings.TrimSpace(string(out))
+	number, err := prNumber(ctx, *pr)
+	if err != nil {
+		return err
 	}
 	pages, err := graphql[threadsData](ctx, threadsQuery, append(repoFields, "-F", "number="+number)...)
 	if err != nil {

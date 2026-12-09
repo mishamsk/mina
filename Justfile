@@ -539,6 +539,12 @@ pr-threads *args:
 pr-reply *args:
     @go run ./internal/tools/prtool reply "$@"
 
+# Append a review round to the PR's review summary comment: [--pr N] --verdict TEXT --round TEXT (--body TEXT | --body-file PATH) [--refuted-file PATH].
+[group('dev-tooling')]
+[positional-arguments]
+pr-summary *args:
+    @go run ./internal/tools/prtool summary "$@"
+
 # Print what changed on main and the open PRs since the last run: [--state PATH].
 [group('dev-tooling')]
 [positional-arguments]
