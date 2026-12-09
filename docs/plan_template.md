@@ -9,15 +9,11 @@
 ## Constraints
 
 - <Include only hard scope boundaries, prohibitions, immovable decisions, or compatibility, security, and permission requirements.>
-- <If review-loop is prohibited, write `Do not run review-loop.`>
 
 ## Success Criteria
 
 - [ ] <State the observable final outcomes and evidence that prove the goal is complete.>
 - [ ] `<Only repository validation commands that provide relevant evidence>` pass.
-<Include the review-loop item below only when Constraints do not prohibit it.>
-
-- [ ] From a clean worktree, run `just review-loop --plan "<this plan's repo-relative path>"` once, resolve its findings, and rerun affected validation. Do not run review-loop more than once; report any remaining findings.
 - [ ] <If a Kata issue exists, close it with the commits and validation evidence.>
 - [ ] Move this plan to `docs/plans/completed/`, commit the move, and leave the worktree clean.
 
