@@ -48,12 +48,29 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 	case *FilterEnumTerm:
 		return filterEnumMatchesTransaction(transaction, node)
 	case *FilterDecimalTerm:
-		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
-			if node.Field == FilterFieldAmountUSD {
-				return record.AmountUSD != nil && filterComparisonMatches(record.AmountUSD.Cmp(node.Value), node.Op)
+		for _, shape := range transaction.Shapes {
+			for _, candidate := range shape.Amounts {
+				if node.Currency != "" && candidate.Currency != node.Currency {
+					continue
+				}
+				amount := candidate.Amount
+				if node.Field == FilterFieldAmountUSD {
+					if candidate.AmountUSD == nil {
+						continue
+					}
+					amount = *candidate.AmountUSD
+				}
+				amount = amount.Abs()
+				if node.Upper != nil {
+					if amount.Cmp(node.Value) >= 0 && amount.Cmp(*node.Upper) <= 0 {
+						return true
+					}
+				} else if filterComparisonMatches(amount.Cmp(node.Value), node.Op) {
+					return true
+				}
 			}
-			return filterComparisonMatches(record.Amount.Cmp(node.Value), node.Op)
-		})
+		}
+		return false
 	case *FilterDateTerm:
 		return filterComparisonMatches(transaction.InitiatedDate.Time().Compare(node.Date.Time()), node.Op)
 	case *FilterTimestampTerm:

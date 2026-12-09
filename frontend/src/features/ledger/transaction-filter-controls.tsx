@@ -36,9 +36,11 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
+  compareTransactionFilterDecimals,
   normalizeTransactionFilterCurrency,
   recordRoles,
   transactionClasses,
+  type TransactionFilterAmountOperator,
   type TransactionFilterChip,
   transactionFilterCurrencyPattern,
   transactionFilterDatePattern,
@@ -579,27 +581,17 @@ const CurrencyFilterEditor = ({
   );
 };
 
-interface RangeEditorProps {
-  readonly formatHint?: string;
-  readonly fromLabel: string;
+interface InitiatedDateEditorProps {
   readonly fromValue: string | undefined;
-  readonly inputMode: "decimal" | "text";
   readonly onChange: (from: string | undefined, to: string | undefined) => void;
-  readonly pattern: RegExp;
-  readonly toLabel: string;
   readonly toValue: string | undefined;
 }
 
-const RangeEditor = ({
-  formatHint,
-  fromLabel,
+const InitiatedDateEditor = ({
   fromValue,
-  inputMode,
   onChange,
-  pattern,
-  toLabel,
   toValue,
-}: RangeEditorProps) => {
+}: InitiatedDateEditorProps) => {
   const formatHintId = useId();
   const [draftState, setDraftState] = useState({
     fromDraft: fromValue ?? "",
@@ -614,9 +606,11 @@ const RangeEditor = ({
     : (fromValue ?? "");
   const toDraft = toDraftMatchesValue ? draftState.toDraft : (toValue ?? "");
   const fromInvalid = Boolean(
-    fromDraft.trim() && !pattern.test(fromDraft.trim()),
+    fromDraft.trim() && !transactionFilterDatePattern.test(fromDraft.trim()),
   );
-  const toInvalid = Boolean(toDraft.trim() && !pattern.test(toDraft.trim()));
+  const toInvalid = Boolean(
+    toDraft.trim() && !transactionFilterDatePattern.test(toDraft.trim()),
+  );
 
   const update = (side: "from" | "to", rawValue: string): void => {
     const value = rawValue.trim();
@@ -628,14 +622,16 @@ const RangeEditor = ({
       toDraft: nextToDraft,
       toValue,
     });
-    if (value && !pattern.test(value)) return;
+    if (value && !transactionFilterDatePattern.test(value)) return;
     const normalizeDraft = (
       draft: string,
       previousValue: string | undefined,
     ): string | undefined => {
       const nextValue = draft.trim();
       if (!nextValue) return undefined;
-      return !pattern.test(nextValue) ? previousValue : nextValue;
+      return !transactionFilterDatePattern.test(nextValue)
+        ? previousValue
+        : nextValue;
     };
     onChange(
       normalizeDraft(nextFromDraft, fromValue),
@@ -647,44 +643,214 @@ const RangeEditor = ({
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 font-mono text-xs">
-          {fromLabel}
+          From
           <input
             type="text"
-            inputMode={inputMode}
+            inputMode="text"
             className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 text-sm shadow-[var(--shadow-pixel)]"
             value={fromDraft}
-            aria-describedby={formatHint ? formatHintId : undefined}
+            aria-describedby={formatHintId}
             aria-invalid={fromInvalid || undefined}
             onChange={(event) => update("from", event.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1 font-mono text-xs">
-          {toLabel}
+          To
           <input
             type="text"
-            inputMode={inputMode}
+            inputMode="text"
             className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 text-sm shadow-[var(--shadow-pixel)]"
             value={toDraft}
-            aria-describedby={formatHint ? formatHintId : undefined}
+            aria-describedby={formatHintId}
             aria-invalid={toInvalid || undefined}
             onChange={(event) => update("to", event.target.value)}
           />
         </label>
       </div>
-      {formatHint ? (
-        <p
-          id={formatHintId}
-          role={fromInvalid || toInvalid ? "alert" : undefined}
-          className={cn(
-            "font-body text-xs",
-            fromInvalid || toInvalid
-              ? "text-destructive"
-              : "text-muted-foreground",
-          )}
-        >
-          {formatHint}
-        </p>
+      <p
+        id={formatHintId}
+        role={fromInvalid || toInvalid ? "alert" : undefined}
+        className={cn(
+          "font-body text-xs",
+          fromInvalid || toInvalid
+            ? "text-destructive"
+            : "text-muted-foreground",
+        )}
+      >
+        Use YYYY-MM-DD, RFC3339, or a signed offset such as -30d.
+      </p>
+    </div>
+  );
+};
+
+type AmountChip = Extract<TransactionFilterChip, { kind: "amount" }>;
+
+const amountConditions: readonly [TransactionFilterAmountOperator, string][] = [
+  ["between", "Between"],
+  [">=", "At least"],
+  ["<=", "At most"],
+  [">", "Greater than"],
+  ["<", "Less than"],
+  ["=", "Exactly"],
+];
+
+const AmountEditor = ({
+  chip,
+  field,
+  onChange,
+}: {
+  readonly chip: AmountChip | undefined;
+  readonly field: AmountChip["field"];
+  readonly onChange: (chip: AmountChip) => void;
+}) => {
+  const [draft, setDraft] = useState({
+    operator: chip?.operator ?? "between",
+    value: chip?.value ?? "",
+    to: chip?.to ?? "",
+    currency: chip?.currency ?? "",
+  });
+  const hintId = useId();
+  const currencyHintId = useId();
+  const invalidCurrency = Boolean(
+    draft.currency.trim() &&
+    !transactionFilterCurrencyPattern.test(
+      normalizeTransactionFilterCurrency(draft.currency),
+    ),
+  );
+  const validDecimal = (value: string): boolean =>
+    transactionFilterDecimalPattern.test(value.trim());
+  const invalidValue = Boolean(
+    draft.value.trim() && !validDecimal(draft.value),
+  );
+  const invalidTo =
+    draft.operator === "between" &&
+    Boolean(draft.to.trim() && !validDecimal(draft.to));
+  const reversed =
+    draft.operator === "between" &&
+    validDecimal(draft.value) &&
+    validDecimal(draft.to) &&
+    compareTransactionFilterDecimals(draft.value.trim(), draft.to.trim()) > 0;
+  const update = (next: typeof draft): void => {
+    setDraft(next);
+    const currency = normalizeTransactionFilterCurrency(next.currency);
+    if (currency && !transactionFilterCurrencyPattern.test(currency)) return;
+    if (!validDecimal(next.value)) return;
+    if (
+      next.operator === "between" &&
+      (!validDecimal(next.to) ||
+        compareTransactionFilterDecimals(next.value.trim(), next.to.trim()) > 0)
+    )
+      return;
+    onChange({
+      kind: "amount",
+      field,
+      operator: next.operator,
+      value: next.value.trim(),
+      ...(currency ? { currency } : {}),
+      ...(next.operator === "between" ? { to: next.to.trim() } : {}),
+    });
+  };
+  return (
+    <div className="space-y-3">
+      <Select
+        value={draft.operator}
+        onValueChange={(operator) =>
+          update({
+            ...draft,
+            operator: operator as TransactionFilterAmountOperator,
+          })
+        }
+      >
+        <SelectTrigger aria-label="Amount condition">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {amountConditions.map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div
+        className={cn(
+          "grid gap-3",
+          draft.operator === "between" && "grid-cols-2",
+        )}
+      >
+        <label className="flex flex-col gap-1 font-mono text-xs">
+          {draft.operator === "between" ? "Min" : "Value"}
+          <input
+            type="text"
+            inputMode="decimal"
+            className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 text-sm shadow-[var(--shadow-pixel)]"
+            value={draft.value}
+            aria-describedby={hintId}
+            aria-invalid={invalidValue || reversed || undefined}
+            onChange={(event) =>
+              update({ ...draft, value: event.target.value })
+            }
+          />
+        </label>
+        {draft.operator === "between" ? (
+          <label className="flex flex-col gap-1 font-mono text-xs">
+            Max
+            <input
+              type="text"
+              inputMode="decimal"
+              className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 text-sm shadow-[var(--shadow-pixel)]"
+              value={draft.to}
+              aria-describedby={hintId}
+              aria-invalid={invalidTo || reversed || undefined}
+              onChange={(event) => update({ ...draft, to: event.target.value })}
+            />
+          </label>
+        ) : null}
+      </div>
+      {field === "amount" ? (
+        <label className="flex flex-col gap-1 font-mono text-xs">
+          Currency (optional)
+          <input
+            type="text"
+            className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 text-sm shadow-[var(--shadow-pixel)]"
+            placeholder="Any currency"
+            value={draft.currency}
+            aria-invalid={invalidCurrency || undefined}
+            aria-describedby={currencyHintId}
+            onChange={(event) =>
+              update({ ...draft, currency: event.target.value })
+            }
+          />
+          <span
+            id={currencyHintId}
+            role={invalidCurrency ? "alert" : undefined}
+            className={
+              invalidCurrency ? "text-destructive" : "text-muted-foreground"
+            }
+          >
+            Use a three-letter code or C:: followed by a token. Leave blank for
+            any currency.
+          </span>
+        </label>
       ) : null}
+      <p
+        id={hintId}
+        role={invalidValue || invalidTo || reversed ? "alert" : undefined}
+        className={cn(
+          "font-body text-xs",
+          invalidValue || invalidTo || reversed
+            ? "text-destructive"
+            : "text-muted-foreground",
+        )}
+      >
+        {invalidValue || invalidTo
+          ? "Use a nonnegative amount with at most 10 integer digits and 8 decimal places."
+          : reversed
+            ? "Min must not exceed Max."
+            : draft.operator === "between"
+              ? "Both bounds apply to the same transaction amount."
+              : "Matches any transaction amount satisfying this condition."}
+      </p>
     </div>
   );
 };
@@ -695,6 +861,7 @@ interface RowState {
 }
 
 interface EditorState {
+  readonly chipIndex?: number;
   readonly dimension?: TransactionFilterDimension;
   readonly mode: TransactionFilterMembershipMode;
   readonly rowIndex: number;
@@ -855,18 +1022,24 @@ export const TransactionFilterControls = ({
           (chip) => dimensionForChip(chip) === editor.dimension,
         ) ?? [];
       const restoredChip =
-        candidates.find(
-          (chip) =>
-            chip.kind === "membership" && chip.mode === editor.previousMode,
-        ) ??
-        candidates.find(
-          (chip) => chip.kind === "membership" && chip.mode === editor.mode,
-        ) ??
-        candidates[0];
+        editor.chipIndex !== undefined
+          ? candidates.find(
+              (chip) =>
+                parsedRows[editor.rowIndex]!.chips.indexOf(chip) ===
+                editor.chipIndex,
+            )
+          : (candidates.find(
+              (chip) =>
+                chip.kind === "membership" && chip.mode === editor.previousMode,
+            ) ??
+            candidates.find(
+              (chip) => chip.kind === "membership" && chip.mode === editor.mode,
+            ) ??
+            candidates[0]);
       if (restoredChip) {
         restoreEditedChipAfterCloseRef.current = true;
         restoreEditedChipOnCloseRef.current = {
-          editKey: `${editor.rowIndex}:${editor.dimension}:${restoredChip.kind === "membership" ? restoredChip.mode : "range"}`,
+          editKey: `${editor.rowIndex}:${editor.dimension}:${restoredChip.kind === "membership" ? restoredChip.mode : restoredChip.kind === "amount" ? `amount:${parsedRows[editor.rowIndex]!.chips.indexOf(restoredChip)}` : "range"}`,
           source,
         };
       } else if (parsedRows?.length) {
@@ -1142,20 +1315,17 @@ export const TransactionFilterControls = ({
     return true;
   };
 
-  const updateRange = (
+  const updateInitiatedRange = (
     rowIndex: number,
-    field: "amount" | "amount_usd" | "initiated",
     from: string | undefined,
     to: string | undefined,
   ): void => {
     const chips = [...(rows[rowIndex]?.chips ?? [])];
-    const chipIndex = chips.findIndex(
-      (chip) => chip.kind === "range" && chip.field === field,
-    );
+    const chipIndex = chips.findIndex((chip) => chip.kind === "range");
     if (!from && !to) {
       if (chipIndex >= 0) chips.splice(chipIndex, 1);
     } else {
-      const chip = { field, from, kind: "range", to } as const;
+      const chip = { field: "initiated", from, kind: "range", to } as const;
       if (chipIndex >= 0) chips[chipIndex] = chip;
       else chips.push(chip);
     }
@@ -1632,6 +1802,10 @@ export const TransactionFilterControls = ({
                 );
                 openEditor({
                   dimension: dimension.id,
+                  ...(dimension.field === "amount" ||
+                  dimension.field === "amount_usd"
+                    ? { chipIndex: rows[rowIndex]!.chips.length }
+                    : {}),
                   mode:
                     availableMode ??
                     (existing?.kind === "membership" ? existing.mode : "any"),
@@ -1712,35 +1886,33 @@ export const TransactionFilterControls = ({
       );
     }
 
+    if (definition.field === "amount" || definition.field === "amount_usd") {
+      const chipIndex = activeEditor.chipIndex ?? rows[rowIndex]!.chips.length;
+      const selected = rows[rowIndex]?.chips[chipIndex];
+      return (
+        <AmountEditor
+          key={`${rowIndex}:${definition.field}:${chipIndex}`}
+          field={definition.field}
+          chip={selected?.kind === "amount" ? selected : undefined}
+          onChange={(chip) => {
+            const chips = [...rows[rowIndex]!.chips];
+            chips[chipIndex] = chip;
+            updateRow(rowIndex, chips);
+          }}
+        />
+      );
+    }
     const rangeChip = rows[rowIndex]?.chips.find(
       (chip) =>
         chip.kind === "range" &&
         dimensionForChip(chip) === activeEditor.dimension,
     ) as Extract<TransactionFilterChip, { readonly kind: "range" }> | undefined;
     return (
-      <RangeEditor
-        formatHint={
-          activeEditor.dimension === "initiated"
-            ? "Use YYYY-MM-DD, RFC3339, or a signed offset such as -30d."
-            : undefined
-        }
-        inputMode={activeEditor.dimension === "initiated" ? "text" : "decimal"}
-        fromLabel={activeEditor.dimension === "initiated" ? "From" : "Min"}
-        toLabel={activeEditor.dimension === "initiated" ? "To" : "Max"}
+      <InitiatedDateEditor
         fromValue={rangeChip?.from}
         toValue={rangeChip?.to}
-        pattern={
-          activeEditor.dimension === "initiated"
-            ? transactionFilterDatePattern
-            : transactionFilterDecimalPattern
-        }
         onChange={(from, to) => {
-          updateRange(
-            rowIndex,
-            definition.field as "amount" | "amount_usd" | "initiated",
-            from,
-            to,
-          );
+          updateInitiatedRange(rowIndex, from, to);
         }}
       />
     );
@@ -1864,15 +2036,19 @@ export const TransactionFilterControls = ({
     truncateLabel?: boolean;
   } => {
     const dimension = dimensionById.get(dimensionForChip(chip))!;
-    if (chip.kind === "range") {
-      const dimensionLabel =
-        chip.field === "initiated" ? "Initiated" : dimension.label;
+    if (chip.kind === "amount") {
       const label =
-        rangeLabel(dimensionLabel, chip.from, chip.to) ?? dimensionLabel;
+        chip.operator === "between"
+          ? `${dimension.label} between ${chip.value} and ${chip.to}${chip.currency ? ` ${chip.currency}` : ""}`
+          : `${dimension.label} ${chip.operator} ${chip.value}${chip.currency ? ` ${chip.currency}` : ""}`;
+      return { label, tooltip: label, truncateLabel: false };
+    }
+    if (chip.kind === "range") {
+      const label = rangeLabel("Initiated", chip.from, chip.to) ?? "Initiated";
       return {
         label,
         tooltip: label,
-        truncateLabel: chip.field === "initiated",
+        truncateLabel: true,
       };
     }
     const values = chip.values.flatMap((value) => {
@@ -2085,7 +2261,7 @@ export const TransactionFilterControls = ({
                     return;
                   }
                   const currentEditKey = activeEditor?.dimension
-                    ? `${rowIndex}:${activeEditor.dimension}:${dimensionById.get(activeEditor.dimension)?.modes ? activeEditor.mode : "range"}`
+                    ? `${rowIndex}:${activeEditor.dimension}:${dimensionById.get(activeEditor.dimension)?.modes ? activeEditor.mode : activeEditor.dimension === "amount" || activeEditor.dimension === "amountUsd" ? `amount:${activeEditor.chipIndex}` : "range"}`
                     : undefined;
                   if (currentEditKey) {
                     restoreEditedChipAfterCloseRef.current = false;
@@ -2223,7 +2399,7 @@ export const TransactionFilterControls = ({
                 const presentation = chipPresentation(chip);
                 return (
                   <div
-                    key={`${chip.kind}-${chip.field}-${chip.kind === "membership" ? chip.mode : "range"}`}
+                    key={`${chip.kind}-${chip.field}-${chip.kind === "membership" ? chip.mode : chip.kind === "amount" ? `amount:${chipIndex}` : "range"}`}
                     className="flex max-w-full min-w-0 shrink-0 items-center gap-2"
                     data-filter-chip-group
                   >
@@ -2239,10 +2415,11 @@ export const TransactionFilterControls = ({
                     <div className="max-w-full min-w-0">
                       <FilterChip
                         {...presentation}
-                        editKey={`${rowIndex}:${dimensionForChip(chip)}:${chip.kind === "membership" ? chip.mode : "range"}`}
+                        editKey={`${rowIndex}:${dimensionForChip(chip)}:${chip.kind === "membership" ? chip.mode : chip.kind === "amount" ? `amount:${chipIndex}` : "range"}`}
                         onEdit={() => {
                           openEditor({
                             dimension: dimensionForChip(chip),
+                            ...(chip.kind === "amount" ? { chipIndex } : {}),
                             mode:
                               chip.kind === "membership" ? chip.mode : "any",
                             rowIndex,
@@ -2290,6 +2467,26 @@ export const TransactionFilterControls = ({
                 Remove row
               </Button>
             ) : null}
+            {(["amount", "amount_usd"] as const).map((field) => {
+              const conditions = row.chips.filter(
+                (chip): chip is AmountChip =>
+                  chip.kind === "amount" && chip.field === field,
+              );
+              return conditions.some(
+                (chip) => chip.operator === ">" || chip.operator === ">=",
+              ) &&
+                conditions.some(
+                  (chip) => chip.operator === "<" || chip.operator === "<=",
+                ) ? (
+                <p
+                  key={field}
+                  className="font-body text-muted-foreground w-full text-xs"
+                >
+                  These conditions may match different amounts. Use Between to
+                  constrain one amount.
+                </p>
+              ) : null;
+            })}
           </div>
         </div>
       ))}

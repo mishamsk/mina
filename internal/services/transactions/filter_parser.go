@@ -394,11 +394,39 @@ func normalizeFilterCurrency(value string) string {
 func (p *filterParser) parseComparisonTermLeaf(offset int, field FilterField, op FilterCompareOp, value string) (FilterExpression, error) {
 	switch field {
 	case FilterFieldAmount, FilterFieldAmountUSD:
-		amount, err := values.ParseDecimal(value)
-		if err != nil {
-			return nil, filterErrorf(offset, "field %s needs a decimal with at most 10 integer digits and 8 fractional digits", field)
+		term := &FilterDecimalTerm{Field: field, Op: op}
+		currencyStart := strings.IndexFunc(value, func(character rune) bool {
+			return character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z'
+		})
+		if currencyStart > 0 {
+			if field != FilterFieldAmount {
+				return nil, filterErrorf(offset, "field amount_usd does not support a currency suffix")
+			}
+			term.Currency = normalizeFilterCurrency(value[currencyStart:])
+			if !values.ValidCurrencyCode(term.Currency) {
+				return nil, filterErrorf(offset, "amount currency suffix needs three letters or C:: followed by a token")
+			}
+			value = value[:currencyStart]
 		}
-		return &FilterDecimalTerm{Field: field, Op: op, Value: amount}, nil
+		bounds := strings.Split(value, "..")
+		if len(bounds) > 2 || (len(bounds) == 2 && op != FilterCompareEqual) {
+			return nil, filterErrorf(offset, "field %s interval requires =lower..upper", field)
+		}
+		for index, bound := range bounds {
+			amount, err := values.ParseNonNegativeDecimal(bound)
+			if err != nil {
+				return nil, filterErrorf(offset, "field %s needs nonnegative decimals with at most 10 integer digits and 8 fractional digits", field)
+			}
+			if index == 0 {
+				term.Value = amount
+			} else {
+				if amount.Cmp(term.Value) < 0 {
+					return nil, filterErrorf(offset, "field %s interval lower bound must not exceed upper bound", field)
+				}
+				term.Upper = &amount
+			}
+		}
+		return term, nil
 	case FilterFieldInitiated:
 		date, err := p.parseFilterCivilDate(value)
 		if err != nil {

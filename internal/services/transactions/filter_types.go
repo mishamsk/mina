@@ -96,11 +96,15 @@ type FilterEnumTerm struct {
 	Value string
 }
 
-// FilterDecimalTerm compares one signed decimal record attribute.
+// FilterDecimalTerm tests the magnitude of one semantic shape/currency amount.
+// Upper makes equality an inclusive atomic interval. An optional Currency limits
+// native amount candidates to the currency explicitly supplied in the operand.
 type FilterDecimalTerm struct {
-	Field FilterField
-	Op    FilterCompareOp
-	Value values.Decimal
+	Field    FilterField
+	Op       FilterCompareOp
+	Value    values.Decimal
+	Upper    *values.Decimal
+	Currency string
 }
 
 // FilterDateTerm compares the transaction initiated civil date.
