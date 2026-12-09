@@ -59,8 +59,8 @@ Create a reliable implementation plan through focused collaboration. Ground the 
 
 - [ ] <State the observable final outcomes and evidence that prove the goal is complete.>
 - [ ] `<Only repository validation commands that provide relevant evidence>` pass.
-- [ ] <If a Kata issue exists, close it with the commits and validation evidence.>
-- [ ] Move this plan to `docs/plans/completed/`, commit the move, and leave the worktree clean.
+- [ ] <If a Kata issue exists, record the pull request on it; the issue is closed after the pull request merges.>
+- [ ] After the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit and leave the worktree clean.
 
 ## Tasks
 

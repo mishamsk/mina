@@ -53,7 +53,7 @@ For every commit:
 - For changes that alter implicit contracts, side effects, ownership boundaries, or invariants that are not obvious from API docs update the relevant package docs in the same commit.
 
 - When working from a plan document, follow its verification workflow verbatim.
-- At the end of your work, push the branch and open or update its pull request.
+- When you implement a task, finish by pushing the branch and opening or updating its pull request. Sessions that only plan, rebase or review do not push or open one.
 
 ## Pull Requests
 
