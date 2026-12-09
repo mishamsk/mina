@@ -70,6 +70,9 @@ func TestTransactionSemanticAmountFilters(t *testing.T) {
 		{"party transfer net zero", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.jordan.AccountId, "10", "USD", nil), semanticRecord(f.employerBalance.AccountId, "-10", "USD", nil),
 		}, []string{"amount=0", "amount_usd=0", "amount=0..0"}, []string{"amount=10"}},
+		{"owned transfer", []httpclient.CreateJournalRecordRequest{
+			semanticRecord(f.checking.AccountId, "-100", "USD", nil), semanticRecord(f.savings.AccountId, "100", "USD", nil),
+		}, []string{"amount=100", "amount=100USD", "amount_usd=100"}, []string{"amount=0", "amount=200"}},
 		{"adjustment", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "19.5", "USD", nil), semanticRecordWithoutSettlement(f.correction.AccountId, "-19.5", "USD", nil),
 		}, []string{"amount=19..20", "amount_usd=19..20"}, []string{"amount=18"}},
