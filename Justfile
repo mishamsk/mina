@@ -24,9 +24,6 @@ validate_effort := env("MINA_DEV_VALIDATE_EFFORT", "high")
 garden_model := env("MINA_DEV_GARDEN_MODEL", "gpt-6.1-sol")
 garden_effort := env("MINA_DEV_GARDEN_EFFORT", "high")
 
-guardian_model := env("MINA_DEV_GUARDIAN_MODEL", "gpt-6.1-sol")
-guardian_effort := env("MINA_DEV_GUARDIAN_EFFORT", "high")
-
 export MINA_DEV_IMPLEMENT_MODEL := implement_model
 export MINA_DEV_IMPLEMENT_EFFORT := implement_effort
 export MINA_DEV_PLAN_MODEL := plan_model
@@ -45,8 +42,6 @@ export MINA_DEV_VALIDATE_MODEL := validate_model
 export MINA_DEV_VALIDATE_EFFORT := validate_effort
 export MINA_DEV_GARDEN_MODEL := garden_model
 export MINA_DEV_GARDEN_EFFORT := garden_effort
-export MINA_DEV_GUARDIAN_MODEL := guardian_model
-export MINA_DEV_GUARDIAN_EFFORT := guardian_effort
 agent_model_thinking_levels := implement_model + "/" + implement_effort + "\n" + review_claude_model + "/" + review_claude_effort + "\n" + review_claude_model + "/xhigh\n" + review_codex_model + "/medium\n" + review_codex_model + "/" + review_codex_effort + "\n" + garden_model + "/" + garden_effort + "\n" + garden_model + "/xhigh"
 
 [private]
@@ -527,6 +522,60 @@ pre-commit:
 evidence-serve:
     go run ./internal/tools/evidencegallery
 
+[doc('''Serve demo data for PR UI evidence until interrupted; capture screenshots at a 1440x900 viewport.
+Uses a throwaway in-memory database, the pinned demo anchor date, an empty config, and no login.
+Recurring catch-up and the browser still follow the wall clock, so capture date-relative views with explicit periods.''')]
+[group('demo')]
+ui-evidence port="18083": build
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    anchor_date="2026-05-31"
+    root="$(mktemp -d "${TMPDIR:-/tmp}/mina-ui-evidence.XXXXXX")"
+    trap 'rm -rf "$root"' EXIT
+    : > "$root/config.toml"
+    while IFS= read -r name; do
+        unset "$name"
+    done < <(compgen -e | grep '^MINA_' || true)
+    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false
+
+    echo "UI evidence: demo data anchored at $anchor_date on a throwaway database; capture at a 1440x900 viewport"
+    ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --demo --demo-anchor-date "$anchor_date" &
+    pid="$!"
+    interrupted=false
+    trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM
+    status=0
+    wait "$pid" || status="$?"
+    if [ "$interrupted" = true ]; then
+        wait "$pid" 2>/dev/null || true
+        exit 0
+    fi
+    exit "$status"
+
+# List a PR's review threads with their state and comments: [--pr N] [--unresolved].
+[group('dev-tooling')]
+[positional-arguments]
+pr-threads *args:
+    @go run ./internal/tools/prtool threads "$@"
+
+# Reply in a review thread: --thread ID (--body TEXT | --body-file PATH) [--resolve | --reopen].
+[group('dev-tooling')]
+[positional-arguments]
+pr-reply *args:
+    @go run ./internal/tools/prtool reply "$@"
+
+# Append a review round to the PR's review summary comment: [--pr N] --verdict TEXT --round TEXT (--body TEXT | --body-file PATH) [--refuted-file PATH].
+[group('dev-tooling')]
+[positional-arguments]
+pr-summary *args:
+    @go run ./internal/tools/prtool summary "$@"
+
+# Print what changed on main and the open PRs since the last run: [--state PATH].
+[group('dev-tooling')]
+[positional-arguments]
+pr-watch *args:
+    @go run ./internal/tools/prtool watch "$@"
+
 # Start an interactive agent: role [-C workdir] [--prompt-file path | prompt].
 [group('agents')]
 [positional-arguments]
@@ -557,7 +606,6 @@ _agent mode role *args:
         review-claude) model="$MINA_DEV_REVIEW_CLAUDE_MODEL"; effort="$MINA_DEV_REVIEW_CLAUDE_EFFORT" ;;
         aggregate) model="$MINA_DEV_AGGREGATE_MODEL"; effort="$MINA_DEV_AGGREGATE_EFFORT" ;;
         validate) model="$MINA_DEV_VALIDATE_MODEL"; effort="$MINA_DEV_VALIDATE_EFFORT" ;;
-        guardian) model="$MINA_DEV_GUARDIAN_MODEL"; effort="$MINA_DEV_GUARDIAN_EFFORT" ;;
         garden) model="$MINA_DEV_GARDEN_MODEL"; effort="$MINA_DEV_GARDEN_EFFORT" ;;
         *) echo "unknown agent role: $role" >&2; exit 2 ;;
     esac
@@ -630,61 +678,6 @@ garden-docs limit="" codex=(garden_model + "/" + garden_effort):
 
     go run ./internal/tools/gardendocs "${args[@]}"
 
-# Run the repository-local review loop through local Codex and Claude CLI sessions.
-[group('agents')]
-review-loop mode context branch_or_commit="" base_ref="" claude_model=review_claude_model codex_reviewer=(review_codex_model + "/" + review_codex_effort) codex_aggregator=(aggregate_model + "/" + aggregate_effort) codex_validator=(validate_model + "/" + validate_effort) codex_fixer=(implement_model + "/" + implement_effort) claude_effort=review_claude_effort codex_guardian=(guardian_model + "/" + guardian_effort):
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    branch_or_commit={{ quote(branch_or_commit) }}
-    base_ref={{ quote(base_ref) }}
-
-    set -- \
-        --claude-model {{ quote(claude_model) }} \
-        --claude-effort {{ quote(claude_effort) }} \
-        --codex-reviewer {{ quote(codex_reviewer) }} \
-        --codex-aggregator {{ quote(codex_aggregator) }} \
-        --codex-validator {{ quote(codex_validator) }} \
-        --codex-fixer {{ quote(codex_fixer) }} \
-        --codex-guardian {{ quote(codex_guardian) }}
-    if [ -n "$base_ref" ]; then
-        set -- "$@" --base "$base_ref"
-    fi
-
-    log_dir="build/review-loop"
-    mkdir -p "$log_dir"
-    log_file="$log_dir/review-loop-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
-    echo "review loop log: $log_file"
-
-    review_command=(go run ./internal/tools/reviewloop "$@" {{ quote(mode) }} {{ quote(context) }})
-    if [ -n "$branch_or_commit" ]; then
-        review_command+=("$branch_or_commit")
-    fi
-    "${review_command[@]}" 2>&1 | tee "$log_file"
-
-# Tail the most recently updated review-loop log with optional tail arguments.
-[group('agents')]
-[positional-arguments]
-review-loop-tail *tail_args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    log_dir="build/review-loop"
-    latest_log=""
-    shopt -s nullglob
-    for log_file in "$log_dir"/review-loop-*.log; do
-        if [ -z "$latest_log" ] || [ "$log_file" -nt "$latest_log" ]; then
-            latest_log="$log_file"
-        fi
-    done
-    if [ -z "$latest_log" ]; then
-        echo "no review-loop logs found in $log_dir" >&2
-        exit 1
-    fi
-
-    echo "tailing review loop log: $latest_log"
-    tail "$@" "$latest_log"
-
 # Run Codex against an implementation plan.
 [group('agents')]
 codex-goal plan_file="":
@@ -706,40 +699,6 @@ codex-goal plan_file="":
     fi
 
     exec just agent implement "/goal Implement @${plan_file}. The plan's completion criteria define when the goal is complete."
-
-# Run a Codex operator against a sequential fleet plan.
-[group('agents')]
-codex-goal-fleet plan_file="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    plan_file={{ quote(plan_file) }}
-    command -v codex >/dev/null || { echo "missing required tool: codex" >&2; exit 1; }
-    if [ -z "$plan_file" ]; then
-        command -v fzf >/dev/null || { echo "missing required tool: fzf" >&2; exit 1; }
-        if ! plan_file="$(
-            find docs/plans -maxdepth 1 -type f -name '*-fleet.md' | \
-                while IFS= read -r candidate; do
-                    if [[ "$candidate" =~ ^docs/plans/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*-fleet\.md$ ]]; then
-                        printf '%s\n' "$candidate"
-                    fi
-                done | sort | fzf \
-                --prompt='Fleet plan> ' \
-                --preview='sed -n "1,160p" {}'
-        )"; then
-            echo "no fleet plan selected" >&2
-            exit 1
-        fi
-        [ -n "$plan_file" ] || { echo "no fleet plan selected" >&2; exit 1; }
-    fi
-
-    [[ "$plan_file" =~ ^docs/plans/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*-fleet\.md$ ]] || {
-        echo "fleet plan must match docs/plans/YYYY-MM-DD-<topic>-fleet.md" >&2
-        exit 1
-    }
-    [ -f "$plan_file" ] || { echo "fleet plan not found: $plan_file" >&2; exit 1; }
-
-    exec just agent fleet-codex "/goal Operate @${plan_file}. The plan's completion criteria define when the goal is complete."
 
 # List currently actionable, unclaimed parent Kata issues as tab-separated rows.
 [private]
@@ -767,31 +726,6 @@ kata-open-issues:
         ]
         | @tsv
     ' <(kata ready --unowned --json --limit 0) <(kata list --status all --limit 1000 --json)
-
-# Start a kata plan-only worktree through Codex.
-[group('agents')]
-codex-kata-plan:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    command -v codex >/dev/null || { echo "missing required tool: codex" >&2; exit 1; }
-    command -v fzf >/dev/null || { echo "missing required tool: fzf" >&2; exit 1; }
-
-    if ! selected="$(
-        just --quiet kata-open-issues | fzf \
-            --prompt='Kata> ' \
-            --delimiter=$'\t' \
-            --with-nth=1,2,4 \
-            --preview='kata show {1} --agent' \
-            --preview-window='right:50%:wrap-word'
-    )"; then
-        echo "no kata issue selected" >&2
-        exit 1
-    fi
-    [ -n "$selected" ] || { echo "no kata issue selected" >&2; exit 1; }
-
-    issue="${selected%%$'\t'*}"
-    exec just agent-exec plan "\$kata-plan-worktree #${issue}"
 
 # Create a worktree for a selected Kata issue and launch an implementation agent.
 [group('agents')]
