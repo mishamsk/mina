@@ -27,7 +27,6 @@ Create a reliable implementation plan through focused collaboration. Ground the 
    - Assess plausible implementation approaches far enough to identify scope boundaries, foreseeable over-engineering, and task-local constraints; do not prescribe an approach when the repository and plan constraints leave several valid choices.
    - Name affected files, packages, interfaces, state/data flow, failure behavior, tests, docs, and security/privacy considerations only when relevant.
    - Decide which tasks need validation and which exact repository-owned commands provide useful evidence. Do not mechanically repeat broad checks under every task.
-   - Keep `review-loop` in the plan-wide Success Criteria by default; omit it only when the user's request explicitly excludes it.
 4. Align and write.
    - Share a concise task outline and any material decisions when user confirmation would prevent meaningful rework.
    - Once the plan is sufficiently determined, write it to `docs/plans/YYYY-MM-DD-<topic>.md` and commit the plan.
@@ -55,17 +54,13 @@ Create a reliable implementation plan through focused collaboration. Ground the 
 ## Constraints
 
 - <Include only hard scope boundaries, prohibitions, immovable decisions, or compatibility, security, and permission requirements.>
-- <If review-loop is prohibited, write `Do not run review-loop.`>
 
 ## Success Criteria
 
 - [ ] <State the observable final outcomes and evidence that prove the goal is complete.>
 - [ ] `<Only repository validation commands that provide relevant evidence>` pass.
-<Include the review-loop item below only when Constraints do not prohibit it.>
-
-- [ ] From a clean worktree, run `just review-loop --plan "<this plan's repo-relative path>"` once, resolve its findings, and rerun affected validation. Do not run review-loop more than once; report any remaining findings.
-- [ ] <If a Kata issue exists, close it with the commits and validation evidence.>
-- [ ] Move this plan to `docs/plans/completed/`, commit the move, and leave the worktree clean.
+- [ ] <If a Kata issue exists, record the pull request on it and leave it open; whoever started the implementer closes it after the pull request merges.>
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
