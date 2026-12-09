@@ -60,10 +60,12 @@ The pull request has converged when all of these hold:
 - every thread is resolved or waits on the repository owner;
 - `gh pr checks` is green.
 
+When the pull request has a plan, first have the implementer move it to `docs/plans/completed/` in a doc-only commit and push it.
+
 Then report up: the link, what the pull request does, the rounds per provider, the cross-review state, any follow-up work, and anything that waits on the repository owner.
 
 - Nits and findings outside the diff never call for another round.
-- A doc-only commit after convergence, such as moving the plan to `docs/plans/completed/`, needs no new round.
+- A doc-only commit after convergence, such as that plan move, needs no new round.
 
 ## Runaway rounds
 

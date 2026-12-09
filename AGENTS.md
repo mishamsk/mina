@@ -53,7 +53,7 @@ For every commit:
 - For changes that alter implicit contracts, side effects, ownership boundaries, or invariants that are not obvious from API docs update the relevant package docs in the same commit.
 
 - When working from a plan document, follow its verification workflow verbatim.
-- When you implement a task, finish by pushing the branch and opening or updating its pull request. Sessions that only plan, rebase or review do not push or open one.
+- When you implement a task, finish by pushing the branch and opening or updating its pull request. A session that only plans, reviews or runs a standalone rebase task does not push or open one.
 
 ## Pull Requests
 

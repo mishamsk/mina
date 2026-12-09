@@ -14,7 +14,7 @@ Goal: implement kata issue {{issue}}
 - [ ] Relevant repository-owned validation for the affected behavior passes.
 - [ ] Commit the implementation and leave the worktree clean.
 - [ ] Push the branch and open a pull request ready for review.
-- [ ] Record the pull request on the Kata issue; the issue is closed after the pull request merges.
+- [ ] Record the pull request on the Kata issue and leave the issue open; whoever started you closes it after the pull request merges.
 
 ## Kata Issue Body
 

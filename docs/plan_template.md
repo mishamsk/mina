@@ -14,8 +14,8 @@
 
 - [ ] <State the observable final outcomes and evidence that prove the goal is complete.>
 - [ ] `<Only repository validation commands that provide relevant evidence>` pass.
-- [ ] <If a Kata issue exists, record the pull request on it; the issue is closed after the pull request merges.>
-- [ ] After the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit and leave the worktree clean.
+- [ ] <If a Kata issue exists, record the pull request on it and leave it open; whoever started the implementer closes it after the pull request merges.>
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
