@@ -8,6 +8,8 @@ Review depth follows what a file is, not the pull request it arrives in; a mixed
 | Dev tooling | `internal/tools/`, `scripts/`, the Justfile, `.agents/skills/`, `docs/agents/`, lint and hook config, CI workflows; a generator's output is product |
 | Docs | Every other Markdown file, including `PACKAGE.md` files and plans |
 
+A file under a dev-tooling path is dev tooling even when it is Markdown, such as a skill or a tool's `PACKAGE.md`.
+
 ## Product
 
 - Check everything the role card asks.

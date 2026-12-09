@@ -61,7 +61,7 @@ Whoever started you gives: the pull request number, the provider for the review 
 
      Post it with `gh api "repos/{owner}/{repo}/pulls/<n>/reviews" --input review.json`.
 
-   - If GitHub rejects a line outside the diff, replace that comment's `line` and `side` with `"subject_type": "file"`.
+   - If GitHub rejects a line outside the diff, take that comment out of the review and post the finding as a file-level thread: `gh api "repos/{owner}/{repo}/pulls/<n>/comments" -f commit_id=<HEAD> -f path=<path> -f subject_type=file -F body=@finding.md`.
    - If GitHub refuses because a review is pending, the repository owner is mid-review: stop and report.
    - Post no review when there is neither a finding nor a nit.
 7. **Append the round to the review summary comment:**
