@@ -527,6 +527,36 @@ pre-commit:
 evidence-serve:
     go run ./internal/tools/evidencegallery
 
+[doc('''Serve demo data for PR UI evidence until interrupted; capture screenshots at a 1440x900 viewport.
+Uses a throwaway in-memory database, the pinned demo anchor date, an empty config, and no login.
+Recurring catch-up and the browser still follow the wall clock, so capture date-relative views with explicit periods.''')]
+[group('demo')]
+ui-evidence port="18083": build
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    anchor_date="2026-05-31"
+    root="$(mktemp -d "${TMPDIR:-/tmp}/mina-ui-evidence.XXXXXX")"
+    trap 'rm -rf "$root"' EXIT
+    : > "$root/config.toml"
+    while IFS= read -r name; do
+        unset "$name"
+    done < <(compgen -e | grep '^MINA_' || true)
+    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false
+
+    echo "UI evidence: demo data anchored at $anchor_date on a throwaway database; capture at a 1440x900 viewport"
+    ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --demo --demo-anchor-date "$anchor_date" &
+    pid="$!"
+    interrupted=false
+    trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM
+    status=0
+    wait "$pid" || status="$?"
+    if [ "$interrupted" = true ]; then
+        wait "$pid" 2>/dev/null || true
+        exit 0
+    fi
+    exit "$status"
+
 # List a PR's review threads with their state and comments: [--pr N] [--unresolved].
 [group('dev-tooling')]
 [positional-arguments]

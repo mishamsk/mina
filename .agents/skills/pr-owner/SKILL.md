@@ -31,6 +31,7 @@ Before each round:
 - Sort the changed files into [tiers](../review-round/tiers.md) and pick the [role cards](../review-round/cards.md):
   - always the `dev-tooling` card for any dev-tooling file and the `docs` card for any docs file;
   - every other card whose hint matches the diff, such as `ci` for a workflow change; among the cards that match product files, choose by complexity and risk;
+  - the `ui-evidence` card when the description says `UI impact: yes` or the impact is doubtful;
   - a docs-only pull request runs the `docs` card and no native review.
 
 Then start a fresh agent with the [review-round skill](../review-round/SKILL.md). The skill is never loaded implicitly, so invoke it by name: `/review-round <brief>` as a Claude prompt, `$review-round <brief>` in Codex, or the skill file's path in the brief. Brief it with the pull request number, the provider, the implementer's provider, the cards, and the plan path or `none`.
