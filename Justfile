@@ -24,9 +24,6 @@ validate_effort := env("MINA_DEV_VALIDATE_EFFORT", "high")
 garden_model := env("MINA_DEV_GARDEN_MODEL", "gpt-6.1-sol")
 garden_effort := env("MINA_DEV_GARDEN_EFFORT", "high")
 
-guardian_model := env("MINA_DEV_GUARDIAN_MODEL", "gpt-6.1-sol")
-guardian_effort := env("MINA_DEV_GUARDIAN_EFFORT", "high")
-
 export MINA_DEV_IMPLEMENT_MODEL := implement_model
 export MINA_DEV_IMPLEMENT_EFFORT := implement_effort
 export MINA_DEV_PLAN_MODEL := plan_model
@@ -45,8 +42,6 @@ export MINA_DEV_VALIDATE_MODEL := validate_model
 export MINA_DEV_VALIDATE_EFFORT := validate_effort
 export MINA_DEV_GARDEN_MODEL := garden_model
 export MINA_DEV_GARDEN_EFFORT := garden_effort
-export MINA_DEV_GUARDIAN_MODEL := guardian_model
-export MINA_DEV_GUARDIAN_EFFORT := guardian_effort
 agent_model_thinking_levels := implement_model + "/" + implement_effort + "\n" + review_claude_model + "/" + review_claude_effort + "\n" + review_claude_model + "/xhigh\n" + review_codex_model + "/medium\n" + review_codex_model + "/" + review_codex_effort + "\n" + garden_model + "/" + garden_effort + "\n" + garden_model + "/xhigh"
 
 [private]
@@ -611,7 +606,6 @@ _agent mode role *args:
         review-claude) model="$MINA_DEV_REVIEW_CLAUDE_MODEL"; effort="$MINA_DEV_REVIEW_CLAUDE_EFFORT" ;;
         aggregate) model="$MINA_DEV_AGGREGATE_MODEL"; effort="$MINA_DEV_AGGREGATE_EFFORT" ;;
         validate) model="$MINA_DEV_VALIDATE_MODEL"; effort="$MINA_DEV_VALIDATE_EFFORT" ;;
-        guardian) model="$MINA_DEV_GUARDIAN_MODEL"; effort="$MINA_DEV_GUARDIAN_EFFORT" ;;
         garden) model="$MINA_DEV_GARDEN_MODEL"; effort="$MINA_DEV_GARDEN_EFFORT" ;;
         *) echo "unknown agent role: $role" >&2; exit 2 ;;
     esac
@@ -683,61 +677,6 @@ garden-docs limit="" codex=(garden_model + "/" + garden_effort):
     fi
 
     go run ./internal/tools/gardendocs "${args[@]}"
-
-# Run the repository-local review loop through local Codex and Claude CLI sessions.
-[group('agents')]
-review-loop mode context branch_or_commit="" base_ref="" claude_model=review_claude_model codex_reviewer=(review_codex_model + "/" + review_codex_effort) codex_aggregator=(aggregate_model + "/" + aggregate_effort) codex_validator=(validate_model + "/" + validate_effort) codex_fixer=(implement_model + "/" + implement_effort) claude_effort=review_claude_effort codex_guardian=(guardian_model + "/" + guardian_effort):
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    branch_or_commit={{ quote(branch_or_commit) }}
-    base_ref={{ quote(base_ref) }}
-
-    set -- \
-        --claude-model {{ quote(claude_model) }} \
-        --claude-effort {{ quote(claude_effort) }} \
-        --codex-reviewer {{ quote(codex_reviewer) }} \
-        --codex-aggregator {{ quote(codex_aggregator) }} \
-        --codex-validator {{ quote(codex_validator) }} \
-        --codex-fixer {{ quote(codex_fixer) }} \
-        --codex-guardian {{ quote(codex_guardian) }}
-    if [ -n "$base_ref" ]; then
-        set -- "$@" --base "$base_ref"
-    fi
-
-    log_dir="build/review-loop"
-    mkdir -p "$log_dir"
-    log_file="$log_dir/review-loop-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
-    echo "review loop log: $log_file"
-
-    review_command=(go run ./internal/tools/reviewloop "$@" {{ quote(mode) }} {{ quote(context) }})
-    if [ -n "$branch_or_commit" ]; then
-        review_command+=("$branch_or_commit")
-    fi
-    "${review_command[@]}" 2>&1 | tee "$log_file"
-
-# Tail the most recently updated review-loop log with optional tail arguments.
-[group('agents')]
-[positional-arguments]
-review-loop-tail *tail_args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    log_dir="build/review-loop"
-    latest_log=""
-    shopt -s nullglob
-    for log_file in "$log_dir"/review-loop-*.log; do
-        if [ -z "$latest_log" ] || [ "$log_file" -nt "$latest_log" ]; then
-            latest_log="$log_file"
-        fi
-    done
-    if [ -z "$latest_log" ]; then
-        echo "no review-loop logs found in $log_dir" >&2
-        exit 1
-    fi
-
-    echo "tailing review loop log: $latest_log"
-    tail "$@" "$latest_log"
 
 # Run Codex against an implementation plan.
 [group('agents')]

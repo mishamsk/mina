@@ -30,10 +30,12 @@ These tools do not ship, touch no accounting data and are cheap to fix later.
   - guards that repeat a `gh`, `git` or GitHub error;
   - tests, abstractions, options, wider portability or style changes.
 - A finding is major or minor only if it shows one of the first three checks failing, with the command that fails. Anything else is a nit at most.
+- For an instruction file, such as a skill, the failing check is a concrete scenario in which an agent that follows the text takes a wrong action or cannot proceed.
 
 ## Docs
 
 - Check that statements match the code and the owning doc, links resolve, the repository's doc rules hold, and no protected doc changed without the repository owner's instruction.
+- For an instruction file in this tier, such as `AGENTS.md`, also check that an agent that follows the text is not led to a wrong action or a dead end; a finding shows the concrete scenario.
 - Do not demand wording polish, more detail, new sections or content another doc owns.
 - A change to what a ground-truth doc says the product does is the repository owner's decision, not a finding.
 
