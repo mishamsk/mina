@@ -5,6 +5,7 @@
 - `frontend/src/api/generated` is generated from `api/openapi.yaml` with `frontend/openapi-ts.config.ts`; it contains browser fetch client code, generated operation functions, request/response types, and error DTO types.
 - `internal/webui/dist` is ignored Vite build output from `frontend`; it contains embedded browser assets served from `/`.
 - `internal/services/accountingschema/schema.sql` is DuckDB's native `EXPORT DATABASE` schema output from a pristine in-memory accounting database after the real migration path; it is static inspection output and never initializes, migrates, validates, repairs, or introspects a user database.
+- `.gitattributes` marks the checked-in generated files as `linguist-generated`, so GitHub collapses their diffs in pull requests.
 - `internal/runtime` and `internal/store` do not currently contain generated files.
 - Run `just openapi` after changing the OpenAPI source or generator config.
 - Run `just openapi-check` to validate `api/openapi.yaml` and verify generated OpenAPI outputs are current without rewriting files.
