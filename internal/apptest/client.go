@@ -18,8 +18,8 @@ import (
 	"github.com/mishamsk/mina/internal/appconfig"
 	"github.com/mishamsk/mina/internal/httpclient"
 	"github.com/mishamsk/mina/internal/runtime"
-	"github.com/mishamsk/mina/internal/services/accountingconfig"
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 )
 
 const duckDBDriverName = "duckdb"
@@ -448,10 +448,10 @@ func WithClock(clock runtime.Clock) Option {
 	}
 }
 
-// WithAccountingConfigDefinitions registers test feature definitions through runtime composition.
-func WithAccountingConfigDefinitions(definitions ...accountingconfig.Definition) Option {
+// WithHouseholdConfigDefinitions registers test feature definitions through runtime composition.
+func WithHouseholdConfigDefinitions(definitions ...householdconfig.Definition) Option {
 	return func(opts *clientOptions) {
-		opts.runtimeOptions.Dependencies.AccountingConfigDefinitions = append([]accountingconfig.Definition(nil), definitions...)
+		opts.runtimeOptions.Dependencies.HouseholdConfigDefinitions = append([]householdconfig.Definition(nil), definitions...)
 	}
 }
 

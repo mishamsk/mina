@@ -1,9 +1,9 @@
 # A fresh file migrates to the current schema, and generated configuration commands are wired.
 env MINA_FX_AUTO_LOAD_ENABLED=false
-exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config list
+exec mina client --db $WORK/household-config.duckdb --yes household-config list
 stdout '"sections":\[\]'
-exists accounting-config.duckdb
+exists household-config.duckdb
 
 # Generated reads reach REST before production sections are registered.
-! exec mina client --db $WORK/accounting-config.duckdb --yes accounting-config get unregistered
+! exec mina client --db $WORK/household-config.duckdb --yes household-config get unregistered
 stderr '"error":'

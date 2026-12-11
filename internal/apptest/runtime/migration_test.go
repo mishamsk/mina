@@ -52,10 +52,10 @@ func TestMigrationV13BackfillsTransactionUpdatedAt(t *testing.T) {
 	})
 }
 
-func TestMigrationV20AddsPortableConfigurationWithoutChangingExistingAccountingData(t *testing.T) {
+func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t *testing.T) {
 	client := apptest.NewFromMigrationFixture(t, 19)
 	ctx := context.Background()
-	configuration, err := client.REST().ListAccountingConfigWithResponse(ctx)
+	configuration, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
 	if len(configuration.JSON200.Sections) != 0 {
 		t.Fatalf("migrated configuration sections = %+v, want none before feature registration", configuration.JSON200.Sections)

@@ -38,8 +38,8 @@ type auditDenylistRule struct {
 
 var apiAuditDenylist = []auditDenylistRule{
 	{OperationID: "login", Direction: auditRequestPayload, JSONPointer: "/password"},
-	{OperationID: "replaceAccountingConfig", Direction: auditRequestPayload, JSONPointer: ""},
-	{OperationID: "replaceAccountingConfig", Direction: auditResponsePayload, JSONPointer: ""},
+	{OperationID: "replaceHouseholdConfig", Direction: auditRequestPayload, JSONPointer: ""},
+	{OperationID: "replaceHouseholdConfig", Direction: auditResponsePayload, JSONPointer: ""},
 }
 
 func mustNewAPIAuditMiddleware(

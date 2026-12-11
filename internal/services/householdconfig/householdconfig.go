@@ -1,5 +1,5 @@
-// Package accountingconfig owns portable, feature-defined accounting configuration.
-package accountingconfig
+// Package householdconfig owns feature-defined household config.
+package householdconfig
 
 import (
 	"bytes"
@@ -23,7 +23,7 @@ type Definition struct {
 	Normalize func(json.RawMessage) (json.RawMessage, error)
 }
 
-// Record is one effective, portable configuration document.
+// Record is one effective household config section.
 type Record struct {
 	Section  string
 	Label    string
@@ -51,14 +51,14 @@ func NewService(repo Repository, definitions []Definition) (*Service, error) {
 	s := &Service{repo: repo, definitions: make(map[string]Definition, len(definitions))}
 	for _, definition := range definitions {
 		if definition.Section == "" || strings.Trim(definition.Section, "abcdefghijklmnopqrstuvwxyz0123456789_-") != "" || definition.Label == "" || definition.Normalize == nil {
-			return nil, fmt.Errorf("invalid accounting configuration definition %q", definition.Section)
+			return nil, fmt.Errorf("invalid household config definition %q", definition.Section)
 		}
 		if _, exists := s.definitions[definition.Section]; exists {
-			return nil, fmt.Errorf("duplicate accounting configuration section %q", definition.Section)
+			return nil, fmt.Errorf("duplicate household config section %q", definition.Section)
 		}
 		value, err := normalize(definition, definition.Default)
 		if err != nil {
-			return nil, fmt.Errorf("invalid default for accounting configuration %q: %w", definition.Section, err)
+			return nil, fmt.Errorf("invalid default for household config %q: %w", definition.Section, err)
 		}
 		definition.Default = value
 		s.definitions[definition.Section] = definition
@@ -92,7 +92,7 @@ func (s *Service) List(ctx context.Context) ([]Record, error) {
 	for _, section := range s.sections {
 		record, ok := bySection[section]
 		if !ok {
-			return nil, fmt.Errorf("registered accounting configuration %q is missing", section)
+			return nil, fmt.Errorf("registered household config %q is missing", section)
 		}
 		record.Label = s.definitions[section].Label
 		result = append(result, record)
@@ -104,11 +104,11 @@ func (s *Service) List(ctx context.Context) ([]Record, error) {
 func (s *Service) Get(ctx context.Context, section string) (Record, error) {
 	definition, ok := s.definitions[section]
 	if !ok {
-		return Record{}, services.NotFound("unknown accounting configuration section")
+		return Record{}, services.NotFound("unknown household config section")
 	}
 	record, err := s.repo.Get(ctx, section)
 	if errors.Is(err, services.ErrNotFound) {
-		return Record{}, fmt.Errorf("registered accounting configuration %q is missing: %w", section, err)
+		return Record{}, fmt.Errorf("registered household config %q is missing: %w", section, err)
 	}
 	if err != nil {
 		return Record{}, err
@@ -121,7 +121,7 @@ func (s *Service) Get(ctx context.Context, section string) (Record, error) {
 func (s *Service) Replace(ctx context.Context, section string, revision int64, value json.RawMessage) (Record, error) {
 	definition, ok := s.definitions[section]
 	if !ok {
-		return Record{}, services.NotFound("unknown accounting configuration section")
+		return Record{}, services.NotFound("unknown household config section")
 	}
 	if revision < 1 {
 		return Record{}, services.InvalidRequest("expected revision must be positive")
@@ -132,7 +132,7 @@ func (s *Service) Replace(ctx context.Context, section string, revision int64, v
 	}
 	record, err := s.repo.Replace(ctx, section, revision, canonical)
 	if errors.Is(err, services.ErrPreconditionFailed) {
-		return Record{}, services.PreconditionFailed("accounting configuration revision has changed")
+		return Record{}, services.PreconditionFailed("household config revision has changed")
 	}
 	if err != nil {
 		return Record{}, err
@@ -162,7 +162,7 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityError,
 				Layer:    "invariant",
-				Message:  fmt.Sprintf("accounting_config section %q: %s", record.Section, err),
+				Message:  fmt.Sprintf("household_config section %q: %s", record.Section, err),
 			})
 		}
 	}

@@ -1468,24 +1468,24 @@ export type SettingKey = string;
 /**
  * Complete feature-owned JSON document; the registered feature validates its fields and values.
  */
-export type AccountingConfigValue = {
+export type HouseholdConfigValue = {
     [key: string]: unknown;
 };
 
-export type AccountingConfigRecord = {
+export type HouseholdConfigRecord = {
     section: string;
     label: string;
-    value: AccountingConfigValue;
+    value: HouseholdConfigValue;
     revision: number;
 };
 
-export type AccountingConfigListResponse = {
-    sections: Array<AccountingConfigRecord>;
+export type HouseholdConfigListResponse = {
+    sections: Array<HouseholdConfigRecord>;
 };
 
-export type AccountingConfigReplaceRequest = {
+export type HouseholdConfigReplaceRequest = {
     expected_revision: number;
-    value: AccountingConfigValue;
+    value: HouseholdConfigValue;
 };
 
 export type SettingControlKind = 'text' | 'integer' | 'boolean' | 'select';
@@ -2354,14 +2354,14 @@ export type GetSettingsResponses = {
 
 export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
 
-export type ListAccountingConfigData = {
+export type ListHouseholdConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/accounting-config';
+    url: '/api/household-config';
 };
 
-export type ListAccountingConfigErrors = {
+export type ListHouseholdConfigErrors = {
     /**
      * Authentication is required or the supplied credential is invalid.
      */
@@ -2372,18 +2372,18 @@ export type ListAccountingConfigErrors = {
     405: ErrorResponse;
 };
 
-export type ListAccountingConfigError = ListAccountingConfigErrors[keyof ListAccountingConfigErrors];
+export type ListHouseholdConfigError = ListHouseholdConfigErrors[keyof ListHouseholdConfigErrors];
 
-export type ListAccountingConfigResponses = {
+export type ListHouseholdConfigResponses = {
     /**
      * Current registered sections, ordered by section identity.
      */
-    200: AccountingConfigListResponse;
+    200: HouseholdConfigListResponse;
 };
 
-export type ListAccountingConfigResponse = ListAccountingConfigResponses[keyof ListAccountingConfigResponses];
+export type ListHouseholdConfigResponse = ListHouseholdConfigResponses[keyof ListHouseholdConfigResponses];
 
-export type GetAccountingConfigData = {
+export type GetHouseholdConfigData = {
     body?: never;
     path: {
         /**
@@ -2392,10 +2392,10 @@ export type GetAccountingConfigData = {
         section: string;
     };
     query?: never;
-    url: '/api/accounting-config/{section}';
+    url: '/api/household-config/{section}';
 };
 
-export type GetAccountingConfigErrors = {
+export type GetHouseholdConfigErrors = {
     /**
      * Authentication is required or the supplied credential is invalid.
      */
@@ -2410,19 +2410,19 @@ export type GetAccountingConfigErrors = {
     405: ErrorResponse;
 };
 
-export type GetAccountingConfigError = GetAccountingConfigErrors[keyof GetAccountingConfigErrors];
+export type GetHouseholdConfigError = GetHouseholdConfigErrors[keyof GetHouseholdConfigErrors];
 
-export type GetAccountingConfigResponses = {
+export type GetHouseholdConfigResponses = {
     /**
      * Current section value and revision.
      */
-    200: AccountingConfigRecord;
+    200: HouseholdConfigRecord;
 };
 
-export type GetAccountingConfigResponse = GetAccountingConfigResponses[keyof GetAccountingConfigResponses];
+export type GetHouseholdConfigResponse = GetHouseholdConfigResponses[keyof GetHouseholdConfigResponses];
 
-export type ReplaceAccountingConfigData = {
-    body: AccountingConfigReplaceRequest;
+export type ReplaceHouseholdConfigData = {
+    body: HouseholdConfigReplaceRequest;
     path: {
         /**
          * Stable feature-owned section identity from discovery.
@@ -2430,10 +2430,10 @@ export type ReplaceAccountingConfigData = {
         section: string;
     };
     query?: never;
-    url: '/api/accounting-config/{section}';
+    url: '/api/household-config/{section}';
 };
 
-export type ReplaceAccountingConfigErrors = {
+export type ReplaceHouseholdConfigErrors = {
     /**
      * The request is invalid.
      */
@@ -2456,16 +2456,16 @@ export type ReplaceAccountingConfigErrors = {
     412: ErrorResponse;
 };
 
-export type ReplaceAccountingConfigError = ReplaceAccountingConfigErrors[keyof ReplaceAccountingConfigErrors];
+export type ReplaceHouseholdConfigError = ReplaceHouseholdConfigErrors[keyof ReplaceHouseholdConfigErrors];
 
-export type ReplaceAccountingConfigResponses = {
+export type ReplaceHouseholdConfigResponses = {
     /**
      * Current section value and revision after replacement or an exact no-op.
      */
-    200: AccountingConfigRecord;
+    200: HouseholdConfigRecord;
 };
 
-export type ReplaceAccountingConfigResponse = ReplaceAccountingConfigResponses[keyof ReplaceAccountingConfigResponses];
+export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
 
 export type GetAccountingHistoryRangeData = {
     body?: never;

@@ -8,17 +8,17 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/mishamsk/mina/internal/services/accountingconfig"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 )
 
-// WithAccountingConfigFixture registers provider-related and independent feature definitions for app scenarios.
+// WithHouseholdConfigFixture registers provider-related and independent feature definitions for app scenarios.
 // A positive reportingMaximum limits the reporting threshold.
-func WithAccountingConfigFixture(reportingDefault, reportingMaximum int64) Option {
-	return WithAccountingConfigDefinitions(accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum)...)
+func WithHouseholdConfigFixture(reportingDefault, reportingMaximum int64) Option {
+	return WithHouseholdConfigDefinitions(householdConfigFixtureDefinitions(reportingDefault, reportingMaximum)...)
 }
 
-func accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum int64) []accountingconfig.Definition {
-	return []accountingconfig.Definition{
+func householdConfigFixtureDefinitions(reportingDefault, reportingMaximum int64) []householdconfig.Definition {
+	return []householdconfig.Definition{
 		{
 			Section: "reporting-policy", Label: "Reporting policy",
 			Default: json.RawMessage(fmt.Sprintf(`{"threshold":%d}`, reportingDefault)),
@@ -26,7 +26,7 @@ func accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum int64
 				var value struct {
 					Threshold int64 `json:"threshold"`
 				}
-				if err := decodeAccountingConfigObject(raw, &value); err != nil {
+				if err := decodeHouseholdConfigObject(raw, &value); err != nil {
 					return nil, err
 				}
 				if value.Threshold < 1 {
@@ -45,7 +45,7 @@ func accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum int64
 				var value struct {
 					Mode string `json:"mode"`
 				}
-				if err := decodeAccountingConfigObject(raw, &value); err != nil {
+				if err := decodeHouseholdConfigObject(raw, &value); err != nil {
 					return nil, err
 				}
 				if value.Mode != "cached" && value.Mode != "manual" {
@@ -57,7 +57,7 @@ func accountingConfigFixtureDefinitions(reportingDefault, reportingMaximum int64
 	}
 }
 
-func decodeAccountingConfigObject(raw json.RawMessage, dest any) error {
+func decodeHouseholdConfigObject(raw json.RawMessage, dest any) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dest); err != nil {
@@ -69,15 +69,15 @@ func decodeAccountingConfigObject(raw json.RawMessage, dest any) error {
 	return nil
 }
 
-// AssertAccountingConfigValue checks one effective section through the generated REST client.
-func (c *Client) AssertAccountingConfigValue(section, value string, revision int64) {
+// AssertHouseholdConfigValue checks one effective section through the generated REST client.
+func (c *Client) AssertHouseholdConfigValue(section, value string, revision int64) {
 	c.t.Helper()
-	response, err := c.REST().GetAccountingConfigWithResponse(context.Background(), section)
+	response, err := c.REST().GetHouseholdConfigWithResponse(context.Background(), section)
 	if err != nil {
-		c.t.Fatalf("read portable configuration %q: %v", section, err)
+		c.t.Fatalf("read household config %q: %v", section, err)
 	}
 	if response.StatusCode() != http.StatusOK || response.JSON200 == nil {
-		c.t.Fatalf("read portable configuration %q: status %d body %s", section, response.StatusCode(), response.Body)
+		c.t.Fatalf("read household config %q: status %d body %s", section, response.StatusCode(), response.Body)
 	}
 	if string(response.JSON200.Value) != value || response.JSON200.Revision != revision {
 		c.t.Fatalf("%s = value %s revision %d, want %s/%d", section, response.JSON200.Value, response.JSON200.Revision, value, revision)

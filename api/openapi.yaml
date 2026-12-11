@@ -219,12 +219,12 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
-  /api/accounting-config:
+  /api/household-config:
     get:
-      operationId: listAccountingConfig
+      operationId: listHouseholdConfig
       tags:
-        - accounting-config
-      summary: Discover registered portable accounting configuration sections and their current values.
+        - household-config
+      summary: Discover registered household config sections and their current values.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -233,10 +233,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AccountingConfigListResponse"
+                $ref: "#/components/schemas/HouseholdConfigListResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
-  /api/accounting-config/{section}:
+  /api/household-config/{section}:
     parameters:
       - name: section
         in: path
@@ -246,10 +246,10 @@ paths:
           type: string
           minLength: 1
     get:
-      operationId: getAccountingConfig
+      operationId: getHouseholdConfig
       tags:
-        - accounting-config
-      summary: Read one portable accounting configuration section.
+        - household-config
+      summary: Read one household config section.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -258,22 +258,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AccountingConfigRecord"
+                $ref: "#/components/schemas/HouseholdConfigRecord"
         "404":
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
     put:
-      operationId: replaceAccountingConfig
+      operationId: replaceHouseholdConfig
       tags:
-        - accounting-config
+        - household-config
       summary: Replace a complete section value only at its observed revision.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AccountingConfigReplaceRequest"
+              $ref: "#/components/schemas/HouseholdConfigReplaceRequest"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -282,7 +282,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AccountingConfigRecord"
+                $ref: "#/components/schemas/HouseholdConfigRecord"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "404":
@@ -7080,12 +7080,12 @@ components:
       type: string
       minLength: 1
       description: Opaque setting identifier supplied by the settings snapshot.
-    AccountingConfigValue:
+    HouseholdConfigValue:
       type: object
       description: Complete feature-owned JSON document; the registered feature validates its fields and values.
       additionalProperties: true
       x-go-type: json.RawMessage
-    AccountingConfigRecord:
+    HouseholdConfigRecord:
       type: object
       additionalProperties: false
       required:
@@ -7099,12 +7099,12 @@ components:
         label:
           type: string
         value:
-          $ref: "#/components/schemas/AccountingConfigValue"
+          $ref: "#/components/schemas/HouseholdConfigValue"
         revision:
           type: integer
           format: int64
           minimum: 1
-    AccountingConfigListResponse:
+    HouseholdConfigListResponse:
       type: object
       additionalProperties: false
       required:
@@ -7113,8 +7113,8 @@ components:
         sections:
           type: array
           items:
-            $ref: "#/components/schemas/AccountingConfigRecord"
-    AccountingConfigReplaceRequest:
+            $ref: "#/components/schemas/HouseholdConfigRecord"
+    HouseholdConfigReplaceRequest:
       type: object
       additionalProperties: false
       required:
@@ -7126,7 +7126,7 @@ components:
           format: int64
           minimum: 1
         value:
-          $ref: "#/components/schemas/AccountingConfigValue"
+          $ref: "#/components/schemas/HouseholdConfigValue"
     SettingControlKind:
       type: string
       enum:

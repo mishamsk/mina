@@ -19,7 +19,6 @@ import (
 	"github.com/mishamsk/mina/internal/mcpserver"
 	backupfile "github.com/mishamsk/mina/internal/providers/backups/file"
 	"github.com/mishamsk/mina/internal/providers/exchangerates/frankfurter"
-	"github.com/mishamsk/mina/internal/services/accountingconfig"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
@@ -33,6 +32,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/exchangeratecache"
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
 	"github.com/mishamsk/mina/internal/services/exchangerates"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/recurring"
@@ -161,14 +161,14 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 		return dbvalidation.Report{}, fmt.Errorf("accounting schema %q does not exist in database %s", appDB.Location().Schema(), cfg.DatabasePath)
 	}
 
-	accountingConfig, err := newAccountingConfigService(appDB, nil)
+	householdConfig, err := newHouseholdConfigService(appDB, nil)
 	if err != nil {
 		return dbvalidation.Report{}, err
 	}
 	return dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
-		accountingConfig,
+		householdConfig,
 	).Validate(ctx, level)
 }
 
@@ -194,14 +194,14 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 	if !enabled {
 		return nil
 	}
-	accountingConfig, err := newAccountingConfigService(appDB, opts.Dependencies.AccountingConfigDefinitions)
+	householdConfig, err := newHouseholdConfigService(appDB, opts.Dependencies.HouseholdConfigDefinitions)
 	if err != nil {
 		return err
 	}
 	report, err := dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
-		accountingConfig,
+		householdConfig,
 	).Validate(ctx, level)
 	if err != nil {
 		return err
@@ -353,8 +353,8 @@ func newAppServices(
 	if err != nil {
 		return appServices{}, err
 	}
-	if err := services.AccountingConfig.Initialize(ctx); err != nil {
-		return appServices{}, fmt.Errorf("initialize accounting configuration: %w", err)
+	if err := services.HouseholdConfig.Initialize(ctx); err != nil {
+		return appServices{}, fmt.Errorf("initialize household config: %w", err)
 	}
 	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB)
 	if err != nil {
@@ -507,14 +507,14 @@ func newAccountingServices(
 	accountService.SetTypeChangeValidator(transactionService)
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
-	accountingConfig, err := newAccountingConfigService(appDB, opts.Dependencies.AccountingConfigDefinitions)
+	householdConfig, err := newHouseholdConfigService(appDB, opts.Dependencies.HouseholdConfigDefinitions)
 	if err != nil {
 		return appServices{}, err
 	}
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),
-			AccountingConfig: accountingConfig,
+			HouseholdConfig:  householdConfig,
 			APIAudit:         apiAuditService,
 			Health:           newHealthService(store.NewHealthStore(appDB)),
 			Operations:       operationRuns,
@@ -537,9 +537,9 @@ func newAccountingServices(
 	}, nil
 }
 
-func newAccountingConfigService(appDB *store.AppDB, extra []accountingconfig.Definition) (*accountingconfig.Service, error) {
+func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {
 	// Production feature definitions join this registry as their features ship.
-	return accountingconfig.NewService(store.NewAccountingConfigStore(appDB), extra)
+	return householdconfig.NewService(store.NewHouseholdConfigStore(appDB), extra)
 }
 
 func newSettingsService(cfg appconfig.Config) (*settingservice.Service, error) {

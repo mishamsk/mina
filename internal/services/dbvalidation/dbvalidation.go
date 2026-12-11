@@ -86,8 +86,8 @@ type TransactionReader interface {
 	List(context.Context, transactions.ListOptions) (transactions.ListResult, error)
 }
 
-// AccountingConfigValidator checks registered feature payloads without owning their semantics.
-type AccountingConfigValidator interface {
+// HouseholdConfigValidator checks registered feature payloads without owning their semantics.
+type HouseholdConfigValidator interface {
 	ValidationFindings(context.Context) ([]Finding, error)
 }
 
@@ -188,14 +188,14 @@ type ValidationSequence struct {
 
 // Service orchestrates gated database validation layers.
 type Service struct {
-	repo             Repository
-	transactions     TransactionReader
-	accountingConfig AccountingConfigValidator
+	repo            Repository
+	transactions    TransactionReader
+	householdConfig HouseholdConfigValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader, configValidator AccountingConfigValidator) *Service {
-	return &Service{repo: repo, transactions: transactionRepo, accountingConfig: configValidator}
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator) *Service {
+	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator}
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -309,7 +309,7 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		sortFindings(report.Findings)
 		return report, nil
 	}
-	configFindings, err := s.accountingConfig.ValidationFindings(ctx)
+	configFindings, err := s.householdConfig.ValidationFindings(ctx)
 	if err != nil {
 		return Report{}, err
 	}

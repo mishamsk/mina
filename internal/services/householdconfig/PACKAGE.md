@@ -1,8 +1,8 @@
-# github.com/mishamsk/mina/internal/services/accountingconfig
+# github.com/mishamsk/mina/internal/services/householdconfig
 
 ## Purpose
 
-- Owns portable, mutable configuration sections defined by accounting features.
+- Owns mutable household config sections defined by accounting features.
 
 ## Implicit Contracts
 

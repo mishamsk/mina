@@ -55,26 +55,26 @@ operations:
       name: get
       description: Use to inspect the configuration selected for this running Mina process, including backend-owned groups, active values, effective sources, and the resolved config-file location. This operation is read-only and does not predict or apply future configuration.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
-  listAccountingConfig:
+  listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:
       state: exposed
       name: list
-      description: Discover registered portable accounting configuration sections and their current values and revisions.
+      description: Discover registered household config sections and their current values and revisions.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
-  getAccountingConfig:
+  getHouseholdConfig:
     cli: {state: exposed, name: get}
     mcp:
       state: exposed
       name: get
-      description: Read one registered portable accounting configuration section by its stable section identity.
+      description: Read one registered household config section by its stable section identity.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
-  replaceAccountingConfig:
+  replaceHouseholdConfig:
     cli: {state: exposed, name: replace}
     mcp:
       state: exposed
       name: replace
-      description: Replace a complete portable accounting configuration value after reading its current revision; stale revisions fail.
+      description: Replace a complete household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   getAccountingHistoryRange:
     cli: {state: exposed, name: accounting-history-range}

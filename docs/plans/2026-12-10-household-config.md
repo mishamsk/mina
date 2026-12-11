@@ -56,9 +56,9 @@ Names:
 A mechanical rename with no behavior change, kept apart so it can be reviewed as one. Apply the names table to the migration, its table comment, the store, the service package, runtime wiring, the validation hook and its finding text, the OpenAPI contract and client-surface entries, the handler, test support, tests, the test script, and package docs.
 
 - Regenerate through recipes only: `just accounting-schema`, `just openapi`, `just frontend-openapi`. Re-pin `internal/store.PinnedMigrationContentHash`. The `v00019` fixture is not regenerated: it is `main`'s schema 19.
-- [ ] `just accounting-schema-check`, `just openapi-check`, `just frontend-openapi-check`, and `just surface-check` pass.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `refactor(config): rename accounting configuration to household config`.
+- [x] `just accounting-schema-check`, `just openapi-check`, `just frontend-openapi-check`, and `just surface-check` pass.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `refactor(config): rename accounting configuration to household config`.
 
 ### Task 2: Settle validation, naming, and audit behavior
 
