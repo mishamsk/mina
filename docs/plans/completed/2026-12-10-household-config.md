@@ -18,7 +18,7 @@ Land this branch's section-keyed configuration store as household config: rename
 - Out of scope: a production section, a typed read helper or change signal, any web UI, storage for many authored items, Go migrations, a version stamp per row, and a history table.
 - Do not change `VISION.md`, `SCOPE.md`, or anything under `docs/plans/completed/`. The only edit to `docs/architecture.md` is the bullet in Task 4.
 - Use exactly the names below. "Portable" stays wherever `main` already uses it for the database as a whole.
-- Follow [testing](../TESTING.md) and the guides it requires, [generated files](../generated-files.md), and `write-package-docs` for every touched package; package docs change in the commit that changes their contract.
+- Follow [testing](../../TESTING.md) and the guides it requires, [generated files](../../generated-files.md), and `write-package-docs` for every touched package; package docs change in the commit that changes their contract.
 
 Names:
 
@@ -41,13 +41,13 @@ Names:
 
 ## Success Criteria
 
-- [ ] Outside `docs/plans/`, no tracked file contains `accounting_config`, `accounting-config`, `accountingconfig`, or `AccountingConfig`.
-- [ ] A fresh database and the archived `v00019` fixture both reach a schema with `household_config`; the fixture's ledger data is preserved and full validation passes.
-- [ ] The behavior in Task 2 is proven by app tests through the generated REST client, and the launched-process smoke passes under the new CLI name.
-- [ ] The documents in Tasks 3 and 4 carry the quoted text, and `docs/plans/2026-10-11-category-cpi-reports.md` is gone.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final branch. The browser suite applies because the audit rule changes JSON that the Status audit log renders and the frontend client is regenerated.
-- [ ] The pull request is open and ready for review with a conventional title such as `feat(config): add household config`, the validation run, and this line: `UI impact: no — no household config section is registered, so every household config write is rejected and its audit bodies stay absent in the Status audit log; the frontend change is the regenerated client only.`
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] Outside `docs/plans/`, no tracked file contains `accounting_config`, `accounting-config`, `accountingconfig`, or `AccountingConfig`.
+- [x] A fresh database and the archived `v00019` fixture both reach a schema with `household_config`; the fixture's ledger data is preserved and full validation passes.
+- [x] The behavior in Task 2 is proven by app tests through the generated REST client, and the launched-process smoke passes under the new CLI name.
+- [x] The documents in Tasks 3 and 4 carry the quoted text, and `docs/plans/2026-10-11-category-cpi-reports.md` is gone.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final branch. The browser suite applies because the audit rule changes JSON that the Status audit log renders and the frontend client is regenerated.
+- [x] The pull request is open and ready for review with a conventional title such as `feat(config): add household config`, the validation run, and this line: `UI impact: no — no household config section is registered, so every household config write is rejected and its audit bodies stay absent in the Status audit log; the frontend change is the regenerated client only.`
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
@@ -74,7 +74,7 @@ Five outcomes, each with app-test evidence through REST. Update the affected pac
 - [x] The reopen-and-backup scenario still shows a section hidden without its definition and restored, value and revision unchanged, with it.
 - [x] A definition whose name contains `_` or an uppercase letter is refused at composition.
 - [x] An accepted replacement's audit entry has both bodies; entries for a rejected value containing a synthetic secret, a rejected unexpected top-level secret, a non-object body, an unknown section, and a stale revision have neither, with metadata intact and public responses unchanged.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
 - [x] Commit as `feat(config): settle household config validation and audit rules`.
 
 ### Task 3: Write the placement tests and household config contracts
