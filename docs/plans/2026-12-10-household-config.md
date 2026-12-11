@@ -167,5 +167,5 @@ A separate commit so it can be held or reworded without touching Tasks 1 to 3, w
 
 > - Configuration that travels with the database is household config in the accounting schema; `docs/settings-architecture.md` owns the tests for where a setting lives (host config, household config, or browser-local state) and for when household config is a `household_config` section or a dedicated table.
 
-- [ ] The diff of `docs/architecture.md` against `main` is that one added line.
-- [ ] Commit as `docs(architecture): point to the household config placement tests`.
+- [x] The diff of `docs/architecture.md` against `main` is that one added line.
+- [x] Commit as `docs(architecture): point to the household config placement tests`.
