@@ -42,7 +42,7 @@ type Repository interface {
 	Replace(context.Context, string, int64, json.RawMessage) (Record, error)
 }
 
-// Service owns discovery, validation, guarded replacement, and operation snapshots.
+// Service owns discovery, validation, and guarded replacement.
 type Service struct {
 	repo        Repository
 	definitions map[string]Definition
@@ -119,9 +119,6 @@ func (s *Service) Replace(ctx context.Context, section string, revision int64, v
 	definition, ok := s.definitions[section]
 	if !ok {
 		return Record{}, services.NotFound("unknown household config section")
-	}
-	if revision < 1 {
-		return Record{}, services.InvalidRequest("expected revision must be positive")
 	}
 	canonical, err := normalize(definition, value)
 	if err != nil {

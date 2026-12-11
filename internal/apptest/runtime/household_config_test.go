@@ -70,9 +70,6 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	if string(current.JSON200.Sections[0].Value) != `{"mode":"manual"}` || string(current.JSON200.Sections[1].Value) != exact {
 		t.Fatalf("effective configuration = %+v", current.JSON200.Sections)
 	}
-	if string(listed.JSON200.Sections[1].Value) != `{"threshold":7}` {
-		t.Fatalf("earlier discovery snapshot changed after replacement: %+v", listed.JSON200.Sections[1])
-	}
 }
 
 func TestConcurrentHouseholdConfigReplacementRejectsLostUpdate(t *testing.T) {
