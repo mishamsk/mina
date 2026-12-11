@@ -157,9 +157,9 @@ Documentation only. Copy the quoted text as written; keep each bullet on one phy
 
 **`docs/plans/2026-10-11-category-cpi-reports.md`.** Delete it. It plans a different feature against a workflow that no longer exists.
 
-- [ ] Package docs say the same as the contracts above; none still says a stored value must be canonical or carries a label.
-- [ ] `just prose-fmt` leaves the tree unchanged.
-- [ ] Commit as `docs(config): define household config placement and contracts`.
+- [x] Package docs say the same as the contracts above; none still says a stored value must be canonical or carries a label.
+- [x] `just prose-fmt` leaves the tree unchanged.
+- [x] Commit as `docs(config): define household config placement and contracts`.
 
 ### Task 4: Point the architecture document to the placement tests
 

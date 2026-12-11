@@ -3,6 +3,9 @@
 - Each `vNNNNN.duckdb.gz` archive contains an immutable, minimal accounting database produced by that schema version from `main`.
 - `apptest.NewFromMigrationFixture` extracts a test-owned copy, applies the real startup migration path, and completes full database validation before returning its REST client.
 - Migration app-tests assert preserved data and migration-specific transformations only through the generated REST protocol.
+- A migration that changes a `household_config` section archives values chosen for risk: the untouched default row, a replaced value, a value lacking each optional field, and nulls, nested objects, arrays, and exact quantities where the section allows them. Its app-test asserts the migrated value, its unchanged meaning, and an advanced revision through REST.
+- Archives older than a section cover a database without its row: after upgrade it holds the section's current default.
+- Develop SQL that rewrites a section value against the DuckDB version pinned in `go.mod`; `json_merge_patch` deletes every key whose patch value is null and may rewrite a number's text.
 
 ## Producing a Fixture
 

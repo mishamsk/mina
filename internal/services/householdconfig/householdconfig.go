@@ -20,7 +20,7 @@ const SectionNamePattern = `[a-z0-9]+(-[a-z0-9]+)*`
 var sectionName = regexp.MustCompile(`^(?:` + SectionNamePattern + `)$`)
 
 // Definition registers one stable feature-owned section and its payload semantics.
-// Default must remain the section's introduction value; change existing values with a migration.
+// Default means the behavior Mina had before the section existed, in the section's current format; stored values change only through a migration.
 type Definition struct {
 	Section   string
 	Default   json.RawMessage
@@ -49,7 +49,7 @@ type Service struct {
 	sections    []string
 }
 
-// NewService checks the composition-owned registry and canonicalizes introduction defaults.
+// NewService checks the composition-owned registry and normalizes section defaults.
 func NewService(repo Repository, definitions []Definition) (*Service, error) {
 	s := &Service{repo: repo, definitions: make(map[string]Definition, len(definitions))}
 	for _, definition := range definitions {

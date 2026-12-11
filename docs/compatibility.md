@@ -3,7 +3,8 @@
 ## Supported Boundary
 
 - Mina has no releases yet: the tip of `main` is the latest version. Newer `main` versions preserve accounting data and its accounting meaning from earlier versions; they use an upgrade migration only when persisted state must change.
-- REST, CLI, MCP, configuration, environment variables, backups, files, serialized runtime state, caches, and browser-local state may change between `main` versions.
+- REST, CLI, MCP, host configuration, environment variables, backups, files, serialized runtime state, caches, and browser-local state may change between `main` versions.
+- Household config is accounting data. What the household stored keeps its meaning across upgrades; a stored choice to follow Mina's built-in behavior follows that behavior as it changes.
 - Running against an outdated schema, downgrading a database, and opening a newer schema with an older binary are unsupported.
 
 ## Evolution
