@@ -1,0 +1,4 @@
+# Generated files; GitHub collapses their diffs. docs/generated-files.md owns the list and the generators.
+*.gen.go linguist-generated=true
+frontend/src/api/generated/** linguist-generated=true
+internal/services/accountingschema/schema.sql linguist-generated=true
