@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Each registered section's default is inserted at startup, before requests, only when its row is absent; it means the behavior Mina had before the section existed, in the section's current format. Default-code changes never reinterpret existing rows; changes to stored values belong in migrations.
+- Each registered section's default is inserted at startup, before requests, only when its row is absent; [household config sections](../../../docs/settings-architecture.md#household-config-sections) own what a default means and when stored values need a migration.
 - Definitions validate their complete payload, including rejecting unsupported fields, and replacements store the normalized value. Full validation reports a stored value only when the current validator rejects it, never because its bytes differ from the normalized output.
 - Section names are lowercase kebab-case; `SectionNamePattern` is shared with the store-owned row-shape check.
 - Operation snapshots detach JSON bytes and capture all registered sections in one database read.
