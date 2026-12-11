@@ -15,6 +15,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -242,7 +243,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 func (s *DBValidationStore) householdConfigFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	return s.existsFinding(ctx, `SELECT EXISTS (
 SELECT 1 FROM `+s.db.accountingName("household_config")+`
-WHERE NOT regexp_full_match(section, '[a-z0-9_-]+')
+WHERE NOT regexp_full_match(section, '`+householdconfig.SectionNamePattern+`')
    OR revision < 1 OR json_type(value) <> 'OBJECT'
 )`, dbvalidation.SeverityError, "household_config contains an invalid section, revision, or JSON object")
 }

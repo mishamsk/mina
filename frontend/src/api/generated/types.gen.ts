@@ -1474,7 +1474,6 @@ export type HouseholdConfigValue = {
 
 export type HouseholdConfigRecord = {
     section: string;
-    label: string;
     value: HouseholdConfigValue;
     revision: number;
 };

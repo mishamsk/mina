@@ -2655,7 +2655,6 @@ type HouseholdConfigListResponse struct {
 
 // HouseholdConfigRecord defines model for HouseholdConfigRecord.
 type HouseholdConfigRecord struct {
-	Label    string `json:"label"`
 	Revision int64  `json:"revision"`
 	Section  string `json:"section"`
 

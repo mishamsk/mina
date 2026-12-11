@@ -11,18 +11,50 @@ import (
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 )
 
-// WithHouseholdConfigFixture registers provider-related and independent feature definitions for app scenarios.
-// A positive reportingMaximum limits the reporting threshold.
-func WithHouseholdConfigFixture(reportingDefault, reportingMaximum int64) Option {
-	return WithHouseholdConfigDefinitions(householdConfigFixtureDefinitions(reportingDefault, reportingMaximum)...)
+// HouseholdConfigFixture selects the test sections' definitions as one build of Mina would register them.
+type HouseholdConfigFixture struct {
+	// ReportingDefault is the reporting-policy introduction threshold.
+	ReportingDefault int64
+	// ReportingMaximum, when positive, limits the reporting threshold.
+	ReportingMaximum int64
+	// ReportingRounding registers the later reporting-policy validator that gained an optional rounding field.
+	ReportingRounding bool
+	// ReportingSection, when set, replaces the reporting-policy section name.
+	ReportingSection string
 }
 
-func householdConfigFixtureDefinitions(reportingDefault, reportingMaximum int64) []householdconfig.Definition {
+// WithHouseholdConfigFixture registers provider-related and independent feature definitions for app scenarios.
+func WithHouseholdConfigFixture(fixture HouseholdConfigFixture) Option {
+	return WithHouseholdConfigDefinitions(householdConfigFixtureDefinitions(fixture)...)
+}
+
+func householdConfigFixtureDefinitions(fixture HouseholdConfigFixture) []householdconfig.Definition {
+	reportingSection := "reporting-policy"
+	if fixture.ReportingSection != "" {
+		reportingSection = fixture.ReportingSection
+	}
 	return []householdconfig.Definition{
 		{
-			Section: "reporting-policy", Label: "Reporting policy",
-			Default: json.RawMessage(fmt.Sprintf(`{"threshold":%d}`, reportingDefault)),
+			Section: reportingSection,
+			Default: json.RawMessage(fmt.Sprintf(`{"threshold":%d}`, fixture.ReportingDefault)),
 			Normalize: func(raw json.RawMessage) (json.RawMessage, error) {
+				if fixture.ReportingRounding {
+					// The later format spells out an absent rounding choice as null.
+					var value struct {
+						Threshold int64   `json:"threshold"`
+						Rounding  *string `json:"rounding"`
+					}
+					if err := decodeHouseholdConfigObject(raw, &value); err != nil {
+						return nil, err
+					}
+					if value.Threshold < 1 {
+						return nil, fmt.Errorf("threshold must be positive")
+					}
+					if value.Rounding != nil && *value.Rounding != "whole" {
+						return nil, fmt.Errorf("unsupported rounding")
+					}
+					return json.Marshal(value)
+				}
 				var value struct {
 					Threshold int64 `json:"threshold"`
 				}
@@ -32,14 +64,14 @@ func householdConfigFixtureDefinitions(reportingDefault, reportingMaximum int64)
 				if value.Threshold < 1 {
 					return nil, fmt.Errorf("threshold must be positive")
 				}
-				if reportingMaximum > 0 && value.Threshold > reportingMaximum {
+				if fixture.ReportingMaximum > 0 && value.Threshold > fixture.ReportingMaximum {
 					return nil, fmt.Errorf("threshold exceeds supported maximum")
 				}
 				return json.Marshal(value)
 			},
 		},
 		{
-			Section: "exchange-rate-source", Label: "Exchange rate source",
+			Section: "exchange-rate-source",
 			Default: json.RawMessage(`{"mode":"cached"}`),
 			Normalize: func(raw json.RawMessage) (json.RawMessage, error) {
 				var value struct {

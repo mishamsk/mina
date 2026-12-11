@@ -70,12 +70,12 @@ Five outcomes, each with app-test evidence through REST. Update the affected pac
 - **`Label` is removed** from `Definition`, `Record`, and `HouseholdConfigRecord`.
 - **The audit exception covers rejected replacements only.** For `replaceHouseholdConfig`, an entry records request and response JSON when the response status is 2xx and neither body otherwise; operation, method, URI, status, timing, and client surface are always recorded. Audit capture for every other operation, including login password redaction, is unchanged.
 
-- [ ] A value stored under one definition passes startup at full validation after the definition gains an optional field; a value the current validator rejects still fails it.
-- [ ] The reopen-and-backup scenario still shows a section hidden without its definition and restored, value and revision unchanged, with it.
-- [ ] A definition whose name contains `_` or an uppercase letter is refused at composition.
-- [ ] An accepted replacement's audit entry has both bodies; entries for a rejected value containing a synthetic secret, a rejected unexpected top-level secret, a non-object body, an unknown section, and a stale revision have neither, with metadata intact and public responses unchanged.
+- [x] A value stored under one definition passes startup at full validation after the definition gains an optional field; a value the current validator rejects still fails it.
+- [x] The reopen-and-backup scenario still shows a section hidden without its definition and restored, value and revision unchanged, with it.
+- [x] A definition whose name contains `_` or an uppercase letter is refused at composition.
+- [x] An accepted replacement's audit entry has both bodies; entries for a rejected value containing a synthetic secret, a rejected unexpected top-level secret, a non-object body, an unknown section, and a stale revision have neither, with metadata intact and public responses unchanged.
 - [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(config): settle household config validation and audit rules`.
+- [x] Commit as `feat(config): settle household config validation and audit rules`.
 
 ### Task 3: Write the placement tests and household config contracts
 

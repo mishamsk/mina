@@ -7,18 +7,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
-	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
 )
 
+// SectionNamePattern is the lowercase kebab-case form of every section name; the registry and stored-row checks both full-match it.
+const SectionNamePattern = `[a-z0-9]+(-[a-z0-9]+)*`
+
+var sectionName = regexp.MustCompile(`^(?:` + SectionNamePattern + `)$`)
+
 // Definition registers one stable feature-owned section and its payload semantics.
 // Default must remain the section's introduction value; change existing values with a migration.
 type Definition struct {
 	Section   string
-	Label     string
 	Default   json.RawMessage
 	Normalize func(json.RawMessage) (json.RawMessage, error)
 }
@@ -26,7 +30,6 @@ type Definition struct {
 // Record is one effective household config section.
 type Record struct {
 	Section  string
-	Label    string
 	Value    json.RawMessage
 	Revision int64
 }
@@ -50,7 +53,7 @@ type Service struct {
 func NewService(repo Repository, definitions []Definition) (*Service, error) {
 	s := &Service{repo: repo, definitions: make(map[string]Definition, len(definitions))}
 	for _, definition := range definitions {
-		if definition.Section == "" || strings.Trim(definition.Section, "abcdefghijklmnopqrstuvwxyz0123456789_-") != "" || definition.Label == "" || definition.Normalize == nil {
+		if !sectionName.MatchString(definition.Section) || definition.Normalize == nil {
 			return nil, fmt.Errorf("invalid household config definition %q", definition.Section)
 		}
 		if _, exists := s.definitions[definition.Section]; exists {
@@ -94,7 +97,6 @@ func (s *Service) List(ctx context.Context) ([]Record, error) {
 		if !ok {
 			return nil, fmt.Errorf("registered household config %q is missing", section)
 		}
-		record.Label = s.definitions[section].Label
 		result = append(result, record)
 	}
 	return result, nil
@@ -102,19 +104,14 @@ func (s *Service) List(ctx context.Context) ([]Record, error) {
 
 // Get reads one registered section without mutating accounting state.
 func (s *Service) Get(ctx context.Context, section string) (Record, error) {
-	definition, ok := s.definitions[section]
-	if !ok {
+	if _, ok := s.definitions[section]; !ok {
 		return Record{}, services.NotFound("unknown household config section")
 	}
 	record, err := s.repo.Get(ctx, section)
 	if errors.Is(err, services.ErrNotFound) {
 		return Record{}, fmt.Errorf("registered household config %q is missing: %w", section, err)
 	}
-	if err != nil {
-		return Record{}, err
-	}
-	record.Label = definition.Label
-	return record, nil
+	return record, err
 }
 
 // Replace validates a complete document and compares its expected revision atomically.
@@ -137,12 +134,11 @@ func (s *Service) Replace(ctx context.Context, section string, revision int64, v
 	if err != nil {
 		return Record{}, err
 	}
-	record.Label = definition.Label
 	return record, nil
 }
 
-// ValidationFindings checks persisted documents against currently registered feature semantics.
-// Unregistered rows remain opaque for binaries that do not know their feature.
+// ValidationFindings reports stored values that the current validator of their registered section rejects.
+// Stored bytes need not equal the validator's normalized output; unregistered rows remain opaque.
 func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	records, err := s.repo.Snapshot(ctx)
 	if err != nil {
@@ -154,11 +150,7 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 		if !known {
 			continue
 		}
-		canonical, err := normalize(definition, record.Value)
-		if err == nil && !bytes.Equal(canonical, record.Value) {
-			err = fmt.Errorf("value is not canonical")
-		}
-		if err != nil {
+		if _, err := normalize(definition, record.Value); err != nil {
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityError,
 				Layer:    "invariant",

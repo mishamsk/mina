@@ -37,6 +37,6 @@ func (s *strictServer) ReplaceHouseholdConfig(ctx context.Context, request opena
 
 func householdConfigResponse(record householdconfig.Record) openapi.HouseholdConfigRecord {
 	return openapi.HouseholdConfigRecord{
-		Section: record.Section, Label: record.Label, Value: record.Value, Revision: record.Revision,
+		Section: record.Section, Value: record.Value, Revision: record.Revision,
 	}
 }

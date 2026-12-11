@@ -7,9 +7,10 @@
 ## Implicit Contracts
 
 - Each registered section's introduction default is persisted at startup, before requests; later default-code changes cannot reinterpret existing rows. Existing-data backfills for new sections belong in migrations.
-- Definitions normalize and validate their complete payload, including rejecting unsupported fields, before any replacement reaches the store.
+- Definitions validate their complete payload, including rejecting unsupported fields, and replacements store the normalized value. Full validation reports a stored value only when the current validator rejects it, never because its bytes differ from the normalized output.
+- Section names are lowercase kebab-case; `SectionNamePattern` is shared with the store-owned row-shape check.
 - Operation snapshots detach JSON bytes and capture all registered sections in one database read.
-- Unknown persisted sections are preserved for future registrations; discovery and mutation expose only currently registered sections.
+- Rows of unregistered sections are kept for future registrations and never served: discovery omits them, reads and replacements answer not found, and startup and validation leave them untouched.
 
 ## Boundaries
 

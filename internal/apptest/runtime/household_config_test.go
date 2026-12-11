@@ -3,7 +3,6 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -15,7 +14,7 @@ import (
 )
 
 func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
-	client := apptest.New(t, apptest.WithHouseholdConfigFixture(7, 0))
+	client := apptest.New(t, apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	ctx := context.Background()
 	listed, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "discover household config", err, listed.StatusCode(), http.StatusOK, listed.Body)
@@ -77,7 +76,7 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 }
 
 func TestConcurrentHouseholdConfigReplacementRejectsLostUpdate(t *testing.T) {
-	client := apptest.New(t, apptest.WithHouseholdConfigFixture(7, 0))
+	client := apptest.New(t, apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	ctx := context.Background()
 	type outcome struct {
 		status int
@@ -122,7 +121,7 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "household.duckdb")
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithHouseholdConfigFixture(7, 0))
+	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	replaced, err := client.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":13}`)})
 	requireClientResponse(t, "store household config", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
 	started, err := client.REST().StartDatabaseBackupRunWithResponse(ctx)
@@ -131,39 +130,59 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 		t.Fatalf("backup outcome = %q", run.Outcome)
 	}
 	client.Close()
-	withoutDefinitions := apptest.New(t, apptest.WithDatabasePath(database))
+	withoutDefinitions := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
 	hidden, err := withoutDefinitions.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "read without registered feature", err, hidden.StatusCode(), http.StatusOK, hidden.Body)
 	if len(hidden.JSON200.Sections) != 0 {
 		t.Fatalf("unregistered persisted sections leaked into discovery: %+v", hidden.JSON200.Sections)
 	}
+	hiddenRead, err := withoutDefinitions.REST().GetHouseholdConfigWithResponse(ctx, "reporting-policy")
+	requireClientResponse(t, "read stored section without registered feature", err, hiddenRead.StatusCode(), http.StatusNotFound, hiddenRead.Body)
+	hiddenReplace, err := withoutDefinitions.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 2, Value: json.RawMessage(`{"threshold":14}`)})
+	requireClientResponse(t, "replace stored section without registered feature", err, hiddenReplace.StatusCode(), http.StatusNotFound, hiddenReplace.Body)
 	withoutDefinitions.Close()
-	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithHouseholdConfigFixture(99, 0))
+	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 99}))
 	reopened.AssertHouseholdConfigValue("reporting-policy", `{"threshold":13}`, 2)
 	reopened.Close()
 	files := providerBackupFiles(t, backupDir)
 	if len(files) != 1 {
 		t.Fatalf("backup files = %v", files)
 	}
-	restored := apptest.New(t, apptest.WithDatabasePath(filepath.Join(backupDir, files[0])), apptest.WithHouseholdConfigFixture(99, 0))
+	restored := apptest.New(t, apptest.WithDatabasePath(filepath.Join(backupDir, files[0])), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 99}))
 	restored.AssertHouseholdConfigValue("reporting-policy", `{"threshold":13}`, 2)
 }
 
-func TestHouseholdConfigFullValidationChecksRegisteredPayload(t *testing.T) {
+func TestHouseholdConfigFullValidationAcceptsWhatTheCurrentValidatorAccepts(t *testing.T) {
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "household.duckdb")
-	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithHouseholdConfigFixture(7, 0))
+	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	replaced, err := client.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":13}`)})
-	requireClientResponse(t, "store previously valid payload", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
+	requireClientResponse(t, "store value under the first definition", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
 	client.Close()
-	_, err = apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithHouseholdConfigFixture(7, 10))
+
+	extended := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7, ReportingRounding: true}))
+	extended.AssertHouseholdConfigValue("reporting-policy", `{"threshold":13}`, 2)
+	extended.Close()
+
+	_, err = apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7, ReportingMaximum: 10}))
 	if err == nil || !strings.Contains(err.Error(), "threshold exceeds supported maximum") {
 		t.Fatalf("full validation error = %v, want registered payload finding", err)
 	}
 }
 
-func TestHouseholdConfigAuditOmitsBodies(t *testing.T) {
-	client := apptest.New(t, apptest.WithHouseholdConfigFixture(7, 0))
+func TestHouseholdConfigRefusesSectionNamesOutsideKebabCase(t *testing.T) {
+	for _, section := range []string{"reporting_policy", "Reporting-policy"} {
+		t.Run(section, func(t *testing.T) {
+			_, err := apptest.NewResult(t, apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7, ReportingSection: section}))
+			if err == nil || !strings.Contains(err.Error(), "invalid household config definition") {
+				t.Fatalf("composition error = %v, want refused section name", err)
+			}
+		})
+	}
+}
+
+func TestHouseholdConfigAuditKeepsOnlyAcceptedReplacementBodies(t *testing.T) {
+	client := apptest.New(t, apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	ctx := context.Background()
 	valid, err := client.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":8}`)})
 	requireClientResponse(t, "store audited household config", err, valid.StatusCode(), http.StatusOK, valid.Body)
@@ -172,50 +191,60 @@ func TestHouseholdConfigAuditOmitsBodies(t *testing.T) {
 	}
 	const secret = "synthetic-test-secret"
 	for _, testCase := range []struct {
-		name string
-		body string
+		name    string
+		section string
+		body    string
+		status  int
 	}{
-		{name: "secret inside value", body: `{"expected_revision":2,"value":{"threshold":9,"credential":"` + secret + `"}}`},
-		{name: "unexpected top-level secret", body: `{"expected_revision":2,"value":{"threshold":9},"credential":"` + secret + `"}`},
-		{name: "non-object body", body: `[]`},
+		{name: "secret inside value", section: "reporting-policy", body: `{"expected_revision":2,"value":{"threshold":9,"credential":"` + secret + `"}}`, status: http.StatusBadRequest},
+		{name: "unexpected top-level secret", section: "reporting-policy", body: `{"expected_revision":2,"value":{"threshold":9},"credential":"` + secret + `"}`, status: http.StatusBadRequest},
+		{name: "non-object body", section: "reporting-policy", body: `[]`, status: http.StatusBadRequest},
+		{name: "unknown section", section: "unregistered", body: `{"expected_revision":1,"value":{"credential":"` + secret + `"}}`, status: http.StatusNotFound},
+		{name: "stale revision", section: "reporting-policy", body: `{"expected_revision":1,"value":{"threshold":9}}`, status: http.StatusPreconditionFailed},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			invalid, err := client.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{}, func(_ context.Context, request *http.Request) error {
-				request.Body = io.NopCloser(strings.NewReader(testCase.body))
-				request.ContentLength = int64(len(testCase.body))
-				return nil
-			})
-			requireClientResponse(t, "reject invalid configuration body", err, invalid.StatusCode(), http.StatusBadRequest, invalid.Body)
-			if invalid.JSON400 == nil {
-				t.Fatalf("rejected public response = %s, want JSON error", invalid.Body)
+			rejected, err := client.REST().ReplaceHouseholdConfigWithBodyWithResponse(ctx, testCase.section, "application/json", strings.NewReader(testCase.body))
+			requireClientResponse(t, "reject configuration replacement", err, rejected.StatusCode(), testCase.status, rejected.Body)
+			if rejected.JSON400 == nil && rejected.JSON404 == nil && rejected.JSON412 == nil {
+				t.Fatalf("rejected public response = %s, want JSON error", rejected.Body)
 			}
 		})
 	}
 	operation := "replaceHouseholdConfig"
 	entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
-	if entries.TotalCount != 4 || len(entries.Entries) != 4 {
-		t.Fatalf("configuration audit entries = %+v, want 4", entries)
+	if entries.TotalCount != 6 || len(entries.Entries) != 6 {
+		t.Fatalf("configuration audit entries = %+v, want 6", entries)
 	}
 	statuses := map[int]int{}
 	for _, entry := range entries.Entries {
-		if entry.OperationId != operation || entry.Method != http.MethodPut || entry.RequestUri != "/api/household-config/reporting-policy" || entry.ClientSurface != httpclient.Rest || entry.OccurredAt.IsZero() || entry.DurationMicroseconds < 0 {
+		if entry.OperationId != operation || entry.Method != http.MethodPut || !strings.HasPrefix(entry.RequestUri, "/api/household-config/") || entry.ClientSurface != httpclient.Rest || entry.OccurredAt.IsZero() || entry.DurationMicroseconds < 0 {
 			t.Fatalf("configuration audit metadata = %+v", entry)
 		}
-		if entry.RequestJsonPresent || entry.RequestJson != nil || entry.ResponseJsonPresent || entry.ResponseJson != nil {
-			t.Fatalf("configuration audit retained a body: %+v", entry)
-		}
 		statuses[entry.ResponseStatus]++
+		if entry.ResponseStatus == http.StatusOK {
+			requestJSON, requestErr := json.Marshal(entry.RequestJson)
+			responseJSON, responseErr := json.Marshal(entry.ResponseJson)
+			if !entry.RequestJsonPresent || !entry.ResponseJsonPresent || requestErr != nil || responseErr != nil ||
+				string(requestJSON) != `{"expected_revision":1,"value":{"threshold":8}}` ||
+				string(responseJSON) != `{"revision":2,"section":"reporting-policy","value":{"threshold":8}}` {
+				t.Fatalf("accepted replacement audit bodies = request %s response %s, entry %+v", requestJSON, responseJSON, entry)
+			}
+			continue
+		}
+		if entry.RequestJsonPresent || entry.RequestJson != nil || entry.ResponseJsonPresent || entry.ResponseJson != nil {
+			t.Fatalf("rejected replacement audit retained a body: %+v", entry)
+		}
 	}
-	if statuses[http.StatusOK] != 1 || statuses[http.StatusBadRequest] != 3 {
-		t.Fatalf("configuration audit statuses = %+v, want one success and three rejections", statuses)
+	if statuses[http.StatusOK] != 1 || statuses[http.StatusBadRequest] != 3 || statuses[http.StatusNotFound] != 1 || statuses[http.StatusPreconditionFailed] != 1 {
+		t.Fatalf("configuration audit statuses = %+v, want one success and five rejections", statuses)
 	}
 }
 
 func TestHouseholdConfigIsolatedAcrossDatabasesWithSameHostSettings(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	first := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "first.duckdb")), apptest.WithHouseholdConfigFixture(7, 0))
-	second := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "second.duckdb")), apptest.WithHouseholdConfigFixture(7, 0))
+	first := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "first.duckdb")), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
+	second := apptest.New(t, apptest.WithDatabasePath(filepath.Join(directory, "second.duckdb")), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
 	response, err := first.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":21}`)})
 	requireClientResponse(t, "change first database", err, response.StatusCode(), http.StatusOK, response.Body)
 	first.AssertHouseholdConfigValue("reporting-policy", `{"threshold":21}`, 2)

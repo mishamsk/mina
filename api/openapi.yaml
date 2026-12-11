@@ -7090,13 +7090,10 @@ components:
       additionalProperties: false
       required:
         - section
-        - label
         - value
         - revision
       properties:
         section:
-          type: string
-        label:
           type: string
         value:
           $ref: "#/components/schemas/HouseholdConfigValue"
