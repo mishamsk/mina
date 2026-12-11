@@ -127,6 +127,7 @@ Rules:
 
 - Local config is operational state only.
 - Config must not be required to interpret the accounting database.
+- Configuration that travels with the database is household config in the accounting schema; `docs/settings-architecture.md` owns the tests for where a setting lives (host config, household config, or browser-local state) and for when household config is a `household_config` section or a dedicated table.
 - The selected database path and schema come from app config plus explicit CLI overrides.
 - Runtime derives DuckDB accounting location defaults from the selected app config.
 

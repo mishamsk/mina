@@ -23,6 +23,7 @@
 - Hierarchical entity and Member lists forward shared fuzzy membership and typed filters without transport-side matching; Account type is repeated so one or several values use the same contract.
 - Transaction lists are non-mutating and future-positioned responses mark non-persisted recurring projections explicitly. Expected and early confirmation map the transaction returned by their atomic service mutation without a follow-up read; expected dismissal is also a transaction lifecycle operation. Direct recurring provenance includes definition identity, FQN, and active availability, including on opt-in tombstoned transaction reads.
 - Accounting-schema inspection maps the embedded service artifact directly and never reads the opened database or its catalog.
+- Household config replacement audits request and response JSON only for a 2xx response; a rejected replacement keeps operation metadata without either body, and public API bodies are unchanged.
 - Health maps runtime-supplied development-build metadata into the version subtype alongside database status without deriving build information in transport.
 - Background-operation discovery maps every closed-registry ID to concrete status, start, typed-run, and filtered-history links.
 - Audit response mapping preserves stored JSON number text instead of converting it through binary floating-point values.

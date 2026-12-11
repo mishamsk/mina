@@ -1860,6 +1860,25 @@ func Operations() []Operation {
 			Invoke:      invokeGetHealth,
 		},
 		{
+			ID:          "getHouseholdConfig",
+			Method:      "GET",
+			Path:        "/api/household-config/{section}",
+			Summary:     "Read one household config section.",
+			Description: "",
+			CLI:         CLIOperation{Area: "household-config", Name: "get"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "section",
+						Type:        "string",
+						Description: "Stable feature-owned section identity from discovery.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetHouseholdConfig,
+		},
+		{
 			ID:          "getHouseholdFlowReport",
 			Method:      "GET",
 			Path:        "/api/overview/flow",
@@ -2685,6 +2704,16 @@ func Operations() []Operation {
 			Invoke: invokeListExchangeRates,
 		},
 		{
+			ID:          "listHouseholdConfig",
+			Method:      "GET",
+			Path:        "/api/household-config",
+			Summary:     "Discover registered household config sections and their current values.",
+			Description: "",
+			CLI:         CLIOperation{Area: "household-config", Name: "list"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeListHouseholdConfig,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -2997,6 +3026,46 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokePauseRecurringDefinition,
+		},
+		{
+			ID:          "replaceHouseholdConfig",
+			Method:      "PUT",
+			Path:        "/api/household-config/{section}",
+			Summary:     "Replace a complete section value only at its observed revision.",
+			Description: "",
+			CLI:         CLIOperation{Area: "household-config", Name: "replace"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "section",
+						Type:        "string",
+						Description: "Stable feature-owned section identity from discovery.",
+						Required:    true,
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "Complete feature-owned JSON document; the registered feature validates its fields and values.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplaceHouseholdConfig,
 		},
 		{
 			ID:          "replaceRecurringDefinition",
@@ -5817,6 +5886,29 @@ func invokeGetHealth(ctx context.Context, client httpclient.ClientWithResponsesI
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetHouseholdConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"section"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 string
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "section",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetHouseholdConfigWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -7734,6 +7826,20 @@ func invokeListExchangeRates(ctx context.Context, client httpclient.ClientWithRe
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeListHouseholdConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListHouseholdConfigWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeListMembers(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"include_hidden", "include_tombstoned", "limit", "offset", "q", "sort", "sort_dir"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -8520,6 +8626,29 @@ func invokePauseRecurringDefinition(ctx context.Context, client httpclient.Clien
 		}
 	}
 	response, err := client.PauseRecurringDefinitionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeReplaceHouseholdConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"section"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 string
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "section",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.ReplaceHouseholdConfigWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

@@ -15,11 +15,12 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "3a7aa989b0c52414676cf07d5862e73a6ee38ef0b61a270fd937e8078c07cb2c"
+const PinnedMigrationContentHash = "4c67736e223321a3407f0d71dd700ddb588ec324dd465b476a2479e7d570bbf1"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -206,6 +207,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.negativeCreditLimitFindings,
 		s.unpairedExternalIdentifierFindings,
 		s.memoWhitespaceFindings,
+		s.householdConfigFindings,
 	}
 	for _, check := range queryChecks {
 		checkFindings, err := check(ctx)
@@ -236,6 +238,14 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 	findings = append(findings, duplicateFindings...)
 
 	return findings, nil
+}
+
+func (s *DBValidationStore) householdConfigFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("household_config")+`
+WHERE NOT regexp_full_match(section, '`+householdconfig.SectionNamePattern+`')
+   OR revision < 1 OR json_type(value) <> 'OBJECT'
+)`, dbvalidation.SeverityError, "household_config contains an invalid section, revision, or JSON object")
 }
 
 func (s *DBValidationStore) fixedSystemAccountFindings(ctx context.Context) ([]dbvalidation.Finding, error) {

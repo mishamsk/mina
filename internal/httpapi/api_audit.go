@@ -40,6 +40,9 @@ var apiAuditDenylist = []auditDenylistRule{
 	{OperationID: "login", Direction: auditRequestPayload, JSONPointer: "/password"},
 }
 
+// apiAuditAcceptedOnlyPayloads lists operations whose request and response JSON are recorded only for 2xx responses.
+var apiAuditAcceptedOnlyPayloads = []string{"replaceHouseholdConfig"}
+
 func mustNewAPIAuditMiddleware(
 	spec *openapi3.T,
 	service *apiaudit.Service,
@@ -49,6 +52,10 @@ func mustNewAPIAuditMiddleware(
 	denylist, err := compileAPIAuditDenylist(spec, apiAuditDenylist)
 	if err != nil {
 		panic(fmt.Errorf("validate API audit denylist: %w", err))
+	}
+	acceptedOnly, err := compileAPIAuditAcceptedOnlyPayloads(spec, apiAuditAcceptedOnlyPayloads)
+	if err != nil {
+		panic(fmt.Errorf("validate API audit accepted-only payloads: %w", err))
 	}
 	router := mustOpenAPIRouter(spec)
 
@@ -81,6 +88,13 @@ func mustNewAPIAuditMiddleware(
 			if responseStatus == 0 {
 				responseStatus = http.StatusOK
 			}
+			keepPayloads := !acceptedOnly[route.Operation.OperationID] || responseStatus >= 200 && responseStatus < 300
+			capturePayload := func(body []byte, direction auditPayloadDirection) *json.RawMessage {
+				if !keepPayloads {
+					return nil
+				}
+				return captureAuditJSON(body, route.Operation.OperationID, direction, denylist)
+			}
 			entry := apiaudit.Entry{
 				OccurredAt:           startedAt,
 				OperationID:          route.Operation.OperationID,
@@ -89,14 +103,14 @@ func mustNewAPIAuditMiddleware(
 				ResponseStatus:       responseStatus,
 				DurationMicroseconds: duration.Microseconds(),
 				ClientSurface:        surface,
-				ResponseJSON:         captureAuditJSON(responseCapture.Bytes(), route.Operation.OperationID, auditResponsePayload, denylist),
+				ResponseJSON:         capturePayload(responseCapture.Bytes(), auditResponsePayload),
 			}
 			if request.Body == requestBody {
 				request.Body = http.NoBody
 			}
 			persistenceContext, cancelPersistence := context.WithTimeout(context.WithoutCancel(request.Context()), apiAuditInsertTimeout)
 			service.RecordAsync(persistenceContext, func(ctx context.Context) apiaudit.Entry {
-				entry.RequestJSON = captureAuditJSON(requestBody.finish(ctx), route.Operation.OperationID, auditRequestPayload, denylist)
+				entry.RequestJSON = capturePayload(requestBody.finish(ctx), auditRequestPayload)
 				return entry
 			}, func(err error) {
 				defer cancelPersistence()
@@ -300,6 +314,24 @@ func compileAPIAuditDenylist(spec *openapi3.T, rules []auditDenylistRule) ([]aud
 		if !applicable {
 			return nil, fmt.Errorf("operation %q %s schema has no field at %q", rule.OperationID, rule.Direction, rule.JSONPointer)
 		}
+	}
+
+	return compiled, nil
+}
+
+func compileAPIAuditAcceptedOnlyPayloads(spec *openapi3.T, operationIDs []string) (map[string]bool, error) {
+	known := map[string]bool{}
+	for _, pathItem := range spec.Paths.Map() {
+		for _, operation := range pathItem.Operations() {
+			known[operation.OperationID] = true
+		}
+	}
+	compiled := make(map[string]bool, len(operationIDs))
+	for _, operationID := range operationIDs {
+		if !known[operationID] {
+			return nil, fmt.Errorf("operation %q does not exist", operationID)
+		}
+		compiled[operationID] = true
 	}
 
 	return compiled, nil

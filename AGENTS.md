@@ -14,6 +14,7 @@ This repository is Mina, a local-first personal finance system implemented in Go
 - `docs/webui-design.md`: ground truth for web UI UX — pages, content, interaction and display rules. Mandatory read before planning or changing UI screens or user-facing web UI behavior.
 - `docs/webui-theme-arcade-cabinet.md`: ground truth for the Arcade Cabinet web UI theme. Mandatory read before web UI theme or styling changes.
 - Domain semantics docs in `docs/`: ground truth for cross-cutting product behavior named by each document; read the owning semantic doc before planning or changing that behavior.
+- `docs/settings-architecture.md`: ground truth for where a setting lives (host config, household config, or browser-local state), when household config is a `household_config` section or a dedicated table, and household config's contracts. Mandatory read before adding, moving or reshaping any setting.
 - `api/openapi.yaml`: REST transport contract. Read before planning or changing REST behavior.
 - Package/module docs for backend and frontend: local technical contracts, side effects, ownership boundaries, and invariants. Read the relevant package docs before changing a package. Use the `write-package-docs` skill for every package touched by the work. Exported Go APIs that cross package boundaries must be documented in code.
 - All docs must stay short. Prefer bullets, with one liners. Prefer replacing old statements to adding net new. Link to owning docs instead of repeating details.

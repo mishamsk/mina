@@ -15,7 +15,7 @@ Mina frontend is the local web UI served by `mina serve`.
 - Accounting state comes from the backend through generated REST client code.
 - Report views are presentational: the backend supplies every metric, period, series, rank, total, and trend after applying report filters; the browser only selects configuration, formats, and renders the returned dataset.
 - Phase 2 does not use a general server-state query library by default.
-- Browser IndexedDB stores UI preferences, UI-only caches, and draft UI state only.
+- Browser IndexedDB stores UI preferences, UI-only caches, and draft UI state only; [settings architecture](settings-architecture.md) owns where a setting lives.
 - Authentication status is transient; frontend code never writes credentials or session material to IndexedDB, `localStorage`, or `sessionStorage`; the server-owned `HttpOnly` session cookie remains in the browser cookie jar.
 - Do not persist accounting data copied from REST responses in IndexedDB.
 - Store accessors must work inside and outside React components.

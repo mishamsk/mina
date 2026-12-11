@@ -219,6 +219,78 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/household-config:
+    get:
+      operationId: listHouseholdConfig
+      tags:
+        - household-config
+      summary: Discover registered household config sections and their current values.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current registered sections, ordered by section identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdConfigListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/household-config/{section}:
+    parameters:
+      - name: section
+        in: path
+        required: true
+        description: Stable feature-owned section identity from discovery.
+        schema:
+          type: string
+          minLength: 1
+    get:
+      operationId: getHouseholdConfig
+      tags:
+        - household-config
+      summary: Read one household config section.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current section value and revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdConfigRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    put:
+      operationId: replaceHouseholdConfig
+      tags:
+        - household-config
+      summary: Replace a complete section value only at its observed revision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdConfigReplaceRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current section value and revision after replacement or an exact no-op.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdConfigRecord"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/accounting-history/range:
     get:
       operationId: getAccountingHistoryRange
@@ -4378,13 +4450,13 @@ components:
         client_surface:
           $ref: "#/components/schemas/APIAuditClientSurface"
         request_json:
-          description: Captured valid JSON request value, or null when no valid JSON body was present.
+          description: Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
           nullable: true
         request_json_present:
           type: boolean
           description: Whether request_json contains a captured valid JSON value, including JSON null.
         response_json:
-          description: Captured valid JSON response value, or null when no valid JSON body was present.
+          description: Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
           nullable: true
         response_json_present:
           type: boolean
@@ -7008,6 +7080,50 @@ components:
       type: string
       minLength: 1
       description: Opaque setting identifier supplied by the settings snapshot.
+    HouseholdConfigValue:
+      type: object
+      description: Complete feature-owned JSON document; the registered feature validates its fields and values.
+      additionalProperties: true
+      x-go-type: json.RawMessage
+    HouseholdConfigRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - section
+        - value
+        - revision
+      properties:
+        section:
+          type: string
+        value:
+          $ref: "#/components/schemas/HouseholdConfigValue"
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+    HouseholdConfigListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - sections
+      properties:
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/HouseholdConfigRecord"
+    HouseholdConfigReplaceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_revision
+        - value
+      properties:
+        expected_revision:
+          type: integer
+          format: int64
+          minimum: 1
+        value:
+          $ref: "#/components/schemas/HouseholdConfigValue"
     SettingControlKind:
       type: string
       enum:

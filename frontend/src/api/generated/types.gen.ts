@@ -31,7 +31,7 @@ export type ApiAuditEntry = {
     duration_microseconds: number;
     client_surface: ApiAuditClientSurface;
     /**
-     * Captured valid JSON request value, or null when no valid JSON body was present.
+     * Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
      */
     request_json: unknown;
     /**
@@ -39,7 +39,7 @@ export type ApiAuditEntry = {
      */
     request_json_present: boolean;
     /**
-     * Captured valid JSON response value, or null when no valid JSON body was present.
+     * Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
      */
     response_json: unknown;
     /**
@@ -1465,6 +1465,28 @@ export type AccountingSchemaResponse = {
  */
 export type SettingKey = string;
 
+/**
+ * Complete feature-owned JSON document; the registered feature validates its fields and values.
+ */
+export type HouseholdConfigValue = {
+    [key: string]: unknown;
+};
+
+export type HouseholdConfigRecord = {
+    section: string;
+    value: HouseholdConfigValue;
+    revision: number;
+};
+
+export type HouseholdConfigListResponse = {
+    sections: Array<HouseholdConfigRecord>;
+};
+
+export type HouseholdConfigReplaceRequest = {
+    expected_revision: number;
+    value: HouseholdConfigValue;
+};
+
 export type SettingControlKind = 'text' | 'integer' | 'boolean' | 'select';
 
 export type SettingSource = 'default' | 'config_file' | 'environment' | 'cli_override';
@@ -2330,6 +2352,119 @@ export type GetSettingsResponses = {
 };
 
 export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
+
+export type ListHouseholdConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/household-config';
+};
+
+export type ListHouseholdConfigErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListHouseholdConfigError = ListHouseholdConfigErrors[keyof ListHouseholdConfigErrors];
+
+export type ListHouseholdConfigResponses = {
+    /**
+     * Current registered sections, ordered by section identity.
+     */
+    200: HouseholdConfigListResponse;
+};
+
+export type ListHouseholdConfigResponse = ListHouseholdConfigResponses[keyof ListHouseholdConfigResponses];
+
+export type GetHouseholdConfigData = {
+    body?: never;
+    path: {
+        /**
+         * Stable feature-owned section identity from discovery.
+         */
+        section: string;
+    };
+    query?: never;
+    url: '/api/household-config/{section}';
+};
+
+export type GetHouseholdConfigErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetHouseholdConfigError = GetHouseholdConfigErrors[keyof GetHouseholdConfigErrors];
+
+export type GetHouseholdConfigResponses = {
+    /**
+     * Current section value and revision.
+     */
+    200: HouseholdConfigRecord;
+};
+
+export type GetHouseholdConfigResponse = GetHouseholdConfigResponses[keyof GetHouseholdConfigResponses];
+
+export type ReplaceHouseholdConfigData = {
+    body: HouseholdConfigReplaceRequest;
+    path: {
+        /**
+         * Stable feature-owned section identity from discovery.
+         */
+        section: string;
+    };
+    query?: never;
+    url: '/api/household-config/{section}';
+};
+
+export type ReplaceHouseholdConfigErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplaceHouseholdConfigError = ReplaceHouseholdConfigErrors[keyof ReplaceHouseholdConfigErrors];
+
+export type ReplaceHouseholdConfigResponses = {
+    /**
+     * Current section value and revision after replacement or an exact no-op.
+     */
+    200: HouseholdConfigRecord;
+};
+
+export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
 
 export type GetAccountingHistoryRangeData = {
     body?: never;

@@ -86,6 +86,11 @@ type TransactionReader interface {
 	List(context.Context, transactions.ListOptions) (transactions.ListResult, error)
 }
 
+// HouseholdConfigValidator checks registered feature payloads without owning their semantics.
+type HouseholdConfigValidator interface {
+	ValidationFindings(context.Context) ([]Finding, error)
+}
+
 // MigrationHashCheck reports whether the embedded migration SQL matches the pinned validator hash.
 type MigrationHashCheck struct {
 	Pinned string
@@ -183,13 +188,14 @@ type ValidationSequence struct {
 
 // Service orchestrates gated database validation layers.
 type Service struct {
-	repo         Repository
-	transactions TransactionReader
+	repo            Repository
+	transactions    TransactionReader
+	householdConfig HouseholdConfigValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader) *Service {
-	return &Service{repo: repo, transactions: transactionRepo}
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator) *Service {
+	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator}
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -299,6 +305,15 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		return Report{}, err
 	}
 	report.Findings = append(report.Findings, invariantFindings...)
+	if hasErrorFindings(report.Findings) {
+		sortFindings(report.Findings)
+		return report, nil
+	}
+	configFindings, err := s.householdConfig.ValidationFindings(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Findings = append(report.Findings, configFindings...)
 	if hasErrorFindings(report.Findings) {
 		sortFindings(report.Findings)
 		return report, nil

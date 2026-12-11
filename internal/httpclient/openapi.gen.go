@@ -1645,14 +1645,14 @@ type APIAuditEntry struct {
 	OccurredAt           time.Time             `json:"occurred_at"`
 	OperationId          string                `json:"operation_id"`
 
-	// RequestJson Captured valid JSON request value, or null when no valid JSON body was present.
+	// RequestJson Captured valid JSON request value, or null when no valid JSON body was present or the body was omitted by audit policy.
 	RequestJson interface{} `json:"request_json"`
 
 	// RequestJsonPresent Whether request_json contains a captured valid JSON value, including JSON null.
 	RequestJsonPresent bool   `json:"request_json_present"`
 	RequestUri         string `json:"request_uri"`
 
-	// ResponseJson Captured valid JSON response value, or null when no valid JSON body was present.
+	// ResponseJson Captured valid JSON response value, or null when no valid JSON body was present or the body was omitted by audit policy.
 	ResponseJson interface{} `json:"response_json"`
 
 	// ResponseJsonPresent Whether response_json contains a captured valid JSON value, including JSON null.
@@ -2647,6 +2647,31 @@ type HealthResponse struct {
 
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
+
+// HouseholdConfigListResponse defines model for HouseholdConfigListResponse.
+type HouseholdConfigListResponse struct {
+	Sections []HouseholdConfigRecord `json:"sections"`
+}
+
+// HouseholdConfigRecord defines model for HouseholdConfigRecord.
+type HouseholdConfigRecord struct {
+	Revision int64  `json:"revision"`
+	Section  string `json:"section"`
+
+	// Value Complete feature-owned JSON document; the registered feature validates its fields and values.
+	Value HouseholdConfigValue `json:"value"`
+}
+
+// HouseholdConfigReplaceRequest defines model for HouseholdConfigReplaceRequest.
+type HouseholdConfigReplaceRequest struct {
+	ExpectedRevision int64 `json:"expected_revision"`
+
+	// Value Complete feature-owned JSON document; the registered feature validates its fields and values.
+	Value HouseholdConfigValue `json:"value"`
+}
+
+// HouseholdConfigValue Complete feature-owned JSON document; the registered feature validates its fields and values.
+type HouseholdConfigValue = json.RawMessage
 
 // HouseholdFlowBarGroup defines model for HouseholdFlowBarGroup.
 type HouseholdFlowBarGroup string
@@ -4492,6 +4517,9 @@ type CreateExchangeRateJSONRequestBody = CreateExchangeRateRequest
 // UpdateExchangeRateJSONRequestBody defines body for UpdateExchangeRate for application/json ContentType.
 type UpdateExchangeRateJSONRequestBody = UpdateExchangeRateRequest
 
+// ReplaceHouseholdConfigJSONRequestBody defines body for ReplaceHouseholdConfig for application/json ContentType.
+type ReplaceHouseholdConfigJSONRequestBody = HouseholdConfigReplaceRequest
+
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = CreateMemberRequest
 
@@ -4967,6 +4995,17 @@ type ClientInterface interface {
 
 	// GetHealth request
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListHouseholdConfig request
+	ListHouseholdConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHouseholdConfig request
+	GetHouseholdConfig(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceHouseholdConfigWithBody request with any body
+	ReplaceHouseholdConfigWithBody(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplaceHouseholdConfig(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6021,6 +6060,54 @@ func (c *Client) UpdateExchangeRate(ctx context.Context, exchangeRateId int64, b
 
 func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListHouseholdConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListHouseholdConfigRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetHouseholdConfig(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHouseholdConfigRequest(c.Server, section)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceHouseholdConfigWithBody(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceHouseholdConfigRequestWithBody(c.Server, section, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceHouseholdConfig(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceHouseholdConfigRequest(c.Server, section, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10534,6 +10621,114 @@ func NewGetHealthRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListHouseholdConfigRequest generates requests for ListHouseholdConfig
+func NewListHouseholdConfigRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/household-config")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetHouseholdConfigRequest generates requests for GetHouseholdConfig
+func NewGetHouseholdConfigRequest(server string, section string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "section", section, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/household-config/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceHouseholdConfigRequest calls the generic ReplaceHouseholdConfig builder with application/json body
+func NewReplaceHouseholdConfigRequest(server string, section string, body ReplaceHouseholdConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceHouseholdConfigRequestWithBody(server, section, "application/json", bodyReader)
+}
+
+// NewReplaceHouseholdConfigRequestWithBody generates requests for ReplaceHouseholdConfig with any type of body
+func NewReplaceHouseholdConfigRequestWithBody(server string, section string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "section", section, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/household-config/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMembersRequest generates requests for ListMembers
 func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -14559,6 +14754,17 @@ type ClientWithResponsesInterface interface {
 	// GetHealthWithResponse request
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
 
+	// ListHouseholdConfigWithResponse request
+	ListHouseholdConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListHouseholdConfigResponse, error)
+
+	// GetHouseholdConfigWithResponse request
+	GetHouseholdConfigWithResponse(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*GetHouseholdConfigResponse, error)
+
+	// ReplaceHouseholdConfigWithBodyWithResponse request with any body
+	ReplaceHouseholdConfigWithBodyWithResponse(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceHouseholdConfigResponse, error)
+
+	ReplaceHouseholdConfigWithResponse(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceHouseholdConfigResponse, error)
+
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
 
@@ -16649,6 +16855,106 @@ func (r GetHealthResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListHouseholdConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *HouseholdConfigListResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListHouseholdConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListHouseholdConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListHouseholdConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetHouseholdConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *HouseholdConfigRecord
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHouseholdConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHouseholdConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHouseholdConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceHouseholdConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *HouseholdConfigRecord
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceHouseholdConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceHouseholdConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceHouseholdConfigResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19319,6 +19625,41 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetHealthResponse(rsp)
+}
+
+// ListHouseholdConfigWithResponse request returning *ListHouseholdConfigResponse
+func (c *ClientWithResponses) ListHouseholdConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListHouseholdConfigResponse, error) {
+	rsp, err := c.ListHouseholdConfig(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListHouseholdConfigResponse(rsp)
+}
+
+// GetHouseholdConfigWithResponse request returning *GetHouseholdConfigResponse
+func (c *ClientWithResponses) GetHouseholdConfigWithResponse(ctx context.Context, section string, reqEditors ...RequestEditorFn) (*GetHouseholdConfigResponse, error) {
+	rsp, err := c.GetHouseholdConfig(ctx, section, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHouseholdConfigResponse(rsp)
+}
+
+// ReplaceHouseholdConfigWithBodyWithResponse request with arbitrary body returning *ReplaceHouseholdConfigResponse
+func (c *ClientWithResponses) ReplaceHouseholdConfigWithBodyWithResponse(ctx context.Context, section string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceHouseholdConfigResponse, error) {
+	rsp, err := c.ReplaceHouseholdConfigWithBody(ctx, section, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceHouseholdConfigResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReplaceHouseholdConfigWithResponse(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceHouseholdConfigResponse, error) {
+	rsp, err := c.ReplaceHouseholdConfig(ctx, section, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceHouseholdConfigResponse(rsp)
 }
 
 // ListMembersWithResponse request returning *ListMembersResponse
@@ -22752,6 +23093,154 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListHouseholdConfigResponse parses an HTTP response from a ListHouseholdConfigWithResponse call
+func ParseListHouseholdConfigResponse(rsp *http.Response) (*ListHouseholdConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListHouseholdConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HouseholdConfigListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHouseholdConfigResponse parses an HTTP response from a GetHouseholdConfigWithResponse call
+func ParseGetHouseholdConfigResponse(rsp *http.Response) (*GetHouseholdConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHouseholdConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HouseholdConfigRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceHouseholdConfigResponse parses an HTTP response from a ReplaceHouseholdConfigWithResponse call
+func ParseReplaceHouseholdConfigResponse(rsp *http.Response) (*ReplaceHouseholdConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceHouseholdConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HouseholdConfigRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
 
 	}
 

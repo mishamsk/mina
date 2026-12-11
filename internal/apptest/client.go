@@ -19,6 +19,7 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 	"github.com/mishamsk/mina/internal/runtime"
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 )
 
 const duckDBDriverName = "duckdb"
@@ -390,6 +391,13 @@ func WithDatabasePath(path string) Option {
 	}
 }
 
+// WithStartupValidation selects the file-backed startup validation level for a test app.
+func WithStartupValidation(level string) Option {
+	return func(opts *clientOptions) {
+		opts.config.StartupValidation = level
+	}
+}
+
 // WithDatabaseEncryptionKey supplies the database key through the test app's process environment.
 func WithDatabaseEncryptionKey(key string) Option {
 	return func(opts *clientOptions) {
@@ -437,6 +445,13 @@ func WithDuckDBTimeZone(timezone string) Option {
 func WithClock(clock runtime.Clock) Option {
 	return func(opts *clientOptions) {
 		opts.runtimeOptions.Dependencies.Clock = clock
+	}
+}
+
+// WithHouseholdConfigDefinitions registers test feature definitions through runtime composition.
+func WithHouseholdConfigDefinitions(definitions ...householdconfig.Definition) Option {
+	return func(opts *clientOptions) {
+		opts.runtimeOptions.Dependencies.HouseholdConfigDefinitions = append([]householdconfig.Definition(nil), definitions...)
 	}
 }
 
