@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1332,6 +1333,12 @@ interface FlowReportVisualizationProps {
   readonly reportKey?: string;
 }
 
+const deckFocusable =
+  "button, input, a[href], [role=combobox], [role=slider], [tabindex]";
+
+const deckControlKey = (element: Element): string =>
+  `${element.tagName}|${element.getAttribute("aria-label") ?? ""}|${element.textContent}`;
+
 export const FlowReportVisualization = ({
   categoriesUnavailable = false,
   dataset,
@@ -1366,16 +1373,44 @@ export const FlowReportVisualization = ({
     });
   }
 
+  // An outside refresh remounts the deck; the control that had focus is found
+  // again by its name so keyboard users keep their place.
+  const deckRef = useRef<HTMLDivElement>(null);
+  const focusedControl = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const key = focusedControl.current;
+    const active = document.activeElement;
+    if (!key || (active && active !== document.body)) return;
+    [...(deckRef.current?.querySelectorAll<HTMLElement>(deckFocusable) ?? [])]
+      .find((element) => deckControlKey(element) === key)
+      ?.focus({ preventScroll: true });
+  }, [controllerState.generation]);
+
   return (
-    <FlowReportController
-      key={`${reportKey}:${controllerState.generation}`}
-      categoriesUnavailable={categoriesUnavailable}
-      dataset={dataset}
-      load={load}
-      onDatasetChange={commitDataset}
-      onRetryReadiness={readiness.retry}
-      readiness={readiness.state}
-    />
+    <div
+      ref={deckRef}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          focusedControl.current = undefined;
+        }
+      }}
+      onFocus={(event) => {
+        focusedControl.current = deckControlKey(event.target);
+      }}
+    >
+      <FlowReportController
+        key={`${reportKey}:${controllerState.generation}`}
+        categoriesUnavailable={categoriesUnavailable}
+        dataset={dataset}
+        load={load}
+        onDatasetChange={commitDataset}
+        onRetryReadiness={readiness.retry}
+        readiness={readiness.state}
+      />
+    </div>
   );
 };
 
