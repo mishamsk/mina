@@ -437,6 +437,64 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("a present series without data is a normal answer", func(t *testing.T) {
+		client, fake := newLoad(t)
+		if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+			t.Fatalf("load of a series without data = %+v, want success", run)
+		}
+		if requests := len(fake.Requests()); requests != 1 {
+			t.Fatalf("requests = %d", requests)
+		}
+		if index := client.InflationIndex("", ""); index.Readiness != httpclient.NoData {
+			t.Fatalf("index after loading a series without data = %+v", index)
+		}
+	})
+
+	t.Run("a successful answer that is not the complete answer fails the run and keeps the index", func(t *testing.T) {
+		noData := func(series string, years ...int) string {
+			notices := []string{}
+			for _, year := range years {
+				notices = append(notices, fmt.Sprintf(`"No Data Available for Series %s Year: %d"`, series, year))
+			}
+			return "[" + strings.Join(notices, ",") + "]"
+		}
+		series := func(id string, rows string) string {
+			return `{"seriesID":"` + id + `","data":[` + rows + `]}`
+		}
+		answer := func(messages string, results string) string {
+			return `{"status":"REQUEST_SUCCEEDED","message":` + messages + `,"Results":` + results + `}`
+		}
+		row := func(year int, period string) string {
+			return fmt.Sprintf(`{"year":"%d","period":"%s","value":"330.0","footnotes":[{}]}`, year, period)
+		}
+		allYears := []int{2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025}
+		for name, body := range map[string]string{
+			"no results":              `{"status":"REQUEST_SUCCEEDED"}`,
+			"no series":               answer(noData(nationalSeries, allYears...), `{"series":[]}`),
+			"an extra series":         answer(noData(nationalSeries, allYears...), `{"series":[`+series(nationalSeries, row(2026, "M04"))+`,`+series(sanFranciscoSeries, "")+`]}`),
+			"a missing year":          answer(noData(nationalSeries, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024), `{"series":[`+series(nationalSeries, row(2026, "M04"))+`]}`),
+			"a truncated range":       answer(`["Year range has been reduced to the system-allowed limit of 10 years."]`, `{"series":[`+series(nationalSeries, "")+`]}`),
+			"a notice for a far year": answer(noData(nationalSeries, append(allYears, 2030)...), `{"series":[`+series(nationalSeries, row(2026, "M04"))+`]}`),
+			"a row for a far year":    answer(noData(nationalSeries, allYears...), `{"series":[`+series(nationalSeries, row(2026, "M04")+","+row(2030, "M01"))+`]}`),
+		} {
+			t.Run(name, func(t *testing.T) {
+				client, fake := newLoad(t)
+				setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+				client.LoadInflationIndex()
+				before := client.InflationIndex("", "")
+				client.AdvanceTime(time.Hour)
+				fake.RespondNext(http.StatusOK, body)
+				run := client.LoadInflationIndex()
+				if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "malformed") {
+					t.Fatalf("load answered with %s = %+v, want a malformed-response failure", name, run)
+				}
+				if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+					t.Fatalf("load answered with %s changed the index: %+v, want %+v", name, after, before)
+				}
+			})
+		}
+	})
+
 	t.Run("outages are retried", func(t *testing.T) {
 		client, fake := newLoad(t)
 		setMonthly(fake, nationalSeries, "2026-03", "320")

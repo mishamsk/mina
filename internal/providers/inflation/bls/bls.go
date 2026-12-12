@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +27,9 @@ const (
 	statusNotProcessed    = "REQUEST_NOT_PROCESSED"
 	unavailableValue      = "-"
 )
+
+// noDataNotice is the BLS notice for a requested year without data: a normal answer, never an error.
+var noDataNotice = regexp.MustCompile(`^No Data Available for Series (\S+) Year: ([0-9]{4})$`)
 
 // Options controls the BLS client.
 type Options struct {
@@ -129,19 +133,60 @@ func (c *Client) Observations(ctx context.Context, series string, startYear int,
 	case decoded.Status != statusSucceeded:
 		return nil, c.rejection(decoded, response.StatusCode)
 	}
+	return c.completeAnswer(decoded, series, startYear, endYear)
+}
+
+// completeAnswer accepts a successful answer only when it answers exactly what was asked: the requested series alone,
+// rows only inside the requested years, and every requested year either with rows or with the "No Data Available"
+// notice. Any other notice, including the one BLS adds when it truncates a range, fails the request.
+func (c *Client) completeAnswer(decoded responseBody, series string, startYear int, endYear int) ([]inflation.SeriesObservation, error) {
+	if len(decoded.Results.Series) != 1 || decoded.Results.Series[0].SeriesID != series {
+		returned := make([]string, 0, len(decoded.Results.Series))
+		for _, answer := range decoded.Results.Series {
+			returned = append(returned, answer.SeriesID)
+		}
+		return nil, fmt.Errorf("%w: BLS answered for series %v, want only %s", loading.ErrMalformedProviderResponse, returned, series)
+	}
+	answered := make(map[int]bool, endYear-startYear+1)
+	for _, message := range decoded.Message {
+		match := noDataNotice.FindStringSubmatch(message)
+		year := 0
+		if match != nil {
+			year, _ = strconv.Atoi(match[2])
+		}
+		if match == nil || match[1] != series || year < startYear || year > endYear {
+			return nil, fmt.Errorf("%w: unexpected BLS notice %q", loading.ErrMalformedProviderResponse, c.redact(message))
+		}
+		answered[year] = true
+	}
 	observations := []inflation.SeriesObservation{}
-	for _, returned := range decoded.Results.Series {
-		for _, row := range returned.Data {
-			observation, ok, err := monthlyObservation(returned.SeriesID, row.Year, row.Period, row.Value)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				observations = append(observations, observation)
-			}
+	for _, row := range decoded.Results.Series[0].Data {
+		year, err := strconv.Atoi(row.Year)
+		if err != nil || len(row.Year) != 4 || year < startYear || year > endYear {
+			return nil, fmt.Errorf("%w: BLS year %q outside the requested %d-%d", loading.ErrMalformedProviderResponse, row.Year, startYear, endYear)
+		}
+		answered[year] = true
+		observation, ok, err := monthlyObservation(series, row.Year, row.Period, row.Value)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			observations = append(observations, observation)
+		}
+	}
+	for year := startYear; year <= endYear; year++ {
+		if !answered[year] {
+			return nil, fmt.Errorf("%w: BLS answer has neither data nor a no-data notice for %d", loading.ErrMalformedProviderResponse, year)
 		}
 	}
 	return observations, nil
+}
+
+func (c *Client) redact(message string) string {
+	if c.key == "" {
+		return message
+	}
+	return strings.ReplaceAll(message, c.key, "[registration key]")
 }
 
 // monthlyObservation keeps periods M01-M12 with a published value; annual M13, semiannual S01-S03, and "-" rows are
@@ -175,10 +220,7 @@ func monthlyObservation(series string, year string, period string, value string)
 
 // rejection maps a non-success BLS status, whatever its HTTP status, to the provider error taxonomy.
 func (c *Client) rejection(decoded responseBody, httpStatus int) error {
-	message := strings.Join(decoded.Message, "; ")
-	if c.key != "" {
-		message = strings.ReplaceAll(message, c.key, "[registration key]")
-	}
+	message := c.redact(strings.Join(decoded.Message, "; "))
 	lower := strings.ToLower(message)
 	switch {
 	case decoded.Status == statusNotProcessed && strings.Contains(lower, "threshold"):

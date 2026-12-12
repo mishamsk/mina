@@ -568,20 +568,28 @@ func testscriptBLSStub(ts *testscript.TestScript, neg bool, args []string) {
 		currentMonth := time.Now()
 		currentMonth = time.Date(currentMonth.Year(), currentMonth.Month(), 1, 0, 0, 0, 0, time.UTC)
 		series := []map[string]any{}
+		messages := []string{}
 		for _, seriesID := range request.SeriesID {
 			data := []map[string]string{}
-			for month := time.Date(endYear, time.December, 1, 0, 0, 0, 0, time.UTC); month.Year() >= startYear; month = month.AddDate(0, -1, 0) {
-				if !month.Before(currentMonth) {
-					continue
+			for year := endYear; year >= startYear; year-- {
+				rows := 0
+				for month := time.Date(year, time.December, 1, 0, 0, 0, 0, time.UTC); month.Year() == year; month = month.AddDate(0, -1, 0) {
+					if !month.Before(currentMonth) {
+						continue
+					}
+					rows++
+					data = append(data, map[string]string{
+						"year": strconv.Itoa(year), "period": fmt.Sprintf("M%02d", int(month.Month())),
+						"value": fmt.Sprintf("%d.000", 100+year%100),
+					})
 				}
-				data = append(data, map[string]string{
-					"year": strconv.Itoa(month.Year()), "period": fmt.Sprintf("M%02d", int(month.Month())),
-					"value": fmt.Sprintf("%d.000", 100+month.Year()%100),
-				})
+				if rows == 0 {
+					messages = append(messages, fmt.Sprintf("No Data Available for Series %s Year: %d", seriesID, year))
+				}
 			}
 			series = append(series, map[string]any{"seriesID": seriesID, "data": data})
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": "REQUEST_SUCCEEDED", "message": []string{}, "Results": map[string]any{"series": series}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "REQUEST_SUCCEEDED", "message": messages, "Results": map[string]any{"series": series}})
 	})
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	ts.Check(err)
