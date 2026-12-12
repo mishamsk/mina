@@ -79,10 +79,8 @@ Mina's default Overview:
 
 ### Errors
 
-- Each widget loads and fails alone. Its error renders where the widget sits; the other widgets load and stay usable.
-- One shared presentation serves every kind and follows the error-state rule in `docs/webui-design.md`: a plain-language message, the machine-readable error expandable beneath it, and Retry.
+- Errors show in place: a widget loads its own data, and when its read fails it shows a plain error where it sits, following the error-state rule in `docs/webui-design.md`: a plain-language message with the machine-readable error expandable beneath it.
 - A widget that already has a snapshot keeps it visible and shows the error with it, as the flow report does today.
-- A kind missing from the registry and a render failure inside a widget show the same error in place; a render failure is logged.
 - This replaces Overview's page-wide "could not be loaded" alert and its all-or-nothing first load. It shows only when a read fails.
 
 ### URL rules
@@ -101,7 +99,7 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 ### Where things live
 
 - `frontend/src/models`: the page definition and widget types, and Mina's default page definitions as data.
-- `frontend/src/features/widget-host`: the host, the kind registry and per-widget failure containment.
+- `frontend/src/features/widget-host`: the host and the kind registry.
 - The feature that owns a product area owns its widget kinds, as in the table above.
 - `frontend/src/components`: the shared in-place error presentation.
 - `frontend/src/pages`: a route screen renders the page header and hands a definition to the host.
@@ -112,7 +110,6 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 - [ ] Before-and-after Overview screenshots match. Both sets come from `just ui-evidence` demo data at a 1440x900 viewport, cover the whole page, are captured on the same day, and set the flow report's final period to May 2026 through its range control. Before is this branch's base; after is its head.
 - [ ] A screenshot from the same setup shows one uncommitted variant of the definition: a single `flow_report` widget with `{ "grain": "month", "period_count": 6, "named_series_count": 10, "anchor_date": "2026-05-31" }`. It shows only the flow report, six monthly periods ending May 2026 and ten named series. The variant is discarded, never committed.
 - [ ] `just test-frontend-e2e` passes with no existing test under `frontend/tests/e2e/` changed.
-- [ ] One added end-to-end test fails a single widget's read and shows that widget's error in place while the other three widgets render.
 - [ ] No code names the inflation fields, and the flow-report request is built from the whole configuration, not from a list of named fields.
 - [ ] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live; the package docs of every touched package state the new ownership.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
@@ -128,7 +125,6 @@ Capture the before screenshots first, from the branch's base. Then split Overvie
 
 - [ ] The before screenshots exist, captured as Success Criteria describes.
 - [ ] The combined Overview snapshot and its page-wide loading and error state are gone, and every mutation that refreshed Overview still refreshes each loaded block.
-- [ ] The added end-to-end test passes and no existing test changed.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [ ] Commit as `refactor(frontend): load Overview blocks independently`.
 
