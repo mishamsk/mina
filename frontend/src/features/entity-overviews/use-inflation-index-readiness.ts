@@ -45,8 +45,8 @@ export const useInflationIndexReadiness = () => {
     };
   }, [read]);
 
+  // The failed state stays while the retry reads, so its Retry control stays.
   const retry = useCallback((): void => {
-    setState({ status: "loading" });
     void read();
   }, [read]);
 
