@@ -46,8 +46,8 @@ A refactor task (1–5) is proven the same way each time:
 
 Build the widget host and the page definition, and express Overview as four widgets: flow report, balances, month pulse, and the Transactions widget in preview form for recent activity. This task's plan fixes the widget contract for every later task: kind plus configuration, per-widget state, errors in place, and the URL rules in Constraints. Design the definition's shape for Task 6, which stores it and serves it over REST.
 
-- [ ] Overview passes the refactor proof; variant: only the flow report, six months, ten named series.
-- [ ] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live.
+- [x] Overview passes the refactor proof; variant: only the flow report, six months, ten named series.
+- [x] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live.
 
 ### Task 2: Accounts is a page of widgets
 
