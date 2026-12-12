@@ -61,7 +61,7 @@ func New(opts Options) *Client {
 	}
 }
 
-// YearsPerRequest is the BLS limit: BLS silently truncates a longer range and still reports success.
+// YearsPerRequest is the BLS limit: BLS truncates a longer range, adding only a notice, and still reports success.
 func (c *Client) YearsPerRequest() int {
 	if c.key != "" {
 		return yearsWithKey
