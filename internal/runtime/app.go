@@ -615,15 +615,17 @@ func startupExchangeRateProvider(cfg appconfig.Config, opts Options) (exchangera
 
 func demoDependencies(s appServices) demo.Services {
 	return demo.Services{
-		Accounts:      s.Accounts,
-		Categories:    s.Categories,
-		Tags:          s.Tags,
-		Members:       s.Members,
-		CreditLimits:  s.CreditLimits,
-		ExchangeRates: s.ExchangeRates,
-		Recurring:     s.Recurring,
-		Templates:     s.Templates,
-		Transactions:  s.Transactions,
+		Accounts:        s.Accounts,
+		Categories:      s.Categories,
+		Tags:            s.Tags,
+		Members:         s.Members,
+		CreditLimits:    s.CreditLimits,
+		ExchangeRates:   s.ExchangeRates,
+		Recurring:       s.Recurring,
+		Templates:       s.Templates,
+		Transactions:    s.Transactions,
+		HouseholdConfig: s.HouseholdConfig,
+		Inflation:       s.Inflation,
 	}
 }
 
