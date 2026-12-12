@@ -191,3 +191,49 @@ func (c *Client) AwaitDailyExchangeRateCount(count int) *httpclient.ListDailyExc
 		return response, len(response.JSON200.ExchangeRates) == count
 	})
 }
+
+// InflationIndexLoadingStatus returns the public inflation index loading status.
+func (c *Client) InflationIndexLoadingStatus() *httpclient.InflationIndexLoadingStatusResponse {
+	c.t.Helper()
+	return c.inflationIndexLoadingStatus(context.Background())
+}
+
+func (c *Client) inflationIndexLoadingStatus(ctx context.Context) *httpclient.InflationIndexLoadingStatusResponse {
+	response, err := c.REST().GetInflationIndexLoadingStatusWithResponse(ctx)
+	requireNoClientError(c, "get inflation index loading status", err)
+	requireStatus(c, "get inflation index loading status", response.StatusCode(), http.StatusOK, response.Body)
+
+	return response.JSON200
+}
+
+// AwaitInflationIndexLoadingStatusRevision waits for a terminal inflation index loading revision through REST.
+func (c *Client) AwaitInflationIndexLoadingStatusRevision(revision int64) *httpclient.InflationIndexLoadingStatusResponse {
+	c.t.Helper()
+
+	return awaitCondition(c.t, fmt.Sprintf("inflation index loading revision %d", revision), func(ctx context.Context) (*httpclient.InflationIndexLoadingStatusResponse, bool) {
+		status := c.inflationIndexLoadingStatus(ctx)
+		return status, status.CompletedRunRevision >= revision
+	})
+}
+
+// AwaitInflationIndexLoadingRun waits for a concrete inflation index loading run through REST.
+func (c *Client) AwaitInflationIndexLoadingRun(runID int64) *httpclient.InflationIndexLoadingRun {
+	c.t.Helper()
+
+	return awaitCondition(c.t, fmt.Sprintf("inflation index loading run %d", runID), func(ctx context.Context) (*httpclient.InflationIndexLoadingRun, bool) {
+		response, err := c.REST().GetInflationIndexLoadingRunWithResponse(ctx, runID)
+		requireNoClientError(c, "get inflation index loading run", err)
+		requireStatus(c, "get inflation index loading run", response.StatusCode(), http.StatusOK, response.Body)
+		return response.JSON200, response.JSON200.Outcome != httpclient.BackgroundOperationRunOutcomeRunning
+	})
+}
+
+// LoadInflationIndex starts a manual inflation index load and waits for its terminal run.
+func (c *Client) LoadInflationIndex() *httpclient.InflationIndexLoadingRun {
+	c.t.Helper()
+	response, err := c.REST().StartInflationIndexLoadingRunWithResponse(context.Background())
+	requireNoClientError(c, "start inflation index loading", err)
+	requireStatus(c, "start inflation index loading", response.StatusCode(), http.StatusAccepted, response.Body)
+
+	return c.AwaitInflationIndexLoadingRun(response.JSON202.OperationRunId)
+}

@@ -309,6 +309,41 @@ paths:
                 $ref: "#/components/schemas/InflationAreaListResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/inflation/index:
+    get:
+      operationId: getInflationIndex
+      tags:
+        - inflation
+      summary: Read the chosen CPI index, its readiness and coverage, and its dense monthly series.
+      description: Answers every readiness state with 200. Reads only stored observations; loading runs through the `inflation-index-loading` background operation.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First month of the series to list, `YYYY-MM`.
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        - name: to
+          in: query
+          required: false
+          description: Last month of the series to list, `YYYY-MM`; not before `from`.
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The chosen index and its dense months.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/accounting-history/range:
     get:
       operationId: getAccountingHistoryRange
@@ -673,6 +708,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RecurringCatchUpRun"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/status:
+    get:
+      operationId: getInflationIndexLoadingStatus
+      tags:
+        - operations
+      summary: Get inflation index loading operation status.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Inflation index loading status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexLoadingStatusResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/runs:
+    post:
+      operationId: startInflationIndexLoadingRun
+      tags:
+        - operations
+      summary: Start an inflation index loading run.
+      description: Loads the chosen CPI series from the provider over the whole load window and stores all of it or nothing. With no index chosen the run succeeds without contacting the provider.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "202":
+          description: Inflation index loading was invoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRunReferenceResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/runs/{operation_run_id}:
+    parameters:
+      - name: operation_run_id
+        description: "Numeric identifier of the background-operation run."
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getInflationIndexLoadingRun
+      tags:
+        - operations
+      summary: Get one inflation index loading run.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Inflation index loading run status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexLoadingRun"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "404":
@@ -6672,11 +6774,13 @@ components:
         - database-backup
         - audit-log-compaction
         - recurring-catch-up
+        - inflation-index-loading
       x-enum-varnames:
         - BackgroundOperationIdExchangeRateLoading
         - BackgroundOperationIdDatabaseBackup
         - BackgroundOperationIdAuditLogCompaction
         - BackgroundOperationIdRecurringCatchUp
+        - BackgroundOperationIdInflationIndexLoading
     BackgroundOperationRunOutcome:
       type: string
       enum:
@@ -6918,6 +7022,57 @@ components:
           type: integer
           format: int64
           minimum: 0
+    InflationIndexLoadingStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - operation_id
+        - enabled
+        - schedule_utc
+        - state
+        - run_count
+        - completed_run_revision
+      properties:
+        operation_id:
+          type: string
+          enum:
+            - inflation-index-loading
+        enabled:
+          type: boolean
+          description: Whether long-running hosts load the index at startup and on the schedule.
+        schedule_utc:
+          type: string
+          description: Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+        state:
+          type: string
+          enum:
+            - idle
+            - running
+          x-enum-varnames:
+            - InflationIndexLoadingStatusResponseStateIdle
+            - InflationIndexLoadingStatusResponseStateRunning
+        last_started_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_success:
+          type: boolean
+          nullable: true
+        last_error:
+          type: string
+          nullable: true
+        run_count:
+          type: integer
+          format: int64
+          minimum: 0
+        completed_run_revision:
+          type: integer
+          format: int64
+          minimum: 0
     OperationRunReferenceResponse:
       type: object
       additionalProperties: false
@@ -6937,6 +7092,7 @@ components:
             - database-backup
             - audit-log-compaction
             - recurring-catch-up
+            - inflation-index-loading
         status_url:
           type: string
     BackgroundOperationRun:
@@ -7012,6 +7168,17 @@ components:
               type: string
               enum:
                 - recurring-catch-up
+    InflationIndexLoadingRun:
+      allOf:
+        - $ref: "#/components/schemas/BackgroundOperationRun"
+        - type: object
+          required:
+            - operation_id
+          properties:
+            operation_id:
+              type: string
+              enum:
+                - inflation-index-loading
     BackgroundOperationRunListResponse:
       type: object
       additionalProperties: false
@@ -7155,6 +7322,89 @@ components:
         area:
           type: string
           description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+    InflationIndexReadiness:
+      type: string
+      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover."
+      enum:
+        - not_configured
+        - no_data
+        - stale
+        - ready
+    InflationIndexMonthKind:
+      type: string
+      description: "`published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value."
+      enum:
+        - published
+        - interpolated
+        - carried
+    InflationIndexMonth:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - value
+        - kind
+      properties:
+        month:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        value:
+          type: string
+          description: JSON string, not a JSON number. Index value with 8 fractional digits.
+          pattern: ^[0-9]{1,10}\.[0-9]{8}$
+        kind:
+          $ref: "#/components/schemas/InflationIndexMonthKind"
+    InflationIndexResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - readiness
+        - choice
+        - area
+        - series
+        - first
+        - last
+        - retrieved_at
+        - notice
+        - months
+      properties:
+        readiness:
+          $ref: "#/components/schemas/InflationIndexReadiness"
+        choice:
+          $ref: "#/components/schemas/InflationIndexChoice"
+        area:
+          allOf:
+            - $ref: "#/components/schemas/InflationArea"
+          nullable: true
+          description: The chosen catalog area; null when no index is chosen.
+        series:
+          type: string
+          nullable: true
+          description: Provider series id of the chosen area, such as `CUURS49BSA0`.
+        first:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+        last:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Latest published month of the chosen series.
+        retrieved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Latest time any observation of the chosen series was loaded.
+        notice:
+          type: string
+          nullable: true
+          description: Source notice to show with values derived from the index; null when no index is chosen.
+        months:
+          type: array
+          description: Dense months with an index inside the requested range, oldest first; months without an index are not listed.
+          items:
+            $ref: "#/components/schemas/InflationIndexMonth"
     InflationAreaKind:
       type: string
       enum:

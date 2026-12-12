@@ -171,6 +171,7 @@ type clientOptions struct {
 	config                    appconfig.Config
 	accountingSchemaSpecified bool
 	databaseEncryptionKey     *string
+	blsRegistrationKey        *string
 	runtimeOptions            runtime.Options
 	processDB                 *ProcessDB
 	duckDBTimeZone            string
@@ -564,8 +565,10 @@ func New(t *testing.T, options ...Option) *Client {
 // NewResult creates an in-process app and returns composition errors to the caller.
 func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	t.Helper()
-	restoreEncryptionKey := isolateDatabaseEncryptionKey(t)
+	restoreEncryptionKey := isolateEnvironmentSecret(t, appconfig.DatabaseEncryptionKeyEnvironment)
 	defer restoreEncryptionKey()
+	restoreBLSKey := isolateEnvironmentSecret(t, appconfig.BLSRegistrationKeyEnvironment)
+	defer restoreBLSKey()
 
 	ctx := context.Background()
 	schema := testSchemaName(t)
@@ -581,7 +584,8 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		runtimeOptions: runtime.Options{
 			ExecutionProfile: runtime.ExecutionProfileLongRunning,
 			Dependencies: runtime.Dependencies{
-				Clock: clock,
+				Clock:               clock,
+				InflationHTTPClient: &http.Client{Transport: unexpectedBLSTransport{t: t}},
 			},
 		},
 	}
@@ -591,6 +595,11 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	if opts.databaseEncryptionKey != nil {
 		if err := os.Setenv(appconfig.DatabaseEncryptionKeyEnvironment, *opts.databaseEncryptionKey); err != nil {
 			t.Fatalf("set test database encryption key: %v", err)
+		}
+	}
+	if opts.blsRegistrationKey != nil {
+		if err := os.Setenv(appconfig.BLSRegistrationKeyEnvironment, *opts.blsRegistrationKey); err != nil {
+			t.Fatalf("set test BLS registration key: %v", err)
 		}
 	}
 	if opts.config.AccountingSchema == "" && !opts.accountingSchemaSpecified {
@@ -644,19 +653,19 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	return client, nil
 }
 
-func isolateDatabaseEncryptionKey(t *testing.T) func() {
+func isolateEnvironmentSecret(t *testing.T, name string) func() {
 	t.Helper()
-	key, present := os.LookupEnv(appconfig.DatabaseEncryptionKeyEnvironment)
-	if err := os.Unsetenv(appconfig.DatabaseEncryptionKeyEnvironment); err != nil {
-		t.Fatalf("isolate test database encryption key: %v", err)
+	value, present := os.LookupEnv(name)
+	if err := os.Unsetenv(name); err != nil {
+		t.Fatalf("isolate test %s: %v", name, err)
 	}
 
 	return func() {
 		if !present {
 			return
 		}
-		if err := os.Setenv(appconfig.DatabaseEncryptionKeyEnvironment, key); err != nil {
-			t.Fatalf("restore test database encryption key: %v", err)
+		if err := os.Setenv(name, value); err != nil {
+			t.Fatalf("restore test %s: %v", name, err)
 		}
 	}
 }

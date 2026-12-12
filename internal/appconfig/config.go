@@ -28,6 +28,7 @@ const (
 	defaultExchangeRateStartupProvider = "frankfurter_file"
 	defaultAuditLogRetentionMonths     = 6
 	defaultAuditLogCompactionSchedule  = "0 0 1 * *"
+	defaultBLSBaseURL                  = "https://api.bls.gov/publicAPI/v2"
 )
 
 // ConfigFileHelp documents the local config file path used by the loader.
@@ -48,6 +49,7 @@ type Config struct {
 	ExchangeRates     ExchangeRateConfig
 	Backups           BackupConfig
 	AuditLog          AuditLogConfig
+	Inflation         InflationConfig
 }
 
 // ServeConfig contains source-loaded REST listener settings.
@@ -71,6 +73,17 @@ type ExchangeRateConfig struct {
 // FrankfurterConfig contains source-loaded Frankfurter settings.
 type FrankfurterConfig struct {
 	// BaseURL may be set by config file or MINA_FX_FRANKFURTER_BASE_URL.
+	BaseURL string
+}
+
+// InflationConfig contains source-loaded price-index loading settings.
+type InflationConfig struct {
+	BLS BLSConfig
+}
+
+// BLSConfig contains source-loaded BLS Public Data API settings.
+type BLSConfig struct {
+	// BaseURL may be set by config file or MINA_INFLATION_BLS_BASE_URL.
 	BaseURL string
 }
 
@@ -222,6 +235,8 @@ const (
 	SourceAuditLogRetentionMonths SourceKey = "audit_log.retention_months"
 	// SourceAuditLogCompactionScheduleUTC identifies the audit-log compaction schedule config source.
 	SourceAuditLogCompactionScheduleUTC SourceKey = "audit_log.compaction_schedule_utc"
+	// SourceInflationBLSBaseURL identifies the BLS base URL config source.
+	SourceInflationBLSBaseURL SourceKey = "inflation.bls.base_url"
 )
 
 type fileConfig struct {
@@ -233,6 +248,15 @@ type fileConfig struct {
 	ExchangeRates     exchangeRateFileConfig `toml:"exchange_rates"`
 	Backups           backupFileConfig       `toml:"backups"`
 	AuditLog          auditLogFileConfig     `toml:"audit_log"`
+	Inflation         inflationFileConfig    `toml:"inflation"`
+}
+
+type inflationFileConfig struct {
+	BLS blsFileConfig `toml:"bls"`
+}
+
+type blsFileConfig struct {
+	BaseURL *string `toml:"base_url" env:"MINA_INFLATION_BLS_BASE_URL"`
 }
 
 type serveFileConfig struct {
@@ -283,7 +307,13 @@ func DefaultConfig() Config {
 		Serve:             DefaultServeConfig(),
 		ExchangeRates:     DefaultExchangeRateConfig(),
 		AuditLog:          DefaultAuditLogConfig(),
+		Inflation:         DefaultInflationConfig(),
 	}
+}
+
+// DefaultInflationConfig returns price-index loading defaults.
+func DefaultInflationConfig() InflationConfig {
+	return InflationConfig{BLS: BLSConfig{BaseURL: defaultBLSBaseURL}}
 }
 
 // DefaultAuditLogConfig returns API audit-history retention defaults.
@@ -338,6 +368,7 @@ func Sources() map[SourceKey]Source {
 		SourceBackupFileScheduleUTC:               sourceFor(SourceBackupFileScheduleUTC),
 		SourceAuditLogRetentionMonths:             sourceFor(SourceAuditLogRetentionMonths),
 		SourceAuditLogCompactionScheduleUTC:       sourceFor(SourceAuditLogCompactionScheduleUTC),
+		SourceInflationBLSBaseURL:                 sourceFor(SourceInflationBLSBaseURL),
 	}
 }
 
@@ -363,6 +394,7 @@ func Load(opts LoadOptions, overrides Overrides) (Config, error) {
 	applyExchangeRateFile(&cfg, fileCfg)
 	applyBackupFile(&cfg, fileCfg)
 	applyAuditLogFile(&cfg, fileCfg)
+	applyInflationFile(&cfg, fileCfg)
 	if fileCfg.AuthFile != nil {
 		if strings.TrimSpace(*fileCfg.AuthFile) == "" {
 			return Config{}, fmt.Errorf("read config file %s: auth_file must not be empty", configFilePath)
@@ -380,6 +412,7 @@ func Load(opts LoadOptions, overrides Overrides) (Config, error) {
 	applyExchangeRateFile(&cfg, envCfg)
 	applyBackupFile(&cfg, envCfg)
 	applyAuditLogFile(&cfg, envCfg)
+	applyInflationFile(&cfg, envCfg)
 	markSettingSources(cfg.SettingSources, envCfg, SettingSourceEnvironment)
 
 	applyOverrides(&cfg, overrides)
@@ -428,6 +461,12 @@ func applyAuditLogFile(cfg *Config, fileCfg fileConfig) {
 	}
 	if fileCfg.AuditLog.CompactionScheduleUTC != nil {
 		cfg.AuditLog.CompactionScheduleUTC = *fileCfg.AuditLog.CompactionScheduleUTC
+	}
+}
+
+func applyInflationFile(cfg *Config, fileCfg fileConfig) {
+	if fileCfg.Inflation.BLS.BaseURL != nil {
+		cfg.Inflation.BLS.BaseURL = *fileCfg.Inflation.BLS.BaseURL
 	}
 }
 

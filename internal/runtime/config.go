@@ -106,6 +106,8 @@ type Dependencies struct {
 	ExchangeRateProviderFactory        exchangerateloading.RateProvider
 	StartupExchangeRateProviderFactory exchangerateloading.RateProvider
 	FrankfurterCacheHTTPClient         *http.Client
+	// InflationHTTPClient, when set, carries every BLS request of the real provider.
+	InflationHTTPClient *http.Client
 }
 
 // OperationConfig controls whether and when runtime-owned background operations run.

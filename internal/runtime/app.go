@@ -19,6 +19,7 @@ import (
 	"github.com/mishamsk/mina/internal/mcpserver"
 	backupfile "github.com/mishamsk/mina/internal/providers/backups/file"
 	"github.com/mishamsk/mina/internal/providers/exchangerates/frankfurter"
+	"github.com/mishamsk/mina/internal/providers/inflation/bls"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
@@ -34,6 +35,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/exchangerates"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/inflation"
+	"github.com/mishamsk/mina/internal/services/inflationloading"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/recurring"
@@ -68,6 +70,7 @@ type appServices struct {
 	Backup                     *backups.Service
 	ExchangeRateLoading        *exchangerateloading.Service
 	StartupExchangeRateLoading *exchangerateloading.Service
+	InflationLoading           *inflationloading.Service
 	Leases                     accountingLeases
 }
 
@@ -453,6 +456,7 @@ func newAccountingServices(
 				Enabled:       true,
 				ScheduleLocal: recurringCatchUpScheduleLocal,
 			},
+			InflationIndex: operationruns.OperationConfig{},
 		},
 		operationRepo,
 		opts.clock(),
@@ -512,11 +516,12 @@ func newAccountingServices(
 	if err != nil {
 		return appServices{}, err
 	}
+	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock())
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),
 			HouseholdConfig:  householdConfig,
-			Inflation:        inflation.NewService(),
+			Inflation:        inflationService,
 			APIAudit:         apiAuditService,
 			Health:           newHealthService(store.NewHealthStore(appDB)),
 			Operations:       operationRuns,
@@ -535,6 +540,7 @@ func newAccountingServices(
 		Backup:                     backupService,
 		ExchangeRateLoading:        exchangeRateLoading,
 		StartupExchangeRateLoading: startupExchangeRateLoading,
+		InflationLoading:           inflationloading.NewService(inflationService, dataAggregateService, inflationProvider(cfg, opts), opts.clock()),
 		Leases:                     leases,
 	}, nil
 }
@@ -574,6 +580,14 @@ func exchangeRateProvider(cfg appconfig.Config, opts Options) exchangerateloadin
 	return frankfurter.NewTargetedProvider(frankfurter.Options{
 		BaseURL: cfg.ExchangeRates.Frankfurter.BaseURL,
 		Clock:   opts.clock(),
+	})
+}
+
+func inflationProvider(cfg appconfig.Config, opts Options) inflationloading.Provider {
+	return bls.New(bls.Options{
+		BaseURL:         cfg.Inflation.BLS.BaseURL,
+		RegistrationKey: appconfig.BLSRegistrationKeyFromEnvironment(),
+		HTTPClient:      opts.Dependencies.InflationHTTPClient,
 	})
 }
 
@@ -786,6 +800,21 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		return nil, err
 	}
 
+	inflationIndexOp := background.Operation{
+		ID:  operationruns.InflationIndexLoadingOperationID,
+		Key: string(operationruns.InflationIndexLoadingOperationID),
+		Invocation: background.Invocation{
+			Run: func(ctx context.Context) error {
+				return classifyInflationIndexOperationError(services.InflationLoading.Load(ctx))
+			},
+			Timeout: inflationIndexLoadTimeout,
+		},
+		MaxRetries: 2,
+	}
+	if err := runner.Register(inflationIndexOp); err != nil {
+		return nil, err
+	}
+
 	services.Operations.SetTrigger(runner)
 
 	return runner, nil
@@ -819,6 +848,7 @@ const (
 	exchangeRateLoadTimeout            = 2 * time.Minute
 	frankfurterInitialCacheLoadTimeout = 15 * time.Minute
 	recurringCatchUpScheduleLocal      = "1 0 * * *"
+	inflationIndexLoadTimeout          = 2 * time.Minute
 )
 
 func populatesFrankfurterCacheAtStartup(cfg appconfig.Config, opts Options) bool {
@@ -866,6 +896,21 @@ func classifyExchangeRateOperationError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return background.Canceled(err)
 	case errors.Is(err, exchangerateloading.ErrProviderUnavailable), errors.Is(err, exchangerateloading.ErrProviderTimeout):
+		return background.Transient(err)
+	default:
+		return background.Permanent(err)
+	}
+}
+
+// classifyInflationIndexOperationError retries provider outages only; a spent quota cannot succeed before it resets.
+func classifyInflationIndexOperationError(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return background.Canceled(err)
+	case errors.Is(err, inflationloading.ErrProviderUnavailable), errors.Is(err, inflationloading.ErrProviderTimeout):
 		return background.Transient(err)
 	default:
 		return background.Permanent(err)

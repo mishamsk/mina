@@ -31,6 +31,7 @@
 - Flow-report queries aggregate categorized economic records into anchored month/year spines with scope-specific signed values, comparisons, stable window-ranked contributors, filtered period stacks and totals, conversion disclosure, and the selected trend; `Other` remains disclosed for trend-lookback-only activity so selecting no contributors is zero, and transfer movement is absent.
 - The accounting-history range read returns the earliest active, non-tombstoned transaction date through the runtime-local current date, falling back to today for an empty ledger.
 - Each flow-report read materializes matched transactions, economic components, and contributor ranks once in request-scoped runtime tables, then drops them before its single read transaction ends; calendar spines and metrics remain query-local CTEs.
+- Inflation observations are upserted per batch in one transaction and never deleted. `inflationIndexCTE` is the one dense-index definition: index reads and flow reports both use it, so coverage, interpolation, and carry rules change in one place.
 - Report arithmetic stays within `values.Decimal` / DuckDB `DECIMAL(18,8)` and returns errors on overflow.
 
 ## Boundaries

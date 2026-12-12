@@ -18,3 +18,35 @@ This document is the semantic ground truth for the household's CPI index choice.
 - `{}` is the default and means no index is chosen: reports stay nominal and an adjusted request is refused.
 - There is no automatic or national-by-default value. A later source adds a `source` value and never changes what a stored value means.
 - Replacing the value validates against the catalog and commits; it never loads data.
+
+## Observations
+
+- Mina stores only published monthly observations: provider series, first day of the month, value, and load time. It stores no interpolated rows, no adjusted amounts, and no dense cache, and never rewrites ledger values.
+- Changing the area keeps the old area's observations; reads use only the chosen series.
+- One write boundary takes a batch for one series and validates it against what was requested: positive values, first-of-month dates, no repeated month, the requested series, and months inside the requested window. The batch is upserted in one transaction; a republished value replaces the stored one, and rows are never deleted.
+- Full database validation reports stored observations with a non-positive value or a date that is not the first of its month.
+
+## Loading
+
+- The `inflation-index-loading` background operation reads the section once per run. With no index chosen the run succeeds without contacting the provider.
+- The window is whole calendar years from the earlier of (year of the earliest active accounting date − 1) and (current year − 9), through the current year, using the server-local date.
+- Every run requests the whole window again, split to the provider's years-per-request limit, and commits all of it in one batch or nothing; a failed run leaves stored data untouched.
+- Outages and timeouts are retried; a spent quota, a rejected key, or a malformed answer fails the run without retry.
+- Reports and index reads never contact the provider.
+
+## BLS Provider
+
+- Requests go to the BLS Public Data API v2 for one series at a time, at most 10 years per request without a registration key and 20 with one; BLS silently truncates a longer range and still reports success.
+- Only periods `M01`–`M12` are observations; annual and semiannual rows are dropped, and a value of `-` means no observation, never zero.
+- "No data available" for a year on a successful answer is a normal answer. A non-success BLS status, whatever the HTTP status, fails the run.
+- The registration key comes only from `MINA_BLS_REGISTRATION_KEY`, is sent only when set, and never appears in logs, errors, settings, or the database.
+
+## Index Semantics
+
+- Mina never estimates across more than 6 months without a published value. `last` is the latest published month of the chosen series.
+- Coverage is the latest unbroken run of published months: walking back from `last`, it ends at the first pair of published months more than 6 months apart; `first` is the start of that run. Older stored months are unused.
+- Inside `first`..`last`, a published month uses its value and a month between two published months is linearly interpolated by calendar-month distance, rounded half-even to 8 decimals.
+- For up to 6 months after `last`, a month carries the `last` value forward. Before `first`, or more than 6 months after `last`, a month has no index.
+- Readiness: `not_configured` when the section is `{}`; `no_data` when the chosen series has no stored observation; `stale` when the current server-local month is more than 6 calendar months after `last` (with `last` 2026-05, November is still `ready` and December is `stale`); otherwise `ready`. Readiness describes the index, not a report.
+- The retrieval time is the latest load time of any observation of the chosen series.
+- The index read lists the dense months, each marked `published`, `interpolated`, or `carried`, for an optional month range, with the BLS notice that BLS cannot vouch for the data after retrieval.

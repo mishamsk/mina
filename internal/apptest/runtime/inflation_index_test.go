@@ -1,0 +1,468 @@
+package runtime_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mishamsk/mina/internal/apptest"
+	"github.com/mishamsk/mina/internal/httpclient"
+)
+
+const (
+	nationalSeries      = "CUUR0000SA0"
+	sanFranciscoSeries  = "CUURS49BSA0"
+	inflationSourceName = "bls-cpi-u"
+)
+
+type indexMonth struct {
+	month string
+	value string
+	kind  httpclient.InflationIndexMonthKind
+}
+
+func indexMonths(index *httpclient.InflationIndexResponse) []indexMonth {
+	months := make([]indexMonth, 0, len(index.Months))
+	for _, month := range index.Months {
+		months = append(months, indexMonth{month: month.Month, value: month.Value, kind: month.Kind})
+	}
+	return months
+}
+
+func requireIndexMonths(t *testing.T, index *httpclient.InflationIndexResponse, want []indexMonth) {
+	t.Helper()
+	if got := indexMonths(index); !reflect.DeepEqual(got, want) {
+		t.Fatalf("index months =\n%v\nwant\n%v", got, want)
+	}
+}
+
+func requireCoverage(t *testing.T, index *httpclient.InflationIndexResponse, readiness httpclient.InflationIndexReadiness, first string, last string) {
+	t.Helper()
+	if index.Readiness != readiness || index.First == nil || *index.First != first || index.Last == nil || *index.Last != last {
+		t.Fatalf("index = readiness %s first %v last %v, want %s %s..%s", index.Readiness, index.First, index.Last, readiness, first, last)
+	}
+}
+
+func setMonthly(fake *apptest.FakeBLS, series string, first string, values ...string) {
+	month, err := time.Parse("2006-01", first)
+	if err != nil {
+		panic(err)
+	}
+	for _, value := range values {
+		fake.Set(series, month.Format("2006-01"), value)
+		month = month.AddDate(0, 1, 0)
+	}
+}
+
+type spendReferences struct {
+	checking int64
+	merchant int64
+	category int64
+}
+
+func newSpendReferences(t *testing.T, client *apptest.Client) spendReferences {
+	t.Helper()
+	return spendReferences{
+		checking: client.Scenario().AccountWithCurrency("checking:Primary", "USD").AccountId,
+		merchant: client.Scenario().Account("expense:Grocer").AccountId,
+		category: client.Scenario().Category("Food:Groceries").CategoryId,
+	}
+}
+
+func (refs spendReferences) spendOn(t *testing.T, client *apptest.Client, date string, amount string) httpclient.Transaction {
+	t.Helper()
+	return createSpendTransaction(t, client, httpclient.CreateSpendTransactionRequest{
+		InitiatedDate:         apptest.Date(date),
+		FundingAccountId:      refs.checking,
+		CounterpartyAccountId: refs.merchant,
+		CategoryId:            refs.category,
+		Currency:              "USD",
+		Amount:                amount,
+	})
+}
+
+func TestInflationIndexReadinessFollowsChoiceDataAndCalendar(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFakeBLS(fake))
+
+	none := client.InflationIndex("", "")
+	if none.Readiness != httpclient.NotConfigured || none.Area != nil || none.Series != nil || none.First != nil || none.Notice != nil || len(none.Months) != 0 {
+		t.Fatalf("index without a choice = %+v", none)
+	}
+	if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+		t.Fatalf("load without a choice = %+v, want success", run)
+	}
+	if requests := fake.Requests(); len(requests) != 0 {
+		t.Fatalf("load without a choice sent %d BLS requests", len(requests))
+	}
+
+	client.ChooseInflationArea("0000")
+	empty := client.InflationIndex("", "")
+	if empty.Readiness != httpclient.NoData || empty.Area == nil || empty.Area.Label != "U.S. city average" || empty.Series == nil || *empty.Series != nationalSeries ||
+		empty.First != nil || empty.RetrievedAt != nil || empty.Notice == nil || !strings.Contains(*empty.Notice, "BLS.gov cannot vouch") {
+		t.Fatalf("index before a load = %+v", empty)
+	}
+	if empty.Choice.Source == nil || string(*empty.Choice.Source) != inflationSourceName || empty.Choice.Area == nil || *empty.Choice.Area != "0000" {
+		t.Fatalf("index choice = %+v", empty.Choice)
+	}
+
+	setMonthly(fake, nationalSeries, "2026-01", "320.00000", "321.0", "322", "323", "324", "325")
+	loadedAt := client.Now()
+	if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+		t.Fatalf("load = %+v", run)
+	}
+	ready := client.InflationIndex("2026-06", "")
+	requireCoverage(t, ready, httpclient.Ready, "2026-01", "2026-06")
+	if ready.RetrievedAt == nil || !ready.RetrievedAt.Equal(loadedAt) {
+		t.Fatalf("retrieved_at = %v, want %v", ready.RetrievedAt, loadedAt)
+	}
+	requireIndexMonths(t, ready, []indexMonth{
+		{"2026-06", "325.00000000", httpclient.Published},
+		{"2026-07", "325.00000000", httpclient.Carried},
+		{"2026-08", "325.00000000", httpclient.Carried},
+		{"2026-09", "325.00000000", httpclient.Carried},
+		{"2026-10", "325.00000000", httpclient.Carried},
+		{"2026-11", "325.00000000", httpclient.Carried},
+		{"2026-12", "325.00000000", httpclient.Carried},
+	})
+
+	client.SetTime(apptest.Timestamp("2026-12-31T12:00:00Z"))
+	requireCoverage(t, client.InflationIndex("", ""), httpclient.Ready, "2026-01", "2026-06")
+	client.SetTime(apptest.Timestamp("2027-01-15T12:00:00Z"))
+	requireCoverage(t, client.InflationIndex("", ""), httpclient.Stale, "2026-01", "2026-06")
+}
+
+func TestInflationIndexInterpolatesInsideCoverageAndEndsCoverageAtLongGaps(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFakeBLS(fake))
+	client.ChooseInflationArea("S49B")
+	// An older run ends at a gap of 7 months; a gap of exactly 6 months stays inside coverage.
+	fake.Set(sanFranciscoSeries, "2024-01", "300")
+	fake.Set(sanFranciscoSeries, "2024-08", "310")
+	fake.Set(sanFranciscoSeries, "2025-02", "100.00000000")
+	fake.Set(sanFranciscoSeries, "2025-06", "100.00000002")
+	fake.Set(sanFranciscoSeries, "2025-12", "106")
+	// Every other month, as BLS publishes metro areas.
+	fake.Set(sanFranciscoSeries, "2026-02", "107.5")
+	fake.Set(sanFranciscoSeries, "2026-04", "108.25")
+	fake.Set(sanFranciscoSeries, "2026-06", "108")
+	client.LoadInflationIndex()
+
+	index := client.InflationIndex("", "")
+	requireCoverage(t, index, httpclient.Ready, "2024-08", "2026-06")
+	requireIndexMonths(t, index, []indexMonth{
+		{"2024-08", "310.00000000", httpclient.Published},
+		{"2024-09", "275.00000000", httpclient.Interpolated},
+		{"2024-10", "240.00000000", httpclient.Interpolated},
+		{"2024-11", "205.00000000", httpclient.Interpolated},
+		{"2024-12", "170.00000000", httpclient.Interpolated},
+		{"2025-01", "135.00000000", httpclient.Interpolated},
+		{"2025-02", "100.00000000", httpclient.Published},
+		// Halfway points round half to even.
+		{"2025-03", "100.00000000", httpclient.Interpolated},
+		{"2025-04", "100.00000001", httpclient.Interpolated},
+		{"2025-05", "100.00000002", httpclient.Interpolated},
+		{"2025-06", "100.00000002", httpclient.Published},
+		{"2025-07", "101.00000002", httpclient.Interpolated},
+		{"2025-08", "102.00000001", httpclient.Interpolated},
+		{"2025-09", "103.00000001", httpclient.Interpolated},
+		{"2025-10", "104.00000001", httpclient.Interpolated},
+		{"2025-11", "105.00000000", httpclient.Interpolated},
+		{"2025-12", "106.00000000", httpclient.Published},
+		{"2026-01", "106.75000000", httpclient.Interpolated},
+		{"2026-02", "107.50000000", httpclient.Published},
+		{"2026-03", "107.87500000", httpclient.Interpolated},
+		{"2026-04", "108.25000000", httpclient.Published},
+		{"2026-05", "108.12500000", httpclient.Interpolated},
+		{"2026-06", "108.00000000", httpclient.Published},
+		{"2026-07", "108.00000000", httpclient.Carried},
+		{"2026-08", "108.00000000", httpclient.Carried},
+		{"2026-09", "108.00000000", httpclient.Carried},
+		{"2026-10", "108.00000000", httpclient.Carried},
+		{"2026-11", "108.00000000", httpclient.Carried},
+		{"2026-12", "108.00000000", httpclient.Carried},
+	})
+
+	ranged := client.InflationIndex("2023-06", "2024-09")
+	requireIndexMonths(t, ranged, []indexMonth{
+		{"2024-08", "310.00000000", httpclient.Published},
+		{"2024-09", "275.00000000", httpclient.Interpolated},
+	})
+	requireIndexMonths(t, client.InflationIndex("2027-01", "2027-03"), []indexMonth{})
+	for _, params := range []httpclient.GetInflationIndexParams{
+		{From: apptest.StringPtr("2026-05"), To: apptest.StringPtr("2026-04")},
+		{From: apptest.StringPtr("2026-13")},
+		{To: apptest.StringPtr("2026-4")},
+	} {
+		response, err := client.REST().GetInflationIndexWithResponse(context.Background(), &params)
+		requireClientResponse(t, "reject index range", err, response.StatusCode(), http.StatusBadRequest, response.Body)
+	}
+}
+
+func TestInflationIndexReadsRecordedBLSResponsesWithTheShutdownMonthInterpolated(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	fake.LoadRecorded(t, filepath.Join("..", "testdata", "bls", "cpi-u-2025-areas-0000-to-s35b.json"))
+	fake.LoadRecorded(t, filepath.Join("..", "testdata", "bls", "cpi-u-2025-areas-s35c-to-s49g.json"))
+	client := apptest.New(t, apptest.WithFakeBLS(fake), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-02-10T12:00:00Z"))))
+
+	client.ChooseInflationArea("0000")
+	client.LoadInflationIndex()
+	national := client.InflationIndex("2025-09", "2025-11")
+	requireCoverage(t, national, httpclient.Ready, "2025-01", "2025-12")
+	requireIndexMonths(t, national, []indexMonth{
+		{"2025-09", "324.80000000", httpclient.Published},
+		{"2025-10", "324.46100000", httpclient.Interpolated},
+		{"2025-11", "324.12200000", httpclient.Published},
+	})
+
+	client.ChooseInflationArea("S49B")
+	client.LoadInflationIndex()
+	sanFrancisco := client.InflationIndex("2025-07", "2026-01")
+	requireCoverage(t, sanFrancisco, httpclient.Ready, "2025-02", "2025-12")
+	requireIndexMonths(t, sanFrancisco, []indexMonth{
+		{"2025-07", "357.22600000", httpclient.Interpolated},
+		{"2025-08", "357.99200000", httpclient.Published},
+		{"2025-09", "358.13600000", httpclient.Interpolated},
+		{"2025-10", "358.28000000", httpclient.Interpolated},
+		{"2025-11", "358.42400000", httpclient.Interpolated},
+		{"2025-12", "358.56800000", httpclient.Published},
+		{"2026-01", "358.56800000", httpclient.Carried},
+	})
+}
+
+func TestInflationIndexKeepsEveryAreaAndReplacesRepublishedValues(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFakeBLS(fake))
+	setMonthly(fake, sanFranciscoSeries, "2026-04", "200", "201")
+	setMonthly(fake, nationalSeries, "2026-04", "300", "301", "302")
+
+	client.ChooseInflationArea("S49B")
+	client.LoadInflationIndex()
+	firstLoad := client.InflationIndex("", "2026-05")
+	client.ChooseInflationArea("0000")
+	if national := client.InflationIndex("", ""); national.Readiness != httpclient.NoData {
+		t.Fatalf("national index before its load = %+v, want no data", national)
+	}
+	client.LoadInflationIndex()
+	requireCoverage(t, client.InflationIndex("", ""), httpclient.Ready, "2026-04", "2026-06")
+
+	requests := len(fake.Requests())
+	client.ChooseInflationArea("S49B")
+	if switchedBack := client.InflationIndex("", "2026-05"); !reflect.DeepEqual(switchedBack, firstLoad) {
+		t.Fatalf("San Francisco index after switching back = %+v, want %+v", switchedBack, firstLoad)
+	}
+	if len(fake.Requests()) != requests {
+		t.Fatalf("switching the area sent BLS requests")
+	}
+
+	fake.Set(sanFranciscoSeries, "2026-05", "201.5")
+	client.AdvanceTime(time.Hour)
+	reloadedAt := client.Now()
+	if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+		t.Fatalf("reload = %+v", run)
+	}
+	republished := client.InflationIndex("", "2026-05")
+	requireIndexMonths(t, republished, []indexMonth{
+		{"2026-04", "200.00000000", httpclient.Published},
+		{"2026-05", "201.50000000", httpclient.Published},
+	})
+	if republished.RetrievedAt == nil || !republished.RetrievedAt.Equal(reloadedAt) {
+		t.Fatalf("retrieved_at after reload = %v, want %v", republished.RetrievedAt, reloadedAt)
+	}
+}
+
+func TestInflationIndexLoadCommitsTheWholeWindowOrNothing(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFakeBLS(fake))
+	newSpendReferences(t, client).spendOn(t, client, "2012-03-15", "10")
+	client.ChooseInflationArea("0000")
+	setMonthly(fake, nationalSeries, "2012-01", "230", "231")
+	setMonthly(fake, nationalSeries, "2026-01", "320", "321")
+	client.LoadInflationIndex()
+	before := client.InflationIndex("", "")
+
+	fake.Set(nationalSeries, "2026-01", "330")
+	fake.Set(nationalSeries, "2012-01", "240")
+	fake.AnswerNext()
+	fake.RespondNext(http.StatusBadGateway, "upstream unavailable")
+	fake.RespondNext(http.StatusBadGateway, "upstream unavailable")
+	fake.RespondNext(http.StatusBadGateway, "upstream unavailable")
+	failed := client.LoadInflationIndex()
+	if failed.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || failed.Error == nil || !strings.Contains(*failed.Error, "HTTP 502") {
+		t.Fatalf("run with a failed second request = %+v, want failure", failed)
+	}
+	if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+		t.Fatalf("failed run changed the index: %+v, want %+v", after, before)
+	}
+
+	fake.Set(nationalSeries, "2025-05", "abc")
+	malformed := client.LoadInflationIndex()
+	if malformed.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || malformed.Error == nil || !strings.Contains(*malformed.Error, "malformed") {
+		t.Fatalf("run with a malformed value = %+v, want failure", malformed)
+	}
+	if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+		t.Fatalf("malformed run changed the index: %+v, want %+v", after, before)
+	}
+}
+
+func TestInflationIndexLoadWindowCoversHistoryAndTenYearsInProviderSizedRequests(t *testing.T) {
+	type span struct{ start, end int }
+	spans := func(requests []apptest.BLSRequest) []span {
+		result := []span{}
+		for _, request := range requests {
+			result = append(result, span{request.StartYear, request.EndYear})
+		}
+		return result
+	}
+
+	t.Run("an empty ledger loads the last ten years", func(t *testing.T) {
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, apptest.WithFakeBLS(fake))
+		client.ChooseInflationArea("0000")
+		client.LoadInflationIndex()
+		requests := fake.Requests()
+		if got := spans(requests); !reflect.DeepEqual(got, []span{{2017, 2026}}) {
+			t.Fatalf("requested years = %v", got)
+		}
+		request := requests[0]
+		if request.Method != http.MethodPost || request.Path != "/publicAPI/v2/timeseries/data/" || !reflect.DeepEqual(request.SeriesIDs, []string{nationalSeries}) || request.RegistrationKey != "" {
+			t.Fatalf("request = %+v", request)
+		}
+	})
+
+	t.Run("recent history still loads ten years", func(t *testing.T) {
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, apptest.WithFakeBLS(fake))
+		newSpendReferences(t, client).spendOn(t, client, "2024-06-01", "10")
+		client.ChooseInflationArea("0000")
+		client.LoadInflationIndex()
+		if got := spans(fake.Requests()); !reflect.DeepEqual(got, []span{{2017, 2026}}) {
+			t.Fatalf("requested years = %v", got)
+		}
+	})
+
+	t.Run("older history starts a year before the earliest record, ten years per request without a key", func(t *testing.T) {
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, apptest.WithFakeBLS(fake))
+		newSpendReferences(t, client).spendOn(t, client, "2004-12-31", "10")
+		client.ChooseInflationArea("0000")
+		client.LoadInflationIndex()
+		if got := spans(fake.Requests()); !reflect.DeepEqual(got, []span{{2003, 2012}, {2013, 2022}, {2023, 2026}}) {
+			t.Fatalf("requested years = %v", got)
+		}
+	})
+
+	t.Run("a registration key allows twenty years per request", func(t *testing.T) {
+		const key = "bls-key-fixture"
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, apptest.WithFakeBLS(fake), apptest.WithBLSRegistrationKey(key))
+		newSpendReferences(t, client).spendOn(t, client, "2004-12-31", "10")
+		client.ChooseInflationArea("0000")
+		client.LoadInflationIndex()
+		requests := fake.Requests()
+		if got := spans(requests); !reflect.DeepEqual(got, []span{{2003, 2022}, {2023, 2026}}) {
+			t.Fatalf("requested years = %v", got)
+		}
+		for _, request := range requests {
+			if request.RegistrationKey != key {
+				t.Fatalf("request key = %q, want the configured key", request.RegistrationKey)
+			}
+		}
+	})
+}
+
+func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
+	newLoad := func(t *testing.T, options ...apptest.Option) (*apptest.Client, *apptest.FakeBLS) {
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, append([]apptest.Option{apptest.WithFakeBLS(fake)}, options...)...)
+		client.ChooseInflationArea("0000")
+		return client, fake
+	}
+
+	t.Run("only monthly published values are observations", func(t *testing.T) {
+		client, fake := newLoad(t)
+		setMonthly(fake, nationalSeries, "2026-02", "-", "310", "-", "312")
+		fake.SetPeriod(nationalSeries, 2025, "M13", "305")
+		fake.SetPeriod(nationalSeries, 2026, "S01", "303")
+		fake.SetPeriod(nationalSeries, 2025, "S02", "307")
+		if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+			t.Fatalf("load = %+v", run)
+		}
+		index := client.InflationIndex("", "2026-05")
+		requireCoverage(t, index, httpclient.Ready, "2026-03", "2026-05")
+		requireIndexMonths(t, index, []indexMonth{
+			{"2026-03", "310.00000000", httpclient.Published},
+			{"2026-04", "311.00000000", httpclient.Interpolated},
+			{"2026-05", "312.00000000", httpclient.Published},
+		})
+	})
+
+	t.Run("outages are retried", func(t *testing.T) {
+		client, fake := newLoad(t)
+		setMonthly(fake, nationalSeries, "2026-03", "320")
+		fake.FailNext("connection refused")
+		fake.RespondNext(http.StatusServiceUnavailable, "")
+		if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+			t.Fatalf("load after two outages = %+v, want success", run)
+		}
+		if requests := len(fake.Requests()); requests != 3 {
+			t.Fatalf("requests = %d, want two retries", requests)
+		}
+		requireCoverage(t, client.InflationIndex("", ""), httpclient.Ready, "2026-03", "2026-03")
+	})
+
+	t.Run("a spent quota is not retried", func(t *testing.T) {
+		client, fake := newLoad(t)
+		fake.RejectNext("REQUEST_NOT_PROCESSED", "Request could not be serviced, as the daily threshold for total number of requests allocated to the user has been reached.")
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "quota exhausted") {
+			t.Fatalf("load with a spent quota = %+v", run)
+		}
+		if requests := len(fake.Requests()); requests != 1 {
+			t.Fatalf("requests = %d, want no retry", requests)
+		}
+	})
+
+	t.Run("a non-success status fails with or without HTTP success", func(t *testing.T) {
+		client, fake := newLoad(t)
+		fake.RejectNext("REQUEST_FAILED", "Invalid parameters")
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "REQUEST_FAILED") {
+			t.Fatalf("load with a failed status = %+v", run)
+		}
+		fake.RespondNext(http.StatusTooManyRequests, `{"status":"REQUEST_NOT_PROCESSED","message":["daily threshold reached"]}`)
+		run = client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "quota exhausted") {
+			t.Fatalf("load with a quota status and HTTP 429 = %+v", run)
+		}
+		if index := client.InflationIndex("", ""); index.Readiness != httpclient.NoData {
+			t.Fatalf("index after failed loads = %+v", index)
+		}
+	})
+
+	t.Run("the registration key never appears in errors or settings", func(t *testing.T) {
+		const key = "bls-secret-fixture"
+		client, fake := newLoad(t, apptest.WithBLSRegistrationKey(key))
+		fake.RejectNext("REQUEST_NOT_PROCESSED", fmt.Sprintf("The key %s provided by the User is invalid.", key))
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "authentication failed") {
+			t.Fatalf("load with a rejected key = %+v", run)
+		}
+		status := client.InflationIndexLoadingStatus()
+		settings, err := client.REST().GetSettingsWithResponse(context.Background())
+		requireSettingsResponse(t, err, settings.StatusCode(), settings.Body)
+		for _, text := range []string{*run.Error, *status.LastError, string(settings.Body)} {
+			if strings.Contains(text, key) {
+				t.Fatalf("registration key leaked into %q", text)
+			}
+		}
+		if strings.Contains(string(settings.Body), "MINA_BLS_REGISTRATION_KEY") {
+			t.Fatalf("settings mention the registration key")
+		}
+	})
+}

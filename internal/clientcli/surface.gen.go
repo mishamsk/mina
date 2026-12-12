@@ -1939,6 +1939,60 @@ func Operations() []Operation {
 			Invoke: invokeGetHouseholdFlowReport,
 		},
 		{
+			ID:          "getInflationIndex",
+			Method:      "GET",
+			Path:        "/api/inflation/index",
+			Summary:     "Read the chosen CPI index, its readiness and coverage, and its dense monthly series.",
+			Description: "Answers every readiness state with 200. Reads only stored observations; loading runs through the `inflation-index-loading` background operation.",
+			CLI:         CLIOperation{Area: "inflation", Name: "index"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "from",
+						Type:        "string",
+						Description: "First month of the series to list, `YYYY-MM`.",
+						Required:    false,
+					},
+					{
+						Name:        "to",
+						Type:        "string",
+						Description: "Last month of the series to list, `YYYY-MM`; not before `from`.",
+						Required:    false,
+					},
+				},
+			},
+			Invoke: invokeGetInflationIndex,
+		},
+		{
+			ID:          "getInflationIndexLoadingRun",
+			Method:      "GET",
+			Path:        "/api/background-operations/inflation-index-loading/runs/{operation_run_id}",
+			Summary:     "Get one inflation index loading run.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "get-inflation-index-loading-run"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "operation_run_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the background-operation run.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetInflationIndexLoadingRun,
+		},
+		{
+			ID:          "getInflationIndexLoadingStatus",
+			Method:      "GET",
+			Path:        "/api/background-operations/inflation-index-loading/status",
+			Summary:     "Get inflation index loading operation status.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "inflation-index-loading-status"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeGetInflationIndexLoadingStatus,
+		},
+		{
 			ID:          "getMember",
 			Method:      "GET",
 			Path:        "/api/members/{member_id}",
@@ -2425,7 +2479,7 @@ func Operations() []Operation {
 						Type:        "string",
 						Description: "Filter run history to one registered background-operation type.",
 						Required:    false,
-						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up"},
+						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading"},
 					},
 					{
 						Name:        "limit",
@@ -4225,6 +4279,26 @@ func Operations() []Operation {
 			},
 			Input:  InputDescriptor{},
 			Invoke: invokeStartExchangeRateLoadingRun,
+		},
+		{
+			ID:          "startInflationIndexLoadingRun",
+			Method:      "POST",
+			Path:        "/api/background-operations/inflation-index-loading/runs",
+			Summary:     "Start an inflation index loading run.",
+			Description: "Loads the chosen CPI series from the provider over the whole load window and stores all of it or nothing. With no index chosen the run succeeds without contacting the provider.",
+			CLI: CLIOperation{
+				Area: "operations", Name: "start-inflation-index-loading",
+				RunWait: &RunWait{
+					StatusOperationID:   "getInflationIndexLoadingRun",
+					RunIDResponseField:  "operation_run_id",
+					StatusPathParameter: "operation_run_id",
+					TerminalField:       "outcome",
+					TerminalValues:      []string{"succeeded", "failed", "skipped", "canceled"},
+					FailureValues:       []string{"failed", "canceled"},
+				},
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeStartInflationIndexLoadingRun,
 		},
 		{
 			ID:          "startRecurringCatchUpRun",
@@ -6067,6 +6141,98 @@ func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientW
 		params.Trend = &queryValue6
 	}
 	response, err := client.GetHouseholdFlowReportWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndex(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"from", "to"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.GetInflationIndexParams{}
+	queryValues0, querySupplied0 := input.Query["from"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "from",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 string
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "from",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.From = &queryValue0
+	}
+	queryValues1, querySupplied1 := input.Query["to"]
+	if querySupplied1 {
+		if len(queryValues1) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "to",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+			}
+		}
+		var queryValue1 string
+		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "to",
+				Value:    queryValues1[0],
+				Err:      err,
+			}
+		}
+		params.To = &queryValue1
+	}
+	response, err := client.GetInflationIndexWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndexLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"operation_run_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 int64
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "operation_run_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetInflationIndexLoadingRunWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndexLoadingStatus(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetInflationIndexLoadingStatusWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -10904,6 +11070,20 @@ func invokeStartExchangeRateLoadingRun(ctx context.Context, client httpclient.Cl
 		return InvocationResult{}, err
 	}
 	response, err := client.StartExchangeRateLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}

@@ -35,6 +35,7 @@ const (
 	settingGroupExchangeRates  settingGroupKey = "exchange_rates"
 	settingGroupBackups        settingGroupKey = "backups"
 	settingGroupAuditLog       settingGroupKey = "audit_log"
+	settingGroupInflation      settingGroupKey = "inflation"
 )
 
 type settingMetadata struct {
@@ -53,6 +54,7 @@ var settingGroupMetadataByKey = map[settingGroupKey]settingGroupMetadata{
 	settingGroupExchangeRates:  {Label: "Exchange rates", Order: 30},
 	settingGroupBackups:        {Label: "Backups", Order: 40},
 	settingGroupAuditLog:       {Label: "API audit log", Order: 50},
+	settingGroupInflation:      {Label: "Inflation", Order: 35},
 }
 
 // This map is the readable presentation companion to fileConfig. Snapshot
@@ -103,6 +105,10 @@ var settingMetadataByKey = map[SourceKey]settingMetadata{
 	SourceExchangeRateFrankfurterBaseURL: {
 		Group: settingGroupExchangeRates,
 		Label: "Frankfurter base URL", Help: "Base URL used for Frankfurter exchange-rate requests.", Order: 40, Control: SettingControlText,
+	},
+	SourceInflationBLSBaseURL: {
+		Group: settingGroupInflation,
+		Label: "BLS base URL", Help: "Base URL used for BLS Public Data API requests that load the CPI index.", Order: 30, Control: SettingControlText,
 	},
 	SourceBackupFileDirectory: {
 		Group: settingGroupBackups,
@@ -254,5 +260,6 @@ func settingValues(cfg Config) map[SourceKey]string {
 		SourceBackupFileScheduleUTC:               cfg.Backups.File.ScheduleUTC,
 		SourceAuditLogRetentionMonths:             strconv.Itoa(cfg.AuditLog.RetentionMonths),
 		SourceAuditLogCompactionScheduleUTC:       cfg.AuditLog.CompactionScheduleUTC,
+		SourceInflationBLSBaseURL:                 cfg.Inflation.BLS.BaseURL,
 	}
 }

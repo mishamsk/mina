@@ -11,12 +11,16 @@ import {
   getDatabaseBackupStatus,
   getExchangeRateLoadingRun,
   getExchangeRateLoadingStatus,
+  getInflationIndexLoadingRun,
+  getInflationIndexLoadingStatus,
   getRecurringCatchUpRun,
   getRecurringCatchUpStatus,
+  type InflationIndexLoadingRun,
   type RecurringCatchUpRun,
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
   startExchangeRateLoadingRun,
+  startInflationIndexLoadingRun,
   startRecurringCatchUpRun,
 } from "@/api";
 
@@ -31,7 +35,8 @@ export type ConcreteOperationRun =
   | ExchangeRateLoadingRun
   | DatabaseBackupRun
   | AuditLogCompactionRun
-  | RecurringCatchUpRun;
+  | RecurringCatchUpRun
+  | InflationIndexLoadingRun;
 
 export interface OperationModule {
   readonly label: string;
@@ -129,6 +134,22 @@ const RecurringCatchUpRunDetail = ({
       label="Work"
       value="Due recurring occurrence materialization"
     />
+    <DefinitionField
+      label="Result"
+      value={run.error ?? "No operation-specific message was recorded."}
+    />
+  </DefinitionList>
+);
+
+const InflationIndexLoadingRunDetail = ({
+  run,
+}: {
+  readonly run: InflationIndexLoadingRun;
+}) => (
+  <DefinitionList>
+    <DefinitionField label="Operation" value="Inflation index loading" />
+    <DefinitionField label="Run ID" value={run.operation_run_id} />
+    <DefinitionField label="Work" value="CPI load for the chosen area" />
     <DefinitionField
       label="Result"
       value={run.error ?? "No operation-specific message was recorded."}
@@ -263,6 +284,38 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
       ),
       start: async () => {
         const result = await startRecurringCatchUpRun();
+        return result.data
+          ? { runId: result.data.operation_run_id }
+          : { error: result.error };
+      },
+    },
+    "inflation-index-loading": {
+      label: "Inflation index loading",
+      loadRun: async (runID) => {
+        const result = await getInflationIndexLoadingRun({
+          path: { operation_run_id: runID },
+        });
+        return result.data ? { run: result.data } : { error: result.error };
+      },
+      loadStatus: async () => {
+        const result = await getInflationIndexLoadingStatus();
+        if (!result.data) {
+          return { error: result.error };
+        }
+        return {
+          status: {
+            enabled: result.data.enabled,
+            runCount: result.data.run_count,
+            schedule: result.data.schedule_utc,
+            state: result.data.state,
+          },
+        };
+      },
+      renderRunDetail: (run) => (
+        <InflationIndexLoadingRunDetail run={run as InflationIndexLoadingRun} />
+      ),
+      start: async () => {
+        const result = await startInflationIndexLoadingRun();
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };

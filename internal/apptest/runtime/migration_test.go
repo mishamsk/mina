@@ -383,3 +383,32 @@ func assertMigratedTransaction(t *testing.T, transaction httpclient.Transaction,
 		}
 	}
 }
+
+func TestMigrationV21AddsInflationObservationsWithoutChangingExistingAccountingData(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 20)
+	ctx := context.Background()
+	client.AssertHouseholdConfigValue(apptest.InflationIndexSection, `{}`, 1)
+	if index := client.InflationIndex("", ""); index.Readiness != httpclient.NotConfigured || len(index.Months) != 0 {
+		t.Fatalf("index after migration = %+v, want not configured", index)
+	}
+	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
+	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
+	if transactions.JSON200.TotalCount != 1 || len(transactions.JSON200.Transactions) != 1 {
+		t.Fatalf("preserved transactions = total %d rows %d, want 1", transactions.JSON200.TotalCount, len(transactions.JSON200.Transactions))
+	}
+	transaction := transactions.JSON200.Transactions[0]
+	if transaction.TransactionId != 8 || transaction.InitiatedDate.String() != "2019-03-15" || len(transaction.Records) != 2 {
+		t.Fatalf("preserved transaction = %+v", transaction)
+	}
+	for _, record := range transaction.Records {
+		want := map[int64]string{9: "-42.50000000", 10: "42.50000000"}[record.RecordId]
+		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+			t.Fatalf("preserved journal record = %+v", record)
+		}
+	}
+	category, err := client.REST().GetCategoryWithResponse(ctx, 7, nil)
+	requireClientResponse(t, "read preserved category", err, category.StatusCode(), http.StatusOK, category.Body)
+	if category.JSON200.Fqn != "Food:Groceries" {
+		t.Fatalf("preserved category = %+v", category.JSON200)
+	}
+}

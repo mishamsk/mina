@@ -1308,7 +1308,7 @@ export type BackgroundOperationSummary = {
     links: BackgroundOperationLinks;
 };
 
-export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up';
+export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
 
 export type BackgroundOperationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped' | 'canceled';
 
@@ -1385,9 +1385,28 @@ export type RecurringCatchUpStatusResponse = {
     completed_run_revision: number;
 };
 
+export type InflationIndexLoadingStatusResponse = {
+    operation_id: 'inflation-index-loading';
+    /**
+     * Whether long-running hosts load the index at startup and on the schedule.
+     */
+    enabled: boolean;
+    /**
+     * Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+     */
+    schedule_utc: string;
+    state: 'idle' | 'running';
+    last_started_at?: string | null;
+    last_completed_at?: string | null;
+    last_success?: boolean | null;
+    last_error?: string | null;
+    run_count: number;
+    completed_run_revision: number;
+};
+
 export type OperationRunReferenceResponse = {
     operation_run_id: number;
-    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up';
+    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
     status_url: string;
 };
 
@@ -1415,6 +1434,10 @@ export type AuditLogCompactionRun = BackgroundOperationRun & {
 
 export type RecurringCatchUpRun = BackgroundOperationRun & {
     operation_id: 'recurring-catch-up';
+};
+
+export type InflationIndexLoadingRun = BackgroundOperationRun & {
+    operation_id: 'inflation-index-loading';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -1499,6 +1522,58 @@ export type InflationIndexChoice = {
      * A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
      */
     area?: string;
+};
+
+/**
+ * `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+ */
+export type InflationIndexReadiness = 'not_configured' | 'no_data' | 'stale' | 'ready';
+
+/**
+ * `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
+ */
+export type InflationIndexMonthKind = 'published' | 'interpolated' | 'carried';
+
+export type InflationIndexMonth = {
+    month: string;
+    /**
+     * JSON string, not a JSON number. Index value with 8 fractional digits.
+     */
+    value: string;
+    kind: InflationIndexMonthKind;
+};
+
+export type InflationIndexResponse = {
+    readiness: InflationIndexReadiness;
+    choice: InflationIndexChoice;
+    /**
+     * The chosen catalog area; null when no index is chosen.
+     */
+    area: InflationArea | null;
+    /**
+     * Provider series id of the chosen area, such as `CUURS49BSA0`.
+     */
+    series: string | null;
+    /**
+     * Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+     */
+    first: string | null;
+    /**
+     * Latest published month of the chosen series.
+     */
+    last: string | null;
+    /**
+     * Latest time any observation of the chosen series was loaded.
+     */
+    retrieved_at: string | null;
+    /**
+     * Source notice to show with values derived from the index; null when no index is chosen.
+     */
+    notice: string | null;
+    /**
+     * Dense months with an index inside the requested range, oldest first; months without an index are not listed.
+     */
+    months: Array<InflationIndexMonth>;
 };
 
 export type InflationAreaKind = 'national' | 'region' | 'metro';
@@ -2524,6 +2599,48 @@ export type ListInflationAreasResponses = {
 
 export type ListInflationAreasResponse = ListInflationAreasResponses[keyof ListInflationAreasResponses];
 
+export type GetInflationIndexData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First month of the series to list, `YYYY-MM`.
+         */
+        from?: string;
+        /**
+         * Last month of the series to list, `YYYY-MM`; not before `from`.
+         */
+        to?: string;
+    };
+    url: '/api/inflation/index';
+};
+
+export type GetInflationIndexErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexError = GetInflationIndexErrors[keyof GetInflationIndexErrors];
+
+export type GetInflationIndexResponses = {
+    /**
+     * The chosen index and its dense months.
+     */
+    200: InflationIndexResponse;
+};
+
+export type GetInflationIndexResponse = GetInflationIndexResponses[keyof GetInflationIndexResponses];
+
 export type GetAccountingHistoryRangeData = {
     body?: never;
     path?: never;
@@ -3109,6 +3226,110 @@ export type GetRecurringCatchUpRunResponses = {
 };
 
 export type GetRecurringCatchUpRunResponse = GetRecurringCatchUpRunResponses[keyof GetRecurringCatchUpRunResponses];
+
+export type GetInflationIndexLoadingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/status';
+};
+
+export type GetInflationIndexLoadingStatusErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexLoadingStatusError = GetInflationIndexLoadingStatusErrors[keyof GetInflationIndexLoadingStatusErrors];
+
+export type GetInflationIndexLoadingStatusResponses = {
+    /**
+     * Inflation index loading status.
+     */
+    200: InflationIndexLoadingStatusResponse;
+};
+
+export type GetInflationIndexLoadingStatusResponse = GetInflationIndexLoadingStatusResponses[keyof GetInflationIndexLoadingStatusResponses];
+
+export type StartInflationIndexLoadingRunData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/runs';
+};
+
+export type StartInflationIndexLoadingRunErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type StartInflationIndexLoadingRunError = StartInflationIndexLoadingRunErrors[keyof StartInflationIndexLoadingRunErrors];
+
+export type StartInflationIndexLoadingRunResponses = {
+    /**
+     * Inflation index loading was invoked.
+     */
+    202: OperationRunReferenceResponse;
+};
+
+export type StartInflationIndexLoadingRunResponse = StartInflationIndexLoadingRunResponses[keyof StartInflationIndexLoadingRunResponses];
+
+export type GetInflationIndexLoadingRunData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the background-operation run.
+         */
+        operation_run_id: number;
+    };
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/runs/{operation_run_id}';
+};
+
+export type GetInflationIndexLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexLoadingRunError = GetInflationIndexLoadingRunErrors[keyof GetInflationIndexLoadingRunErrors];
+
+export type GetInflationIndexLoadingRunResponses = {
+    /**
+     * Inflation index loading run status.
+     */
+    200: InflationIndexLoadingRun;
+};
+
+export type GetInflationIndexLoadingRunResponse = GetInflationIndexLoadingRunResponses[keyof GetInflationIndexLoadingRunResponses];
 
 export type ListCategoriesData = {
     body?: never;

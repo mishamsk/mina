@@ -201,10 +201,11 @@ func (e AuditLogCompactionStatusResponseState) Valid() bool {
 
 // Defines values for BackgroundOperationId.
 const (
-	BackgroundOperationIdAuditLogCompaction  BackgroundOperationId = "audit-log-compaction"
-	BackgroundOperationIdDatabaseBackup      BackgroundOperationId = "database-backup"
-	BackgroundOperationIdExchangeRateLoading BackgroundOperationId = "exchange-rate-loading"
-	BackgroundOperationIdRecurringCatchUp    BackgroundOperationId = "recurring-catch-up"
+	BackgroundOperationIdAuditLogCompaction    BackgroundOperationId = "audit-log-compaction"
+	BackgroundOperationIdDatabaseBackup        BackgroundOperationId = "database-backup"
+	BackgroundOperationIdExchangeRateLoading   BackgroundOperationId = "exchange-rate-loading"
+	BackgroundOperationIdInflationIndexLoading BackgroundOperationId = "inflation-index-loading"
+	BackgroundOperationIdRecurringCatchUp      BackgroundOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the BackgroundOperationId enum.
@@ -215,6 +216,8 @@ func (e BackgroundOperationId) Valid() bool {
 	case BackgroundOperationIdDatabaseBackup:
 		return true
 	case BackgroundOperationIdExchangeRateLoading:
+		return true
+	case BackgroundOperationIdInflationIndexLoading:
 		return true
 	case BackgroundOperationIdRecurringCatchUp:
 		return true
@@ -604,12 +607,121 @@ func (e InflationAreaKind) Valid() bool {
 	}
 }
 
+// Defines values for InflationIndexChoiceSource.
+const (
+	BlsCpiU InflationIndexChoiceSource = "bls-cpi-u"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexChoiceSource enum.
+func (e InflationIndexChoiceSource) Valid() bool {
+	switch e {
+	case BlsCpiU:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InflationIndexLoadingRunOperationId.
+const (
+	InflationIndexLoadingRunOperationIdInflationIndexLoading InflationIndexLoadingRunOperationId = "inflation-index-loading"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexLoadingRunOperationId enum.
+func (e InflationIndexLoadingRunOperationId) Valid() bool {
+	switch e {
+	case InflationIndexLoadingRunOperationIdInflationIndexLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InflationIndexLoadingStatusResponseOperationId.
+const (
+	InflationIndexLoadingStatusResponseOperationIdInflationIndexLoading InflationIndexLoadingStatusResponseOperationId = "inflation-index-loading"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexLoadingStatusResponseOperationId enum.
+func (e InflationIndexLoadingStatusResponseOperationId) Valid() bool {
+	switch e {
+	case InflationIndexLoadingStatusResponseOperationIdInflationIndexLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InflationIndexLoadingStatusResponseState.
+const (
+	InflationIndexLoadingStatusResponseStateIdle    InflationIndexLoadingStatusResponseState = "idle"
+	InflationIndexLoadingStatusResponseStateRunning InflationIndexLoadingStatusResponseState = "running"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexLoadingStatusResponseState enum.
+func (e InflationIndexLoadingStatusResponseState) Valid() bool {
+	switch e {
+	case InflationIndexLoadingStatusResponseStateIdle:
+		return true
+	case InflationIndexLoadingStatusResponseStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InflationIndexMonthKind.
+const (
+	Carried      InflationIndexMonthKind = "carried"
+	Interpolated InflationIndexMonthKind = "interpolated"
+	Published    InflationIndexMonthKind = "published"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexMonthKind enum.
+func (e InflationIndexMonthKind) Valid() bool {
+	switch e {
+	case Carried:
+		return true
+	case Interpolated:
+		return true
+	case Published:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InflationIndexReadiness.
+const (
+	NoData        InflationIndexReadiness = "no_data"
+	NotConfigured InflationIndexReadiness = "not_configured"
+	Ready         InflationIndexReadiness = "ready"
+	Stale         InflationIndexReadiness = "stale"
+)
+
+// Valid indicates whether the value is a known member of the InflationIndexReadiness enum.
+func (e InflationIndexReadiness) Valid() bool {
+	switch e {
+	case NoData:
+		return true
+	case NotConfigured:
+		return true
+	case Ready:
+		return true
+	case Stale:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
-	OperationRunReferenceResponseOperationIdAuditLogCompaction  OperationRunReferenceResponseOperationId = "audit-log-compaction"
-	OperationRunReferenceResponseOperationIdDatabaseBackup      OperationRunReferenceResponseOperationId = "database-backup"
-	OperationRunReferenceResponseOperationIdExchangeRateLoading OperationRunReferenceResponseOperationId = "exchange-rate-loading"
-	OperationRunReferenceResponseOperationIdRecurringCatchUp    OperationRunReferenceResponseOperationId = "recurring-catch-up"
+	OperationRunReferenceResponseOperationIdAuditLogCompaction    OperationRunReferenceResponseOperationId = "audit-log-compaction"
+	OperationRunReferenceResponseOperationIdDatabaseBackup        OperationRunReferenceResponseOperationId = "database-backup"
+	OperationRunReferenceResponseOperationIdExchangeRateLoading   OperationRunReferenceResponseOperationId = "exchange-rate-loading"
+	OperationRunReferenceResponseOperationIdInflationIndexLoading OperationRunReferenceResponseOperationId = "inflation-index-loading"
+	OperationRunReferenceResponseOperationIdRecurringCatchUp      OperationRunReferenceResponseOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the OperationRunReferenceResponseOperationId enum.
@@ -620,6 +732,8 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	case OperationRunReferenceResponseOperationIdDatabaseBackup:
 		return true
 	case OperationRunReferenceResponseOperationIdExchangeRateLoading:
+		return true
+	case OperationRunReferenceResponseOperationIdInflationIndexLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdRecurringCatchUp:
 		return true
@@ -2842,6 +2956,102 @@ type InflationAreaListResponse struct {
 	Areas []InflationArea `json:"areas"`
 }
 
+// InflationIndexChoice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+type InflationIndexChoice struct {
+	// Area A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+	Area *string `json:"area,omitempty"`
+
+	// Source BLS CPI-U, all items, not seasonally adjusted.
+	Source *InflationIndexChoiceSource `json:"source,omitempty"`
+}
+
+// InflationIndexChoiceSource BLS CPI-U, all items, not seasonally adjusted.
+type InflationIndexChoiceSource string
+
+// InflationIndexLoadingRun defines model for InflationIndexLoadingRun.
+type InflationIndexLoadingRun struct {
+	CompletedAt    *time.Time                          `json:"completed_at,omitempty"`
+	Error          *string                             `json:"error,omitempty"`
+	OperationId    InflationIndexLoadingRunOperationId `json:"operation_id"`
+	OperationRunId int64                               `json:"operation_run_id"`
+	Outcome        BackgroundOperationRunOutcome       `json:"outcome"`
+	StartedAt      time.Time                           `json:"started_at"`
+	Trigger        BackgroundOperationRunTrigger       `json:"trigger"`
+}
+
+// InflationIndexLoadingRunOperationId defines model for InflationIndexLoadingRun.OperationId.
+type InflationIndexLoadingRunOperationId string
+
+// InflationIndexLoadingStatusResponse defines model for InflationIndexLoadingStatusResponse.
+type InflationIndexLoadingStatusResponse struct {
+	CompletedRunRevision int64 `json:"completed_run_revision"`
+
+	// Enabled Whether long-running hosts load the index at startup and on the schedule.
+	Enabled         bool                                           `json:"enabled"`
+	LastCompletedAt *time.Time                                     `json:"last_completed_at,omitempty"`
+	LastError       *string                                        `json:"last_error,omitempty"`
+	LastStartedAt   *time.Time                                     `json:"last_started_at,omitempty"`
+	LastSuccess     *bool                                          `json:"last_success,omitempty"`
+	OperationId     InflationIndexLoadingStatusResponseOperationId `json:"operation_id"`
+	RunCount        int64                                          `json:"run_count"`
+
+	// ScheduleUtc Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+	ScheduleUtc string                                   `json:"schedule_utc"`
+	State       InflationIndexLoadingStatusResponseState `json:"state"`
+}
+
+// InflationIndexLoadingStatusResponseOperationId defines model for InflationIndexLoadingStatusResponse.OperationId.
+type InflationIndexLoadingStatusResponseOperationId string
+
+// InflationIndexLoadingStatusResponseState defines model for InflationIndexLoadingStatusResponse.State.
+type InflationIndexLoadingStatusResponseState string
+
+// InflationIndexMonth defines model for InflationIndexMonth.
+type InflationIndexMonth struct {
+	// Kind `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
+	Kind  InflationIndexMonthKind `json:"kind"`
+	Month string                  `json:"month"`
+
+	// Value JSON string, not a JSON number. Index value with 8 fractional digits.
+	Value string `json:"value"`
+}
+
+// InflationIndexMonthKind `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
+type InflationIndexMonthKind string
+
+// InflationIndexReadiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+type InflationIndexReadiness string
+
+// InflationIndexResponse defines model for InflationIndexResponse.
+type InflationIndexResponse struct {
+	// Area The chosen catalog area; null when no index is chosen.
+	Area *InflationArea `json:"area"`
+
+	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+	Choice InflationIndexChoice `json:"choice"`
+
+	// First Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+	First *string `json:"first"`
+
+	// Last Latest published month of the chosen series.
+	Last *string `json:"last"`
+
+	// Months Dense months with an index inside the requested range, oldest first; months without an index are not listed.
+	Months []InflationIndexMonth `json:"months"`
+
+	// Notice Source notice to show with values derived from the index; null when no index is chosen.
+	Notice *string `json:"notice"`
+
+	// Readiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+	Readiness InflationIndexReadiness `json:"readiness"`
+
+	// RetrievedAt Latest time any observation of the chosen series was loaded.
+	RetrievedAt *time.Time `json:"retrieved_at"`
+
+	// Series Provider series id of the chosen area, such as `CUURS49BSA0`.
+	Series *string `json:"series"`
+}
+
 // JournalRecord defines model for JournalRecord.
 type JournalRecord struct {
 	AccountId int64 `json:"account_id"`
@@ -4105,6 +4315,15 @@ type GetExchangeRateParams struct {
 	IncludeTombstoned *bool `form:"include_tombstoned,omitempty" json:"include_tombstoned,omitempty"`
 }
 
+// GetInflationIndexParams defines parameters for GetInflationIndex.
+type GetInflationIndexParams struct {
+	// From First month of the series to list, `YYYY-MM`.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last month of the series to list, `YYYY-MM`; not before `from`.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	// Q Filter membership by member name under the shared matching policy; does not change canonical sort order.
@@ -4946,6 +5165,15 @@ type ClientInterface interface {
 	// GetExchangeRateLoadingStatus request
 	GetExchangeRateLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StartInflationIndexLoadingRun request
+	StartInflationIndexLoadingRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInflationIndexLoadingRun request
+	GetInflationIndexLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInflationIndexLoadingStatus request
+	GetInflationIndexLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartRecurringCatchUpRun request
 	StartRecurringCatchUpRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5046,6 +5274,9 @@ type ClientInterface interface {
 
 	// ListInflationAreas request
 	ListInflationAreas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInflationIndex request
+	GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5738,6 +5969,42 @@ func (c *Client) GetExchangeRateLoadingStatus(ctx context.Context, reqEditors ..
 	return c.Client.Do(req)
 }
 
+func (c *Client) StartInflationIndexLoadingRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartInflationIndexLoadingRunRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInflationIndexLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInflationIndexLoadingRunRequest(c.Server, operationRunId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInflationIndexLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInflationIndexLoadingStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) StartRecurringCatchUpRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartRecurringCatchUpRunRequest(c.Server)
 	if err != nil {
@@ -6160,6 +6427,18 @@ func (c *Client) ReplaceHouseholdConfig(ctx context.Context, section string, bod
 
 func (c *Client) ListInflationAreas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListInflationAreasRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInflationIndexRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9074,6 +9353,94 @@ func NewGetExchangeRateLoadingStatusRequest(server string) (*http.Request, error
 	return req, nil
 }
 
+// NewStartInflationIndexLoadingRunRequest generates requests for StartInflationIndexLoadingRun
+func NewStartInflationIndexLoadingRunRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/inflation-index-loading/runs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInflationIndexLoadingRunRequest generates requests for GetInflationIndexLoadingRun
+func NewGetInflationIndexLoadingRunRequest(server string, operationRunId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_run_id", operationRunId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/inflation-index-loading/runs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInflationIndexLoadingStatusRequest generates requests for GetInflationIndexLoadingStatus
+func NewGetInflationIndexLoadingStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/inflation-index-loading/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewStartRecurringCatchUpRunRequest generates requests for StartRecurringCatchUpRun
 func NewStartRecurringCatchUpRunRequest(server string) (*http.Request, error) {
 	var err error
@@ -10798,6 +11165,72 @@ func NewListInflationAreasRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInflationIndexRequest generates requests for GetInflationIndex
+func NewGetInflationIndexRequest(server string, params *GetInflationIndexParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/inflation/index")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -14746,6 +15179,15 @@ type ClientWithResponsesInterface interface {
 	// GetExchangeRateLoadingStatusWithResponse request
 	GetExchangeRateLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExchangeRateLoadingStatusResponse, error)
 
+	// StartInflationIndexLoadingRunWithResponse request
+	StartInflationIndexLoadingRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartInflationIndexLoadingRunResponse, error)
+
+	// GetInflationIndexLoadingRunWithResponse request
+	GetInflationIndexLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingRunResponse, error)
+
+	// GetInflationIndexLoadingStatusWithResponse request
+	GetInflationIndexLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingStatusResponse, error)
+
 	// StartRecurringCatchUpRunWithResponse request
 	StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error)
 
@@ -14846,6 +15288,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListInflationAreasWithResponse request
 	ListInflationAreasWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInflationAreasResponse, error)
+
+	// GetInflationIndexWithResponse request
+	GetInflationIndexWithResponse(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*GetInflationIndexResponse, error)
 
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
@@ -16118,6 +16563,105 @@ func (r GetExchangeRateLoadingStatusResponse) ContentType() string {
 	return ""
 }
 
+type StartInflationIndexLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *OperationRunReferenceResponse
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r StartInflationIndexLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartInflationIndexLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartInflationIndexLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInflationIndexLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InflationIndexLoadingRun
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInflationIndexLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInflationIndexLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInflationIndexLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInflationIndexLoadingStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InflationIndexLoadingStatusResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInflationIndexLoadingStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInflationIndexLoadingStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInflationIndexLoadingStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StartRecurringCatchUpRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17069,6 +17613,39 @@ func (r ListInflationAreasResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListInflationAreasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInflationIndexResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InflationIndexResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInflationIndexResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInflationIndexResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInflationIndexResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19468,6 +20045,33 @@ func (c *ClientWithResponses) GetExchangeRateLoadingStatusWithResponse(ctx conte
 	return ParseGetExchangeRateLoadingStatusResponse(rsp)
 }
 
+// StartInflationIndexLoadingRunWithResponse request returning *StartInflationIndexLoadingRunResponse
+func (c *ClientWithResponses) StartInflationIndexLoadingRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartInflationIndexLoadingRunResponse, error) {
+	rsp, err := c.StartInflationIndexLoadingRun(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartInflationIndexLoadingRunResponse(rsp)
+}
+
+// GetInflationIndexLoadingRunWithResponse request returning *GetInflationIndexLoadingRunResponse
+func (c *ClientWithResponses) GetInflationIndexLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingRunResponse, error) {
+	rsp, err := c.GetInflationIndexLoadingRun(ctx, operationRunId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInflationIndexLoadingRunResponse(rsp)
+}
+
+// GetInflationIndexLoadingStatusWithResponse request returning *GetInflationIndexLoadingStatusResponse
+func (c *ClientWithResponses) GetInflationIndexLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingStatusResponse, error) {
+	rsp, err := c.GetInflationIndexLoadingStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInflationIndexLoadingStatusResponse(rsp)
+}
+
 // StartRecurringCatchUpRunWithResponse request returning *StartRecurringCatchUpRunResponse
 func (c *ClientWithResponses) StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error) {
 	rsp, err := c.StartRecurringCatchUpRun(ctx, reqEditors...)
@@ -19783,6 +20387,15 @@ func (c *ClientWithResponses) ListInflationAreasWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseListInflationAreasResponse(rsp)
+}
+
+// GetInflationIndexWithResponse request returning *GetInflationIndexResponse
+func (c *ClientWithResponses) GetInflationIndexWithResponse(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*GetInflationIndexResponse, error) {
+	rsp, err := c.GetInflationIndex(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInflationIndexResponse(rsp)
 }
 
 // ListMembersWithResponse request returning *ListMembersResponse
@@ -22047,6 +22660,147 @@ func ParseGetExchangeRateLoadingStatusResponse(rsp *http.Response) (*GetExchange
 	return response, nil
 }
 
+// ParseStartInflationIndexLoadingRunResponse parses an HTTP response from a StartInflationIndexLoadingRunWithResponse call
+func ParseStartInflationIndexLoadingRunResponse(rsp *http.Response) (*StartInflationIndexLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartInflationIndexLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest OperationRunReferenceResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInflationIndexLoadingRunResponse parses an HTTP response from a GetInflationIndexLoadingRunWithResponse call
+func ParseGetInflationIndexLoadingRunResponse(rsp *http.Response) (*GetInflationIndexLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInflationIndexLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InflationIndexLoadingRun
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInflationIndexLoadingStatusResponse parses an HTTP response from a GetInflationIndexLoadingStatusWithResponse call
+func ParseGetInflationIndexLoadingStatusResponse(rsp *http.Response) (*GetInflationIndexLoadingStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInflationIndexLoadingStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InflationIndexLoadingStatusResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStartRecurringCatchUpRunResponse parses an HTTP response from a StartRecurringCatchUpRunWithResponse call
 func ParseStartRecurringCatchUpRunResponse(rsp *http.Response) (*StartRecurringCatchUpRunResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23390,6 +24144,53 @@ func ParseListInflationAreasResponse(rsp *http.Response) (*ListInflationAreasRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInflationIndexResponse parses an HTTP response from a GetInflationIndexWithResponse call
+func ParseGetInflationIndexResponse(rsp *http.Response) (*GetInflationIndexResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInflationIndexResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InflationIndexResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated

@@ -1,0 +1,205 @@
+package bls
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	loading "github.com/mishamsk/mina/internal/services/inflationloading"
+	"github.com/mishamsk/mina/internal/services/values"
+)
+
+const (
+	yearsWithoutKey       = 10
+	yearsWithKey          = 20
+	defaultRequestTimeout = 30 * time.Second
+	maxResponseBytes      = 8 << 20
+	statusSucceeded       = "REQUEST_SUCCEEDED"
+	statusNotProcessed    = "REQUEST_NOT_PROCESSED"
+	unavailableValue      = "-"
+)
+
+// Options controls the BLS client.
+type Options struct {
+	BaseURL string
+	// RegistrationKey is optional; it raises the years-per-request limit and is sent only when set.
+	RegistrationKey string
+	HTTPClient      *http.Client
+}
+
+// Client reads monthly observations from the BLS Public Data API v2.
+type Client struct {
+	endpoint   string
+	key        string
+	httpClient *http.Client
+}
+
+var _ loading.Provider = (*Client)(nil)
+
+// New creates a BLS client.
+func New(opts Options) *Client {
+	client := opts.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: defaultRequestTimeout}
+	}
+	return &Client{
+		endpoint:   strings.TrimRight(opts.BaseURL, "/") + "/timeseries/data/",
+		key:        opts.RegistrationKey,
+		httpClient: client,
+	}
+}
+
+// YearsPerRequest is the BLS limit: BLS silently truncates a longer range and still reports success.
+func (c *Client) YearsPerRequest() int {
+	if c.key != "" {
+		return yearsWithKey
+	}
+	return yearsWithoutKey
+}
+
+type requestBody struct {
+	SeriesID        []string `json:"seriesid"`
+	StartYear       string   `json:"startyear"`
+	EndYear         string   `json:"endyear"`
+	RegistrationKey string   `json:"registrationkey,omitempty"`
+}
+
+type responseBody struct {
+	Status  string   `json:"status"`
+	Message []string `json:"message"`
+	Results struct {
+		Series []struct {
+			SeriesID string `json:"seriesID"`
+			Data     []struct {
+				Year   string `json:"year"`
+				Period string `json:"period"`
+				Value  string `json:"value"`
+			} `json:"data"`
+		} `json:"series"`
+	} `json:"Results"`
+}
+
+// Observations returns the published monthly values of series for the inclusive year range.
+func (c *Client) Observations(ctx context.Context, series string, startYear int, endYear int) ([]loading.Observation, error) {
+	body, err := json.Marshal(requestBody{
+		SeriesID:        []string{series},
+		StartYear:       strconv.Itoa(startYear),
+		EndYear:         strconv.Itoa(endYear),
+		RegistrationKey: c.key,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: encode BLS request: %v", loading.ErrInvalidProviderConfig, err)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("%w: build BLS request: %v", loading.ErrInvalidProviderConfig, err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, fmt.Errorf("%w: send BLS request: %v", loading.ErrProviderTimeout, err)
+		}
+		return nil, fmt.Errorf("%w: send BLS request: %v", loading.ErrProviderUnavailable, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: read BLS response: %v", loading.ErrProviderUnavailable, err)
+	}
+	if len(data) > maxResponseBytes {
+		return nil, fmt.Errorf("%w: BLS response exceeds %d bytes", loading.ErrMalformedProviderResponse, maxResponseBytes)
+	}
+	var decoded responseBody
+	decodeErr := json.Unmarshal(data, &decoded)
+	httpSuccess := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+	switch {
+	case !httpSuccess && (decodeErr != nil || decoded.Status == "" || decoded.Status == statusSucceeded):
+		return nil, statusError(response.StatusCode)
+	case decodeErr != nil:
+		return nil, fmt.Errorf("%w: decode BLS response: %v", loading.ErrMalformedProviderResponse, decodeErr)
+	case decoded.Status != statusSucceeded:
+		return nil, c.rejection(decoded, response.StatusCode)
+	}
+	observations := []loading.Observation{}
+	for _, returned := range decoded.Results.Series {
+		for _, row := range returned.Data {
+			observation, ok, err := monthlyObservation(returned.SeriesID, row.Year, row.Period, row.Value)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				observations = append(observations, observation)
+			}
+		}
+	}
+	return observations, nil
+}
+
+// monthlyObservation keeps periods M01-M12 with a published value; annual, semiannual, and "-" rows are not observations.
+func monthlyObservation(series string, year string, period string, value string) (loading.Observation, bool, error) {
+	if len(period) != 3 || period[0] != 'M' || period == "M13" {
+		return loading.Observation{}, false, nil
+	}
+	if value == unavailableValue {
+		return loading.Observation{}, false, nil
+	}
+	month, err := strconv.Atoi(period[1:])
+	if err != nil || month < 1 || month > 12 {
+		return loading.Observation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
+	}
+	yearValue, err := strconv.Atoi(year)
+	if err != nil || len(year) != 4 {
+		return loading.Observation{}, false, fmt.Errorf("%w: BLS year %q", loading.ErrMalformedProviderResponse, year)
+	}
+	parsed, err := values.ParsePositiveDecimal(value)
+	if err != nil {
+		return loading.Observation{}, false, fmt.Errorf("%w: BLS value %q for %s %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
+	}
+	return loading.Observation{
+		Series: series,
+		Month:  values.CivilDateFromTime(time.Date(yearValue, time.Month(month), 1, 0, 0, 0, 0, time.UTC)),
+		Value:  parsed,
+	}, true, nil
+}
+
+// rejection maps a non-success BLS status, whatever its HTTP status, to the provider error taxonomy.
+func (c *Client) rejection(decoded responseBody, httpStatus int) error {
+	message := strings.Join(decoded.Message, "; ")
+	if c.key != "" {
+		message = strings.ReplaceAll(message, c.key, "[registration key]")
+	}
+	lower := strings.ToLower(message)
+	switch {
+	case decoded.Status == statusNotProcessed && strings.Contains(lower, "threshold"):
+		return fmt.Errorf("%w: BLS %s: %s", loading.ErrQuotaExhausted, decoded.Status, message)
+	case strings.Contains(lower, "key"):
+		return fmt.Errorf("%w: BLS %s: %s", loading.ErrProviderAuth, decoded.Status, message)
+	case decoded.Status == "":
+		return fmt.Errorf("%w: BLS response has no status", loading.ErrMalformedProviderResponse)
+	case httpStatus >= http.StatusInternalServerError:
+		return fmt.Errorf("%w: BLS %s with HTTP %d: %s", loading.ErrProviderUnavailable, decoded.Status, httpStatus, message)
+	default:
+		return fmt.Errorf("%w: BLS %s: %s", loading.ErrProviderRejected, decoded.Status, message)
+	}
+}
+
+func statusError(status int) error {
+	switch {
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		return fmt.Errorf("%w: BLS returned HTTP %d", loading.ErrProviderAuth, status)
+	case status == http.StatusTooManyRequests:
+		return fmt.Errorf("%w: BLS returned HTTP %d", loading.ErrQuotaExhausted, status)
+	case status >= http.StatusInternalServerError || status == http.StatusRequestTimeout:
+		return fmt.Errorf("%w: BLS returned HTTP %d", loading.ErrProviderUnavailable, status)
+	default:
+		return fmt.Errorf("%w: BLS returned HTTP %d", loading.ErrProviderRejected, status)
+	}
+}

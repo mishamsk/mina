@@ -145,6 +145,65 @@ func (s *strictServer) GetRecurringCatchUpStatus(
 	}, nil
 }
 
+func (s *strictServer) GetInflationIndexLoadingStatus(
+	ctx context.Context,
+	_ openapi.GetInflationIndexLoadingStatusRequestObject,
+) (openapi.GetInflationIndexLoadingStatusResponseObject, error) {
+	status, err := s.deps.Operations.InflationIndexLoadingStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return openapi.GetInflationIndexLoadingStatus200JSONResponse{
+		OperationId:          openapi.InflationIndexLoadingStatusResponseOperationId(status.ID),
+		Enabled:              status.Enabled,
+		ScheduleUtc:          status.ScheduleUTC,
+		State:                openapi.InflationIndexLoadingStatusResponseState(status.State),
+		LastStartedAt:        status.LastStartedAt,
+		LastCompletedAt:      status.LastCompletedAt,
+		LastSuccess:          status.LastSuccess,
+		LastError:            status.LastError,
+		RunCount:             status.RunCount,
+		CompletedRunRevision: status.CompletedRunRevision,
+	}, nil
+}
+
+func (s *strictServer) StartInflationIndexLoadingRun(
+	ctx context.Context,
+	_ openapi.StartInflationIndexLoadingRunRequestObject,
+) (openapi.StartInflationIndexLoadingRunResponseObject, error) {
+	run, err := s.deps.Operations.TriggerInflationIndexLoadingOperation(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return openapi.StartInflationIndexLoadingRun202JSONResponse{
+		OperationRunId: run.ID,
+		OperationId:    openapi.OperationRunReferenceResponseOperationId(run.OperationID),
+		StatusUrl:      inflationIndexLoadingRunURL(run.ID),
+	}, nil
+}
+
+func (s *strictServer) GetInflationIndexLoadingRun(
+	ctx context.Context,
+	request openapi.GetInflationIndexLoadingRunRequestObject,
+) (openapi.GetInflationIndexLoadingRunResponseObject, error) {
+	run, err := s.deps.Operations.GetInflationIndexLoadingRun(ctx, request.OperationRunId)
+	if err != nil {
+		return nil, err
+	}
+
+	return openapi.GetInflationIndexLoadingRun200JSONResponse(openapi.InflationIndexLoadingRun{
+		OperationRunId: run.ID,
+		OperationId:    openapi.InflationIndexLoadingRunOperationId(run.OperationID),
+		Outcome:        openapi.BackgroundOperationRunOutcome(run.Status),
+		Trigger:        openapi.BackgroundOperationRunTrigger(run.Trigger),
+		StartedAt:      run.StartedAt,
+		CompletedAt:    run.CompletedAt,
+		Error:          run.Error,
+	}), nil
+}
+
 func (s *strictServer) StartExchangeRateLoadingRun(
 	ctx context.Context,
 	_ openapi.StartExchangeRateLoadingRunRequestObject,
@@ -342,6 +401,10 @@ func recurringCatchUpRunURL(runID int64) string {
 	return fmt.Sprintf("/api/background-operations/recurring-catch-up/runs/%d", runID)
 }
 
+func inflationIndexLoadingRunURL(runID int64) string {
+	return fmt.Sprintf("/api/background-operations/inflation-index-loading/runs/%d", runID)
+}
+
 func operationLinks(operationID operationruns.OperationID) openapi.BackgroundOperationLinks {
 	switch operationID {
 	case operationruns.ExchangeRateLoadingOperationID:
@@ -371,6 +434,13 @@ func operationLinks(operationID operationruns.OperationID) openapi.BackgroundOpe
 			StartRun: "/api/background-operations/recurring-catch-up/runs",
 			Run:      "/api/background-operations/recurring-catch-up/runs/{operation_run_id}",
 			Runs:     "/api/background-operations/runs?operation_id=recurring-catch-up",
+		}
+	case operationruns.InflationIndexLoadingOperationID:
+		return openapi.BackgroundOperationLinks{
+			Status:   "/api/background-operations/inflation-index-loading/status",
+			StartRun: "/api/background-operations/inflation-index-loading/runs",
+			Run:      "/api/background-operations/inflation-index-loading/runs/{operation_run_id}",
+			Runs:     "/api/background-operations/runs?operation_id=inflation-index-loading",
 		}
 	default:
 		return openapi.BackgroundOperationLinks{}

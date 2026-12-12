@@ -3,6 +3,9 @@ package inflation
 // SourceBLSCPIU identifies BLS CPI-U, all items, not seasonally adjusted.
 const SourceBLSCPIU = "bls-cpi-u"
 
+// SourceNotice is the BLS notice shown with values derived from its data.
+const SourceNotice = "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov."
+
 // AreaKind classifies a catalog area.
 type AreaKind string
 

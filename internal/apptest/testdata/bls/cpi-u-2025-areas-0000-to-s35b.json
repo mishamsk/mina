@@ -1,0 +1,1246 @@
+{
+  "Results": {
+    "series": [
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "324.054",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "324.122",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "324.800",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "323.976",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "323.048",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "322.561",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "321.465",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "320.795",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "319.799",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "319.082",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "317.671",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUUR0000SA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "337.880",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "337.284",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "337.321",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "336.936",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "335.656",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "335.078",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "333.531",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "333.065",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "332.049",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "332.009",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "329.989",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUUR0100SA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "300.404",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "300.771",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "301.579",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "300.753",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "299.836",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "299.529",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "297.342",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "296.688",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "296.227",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "295.232",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "294.404",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUUR0200SA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "313.675",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "313.597",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "314.350",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "313.558",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "312.771",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "312.330",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "311.514",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "311.087",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "310.183",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "309.987",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "308.911",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUUR0300SA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "343.789",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "344.339",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "345.294",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "344.096",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "343.234",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "342.613",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "342.343",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "341.159",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "339.627",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "337.868",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "335.989",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUUR0400SA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "347.892",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "349.271",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "346.856",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "347.897",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "343.972",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "343.486",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS11ASA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "350.003",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "348.620",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "348.096",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "347.266",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "346.385",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "346.332",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "343.886",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "344.047",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "342.508",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "342.333",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "341.144",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS12ASA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "328.861",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "326.334",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "324.636",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "322.548",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "320.935",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS12BSA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "301.159",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "301.839",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "304.472",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "303.636",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "301.871",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "302.442",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "301.650",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "299.983",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "299.831",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "298.457",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "298.213",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS23ASA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "297.783",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "299.658",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "298.928",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "296.397",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "293.925",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS23BSA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "308.116",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "310.400",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "307.881",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "305.618",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "304.173",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "305.019",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS24ASA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "291.208",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "294.026",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "293.580",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "290.341",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "286.933",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS24BSA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M11",
+            "periodName": "November",
+            "value": "324.286",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M09",
+            "periodName": "September",
+            "value": "325.312",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M07",
+            "periodName": "July",
+            "value": "322.730",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M05",
+            "periodName": "May",
+            "value": "321.560",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M03",
+            "periodName": "March",
+            "value": "320.604",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M01",
+            "periodName": "January",
+            "value": "318.175",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS35ASA0"
+      },
+      {
+        "data": [
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M12",
+            "periodName": "December",
+            "value": "359.125",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {
+                "code": "X",
+                "text": "Data unavailable due to the 2025 lapse in appropriations"
+              }
+            ],
+            "period": "M10",
+            "periodName": "October",
+            "value": "-",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M08",
+            "periodName": "August",
+            "value": "357.009",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M06",
+            "periodName": "June",
+            "value": "357.750",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M04",
+            "periodName": "April",
+            "value": "356.054",
+            "year": "2025"
+          },
+          {
+            "footnotes": [
+              {}
+            ],
+            "period": "M02",
+            "periodName": "February",
+            "value": "355.029",
+            "year": "2025"
+          }
+        ],
+        "seriesID": "CUURS35BSA0"
+      }
+    ]
+  },
+  "message": [],
+  "responseTime": 45,
+  "status": "REQUEST_SUCCEEDED"
+}

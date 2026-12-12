@@ -32,3 +32,19 @@ func (c *Client) ChooseInflationArea(area string) {
 	response := c.ReplaceInflationIndexChoice(`{"source":"bls-cpi-u","area":"` + area + `"}`)
 	requireStatus(c, "choose inflation area", response.StatusCode(), http.StatusOK, response.Body)
 }
+
+// InflationIndex reads the chosen index for an optional YYYY-MM range; empty bounds are omitted.
+func (c *Client) InflationIndex(from string, to string) *httpclient.InflationIndexResponse {
+	c.t.Helper()
+	params := &httpclient.GetInflationIndexParams{}
+	if from != "" {
+		params.From = &from
+	}
+	if to != "" {
+		params.To = &to
+	}
+	response, err := c.REST().GetInflationIndexWithResponse(context.Background(), params)
+	requireNoClientError(c, "read inflation index", err)
+	requireStatus(c, "read inflation index", response.StatusCode(), http.StatusOK, response.Body)
+	return response.JSON200
+}
