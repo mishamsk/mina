@@ -206,16 +206,6 @@ func (c *Client) inflationIndexLoadingStatus(ctx context.Context) *httpclient.In
 	return response.JSON200
 }
 
-// AwaitInflationIndexLoadingStatusRevision waits for a terminal inflation index loading revision through REST.
-func (c *Client) AwaitInflationIndexLoadingStatusRevision(revision int64) *httpclient.InflationIndexLoadingStatusResponse {
-	c.t.Helper()
-
-	return awaitCondition(c.t, fmt.Sprintf("inflation index loading revision %d", revision), func(ctx context.Context) (*httpclient.InflationIndexLoadingStatusResponse, bool) {
-		status := c.inflationIndexLoadingStatus(ctx)
-		return status, status.CompletedRunRevision >= revision
-	})
-}
-
 // AwaitInflationIndexLoadingRun waits for a concrete inflation index loading run through REST.
 func (c *Client) AwaitInflationIndexLoadingRun(runID int64) *httpclient.InflationIndexLoadingRun {
 	c.t.Helper()

@@ -499,13 +499,6 @@ func WithInflationIndexLoading(enabled bool) Option {
 	}
 }
 
-// WithInflationLoadScheduleUTC sets the automatic inflation index load schedule for the test app.
-func WithInflationLoadScheduleUTC(schedule string) Option {
-	return func(opts *clientOptions) {
-		opts.config.Inflation.LoadScheduleUTC = schedule
-	}
-}
-
 // WithBackupFileDirectory configures the local backup directory through app config.
 func WithBackupFileDirectory(path string) Option {
 	return func(opts *clientOptions) {

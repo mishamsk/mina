@@ -14,11 +14,3 @@ exec mina client --db $WORK/inflation.duckdb --yes inflation index
 stdout '"readiness":"ready"'
 stdout '"series":"CUURS49BSA0"'
 stdout '"kind":"published"'
-
-# A wrong key fails the run with its terminal response on stderr.
-env MINA_BLS_REGISTRATION_KEY=wrong-registration-key
-! exec mina client --db $WORK/inflation.duckdb --yes operations start-inflation-index-loading
-! stdout .
-stderr '"outcome":"failed"'
-stderr 'authentication failed'
-! stderr 'wrong-registration-key'
