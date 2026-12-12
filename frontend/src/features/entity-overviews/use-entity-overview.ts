@@ -119,7 +119,13 @@ export const useEntityOverview = (
   }, [refresh]);
 
   // A chart-control response changes only the dataset; the page refresh owns
-  // the rest of the report. Its success clears a stale page refresh alert.
+  // the rest of the report and its alert. After a failed page refresh the
+  // preview is stale, so a chart success reruns the page refresh for the new
+  // selection, and only that refresh's success clears the alert.
+  const pageRefreshFailed =
+    state.requestKey === requestKey &&
+    Boolean(state.report) &&
+    Boolean(state.errorMessage);
   const setFlowReportDataset = useCallback(
     (dataset: HouseholdFlowDataset): void => {
       setState((currentState) => {
@@ -128,10 +134,13 @@ export const useEntityOverview = (
         }
         const report = { ...currentState.report, dataset };
         reportRef.current = { report, requestKey };
-        return { ...currentState, errorMessage: undefined, report };
+        return { ...currentState, report };
       });
+      if (pageRefreshFailed) {
+        setRetryToken((current) => current + 1);
+      }
     },
-    [requestKey],
+    [pageRefreshFailed, requestKey],
   );
 
   const current = state.requestKey === requestKey ? state : undefined;
