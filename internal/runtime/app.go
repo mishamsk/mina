@@ -487,7 +487,7 @@ func newAccountingServices(
 	if err != nil {
 		return appServices{}, err
 	}
-	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock())
+	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock(), inflationSnapshot(appDB, opts))
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
 		flowReportSnapshot(appDB, opts),
@@ -553,16 +553,34 @@ func newAccountingServices(
 func flowReportSnapshot(appDB *store.AppDB, opts Options) dataaggregates.Snapshot {
 	return func(ctx context.Context, fn func(context.Context, dataaggregates.SnapshotReaders) error) error {
 		return appDB.WithTx(ctx, nil, func(tx *store.AppDB) error {
-			householdConfig, err := newHouseholdConfigService(tx, opts.Dependencies.HouseholdConfigDefinitions)
+			index, err := transactionInflationService(tx, opts)
 			if err != nil {
 				return err
 			}
-			return fn(ctx, dataaggregates.SnapshotReaders{
-				Reports:   store.NewDataAggregateStore(tx),
-				Inflation: inflation.NewService(householdConfig, store.NewInflationIndexStore(tx), opts.clock()),
-			})
+			return fn(ctx, dataaggregates.SnapshotReaders{Reports: store.NewDataAggregateStore(tx), Inflation: index})
 		})
 	}
+}
+
+// inflationSnapshot binds each index read's section and observation reads to one transaction.
+func inflationSnapshot(appDB *store.AppDB, opts Options) inflation.Snapshot {
+	return func(ctx context.Context, fn func(context.Context, *inflation.Service) error) error {
+		return appDB.WithTx(ctx, nil, func(tx *store.AppDB) error {
+			index, err := transactionInflationService(tx, opts)
+			if err != nil {
+				return err
+			}
+			return fn(ctx, index)
+		})
+	}
+}
+
+func transactionInflationService(tx *store.AppDB, opts Options) (*inflation.Service, error) {
+	householdConfig, err := newHouseholdConfigService(tx, opts.Dependencies.HouseholdConfigDefinitions)
+	if err != nil {
+		return nil, err
+	}
+	return inflation.NewService(householdConfig, store.NewInflationIndexStore(tx), opts.clock(), nil), nil
 }
 
 func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {

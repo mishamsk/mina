@@ -115,14 +115,18 @@ type Clock interface {
 
 // Service owns inflation index use cases.
 type Service struct {
-	config ConfigReader
-	repo   Repository
-	clock  Clock
+	config   ConfigReader
+	repo     Repository
+	clock    Clock
+	snapshot Snapshot
 }
 
-// NewService creates the inflation index service.
-func NewService(config ConfigReader, repo Repository, clock Clock) *Service {
-	return &Service{config: config, repo: repo, clock: clock}
+// Snapshot runs fn with a service whose section and observation reads share one read transaction.
+type Snapshot func(context.Context, func(context.Context, *Service) error) error
+
+// NewService creates the inflation index service. A nil snapshot means the service is already bound to one transaction.
+func NewService(config ConfigReader, repo Repository, clock Clock, snapshot Snapshot) *Service {
+	return &Service{config: config, repo: repo, clock: clock, snapshot: snapshot}
 }
 
 // Areas returns the built-in CPI area catalog.
@@ -192,6 +196,20 @@ func (s *Service) Index(ctx context.Context, months MonthRange) (Index, error) {
 	if err := validateRange(months); err != nil {
 		return Index{}, err
 	}
+	if s.snapshot == nil {
+		return s.index(ctx, months)
+	}
+	var index Index
+	err := s.snapshot(ctx, func(ctx context.Context, snapshot *Service) error {
+		var err error
+		index, err = snapshot.index(ctx, months)
+		return err
+	})
+	return index, err
+}
+
+// index reads the choice, coverage, and dense months; callers bind it to one transaction.
+func (s *Service) index(ctx context.Context, months MonthRange) (Index, error) {
 	index, err := s.Resolve(ctx)
 	if err != nil || index.Coverage == nil {
 		return index, err
@@ -204,6 +222,7 @@ func (s *Service) Index(ctx context.Context, months MonthRange) (Index, error) {
 }
 
 // Resolve reads the chosen index, its readiness, and its coverage without the dense months.
+// It reads the section and then the observations, so callers bind the service to one transaction.
 func (s *Service) Resolve(ctx context.Context) (Index, error) {
 	choice, err := s.Choice(ctx)
 	if err != nil {
