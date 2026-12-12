@@ -256,10 +256,12 @@ test("overview switches the household flow report to real dollars and back", asy
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
   await expect(chart).not.toContainText(caption);
 
-  await real.click();
+  await real.focus();
+  await page.keyboard.press("Enter");
 
   await expect(real).toHaveAttribute("aria-pressed", "true");
   await expect(chart.getByTestId("flow-chart-inflation")).toHaveText(caption);
+  await expect(real).toBeFocused();
   await expect(topLine.getByTestId("flow-top-line-inflation")).toHaveText(
     caption,
   );
