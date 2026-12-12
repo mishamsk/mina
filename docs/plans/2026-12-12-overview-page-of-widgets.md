@@ -106,15 +106,15 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 
 ## Success Criteria
 
-- [ ] Overview renders only from Mina's default Overview definition through the widget host: removing, reordering or reconfiguring an entry in that definition changes the screen with no other code change.
-- [ ] Before-and-after Overview screenshots match. Both sets come from `just ui-evidence` demo data at a 1440x900 viewport, cover the whole page, are captured on the same day, and set the flow report's final period to May 2026 through its range control. Before is this branch's base; after is its head.
-- [ ] A screenshot from the same setup shows one uncommitted variant of the definition: a single `flow_report` widget with `{ "grain": "month", "period_count": 6, "named_series_count": 10, "anchor_date": "2026-05-31" }`. It shows only the flow report, six monthly periods ending May 2026 and ten named series. The variant is discarded, never committed.
+- [x] Overview renders only from Mina's default Overview definition through the widget host: removing, reordering or reconfiguring an entry in that definition changes the screen with no other code change.
+- [x] Before-and-after Overview screenshots match. Both sets come from `just ui-evidence` demo data at a 1440x900 viewport, cover the whole page, are captured on the same day, and set the flow report's final period to May 2026 through its range control. Before is this branch's base; after is its head.
+- [x] A screenshot from the same setup shows one uncommitted variant of the definition: a single `flow_report` widget with `{ "grain": "month", "period_count": 6, "named_series_count": 10, "anchor_date": "2026-05-31" }`. It shows only the flow report, six monthly periods ending May 2026 and ten named series. The variant is discarded, never committed.
 - [ ] `just test-frontend-e2e` passes with no existing test under `frontend/tests/e2e/` changed.
-- [ ] No code names the inflation fields, and the flow-report request is built from the whole configuration, not from a list of named fields.
-- [ ] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live; the package docs of every touched package state the new ownership.
+- [x] No code names the inflation fields, and the flow-report request is built from the whole configuration, not from a list of named fields.
+- [x] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live; the package docs of every touched package state the new ownership.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
-- [ ] The pull request carries the three screenshot sets, attached as `AGENTS.md` describes.
-- [ ] Program Task 1's two checkboxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked.
+- [x] The pull request carries the three screenshot sets, attached as `AGENTS.md` describes.
+- [x] Program Task 1's two checkboxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
@@ -123,24 +123,24 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 
 Capture the before screenshots first, from the branch's base. Then split Overview's combined snapshot: the flow report, balances, month pulse and recent activity each own their load, refresh and error state in the owning feature named under [Kinds](#kinds), and show errors as [Errors](#errors) describes. The existing dashboard still composes them.
 
-- [ ] The before screenshots exist, captured as Success Criteria describes.
-- [ ] The combined Overview snapshot and its page-wide loading and error state are gone, and every mutation that refreshed Overview still refreshes each loaded block.
+- [x] The before screenshots exist, captured as Success Criteria describes.
+- [x] The combined Overview snapshot and its page-wide loading and error state are gone, and every mutation that refreshed Overview still refreshes each loaded block.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
-- [ ] Commit as `refactor(frontend): load Overview blocks independently`.
+- [x] Commit as `refactor(frontend): load Overview blocks independently`.
 
 ### Task 2: Overview renders from its page definition
 
 Add the definition and widget types, Mina's default Overview definition, the widget host and the registry of four kinds, placed as [Where things live](#where-things-live) says. The Overview route screen hands the definition to the host, and the dashboard composition is removed. Write the contract into `docs/frontend-architecture.md` in that document's short, evergreen style.
 
-- [ ] Overview renders from the definition, and the flow report sends its whole configuration.
-- [ ] `docs/frontend-architecture.md` and the touched package docs are updated in this commit.
+- [x] Overview renders from the definition, and the flow report sends its whole configuration.
+- [x] `docs/frontend-architecture.md` and the touched package docs are updated in this commit.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
-- [ ] Commit as `refactor(frontend): render Overview from a page definition`.
+- [x] Commit as `refactor(frontend): render Overview from a page definition`.
 
 ### Task 3: Evidence
 
 Capture the after screenshots and the variant screenshot, attach all three sets to the pull request, and tick program Task 1's checkboxes.
 
-- [ ] After matches before, and the variant shows what Success Criteria describes.
-- [ ] The working tree holds no trace of the variant.
-- [ ] Commit as `docs(plans): tick Overview as a page of widgets`.
+- [x] After matches before, and the variant shows what Success Criteria describes.
+- [x] The working tree holds no trace of the variant.
+- [x] Commit as `docs(plans): tick Overview as a page of widgets`.
