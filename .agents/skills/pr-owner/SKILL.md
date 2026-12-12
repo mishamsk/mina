@@ -21,7 +21,8 @@ You own one pull request, in its worktree, from the task until it is ready to me
 
 1. Read the task and your brief.
 2. If the task is complex, start a planner with the [goal-plan skill](../goal-plan/SKILL.md); it commits the plan on the branch.
-3. Start the implementer with the task and the plan. It opens the pull request ready for review, never as a draft.
+3. Start the implementer with the task and the plan. It opens the pull request ready for review, never as a draft, and returns the URL to you immediately.
+4. When you receive the URL, record it in the task tracker as the brief instructs before the first review round, then report the tracker reference, URL and recording result up. If the brief lacks a tracker reference or recording instructions, skip recording and report why. On restart, if the brief asked for recording and the URL is missing from the tracker, record it while the pull request is still open.
 
 ## Review rounds
 
@@ -65,7 +66,7 @@ The pull request has converged when all of these hold:
 
 When the pull request has a plan, first have the implementer move it to `docs/plans/completed/` in a doc-only commit and push it.
 
-Then report up: the link, what the pull request does, the rounds per provider, the cross-review state, any follow-up work, and anything that waits on the repository owner.
+Then report up with the tracker reference, PR URL, recording result, what the pull request does, the rounds per provider, the cross-review state, any follow-up work, and anything that waits on the repository owner.
 
 - Nits and findings outside the diff never call for another round.
 - A doc-only commit after convergence, such as that plan move, needs no new round.
