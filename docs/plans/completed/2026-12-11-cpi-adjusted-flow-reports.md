@@ -167,15 +167,15 @@ Checked in this order, with the existing `code` + `message` error shape:
 
 ## Success Criteria
 
-- [ ] An adjusted flow report from each of the five endpoints matches the decisions above, and a request without the new fields returns the same dataset as before.
-- [ ] App-tests cover every index state, the arithmetic identities, and each refusal in order; the migration is covered by an archived-fixture upgrade test.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final head.
-- [ ] The pull request is open, ready for review, titled `feat(inflation): CPI-adjusted flow reports`, and its description states the intent and the validation run.
-- [ ] The description carries CLI output on demo data, offline: the index read; one category report nominal and adjusted side by side; an explicit base month; each of the six refusals.
-- [ ] The description carries CLI output against live BLS on a scratch database: set an area; run the load and wait; the index read showing coverage with October 2025 interpolated; Denver's coverage starting in 2017; an unknown area rejected; a load with no choice as a no-op.
-- [ ] The description states `UI impact: yes — the Status operation browser gains inflation index loading, and the read-only Settings page gains the Inflation group`, with 1440x900 screenshots from `just ui-evidence` attached for both.
-- [ ] The description, comments, and screenshots contain no local paths, hostnames, private names, or real financial data.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] An adjusted flow report from each of the five endpoints matches the decisions above, and a request without the new fields returns the same dataset as before.
+- [x] App-tests cover every index state, the arithmetic identities, and each refusal in order; the migration is covered by an archived-fixture upgrade test.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final head (CI green; locally two `recurring-page.spec.ts` tests fail intermittently, as they do on `main`).
+- [x] The pull request is open, ready for review, titled `feat(inflation): CPI-adjusted flow reports`, and its description states the intent and the validation run.
+- [x] The description carries CLI output on demo data, offline: the index read; one category report nominal and adjusted side by side; an explicit base month; each of the six refusals.
+- [x] The description carries CLI output against live BLS on a scratch database: set an area; run the load and wait; the index read showing coverage with October 2025 interpolated; Denver's coverage starting in 2017; an unknown area rejected; a load with no choice as a no-op.
+- [x] The description states `UI impact: yes — the Status operation browser gains inflation index loading, and the read-only Settings page gains the Inflation group`, with 1440x900 screenshots from `just ui-evidence` attached for both.
+- [x] The description, comments, and screenshots contain no local paths, hostnames, private names, or real financial data.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Open Questions
 
@@ -187,9 +187,9 @@ Checked in this order, with the existing `code` + `message` error shape:
 
 Register the `inflation-index` section with the built-in catalog and serve `GET /api/inflation/areas`, exposed on CLI and MCP. Start `docs/inflation-semantics.md` with source, geography, and the section contract.
 
-- [ ] App-tests show the default `{}`, an accepted choice, and each rejected shape through the existing household-config operations, plus the catalog read.
-- [ ] Existing tests and package docs that assume no production section are updated.
-- [ ] Commit as `feat(inflation): add the household CPI area choice`.
+- [x] App-tests show the default `{}`, an accepted choice, and each rejected shape through the existing household-config operations, plus the catalog read.
+- [x] Existing tests and package docs that assume no production section are updated.
+- [x] Commit as `feat(inflation): add the household CPI area choice`.
 
 ### Task 2: A manual load stores CPI observations and the index can be read
 
@@ -198,11 +198,11 @@ Add migration `00021` and the write boundary, the loading service with its provi
 - Before adding the migration, produce the `v00020` fixture archive from `main` by the workflow in `internal/apptest/testdata/migrations/README.md`.
 - The new operation id forces the typed Status module, the operation registry entry, and the typed apptest run helper in the same commit.
 - Prove provider behaviors against the real BLS client fed recorded or test-owned responses through an injected HTTP transport, following the exchange-rate provider precedents.
-- [ ] App-tests cover: every readiness state; monthly and every-other-month series; an unpublished month interpolated; a gap over 6 months ending coverage; carried months; the optional range; an area switch that keeps old rows; a republished value; a failed run that changes nothing; a no-choice run with no provider request; both window bounds; the years-per-request limit with and without a key; and each provider behavior.
-- [ ] The migration app-test upgrades `v00020`, asserts preserved data, the section default, and a `not_configured` index read.
-- [ ] One launched-process smoke proves base-URL and key wiring and the CLI run-wait against a test-owned stub.
-- [ ] `docs/inflation-semantics.md` owns observations, loading, and index semantics; package docs exist for the new packages.
-- [ ] Commit as `feat(inflation): load CPI observations and read the index`.
+- [x] App-tests cover: every readiness state; monthly and every-other-month series; an unpublished month interpolated; a gap over 6 months ending coverage; carried months; the optional range; an area switch that keeps old rows; a republished value; a failed run that changes nothing; a no-choice run with no provider request; both window bounds; the years-per-request limit with and without a key; and each provider behavior.
+- [x] The migration app-test upgrades `v00020`, asserts preserved data, the section default, and a `not_configured` index read.
+- [x] One launched-process smoke proves base-URL and key wiring and the CLI run-wait against a test-owned stub.
+- [x] `docs/inflation-semantics.md` owns observations, loading, and index semantics; package docs exist for the new packages.
+- [x] Commit as `feat(inflation): load CPI observations and read the index`.
 
 ### Task 3: Long-running hosts load the index automatically
 
@@ -210,15 +210,15 @@ Add `[inflation] automatic_loading_enabled` and `load_schedule_utc` with setting
 
 - Turn the switch off in every harness that already turns off automatic exchange-rate loading: the frontend e2e backend lifecycle, the `ui-evidence` recipe, the launched-process scripts, and the Docker lifecycle script. This must land before Task 5 gives demo data a chosen area.
 - If the Docker lifecycle script changes, run `just test-docker` once and report the result in the pull request.
-- [ ] App-tests show a startup run and a scheduled run when enabled, neither when disabled, and manual runs in both cases; the settings read shows the new group.
-- [ ] Commit as `feat(inflation): load the index at startup and on a schedule`.
+- [x] App-tests show a startup run and a scheduled run when enabled, neither when disabled, and manual runs in both cases; the settings read shows the new group.
+- [x] Commit as `feat(inflation): load the index at startup and on a schedule`.
 
 ### Task 4: Flow reports can be read in CPI-adjusted dollars
 
 Add the two fields to the shared flow configuration and all five endpoints, the SQL adjustment, the disclosure, the refusals, and the 409 response in OpenAPI. Update `docs/household-flow-reporting.md`.
 
-- [ ] App-tests cover: an unchanged nominal default with no index; all five endpoints; same-month identity; negative amounts; half-even ties; overflow failing the report; a year bucket summing per-month adjusted records; records in interpolated and carried months; the default and an explicit base month; unconverted records, including an unconverted record in a month with no index that does not refuse the report while the same record with a USD value does; a nominal preview and excluded counts; records older than the analysis start neither adjusted nor refused; the echo and disclosure; and each refusal, including order between two that both apply.
-- [ ] Commit as `feat(reports): adjust flow reports by CPI`.
+- [x] App-tests cover: an unchanged nominal default with no index; all five endpoints; same-month identity; negative amounts; half-even ties; overflow failing the report; a year bucket summing per-month adjusted records; records in interpolated and carried months; the default and an explicit base month; unconverted records, including an unconverted record in a month with no index that does not refuse the report while the same record with a USD value does; a nominal preview and excluded counts; records older than the analysis start neither adjusted nor refused; the echo and disclosure; and each refusal, including order between two that both apply.
+- [x] Commit as `feat(reports): adjust flow reports by CPI`.
 
 ### Task 5: Demo data reads in real dollars offline
 
@@ -226,8 +226,8 @@ Seed a chosen area and its observations through the inflation service's write bo
 
 - Observations follow the open question's answer: the national area `0000`, deterministic, relative to the anchor date, with at least one interpolated month inside coverage and the anchor month carried.
 - Every refusal must be reachable on demo data with CLI commands only, for example by replacing the section, switching area, adding a transaction, or seeding at an earlier anchor date.
-- [ ] An app-test seeds demo data and reads a `ready` index for area `0000` and an adjusted category report with no provider request. No test claims that a live load fully replaces the synthetic observations.
-- [ ] Commit as `feat(demo): seed a CPI area and observations`.
+- [x] An app-test seeds demo data and reads a `ready` index for area `0000` and an adjusted category report with no provider request. No test claims that a live load fully replaces the synthetic observations.
+- [x] Commit as `feat(demo): seed a CPI area and observations`.
 
 ### Task 6: Project state and the pull request
 
@@ -235,4 +235,4 @@ Update `PROJECT_STATE.md` for the first production section, the new operation, t
 
 - A manual run on the `ui-evidence` server reaches live BLS unless the section is first replaced with `{}`; either run is acceptable for the Status screenshot.
 - If live BLS shows something other than the expected coverage, report it in the pull request instead of changing the rules.
-- [ ] Commit as `docs: record CPI-adjusted flow reports in project state`.
+- [x] Commit as `docs: record CPI-adjusted flow reports in project state`.
