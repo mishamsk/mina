@@ -33,6 +33,7 @@ This repository is Mina, a local-first personal finance system implemented in Go
 - Do not add test code under `internal/tools/**`. Validate internal tool changes with manual smoke checks, `just pre-commit`, and review.
 - Custom lint rules: import-boundary rules live in `.golangci.yml` depguard config; non-import architecture rules live in `internal/tools/archlint`.
 - Write idiomatic Go. Keep dependencies small and explicit. Use package-level boundaries instead of generic abstraction layers until a real boundary exists.
+- Match sophistication to the target: Mina is locally hosted, household scale, and a single process. Do not add enterprise-grade robustness, failure handling, or tests for failures that cannot realistically happen there.
 - Do not create redundant layers, and multiple defensive layers that do the same thing. E.g. if service does validation, do not repeat the same validation at other layers!
 - Do not recreate what project dependnecy already implements. Always prefer capabilities provided by the library!
 - Keep side effects isolated at explicit boundaries: filesystem, database, subprocesses, network listeners, clocks, and terminal I/O.
