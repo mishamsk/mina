@@ -1,5 +1,6 @@
 # A fresh file migrates to the current schema, and generated configuration commands are wired.
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 exec mina client --db $WORK/household-config.duckdb --yes household-config list
 stdout '"section":"inflation-index"'
 stdout '"value":\{\}'

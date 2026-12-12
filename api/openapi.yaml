@@ -7042,7 +7042,7 @@ components:
           description: Whether long-running hosts load the index at startup and on the schedule.
         schedule_utc:
           type: string
-          description: Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+          description: Five-field cron-style schedule interpreted in UTC.
         state:
           type: string
           enum:

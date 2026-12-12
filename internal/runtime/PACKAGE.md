@@ -21,7 +21,7 @@
 - Runtime connects the account service's bulk-search seam to transaction-owned common-source and affected-currency facts after both services are constructed.
 - Runtime composes portable API audit persistence into trusted and externally protected REST trees so protection rejections are captured; audit insert failures do not change the determined REST outcome.
 - Runtime registers API audit-log compaction for manual execution in every app and schedules it only under long-running automatic-operation policy; compaction uses the shared runtime clock and configured retention.
-- Runtime constructs the BLS provider from the `[inflation.bls]` base URL and the registration-key accessor and registers inflation index loading in every app, retrying only provider outages.
+- Runtime constructs the BLS provider from the `[inflation.bls]` base URL and the registration-key accessor and registers inflation index loading for manual execution in every app, retrying only provider outages; long-running apps with automatic operations and `[inflation] automatic_loading_enabled` also run it at startup and on its UTC schedule.
 - Runtime registers recurring catch-up for manual execution in every app; long-running apps with automatic operations enabled run it at startup and at the fixed system-owned 00:01 server-local daily policy.
 - The system clock installs one cancelable timer for each recurring-operation deadline without periodic wakeups.
 - The offline schema command reads the embedded target DDL through a static accessor; constructing an app still follows the normal database lifecycle.

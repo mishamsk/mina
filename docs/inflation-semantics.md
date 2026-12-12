@@ -32,6 +32,8 @@ This document is the semantic ground truth for the household's CPI index choice.
 - The window is whole calendar years from the earlier of (year of the earliest active accounting date − 1) and (current year − 9), through the current year, using the server-local date.
 - Every run requests the whole window again, split to the provider's years-per-request limit, and commits all of it in one batch or nothing; a failed run leaves stored data untouched.
 - Outages and timeouts are retried; a spent quota, a rejected key, or a malformed answer fails the run without retry.
+- Long-running hosts with automatic operations run it at startup and on the daily UTC schedule while `[inflation] automatic_loading_enabled` (`MINA_INFLATION_AUTO_LOAD_ENABLED`, default `true`) is on; `[inflation] load_schedule_utc` defaults to `0 15 * * *`. A manual start works in every app profile.
+- `[inflation.bls] base_url` (`MINA_INFLATION_BLS_BASE_URL`) selects the BLS endpoint. A host with loading off or without network keeps serving adjusted reports from stored observations, and the household's choice stays in place.
 - Reports and index reads never contact the provider.
 
 ## BLS Provider

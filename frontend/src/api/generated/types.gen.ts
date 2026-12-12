@@ -1392,7 +1392,7 @@ export type InflationIndexLoadingStatusResponse = {
      */
     enabled: boolean;
     /**
-     * Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+     * Five-field cron-style schedule interpreted in UTC.
      */
     schedule_utc: string;
     state: 'idle' | 'running';

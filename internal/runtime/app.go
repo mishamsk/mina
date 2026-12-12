@@ -456,7 +456,10 @@ func newAccountingServices(
 				Enabled:       true,
 				ScheduleLocal: recurringCatchUpScheduleLocal,
 			},
-			InflationIndex: operationruns.OperationConfig{},
+			InflationIndex: operationruns.OperationConfig{
+				Enabled:     cfg.Inflation.AutomaticLoadingEnabled,
+				ScheduleUTC: cfg.Inflation.LoadScheduleUTC,
+			},
 		},
 		operationRepo,
 		opts.clock(),
@@ -810,6 +813,10 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 			Timeout: inflationIndexLoadTimeout,
 		},
 		MaxRetries: 2,
+	}
+	if opts.automaticOperationsEnabled() && cfg.Inflation.AutomaticLoadingEnabled {
+		inflationIndexOp.Startup = true
+		inflationIndexOp.Schedule = cfg.Inflation.LoadScheduleUTC
 	}
 	if err := runner.Register(inflationIndexOp); err != nil {
 		return nil, err

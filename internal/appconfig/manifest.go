@@ -106,6 +106,14 @@ var settingMetadataByKey = map[SourceKey]settingMetadata{
 		Group: settingGroupExchangeRates,
 		Label: "Frankfurter base URL", Help: "Base URL used for Frankfurter exchange-rate requests.", Order: 40, Control: SettingControlText,
 	},
+	SourceInflationAutomaticLoadingEnabled: {
+		Group: settingGroupInflation,
+		Label: "Automatic loading", Help: "Whether Mina loads the chosen CPI index at startup and on its schedule while running.", Order: 10, Control: SettingControlBoolean,
+	},
+	SourceInflationLoadScheduleUTC: {
+		Group: settingGroupInflation,
+		Label: "Load schedule (UTC)", Help: "Five-field UTC schedule for automatic CPI index loading.", Order: 20, Control: SettingControlText,
+	},
 	SourceInflationBLSBaseURL: {
 		Group: settingGroupInflation,
 		Label: "BLS base URL", Help: "Base URL used for BLS Public Data API requests that load the CPI index.", Order: 30, Control: SettingControlText,
@@ -260,6 +268,8 @@ func settingValues(cfg Config) map[SourceKey]string {
 		SourceBackupFileScheduleUTC:               cfg.Backups.File.ScheduleUTC,
 		SourceAuditLogRetentionMonths:             strconv.Itoa(cfg.AuditLog.RetentionMonths),
 		SourceAuditLogCompactionScheduleUTC:       cfg.AuditLog.CompactionScheduleUTC,
+		SourceInflationAutomaticLoadingEnabled:    strconv.FormatBool(cfg.Inflation.AutomaticLoadingEnabled),
+		SourceInflationLoadScheduleUTC:            cfg.Inflation.LoadScheduleUTC,
 		SourceInflationBLSBaseURL:                 cfg.Inflation.BLS.BaseURL,
 	}
 }

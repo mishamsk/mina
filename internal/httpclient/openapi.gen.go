@@ -2995,7 +2995,7 @@ type InflationIndexLoadingStatusResponse struct {
 	OperationId     InflationIndexLoadingStatusResponseOperationId `json:"operation_id"`
 	RunCount        int64                                          `json:"run_count"`
 
-	// ScheduleUtc Five-field cron-style schedule interpreted in UTC; empty when automatic loading is off.
+	// ScheduleUtc Five-field cron-style schedule interpreted in UTC.
 	ScheduleUtc string                                   `json:"schedule_utc"`
 	State       InflationIndexLoadingStatusResponseState `json:"state"`
 }

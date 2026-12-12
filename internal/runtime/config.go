@@ -130,6 +130,11 @@ func Validate(cfg appconfig.Config, operationsEnabled bool) error {
 			return err
 		}
 	}
+	if operationsEnabled && cfg.Inflation.AutomaticLoadingEnabled {
+		if err := background.ValidateSchedule(cfg.Inflation.LoadScheduleUTC); err != nil {
+			return fmt.Errorf("inflation load schedule: %w", err)
+		}
+	}
 	if cfg.Backups.File.RetentionCount < 0 {
 		return fmt.Errorf("backup file retention count must be greater than or equal to 0")
 	}

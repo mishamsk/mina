@@ -1,6 +1,7 @@
 # A local CLI load reaches the configured BLS base URL with the registration key and waits for the terminal run.
 blsstub BLS_URL smoke-registration-key
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_BLS_BASE_URL=$BLS_URL
 env MINA_BLS_REGISTRATION_KEY=smoke-registration-key
 exec mina client --db $WORK/inflation.duckdb --yes household-config replace inflation-index --json '{"expected_revision":1,"value":{"source":"bls-cpi-u","area":"S49B"}}'

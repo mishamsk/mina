@@ -29,6 +29,7 @@ const (
 	defaultAuditLogRetentionMonths     = 6
 	defaultAuditLogCompactionSchedule  = "0 0 1 * *"
 	defaultBLSBaseURL                  = "https://api.bls.gov/publicAPI/v2"
+	defaultInflationLoadScheduleUTC    = "0 15 * * *"
 )
 
 // ConfigFileHelp documents the local config file path used by the loader.
@@ -78,7 +79,11 @@ type FrankfurterConfig struct {
 
 // InflationConfig contains source-loaded price-index loading settings.
 type InflationConfig struct {
-	BLS BLSConfig
+	// AutomaticLoadingEnabled may be set by config file or MINA_INFLATION_AUTO_LOAD_ENABLED.
+	AutomaticLoadingEnabled bool
+	// LoadScheduleUTC is a five-field cron-style UTC schedule loaded from config file or overrides.
+	LoadScheduleUTC string
+	BLS             BLSConfig
 }
 
 // BLSConfig contains source-loaded BLS Public Data API settings.
@@ -235,6 +240,10 @@ const (
 	SourceAuditLogRetentionMonths SourceKey = "audit_log.retention_months"
 	// SourceAuditLogCompactionScheduleUTC identifies the audit-log compaction schedule config source.
 	SourceAuditLogCompactionScheduleUTC SourceKey = "audit_log.compaction_schedule_utc"
+	// SourceInflationAutomaticLoadingEnabled identifies the inflation automatic-loading config source.
+	SourceInflationAutomaticLoadingEnabled SourceKey = "inflation.automatic_loading_enabled"
+	// SourceInflationLoadScheduleUTC identifies the inflation load schedule config source.
+	SourceInflationLoadScheduleUTC SourceKey = "inflation.load_schedule_utc"
 	// SourceInflationBLSBaseURL identifies the BLS base URL config source.
 	SourceInflationBLSBaseURL SourceKey = "inflation.bls.base_url"
 )
@@ -252,7 +261,9 @@ type fileConfig struct {
 }
 
 type inflationFileConfig struct {
-	BLS blsFileConfig `toml:"bls"`
+	AutomaticLoadingEnabled *bool         `toml:"automatic_loading_enabled" env:"MINA_INFLATION_AUTO_LOAD_ENABLED"`
+	LoadScheduleUTC         *string       `toml:"load_schedule_utc"`
+	BLS                     blsFileConfig `toml:"bls"`
 }
 
 type blsFileConfig struct {
@@ -313,7 +324,11 @@ func DefaultConfig() Config {
 
 // DefaultInflationConfig returns price-index loading defaults.
 func DefaultInflationConfig() InflationConfig {
-	return InflationConfig{BLS: BLSConfig{BaseURL: defaultBLSBaseURL}}
+	return InflationConfig{
+		AutomaticLoadingEnabled: true,
+		LoadScheduleUTC:         defaultInflationLoadScheduleUTC,
+		BLS:                     BLSConfig{BaseURL: defaultBLSBaseURL},
+	}
 }
 
 // DefaultAuditLogConfig returns API audit-history retention defaults.
@@ -368,6 +383,8 @@ func Sources() map[SourceKey]Source {
 		SourceBackupFileScheduleUTC:               sourceFor(SourceBackupFileScheduleUTC),
 		SourceAuditLogRetentionMonths:             sourceFor(SourceAuditLogRetentionMonths),
 		SourceAuditLogCompactionScheduleUTC:       sourceFor(SourceAuditLogCompactionScheduleUTC),
+		SourceInflationAutomaticLoadingEnabled:    sourceFor(SourceInflationAutomaticLoadingEnabled),
+		SourceInflationLoadScheduleUTC:            sourceFor(SourceInflationLoadScheduleUTC),
 		SourceInflationBLSBaseURL:                 sourceFor(SourceInflationBLSBaseURL),
 	}
 }
@@ -465,6 +482,12 @@ func applyAuditLogFile(cfg *Config, fileCfg fileConfig) {
 }
 
 func applyInflationFile(cfg *Config, fileCfg fileConfig) {
+	if fileCfg.Inflation.AutomaticLoadingEnabled != nil {
+		cfg.Inflation.AutomaticLoadingEnabled = *fileCfg.Inflation.AutomaticLoadingEnabled
+	}
+	if fileCfg.Inflation.LoadScheduleUTC != nil {
+		cfg.Inflation.LoadScheduleUTC = *fileCfg.Inflation.LoadScheduleUTC
+	}
 	if fileCfg.Inflation.BLS.BaseURL != nil {
 		cfg.Inflation.BLS.BaseURL = *fileCfg.Inflation.BLS.BaseURL
 	}

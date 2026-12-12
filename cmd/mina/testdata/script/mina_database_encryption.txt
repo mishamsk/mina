@@ -1,6 +1,7 @@
 # An env-only fixture key creates and migrates a new AES-256-GCM database.
 env MINA_DATABASE_ENCRYPTION_KEY=mina-integration-fixture-key
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 mkdir $WORK/home
 env HOME=$WORK/home
 exec mina migrate --db $WORK/encrypted-migrate.duckdb --yes

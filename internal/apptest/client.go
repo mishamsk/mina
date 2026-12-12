@@ -492,6 +492,20 @@ func WithFrankfurterCacheHTTPClient(client *http.Client) Option {
 	}
 }
 
+// WithInflationIndexLoading enables or disables automatic inflation index loading for the test app.
+func WithInflationIndexLoading(enabled bool) Option {
+	return func(opts *clientOptions) {
+		opts.config.Inflation.AutomaticLoadingEnabled = enabled
+	}
+}
+
+// WithInflationLoadScheduleUTC sets the automatic inflation index load schedule for the test app.
+func WithInflationLoadScheduleUTC(schedule string) Option {
+	return func(opts *clientOptions) {
+		opts.config.Inflation.LoadScheduleUTC = schedule
+	}
+}
+
 // WithBackupFileDirectory configures the local backup directory through app config.
 func WithBackupFileDirectory(path string) Option {
 	return func(opts *clientOptions) {
@@ -578,6 +592,7 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	cfg.CacheDir = filepath.Join(operationalDir, "cache")
 	cfg.ConfigFilePath = filepath.Join(operationalDir, "config.toml")
 	cfg.ExchangeRates.AutomaticLoadingEnabled = false
+	cfg.Inflation.AutomaticLoadingEnabled = false
 	clock := NewFakeClock(Timestamp("2026-08-14T12:00:00Z"))
 	opts := clientOptions{
 		config: cfg,
