@@ -503,6 +503,12 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 			threshold  = `{"status":"REQUEST_NOT_PROCESSED","message":["daily threshold for total number of requests reached"],"Results":{}}`
 			invalidKey = `{"status":"REQUEST_NOT_PROCESSED","message":["The key provided by the User is invalid."],"Results":{}}`
 			succeeded  = `{"status":"REQUEST_SUCCEEDED","message":[],"Results":{"series":[]}}`
+			// An unrecognized status and wording must still reach the run error verbatim.
+			unrecognized     = `{"status":"REQUEST_DEFERRED","message":["Series queued for review","Try again tomorrow"],"Results":{}}`
+			unrecognizedText = "BLS REQUEST_DEFERRED: Series queued for review; Try again tomorrow"
+			failedText       = "BLS REQUEST_FAILED: Internal error"
+			thresholdText    = "BLS REQUEST_NOT_PROCESSED: daily threshold for total number of requests reached"
+			invalidKeyText   = "BLS REQUEST_NOT_PROCESSED: The key provided by the User is invalid."
 		)
 		for _, testCase := range []struct {
 			name   string
@@ -510,6 +516,8 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 			body   string
 			retry  bool
 			error  string
+			// text is the BLS status and message the run error must carry as returned.
+			text string
 		}{
 			{name: "408 with a BLS error", status: http.StatusRequestTimeout, body: timedOut, retry: true},
 			{name: "408 with a BLS success", status: http.StatusRequestTimeout, body: succeeded, retry: true},
@@ -517,17 +525,19 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 			{name: "503 with a BLS error", status: http.StatusServiceUnavailable, body: failed, retry: true},
 			{name: "503 with a key message", status: http.StatusServiceUnavailable, body: invalidKey, retry: true},
 			{name: "500 with a non-JSON body", status: http.StatusInternalServerError, body: "<html>busy</html>", retry: true},
-			{name: "503 with a spent quota", status: http.StatusServiceUnavailable, body: threshold, error: "quota exhausted"},
-			{name: "408 with a spent quota", status: http.StatusRequestTimeout, body: threshold, error: "quota exhausted"},
+			{name: "503 with a spent quota", status: http.StatusServiceUnavailable, body: threshold, error: "quota exhausted", text: thresholdText},
+			{name: "408 with a spent quota", status: http.StatusRequestTimeout, body: threshold, error: "quota exhausted", text: thresholdText},
 			{name: "429 without a body", status: http.StatusTooManyRequests, error: "quota exhausted"},
-			{name: "429 with a BLS error", status: http.StatusTooManyRequests, body: failed, error: "quota exhausted"},
-			{name: "401 with a key message", status: http.StatusUnauthorized, body: invalidKey, error: "authentication failed"},
+			{name: "429 with a BLS error", status: http.StatusTooManyRequests, body: failed, error: "quota exhausted", text: failedText},
+			{name: "401 with a key message", status: http.StatusUnauthorized, body: invalidKey, error: "authentication failed", text: invalidKeyText},
 			{name: "403 without a body", status: http.StatusForbidden, error: "authentication failed"},
-			{name: "400 with a key message", status: http.StatusBadRequest, body: invalidKey, error: "authentication failed"},
-			{name: "404 with a BLS error", status: http.StatusNotFound, body: failed, error: "rejected the request"},
+			{name: "400 with a key message", status: http.StatusBadRequest, body: invalidKey, error: "authentication failed", text: invalidKeyText},
+			{name: "404 with a BLS error", status: http.StatusNotFound, body: failed, error: "rejected the request", text: failedText},
 			{name: "400 with a BLS success", status: http.StatusBadRequest, body: succeeded, error: "rejected the request"},
-			{name: "200 with a BLS error", status: http.StatusOK, body: failed, error: "rejected the request"},
-			{name: "200 with a spent quota", status: http.StatusOK, body: threshold, error: "quota exhausted"},
+			{name: "200 with a BLS error", status: http.StatusOK, body: failed, error: "rejected the request", text: failedText},
+			{name: "200 with an unrecognized status", status: http.StatusOK, body: unrecognized, error: "rejected the request", text: unrecognizedText},
+			{name: "200 with a key message", status: http.StatusOK, body: invalidKey, error: "authentication failed", text: invalidKeyText},
+			{name: "200 with a spent quota", status: http.StatusOK, body: threshold, error: "quota exhausted", text: thresholdText},
 			{name: "200 with a non-JSON body", status: http.StatusOK, body: "<html>maintenance</html>", error: "malformed"},
 			{name: "200 without a status", status: http.StatusOK, body: `{"Results":{}}`, error: "malformed"},
 		} {
@@ -546,7 +556,25 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 				if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, testCase.error) || requests != 1 {
 					t.Fatalf("run = %+v after %d requests, want one request failing with %q", run, requests, testCase.error)
 				}
+				if !strings.Contains(*run.Error, testCase.text) {
+					t.Fatalf("run error %q lacks the BLS answer %q", *run.Error, testCase.text)
+				}
+				if status := client.InflationIndexLoadingStatus(); status.LastError == nil || *status.LastError != *run.Error {
+					t.Fatalf("status last_error = %v, want the run error %q", status.LastError, *run.Error)
+				}
 			})
+		}
+	})
+
+	t.Run("a timeout that outlasts the retries fails with the BLS answer", func(t *testing.T) {
+		client, fake := newLoad(t)
+		for range 3 {
+			fake.RespondNext(http.StatusRequestTimeout, `{"status":"REQUEST_NOT_PROCESSED","message":["Request timed out"],"Results":{}}`)
+		}
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil ||
+			!strings.Contains(*run.Error, "unavailable") || !strings.Contains(*run.Error, "BLS REQUEST_NOT_PROCESSED: Request timed out") || len(fake.Requests()) != 3 {
+			t.Fatalf("run = %+v after %d requests, want three attempts failing with the BLS answer", run, len(fake.Requests()))
 		}
 	})
 
