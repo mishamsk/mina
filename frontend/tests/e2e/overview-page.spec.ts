@@ -300,8 +300,14 @@ test("overview explains why real dollars are unavailable without an index", asyn
     .getByTestId("entity-overview-chart")
     .getByRole("group", { name: "Dollars" })
     .getByRole("button", { exact: true, name: "Real" });
+  const hint =
+    "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.";
   await expect(real).toBeDisabled();
-  await expect(real).toHaveAccessibleDescription(
-    "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.",
-  );
+  await expect(real).toHaveAccessibleDescription(hint);
+
+  await page
+    .getByTestId("flow-inflation-select")
+    .locator("[data-slot='tooltip-trigger']")
+    .hover();
+  await expect(page.getByRole("tooltip")).toHaveText(hint);
 });
