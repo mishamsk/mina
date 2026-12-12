@@ -6,6 +6,10 @@ import { inflationIndexLoadedEvent } from "@/features/entity-overviews";
 import { refreshOverview } from "@/features/overview";
 
 const runReadIntervalMs = 1000;
+// Consecutive failed run reads tolerated before the follow gives up; the wait
+// doubles after each failure, so the follow spans about half a minute of
+// unreadable status.
+const maxFailedRunReads = 5;
 
 const wait = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => {
@@ -14,14 +18,21 @@ const wait = (milliseconds: number): Promise<void> =>
 
 // Reads the started run until it leaves `running`. A succeeded run changed the
 // index, so flow reports re-read it; a failed run wrote nothing. A failed read
-// ends the follow, leaving Status to show the run.
+// is retried; after `maxFailedRunReads` in a row the follow ends, and open
+// reports see the load at their next refetch, as for loads started elsewhere.
 const followInflationIndexRun = async (runId: number): Promise<void> => {
+  let failedReads = 0;
   for (;;) {
-    await wait(runReadIntervalMs);
+    await wait(runReadIntervalMs * 2 ** failedReads);
     const result = await getInflationIndexLoadingRun({
       path: { operation_run_id: runId },
     });
-    if (!result.data) return;
+    if (!result.data) {
+      failedReads += 1;
+      if (failedReads >= maxFailedRunReads) return;
+      continue;
+    }
+    failedReads = 0;
     if (result.data.outcome === "running") continue;
     if (result.data.outcome === "succeeded") {
       window.dispatchEvent(new Event(inflationIndexLoadedEvent));
