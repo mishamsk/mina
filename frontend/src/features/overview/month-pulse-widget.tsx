@@ -5,10 +5,7 @@ import { ApproximateUsdAmount } from "@/features/ledger";
 import { localYearMonth } from "@/utils/date";
 
 import { UnconvertedNote } from "./unconverted-note";
-import {
-  retryMonthPulse,
-  useMonthPulseResource,
-} from "./use-month-pulse-resource";
+import { useMonthPulseResource } from "./use-month-pulse-resource";
 
 const monthLabel = (yearMonth: string): string => {
   const [year = "0", month = "1"] = yearMonth.split("-");
@@ -72,13 +69,8 @@ export const MonthPulseWidget = () => {
       </h2>
       {pulse.errorMessage ? (
         <ErrorState
-          message={
-            snapshot
-              ? "Month totals could not be refreshed."
-              : "Month totals could not be loaded."
-          }
+          message="Month totals could not be loaded."
           details={pulse.errorMessage}
-          onRetry={() => void retryMonthPulse(month)}
         />
       ) : null}
       {snapshot ? (

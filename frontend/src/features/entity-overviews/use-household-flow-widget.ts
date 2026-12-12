@@ -141,7 +141,5 @@ export const useHouseholdFlowWidget = (
     [config, widgetKey],
   );
 
-  const retry = useCallback(() => loadHouseholdFlow(query), [query]);
-
-  return { ...view, commitDataset, loadSelection, retry };
+  return { ...view, commitDataset, loadSelection };
 };

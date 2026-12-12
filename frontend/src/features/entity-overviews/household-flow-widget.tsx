@@ -60,13 +60,8 @@ export const HouseholdFlowWidget = ({
       </h2>
       {flow.errorMessage ? (
         <ErrorState
-          message={
-            dataset
-              ? "Household flow could not be refreshed."
-              : "Household flow could not be loaded."
-          }
+          message="Household flow could not be loaded."
           details={flow.errorMessage}
-          onRetry={() => void flow.retry()}
         />
       ) : null}
       {dataset ? (

@@ -240,36 +240,3 @@ test("overview recent activity opens transaction detail", async ({ page }) => {
     detail.getByTestId("transaction-detail-summary-memo"),
   ).toHaveText(memo);
 });
-
-test("overview shows a failed block's error in place while the others render", async ({
-  page,
-}) => {
-  const monthTotals = /\/api\/transactions\/month-totals\?/;
-  await page.route(monthTotals, (route) =>
-    route.fulfill({
-      json: {
-        error: { code: "internal", message: "Month totals are unavailable." },
-      },
-      status: 500,
-    }),
-  );
-
-  await page.goto("/overview");
-
-  const error = page
-    .getByRole("alert")
-    .filter({ hasText: "Month totals could not be loaded." });
-  await expect(error).toBeVisible();
-  await expect(page.getByTestId("entity-overview-chart")).toBeVisible();
-  await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
-  await expect(
-    page.getByTestId("overview-recent-activity-link").first(),
-  ).toBeVisible();
-  await expect(page.getByTestId("overview-pulse-tile")).toHaveCount(0);
-
-  await page.unroute(monthTotals);
-  await error.getByRole("button", { name: "Retry" }).click();
-
-  await expect(error).toBeHidden();
-  await expect(page.getByTestId("overview-pulse-tile")).toHaveCount(2);
-});

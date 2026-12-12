@@ -93,8 +93,6 @@ export const refreshBalances = async (): Promise<void> => {
   await Promise.all(getLoadedWidgetResourceKeys("balances").map(loadBalances));
 };
 
-export const retryBalances = (): Promise<void> => loadBalances(balancesKey);
-
 export const useBalancesResource = () => {
   const view = useWidgetResourceView("balances", balancesKey);
 

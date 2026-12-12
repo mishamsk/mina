@@ -7,7 +7,6 @@ import type {
   WidgetWidth,
 } from "@/models/page-definition";
 
-import { WidgetBoundary } from "./widget-boundary";
 import { widgetRegistry } from "./widget-registry";
 
 const rowShares: Readonly<Record<Exclude<WidgetWidth, "full">, number>> = {
@@ -35,33 +34,18 @@ const widgetRows = (
   return rows;
 };
 
-const RegisteredWidget = ({
-  pageId,
-  widget,
-}: {
-  readonly pageId: string;
-  readonly widget: PageWidget;
-}) => {
-  if (!Object.hasOwn(widgetRegistry, widget.kind)) {
-    throw new Error(`Unknown widget kind "${widget.kind}".`);
-  }
-  const Widget = widgetRegistry[widget.kind] as ComponentType<
-    WidgetProps<PageWidget["config"]>
-  >;
-  return <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />;
-};
-
 const HostedWidget = ({
   pageId,
   widget,
 }: {
   readonly pageId: string;
   readonly widget: PageWidget;
-}) => (
-  <WidgetBoundary>
-    <RegisteredWidget pageId={pageId} widget={widget} />
-  </WidgetBoundary>
-);
+}) => {
+  const Widget = widgetRegistry[widget.kind] as ComponentType<
+    WidgetProps<PageWidget["config"]>
+  >;
+  return <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />;
+};
 
 /** Renders a page definition's widgets in order, laid out from their width hints. */
 export const WidgetHost = ({

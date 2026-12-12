@@ -38,9 +38,6 @@ export const refreshMonthPulses = async (): Promise<void> => {
   );
 };
 
-export const retryMonthPulse = (month: string): Promise<void> =>
-  loadMonthPulse(month);
-
 export const useMonthPulseResource = (month: string) => {
   const view = useWidgetResourceView("monthPulse", month);
 

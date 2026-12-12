@@ -104,10 +104,6 @@ export const loadedTransactionPreviewTransactions = () =>
     (resource) => resource.snapshot?.transactions ?? [],
   );
 
-export const retryTransactionPreview = (
-  params: TransactionPreviewParams,
-): Promise<void> => loadTransactionPreview(params);
-
 export const useTransactionPreviewResource = (
   params: TransactionPreviewParams,
 ) => {
