@@ -22,10 +22,11 @@ export const useInflationIndexReadiness = () => {
   });
   const generation = useRef(0);
 
-  const read = useCallback(async (): Promise<void> => {
+  const read = useCallback(async (beforeUpdate?: () => void): Promise<void> => {
     const current = ++generation.current;
     const result = await getInflationIndex();
     if (current !== generation.current) return;
+    beforeUpdate?.();
     setState(
       result.data
         ? { status: "read", readiness: result.data.readiness }
@@ -45,10 +46,14 @@ export const useInflationIndexReadiness = () => {
     };
   }, [read]);
 
-  // The failed state stays while the retry reads, so its Retry control stays.
-  const retry = useCallback((): void => {
-    void read();
-  }, [read]);
+  // The failed state stays while the retry reads, so its Retry control stays;
+  // `beforeUpdate` runs just before the newest read's result is applied.
+  const retry = useCallback(
+    (beforeUpdate: () => void): void => {
+      void read(beforeUpdate);
+    },
+    [read],
+  );
 
   return { retry, state };
 };
