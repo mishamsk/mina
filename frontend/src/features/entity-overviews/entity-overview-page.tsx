@@ -1323,10 +1323,25 @@ export const FlowReportVisualization = ({
     dataset,
     generation: 0,
   }));
+  // A dataset the controller committed comes back through `dataset`; only an
+  // outside refresh remounts the controller, so control focus survives the
+  // user's own report changes.
+  const [committedDatasets] = useState(
+    () => new WeakSet<HouseholdFlowDataset>(),
+  );
+  const commitDataset = useCallback(
+    (next: HouseholdFlowDataset): void => {
+      committedDatasets.add(next);
+      onDatasetChange?.(next);
+    },
+    [committedDatasets, onDatasetChange],
+  );
   if (controllerState.dataset !== dataset) {
     setControllerState({
       dataset,
-      generation: controllerState.generation + 1,
+      generation: committedDatasets.has(dataset)
+        ? controllerState.generation
+        : controllerState.generation + 1,
     });
   }
 
@@ -1336,7 +1351,7 @@ export const FlowReportVisualization = ({
       categoriesUnavailable={categoriesUnavailable}
       dataset={dataset}
       load={load}
-      onDatasetChange={onDatasetChange}
+      onDatasetChange={commitDataset}
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
     />
