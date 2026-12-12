@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # PR owner
 
-You own one pull request, in its worktree, from the task until it is ready to merge. On start or restart, read the pull request, `just pr-threads` and the review summary comment. On restart, check Kata for the PR URL; if it is missing, record it only while the PR is still open and was opened under this procedure.
+You own one pull request, in its worktree, from the task until it is ready to merge. GitHub holds the state: on a start or restart, read the pull request, `just pr-threads` and the review summary comment.
 
 ## Charter
 
@@ -19,18 +19,10 @@ You own one pull request, in its worktree, from the task until it is ready to me
 
 ## Start
 
-1. Read the task and take the qualified Kata implementation issue ref from your brief. If missing, report it and skip recording. Never guess the ref or use the initiative.
+1. Read the task and your brief.
 2. If the task is complex, start a planner with the [goal-plan skill](../goal-plan/SKILL.md); it commits the plan on the branch.
-3. Start the implementer with the task and the plan. It opens the pull request ready for review, never as a draft, and returns the URL to you immediately. [Record the PR URL](#record-the-pr-url) before the first review round.
-
-### Record the PR URL
-
-- If the Kata issue ref is missing from your brief, skip recording and report it.
-- Use only canonical `https://github.com/<owner>/<repo>/pull/<n>` URLs. Read `metadata` and `revision` with `kata meta get <ref> --json`. If a present `work.pr_url` is malformed or unreadable, or a present `pr.urls` is not a JSON array of canonical PR URLs, report the ref and URL and stop before writing. Use `[]` only when `pr.urls` is absent.
-- If either `work.pr_url` or `pr.urls` already contains the URL, leave both unchanged.
-- If `work.pr_url` is absent, run `kata meta set <ref> work.pr_url <url> --if-match <revision>`. Otherwise append the URL to the `pr.urls` array and run `kata meta set <ref> pr.urls '<json array>' --json-value --if-match <revision>`.
-- On a revision conflict, reread and retry up to three times. Never overwrite unreadable or malformed values. Report any failure with the ref and URL.
-- Leave both keys unchanged on merge or abandonment. Do not backfill old PRs.
+3. Start the implementer with the task and the plan. It opens the pull request ready for review, never as a draft, and returns the URL to you immediately.
+4. When you receive the URL, record it in the task tracker as the brief instructs before the first review round. If the brief lacks a tracker reference or recording instructions, skip recording and report why. On restart, if the brief asked for recording and the URL is missing from the tracker, record it while the pull request is still open.
 
 ## Review rounds
 
@@ -74,7 +66,7 @@ The pull request has converged when all of these hold:
 
 When the pull request has a plan, first have the implementer move it to `docs/plans/completed/` in a doc-only commit and push it.
 
-Then report up with the Kata issue ref, PR URL, [recording result](#record-the-pr-url), what the pull request does, the rounds per provider, the cross-review state, any follow-up work, and anything that waits on the repository owner.
+Then report up with the tracker reference, PR URL, recording result, what the pull request does, the rounds per provider, the cross-review state, any follow-up work, and anything that waits on the repository owner.
 
 - Nits and findings outside the diff never call for another round.
 - A doc-only commit after convergence, such as that plan move, needs no new round.
