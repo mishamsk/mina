@@ -1560,13 +1560,14 @@ export const EntityOverviewPage = ({
   entityKindLabel,
   request,
 }: EntityOverviewPageProps) => {
-  const { commitReport, errorMessage, loading, notFound, report, retry } =
-    useEntityOverview(request);
-  // Chart loads fetch the whole entity response; committing the response
-  // behind a displayed dataset refreshes the page and clears a stale alert.
-  const loadedReports = useRef(
-    new WeakMap<HouseholdFlowDataset, HouseholdFlowEntityResponse>(),
-  );
+  const {
+    errorMessage,
+    loading,
+    notFound,
+    report,
+    retry,
+    setFlowReportDataset,
+  } = useEntityOverview(request);
   const loadFlowReport = useCallback(
     async (
       selection: HouseholdFlowSelection,
@@ -1575,19 +1576,9 @@ export const EntityOverviewPage = ({
         return { error: new Error("The entity scope is unavailable.") };
       }
       const result = await fetchEntityOverview(request, selection);
-      if (result.data) {
-        loadedReports.current.set(result.data.dataset, result.data);
-      }
       return { data: result.data?.dataset, error: result.error };
     },
     [request],
-  );
-  const commitFlowReportDataset = useCallback(
-    (dataset: HouseholdFlowDataset): void => {
-      const loaded = loadedReports.current.get(dataset);
-      if (loaded) commitReport(loaded);
-    },
-    [commitReport],
   );
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
@@ -1691,7 +1682,7 @@ export const EntityOverviewPage = ({
             }
             dataset={report.dataset}
             load={loadFlowReport}
-            onDatasetChange={commitFlowReportDataset}
+            onDatasetChange={setFlowReportDataset}
             reportKey={reportKey}
           />
           <TransactionPreview filters={filters} report={report} />
