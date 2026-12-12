@@ -747,29 +747,40 @@ const InflationAdjustmentControl = ({
       data-testid="flow-inflation-select"
       role="group"
     >
-      {(["none", "cpi"] as const).map((inflationAdjustment) => (
-        <Button
-          key={inflationAdjustment}
-          aria-describedby={
-            inflationAdjustment === "cpi" && hint ? hintId : undefined
-          }
-          aria-pressed={selection.inflationAdjustment === inflationAdjustment}
-          className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-          disabled={inflationAdjustment === "cpi" && !realAvailable}
-          onClick={() =>
-            onSelectionChange({
-              ...selection,
-              excludedContributorIds: [],
-              inflationAdjustment,
-            })
-          }
-          size="xs"
-          type="button"
-          variant="outline"
-        >
-          {inflationAdjustment === "none" ? "Nominal" : "Real"}
-        </Button>
-      ))}
+      {(["none", "cpi"] as const).map((inflationAdjustment) => {
+        const button = (
+          <Button
+            key={inflationAdjustment}
+            aria-describedby={
+              inflationAdjustment === "cpi" && hint ? hintId : undefined
+            }
+            aria-pressed={selection.inflationAdjustment === inflationAdjustment}
+            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            disabled={inflationAdjustment === "cpi" && !realAvailable}
+            onClick={() =>
+              onSelectionChange({
+                ...selection,
+                excludedContributorIds: [],
+                inflationAdjustment,
+              })
+            }
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            {inflationAdjustment === "none" ? "Nominal" : "Real"}
+          </Button>
+        );
+        // A disabled button takes no pointer events, so the theme's tooltip
+        // sits on a wrapper that does; the visible hint stays the description.
+        return inflationAdjustment === "cpi" && hint ? (
+          <Tooltip key={inflationAdjustment} focusable={false} label={hint}>
+            {button}
+          </Tooltip>
+        ) : (
+          button
+        );
+      })}
     </div>
   );
 };
