@@ -291,6 +291,59 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/inflation/areas:
+    get:
+      operationId: listInflationAreas
+      tags:
+        - inflation
+      summary: List the CPI areas a household may choose.
+      description: Returns the built-in BLS CPI-U area catalog, nation first, then census regions, then metro areas. The household chooses one by replacing the `inflation-index` household config section with an `InflationIndexChoice` value. The catalog says nothing about which months an area has data for.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The area catalog in its published order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationAreaListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/inflation/index:
+    get:
+      operationId: getInflationIndex
+      tags:
+        - inflation
+      summary: Read the chosen CPI index, its readiness and coverage, and its dense monthly series.
+      description: Answers every readiness state with 200. Reads only stored observations; loading runs through the `inflation-index-loading` background operation.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First month of the series to list, `YYYY-MM`.
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        - name: to
+          in: query
+          required: false
+          description: Last month of the series to list, `YYYY-MM`; not before `from`.
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The chosen index and its dense months.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/accounting-history/range:
     get:
       operationId: getAccountingHistoryRange
@@ -324,6 +377,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -335,6 +390,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowDataset"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/background-operations:
@@ -661,6 +718,73 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/status:
+    get:
+      operationId: getInflationIndexLoadingStatus
+      tags:
+        - operations
+      summary: Get inflation index loading operation status.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Inflation index loading status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexLoadingStatusResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/runs:
+    post:
+      operationId: startInflationIndexLoadingRun
+      tags:
+        - operations
+      summary: Start an inflation index loading run.
+      description: Loads the chosen CPI series from the provider over the whole load window and stores all of it or nothing. With no index chosen the run succeeds without contacting the provider.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "202":
+          description: Inflation index loading was invoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRunReferenceResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/inflation-index-loading/runs/{operation_run_id}:
+    parameters:
+      - name: operation_run_id
+        description: "Numeric identifier of the background-operation run."
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getInflationIndexLoadingRun
+      tags:
+        - operations
+      summary: Get one inflation index loading run.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Inflation index loading run status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationIndexLoadingRun"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/categories:
     get:
       operationId: listCategories
@@ -918,6 +1042,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -929,6 +1055,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/categories/set-hidden:
@@ -1062,6 +1190,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1073,6 +1203,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags:
@@ -1322,6 +1454,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1333,6 +1467,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags/set-hidden:
@@ -1466,6 +1602,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1477,6 +1615,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/members:
@@ -4282,6 +4422,20 @@ components:
       description: Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
       schema:
         $ref: "#/components/schemas/HouseholdFlowTrend"
+    HouseholdFlowInflationAdjustment:
+      name: inflation_adjustment
+      in: query
+      required: false
+      description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index."
+      schema:
+        $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
+    HouseholdFlowInflationBasePeriod:
+      name: inflation_base_period
+      in: query
+      required: false
+      description: Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+      schema:
+        type: string
   responses:
     Unauthenticated:
       description: Authentication is required or the supplied credential is invalid.
@@ -6089,10 +6243,41 @@ components:
         end_date:
           type: string
           format: date
+    HouseholdFlowInflationAdjustment:
+      type: string
+      enum:
+        - none
+        - cpi
+    HouseholdFlowInflationDisclosure:
+      type: object
+      additionalProperties: false
+      description: "Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation."
+      required: [source, area, area_label, base_period, first, last, retrieved_at]
+      properties:
+        source:
+          type: string
+          enum:
+            - bls-cpi-u
+        area:
+          type: string
+        area_label:
+          type: string
+        base_period:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        first:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        last:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        retrieved_at:
+          type: string
+          format: date-time
     HouseholdFlowConfiguration:
       type: object
       additionalProperties: false
-      required: [core_metric, breakdown_dimension, bar_groups, grain, period_count, anchor_period, named_series_count, excluded_contributor_ids, trend]
+      required: [core_metric, breakdown_dimension, bar_groups, grain, period_count, anchor_period, named_series_count, excluded_contributor_ids, trend, inflation_adjustment, inflation_base_period]
       properties:
         core_metric:
           $ref: "#/components/schemas/HouseholdFlowCoreMetric"
@@ -6123,6 +6308,13 @@ components:
             minLength: 1
         trend:
           $ref: "#/components/schemas/HouseholdFlowTrend"
+        inflation_adjustment:
+          $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
+        inflation_base_period:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Effective base month of a CPI-adjusted dataset; null for nominal datasets.
     HouseholdFlowBreakdownSeries:
       type: object
       additionalProperties: false
@@ -6242,6 +6434,8 @@ components:
             $ref: "#/components/schemas/HouseholdFlowPeriod"
         excluded_activity:
           $ref: "#/components/schemas/HouseholdFlowExcludedActivity"
+        inflation:
+          $ref: "#/components/schemas/HouseholdFlowInflationDisclosure"
     HouseholdFlowEntityResponse:
       type: object
       additionalProperties: false
@@ -6654,11 +6848,13 @@ components:
         - database-backup
         - audit-log-compaction
         - recurring-catch-up
+        - inflation-index-loading
       x-enum-varnames:
         - BackgroundOperationIdExchangeRateLoading
         - BackgroundOperationIdDatabaseBackup
         - BackgroundOperationIdAuditLogCompaction
         - BackgroundOperationIdRecurringCatchUp
+        - BackgroundOperationIdInflationIndexLoading
     BackgroundOperationRunOutcome:
       type: string
       enum:
@@ -6900,6 +7096,57 @@ components:
           type: integer
           format: int64
           minimum: 0
+    InflationIndexLoadingStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - operation_id
+        - enabled
+        - schedule_utc
+        - state
+        - run_count
+        - completed_run_revision
+      properties:
+        operation_id:
+          type: string
+          enum:
+            - inflation-index-loading
+        enabled:
+          type: boolean
+          description: Whether long-running hosts load the index at startup and on the schedule.
+        schedule_utc:
+          type: string
+          description: Five-field cron-style schedule interpreted in UTC.
+        state:
+          type: string
+          enum:
+            - idle
+            - running
+          x-enum-varnames:
+            - InflationIndexLoadingStatusResponseStateIdle
+            - InflationIndexLoadingStatusResponseStateRunning
+        last_started_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_success:
+          type: boolean
+          nullable: true
+        last_error:
+          type: string
+          nullable: true
+        run_count:
+          type: integer
+          format: int64
+          minimum: 0
+        completed_run_revision:
+          type: integer
+          format: int64
+          minimum: 0
     OperationRunReferenceResponse:
       type: object
       additionalProperties: false
@@ -6919,6 +7166,7 @@ components:
             - database-backup
             - audit-log-compaction
             - recurring-catch-up
+            - inflation-index-loading
         status_url:
           type: string
     BackgroundOperationRun:
@@ -6994,6 +7242,17 @@ components:
               type: string
               enum:
                 - recurring-catch-up
+    InflationIndexLoadingRun:
+      allOf:
+        - $ref: "#/components/schemas/BackgroundOperationRun"
+        - type: object
+          required:
+            - operation_id
+          properties:
+            operation_id:
+              type: string
+              enum:
+                - inflation-index-loading
     BackgroundOperationRunListResponse:
       type: object
       additionalProperties: false
@@ -7124,6 +7383,133 @@ components:
           minimum: 1
         value:
           $ref: "#/components/schemas/HouseholdConfigValue"
+    InflationIndexChoice:
+      type: object
+      additionalProperties: false
+      description: Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+      properties:
+        source:
+          type: string
+          enum:
+            - bls-cpi-u
+          description: BLS CPI-U, all items, not seasonally adjusted.
+        area:
+          type: string
+          description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+    InflationIndexReadiness:
+      type: string
+      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover."
+      enum:
+        - not_configured
+        - no_data
+        - stale
+        - ready
+    InflationIndexMonthKind:
+      type: string
+      description: "`published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value."
+      enum:
+        - published
+        - interpolated
+        - carried
+    InflationIndexMonth:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - value
+        - kind
+      properties:
+        month:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        value:
+          type: string
+          description: JSON string, not a JSON number. Index value with 8 fractional digits.
+          pattern: ^[0-9]{1,10}\.[0-9]{8}$
+        kind:
+          $ref: "#/components/schemas/InflationIndexMonthKind"
+    InflationIndexResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - readiness
+        - choice
+        - area
+        - series
+        - first
+        - last
+        - retrieved_at
+        - notice
+        - months
+      properties:
+        readiness:
+          $ref: "#/components/schemas/InflationIndexReadiness"
+        choice:
+          $ref: "#/components/schemas/InflationIndexChoice"
+        area:
+          allOf:
+            - $ref: "#/components/schemas/InflationArea"
+          nullable: true
+          description: The chosen catalog area; null when no index is chosen.
+        series:
+          type: string
+          nullable: true
+          description: Provider series id of the chosen area, such as `CUURS49BSA0`.
+        first:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+        last:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Latest published month of the chosen series.
+        retrieved_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Latest time any observation of the chosen series was loaded.
+        notice:
+          type: string
+          nullable: true
+          description: Source notice to show with values derived from the index; null when no index is chosen.
+        months:
+          type: array
+          description: Dense months with an index inside the requested range, oldest first; months without an index are not listed.
+          items:
+            $ref: "#/components/schemas/InflationIndexMonth"
+    InflationAreaKind:
+      type: string
+      enum:
+        - national
+        - region
+        - metro
+    InflationArea:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - label
+        - kind
+      properties:
+        code:
+          type: string
+          description: BLS area code used as the `area` of an `InflationIndexChoice`.
+        label:
+          type: string
+        kind:
+          $ref: "#/components/schemas/InflationAreaKind"
+    InflationAreaListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - areas
+      properties:
+        areas:
+          type: array
+          items:
+            $ref: "#/components/schemas/InflationArea"
     SettingControlKind:
       type: string
       enum:

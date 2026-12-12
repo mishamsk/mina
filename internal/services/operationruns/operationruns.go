@@ -20,6 +20,8 @@ const (
 	AuditLogCompactionOperationID OperationID = "audit-log-compaction"
 	// RecurringCatchUpOperationID identifies automatic and manual recurring catch-up.
 	RecurringCatchUpOperationID OperationID = "recurring-catch-up"
+	// InflationIndexLoadingOperationID identifies automatic and manual inflation index loading.
+	InflationIndexLoadingOperationID OperationID = "inflation-index-loading"
 )
 
 // RunStatus is the observable lifecycle state of one operation invocation.
@@ -99,6 +101,20 @@ type RecurringCatchUpStatus struct {
 	CompletedRunRevision int64
 }
 
+// InflationIndexLoadingStatus is the public status for inflation index loading.
+type InflationIndexLoadingStatus struct {
+	ID                   OperationID
+	Enabled              bool
+	ScheduleUTC          string
+	State                string
+	LastStartedAt        *time.Time
+	LastCompletedAt      *time.Time
+	LastSuccess          *bool
+	LastError            *string
+	RunCount             int64
+	CompletedRunRevision int64
+}
+
 // RunTrigger identifies how one operation invocation was initiated.
 type RunTrigger string
 
@@ -142,6 +158,11 @@ type RecurringCatchUpRun struct {
 	RunEnvelope
 }
 
+// InflationIndexLoadingRun is the concrete inflation index loading run detail.
+type InflationIndexLoadingRun struct {
+	RunEnvelope
+}
+
 // OperationConfig contains observable configuration for one registered operation.
 type OperationConfig struct {
 	Enabled     bool
@@ -160,6 +181,7 @@ type Config struct {
 	DatabaseBackup      OperationConfig
 	AuditLogCompaction  OperationConfig
 	RecurringCatchUp    RecurringCatchUpConfig
+	InflationIndex      OperationConfig
 }
 
 // Repository stores background operation invocations.
@@ -328,6 +350,28 @@ func (s *Service) RecurringCatchUpStatus(ctx context.Context) (RecurringCatchUpS
 	}, nil
 }
 
+// InflationIndexLoadingStatus returns inflation index loading operation status.
+func (s *Service) InflationIndexLoadingStatus(ctx context.Context) (InflationIndexLoadingStatus, error) {
+	count, latest, running, err := s.repo.RunStats(ctx, InflationIndexLoadingOperationID)
+	if err != nil {
+		return InflationIndexLoadingStatus{}, err
+	}
+
+	lastStartedAt, lastCompletedAt, lastSuccess, lastError := latestRunFields(latest)
+	return InflationIndexLoadingStatus{
+		ID:                   InflationIndexLoadingOperationID,
+		Enabled:              s.config.InflationIndex.Enabled,
+		ScheduleUTC:          s.config.InflationIndex.ScheduleUTC,
+		State:                state(running),
+		LastStartedAt:        lastStartedAt,
+		LastCompletedAt:      lastCompletedAt,
+		LastSuccess:          lastSuccess,
+		LastError:            lastError,
+		RunCount:             count,
+		CompletedRunRevision: count,
+	}, nil
+}
+
 // TriggerExchangeRateLoadingOperation triggers one asynchronous exchange-rate loading operation.
 func (s *Service) TriggerExchangeRateLoadingOperation(ctx context.Context) (RunEnvelope, error) {
 	if s.trigger == nil {
@@ -365,6 +409,15 @@ func (s *Service) TriggerRecurringCatchUpOperation(ctx context.Context) (RunEnve
 	}
 
 	return s.trigger.Trigger(ctx, RecurringCatchUpOperationID)
+}
+
+// TriggerInflationIndexLoadingOperation triggers one asynchronous inflation index loading operation.
+func (s *Service) TriggerInflationIndexLoadingOperation(ctx context.Context) (RunEnvelope, error) {
+	if s.trigger == nil {
+		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
+	}
+
+	return s.trigger.Trigger(ctx, InflationIndexLoadingOperationID)
 }
 
 // GetExchangeRateLoadingRun returns one exchange-rate loading operation run.
@@ -407,6 +460,16 @@ func (s *Service) GetRecurringCatchUpRun(ctx context.Context, runID int64) (Recu
 	return RecurringCatchUpRun{RunEnvelope: run}, nil
 }
 
+// GetInflationIndexLoadingRun returns one inflation index loading operation run.
+func (s *Service) GetInflationIndexLoadingRun(ctx context.Context, runID int64) (InflationIndexLoadingRun, error) {
+	run, err := s.getRun(ctx, InflationIndexLoadingOperationID, runID)
+	if err != nil {
+		return InflationIndexLoadingRun{}, err
+	}
+
+	return InflationIndexLoadingRun{RunEnvelope: run}, nil
+}
+
 func (s *Service) getRun(ctx context.Context, operationID OperationID, runID int64) (RunEnvelope, error) {
 	run, err := s.repo.GetRun(ctx, runID)
 	if err != nil {
@@ -438,6 +501,7 @@ func (s *Service) registeredOperations() []OperationID {
 		DatabaseBackupOperationID,
 		AuditLogCompactionOperationID,
 		RecurringCatchUpOperationID,
+		InflationIndexLoadingOperationID,
 	}
 }
 

@@ -1,5 +1,6 @@
 # Stdio and Streamable HTTP expose one shared MCP registry beside REST and the web UI.
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 env TEST_MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 env TEST_MINA_API_KEY_PREFIX=EQO-K-an

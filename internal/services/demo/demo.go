@@ -12,6 +12,8 @@ import (
 	"github.com/mishamsk/mina/internal/services/categories"
 	"github.com/mishamsk/mina/internal/services/creditlimits"
 	"github.com/mishamsk/mina/internal/services/exchangerates"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	"github.com/mishamsk/mina/internal/services/tags"
@@ -40,8 +42,11 @@ type Services struct {
 	CreditLimits  *creditlimits.Service
 	ExchangeRates *exchangerates.Service
 	Recurring     *recurring.Service
-	Templates     *transactiontemplates.Service
-	Transactions  *transactions.Service
+	// HouseholdConfig and Inflation must share the seed's transaction like every other service.
+	HouseholdConfig *householdconfig.Service
+	Inflation       *inflation.Service
+	Templates       *transactiontemplates.Service
+	Transactions    *transactions.Service
 }
 
 // Summary reports seeded demo data counts.
@@ -59,6 +64,9 @@ type Summary struct {
 
 // DefaultMaxMonths is the default demo history window.
 const DefaultMaxMonths = 6
+
+// inflationHistoryMonths is how many months before the anchor month the demo CPI index starts.
+const inflationHistoryMonths = 12
 
 // Service owns deterministic demo seeding use cases.
 type Service struct {
@@ -117,7 +125,7 @@ func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMon
 func ValidateAnchorDate(anchorDate values.CivilDate) error {
 	const latestTemplateOffsetDays = 12
 
-	historyStart := monthsBefore(anchorDate.Time(), DefaultMaxMonths)
+	historyStart := monthsBefore(anchorDate.Time(), max(DefaultMaxMonths, inflationHistoryMonths))
 	latestTemplateDate := anchorDate.Time().AddDate(0, 0, latestTemplateOffsetDays)
 	if historyStart.Year() < 0 || latestTemplateDate.Year() > 9999 {
 		return services.InvalidRequest("demo anchor date is outside the supported seed range")
@@ -162,7 +170,49 @@ func (b *seedBuilder) seed(ctx context.Context) error {
 	if err := b.seedTransactionTemplates(ctx); err != nil {
 		return err
 	}
+	if err := b.seedInflationIndex(ctx); err != nil {
+		return err
+	}
 
+	return nil
+}
+
+// seedInflationIndex chooses the national CPI area and stores deterministic synthetic observations for the
+// twelve months before the anchor month, leaving one month unpublished so it interpolates; the anchor month is carried.
+func (b *seedBuilder) seedInflationIndex(ctx context.Context) error {
+	current, err := b.services.HouseholdConfig.Get(ctx, inflation.SectionName)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", inflation.SectionName, err)
+	}
+	const area = "0000"
+	choice := json.RawMessage(`{"source":"` + inflation.SourceBLSCPIU + `","area":"` + area + `"}`)
+	if _, err := b.services.HouseholdConfig.Replace(ctx, inflation.SectionName, current.Revision, choice); err != nil {
+		return fmt.Errorf("choose demo CPI area: %w", err)
+	}
+	anchorMonth := inflation.MonthStart(b.anchorDate).Time()
+	series := inflation.SeriesID(area)
+	const unpublished = inflationHistoryMonths - 4
+	observations := make([]inflation.SeriesObservation, 0, inflationHistoryMonths-1)
+	for offset := range inflationHistoryMonths {
+		if offset == unpublished {
+			continue
+		}
+		thousandths := 310000 + 813*offset + 97*(offset%4)
+		observations = append(observations, inflation.SeriesObservation{
+			Series: series,
+			Month:  values.CivilDateFromTime(anchorMonth.AddDate(0, offset-inflationHistoryMonths, 0)),
+			Value:  mustDecimal(fmt.Sprintf("%d.%03d", thousandths/1000, thousandths%1000)),
+		})
+	}
+	if err := b.services.Inflation.StoreObservations(ctx, inflation.Batch{
+		Source:       inflation.SourceBLSCPIU,
+		Series:       series,
+		FirstMonth:   values.CivilDateFromTime(anchorMonth.AddDate(0, -inflationHistoryMonths, 0)),
+		LastMonth:    values.CivilDateFromTime(anchorMonth.AddDate(0, -1, 0)),
+		Observations: observations,
+	}); err != nil {
+		return fmt.Errorf("store demo CPI observations: %w", err)
+	}
 	return nil
 }
 

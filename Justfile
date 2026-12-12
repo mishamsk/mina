@@ -537,7 +537,7 @@ ui-evidence port="18083": build
     while IFS= read -r name; do
         unset "$name"
     done < <(compgen -e | grep '^MINA_' || true)
-    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false
+    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false MINA_INFLATION_AUTO_LOAD_ENABLED=false
 
     echo "UI evidence: demo data anchored at $anchor_date on a throwaway database; capture at a 1440x900 viewport"
     ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --demo --demo-anchor-date "$anchor_date" &

@@ -15,6 +15,8 @@
 - Accounting schema helpers provide process-unique names without wall time, randomness, or UUIDs so repeated test runs can safely share one DuckDB process.
 - Clients configured with `WithDuckDBTimeZone` own one DuckDB session whose timezone is set before database startup.
 - Complete-replacement helpers send the transaction ETag so scenarios exercise the public concurrency contract; `ReplaceTransactionRetainingRecords` retains identities by position, while `ReplaceTransactionWithNewRecords` intentionally omits them.
+- Every client routes BLS requests to a transport that fails the test unless `WithFakeBLS` installs a fake; `FakeBLS` answers like BLS for the requested years, records each request body, scripts per-request failures in order, and replays recorded answers from `testdata/bls`.
+- `WithBLSRegistrationKey` and `WithDatabaseEncryptionKey` set their environment secret only while the client is composed; every client first clears both.
 - Household config fixtures inject feature definitions through runtime composition; `HouseholdConfigFixture` selects the validator generation and section name a reopened database meets.
 
 ## Boundaries

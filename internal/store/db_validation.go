@@ -20,7 +20,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "4c67736e223321a3407f0d71dd700ddb588ec324dd465b476a2479e7d570bbf1"
+const PinnedMigrationContentHash = "9bb3d90d03d7703fb06e788877bbe6be4074a8a8675e59b1f6b2c814f9e0ed6c"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -208,6 +208,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.unpairedExternalIdentifierFindings,
 		s.memoWhitespaceFindings,
 		s.householdConfigFindings,
+		s.inflationIndexObservationFindings,
 	}
 	for _, check := range queryChecks {
 		checkFindings, err := check(ctx)
@@ -246,6 +247,13 @@ SELECT 1 FROM `+s.db.accountingName("household_config")+`
 WHERE NOT regexp_full_match(section, '`+householdconfig.SectionNamePattern+`')
    OR revision < 1 OR json_type(value) <> 'OBJECT'
 )`, dbvalidation.SeverityError, "household_config contains an invalid section, revision, or JSON object")
+}
+
+func (s *DBValidationStore) inflationIndexObservationFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("inflation_index_observation")+`
+WHERE index_value <= 0 OR month <> date_trunc('month', month) OR source = '' OR series = ''
+)`, dbvalidation.SeverityError, "inflation_index_observation contains a non-positive value, a date that is not the first of its month, or an empty source or series")
 }
 
 func (s *DBValidationStore) fixedSystemAccountFindings(ctx context.Context) ([]dbvalidation.Finding, error) {

@@ -283,6 +283,7 @@ const startMina = async ({
       ...inheritedEnvironment,
       MINA_BACKUP_FILE_DIRECTORY: backupDirectory,
       MINA_FX_AUTO_LOAD_ENABLED: "false",
+      MINA_INFLATION_AUTO_LOAD_ENABLED: "false",
       ...environment,
     },
     stdio: ["ignore", "pipe", "pipe"],

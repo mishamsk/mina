@@ -57,8 +57,9 @@ func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t 
 	ctx := context.Background()
 	configuration, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
-	if len(configuration.JSON200.Sections) != 0 {
-		t.Fatalf("migrated configuration sections = %+v, want none before feature registration", configuration.JSON200.Sections)
+	if len(configuration.JSON200.Sections) != 1 || configuration.JSON200.Sections[0].Section != apptest.InflationIndexSection ||
+		string(configuration.JSON200.Sections[0].Value) != `{}` || configuration.JSON200.Sections[0].Revision != 1 {
+		t.Fatalf("migrated configuration sections = %+v, want only the registered defaults", configuration.JSON200.Sections)
 	}
 	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
 	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
@@ -380,5 +381,34 @@ func assertMigratedTransaction(t *testing.T, transaction httpclient.Transaction,
 		if record.RecordId != expected.id || record.AccountId != expected.accountID || record.Amount != expected.amount || record.Currency != "USD" {
 			t.Fatalf("transaction %d record %d = %+v, want id=%d account_id=%d amount=%s currency=USD", transaction.TransactionId, index, record, expected.id, expected.accountID, expected.amount)
 		}
+	}
+}
+
+func TestMigrationV21AddsInflationObservationsWithoutChangingExistingAccountingData(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 20)
+	ctx := context.Background()
+	client.AssertHouseholdConfigValue(apptest.InflationIndexSection, `{}`, 1)
+	if index := client.InflationIndex("", ""); index.Readiness != httpclient.NotConfigured || len(index.Months) != 0 {
+		t.Fatalf("index after migration = %+v, want not configured", index)
+	}
+	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
+	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
+	if transactions.JSON200.TotalCount != 1 || len(transactions.JSON200.Transactions) != 1 {
+		t.Fatalf("preserved transactions = total %d rows %d, want 1", transactions.JSON200.TotalCount, len(transactions.JSON200.Transactions))
+	}
+	transaction := transactions.JSON200.Transactions[0]
+	if transaction.TransactionId != 8 || transaction.InitiatedDate.String() != "2019-03-15" || len(transaction.Records) != 2 {
+		t.Fatalf("preserved transaction = %+v", transaction)
+	}
+	for _, record := range transaction.Records {
+		want := map[int64]string{9: "-42.50000000", 10: "42.50000000"}[record.RecordId]
+		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+			t.Fatalf("preserved journal record = %+v", record)
+		}
+	}
+	category, err := client.REST().GetCategoryWithResponse(ctx, 7, nil)
+	requireClientResponse(t, "read preserved category", err, category.StatusCode(), http.StatusOK, category.Body)
+	if category.JSON200.Fqn != "Food:Groceries" {
+		t.Fatalf("preserved category = %+v", category.JSON200)
 	}
 }

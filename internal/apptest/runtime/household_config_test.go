@@ -18,7 +18,7 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	ctx := context.Background()
 	listed, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "discover household config", err, listed.StatusCode(), http.StatusOK, listed.Body)
-	if len(listed.JSON200.Sections) != 2 || listed.JSON200.Sections[0].Section != "exchange-rate-source" || listed.JSON200.Sections[1].Section != "reporting-policy" {
+	if len(listed.JSON200.Sections) != 3 || listed.JSON200.Sections[0].Section != "exchange-rate-source" || listed.JSON200.Sections[1].Section != apptest.InflationIndexSection || listed.JSON200.Sections[2].Section != "reporting-policy" {
 		t.Fatalf("discovered sections = %+v", listed.JSON200.Sections)
 	}
 	for _, record := range listed.JSON200.Sections {
@@ -67,7 +67,7 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	}
 	current, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "read effective configuration", err, current.StatusCode(), http.StatusOK, current.Body)
-	if string(current.JSON200.Sections[0].Value) != `{"mode":"manual"}` || string(current.JSON200.Sections[1].Value) != exact {
+	if string(current.JSON200.Sections[0].Value) != `{"mode":"manual"}` || string(current.JSON200.Sections[2].Value) != exact {
 		t.Fatalf("effective configuration = %+v", current.JSON200.Sections)
 	}
 }
@@ -130,7 +130,7 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	withoutDefinitions := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
 	hidden, err := withoutDefinitions.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "read without registered feature", err, hidden.StatusCode(), http.StatusOK, hidden.Body)
-	if len(hidden.JSON200.Sections) != 0 {
+	if len(hidden.JSON200.Sections) != 1 || hidden.JSON200.Sections[0].Section != apptest.InflationIndexSection {
 		t.Fatalf("unregistered persisted sections leaked into discovery: %+v", hidden.JSON200.Sections)
 	}
 	hiddenRead, err := withoutDefinitions.REST().GetHouseholdConfigWithResponse(ctx, "reporting-policy")

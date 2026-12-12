@@ -10,6 +10,11 @@ import (
 // snapshots.
 const DatabaseEncryptionKeyEnvironment = "MINA_DATABASE_ENCRYPTION_KEY"
 
+// BLSRegistrationKeyEnvironment is the sole source of the optional BLS Public
+// Data API registration key. The key is deliberately outside Config and
+// settings snapshots.
+const BLSRegistrationKeyEnvironment = "MINA_BLS_REGISTRATION_KEY"
+
 // APIKeyEnvironment is the sole source used by remote Mina client modes.
 const APIKeyEnvironment = "MINA_API_KEY"
 
@@ -28,4 +33,10 @@ func DatabaseEncryptionKeyFromEnvironment() (string, error) {
 // it to Config or settings snapshots.
 func APIKeyFromEnvironment() string {
 	return os.Getenv(APIKeyEnvironment)
+}
+
+// BLSRegistrationKeyFromEnvironment returns the optional BLS registration key
+// without admitting it to the ordinary configuration system.
+func BLSRegistrationKeyFromEnvironment() string {
+	return os.Getenv(BLSRegistrationKeyEnvironment)
 }

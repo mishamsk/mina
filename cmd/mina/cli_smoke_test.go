@@ -50,6 +50,7 @@ func TestIntegrationScripts(t *testing.T) {
 			"duckdbtouch":      testscriptDuckDBTouch,
 			"freeport":         testscriptFreePort,
 			"frankfurter":      testscriptFrankfurter,
+			"blsstub":          testscriptBLSStub,
 			"httpget":          testscriptHTTPGet,
 			"httpwait":         testscriptHTTPWait,
 			"localdate":        testscriptLocalDate,
@@ -530,6 +531,86 @@ func testscriptFrankfurter(ts *testscript.TestScript, neg bool, args []string) {
 	})
 	_, err = fmt.Fprintln(ts.Stdout(), baseURL)
 	ts.Check(err)
+}
+
+// testscriptBLSStub serves BLS Public Data API answers that require the expected registration key.
+// Every requested series gets a published value for each month before the current one.
+func testscriptBLSStub(ts *testscript.TestScript, neg bool, args []string) {
+	if neg {
+		ts.Fatalf("blsstub does not support negation")
+	}
+	if len(args) != 2 {
+		ts.Fatalf("usage: blsstub url_env_var registration_key")
+	}
+	urlEnvVar, wantKey := args[0], args[1]
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/publicAPI/v2/timeseries/data/" {
+			http.NotFound(w, r)
+			return
+		}
+		var request struct {
+			SeriesID        []string `json:"seriesid"`
+			StartYear       string   `json:"startyear"`
+			EndYear         string   `json:"endyear"`
+			RegistrationKey string   `json:"registrationkey"`
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.RegistrationKey != wantKey {
+			_, _ = io.WriteString(w, `{"status":"REQUEST_NOT_PROCESSED","message":["The key provided by the User is invalid."],"Results":{}}`)
+			return
+		}
+		startYear, startErr := strconv.Atoi(request.StartYear)
+		endYear, endErr := strconv.Atoi(request.EndYear)
+		if startErr != nil || endErr != nil || endYear-startYear+1 > 20 {
+			_, _ = io.WriteString(w, `{"status":"REQUEST_FAILED","message":["Invalid year range"],"Results":{}}`)
+			return
+		}
+		currentMonth := time.Now()
+		currentMonth = time.Date(currentMonth.Year(), currentMonth.Month(), 1, 0, 0, 0, 0, time.UTC)
+		series := []map[string]any{}
+		messages := []string{}
+		for _, seriesID := range request.SeriesID {
+			data := []map[string]string{}
+			for year := endYear; year >= startYear; year-- {
+				rows := 0
+				for month := time.Date(year, time.December, 1, 0, 0, 0, 0, time.UTC); month.Year() == year; month = month.AddDate(0, -1, 0) {
+					if !month.Before(currentMonth) {
+						continue
+					}
+					rows++
+					data = append(data, map[string]string{
+						"year": strconv.Itoa(year), "period": fmt.Sprintf("M%02d", int(month.Month())),
+						"value": fmt.Sprintf("%d.000", 100+year%100),
+					})
+				}
+				if rows == 0 {
+					messages = append(messages, fmt.Sprintf("No Data Available for Series %s Year: %d", seriesID, year))
+				}
+			}
+			series = append(series, map[string]any{"seriesID": seriesID, "data": data})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "REQUEST_SUCCEEDED", "message": messages, "Results": map[string]any{"series": series}})
+	})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	ts.Check(err)
+	baseURL := "http://" + listener.Addr().String() + "/publicAPI/v2"
+	ts.Setenv(urlEnvVar, baseURL)
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	done := make(chan error, 1)
+	go func() {
+		defer close(done)
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			done <- err
+		}
+	}()
+	ts.Defer(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+		if err := <-done; err != nil {
+			ts.Fatalf("serve BLS test server: %v", err)
+		}
+	})
 }
 
 type frankfurterTestRow struct {

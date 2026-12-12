@@ -1,5 +1,6 @@
 # The generated remote client covers representative list, path, and JSON-body shapes.
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 freeport
 exec mina --config-file client-config.toml serve --db $WORK/client-remote.db --yes --host 127.0.0.1 --port $PORT --quiet &server&

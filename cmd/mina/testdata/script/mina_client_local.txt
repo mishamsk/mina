@@ -1,5 +1,6 @@
 # A fresh local target is created, migrated, and served in-process without a listener.
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=
 exec mina --config-file local-config.toml client --db $WORK/local.db --yes tags create --json '{"fqn":"LocalCLI"}'
 stdout '"fqn":"LocalCLI"'

@@ -336,6 +336,7 @@ services:
     command: ["serve", "--demo"]
     environment:
       MINA_FX_AUTO_LOAD_ENABLED: "false"
+      MINA_INFLATION_AUTO_LOAD_ENABLED: "false"
 YAML
     cat > "$TRAEFIK_OVERRIDE" <<'YAML'
 services:
@@ -663,6 +664,7 @@ assert_missing_auth_file_fails_closed() {
         -e XDG_CONFIG_HOME=/config \
         -e XDG_CACHE_HOME=/cache \
         -e MINA_FX_AUTO_LOAD_ENABLED=false \
+        -e MINA_INFLATION_AUTO_LOAD_ENABLED=false \
         -v "$missing_dir:/config/mina" \
         -v "$missing_backups:/backups" \
         -v "$missing_data:/data" \
@@ -711,6 +713,7 @@ assert_auth_only_bootstrap_retry() {
         -e XDG_CONFIG_HOME=/config \
         -e XDG_CACHE_HOME=/cache \
         -e MINA_FX_AUTO_LOAD_ENABLED=false \
+        -e MINA_INFLATION_AUTO_LOAD_ENABLED=false \
         -v "$retry_dir:/config/mina" \
         -v "$retry_backups:/backups" \
         -v "$retry_data:/data" \

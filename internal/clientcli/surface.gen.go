@@ -1665,6 +1665,19 @@ func Operations() []Operation {
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
 					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
+					},
 				},
 			},
 			Invoke: invokeGetCategoryGroupOverview,
@@ -1732,6 +1745,19 @@ func Operations() []Operation {
 						Description: "Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.",
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
+					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
 					},
 				},
 			},
@@ -1934,9 +1960,76 @@ func Operations() []Operation {
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
 					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
+					},
 				},
 			},
 			Invoke: invokeGetHouseholdFlowReport,
+		},
+		{
+			ID:          "getInflationIndex",
+			Method:      "GET",
+			Path:        "/api/inflation/index",
+			Summary:     "Read the chosen CPI index, its readiness and coverage, and its dense monthly series.",
+			Description: "Answers every readiness state with 200. Reads only stored observations; loading runs through the `inflation-index-loading` background operation.",
+			CLI:         CLIOperation{Area: "inflation", Name: "index"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "from",
+						Type:        "string",
+						Description: "First month of the series to list, `YYYY-MM`.",
+						Required:    false,
+					},
+					{
+						Name:        "to",
+						Type:        "string",
+						Description: "Last month of the series to list, `YYYY-MM`; not before `from`.",
+						Required:    false,
+					},
+				},
+			},
+			Invoke: invokeGetInflationIndex,
+		},
+		{
+			ID:          "getInflationIndexLoadingRun",
+			Method:      "GET",
+			Path:        "/api/background-operations/inflation-index-loading/runs/{operation_run_id}",
+			Summary:     "Get one inflation index loading run.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "get-inflation-index-loading-run"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "operation_run_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the background-operation run.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetInflationIndexLoadingRun,
+		},
+		{
+			ID:          "getInflationIndexLoadingStatus",
+			Method:      "GET",
+			Path:        "/api/background-operations/inflation-index-loading/status",
+			Summary:     "Get inflation index loading operation status.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "inflation-index-loading-status"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeGetInflationIndexLoadingStatus,
 		},
 		{
 			ID:          "getMember",
@@ -2112,6 +2205,19 @@ func Operations() []Operation {
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
 					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
+					},
 				},
 			},
 			Invoke: invokeGetTagGroupOverview,
@@ -2179,6 +2285,19 @@ func Operations() []Operation {
 						Description: "Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.",
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
+					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
 					},
 				},
 			},
@@ -2425,7 +2544,7 @@ func Operations() []Operation {
 						Type:        "string",
 						Description: "Filter run history to one registered background-operation type.",
 						Required:    false,
-						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up"},
+						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading"},
 					},
 					{
 						Name:        "limit",
@@ -2712,6 +2831,16 @@ func Operations() []Operation {
 			CLI:         CLIOperation{Area: "household-config", Name: "list"},
 			Input:       InputDescriptor{},
 			Invoke:      invokeListHouseholdConfig,
+		},
+		{
+			ID:          "listInflationAreas",
+			Method:      "GET",
+			Path:        "/api/inflation/areas",
+			Summary:     "List the CPI areas a household may choose.",
+			Description: "Returns the built-in BLS CPI-U area catalog, nation first, then census regions, then metro areas. The household chooses one by replacing the `inflation-index` household config section with an `InflationIndexChoice` value. The catalog says nothing about which months an area has data for.",
+			CLI:         CLIOperation{Area: "inflation", Name: "areas"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeListInflationAreas,
 		},
 		{
 			ID:          "listMembers",
@@ -4217,6 +4346,26 @@ func Operations() []Operation {
 			Invoke: invokeStartExchangeRateLoadingRun,
 		},
 		{
+			ID:          "startInflationIndexLoadingRun",
+			Method:      "POST",
+			Path:        "/api/background-operations/inflation-index-loading/runs",
+			Summary:     "Start an inflation index loading run.",
+			Description: "Loads the chosen CPI series from the provider over the whole load window and stores all of it or nothing. With no index chosen the run succeeds without contacting the provider.",
+			CLI: CLIOperation{
+				Area: "operations", Name: "start-inflation-index-loading",
+				RunWait: &RunWait{
+					StatusOperationID:   "getInflationIndexLoadingRun",
+					RunIDResponseField:  "operation_run_id",
+					StatusPathParameter: "operation_run_id",
+					TerminalField:       "outcome",
+					TerminalValues:      []string{"succeeded", "failed", "skipped", "canceled"},
+					FailureValues:       []string{"failed", "canceled"},
+				},
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeStartInflationIndexLoadingRun,
+		},
+		{
 			ID:          "startRecurringCatchUpRun",
 			Method:      "POST",
 			Path:        "/api/background-operations/recurring-catch-up/runs",
@@ -5361,7 +5510,7 @@ func invokeGetCategory(ctx context.Context, client httpclient.ClientWithResponse
 }
 
 func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetCategoryGroupOverviewParams{}
@@ -5534,6 +5683,46 @@ func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.Clien
 		}
 		params.Trend = &queryValue7
 	}
+	queryValues8, querySupplied8 := input.Query["inflation_adjustment"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["inflation_base_period"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue9
+	}
 	response, err := client.GetCategoryGroupOverviewWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -5545,7 +5734,7 @@ func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.Clien
 }
 
 func invokeGetCategoryOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"category_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"category_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 int64
@@ -5699,6 +5888,46 @@ func invokeGetCategoryOverview(ctx context.Context, client httpclient.ClientWith
 			}
 		}
 		params.Trend = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
 	}
 	response, err := client.GetCategoryOverviewWithResponse(ctx, pathValue0, params)
 	if err != nil {
@@ -5910,7 +6139,7 @@ func invokeGetHouseholdConfig(ctx context.Context, client httpclient.ClientWithR
 }
 
 func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetHouseholdFlowReportParams{}
@@ -6056,7 +6285,139 @@ func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientW
 		}
 		params.Trend = &queryValue6
 	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
+	}
 	response, err := client.GetHouseholdFlowReportWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndex(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"from", "to"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.GetInflationIndexParams{}
+	queryValues0, querySupplied0 := input.Query["from"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "from",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 string
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "from",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.From = &queryValue0
+	}
+	queryValues1, querySupplied1 := input.Query["to"]
+	if querySupplied1 {
+		if len(queryValues1) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "to",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+			}
+		}
+		var queryValue1 string
+		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "to",
+				Value:    queryValues1[0],
+				Err:      err,
+			}
+		}
+		params.To = &queryValue1
+	}
+	response, err := client.GetInflationIndexWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndexLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"operation_run_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 int64
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "operation_run_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetInflationIndexLoadingRunWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetInflationIndexLoadingStatus(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetInflationIndexLoadingStatusWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -6229,7 +6590,7 @@ func invokeGetTag(ctx context.Context, client httpclient.ClientWithResponsesInte
 }
 
 func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetTagGroupOverviewParams{}
@@ -6402,6 +6763,46 @@ func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWith
 		}
 		params.Trend = &queryValue7
 	}
+	queryValues8, querySupplied8 := input.Query["inflation_adjustment"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["inflation_base_period"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue9
+	}
 	response, err := client.GetTagGroupOverviewWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -6413,7 +6814,7 @@ func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWith
 }
 
 func invokeGetTagOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"tag_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"tag_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 int64
@@ -6567,6 +6968,46 @@ func invokeGetTagOverview(ctx context.Context, client httpclient.ClientWithRespo
 			}
 		}
 		params.Trend = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
 	}
 	response, err := client.GetTagOverviewWithResponse(ctx, pathValue0, params)
 	if err != nil {
@@ -7831,6 +8272,20 @@ func invokeListHouseholdConfig(ctx context.Context, client httpclient.ClientWith
 		return InvocationResult{}, err
 	}
 	response, err := client.ListHouseholdConfigWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListInflationAreasWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -10880,6 +11335,20 @@ func invokeStartExchangeRateLoadingRun(ctx context.Context, client httpclient.Cl
 		return InvocationResult{}, err
 	}
 	response, err := client.StartExchangeRateLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}

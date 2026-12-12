@@ -21,6 +21,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/exchangerates"
 	"github.com/mishamsk/mina/internal/services/health"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/recurring"
@@ -37,6 +38,7 @@ const maxAPIRequestBodyBytes = 16 << 20
 type Dependencies struct {
 	AccountingSchema  *accountingschema.Service
 	HouseholdConfig   *householdconfig.Service
+	Inflation         *inflation.Service
 	Settings          *settingservice.Service
 	Health            *health.Service
 	Operations        *operationruns.Service

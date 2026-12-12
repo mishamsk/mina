@@ -2,11 +2,13 @@ package dataaggregates
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/categories"
+	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/tags"
 	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
@@ -69,6 +71,18 @@ const (
 	TrendRollingSum     Trend = "rolling_sum"
 )
 
+// InflationAdjustment identifies the dollar basis of report amounts.
+type InflationAdjustment string
+
+const (
+	// InflationAdjustmentNone reports nominal USD.
+	InflationAdjustmentNone InflationAdjustment = "none"
+	// InflationAdjustmentCPI reports USD of the base month by the household's chosen CPI index.
+	InflationAdjustmentCPI InflationAdjustment = "cpi"
+)
+
+const basePeriodLayout = "2006-01"
+
 // BarGroup identifies one grouped stack in a report period.
 type BarGroup string
 
@@ -95,6 +109,9 @@ type ReportConfigurationInput struct {
 	NamedSeriesCount       *int
 	ExcludedContributorIDs []string
 	Trend                  *Trend
+	InflationAdjustment    *InflationAdjustment
+	// InflationBasePeriod is a YYYY-MM month, accepted only with the CPI adjustment.
+	InflationBasePeriod *string
 }
 
 // Configuration is the effective report configuration echoed to clients.
@@ -108,6 +125,9 @@ type Configuration struct {
 	NamedSeriesCount       int
 	ExcludedContributorIDs []string
 	Trend                  Trend
+	InflationAdjustment    InflationAdjustment
+	// InflationBasePeriod is the effective YYYY-MM base month; nil for nominal reports.
+	InflationBasePeriod *string
 }
 
 // AccountingHistoryRange is the inclusive active-accounting window available to reports.
@@ -183,6 +203,18 @@ type ExcludedActivity struct {
 	ExchangeTransactionCount   int64
 }
 
+// InflationDisclosure states the index behind a CPI-adjusted dataset; amounts are USD of BaseMonth.
+// Values are published through Last; later months assume no further inflation.
+type InflationDisclosure struct {
+	Source      string
+	Area        string
+	AreaLabel   string
+	BaseMonth   values.CivilDate
+	First       values.CivilDate
+	Last        values.CivilDate
+	RetrievedAt time.Time
+}
+
 // Dataset is the repository-computed report portion.
 type Dataset struct {
 	Configuration    Configuration
@@ -190,6 +222,7 @@ type Dataset struct {
 	Breakdown        []BreakdownSeries
 	Periods          []Period
 	ExcludedActivity ExcludedActivity
+	Inflation        *InflationDisclosure
 }
 
 // Report is the bounded Category or Tag response including its fixed preview.
@@ -210,6 +243,24 @@ type Query struct {
 	VisibleEnd          values.CivilDate
 	VisibleEndExclusive values.CivilDate
 	AnalysisStart       values.CivilDate
+	Inflation           *InflationQuery
+}
+
+// InflationQuery asks the repository to adjust component amounts by one stored index series.
+type InflationQuery struct {
+	Source    string
+	Series    string
+	BaseMonth values.CivilDate
+	// CheckActivity runs inside the report's read, before any adjustment, with the months of
+	// records that need an index; its error ends the report.
+	CheckActivity func(ActivityMonths) error
+}
+
+// ActivityMonths is the month range of the scope's records that need an index.
+type ActivityMonths struct {
+	Found    bool
+	Earliest values.CivilDate
+	Latest   values.CivilDate
 }
 
 // Repository computes household-flow aggregate datasets in DuckDB.
@@ -236,6 +287,21 @@ type TransactionLister interface {
 	List(context.Context, transactions.ListOptions) (transactions.ListResult, error)
 }
 
+// InflationIndexReader resolves the household's chosen index without its dense months.
+type InflationIndexReader interface {
+	Resolve(context.Context) (inflation.Index, error)
+}
+
+// SnapshotReaders read one consistent database snapshot.
+type SnapshotReaders struct {
+	Reports   Repository
+	Inflation InflationIndexReader
+}
+
+// Snapshot runs fn with readers that share one read transaction, so everything a report states and computes,
+// including the CPI basis it discloses, comes from the same snapshot.
+type Snapshot func(context.Context, func(context.Context, SnapshotReaders) error) error
+
 // Clock supplies the runtime-local report date.
 type Clock interface {
 	Now() time.Time
@@ -247,12 +313,13 @@ type Service struct {
 	categories   CategoryReader
 	tags         TagReader
 	transactions TransactionLister
+	snapshot     Snapshot
 	clock        Clock
 }
 
-// NewService creates the aggregate dataset service.
-func NewService(repo Repository, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
-	return &Service{repo: repo, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
+// NewService creates the aggregate dataset service; flow reports read through snapshot, history ranges through repo.
+func NewService(repo Repository, snapshot Snapshot, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
+	return &Service{repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
 }
 
 // Category returns an active Category leaf report.
@@ -321,11 +388,8 @@ func (s *Service) TagGroup(ctx context.Context, fqn string, input ReportConfigur
 
 // Household returns the unfiltered Household report dataset.
 func (s *Service) Household(ctx context.Context, input ReportConfigurationInput) (Dataset, error) {
-	query, err := s.query(Scope{EntityKind: EntityKindHousehold}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
-	if err != nil {
-		return Dataset{}, err
-	}
-	return s.repo.FlowReport(ctx, query)
+	_, dataset, err := s.flowReport(ctx, Scope{EntityKind: EntityKindHousehold}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
+	return dataset, err
 }
 
 // AccountingHistoryRange returns the inclusive active-accounting window through today.
@@ -335,11 +399,7 @@ func (s *Service) AccountingHistoryRange(ctx context.Context) (AccountingHistory
 }
 
 func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Report, error) {
-	query, err := s.query(scope, metric, defaultBreakdown, input)
-	if err != nil {
-		return Report{}, err
-	}
-	dataset, err := s.repo.FlowReport(ctx, query)
+	query, dataset, err := s.flowReport(ctx, scope, metric, defaultBreakdown, input)
 	if err != nil {
 		return Report{}, err
 	}
@@ -367,10 +427,31 @@ func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, de
 	return Report{Scope: scope, Dataset: dataset, Transactions: preview.Items}, nil
 }
 
-func (s *Service) query(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, error) {
-	configuration, err := resolveConfiguration(scope, metric, defaultBreakdown, input)
+// flowReport resolves the configuration, the CPI basis, and the dataset inside one snapshot.
+func (s *Service) flowReport(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, Dataset, error) {
+	var query Query
+	var dataset Dataset
+	err := s.snapshot(ctx, func(ctx context.Context, readers SnapshotReaders) error {
+		var disclosure *InflationDisclosure
+		var err error
+		query, disclosure, err = s.query(ctx, readers.Inflation, scope, metric, defaultBreakdown, input)
+		if err != nil {
+			return err
+		}
+		dataset, err = readers.Reports.FlowReport(ctx, query)
+		if err != nil {
+			return err
+		}
+		dataset.Inflation = disclosure
+		return nil
+	})
+	return query, dataset, err
+}
+
+func (s *Service) query(ctx context.Context, index InflationIndexReader, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, *InflationDisclosure, error) {
+	configuration, basePeriod, err := resolveConfiguration(scope, metric, defaultBreakdown, input)
 	if err != nil {
-		return Query{}, err
+		return Query{}, nil, err
 	}
 	today := values.LocalCivilDateFromTime(s.clock.Now())
 	currentMonthTime := time.Date(today.Time().Year(), today.Time().Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -381,7 +462,7 @@ func (s *Service) query(scope Scope, metric CoreMetric, defaultBreakdown Breakdo
 	visibleEndTime := currentPeriodTime
 	if input.AnchorDate != nil {
 		if input.AnchorDate.Time().After(today.Time()) {
-			return Query{}, services.InvalidRequest("anchor_date cannot be in the future")
+			return Query{}, nil, services.InvalidRequest("anchor_date cannot be in the future")
 		}
 		visibleEndTime = time.Date(input.AnchorDate.Time().Year(), input.AnchorDate.Time().Month(), 1, 0, 0, 0, 0, time.UTC)
 		if configuration.Grain == GrainYear {
@@ -418,10 +499,90 @@ func (s *Service) query(scope Scope, metric CoreMetric, defaultBreakdown Breakdo
 	analysisStart := values.CivilDateFromTime(analysisStartTime)
 	query.VisibleStart = visibleStart
 	query.AnalysisStart = analysisStart
-	return query, nil
+	if configuration.InflationAdjustment != InflationAdjustmentCPI {
+		return query, nil, nil
+	}
+	disclosure, err := resolveInflation(ctx, index, &query, basePeriod)
+	if err != nil {
+		return Query{}, nil, err
+	}
+	return query, disclosure, nil
 }
 
-func resolveConfiguration(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Configuration, error) {
+// resolveInflation applies refusals 2-4 and installs the activity check for refusals 5 and 6.
+func resolveInflation(ctx context.Context, reader InflationIndexReader, query *Query, basePeriod *values.CivilDate) (*InflationDisclosure, error) {
+	index, err := reader.Resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	switch index.Readiness {
+	case inflation.ReadinessNotConfigured:
+		return nil, services.Conflict("no inflation index is chosen; choose a geography by replacing the inflation-index household config section")
+	case inflation.ReadinessNoData:
+		return nil, services.Conflict(fmt.Sprintf("no CPI data is loaded for %s; run the inflation index load", index.Area.Label))
+	}
+	first, last := index.Coverage.First, index.Coverage.Last
+	base := last
+	if basePeriod != nil {
+		base = *basePeriod
+	}
+	if base.Time().Before(first.Time()) || base.Time().After(last.Time()) {
+		return nil, services.InvalidRequest(fmt.Sprintf("inflation_base_period must be between %s and %s", monthText(first), monthText(last)))
+	}
+	label := index.Area.Label
+	query.Configuration.InflationBasePeriod = new(monthText(base))
+	query.Inflation = &InflationQuery{
+		Source: index.Choice.Source, Series: index.Series, BaseMonth: base,
+		CheckActivity: func(activity ActivityMonths) error {
+			if !activity.Found {
+				return nil
+			}
+			if activity.Earliest.Time().Before(first.Time()) {
+				return services.Conflict(fmt.Sprintf("this report has activity before %s, the first month of the %s CPI index; pick a later window or another geography", monthText(first), label))
+			}
+			if inflation.MonthsBetween(last, activity.Latest) > inflation.MaxEstimateMonths {
+				return services.Conflict(fmt.Sprintf("this report has activity more than %d months after %s, the latest published month of the %s CPI index; run the inflation index load", inflation.MaxEstimateMonths, monthText(last), label))
+			}
+			return nil
+		},
+	}
+	return &InflationDisclosure{
+		Source: index.Choice.Source, Area: index.Choice.Area, AreaLabel: label,
+		BaseMonth: base, First: first, Last: last, RetrievedAt: index.Coverage.RetrievedAt,
+	}, nil
+}
+
+func monthText(month values.CivilDate) string {
+	return month.Time().Format(basePeriodLayout)
+}
+
+func resolveConfiguration(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Configuration, *values.CivilDate, error) {
+	configuration, err := resolveChartConfiguration(scope, metric, defaultBreakdown, input)
+	if err != nil {
+		return Configuration{}, nil, err
+	}
+	configuration.InflationAdjustment = InflationAdjustmentNone
+	if input.InflationAdjustment != nil {
+		configuration.InflationAdjustment = *input.InflationAdjustment
+	}
+	if configuration.InflationAdjustment != InflationAdjustmentNone && configuration.InflationAdjustment != InflationAdjustmentCPI {
+		return Configuration{}, nil, services.InvalidRequest("inflation_adjustment must be none or cpi")
+	}
+	if input.InflationBasePeriod == nil {
+		return configuration, nil, nil
+	}
+	parsed, err := time.Parse(basePeriodLayout, *input.InflationBasePeriod)
+	if err != nil {
+		return Configuration{}, nil, services.InvalidRequest("inflation_base_period must be a month in YYYY-MM form, such as 2025-06")
+	}
+	if configuration.InflationAdjustment != InflationAdjustmentCPI {
+		return Configuration{}, nil, services.InvalidRequest("inflation_base_period is accepted only with inflation_adjustment=cpi")
+	}
+	base := values.CivilDateFromTime(parsed)
+	return configuration, &base, nil
+}
+
+func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Configuration, error) {
 	breakdown := defaultBreakdown
 	if input.BreakdownDimension != nil {
 		breakdown = *input.BreakdownDimension
