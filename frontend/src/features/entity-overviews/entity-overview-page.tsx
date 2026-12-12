@@ -6,7 +6,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -35,7 +34,6 @@ import type {
 import {
   apiErrorMessage,
   fetchAccountingHistoryRange,
-  fetchEntityOverview,
   getCategory,
   getMember,
   getTag,
@@ -80,7 +78,7 @@ import {
   withTransactionFilterEntityScope,
 } from "@/models/transaction-filters";
 
-import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import type { FlowReportLoader } from "./flow-report-refetch";
 import { useEntityOverview } from "./use-entity-overview";
 import {
   type InflationIndexReadinessState,
@@ -600,8 +598,17 @@ const FlowWindowControl = ({
     Math.max(domainStart, selectedStart) - domainStart,
     Math.max(domainStart, selectedEnd) - domainStart,
   ];
-  const [windowValue, setWindowValue] =
-    useState<[number, number]>(initialWindow);
+  // A drafted window lasts until the displayed window or range changes, so
+  // the slider stays mounted and its thumbs keep focus.
+  const windowKey = `${grain}:${dataset.configuration.anchor_period}:${dataset.configuration.period_count}:${historyRange.start_date}:${historyRange.end_date}`;
+  const [draftWindow, setDraftWindow] = useState<{
+    readonly key: string;
+    readonly value: [number, number];
+  }>();
+  const windowValue =
+    draftWindow?.key === windowKey ? draftWindow.value : initialWindow;
+  const setWindowValue = (value: [number, number]): void =>
+    setDraftWindow({ key: windowKey, value });
   const maximumSteps = grain === "month" ? 23 : undefined;
   const domainMaximum = domainEnd - domainStart;
 
@@ -1095,7 +1102,6 @@ const FlowChart = ({
         </ComposedChart>
       </ChartContainer>
       <FlowWindowControl
-        key={`${dataset.configuration.grain}:${dataset.configuration.anchor_period}:${dataset.configuration.period_count}:${historyRange.start_date}:${historyRange.end_date}`}
         dataset={dataset}
         historyRange={historyRange}
         onSelectionChange={onSelectionChange}
@@ -1119,34 +1125,26 @@ const FlowChart = ({
   );
 };
 
-interface FlowReportLoadResult {
-  readonly data?: HouseholdFlowDataset;
-  readonly error?: unknown;
-}
-
-type FlowReportLoader = (
-  selection: HouseholdFlowSelection,
-) => Promise<FlowReportLoadResult>;
-
 const FlowReportController = ({
   categoriesUnavailable,
   dataset,
   load,
-  onDatasetChange,
   onRetryReadiness,
   readiness,
 }: {
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
 }) => {
-  const [displayedDataset, setDisplayedDataset] = useState(dataset);
-  const [selection, setSelection] = useState(() =>
-    householdFlowSelectionFromDataset(dataset),
-  );
+  // The deck renders only the page's displayed `dataset`; it keeps just the
+  // selection a pending request asked for, which lapses once `dataset`
+  // changes or the request ends.
+  const [pending, setPending] = useState<{
+    readonly base: HouseholdFlowDataset;
+    readonly selection: HouseholdFlowSelection;
+  }>();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
   const [historyRange, setHistoryRange] = useState<AccountingHistoryRange>(
@@ -1162,6 +1160,9 @@ const FlowReportController = ({
   const requestGeneration = useRef(0);
   const historyRangeGeneration = useRef(0);
   const failedSelection = useRef<HouseholdFlowSelection | undefined>(undefined);
+  const displayedSelection = householdFlowSelectionFromDataset(dataset);
+  const selection =
+    pending?.base === dataset ? pending.selection : displayedSelection;
 
   const requestHistoryRange = useCallback(async (): Promise<void> => {
     const generation = ++historyRangeGeneration.current;
@@ -1179,12 +1180,15 @@ const FlowReportController = ({
     );
   }, []);
 
+  // Every displayed dataset re-reads the global range, which a saved
+  // transaction may have widened.
   useEffect(() => {
     const generation = ++historyRangeGeneration.current;
     void fetchAccountingHistoryRange().then((result) => {
       if (generation !== historyRangeGeneration.current) return;
       if (result.data) {
         setHistoryRange(result.data);
+        setHistoryRangeErrorMessage(undefined);
         return;
       }
       setHistoryRangeErrorMessage(
@@ -1197,46 +1201,34 @@ const FlowReportController = ({
     return () => {
       historyRangeGeneration.current += 1;
     };
-  }, []);
+  }, [dataset]);
 
   const requestReport = useCallback(
     async (next: HouseholdFlowSelection): Promise<void> => {
       const generation = ++requestGeneration.current;
-      setSelection(next);
+      setPending({ base: dataset, selection: next });
       setLoading(true);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
-      const result = await fetchFlowReportForDisplayed(
-        displayedDataset,
-        next,
-        (selection) => load(selection ?? next),
-        (data) => data,
-      );
+      const result = await load(next, dataset);
       if (generation !== requestGeneration.current) return;
       setLoading(false);
-      if (!result.data) {
-        failedSelection.current = next;
-        setSelection(householdFlowSelectionFromDataset(displayedDataset));
-        setErrorMessage(
-          apiErrorMessage(
-            result.error,
-            "The flow report could not be refreshed.",
-          ),
-        );
-        return;
-      }
-      setDisplayedDataset(result.data);
-      setSelection(householdFlowSelectionFromDataset(result.data));
-      onDatasetChange?.(result.data);
+      setPending(undefined);
+      if (result.data || result.superseded) return;
+      failedSelection.current = next;
+      setErrorMessage(
+        apiErrorMessage(
+          result.error,
+          "The flow report could not be refreshed.",
+        ),
+      );
     },
-    [displayedDataset, load, onDatasetChange],
+    [dataset, load],
   );
 
   const includedCount =
-    displayedDataset.breakdown.length -
-    displayedDataset.configuration.excluded_contributor_ids.length;
-  const displayedSelection =
-    householdFlowSelectionFromDataset(displayedDataset);
+    dataset.breakdown.length -
+    dataset.configuration.excluded_contributor_ids.length;
   const contributorActionsDisabled =
     selection.breakdown !== displayedSelection.breakdown ||
     selection.grain !== displayedSelection.grain ||
@@ -1278,7 +1270,7 @@ const FlowReportController = ({
       <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
         <BreakdownControl
           categoriesUnavailable={categoriesUnavailable}
-          dataset={displayedDataset}
+          dataset={dataset}
           disabled={contributorActionsDisabled}
           excludedContributorIds={selection.excludedContributorIds}
           onExcludedChange={(excludedContributorIds) =>
@@ -1288,7 +1280,7 @@ const FlowReportController = ({
           selection={selection}
         />
         <FlowChart
-          dataset={displayedDataset}
+          dataset={dataset}
           historyRange={historyRange}
           onRetryReadiness={onRetryReadiness}
           onSelectionChange={(next) => void requestReport(next)}
@@ -1313,13 +1305,13 @@ const FlowReportController = ({
         </div>
       ) : null}
       <div className="flex items-center gap-2 text-xs text-[var(--frame-muted)]">
-        {includedCount === displayedDataset.breakdown.length ? (
+        {includedCount === dataset.breakdown.length ? (
           <Eye aria-hidden="true" />
         ) : (
           <EyeOff aria-hidden="true" />
         )}
-        {includedCount} of {displayedDataset.breakdown.length} contributors
-        included · chart totals and trend reflect these filters.
+        {includedCount} of {dataset.breakdown.length} contributors included ·
+        chart totals and trend reflect these filters.
       </div>
     </div>
   );
@@ -1329,88 +1321,25 @@ interface FlowReportVisualizationProps {
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
   readonly reportKey?: string;
 }
-
-const deckFocusable =
-  "button, input, a[href], [role=combobox], [role=slider], [tabindex]";
-
-const deckControlKey = (element: Element): string =>
-  `${element.tagName}|${element.getAttribute("aria-label") ?? ""}|${element.textContent}`;
 
 export const FlowReportVisualization = ({
   categoriesUnavailable = false,
   dataset,
   load,
-  onDatasetChange,
   reportKey = "household",
 }: FlowReportVisualizationProps) => {
   const readiness = useInflationIndexReadiness();
-  const [controllerState, setControllerState] = useState(() => ({
-    dataset,
-    generation: 0,
-  }));
-  // A dataset the controller committed comes back through `dataset`; only an
-  // outside refresh remounts the controller, so control focus survives the
-  // user's own report changes.
-  const [committedDatasets] = useState(
-    () => new WeakSet<HouseholdFlowDataset>(),
-  );
-  const commitDataset = useCallback(
-    (next: HouseholdFlowDataset): void => {
-      committedDatasets.add(next);
-      onDatasetChange?.(next);
-    },
-    [committedDatasets, onDatasetChange],
-  );
-  if (controllerState.dataset !== dataset) {
-    setControllerState({
-      dataset,
-      generation: committedDatasets.has(dataset)
-        ? controllerState.generation
-        : controllerState.generation + 1,
-    });
-  }
-
-  // An outside refresh remounts the deck; the control that had focus is found
-  // again by its name so keyboard users keep their place.
-  const deckRef = useRef<HTMLDivElement>(null);
-  const focusedControl = useRef<string | undefined>(undefined);
-  useLayoutEffect(() => {
-    const key = focusedControl.current;
-    const active = document.activeElement;
-    if (!key || (active && active !== document.body)) return;
-    [...(deckRef.current?.querySelectorAll<HTMLElement>(deckFocusable) ?? [])]
-      .find((element) => deckControlKey(element) === key)
-      ?.focus({ preventScroll: true });
-  }, [controllerState.generation]);
-
   return (
-    <div
-      ref={deckRef}
-      onBlur={(event) => {
-        if (
-          event.relatedTarget &&
-          !event.currentTarget.contains(event.relatedTarget)
-        ) {
-          focusedControl.current = undefined;
-        }
-      }}
-      onFocus={(event) => {
-        focusedControl.current = deckControlKey(event.target);
-      }}
-    >
-      <FlowReportController
-        key={`${reportKey}:${controllerState.generation}`}
-        categoriesUnavailable={categoriesUnavailable}
-        dataset={dataset}
-        load={load}
-        onDatasetChange={commitDataset}
-        onRetryReadiness={readiness.retry}
-        readiness={readiness.state}
-      />
-    </div>
+    <FlowReportController
+      key={reportKey}
+      categoriesUnavailable={categoriesUnavailable}
+      dataset={dataset}
+      load={load}
+      onRetryReadiness={readiness.retry}
+      readiness={readiness.state}
+    />
   );
 };
 
@@ -1620,35 +1549,8 @@ export const EntityOverviewPage = ({
   entityKindLabel,
   request,
 }: EntityOverviewPageProps) => {
-  const { commitReport, errorMessage, loading, notFound, report, retry } =
+  const { errorMessage, loadFlowReport, loading, notFound, report, retry } =
     useEntityOverview(request);
-  // Chart loads fetch the whole entity response; committing the response
-  // behind a displayed dataset refreshes the page and clears a stale alert.
-  const loadedReports = useRef(
-    new WeakMap<HouseholdFlowDataset, HouseholdFlowEntityResponse>(),
-  );
-  const loadFlowReport = useCallback(
-    async (
-      selection: HouseholdFlowSelection,
-    ): Promise<FlowReportLoadResult> => {
-      if (!request) {
-        return { error: new Error("The entity scope is unavailable.") };
-      }
-      const result = await fetchEntityOverview(request, selection);
-      if (result.data) {
-        loadedReports.current.set(result.data.dataset, result.data);
-      }
-      return { data: result.data?.dataset, error: result.error };
-    },
-    [request],
-  );
-  const commitFlowReportDataset = useCallback(
-    (dataset: HouseholdFlowDataset): void => {
-      const loaded = loadedReports.current.get(dataset);
-      if (loaded) commitReport(loaded);
-    },
-    [commitReport],
-  );
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
   const reportKey = report
@@ -1751,7 +1653,6 @@ export const EntityOverviewPage = ({
             }
             dataset={report.dataset}
             load={loadFlowReport}
-            onDatasetChange={commitFlowReportDataset}
             reportKey={reportKey}
           />
           <TransactionPreview filters={filters} report={report} />
