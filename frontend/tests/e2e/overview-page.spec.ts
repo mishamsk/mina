@@ -240,3 +240,74 @@ test("overview recent activity opens transaction detail", async ({ page }) => {
     detail.getByTestId("transaction-detail-summary-memo"),
   ).toHaveText(memo);
 });
+
+test("overview switches the household flow report to real dollars and back", async ({
+  page,
+}) => {
+  const caption =
+    "2026-04 dollars · CPI-U U.S. city average · CPI through 2026-04";
+  await page.goto("/overview");
+
+  const chart = page.getByTestId("entity-overview-chart");
+  const topLine = page.getByTestId("entity-overview-top-line");
+  const dollars = chart.getByRole("group", { name: "Dollars" });
+  const nominal = dollars.getByRole("button", { exact: true, name: "Nominal" });
+  const real = dollars.getByRole("button", { exact: true, name: "Real" });
+  await expect(nominal).toHaveAttribute("aria-pressed", "true");
+  await expect(chart).not.toContainText(caption);
+
+  await expect(real).toBeEnabled();
+  await real.click();
+
+  await expect(real).toHaveAttribute("aria-pressed", "true");
+  await expect(chart.getByTestId("flow-chart-inflation")).toHaveText(caption);
+  await expect(topLine.getByTestId("flow-top-line-inflation")).toHaveText(
+    caption,
+  );
+
+  await nominal.click();
+
+  await expect(nominal).toHaveAttribute("aria-pressed", "true");
+  await expect(chart).not.toContainText(caption);
+  await expect(topLine).not.toContainText(caption);
+
+  await page.goto("/categories/group?prefix=Food");
+  await expect(
+    page
+      .getByTestId("entity-overview-chart")
+      .getByRole("group", { name: "Dollars" })
+      .getByRole("button", { exact: true, name: "Real" }),
+  ).toBeEnabled();
+});
+
+test("overview explains why real dollars are unavailable without an index", async ({
+  page,
+}) => {
+  const section = await page.request.get(
+    "/api/household-config/inflation-index",
+  );
+  expect(section.ok(), await section.text()).toBe(true);
+  const { revision } = (await section.json()) as { readonly revision: number };
+  const replaced = await page.request.put(
+    "/api/household-config/inflation-index",
+    { data: { expected_revision: revision, value: {} } },
+  );
+  expect(replaced.ok(), await replaced.text()).toBe(true);
+
+  await page.goto("/overview");
+
+  const real = page
+    .getByTestId("entity-overview-chart")
+    .getByRole("group", { name: "Dollars" })
+    .getByRole("button", { exact: true, name: "Real" });
+  const hint =
+    "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.";
+  await expect(real).toBeDisabled();
+  await expect(real).toHaveAccessibleDescription(hint);
+
+  await page
+    .getByTestId("flow-inflation-select")
+    .locator("[data-slot='tooltip-trigger']")
+    .hover();
+  await expect(page.getByRole("tooltip")).toHaveText(hint);
+});

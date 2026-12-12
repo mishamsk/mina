@@ -106,7 +106,7 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 
 ## Experience Requirements
 
-- Controls form one inline chart deck: trend sits in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb range/anchor control below the x-axis.
+- Controls form one inline chart deck: the Nominal/Real toggle and trend sit in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb range/anchor control below the x-axis.
 - Repeated series colors remain distinguishable through labels, checkboxes, tooltip text, and signs; color is never the only series identifier.
 - Empty, sparse, filtered, and large-series reports stay responsive, accessible, theme-compatible, and local-first.
 - During refetch, clients keep the last successful dataset visible, ignore or cancel stale responses, and present recoverable errors.

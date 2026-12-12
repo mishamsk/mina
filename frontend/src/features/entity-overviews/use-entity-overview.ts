@@ -12,6 +12,9 @@ import {
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
+import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
+
 interface EntityOverviewState {
   readonly errorMessage?: string;
   readonly notFound?: boolean;
@@ -68,11 +71,14 @@ export const useEntityOverview = (
       reportRef.current?.requestKey === requestKey
         ? reportRef.current.report
         : undefined;
-    void fetchEntityOverview(
-      currentRequest,
+    const entityRequest = currentRequest;
+    void fetchFlowReportForDisplayed(
+      previousReport?.dataset,
       previousReport
         ? householdFlowSelectionFromDataset(previousReport.dataset)
         : undefined,
+      (selection) => fetchEntityOverview(entityRequest, selection),
+      (report) => report.dataset,
     ).then((result) => {
       if (!active) {
         return;
@@ -105,11 +111,21 @@ export const useEntityOverview = (
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
+    window.addEventListener(inflationIndexLoadedEvent, refresh);
     return () => {
       window.removeEventListener(transactionEntrySavedEvent, refresh);
+      window.removeEventListener(inflationIndexLoadedEvent, refresh);
     };
   }, [refresh]);
 
+  // A chart-control response changes only the dataset; the page refresh owns
+  // the rest of the report and its alert. After a failed page refresh the
+  // preview is stale, so a chart success reruns the page refresh for the new
+  // selection, and only that refresh's success clears the alert.
+  const pageRefreshFailed =
+    state.requestKey === requestKey &&
+    Boolean(state.report) &&
+    Boolean(state.errorMessage);
   const setFlowReportDataset = useCallback(
     (dataset: HouseholdFlowDataset): void => {
       setState((currentState) => {
@@ -120,8 +136,11 @@ export const useEntityOverview = (
         reportRef.current = { report, requestKey };
         return { ...currentState, report };
       });
+      if (pageRefreshFailed) {
+        setRetryToken((current) => current + 1);
+      }
     },
-    [requestKey],
+    [pageRefreshFailed, requestKey],
   );
 
   const current = state.requestKey === requestKey ? state : undefined;
