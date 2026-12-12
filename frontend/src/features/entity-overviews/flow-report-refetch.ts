@@ -30,11 +30,14 @@ const inflationDisclosureChanged = (
  * report is fetched once more with no excluded contributors.
  */
 export const fetchFlowReportForDisplayed = async <
+  Selection extends HouseholdFlowSelection | undefined,
   Result extends { readonly data?: unknown },
 >(
   displayed: HouseholdFlowDataset | undefined,
-  selection: HouseholdFlowSelection | undefined,
-  fetch: (selection: HouseholdFlowSelection | undefined) => Promise<Result>,
+  selection: Selection,
+  fetch: (
+    selection: NoInfer<Selection> | HouseholdFlowSelection,
+  ) => Promise<Result>,
   datasetOf: (data: NonNullable<Result["data"]>) => HouseholdFlowDataset,
 ): Promise<Result> => {
   const result = await fetch(selection);

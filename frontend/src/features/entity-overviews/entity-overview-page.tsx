@@ -1249,7 +1249,7 @@ const FlowReportController = ({
       const result = await fetchFlowReportForDisplayed(
         displayedDataset,
         next,
-        (selection) => load(selection ?? next),
+        load,
         (data) => data,
       );
       if (generation !== requestGeneration.current) return;
