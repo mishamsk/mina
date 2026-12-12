@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # PR owner
 
-You own one pull request, in its worktree, from the task until it is ready to merge. On start or restart, read the pull request, `just pr-threads` and the review summary comment. On restart, [check Kata and record the PR URL if missing](#record-the-pr-url).
+You own one pull request, in its worktree, from the task until it is ready to merge. On start or restart, read the pull request, `just pr-threads` and the review summary comment. On restart, check Kata for the PR URL; if it is missing, record it only while the PR is still open and was opened under this procedure.
 
 ## Charter
 
@@ -25,8 +25,10 @@ You own one pull request, in its worktree, from the task until it is ready to me
 
 ### Record the PR URL
 
-- Use only canonical `https://github.com/<owner>/<repo>/pull/<n>` URLs. Read `metadata` and `revision` with `kata meta get <ref> --json`. If either `work.pr_url` or `pr.urls` already contains the URL, leave both unchanged.
-- If `work.pr_url` is absent, run `kata meta set <ref> work.pr_url <url> --if-match <revision>`. Otherwise append the URL to the `pr.urls` array (default `[]`) and run `kata meta set <ref> pr.urls '<json array>' --json-value --if-match <revision>`.
+- If the Kata issue ref is missing from your brief, skip recording and report it.
+- Use only canonical `https://github.com/<owner>/<repo>/pull/<n>` URLs. Read `metadata` and `revision` with `kata meta get <ref> --json`. If a present `work.pr_url` is malformed or unreadable, or a present `pr.urls` is not a JSON array of canonical PR URLs, report the ref and URL and stop before writing. Use `[]` only when `pr.urls` is absent.
+- If either `work.pr_url` or `pr.urls` already contains the URL, leave both unchanged.
+- If `work.pr_url` is absent, run `kata meta set <ref> work.pr_url <url> --if-match <revision>`. Otherwise append the URL to the `pr.urls` array and run `kata meta set <ref> pr.urls '<json array>' --json-value --if-match <revision>`.
 - On a revision conflict, reread and retry up to three times. Never overwrite unreadable or malformed values. Report any failure with the ref and URL.
 - Leave both keys unchanged on merge or abandonment. Do not backfill old PRs.
 
