@@ -35,7 +35,6 @@ import type { OverviewBalanceRow } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
 import {
-  commitOverviewFlowReport,
   loadOverviewFlowReport,
   refreshOverview,
   useOverviewResource,
@@ -560,7 +559,6 @@ export const OverviewDashboard = () => {
             <FlowReportVisualization
               dataset={snapshot.flowReport}
               load={loadOverviewFlowReport}
-              onDatasetChange={commitOverviewFlowReport}
             />
           </>
         ) : !snapshot?.flowReportErrorMessage &&

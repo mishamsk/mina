@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import type {
   Account,
   AccountBalance,
+  HouseholdFlowDataset,
   HouseholdFlowSelection,
   Transaction,
 } from "@/api";
@@ -16,7 +17,10 @@ import {
   fetchTransactionPage,
   householdFlowSelectionFromDataset,
 } from "@/api";
-import { fetchFlowReportForDisplayed } from "@/features/entity-overviews";
+import {
+  fetchFlowReportForDisplayed,
+  type FlowReportLoader,
+} from "@/features/entity-overviews";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
@@ -100,19 +104,35 @@ const fetchMissingOverviewAccounts = async (
   };
 };
 
+// One generation orders every household flow request, from overview loads and
+// from the chart deck: only the newest may replace the displayed report.
+let overviewFlowGeneration = 0;
+
+const requestOverviewFlowReport = async (
+  displayed: HouseholdFlowDataset | undefined,
+  selection: HouseholdFlowSelection | undefined,
+) => {
+  const generation = ++overviewFlowGeneration;
+  const result = await fetchFlowReportForDisplayed(
+    displayed,
+    selection,
+    fetchHouseholdFlowReport,
+    (dataset) => dataset,
+  );
+  return { isCurrent: () => generation === overviewFlowGeneration, result };
+};
+
 const loadOverview = async (
   generation: number,
   month: string,
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
   const previousOverview = getTransactionsSnapshot().overview;
-  const flowReportPromise = fetchFlowReportForDisplayed(
+  const flowReportPromise = requestOverviewFlowReport(
     previousOverview?.flowReport,
     previousOverview?.flowReport
       ? householdFlowSelectionFromDataset(previousOverview.flowReport)
       : undefined,
-    fetchHouseholdFlowReport,
-    (dataset) => dataset,
   );
   const [accountsResult, balancesResult, totalsResult, transactionsResult] =
     await Promise.all([
@@ -177,17 +197,17 @@ const loadOverview = async (
   setOverview({
     accounts,
     balanceRows: overviewBalanceRows(accounts, balancesResult.data.balances),
-    flowReport: previousOverview?.flowReport,
+    flowReport: getTransactionsSnapshot().overview?.flowReport,
     flowReportErrorMessage: undefined,
     month,
     monthTotals: totalsResult.data,
     recentTransactions: transactionsResult.data.transactions,
   });
 
-  const flowReportResult = await flowReportPromise;
+  const { isCurrent, result: flowReportResult } = await flowReportPromise;
   // Once the core snapshot is cached, let the flow section finish even if the
-  // route unmounts. A newer overview load still supersedes this response.
-  if (!isCurrentOverviewLoad(generation)) {
+  // route unmounts. A newer overview load or chart request supersedes it.
+  if (!isCurrentOverviewLoad(generation) || !isCurrent()) {
     return;
   }
   if (flowReportResult.data) {
@@ -197,13 +217,18 @@ const loadOverview = async (
   }
 };
 
-export const loadOverviewFlowReport = async (
-  selection: HouseholdFlowSelection,
+export const loadOverviewFlowReport: FlowReportLoader = async (
+  selection,
+  displayed,
 ) => {
-  return fetchHouseholdFlowReport(selection);
+  const { isCurrent, result } = await requestOverviewFlowReport(
+    displayed,
+    selection,
+  );
+  if (!isCurrent()) return { superseded: true };
+  if (result.data) setOverviewFlowReport(result.data);
+  return result;
 };
-
-export const commitOverviewFlowReport = setOverviewFlowReport;
 
 export const refreshOverview = async (
   month = localYearMonth(),
