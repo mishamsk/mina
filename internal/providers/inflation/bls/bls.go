@@ -208,7 +208,7 @@ func monthlyObservation(series string, year int, period string, value string) (i
 	if value == unavailableValue {
 		return inflation.SeriesObservation{}, false, nil
 	}
-	parsed, err := values.ParsePositiveDecimal(value)
+	parsed, err := values.ParseDecimal(value)
 	if err != nil {
 		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS value %q for %d %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
 	}

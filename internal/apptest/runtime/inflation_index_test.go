@@ -451,6 +451,24 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("a value that is not positive fails the run and keeps the index", func(t *testing.T) {
+		for _, value := range []string{"0", "0.000", "-1.5"} {
+			client, fake := newLoad(t)
+			setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+			client.LoadInflationIndex()
+			before := client.InflationIndex("", "")
+			client.AdvanceTime(time.Hour)
+			fake.Set(nationalSeries, "2026-05", value)
+			run := client.LoadInflationIndex()
+			if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "not positive") {
+				t.Fatalf("load with value %q = %+v, want a failure", value, run)
+			}
+			if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+				t.Fatalf("load with value %q changed the index: %+v, want %+v", value, after, before)
+			}
+		}
+	})
+
 	t.Run("a month sent twice fails the run and keeps the index", func(t *testing.T) {
 		client, fake := newLoad(t)
 		setMonthly(fake, nationalSeries, "2026-03", "320", "321")
