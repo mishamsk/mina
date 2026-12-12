@@ -95,7 +95,7 @@ A household chooses a U.S. CPI area, Mina loads that index from BLS into the acc
 - Inside `first`..`last`: a published month uses its value; a month between two published months is linearly interpolated by calendar-month distance.
 - After `last`, for up to 6 months: the month carries the `last` value forward.
 - Before `first`, or more than 6 months after `last`: no index.
-- Readiness: `not_configured` when the section is `{}`; `no_data` when the chosen series has no stored observation; `stale` when the current month is more than 6 months after `last`; otherwise `ready`.
+- Readiness: `not_configured` when the section is `{}`; `no_data` when the chosen series has no stored observation; `stale` when the current month is more than 6 months after `last`; otherwise `ready`. The current month comes from the same server-local today the reports use, and the comparison is in calendar months, the same arithmetic as the carry limit: with `last` 2026-05, November is carried and `ready`, December is `stale`. `stale` describes the index, not a report: refusals stay activity-based, so a stale index still serves a report with no activity in the uncovered months.
 - The retrieval time is the latest `loaded_at` of the chosen series.
 
 ### Arithmetic
@@ -105,7 +105,7 @@ A household chooses a U.S. CPI area, Mina loads that index from BLS into the acc
 - `adjusted = amount_usd × index(base month) ÷ index(month of initiated_date)`, computed exactly and rounded half-even once to 8 decimals. A result outside `DECIMAL(18,8)` fails the report.
 - A record in the base month keeps its amount exactly. Signs are preserved.
 - The adjustment is applied once, where the economic components are formed. Ranks, stacks, totals, top-line summaries, comparisons, and trends read the adjusted basis for month and year grain; a year bucket sums records each adjusted by its own month.
-- Records that need an index are the scope's component records dated from the report's analysis start (`Query.AnalysisStart`, the earlier of the trend lookback and the 14-month summary lookback) through today. Older records are neither adjusted nor checked.
+- Records that need an index are the scope's component records that have `amount_usd` and are dated from the report's analysis start (`Query.AnalysisStart`, the earlier of the trend lookback and the 14-month summary lookback) through today. Older records are neither adjusted nor checked. A record without `amount_usd` has nothing to adjust: it stays unconverted and disclosed as today and never causes refusal 5 or 6, whatever its month; once it is given a USD value, the refusals apply to it.
 
 ### Report Configuration and Disclosure
 
@@ -179,7 +179,7 @@ Checked in this order, with the existing `code` + `message` error shape:
 
 ## Open Questions
 
-- Demo observations: recorded BLS values or deterministic synthetic values relative to the seed's anchor date. Recorded values go stale 6 months after their last month, so a demo anchored at today would start refusing adjusted reports offline. Recommended and assumed by Task 5 unless the PR owner says otherwise: synthetic, anchor-relative values under the real source and one catalog area, as demo exchange rates already are. A live load on a demo database then writes real values over them.
+- Answered — demo observations: deterministic synthetic values relative to the seed's anchor date, under the real source and the national area `0000` (monthly), as demo exchange rates already are. Recorded values would go stale 6 months after their last month, so a demo anchored at today would start refusing adjusted reports offline. A live load on a demo database upserts real values over the months BLS returns; synthetic months BLS does not return stay beside them, because rows are never deleted. That is acceptable for demo data; the upsert contract does not change for the demo.
 
 ## Tasks
 
@@ -217,16 +217,16 @@ Add `[inflation] automatic_loading_enabled` and `load_schedule_utc` with setting
 
 Add the two fields to the shared flow configuration and all five endpoints, the SQL adjustment, the disclosure, the refusals, and the 409 response in OpenAPI. Update `docs/household-flow-reporting.md`.
 
-- [ ] App-tests cover: an unchanged nominal default with no index; all five endpoints; same-month identity; negative amounts; half-even ties; overflow failing the report; a year bucket summing per-month adjusted records; records in interpolated and carried months; the default and an explicit base month; unconverted records; a nominal preview and excluded counts; records older than the analysis start neither adjusted nor refused; the echo and disclosure; and each refusal, including order between two that both apply.
+- [ ] App-tests cover: an unchanged nominal default with no index; all five endpoints; same-month identity; negative amounts; half-even ties; overflow failing the report; a year bucket summing per-month adjusted records; records in interpolated and carried months; the default and an explicit base month; unconverted records, including an unconverted record in a month with no index that does not refuse the report while the same record with a USD value does; a nominal preview and excluded counts; records older than the analysis start neither adjusted nor refused; the echo and disclosure; and each refusal, including order between two that both apply.
 - [ ] Commit as `feat(reports): adjust flow reports by CPI`.
 
 ### Task 5: Demo data reads in real dollars offline
 
 Seed a chosen area and its observations through the inflation service's write boundary, inside the existing atomic seed.
 
-- Observations follow the open question's assumed answer: deterministic, relative to the anchor date, with at least one interpolated month inside coverage and the anchor month carried.
+- Observations follow the open question's answer: the national area `0000`, deterministic, relative to the anchor date, with at least one interpolated month inside coverage and the anchor month carried.
 - Every refusal must be reachable on demo data with CLI commands only, for example by replacing the section, switching area, adding a transaction, or seeding at an earlier anchor date.
-- [ ] An app-test seeds demo data and reads a `ready` index and an adjusted category report with no provider request.
+- [ ] An app-test seeds demo data and reads a `ready` index for area `0000` and an adjusted category report with no provider request. No test claims that a live load fully replaces the synthetic observations.
 - [ ] Commit as `feat(demo): seed a CPI area and observations`.
 
 ### Task 6: Project state and the pull request
