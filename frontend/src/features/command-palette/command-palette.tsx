@@ -50,6 +50,7 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import { startInflationIndexLoad } from "@/features/inflation-index";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -525,6 +526,21 @@ export const CommandPalette = () => {
     );
   }, [showNotice]);
 
+  const runInflationIndexLoading = useCallback(async () => {
+    const result = await startInflationIndexLoad();
+    if (result.data) {
+      showNotice(
+        `Inflation index reload started: run ${result.data.operation_run_id}.`,
+        "success",
+      );
+      return;
+    }
+    showNotice(
+      `Inflation index reload failed: ${apiErrorMessage(result.error)}`,
+      "error",
+    );
+  }, [showNotice]);
+
   const commands = useMemo<readonly CommandItem[]>(() => {
     if (transactionSearchMode) {
       return [];
@@ -756,6 +772,16 @@ export const CommandPalette = () => {
         keywords: ["exchange", "rates", "reload"],
         label: "Reload exchange rates",
       },
+      {
+        action: () => {
+          void runInflationIndexLoading();
+        },
+        group: "Actions",
+        icon: Chart,
+        id: "action-inflation-index",
+        keywords: ["inflation", "cpi", "index", "reload"],
+        label: "Reload inflation index",
+      },
     ];
 
     if (!normalizedQuery) {
@@ -904,6 +930,7 @@ export const CommandPalette = () => {
     query,
     runDatabaseBackup,
     runExchangeRateLoading,
+    runInflationIndexLoading,
     transactionSearchMode,
     transactionEditModeAvailable,
     templates,

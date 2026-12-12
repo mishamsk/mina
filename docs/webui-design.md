@@ -92,7 +92,7 @@ A launcher-style command palette (VS Code / Spotlight pattern) is available ever
 - Entity discovery groups hidden-inclusive ranked results as Accounts, Categories, Tags, and Members; each group preserves backend order, while one viewport-derived shared row limit truncates groups in that surface order.
 - Entry: "new spend / income / refund / transfer / exchange / advanced entry" commands; typing a template name uses backend-ranked template discovery and starts a prefilled entry by stable template ID. Both open the transaction editor modal in place — no navigation.
 - Transaction search: free-text search across transactions/records following the `GET /api/transactions?search=` semantics owned by `api/openapi.yaml`; entered by typing a leading ASCII apostrophe (Space on an empty input inserts the apostrophe; later spaces stay part of the query); result rows show date, class, title/memo, and amount; selecting a result navigates to the URL-addressable transaction detail.
-- App actions: trigger backup, reload exchange rates, toggle density, open settings, open keyboard shortcuts help.
+- App actions: trigger backup, reload exchange rates, reload the inflation index, toggle density, open settings, open keyboard shortcuts help. Reload inflation index reports the started run like the other reloads; when a run started from this browser (here or Status Run now) succeeds, the browser re-reads the index and refetches every flow report it holds.
 
 ## Theme-Agnostic Presentation Rules
 

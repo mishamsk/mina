@@ -9,6 +9,7 @@ import {
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
 
 interface EntityOverviewState {
   readonly errorMessage?: string;
@@ -106,8 +107,10 @@ export const useEntityOverview = (
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
+    window.addEventListener(inflationIndexLoadedEvent, refresh);
     return () => {
       window.removeEventListener(transactionEntrySavedEvent, refresh);
+      window.removeEventListener(inflationIndexLoadedEvent, refresh);
     };
   }, [refresh]);
 
