@@ -289,6 +289,8 @@ func TestInflationIndexLoadCommitsTheWholeWindowOrNothing(t *testing.T) {
 
 	fake.Set(nationalSeries, "2026-01", "330")
 	fake.Set(nationalSeries, "2012-01", "240")
+	// A write from the first, successful request would advance the series retrieval time.
+	client.AdvanceTime(time.Hour)
 	fake.AnswerNext()
 	fake.RespondNext(http.StatusBadGateway, "upstream unavailable")
 	fake.RespondNext(http.StatusBadGateway, "upstream unavailable")
