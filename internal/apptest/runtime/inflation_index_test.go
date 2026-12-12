@@ -451,6 +451,27 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("a month sent twice fails the run and keeps the index", func(t *testing.T) {
+		client, fake := newLoad(t)
+		setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+		client.LoadInflationIndex()
+		before := client.InflationIndex("", "")
+		client.AdvanceTime(time.Hour)
+		notices := []string{}
+		for year := 2017; year <= 2025; year++ {
+			notices = append(notices, fmt.Sprintf(`"No Data Available for Series %s Year: %d"`, nationalSeries, year))
+		}
+		fake.RespondNext(http.StatusOK, `{"status":"REQUEST_SUCCEEDED","message":[`+strings.Join(notices, ",")+`],"Results":{"series":[{"seriesID":"`+nationalSeries+`","data":[`+
+			`{"year":"2026","period":"M04","value":"322.0","footnotes":[{}]},{"year":"2026","period":"M04","value":"323.0","footnotes":[{}]}]}]}}`)
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "repeated") {
+			t.Fatalf("load with a month sent twice = %+v, want a failure", run)
+		}
+		if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+			t.Fatalf("load with a month sent twice changed the index: %+v, want %+v", after, before)
+		}
+	})
+
 	t.Run("a successful answer that is not the complete answer fails the run and keeps the index", func(t *testing.T) {
 		noData := func(series string, years ...int) string {
 			notices := []string{}
