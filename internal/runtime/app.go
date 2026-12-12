@@ -490,10 +490,10 @@ func newAccountingServices(
 	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock())
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
+		flowReportSnapshot(appDB, opts),
 		categoryService,
 		tagService,
 		transactionService,
-		inflationService,
 		opts.clock(),
 	)
 	apiAuditService := apiaudit.NewService(store.NewAPIAuditStore(appDB))
@@ -547,6 +547,22 @@ func newAccountingServices(
 		InflationLoading:           inflationloading.NewService(inflationService, dataAggregateService, inflationProvider(cfg, opts), opts.clock()),
 		Leases:                     leases,
 	}, nil
+}
+
+// flowReportSnapshot gives each flow report a report store and an index reader bound to one transaction.
+func flowReportSnapshot(appDB *store.AppDB, opts Options) dataaggregates.Snapshot {
+	return func(ctx context.Context, fn func(context.Context, dataaggregates.SnapshotReaders) error) error {
+		return appDB.WithTx(ctx, nil, func(tx *store.AppDB) error {
+			householdConfig, err := newHouseholdConfigService(tx, opts.Dependencies.HouseholdConfigDefinitions)
+			if err != nil {
+				return err
+			}
+			return fn(ctx, dataaggregates.SnapshotReaders{
+				Reports:   store.NewDataAggregateStore(tx),
+				Inflation: inflation.NewService(householdConfig, store.NewInflationIndexStore(tx), opts.clock()),
+			})
+		})
+	}
 }
 
 func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {

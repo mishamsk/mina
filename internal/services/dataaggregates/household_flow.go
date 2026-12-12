@@ -292,6 +292,16 @@ type InflationIndexReader interface {
 	Resolve(context.Context) (inflation.Index, error)
 }
 
+// SnapshotReaders read one consistent database snapshot.
+type SnapshotReaders struct {
+	Reports   Repository
+	Inflation InflationIndexReader
+}
+
+// Snapshot runs fn with readers that share one read transaction, so everything a report states and computes,
+// including the CPI basis it discloses, comes from the same snapshot.
+type Snapshot func(context.Context, func(context.Context, SnapshotReaders) error) error
+
 // Clock supplies the runtime-local report date.
 type Clock interface {
 	Now() time.Time
@@ -303,13 +313,13 @@ type Service struct {
 	categories   CategoryReader
 	tags         TagReader
 	transactions TransactionLister
-	inflation    InflationIndexReader
+	snapshot     Snapshot
 	clock        Clock
 }
 
-// NewService creates the aggregate dataset service.
-func NewService(repo Repository, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, inflationReader InflationIndexReader, clock Clock) *Service {
-	return &Service{repo: repo, categories: categoryReader, tags: tagReader, transactions: transactionLister, inflation: inflationReader, clock: clock}
+// NewService creates the aggregate dataset service; flow reports read through snapshot, history ranges through repo.
+func NewService(repo Repository, snapshot Snapshot, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
+	return &Service{repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
 }
 
 // Category returns an active Category leaf report.
@@ -378,16 +388,8 @@ func (s *Service) TagGroup(ctx context.Context, fqn string, input ReportConfigur
 
 // Household returns the unfiltered Household report dataset.
 func (s *Service) Household(ctx context.Context, input ReportConfigurationInput) (Dataset, error) {
-	query, disclosure, err := s.query(ctx, Scope{EntityKind: EntityKindHousehold}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
-	if err != nil {
-		return Dataset{}, err
-	}
-	dataset, err := s.repo.FlowReport(ctx, query)
-	if err != nil {
-		return Dataset{}, err
-	}
-	dataset.Inflation = disclosure
-	return dataset, nil
+	_, dataset, err := s.flowReport(ctx, Scope{EntityKind: EntityKindHousehold}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
+	return dataset, err
 }
 
 // AccountingHistoryRange returns the inclusive active-accounting window through today.
@@ -397,15 +399,10 @@ func (s *Service) AccountingHistoryRange(ctx context.Context) (AccountingHistory
 }
 
 func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Report, error) {
-	query, disclosure, err := s.query(ctx, scope, metric, defaultBreakdown, input)
+	query, dataset, err := s.flowReport(ctx, scope, metric, defaultBreakdown, input)
 	if err != nil {
 		return Report{}, err
 	}
-	dataset, err := s.repo.FlowReport(ctx, query)
-	if err != nil {
-		return Report{}, err
-	}
-	dataset.Inflation = disclosure
 	previewPageLimit := previewLimit
 	field := transactions.FilterFieldCategory
 	if scope.EntityKind == EntityKindTag {
@@ -430,7 +427,28 @@ func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, de
 	return Report{Scope: scope, Dataset: dataset, Transactions: preview.Items}, nil
 }
 
-func (s *Service) query(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, *InflationDisclosure, error) {
+// flowReport resolves the configuration, the CPI basis, and the dataset inside one snapshot.
+func (s *Service) flowReport(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, Dataset, error) {
+	var query Query
+	var dataset Dataset
+	err := s.snapshot(ctx, func(ctx context.Context, readers SnapshotReaders) error {
+		var disclosure *InflationDisclosure
+		var err error
+		query, disclosure, err = s.query(ctx, readers.Inflation, scope, metric, defaultBreakdown, input)
+		if err != nil {
+			return err
+		}
+		dataset, err = readers.Reports.FlowReport(ctx, query)
+		if err != nil {
+			return err
+		}
+		dataset.Inflation = disclosure
+		return nil
+	})
+	return query, dataset, err
+}
+
+func (s *Service) query(ctx context.Context, index InflationIndexReader, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, *InflationDisclosure, error) {
 	configuration, basePeriod, err := resolveConfiguration(scope, metric, defaultBreakdown, input)
 	if err != nil {
 		return Query{}, nil, err
@@ -484,7 +502,7 @@ func (s *Service) query(ctx context.Context, scope Scope, metric CoreMetric, def
 	if configuration.InflationAdjustment != InflationAdjustmentCPI {
 		return query, nil, nil
 	}
-	disclosure, err := s.resolveInflation(ctx, &query, basePeriod)
+	disclosure, err := resolveInflation(ctx, index, &query, basePeriod)
 	if err != nil {
 		return Query{}, nil, err
 	}
@@ -492,8 +510,8 @@ func (s *Service) query(ctx context.Context, scope Scope, metric CoreMetric, def
 }
 
 // resolveInflation applies refusals 2-4 and installs the activity check for refusals 5 and 6.
-func (s *Service) resolveInflation(ctx context.Context, query *Query, basePeriod *values.CivilDate) (*InflationDisclosure, error) {
-	index, err := s.inflation.Resolve(ctx)
+func resolveInflation(ctx context.Context, reader InflationIndexReader, query *Query, basePeriod *values.CivilDate) (*InflationDisclosure, error) {
+	index, err := reader.Resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
