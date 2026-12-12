@@ -49,9 +49,9 @@ Every flow report in the browser (Household overview, Category, Tag) can be swit
   - `no_data`: disabled, with a hint that the index is not loaded yet and to run "Reload inflation index" from the command palette.
 - `stale` has no hint. With recent activity and a truly stale index the toggle is enabled, and switching to Real produces the refusal alert described below, not a disabled control.
 - A hint is visible text next to the control, like the deck's existing "Categories is unavailable" line, and is exposed to assistive technology. It links nowhere.
-- While the displayed dataset is adjusted, Nominal stays available whatever the readiness, so a report can always return to nominal dollars.
-- If the index read fails, Real stays disabled and the hint says the index state could not be read.
-- The index readiness is read when a flow report is entered and again after a followed load finishes (see Freshness). There is no timer.
+- While the displayed dataset is adjusted, Nominal stays available whatever the index state, readable or not, so a report can always return to nominal dollars.
+- If the index read fails, Real stays disabled and the hint says the index state could not be read, with the same inline retry as the range slider's failed accounting-history read.
+- The index readiness is read when a flow report is entered and again after a followed load succeeds (see Freshness). There is no timer.
 - The control and its hint do not overflow or reorder the deck at compact widths.
 
 ### Caption and Top-Line Marker
@@ -77,8 +77,10 @@ Every flow report in the browser (Household overview, Category, Tag) can be swit
 
 ### Freshness
 
-- When an inflation-index load started from this browser finishes, with any outcome, the browser re-reads the index and refetches every flow report it holds: a mounted Overview, Category, or Tag report refetches with its current selection, and the cached Overview report is not served stale on the next visit.
-- The browser learns that a load finished only for a run it started, from the palette action or from Status "Run now", by reading that run's existing status endpoint until it completes. It does not poll operations in general, and following stops when the run completes.
+- When an inflation-index load started from this browser succeeds, the browser re-reads the index and refetches every flow report it holds: a mounted Overview, Category, or Tag report refetches with its current selection, and the cached Overview report is not served stale on the next visit.
+- A failed load changed nothing, because the index write is atomic, so it triggers no re-read or refetch; Status already shows the failure.
+- The browser learns that a load finished only for a run it started, from the palette action or from Status "Run now", by reading that run's existing status endpoint until it completes. It does not poll operations in general, and following stops at any terminal state.
+- Following belongs to the browser session that started the run and is not persisted; a page reload reads the index again.
 - A choice or a load made through the CLI, MCP, or the schedule reaches an open browser at its next refetch; the changed disclosure then resets contributor selections.
 
 ### Command Palette
@@ -90,7 +92,7 @@ Every flow report in the browser (Household overview, Category, Tag) can be swit
 - [ ] On Overview, a Category page, and a Tag page, switching to Real refetches the report with `inflation_adjustment=cpi`, shows the caption and the top-line marker, and switching back removes both.
 - [ ] Real is disabled with the matching hint on `not_configured` and on `no_data`, and enabled on `ready` and `stale`.
 - [ ] A refused adjusted request leaves the last successful dataset visible with the server's message, and the report can always be returned to Nominal.
-- [ ] "Reload inflation index" starts a run from the command palette, and an open report refetches when a browser-started run finishes.
+- [ ] "Reload inflation index" starts a run from the command palette, and an open report refetches when a browser-started run succeeds.
 - [ ] `docs/webui-design.md` describes the toggle, the caption and marker, both disabled hints, the stale consequence stated above, and the palette action; `PROJECT_STATE.md` and the touched package docs are current.
 - [ ] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass on the final head.
 - [ ] The pull request is open against base branch `ckjw-cpi`, ready for review and never a draft, titled `feat(webui): real-dollar toggle on flow reports`, and its description states the intent and the validation run. It is retargeted to `main` after the pull request it is stacked on merges.
