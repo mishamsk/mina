@@ -30,6 +30,7 @@ This document is the semantic ground truth for the household's CPI index choice.
 
 - The `inflation-index-loading` background operation reads the section once per run. With no index chosen the run succeeds without contacting the provider.
 - The window is whole calendar years from the earlier of (year of the earliest active accounting date − 1) and (current year − 9), through the current year, using the server-local date.
+- The window never starts before 1913, the first year BLS CPI-U publishes. A window that reaches back that far costs up to 12 requests a run without a registration key, so several runs in one day can spend the daily allowance; a key removes that.
 - Every run requests the whole window again, split to the provider's years-per-request limit, and commits all of it in one batch or nothing; a failed run leaves stored data untouched.
 - Outages and timeouts — transport failures, HTTP 408, and HTTP 5xx — are retried unless the body is the BLS request-threshold notice. A spent quota (HTTP 429, or that notice under any HTTP status), a rejected key, any other refusal, or a malformed answer fails the run without retry.
 - Long-running hosts with automatic operations run it at startup and on the daily UTC schedule while `[inflation] automatic_loading_enabled` (`MINA_INFLATION_AUTO_LOAD_ENABLED`, default `true`) is on; `[inflation] load_schedule_utc` defaults to `0 15 * * *`. A manual start works in every app profile.

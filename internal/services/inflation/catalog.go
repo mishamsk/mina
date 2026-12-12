@@ -3,6 +3,9 @@ package inflation
 // SourceBLSCPIU identifies BLS CPI-U, all items, not seasonally adjusted.
 const SourceBLSCPIU = "bls-cpi-u"
 
+// SourceBLSCPIUFirstYear is the first year the BLS CPI-U source publishes; no load asks for an earlier year.
+const SourceBLSCPIUFirstYear = 1913
+
 // SourceNotice is the BLS notice shown with values derived from its data.
 const SourceNotice = "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov."
 

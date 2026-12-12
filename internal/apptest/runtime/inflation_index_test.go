@@ -360,6 +360,21 @@ func TestInflationIndexLoadWindowCoversHistoryAndTenYearsInProviderSizedRequests
 		}
 	})
 
+	t.Run("the window never starts before the source's first year, 1913", func(t *testing.T) {
+		fake := apptest.NewFakeBLS()
+		client := apptest.New(t, apptest.WithFakeBLS(fake))
+		newSpendReferences(t, client).spendOn(t, client, "1900-03-01", "10")
+		client.ChooseInflationArea("0000")
+		client.LoadInflationIndex()
+		want := []span{}
+		for year := 1913; year <= 2026; year += 10 {
+			want = append(want, span{year, min(year+9, 2026)})
+		}
+		if got := spans(fake.Requests()); !reflect.DeepEqual(got, want) {
+			t.Fatalf("requested years = %v, want %v", got, want)
+		}
+	})
+
 	t.Run("a registration key allows twenty years per request", func(t *testing.T) {
 		const key = "bls-key-fixture"
 		fake := apptest.NewFakeBLS()

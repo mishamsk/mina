@@ -85,7 +85,7 @@ func (s *Service) Load(ctx context.Context) error {
 		return err
 	}
 	currentYear := values.LocalCivilDateFromTime(s.clock.Now()).Time().Year()
-	startYear := min(history.StartDate.Time().Year()-1, currentYear-(historyYears-1))
+	startYear := max(inflation.SourceBLSCPIUFirstYear, min(history.StartDate.Time().Year()-1, currentYear-(historyYears-1)))
 	limit := s.provider.YearsPerRequest()
 	if limit < 1 {
 		return fmt.Errorf("%w: provider allows no years per request", ErrInvalidProviderConfig)
