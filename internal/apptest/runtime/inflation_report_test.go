@@ -326,10 +326,14 @@ func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
 	covered := f.category(t, "Refusal:Covered")
 	old := f.category(t, "Refusal:Old")
 	unconverted := f.category(t, "Refusal:Unconverted")
-	f.spend(t, "2025-11-10", early, "10.00")
+	// The analysis start is 2025-10-01: a record on that day is checked, one the day before is not.
+	f.spend(t, "2025-10-01", early, "10.00")
 	f.spend(t, "2026-12-01", late, "10.00")
 	f.spend(t, "2026-03-01", covered, "10.00")
-	f.spend(t, "2025-08-01", old, "10.00")
+	f.spend(t, "2025-09-30", old, "10.00")
+	edge := f.category(t, "Refusal:Edge")
+	f.spend(t, "2025-12-01", edge, "10.00")
+	f.spend(t, "2026-11-30", edge, "10.00")
 	foreign := f.unconvertedSpend(t, "2025-11-10", unconverted, "4.00")
 
 	malformed := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-3"))
@@ -371,6 +375,16 @@ func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
 		t.Fatalf("stale index without uncovered activity = %+v, want an adjusted report", stale)
 	} else {
 		assertPeriodBarGroupSum(t, stale, "2026-03", "10.06600660")
+	}
+	edges := getCategoryOverviewWithParams(t, f.client, edge, cpiCategoryParams("")).Dataset
+	if edges.Inflation == nil {
+		t.Fatalf("activity in the first month and six months after the last month refused the report")
+	}
+	assertPeriodBarGroupSum(t, edges, "2026-11", "10.00000000")
+	for _, base := range []string{"2025-12", "2026-05"} {
+		if bounded := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams(base)).Dataset; bounded.Inflation == nil || bounded.Inflation.BasePeriod != base {
+			t.Fatalf("base month %s at a coverage bound = %+v", base, bounded.Inflation)
+		}
 	}
 	if older := getCategoryOverviewWithParams(t, f.client, old, cpiCategoryParams("")).Dataset; older.Inflation == nil {
 		t.Fatalf("activity older than the analysis start refused the report")
