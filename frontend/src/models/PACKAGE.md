@@ -20,7 +20,7 @@
 - Category and Tag scopes encode exact FQNs or explicit `:*` prefixes in the expression; entity-ID literals retain their `#<entity-id>` representation independently from human-readable values.
 - Status view selection, filters, pagination, and detail identity are URL query state rather than frontend-owned persisted models.
 - Editable journal-record drafts retain server record identities; only newly introduced draft records lack an identity.
-- Page definitions stay plain JSON with snake_case fields so a stored page can replace a default without reshaping; a widget's `config` type is its kind's whole configuration, and the `flow_report` configuration is the generated household flow request query.
+- Page definition and widget types follow the [page and widget contract](../../../docs/frontend-architecture.md#pages-and-widgets); the `flow_report` configuration is the generated household flow request query.
 - Converted journal drafts retain the originating shorthand input fingerprint so saving can distinguish unchanged source input from later edits, including after reload.
 
 ## Boundaries
