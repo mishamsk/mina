@@ -33,6 +33,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
 	"github.com/mishamsk/mina/internal/services/exchangerates"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/recurring"
@@ -515,6 +516,7 @@ func newAccountingServices(
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),
 			HouseholdConfig:  householdConfig,
+			Inflation:        inflation.NewService(),
 			APIAudit:         apiAuditService,
 			Health:           newHealthService(store.NewHealthStore(appDB)),
 			Operations:       operationRuns,
@@ -538,8 +540,8 @@ func newAccountingServices(
 }
 
 func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {
-	// Production feature definitions join this registry as their features ship.
-	return householdconfig.NewService(store.NewHouseholdConfigStore(appDB), extra)
+	definitions := append([]householdconfig.Definition{inflation.SectionDefinition()}, extra...)
+	return householdconfig.NewService(store.NewHouseholdConfigStore(appDB), definitions)
 }
 
 func newSettingsService(cfg appconfig.Config) (*settingservice.Service, error) {

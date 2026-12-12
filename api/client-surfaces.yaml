@@ -76,6 +76,13 @@ operations:
       name: replace
       description: Replace a complete household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  listInflationAreas:
+    cli: {state: exposed, name: areas}
+    mcp:
+      state: exposed
+      name: list_areas
+      description: List the CPI areas a household may choose for inflation-adjusted reports. Choose one by replacing the inflation-index household config section with {"source":"bls-cpi-u","area":"<code>"}.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   getAccountingHistoryRange:
     cli: {state: exposed, name: accounting-history-range}
     mcp:

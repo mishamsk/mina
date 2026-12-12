@@ -2997,6 +2997,20 @@ func Operations() []Operation {
 			Invoke: invokeListHouseholdConfig,
 		},
 		{
+			ID:          "listInflationAreas",
+			Method:      "GET",
+			Path:        "/api/inflation/areas",
+			Summary:     "List the CPI areas a household may choose.",
+			Description: "List the CPI areas a household may choose for inflation-adjusted reports. Choose one by replacing the inflation-index household config section with {\"source\":\"bls-cpi-u\",\"area\":\"<code>\"}.",
+			MCP: MCPOperation{
+				Group: "inflation", Name: "list_areas",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeListInflationAreas,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -8171,6 +8185,20 @@ func invokeListHouseholdConfig(ctx context.Context, client httpclient.ClientWith
 		return InvocationResult{}, err
 	}
 	response, err := client.ListHouseholdConfigWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListInflationAreasWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}

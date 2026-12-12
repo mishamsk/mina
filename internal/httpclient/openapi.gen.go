@@ -583,6 +583,27 @@ func (e HouseholdFlowTrend) Valid() bool {
 	}
 }
 
+// Defines values for InflationAreaKind.
+const (
+	Metro    InflationAreaKind = "metro"
+	National InflationAreaKind = "national"
+	Region   InflationAreaKind = "region"
+)
+
+// Valid indicates whether the value is a known member of the InflationAreaKind enum.
+func (e InflationAreaKind) Valid() bool {
+	switch e {
+	case Metro:
+		return true
+	case National:
+		return true
+	case Region:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
 	OperationRunReferenceResponseOperationIdAuditLogCompaction  OperationRunReferenceResponseOperationId = "audit-log-compaction"
@@ -2805,6 +2826,22 @@ type HouseholdFlowTopLine struct {
 // HouseholdFlowTrend defines model for HouseholdFlowTrend.
 type HouseholdFlowTrend string
 
+// InflationArea defines model for InflationArea.
+type InflationArea struct {
+	// Code BLS area code used as the `area` of an `InflationIndexChoice`.
+	Code  string            `json:"code"`
+	Kind  InflationAreaKind `json:"kind"`
+	Label string            `json:"label"`
+}
+
+// InflationAreaKind defines model for InflationAreaKind.
+type InflationAreaKind string
+
+// InflationAreaListResponse defines model for InflationAreaListResponse.
+type InflationAreaListResponse struct {
+	Areas []InflationArea `json:"areas"`
+}
+
 // JournalRecord defines model for JournalRecord.
 type JournalRecord struct {
 	AccountId int64 `json:"account_id"`
@@ -5007,6 +5044,9 @@ type ClientInterface interface {
 
 	ReplaceHouseholdConfig(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListInflationAreas request
+	ListInflationAreas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -6108,6 +6148,18 @@ func (c *Client) ReplaceHouseholdConfigWithBody(ctx context.Context, section str
 
 func (c *Client) ReplaceHouseholdConfig(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplaceHouseholdConfigRequest(c.Server, section, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListInflationAreas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInflationAreasRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10729,6 +10781,33 @@ func NewReplaceHouseholdConfigRequestWithBody(server string, section string, con
 	return req, nil
 }
 
+// NewListInflationAreasRequest generates requests for ListInflationAreas
+func NewListInflationAreasRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/inflation/areas")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMembersRequest generates requests for ListMembers
 func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -14765,6 +14844,9 @@ type ClientWithResponsesInterface interface {
 
 	ReplaceHouseholdConfigWithResponse(ctx context.Context, section string, body ReplaceHouseholdConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceHouseholdConfigResponse, error)
 
+	// ListInflationAreasWithResponse request
+	ListInflationAreasWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInflationAreasResponse, error)
+
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
 
@@ -16955,6 +17037,38 @@ func (r ReplaceHouseholdConfigResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReplaceHouseholdConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInflationAreasResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InflationAreaListResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInflationAreasResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInflationAreasResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInflationAreasResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19660,6 +19774,15 @@ func (c *ClientWithResponses) ReplaceHouseholdConfigWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseReplaceHouseholdConfigResponse(rsp)
+}
+
+// ListInflationAreasWithResponse request returning *ListInflationAreasResponse
+func (c *ClientWithResponses) ListInflationAreasWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInflationAreasResponse, error) {
+	rsp, err := c.ListInflationAreas(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInflationAreasResponse(rsp)
 }
 
 // ListMembersWithResponse request returning *ListMembersResponse
@@ -23241,6 +23364,46 @@ func ParseReplaceHouseholdConfigResponse(rsp *http.Response) (*ReplaceHouseholdC
 			return nil, err
 		}
 		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInflationAreasResponse parses an HTTP response from a ListInflationAreasWithResponse call
+func ParseListInflationAreasResponse(rsp *http.Response) (*ListInflationAreasResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInflationAreasResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InflationAreaListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	}
 

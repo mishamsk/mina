@@ -57,8 +57,9 @@ func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t 
 	ctx := context.Background()
 	configuration, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
-	if len(configuration.JSON200.Sections) != 0 {
-		t.Fatalf("migrated configuration sections = %+v, want none before feature registration", configuration.JSON200.Sections)
+	if len(configuration.JSON200.Sections) != 1 || configuration.JSON200.Sections[0].Section != apptest.InflationIndexSection ||
+		string(configuration.JSON200.Sections[0].Value) != `{}` || configuration.JSON200.Sections[0].Revision != 1 {
+		t.Fatalf("migrated configuration sections = %+v, want only the registered defaults", configuration.JSON200.Sections)
 	}
 	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
 	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)

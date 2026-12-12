@@ -2714,6 +2714,16 @@ func Operations() []Operation {
 			Invoke:      invokeListHouseholdConfig,
 		},
 		{
+			ID:          "listInflationAreas",
+			Method:      "GET",
+			Path:        "/api/inflation/areas",
+			Summary:     "List the CPI areas a household may choose.",
+			Description: "Returns the built-in BLS CPI-U area catalog, nation first, then census regions, then metro areas. The household chooses one by replacing the `inflation-index` household config section with an `InflationIndexChoice` value. The catalog says nothing about which months an area has data for.",
+			CLI:         CLIOperation{Area: "inflation", Name: "areas"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeListInflationAreas,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -7831,6 +7841,20 @@ func invokeListHouseholdConfig(ctx context.Context, client httpclient.ClientWith
 		return InvocationResult{}, err
 	}
 	response, err := client.ListHouseholdConfigWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListInflationAreasWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}

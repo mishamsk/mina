@@ -291,6 +291,24 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/inflation/areas:
+    get:
+      operationId: listInflationAreas
+      tags:
+        - inflation
+      summary: List the CPI areas a household may choose.
+      description: Returns the built-in BLS CPI-U area catalog, nation first, then census regions, then metro areas. The household chooses one by replacing the `inflation-index` household config section with an `InflationIndexChoice` value. The catalog says nothing about which months an area has data for.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The area catalog in its published order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InflationAreaListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/accounting-history/range:
     get:
       operationId: getAccountingHistoryRange
@@ -7124,6 +7142,50 @@ components:
           minimum: 1
         value:
           $ref: "#/components/schemas/HouseholdConfigValue"
+    InflationIndexChoice:
+      type: object
+      additionalProperties: false
+      description: Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+      properties:
+        source:
+          type: string
+          enum:
+            - bls-cpi-u
+          description: BLS CPI-U, all items, not seasonally adjusted.
+        area:
+          type: string
+          description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+    InflationAreaKind:
+      type: string
+      enum:
+        - national
+        - region
+        - metro
+    InflationArea:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - label
+        - kind
+      properties:
+        code:
+          type: string
+          description: BLS area code used as the `area` of an `InflationIndexChoice`.
+        label:
+          type: string
+        kind:
+          $ref: "#/components/schemas/InflationAreaKind"
+    InflationAreaListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - areas
+      properties:
+        areas:
+          type: array
+          items:
+            $ref: "#/components/schemas/InflationArea"
     SettingControlKind:
       type: string
       enum:

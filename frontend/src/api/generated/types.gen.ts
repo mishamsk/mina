@@ -1487,6 +1487,35 @@ export type HouseholdConfigReplaceRequest = {
     value: HouseholdConfigValue;
 };
 
+/**
+ * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+ */
+export type InflationIndexChoice = {
+    /**
+     * BLS CPI-U, all items, not seasonally adjusted.
+     */
+    source?: 'bls-cpi-u';
+    /**
+     * A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+     */
+    area?: string;
+};
+
+export type InflationAreaKind = 'national' | 'region' | 'metro';
+
+export type InflationArea = {
+    /**
+     * BLS area code used as the `area` of an `InflationIndexChoice`.
+     */
+    code: string;
+    label: string;
+    kind: InflationAreaKind;
+};
+
+export type InflationAreaListResponse = {
+    areas: Array<InflationArea>;
+};
+
 export type SettingControlKind = 'text' | 'integer' | 'boolean' | 'select';
 
 export type SettingSource = 'default' | 'config_file' | 'environment' | 'cli_override';
@@ -2465,6 +2494,35 @@ export type ReplaceHouseholdConfigResponses = {
 };
 
 export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
+
+export type ListInflationAreasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/inflation/areas';
+};
+
+export type ListInflationAreasErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListInflationAreasError = ListInflationAreasErrors[keyof ListInflationAreasErrors];
+
+export type ListInflationAreasResponses = {
+    /**
+     * The area catalog in its published order.
+     */
+    200: InflationAreaListResponse;
+};
+
+export type ListInflationAreasResponse = ListInflationAreasResponses[keyof ListInflationAreasResponses];
 
 export type GetAccountingHistoryRangeData = {
     body?: never;
