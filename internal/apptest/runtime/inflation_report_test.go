@@ -226,6 +226,36 @@ func TestCPIAdjustmentArithmetic(t *testing.T) {
 	assertPeriodBarGroupSum(t, yearReport, "2026", "11.33333333")
 }
 
+func TestCPIAdjustmentRanksContributorsByAdjustedAmounts(t *testing.T) {
+	f := newCPIReportFixture(t)
+	f.loadNationalIndex(t)
+	older := f.category(t, "Ranking:Older")
+	newer := f.category(t, "Ranking:Newer")
+	// Nominally Newer leads, $100 to $60; in base-month dollars Older leads, $120 to $100.
+	f.spend(t, "2025-10-15", older, "60.00")
+	f.spend(t, "2026-06-15", newer, "100.00")
+	ranks := func(dataset httpclient.HouseholdFlowDataset) map[string]int {
+		result := map[string]int{}
+		for _, series := range dataset.Breakdown {
+			if series.Fqn != nil {
+				result[*series.Fqn] = series.Rank
+			}
+		}
+		return result
+	}
+	nominal := getCategoryGroupOverview(t, f.client, "Ranking").Dataset
+	if got := ranks(nominal); got["Ranking:Newer"] != 1 || got["Ranking:Older"] != 2 {
+		t.Fatalf("nominal ranks = %v, want Newer first", got)
+	}
+	cpi := httpclient.Cpi
+	adjusted := getCategoryGroupOverviewWithParams(t, f.client, &httpclient.GetCategoryGroupOverviewParams{Fqn: "Ranking", InflationAdjustment: &cpi}).Dataset
+	if got := ranks(adjusted); got["Ranking:Older"] != 1 || got["Ranking:Newer"] != 2 {
+		t.Fatalf("adjusted ranks = %v, want Older first", got)
+	}
+	assertPeriodBarGroupSum(t, adjusted, "2025-10", "120.00000000")
+	assertPeriodBarGroupSum(t, adjusted, "2026-06", "100.00000000")
+}
+
 func TestCPIAdjustmentOverflowFailsTheReport(t *testing.T) {
 	f := newCPIReportFixture(t)
 	f.loadNationalIndex(t)
