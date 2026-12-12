@@ -53,19 +53,3 @@ export const fetchFlowReportForDisplayed = async <
     excludedContributorIds: [],
   });
 };
-
-/**
- * A loader fetches a report for the deck and, when its request is still the
- * newest for this page, commits it to the page's one displayed dataset; a
- * request a newer one replaced resolves as `superseded` and commits nothing.
- */
-export interface FlowReportLoadResult {
-  readonly data?: HouseholdFlowDataset;
-  readonly error?: unknown;
-  readonly superseded?: boolean;
-}
-
-export type FlowReportLoader = (
-  selection: HouseholdFlowSelection,
-  displayed: HouseholdFlowDataset,
-) => Promise<FlowReportLoadResult>;

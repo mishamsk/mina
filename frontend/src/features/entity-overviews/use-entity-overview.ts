@@ -8,10 +8,7 @@ import {
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
-import {
-  fetchFlowReportForDisplayed,
-  type FlowReportLoader,
-} from "./flow-report-refetch";
+import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
 
 interface EntityOverviewState {
@@ -26,9 +23,6 @@ export const useEntityOverview = (
 ) => {
   const [retryToken, setRetryToken] = useState(0);
   const [state, setState] = useState<EntityOverviewState>({ requestKey: "" });
-  // One generation orders page refreshes and chart loads: only the newest
-  // request may replace the displayed report.
-  const reportGeneration = useRef(0);
   const reportRef = useRef<
     | {
         readonly report: HouseholdFlowEntityResponse;
@@ -69,7 +63,6 @@ export const useEntityOverview = (
     }
 
     let active = true;
-    const generation = ++reportGeneration.current;
     const previousReport =
       reportRef.current?.requestKey === requestKey
         ? reportRef.current.report
@@ -83,7 +76,7 @@ export const useEntityOverview = (
       (selection) => fetchEntityOverview(entityRequest, selection),
       (report) => report.dataset,
     ).then((result) => {
-      if (!active || generation !== reportGeneration.current) {
+      if (!active) {
         return;
       }
       if (result.data) {
@@ -121,28 +114,17 @@ export const useEntityOverview = (
     };
   }, [refresh]);
 
-  const loadFlowReport = useCallback<FlowReportLoader>(
-    async (selection, displayed) => {
-      if (!request) {
-        return { error: new Error("The entity scope is unavailable.") };
-      }
-      const generation = ++reportGeneration.current;
-      const result = await fetchFlowReportForDisplayed(
-        displayed,
-        selection,
-        (next) => fetchEntityOverview(request, next ?? selection),
-        (report) => report.dataset,
-      );
-      if (generation !== reportGeneration.current) {
-        return { superseded: true };
-      }
-      if (result.data) {
-        reportRef.current = { report: result.data, requestKey };
-        setState({ report: result.data, requestKey });
-      }
-      return { data: result.data?.dataset, error: result.error };
+  const commitReport = useCallback(
+    (report: HouseholdFlowEntityResponse): void => {
+      setState((currentState) => {
+        if (currentState.requestKey !== requestKey || !currentState.report) {
+          return currentState;
+        }
+        reportRef.current = { report, requestKey };
+        return { report, requestKey };
+      });
     },
-    [request, requestKey],
+    [requestKey],
   );
 
   const current = state.requestKey === requestKey ? state : undefined;
@@ -150,8 +132,8 @@ export const useEntityOverview = (
     errorMessage: current?.errorMessage,
     loading: Boolean(request && !current),
     notFound: current?.notFound ?? false,
-    loadFlowReport,
     report: current?.report,
+    commitReport,
     retry: refresh,
   };
 };
