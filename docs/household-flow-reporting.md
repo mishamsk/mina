@@ -30,7 +30,7 @@ Owning documents:
 - Net flow is the signed checkbook-accounting change in Mina's tracked household position: income and refunds are positive; spend and clawbacks are negative. It is not exact household net worth.
 - Expense and income Category leaves follow their declared intent. A Category group is pure only when every active descendant, including hidden and zero-activity descendants, has the same intent. Tags and Household are mixed.
 - Pure scopes use one conventional positive `net` stack. Mixed scopes use positive `inflow` and negative `outflow` stacks.
-- Aggregate amounts and percentages use `values.Decimal` and DuckDB `DECIMAL(18,8)`. Out-of-range computation fails; values are never rounded, clamped, widened, or represented as internal strings. Decimal strings are permitted only at explicit parsing and rendering boundaries such as JSON.
+- Aggregate amounts and percentages, nominal or CPI-adjusted, are `values.Decimal` and DuckDB `DECIMAL(18,8)` results. Intermediate arithmetic uses exact scaled integers; a result that needs more than 8 decimals — an average, a percentage, or a CPI-adjusted amount — is rounded half-even once, and every other result is exact. A result outside `DECIMAL(18,8)` fails; values are never clamped or represented as internal strings. Decimal strings are permitted only at explicit parsing and rendering boundaries such as JSON.
 
 ## Shared Configuration
 

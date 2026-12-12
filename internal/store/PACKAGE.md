@@ -33,7 +33,7 @@
 - Each flow-report read materializes matched transactions, economic components, and contributor ranks once in request-scoped runtime tables, then drops them before its single read transaction ends; calendar spines and metrics remain query-local CTEs.
 - Inflation observations are upserted per batch in one transaction and never deleted. `inflationIndexCTE` is the one dense-index definition: index reads and flow reports both use it, so coverage, interpolation, and carry rules change in one place.
 - A CPI-adjusted flow report first materializes nominal components with a `needs_index` flag, passes the flagged records' month range to the service's activity check in the same read transaction, then forms the adjusted component table once from the shared dense index; every later report query reads only the adjusted table.
-- Report arithmetic stays within `values.Decimal` / DuckDB `DECIMAL(18,8)` and returns errors on overflow.
+- Report results, nominal or CPI-adjusted, are `DECIMAL(18,8)`: intermediates use exact scaled `HUGEINT` arithmetic, averages, percentages, interpolated indexes, and adjusted amounts round half-even once, and a result outside `DECIMAL(18,8)` returns an error.
 
 ## Boundaries
 
