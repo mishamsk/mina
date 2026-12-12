@@ -16,6 +16,7 @@ import {
   fetchTransactionPage,
   householdFlowSelectionFromDataset,
 } from "@/api";
+import { fetchFlowReportForDisplayed } from "@/features/entity-overviews";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
@@ -105,10 +106,13 @@ const loadOverview = async (
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
   const previousOverview = getTransactionsSnapshot().overview;
-  const flowReportPromise = fetchHouseholdFlowReport(
+  const flowReportPromise = fetchFlowReportForDisplayed(
+    previousOverview?.flowReport,
     previousOverview?.flowReport
       ? householdFlowSelectionFromDataset(previousOverview.flowReport)
       : undefined,
+    fetchHouseholdFlowReport,
+    (dataset) => dataset,
   );
   const [accountsResult, balancesResult, totalsResult, transactionsResult] =
     await Promise.all([
