@@ -844,7 +844,7 @@ const FlowChart = ({
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
             hintId={inflationHintId}
             onSelectionChange={onSelectionChange}
