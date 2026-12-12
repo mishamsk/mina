@@ -11,8 +11,8 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// MaxUnpublishedMonths is the longest stretch Mina estimates without a published value.
-const MaxUnpublishedMonths = 6
+// MaxEstimateMonths is the longest stretch Mina estimates without a published value.
+const MaxEstimateMonths = 6
 
 // ErrInvalidObservations identifies a load batch that breaks the observation write rules.
 var ErrInvalidObservations = errors.New("invalid inflation index observations")
@@ -238,7 +238,7 @@ func (s *Service) Resolve(ctx context.Context) (Index, error) {
 	}
 	index.Coverage = &coverage
 	index.Readiness = ReadinessReady
-	if MonthsBetween(coverage.Last, MonthStart(values.LocalCivilDateFromTime(s.clock.Now()))) > MaxUnpublishedMonths {
+	if MonthsBetween(coverage.Last, MonthStart(values.LocalCivilDateFromTime(s.clock.Now()))) > MaxEstimateMonths {
 		index.Readiness = ReadinessStale
 	}
 	return index, nil

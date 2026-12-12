@@ -540,8 +540,8 @@ func resolveInflation(ctx context.Context, reader InflationIndexReader, query *Q
 			if activity.Earliest.Time().Before(first.Time()) {
 				return services.Conflict(fmt.Sprintf("this report has activity before %s, the first month of the %s CPI index; pick a later window or another geography", monthText(first), label))
 			}
-			if inflation.MonthsBetween(last, activity.Latest) > inflation.MaxUnpublishedMonths {
-				return services.Conflict(fmt.Sprintf("this report has activity more than %d months after %s, the latest published month of the %s CPI index; run the inflation index load", inflation.MaxUnpublishedMonths, monthText(last), label))
+			if inflation.MonthsBetween(last, activity.Latest) > inflation.MaxEstimateMonths {
+				return services.Conflict(fmt.Sprintf("this report has activity more than %d months after %s, the latest published month of the %s CPI index; run the inflation index load", inflation.MaxEstimateMonths, monthText(last), label))
 			}
 			return nil
 		},

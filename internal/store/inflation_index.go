@@ -114,7 +114,7 @@ SELECT month, index_value, kind FROM inflation_index WHERE 1 = 1`
 // It binds two parameters, source then series, and defines inflation_coverage(first_month, last_month)
 // and inflation_index(month, index_value, kind).
 func inflationIndexCTE(db *AppDB) string {
-	maxUnpublished := fmt.Sprint(inflation.MaxUnpublishedMonths)
+	maxUnpublished := fmt.Sprint(inflation.MaxEstimateMonths)
 	return `inflation_published AS (
 	SELECT month, index_value, CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS scaled
 	FROM ` + db.accountingName("inflation_index_observation") + `
