@@ -8,7 +8,7 @@
 
 - Requests are one-series JSON `POST`s to `<base URL>/timeseries/data/`, so the registration key travels in the body, never in a URL that an HTTP error could echo; it is sent only when configured.
 - `YearsPerRequest` is 10 without a key and 20 with one; callers must split longer windows because BLS truncates silently.
-- Only `M01`–`M12` rows with a published value become observations; `M13`, semiannual rows, and `-` are skipped, and any other unparseable row fails the request as malformed.
+- Only `M01`–`M12` rows with a published value become observations; `M13`, `S01`–`S03`, and `-` are skipped, and any other period, year, or value fails the request as malformed.
 - A non-success BLS status maps by message regardless of HTTP status: a reached threshold to `ErrQuotaExhausted`, a key problem to `ErrProviderAuth`, otherwise `ErrProviderUnavailable` for HTTP 5xx and `ErrProviderRejected` for the rest. The key is redacted from BLS messages.
 - Bare HTTP failures map 401/403 to auth, 429 to quota, 5xx and 408 to unavailable, and other statuses to rejected.
 

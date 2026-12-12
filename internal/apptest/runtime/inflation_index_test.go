@@ -403,6 +403,23 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		})
 	})
 
+	t.Run("a malformed or missing period fails the run and keeps the index", func(t *testing.T) {
+		for _, period := range []string{"M1", "", "M00", "Q01"} {
+			client, fake := newLoad(t)
+			setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+			client.LoadInflationIndex()
+			before := client.InflationIndex("", "")
+			fake.SetPeriod(nationalSeries, 2026, period, "322")
+			run := client.LoadInflationIndex()
+			if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, "malformed") {
+				t.Fatalf("load with period %q = %+v, want a malformed-response failure", period, run)
+			}
+			if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+				t.Fatalf("load with period %q changed the index: %+v, want %+v", period, after, before)
+			}
+		}
+	})
+
 	t.Run("outages are retried", func(t *testing.T) {
 		client, fake := newLoad(t)
 		setMonthly(fake, nationalSeries, "2026-03", "320")

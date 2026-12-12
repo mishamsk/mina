@@ -143,17 +143,19 @@ func (c *Client) Observations(ctx context.Context, series string, startYear int,
 	return observations, nil
 }
 
-// monthlyObservation keeps periods M01-M12 with a published value; annual, semiannual, and "-" rows are not observations.
+// monthlyObservation keeps periods M01-M12 with a published value; annual M13, semiannual S01-S03, and "-" rows are
+// not observations, and any other period is malformed.
 func monthlyObservation(series string, year string, period string, value string) (loading.Observation, bool, error) {
-	if len(period) != 3 || period[0] != 'M' || period == "M13" {
+	switch period {
+	case "M13", "S01", "S02", "S03":
 		return loading.Observation{}, false, nil
+	}
+	month, err := strconv.Atoi(strings.TrimPrefix(period, "M"))
+	if len(period) != 3 || period[0] != 'M' || err != nil || month < 1 || month > 12 {
+		return loading.Observation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
 	}
 	if value == unavailableValue {
 		return loading.Observation{}, false, nil
-	}
-	month, err := strconv.Atoi(period[1:])
-	if err != nil || month < 1 || month > 12 {
-		return loading.Observation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
 	}
 	yearValue, err := strconv.Atoi(year)
 	if err != nil || len(year) != 4 {
