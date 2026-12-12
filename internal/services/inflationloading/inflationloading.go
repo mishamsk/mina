@@ -31,19 +31,12 @@ var (
 	ErrInvalidProviderConfig = errors.New("inflation index provider configuration invalid")
 )
 
-// Observation is one provider-published monthly value; Month is the first day of its month.
-type Observation struct {
-	Series string
-	Month  values.CivilDate
-	Value  values.Decimal
-}
-
 // Provider loads published monthly observations for one series.
 type Provider interface {
 	// YearsPerRequest is the largest calendar-year span one request may ask for.
 	YearsPerRequest() int
 	// Observations returns the published months of series in the inclusive year range; months without a published value are omitted.
-	Observations(ctx context.Context, series string, startYear int, endYear int) ([]Observation, error)
+	Observations(ctx context.Context, series string, startYear int, endYear int) ([]inflation.SeriesObservation, error)
 }
 
 // Index reads the household's choice and owns the observation write boundary.
@@ -105,9 +98,7 @@ func (s *Service) Load(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, observation := range loaded {
-			observations = append(observations, inflation.SeriesObservation(observation))
-		}
+		observations = append(observations, loaded...)
 	}
 	return s.index.StoreObservations(ctx, inflation.Batch{
 		Source:       choice.Source,

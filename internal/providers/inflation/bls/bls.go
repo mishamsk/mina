@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mishamsk/mina/internal/services/inflation"
 	loading "github.com/mishamsk/mina/internal/services/inflationloading"
 	"github.com/mishamsk/mina/internal/services/values"
 )
@@ -87,7 +88,7 @@ type responseBody struct {
 }
 
 // Observations returns the published monthly values of series for the inclusive year range.
-func (c *Client) Observations(ctx context.Context, series string, startYear int, endYear int) ([]loading.Observation, error) {
+func (c *Client) Observations(ctx context.Context, series string, startYear int, endYear int) ([]inflation.SeriesObservation, error) {
 	body, err := json.Marshal(requestBody{
 		SeriesID:        []string{series},
 		StartYear:       strconv.Itoa(startYear),
@@ -128,7 +129,7 @@ func (c *Client) Observations(ctx context.Context, series string, startYear int,
 	case decoded.Status != statusSucceeded:
 		return nil, c.rejection(decoded, response.StatusCode)
 	}
-	observations := []loading.Observation{}
+	observations := []inflation.SeriesObservation{}
 	for _, returned := range decoded.Results.Series {
 		for _, row := range returned.Data {
 			observation, ok, err := monthlyObservation(returned.SeriesID, row.Year, row.Period, row.Value)
@@ -145,27 +146,27 @@ func (c *Client) Observations(ctx context.Context, series string, startYear int,
 
 // monthlyObservation keeps periods M01-M12 with a published value; annual M13, semiannual S01-S03, and "-" rows are
 // not observations, and any other period is malformed.
-func monthlyObservation(series string, year string, period string, value string) (loading.Observation, bool, error) {
+func monthlyObservation(series string, year string, period string, value string) (inflation.SeriesObservation, bool, error) {
 	switch period {
 	case "M13", "S01", "S02", "S03":
-		return loading.Observation{}, false, nil
+		return inflation.SeriesObservation{}, false, nil
 	}
 	month, err := strconv.Atoi(strings.TrimPrefix(period, "M"))
 	if len(period) != 3 || period[0] != 'M' || err != nil || month < 1 || month > 12 {
-		return loading.Observation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
+		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
 	}
 	if value == unavailableValue {
-		return loading.Observation{}, false, nil
+		return inflation.SeriesObservation{}, false, nil
 	}
 	yearValue, err := strconv.Atoi(year)
 	if err != nil || len(year) != 4 {
-		return loading.Observation{}, false, fmt.Errorf("%w: BLS year %q", loading.ErrMalformedProviderResponse, year)
+		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS year %q", loading.ErrMalformedProviderResponse, year)
 	}
 	parsed, err := values.ParsePositiveDecimal(value)
 	if err != nil {
-		return loading.Observation{}, false, fmt.Errorf("%w: BLS value %q for %s %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
+		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS value %q for %s %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
 	}
-	return loading.Observation{
+	return inflation.SeriesObservation{
 		Series: series,
 		Month:  values.CivilDateFromTime(time.Date(yearValue, time.Month(month), 1, 0, 0, 0, 0, time.UTC)),
 		Value:  parsed,
