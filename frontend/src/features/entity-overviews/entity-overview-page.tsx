@@ -774,7 +774,12 @@ const InflationAdjustmentControl = ({
         // A disabled button takes no pointer events, so the theme's tooltip
         // sits on a wrapper that does; the visible hint stays the description.
         return inflationAdjustment === "cpi" && hint ? (
-          <Tooltip key={inflationAdjustment} focusable={false} label={hint}>
+          <Tooltip
+            key={inflationAdjustment}
+            className="cursor-not-allowed"
+            focusable={false}
+            label={hint}
+          >
             {button}
           </Tooltip>
         ) : (
