@@ -125,13 +125,18 @@ func (c *Client) Observations(ctx context.Context, series string, startYear int,
 	var decoded responseBody
 	decodeErr := json.Unmarshal(data, &decoded)
 	httpSuccess := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+	blsError := decodeErr == nil && decoded.Status != "" && decoded.Status != statusSucceeded
 	switch {
-	case !httpSuccess && (decodeErr != nil || decoded.Status == "" || decoded.Status == statusSucceeded):
+	case !httpSuccess && blsError:
+		return nil, c.rejection(decoded, statusError(response.StatusCode))
+	case !httpSuccess:
 		return nil, statusError(response.StatusCode)
 	case decodeErr != nil:
 		return nil, fmt.Errorf("%w: decode BLS response: %v", loading.ErrMalformedProviderResponse, decodeErr)
-	case decoded.Status != statusSucceeded:
-		return nil, c.rejection(decoded, response.StatusCode)
+	case decoded.Status == "":
+		return nil, fmt.Errorf("%w: BLS response has no status", loading.ErrMalformedProviderResponse)
+	case blsError:
+		return nil, c.rejection(decoded, loading.ErrProviderRejected)
 	}
 	return c.completeAnswer(decoded, series, startYear, endYear)
 }
@@ -218,21 +223,19 @@ func monthlyObservation(series string, year string, period string, value string)
 	}, true, nil
 }
 
-// rejection maps a non-success BLS status, whatever its HTTP status, to the provider error taxonomy.
-func (c *Client) rejection(decoded responseBody, httpStatus int) error {
+// rejection refines the classification of a BLS error body. The HTTP outcome decides whether a load may retry;
+// the body changes that only to report a spent quota, which never retries, and names a rejected key only where the
+// HTTP outcome was already a permanent rejection.
+func (c *Client) rejection(decoded responseBody, base error) error {
 	message := c.redact(strings.Join(decoded.Message, "; "))
 	lower := strings.ToLower(message)
 	switch {
 	case decoded.Status == statusNotProcessed && strings.Contains(lower, "threshold"):
 		return fmt.Errorf("%w: BLS %s: %s", loading.ErrQuotaExhausted, decoded.Status, message)
-	case strings.Contains(lower, "key"):
+	case errors.Is(base, loading.ErrProviderRejected) && strings.Contains(lower, "key"):
 		return fmt.Errorf("%w: BLS %s: %s", loading.ErrProviderAuth, decoded.Status, message)
-	case decoded.Status == "":
-		return fmt.Errorf("%w: BLS response has no status", loading.ErrMalformedProviderResponse)
-	case httpStatus >= http.StatusInternalServerError:
-		return fmt.Errorf("%w: BLS %s with HTTP %d: %s", loading.ErrProviderUnavailable, decoded.Status, httpStatus, message)
 	default:
-		return fmt.Errorf("%w: BLS %s: %s", loading.ErrProviderRejected, decoded.Status, message)
+		return fmt.Errorf("%w: BLS %s: %s", base, decoded.Status, message)
 	}
 }
 

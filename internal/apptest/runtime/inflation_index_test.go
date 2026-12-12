@@ -497,6 +497,60 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("the HTTP outcome decides retries and a BLS body only refines quota and key failures", func(t *testing.T) {
+		const (
+			timedOut   = `{"status":"REQUEST_NOT_PROCESSED","message":["Request timed out"],"Results":{}}`
+			failed     = `{"status":"REQUEST_FAILED","message":["Internal error"],"Results":{}}`
+			threshold  = `{"status":"REQUEST_NOT_PROCESSED","message":["daily threshold for total number of requests reached"],"Results":{}}`
+			invalidKey = `{"status":"REQUEST_NOT_PROCESSED","message":["The key provided by the User is invalid."],"Results":{}}`
+			succeeded  = `{"status":"REQUEST_SUCCEEDED","message":[],"Results":{"series":[]}}`
+		)
+		for _, testCase := range []struct {
+			name   string
+			status int
+			body   string
+			retry  bool
+			error  string
+		}{
+			{name: "408 with a BLS error", status: http.StatusRequestTimeout, body: timedOut, retry: true},
+			{name: "408 with a BLS success", status: http.StatusRequestTimeout, body: succeeded, retry: true},
+			{name: "408 without a body", status: http.StatusRequestTimeout, retry: true},
+			{name: "503 with a BLS error", status: http.StatusServiceUnavailable, body: failed, retry: true},
+			{name: "503 with a key message", status: http.StatusServiceUnavailable, body: invalidKey, retry: true},
+			{name: "500 with a non-JSON body", status: http.StatusInternalServerError, body: "<html>busy</html>", retry: true},
+			{name: "503 with a spent quota", status: http.StatusServiceUnavailable, body: threshold, error: "quota exhausted"},
+			{name: "408 with a spent quota", status: http.StatusRequestTimeout, body: threshold, error: "quota exhausted"},
+			{name: "429 without a body", status: http.StatusTooManyRequests, error: "quota exhausted"},
+			{name: "429 with a BLS error", status: http.StatusTooManyRequests, body: failed, error: "quota exhausted"},
+			{name: "401 with a key message", status: http.StatusUnauthorized, body: invalidKey, error: "authentication failed"},
+			{name: "403 without a body", status: http.StatusForbidden, error: "authentication failed"},
+			{name: "400 with a key message", status: http.StatusBadRequest, body: invalidKey, error: "authentication failed"},
+			{name: "404 with a BLS error", status: http.StatusNotFound, body: failed, error: "rejected the request"},
+			{name: "400 with a BLS success", status: http.StatusBadRequest, body: succeeded, error: "rejected the request"},
+			{name: "200 with a BLS error", status: http.StatusOK, body: failed, error: "rejected the request"},
+			{name: "200 with a spent quota", status: http.StatusOK, body: threshold, error: "quota exhausted"},
+			{name: "200 with a non-JSON body", status: http.StatusOK, body: "<html>maintenance</html>", error: "malformed"},
+			{name: "200 without a status", status: http.StatusOK, body: `{"Results":{}}`, error: "malformed"},
+		} {
+			t.Run(testCase.name, func(t *testing.T) {
+				client, fake := newLoad(t)
+				setMonthly(fake, nationalSeries, "2026-03", "320")
+				fake.RespondNext(testCase.status, testCase.body)
+				run := client.LoadInflationIndex()
+				requests := len(fake.Requests())
+				if testCase.retry {
+					if run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded || requests != 2 {
+						t.Fatalf("run = %+v after %d requests, want a retried success", run, requests)
+					}
+					return
+				}
+				if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, testCase.error) || requests != 1 {
+					t.Fatalf("run = %+v after %d requests, want one request failing with %q", run, requests, testCase.error)
+				}
+			})
+		}
+	})
+
 	t.Run("outages are retried", func(t *testing.T) {
 		client, fake := newLoad(t)
 		setMonthly(fake, nationalSeries, "2026-03", "320")
