@@ -725,6 +725,63 @@ const realUnavailableHint = (
   return undefined;
 };
 
+const realUnavailableStates: readonly InflationIndexReadinessState[] = [
+  { status: "failed" },
+  { status: "read", readiness: "not_configured" },
+  { status: "read", readiness: "no_data" },
+];
+
+const hintLineClassName =
+  "col-start-1 row-start-1 flex flex-wrap items-center justify-end gap-2";
+
+// Every Real-unavailable hint is laid out invisibly in one grid cell, so the
+// row always takes the tallest hint's height at the current width and the
+// chart below never moves when readiness resolves, changes, or is retried.
+const RealUnavailableHintRow = ({
+  hintId,
+  onRetryReadiness,
+  readiness,
+}: {
+  readonly hintId: string;
+  readonly onRetryReadiness: () => void;
+  readonly readiness: InflationIndexReadinessState;
+}) => {
+  const hint = realUnavailableHint(readiness);
+  return (
+    <div className="text-muted-foreground mt-2 grid text-xs">
+      {realUnavailableStates.map((state, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className={`invisible ${hintLineClassName}`}
+        >
+          <p>{realUnavailableHint(state)}</p>
+          {state.status === "failed" ? (
+            <Button size="xs" tabIndex={-1} type="button" variant="outline">
+              Retry index
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      {hint ? (
+        <div className={hintLineClassName}>
+          <p id={hintId}>{hint}</p>
+          {readiness.status === "failed" ? (
+            <Button
+              onClick={onRetryReadiness}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              Retry index
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 const InflationAdjustmentControl = ({
   hintId,
   onSelectionChange,
@@ -806,7 +863,6 @@ const FlowChart = ({
   readonly selection: HouseholdFlowSelection;
 }) => {
   const inflationHintId = useId();
-  const realHint = realUnavailableHint(readiness);
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
@@ -890,21 +946,11 @@ const FlowChart = ({
           </Select>
         </div>
       </div>
-      {realHint ? (
-        <div className="text-muted-foreground mt-2 flex flex-wrap items-center justify-end gap-2 text-xs">
-          <p id={inflationHintId}>{realHint}</p>
-          {readiness.status === "failed" ? (
-            <Button
-              onClick={onRetryReadiness}
-              size="xs"
-              type="button"
-              variant="outline"
-            >
-              Retry index
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <RealUnavailableHintRow
+        hintId={inflationHintId}
+        onRetryReadiness={onRetryReadiness}
+        readiness={readiness}
+      />
       <ChartContainer
         config={chartConfig}
         className="mt-4 aspect-auto h-[22rem] w-full"

@@ -45,8 +45,9 @@ export const useInflationIndexReadiness = () => {
     };
   }, [read]);
 
+  // The previous state stays while the retry reads, so the hint does not
+  // flicker.
   const retry = useCallback((): void => {
-    setState({ status: "loading" });
     void read();
   }, [read]);
 
