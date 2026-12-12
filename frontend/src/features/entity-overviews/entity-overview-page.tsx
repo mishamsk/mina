@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -796,7 +797,7 @@ const FlowChart = ({
 }: {
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
-  readonly onRetryReadiness: () => void;
+  readonly onRetryReadiness: (beforeUpdate: () => void) => void;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
   readonly readiness: InflationIndexReadinessState;
   readonly selection: HouseholdFlowSelection;
@@ -804,13 +805,14 @@ const FlowChart = ({
   const inflationHintId = useId();
   const realHint = realUnavailableHint(readiness);
   const dollarsRef = useRef<HTMLDivElement>(null);
-  const focusAfterReadinessRetry = useRef(false);
-  // A successful retry removes the Retry index button; focus moves to the
-  // dollar toggle, preferring Real when it became available.
-  useEffect(() => {
-    if (!focusAfterReadinessRetry.current) return;
-    focusAfterReadinessRetry.current = false;
-    if (readiness.status === "failed") return;
+  const retryHeldFocus = useRef(false);
+  // A successful retry removes Retry index. Only when that button held focus
+  // as the new readiness was applied, and focus fell to the page, does focus
+  // move to the dollar toggle the hint describes.
+  useLayoutEffect(() => {
+    if (!retryHeldFocus.current) return;
+    retryHeldFocus.current = false;
+    if (document.activeElement !== document.body) return;
     const buttons = [
       ...(dollarsRef.current?.querySelectorAll("button") ?? []),
     ].reverse();
@@ -905,9 +907,12 @@ const FlowChart = ({
           <p id={inflationHintId}>{realHint}</p>
           {readiness.status === "failed" ? (
             <Button
-              onClick={() => {
-                focusAfterReadinessRetry.current = true;
-                onRetryReadiness();
+              onClick={(event) => {
+                const retryButton = event.currentTarget;
+                onRetryReadiness(() => {
+                  retryHeldFocus.current =
+                    document.activeElement === retryButton;
+                });
               }}
               size="xs"
               type="button"
@@ -1135,7 +1140,7 @@ const FlowReportController = ({
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onRetryReadiness: () => void;
+  readonly onRetryReadiness: (beforeUpdate: () => void) => void;
   readonly readiness: InflationIndexReadinessState;
 }) => {
   // The deck renders only the page's displayed `dataset`; it keeps just the
