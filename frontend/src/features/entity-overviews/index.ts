@@ -3,3 +3,4 @@ export {
   FlowReportTopLine,
   FlowReportVisualization,
 } from "./entity-overview-page";
+export { fetchFlowReportForDisplayed } from "./flow-report-refetch";
