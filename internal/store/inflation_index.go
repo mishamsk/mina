@@ -28,8 +28,7 @@ func NewInflationIndexStore(db *AppDB) *InflationIndexStore {
 func (s *InflationIndexStore) UpsertObservations(
 	ctx context.Context,
 	source string,
-	series string,
-	observations []inflation.Observation,
+	observations []inflation.SeriesObservation,
 	loadedAt time.Time,
 ) error {
 	if len(observations) == 0 {
@@ -39,7 +38,7 @@ func (s *InflationIndexStore) UpsertObservations(
 	args := make([]any, 0, len(observations)*5)
 	for _, observation := range observations {
 		rows = append(rows, "(?, ?, ?, ?, ?)")
-		args = append(args, source, series, civilDateArg(observation.Month), observation.Value.LibraryDecimal(), timestampArg(loadedAt))
+		args = append(args, source, observation.Series, civilDateArg(observation.Month), observation.Value.LibraryDecimal(), timestampArg(loadedAt))
 	}
 	err := s.db.WithTx(ctx, nil, func(tx *AppDB) error {
 		_, err := tx.query().ExecContext(ctx, `INSERT INTO `+tx.accountingName("inflation_index_observation")+`

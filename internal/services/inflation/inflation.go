@@ -44,12 +44,6 @@ const (
 	MonthCarried MonthKind = "carried"
 )
 
-// Observation is one published monthly index value; Month is the first day of its month.
-type Observation struct {
-	Month values.CivilDate
-	Value values.Decimal
-}
-
 // SeriesObservation is one published value attributed to a provider series.
 type SeriesObservation struct {
 	Series string
@@ -99,7 +93,7 @@ type MonthRange struct {
 
 // Repository persists observations and reads the dense index.
 type Repository interface {
-	UpsertObservations(ctx context.Context, source string, series string, observations []Observation, loadedAt time.Time) error
+	UpsertObservations(ctx context.Context, source string, observations []SeriesObservation, loadedAt time.Time) error
 	Coverage(ctx context.Context, source string, series string) (Coverage, bool, error)
 	DenseIndex(ctx context.Context, source string, series string, months MonthRange) ([]IndexMonth, error)
 }
@@ -148,11 +142,7 @@ func (s *Service) StoreObservations(ctx context.Context, batch Batch) error {
 	if err := validateBatch(batch); err != nil {
 		return fmt.Errorf("%w: %s", ErrInvalidObservations, err)
 	}
-	observations := make([]Observation, 0, len(batch.Observations))
-	for _, observation := range batch.Observations {
-		observations = append(observations, Observation{Month: observation.Month, Value: observation.Value})
-	}
-	return s.repo.UpsertObservations(ctx, batch.Source, batch.Series, observations, s.clock.Now().UTC())
+	return s.repo.UpsertObservations(ctx, batch.Source, batch.Observations, s.clock.Now().UTC())
 }
 
 func validateBatch(batch Batch) error {
