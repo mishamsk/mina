@@ -28,6 +28,13 @@ const (
 	unavailableValue      = "-"
 )
 
+// yearShape and monthlyPeriod are the only year and monthly-period shapes BLS returns; Go's integer parsing alone
+// would also accept signs and other forms.
+var (
+	yearShape     = regexp.MustCompile(`^[0-9]{4}$`)
+	monthlyPeriod = regexp.MustCompile(`^M(0[1-9]|1[0-2])$`)
+)
+
 // noDataNotice is the BLS notice for a requested year without data: a normal answer, never an error.
 var noDataNotice = regexp.MustCompile(`^No Data Available for Series (\S+) Year: ([0-9]{4})$`)
 
@@ -167,7 +174,7 @@ func (c *Client) completeAnswer(decoded responseBody, series string, startYear i
 	observations := []inflation.SeriesObservation{}
 	for _, row := range decoded.Results.Series[0].Data {
 		year, err := strconv.Atoi(row.Year)
-		if err != nil || len(row.Year) != 4 || year < startYear || year > endYear {
+		if !yearShape.MatchString(row.Year) || err != nil || year < startYear || year > endYear {
 			return nil, fmt.Errorf("%w: BLS year %q outside the requested %d-%d", loading.ErrMalformedProviderResponse, row.Year, startYear, endYear)
 		}
 		answered[year] = true
@@ -201,10 +208,10 @@ func monthlyObservation(series string, year int, period string, value string) (i
 	case "M13", "S01", "S02", "S03":
 		return inflation.SeriesObservation{}, false, nil
 	}
-	month, err := strconv.Atoi(strings.TrimPrefix(period, "M"))
-	if len(period) != 3 || period[0] != 'M' || err != nil || month < 1 || month > 12 {
+	if !monthlyPeriod.MatchString(period) {
 		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS period %q", loading.ErrMalformedProviderResponse, period)
 	}
+	month, _ := strconv.Atoi(period[1:])
 	if value == unavailableValue {
 		return inflation.SeriesObservation{}, false, nil
 	}

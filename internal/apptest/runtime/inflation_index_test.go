@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -466,6 +467,90 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 			if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
 				t.Fatalf("load with value %q changed the index: %+v, want %+v", value, after, before)
 			}
+		}
+	})
+
+	t.Run("a field outside the shape BLS returns fails the run and keeps the index", func(t *testing.T) {
+		quote := func(value string) string {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				t.Fatalf("encode %q: %v", value, err)
+			}
+			return string(encoded)
+		}
+		notices := func(notice string) string {
+			list := []string{}
+			for year := 2017; year <= 2024; year++ {
+				list = append(list, quote(fmt.Sprintf("No Data Available for Series %s Year: %d", nationalSeries, year)))
+			}
+			return "[" + strings.Join(append(list, notice), ",") + "]"
+		}
+		standardNotice := quote("No Data Available for Series " + nationalSeries + " Year: 2025")
+		answer := func(status, notice, seriesID, year, period, value string) string {
+			return `{"status":` + status + `,"message":` + notices(notice) + `,"Results":{"series":[{"seriesID":` + seriesID +
+				`,"data":[{"year":` + year + `,"period":` + period + `,"value":` + value + `,"footnotes":[{}]}]}]}}`
+		}
+		valid := func(field string, raw string) string {
+			parts := map[string]string{
+				"status": quote("REQUEST_SUCCEEDED"), "notice": standardNotice, "series": quote(nationalSeries),
+				"year": quote("2026"), "period": quote("M04"), "value": quote("322.0"),
+			}
+			parts[field] = raw
+			return answer(parts["status"], parts["notice"], parts["series"], parts["year"], parts["period"], parts["value"])
+		}
+		cases := map[string]string{}
+		for _, period := range []string{"M+1", "M+01", "M-1", "M 1", " M04", "M04 ", "m04", "M4", "M004", "M0x4", "M0_4", "M0٤", "M４", "MO4"} {
+			cases["period "+quote(period)] = valid("period", quote(period))
+		}
+		for _, year := range []string{"+2026", "+026", " 2026", "2026 ", "２０２６", "202٦", "2_026", "0x7EA", "2.026e3", ""} {
+			cases["year "+quote(year)] = valid("year", quote(year))
+		}
+		for _, value := range []string{"+322", " 322", "322 ", "3.22e2", "322e0", "inf", "Inf", "NaN", "0x142", "3_22", "", ".5", "322.", "３２２", "32٢", "1.123456789"} {
+			cases["value "+quote(value)] = valid("value", quote(value))
+		}
+		for _, seriesID := range []string{"cuur0000sa0", " " + nationalSeries, nationalSeries + " ", ""} {
+			cases["series "+quote(seriesID)] = valid("series", quote(seriesID))
+		}
+		for _, notice := range []string{
+			"No Data Available for Series " + nationalSeries + " Year: +202",
+			"No Data Available for Series " + nationalSeries + " Year: ２０２５",
+			" No Data Available for Series " + nationalSeries + " Year: 2025",
+			"no data available for series " + nationalSeries + " year: 2025",
+			"No Data Available for Series " + nationalSeries + " Year: 2025 ",
+		} {
+			cases["notice "+quote(notice)] = valid("notice", quote(notice))
+		}
+		for field, raw := range map[string]string{"year": "2026", "period": "4", "value": "322.0", "series": "0", "status": "1", "notice": "2025"} {
+			cases[field+" as a JSON number"] = valid(field, raw)
+		}
+		for _, status := range []string{"request_succeeded", " REQUEST_SUCCEEDED", ""} {
+			cases["status "+quote(status)] = valid("status", quote(status))
+		}
+		for name, body := range cases {
+			t.Run(name, func(t *testing.T) {
+				client, fake := newLoad(t)
+				setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+				client.LoadInflationIndex()
+				before := client.InflationIndex("", "")
+				client.AdvanceTime(time.Hour)
+				fake.RespondNext(http.StatusOK, body)
+				run := client.LoadInflationIndex()
+				if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || len(fake.Requests()) != 2 {
+					t.Fatalf("load answered with %s = %+v, want a failure without retry", name, run)
+				}
+				if !strings.HasPrefix(name, "status ") && !strings.Contains(*run.Error, "malformed") {
+					t.Fatalf("load answered with %s failed with %q, want a malformed answer", name, *run.Error)
+				}
+				if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+					t.Fatalf("load answered with %s changed the index: %+v, want %+v", name, after, before)
+				}
+			})
+		}
+		// The unmodified answer is accepted, so every case above fails only because of its one field.
+		client, fake := newLoad(t)
+		fake.RespondNext(http.StatusOK, valid("value", quote("322.0")))
+		if run := client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+			t.Fatalf("load answered with the unmodified answer = %+v, want success", run)
 		}
 	})
 
