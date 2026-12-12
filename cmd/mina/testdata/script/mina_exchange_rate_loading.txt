@@ -1,4 +1,5 @@
 # Manual loading works through a real listener while automatic loading is disabled.
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 frankfurter FRANKFURTER_URL
 env MINA_FX_FRANKFURTER_BASE_URL=$FRANKFURTER_URL
 freeport

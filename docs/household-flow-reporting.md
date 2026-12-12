@@ -30,7 +30,7 @@ Owning documents:
 - Net flow is the signed checkbook-accounting change in Mina's tracked household position: income and refunds are positive; spend and clawbacks are negative. It is not exact household net worth.
 - Expense and income Category leaves follow their declared intent. A Category group is pure only when every active descendant, including hidden and zero-activity descendants, has the same intent. Tags and Household are mixed.
 - Pure scopes use one conventional positive `net` stack. Mixed scopes use positive `inflow` and negative `outflow` stacks.
-- Aggregate amounts and percentages use `values.Decimal` and DuckDB `DECIMAL(18,8)`. Out-of-range computation fails; values are never rounded, clamped, widened, or represented as internal strings. Decimal strings are permitted only at explicit parsing and rendering boundaries such as JSON.
+- Aggregate amounts and percentages, nominal or CPI-adjusted, are `values.Decimal` and DuckDB `DECIMAL(18,8)` results. Intermediate arithmetic uses exact scaled integers; a result that needs more than 8 decimals — an average, a percentage, or a CPI-adjusted amount — is rounded half-even once, and every other result is exact. A result outside `DECIMAL(18,8)` fails; values are never clamped or represented as internal strings. Decimal strings are permitted only at explicit parsing and rendering boundaries such as JSON.
 
 ## Shared Configuration
 
@@ -52,7 +52,26 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 - The optional anchor date selects the final visible calendar bucket and defaults to today. It cannot be future-dated.
 - Named-series count defaults to 5 and accepts every integer at least 5, with no product maximum.
 - Trend is `rolling_average` or `rolling_sum`. Omission selects rolling average for month grain and rolling sum for year grain.
-- Changing breakdown, grain, range, anchor, or named-series count creates a new ranked universe, so clients reset contributor selections. Changing only contributor selection or trend retains the universe.
+- Changing breakdown, grain, range, anchor, named-series count, inflation adjustment, base month, or the inflation disclosure creates a new ranked universe, so clients reset contributor selections. Changing only contributor selection or trend retains the universe.
+
+## Inflation Adjustment
+
+[`docs/inflation-semantics.md`](inflation-semantics.md) owns the CPI area choice, the stored index, and its coverage.
+
+- `inflation_adjustment` is `none` (default) or `cpi`. `inflation_base_period` is a `YYYY-MM` month accepted only with `cpi`; it defaults to the index's `last` and must lie inside `first`..`last`. A request without either field is the nominal report with no CPI prerequisite.
+- The dataset echoes both effective values. An adjusted dataset carries an `inflation` disclosure: source, area and its label, base month, `first`, `last`, and the retrieval time. Index values are published through `last`; later months assume no further inflation.
+- In adjusted mode every amount field keeps its name and is USD of the base month: `adjusted = amount_usd × index(base month) ÷ index(month of initiated_date)`, computed exactly in scaled integers and rounded half-even once to 8 decimals. A record in the base month keeps its amount, signs are preserved, and a result outside `DECIMAL(18,8)` fails the report.
+- The adjustment is applied once, where the economic components are formed, so ranks, stacks, totals, top-line summaries, comparisons, and trends all read the adjusted basis; a year bucket sums records each adjusted by its own month.
+- Records that need an index are the scope's component records with `amount_usd`, dated from the report's analysis start (the earlier of the trend lookback and the 14-month summary lookback) through today. Older records are neither adjusted nor checked. A record without `amount_usd` stays unconverted and disclosed as in nominal reports and never needs an index.
+- Refusals use the ordinary `code` and `message` error, checked in this order:
+  1. A malformed base month: 400 `invalid_request` naming the `YYYY-MM` form. A well-formed base month without `cpi`: 400 `invalid_request` saying it is accepted only with `inflation_adjustment=cpi`.
+  2. No index chosen: 409 `conflict`; choose a geography.
+  3. Nothing loaded for the chosen index: 409 `conflict`; run the load.
+  4. A base month outside coverage: 400 `invalid_request` naming `first` and `last`.
+  5. A record that needs an index is before `first`: 409 `conflict` naming `first`; pick a later window or another geography.
+  6. A record that needs an index is more than 6 months after `last`: 409 `conflict` naming `last`; run the load.
+- Readiness never refuses a report by itself: a stale index still serves a report with no activity in the months it does not cover. Clients that need the index state as data read the index endpoint.
+- Entity transaction previews, excluded-activity counts, and everything outside flow reports stay nominal; foreign-currency activity is adjusted from its stored USD value and never re-valued.
 
 ## Period Dataset
 

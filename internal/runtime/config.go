@@ -106,6 +106,8 @@ type Dependencies struct {
 	ExchangeRateProviderFactory        exchangerateloading.RateProvider
 	StartupExchangeRateProviderFactory exchangerateloading.RateProvider
 	FrankfurterCacheHTTPClient         *http.Client
+	// InflationHTTPClient, when set, carries every BLS request of the real provider.
+	InflationHTTPClient *http.Client
 }
 
 // OperationConfig controls whether and when runtime-owned background operations run.
@@ -126,6 +128,11 @@ func Validate(cfg appconfig.Config, operationsEnabled bool) error {
 		}
 		if err := validateExchangeRateStartupProvider(cfg.ExchangeRates.StartupProvider); err != nil {
 			return err
+		}
+	}
+	if operationsEnabled && cfg.Inflation.AutomaticLoadingEnabled {
+		if err := background.ValidateSchedule(cfg.Inflation.LoadScheduleUTC); err != nil {
+			return fmt.Errorf("inflation load schedule: %w", err)
 		}
 	}
 	if cfg.Backups.File.RetentionCount < 0 {

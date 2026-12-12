@@ -76,6 +76,20 @@ operations:
       name: replace
       description: Replace a complete household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  listInflationAreas:
+    cli: {state: exposed, name: areas}
+    mcp:
+      state: exposed
+      name: list_areas
+      description: List the CPI areas a household may choose for inflation-adjusted reports. Choose one by replacing the inflation-index household config section with {"source":"bls-cpi-u","area":"<code>"}.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  getInflationIndex:
+    cli: {state: exposed, name: index}
+    mcp:
+      state: exposed
+      name: get_index
+      description: Read the household's chosen CPI index, its readiness (not_configured, no_data, stale, ready), coverage first..last, retrieval time, and the dense monthly series for an optional YYYY-MM range. Use before requesting CPI-adjusted reports.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   getAccountingHistoryRange:
     cli: {state: exposed, name: accounting-history-range}
     mcp:
@@ -235,6 +249,36 @@ operations:
   getCategoryCreationAvailability:
     cli: {state: excluded, reason: Creation availability is a Web-UI-only advisory read; create repeats authoritative validation.}
     mcp: {state: excluded, reason: Creation availability is a Web-UI-only advisory read; create repeats authoritative validation.}
+  getInflationIndexLoadingStatus:
+    cli: {state: exposed, name: inflation-index-loading-status}
+    mcp:
+      state: exposed
+      name: inflation_index_loading_status
+      description: Read inflation index loading status, including whether automatic loading is enabled, its UTC schedule, and the latest completed run.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  startInflationIndexLoadingRun:
+    cli:
+      state: exposed
+      name: start-inflation-index-loading
+      run_wait:
+        status_operation_id: getInflationIndexLoadingRun
+        run_id_response_field: operation_run_id
+        status_path_parameter: operation_run_id
+        terminal_field: outcome
+        terminal_values: [succeeded, failed, skipped, canceled]
+        failure_values: [failed, canceled]
+    mcp:
+      state: exposed
+      name: start_inflation_index_loading
+      description: Loads the household's chosen CPI series from BLS and returns the observable run ID; with no area chosen the run succeeds without contacting BLS. Use the typed get-run tool to poll that run.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  getInflationIndexLoadingRun:
+    cli: {state: exposed, name: get-inflation-index-loading-run}
+    mcp:
+      state: exposed
+      name: get_inflation_index_loading_run
+      description: Use with an exact inflation index loading run ID, normally returned by the start tool. This returns one typed run; use operations_list_runs to discover historical IDs.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   listCategories:
     cli: {state: exposed, name: list}
     mcp:

@@ -1000,6 +1000,21 @@ export type AccountingHistoryRange = {
     end_date: string;
 };
 
+export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
+
+/**
+ * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+ */
+export type HouseholdFlowInflationDisclosure = {
+    source: 'bls-cpi-u';
+    area: string;
+    area_label: string;
+    base_period: string;
+    first: string;
+    last: string;
+    retrieved_at: string;
+};
+
 export type HouseholdFlowConfiguration = {
     core_metric: HouseholdFlowCoreMetric;
     breakdown_dimension: HouseholdFlowBreakdownDimension;
@@ -1010,6 +1025,11 @@ export type HouseholdFlowConfiguration = {
     named_series_count: number;
     excluded_contributor_ids: Array<string>;
     trend: HouseholdFlowTrend;
+    inflation_adjustment: HouseholdFlowInflationAdjustment;
+    /**
+     * Effective base month of a CPI-adjusted dataset; null for nominal datasets.
+     */
+    inflation_base_period: string | null;
 };
 
 export type HouseholdFlowBreakdownSeries = {
@@ -1060,6 +1080,7 @@ export type HouseholdFlowDataset = {
     breakdown: Array<HouseholdFlowBreakdownSeries>;
     periods: Array<HouseholdFlowPeriod>;
     excluded_activity: HouseholdFlowExcludedActivity;
+    inflation?: HouseholdFlowInflationDisclosure;
 };
 
 export type HouseholdFlowEntityResponse = {
@@ -1308,7 +1329,7 @@ export type BackgroundOperationSummary = {
     links: BackgroundOperationLinks;
 };
 
-export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up';
+export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
 
 export type BackgroundOperationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped' | 'canceled';
 
@@ -1385,9 +1406,28 @@ export type RecurringCatchUpStatusResponse = {
     completed_run_revision: number;
 };
 
+export type InflationIndexLoadingStatusResponse = {
+    operation_id: 'inflation-index-loading';
+    /**
+     * Whether long-running hosts load the index at startup and on the schedule.
+     */
+    enabled: boolean;
+    /**
+     * Five-field cron-style schedule interpreted in UTC.
+     */
+    schedule_utc: string;
+    state: 'idle' | 'running';
+    last_started_at?: string | null;
+    last_completed_at?: string | null;
+    last_success?: boolean | null;
+    last_error?: string | null;
+    run_count: number;
+    completed_run_revision: number;
+};
+
 export type OperationRunReferenceResponse = {
     operation_run_id: number;
-    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up';
+    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
     status_url: string;
 };
 
@@ -1415,6 +1455,10 @@ export type AuditLogCompactionRun = BackgroundOperationRun & {
 
 export type RecurringCatchUpRun = BackgroundOperationRun & {
     operation_id: 'recurring-catch-up';
+};
+
+export type InflationIndexLoadingRun = BackgroundOperationRun & {
+    operation_id: 'inflation-index-loading';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -1485,6 +1529,87 @@ export type HouseholdConfigListResponse = {
 export type HouseholdConfigReplaceRequest = {
     expected_revision: number;
     value: HouseholdConfigValue;
+};
+
+/**
+ * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+ */
+export type InflationIndexChoice = {
+    /**
+     * BLS CPI-U, all items, not seasonally adjusted.
+     */
+    source?: 'bls-cpi-u';
+    /**
+     * A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
+     */
+    area?: string;
+};
+
+/**
+ * `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+ */
+export type InflationIndexReadiness = 'not_configured' | 'no_data' | 'stale' | 'ready';
+
+/**
+ * `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
+ */
+export type InflationIndexMonthKind = 'published' | 'interpolated' | 'carried';
+
+export type InflationIndexMonth = {
+    month: string;
+    /**
+     * JSON string, not a JSON number. Index value with 8 fractional digits.
+     */
+    value: string;
+    kind: InflationIndexMonthKind;
+};
+
+export type InflationIndexResponse = {
+    readiness: InflationIndexReadiness;
+    choice: InflationIndexChoice;
+    /**
+     * The chosen catalog area; null when no index is chosen.
+     */
+    area: InflationArea | null;
+    /**
+     * Provider series id of the chosen area, such as `CUURS49BSA0`.
+     */
+    series: string | null;
+    /**
+     * Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+     */
+    first: string | null;
+    /**
+     * Latest published month of the chosen series.
+     */
+    last: string | null;
+    /**
+     * Latest time any observation of the chosen series was loaded.
+     */
+    retrieved_at: string | null;
+    /**
+     * Source notice to show with values derived from the index; null when no index is chosen.
+     */
+    notice: string | null;
+    /**
+     * Dense months with an index inside the requested range, oldest first; months without an index are not listed.
+     */
+    months: Array<InflationIndexMonth>;
+};
+
+export type InflationAreaKind = 'national' | 'region' | 'metro';
+
+export type InflationArea = {
+    /**
+     * BLS area code used as the `area` of an `InflationIndexChoice`.
+     */
+    code: string;
+    label: string;
+    kind: InflationAreaKind;
+};
+
+export type InflationAreaListResponse = {
+    areas: Array<InflationArea>;
 };
 
 export type SettingControlKind = 'text' | 'integer' | 'boolean' | 'select';
@@ -2075,6 +2200,16 @@ export type HouseholdFlowExcludedContributorIds = Array<string>;
  */
 export type HouseholdFlowTrend2 = HouseholdFlowTrend;
 
+/**
+ * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+ */
+export type HouseholdFlowInflationAdjustment2 = HouseholdFlowInflationAdjustment;
+
+/**
+ * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+ */
+export type HouseholdFlowInflationBasePeriod = string;
+
 export type SeedDemoData = {
     body?: never;
     path?: never;
@@ -2466,6 +2601,77 @@ export type ReplaceHouseholdConfigResponses = {
 
 export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
 
+export type ListInflationAreasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/inflation/areas';
+};
+
+export type ListInflationAreasErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListInflationAreasError = ListInflationAreasErrors[keyof ListInflationAreasErrors];
+
+export type ListInflationAreasResponses = {
+    /**
+     * The area catalog in its published order.
+     */
+    200: InflationAreaListResponse;
+};
+
+export type ListInflationAreasResponse = ListInflationAreasResponses[keyof ListInflationAreasResponses];
+
+export type GetInflationIndexData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First month of the series to list, `YYYY-MM`.
+         */
+        from?: string;
+        /**
+         * Last month of the series to list, `YYYY-MM`; not before `from`.
+         */
+        to?: string;
+    };
+    url: '/api/inflation/index';
+};
+
+export type GetInflationIndexErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexError = GetInflationIndexErrors[keyof GetInflationIndexErrors];
+
+export type GetInflationIndexResponses = {
+    /**
+     * The chosen index and its dense months.
+     */
+    200: InflationIndexResponse;
+};
+
+export type GetInflationIndexResponse = GetInflationIndexResponses[keyof GetInflationIndexResponses];
+
 export type GetAccountingHistoryRangeData = {
     body?: never;
     path?: never;
@@ -2527,6 +2733,14 @@ export type GetHouseholdFlowReportData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/overview/flow';
 };
@@ -2544,6 +2758,10 @@ export type GetHouseholdFlowReportErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetHouseholdFlowReportError = GetHouseholdFlowReportErrors[keyof GetHouseholdFlowReportErrors];
@@ -3052,6 +3270,110 @@ export type GetRecurringCatchUpRunResponses = {
 
 export type GetRecurringCatchUpRunResponse = GetRecurringCatchUpRunResponses[keyof GetRecurringCatchUpRunResponses];
 
+export type GetInflationIndexLoadingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/status';
+};
+
+export type GetInflationIndexLoadingStatusErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexLoadingStatusError = GetInflationIndexLoadingStatusErrors[keyof GetInflationIndexLoadingStatusErrors];
+
+export type GetInflationIndexLoadingStatusResponses = {
+    /**
+     * Inflation index loading status.
+     */
+    200: InflationIndexLoadingStatusResponse;
+};
+
+export type GetInflationIndexLoadingStatusResponse = GetInflationIndexLoadingStatusResponses[keyof GetInflationIndexLoadingStatusResponses];
+
+export type StartInflationIndexLoadingRunData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/runs';
+};
+
+export type StartInflationIndexLoadingRunErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type StartInflationIndexLoadingRunError = StartInflationIndexLoadingRunErrors[keyof StartInflationIndexLoadingRunErrors];
+
+export type StartInflationIndexLoadingRunResponses = {
+    /**
+     * Inflation index loading was invoked.
+     */
+    202: OperationRunReferenceResponse;
+};
+
+export type StartInflationIndexLoadingRunResponse = StartInflationIndexLoadingRunResponses[keyof StartInflationIndexLoadingRunResponses];
+
+export type GetInflationIndexLoadingRunData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the background-operation run.
+         */
+        operation_run_id: number;
+    };
+    query?: never;
+    url: '/api/background-operations/inflation-index-loading/runs/{operation_run_id}';
+};
+
+export type GetInflationIndexLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetInflationIndexLoadingRunError = GetInflationIndexLoadingRunErrors[keyof GetInflationIndexLoadingRunErrors];
+
+export type GetInflationIndexLoadingRunResponses = {
+    /**
+     * Inflation index loading run status.
+     */
+    200: InflationIndexLoadingRun;
+};
+
+export type GetInflationIndexLoadingRunResponse = GetInflationIndexLoadingRunResponses[keyof GetInflationIndexLoadingRunResponses];
+
 export type ListCategoriesData = {
     body?: never;
     path?: never;
@@ -3339,6 +3661,14 @@ export type GetCategoryGroupOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/categories/groups/overview';
 };
@@ -3356,6 +3686,10 @@ export type GetCategoryGroupOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetCategoryGroupOverviewError = GetCategoryGroupOverviewErrors[keyof GetCategoryGroupOverviewErrors];
@@ -3574,6 +3908,14 @@ export type GetCategoryOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/categories/{category_id}/overview';
 };
@@ -3591,6 +3933,10 @@ export type GetCategoryOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetCategoryOverviewError = GetCategoryOverviewErrors[keyof GetCategoryOverviewErrors];
@@ -3887,6 +4233,14 @@ export type GetTagGroupOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/tags/groups/overview';
 };
@@ -3904,6 +4258,10 @@ export type GetTagGroupOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetTagGroupOverviewError = GetTagGroupOverviewErrors[keyof GetTagGroupOverviewErrors];
@@ -4122,6 +4480,14 @@ export type GetTagOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/tags/{tag_id}/overview';
 };
@@ -4139,6 +4505,10 @@ export type GetTagOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetTagOverviewError = GetTagOverviewErrors[keyof GetTagOverviewErrors];

@@ -1,5 +1,6 @@
 # Database validation is a process-boundary diagnostic for file-backed databases.
 env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 
 # Target-schema export is an offline embedded artifact and does not load config or open a database.
 env MINA_DB=$WORK/should-not-exist.db
