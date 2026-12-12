@@ -1,0 +1,248 @@
+import { create } from "zustand";
+import { devtools } from "zustand/middleware";
+import { useShallow } from "zustand/react/shallow";
+
+import type {
+  Account,
+  AccountBalance,
+  HouseholdFlowDataset,
+  HouseholdFlowReportQuery,
+  Transaction,
+  TransactionMonthTotalsResponse,
+} from "@/api";
+
+import { createSelectors } from "./selectors";
+
+export interface BalanceRow {
+  readonly account: Account;
+  readonly balance: AccountBalance;
+}
+
+export interface BalancesSnapshot {
+  readonly balanceRows: readonly BalanceRow[];
+}
+
+export interface HouseholdFlowSnapshot {
+  readonly dataset: HouseholdFlowDataset;
+}
+
+export interface MonthPulseSnapshot {
+  readonly month: string;
+  readonly monthTotals: TransactionMonthTotalsResponse;
+}
+
+export interface TransactionPreviewSnapshot {
+  readonly accounts: readonly Account[];
+  readonly transactions: readonly Transaction[];
+}
+
+interface WidgetSnapshots {
+  readonly balances: BalancesSnapshot;
+  readonly householdFlow: HouseholdFlowSnapshot;
+  readonly monthPulse: MonthPulseSnapshot;
+  readonly transactionPreview: TransactionPreviewSnapshot;
+}
+
+/** A kind of fetched widget data; each kind keys its snapshots by normalized request params. */
+export type WidgetResourceKind = keyof WidgetSnapshots;
+
+export interface WidgetResource<TSnapshot> {
+  readonly errorMessage: string | undefined;
+  readonly generation: number;
+  readonly loadedAt: string | undefined;
+  readonly loading: boolean;
+  readonly snapshot: TSnapshot | undefined;
+}
+
+/** Household flow session state for one page widget: its configuration and the person's control changes. */
+export interface HouseholdFlowWidgetSession {
+  readonly config: HouseholdFlowReportQuery;
+  readonly controls: HouseholdFlowReportQuery | undefined;
+}
+
+type WidgetResources = {
+  readonly [TKind in WidgetResourceKind]: Readonly<
+    Record<string, WidgetResource<WidgetSnapshots[TKind]>>
+  >;
+};
+
+interface WidgetsState {
+  readonly householdFlowSessions: Readonly<
+    Record<string, HouseholdFlowWidgetSession>
+  >;
+  readonly resources: WidgetResources;
+}
+
+const initialWidgetsState: WidgetsState = {
+  householdFlowSessions: {},
+  resources: {
+    balances: {},
+    householdFlow: {},
+    monthPulse: {},
+    transactionPreview: {},
+  },
+};
+
+const widgetsStore = create<WidgetsState>()(
+  devtools(() => initialWidgetsState, { name: "WidgetsStore" }),
+);
+
+export const useWidgetsStore = createSelectors(widgetsStore);
+
+const emptyWidgetResource: WidgetResource<never> = {
+  errorMessage: undefined,
+  generation: 0,
+  loadedAt: undefined,
+  loading: false,
+  snapshot: undefined,
+};
+
+/** Keys widget session state by page id and widget id. */
+export const widgetStateKey = (pageId: string, widgetId: string): string =>
+  `${pageId}/${widgetId}`;
+
+export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
+
+export const getWidgetResource = <TKind extends WidgetResourceKind>(
+  kind: TKind,
+  key: string,
+): WidgetResource<WidgetSnapshots[TKind]> =>
+  widgetsStore.getState().resources[kind][key] ?? emptyWidgetResource;
+
+/** Keys of one kind that hold a snapshot or have a load in flight. */
+export const getLoadedWidgetResourceKeys = (
+  kind: WidgetResourceKind,
+): readonly string[] =>
+  Object.entries<WidgetResource<unknown>>(
+    widgetsStore.getState().resources[kind],
+  ).flatMap(([key, resource]) =>
+    resource.snapshot || resource.loading ? [key] : [],
+  );
+
+export const useWidgetResourceView = <TKind extends WidgetResourceKind>(
+  kind: TKind,
+  key: string,
+) =>
+  useWidgetsStore(
+    useShallow((state) => {
+      const resource: WidgetResource<WidgetSnapshots[TKind]> =
+        state.resources[kind][key] ?? emptyWidgetResource;
+      return {
+        errorMessage: resource.errorMessage,
+        loading: resource.loading,
+        snapshot: resource.snapshot,
+      };
+    }),
+  );
+
+const updateWidgetResource = <TKind extends WidgetResourceKind>(
+  kind: TKind,
+  key: string,
+  update: (
+    resource: WidgetResource<WidgetSnapshots[TKind]>,
+  ) => WidgetResource<WidgetSnapshots[TKind]> | undefined,
+  action: string,
+): void => {
+  widgetsStore.setState(
+    (state) => {
+      const next = update(state.resources[kind][key] ?? emptyWidgetResource);
+      if (!next) {
+        return state;
+      }
+      return {
+        resources: {
+          ...state.resources,
+          [kind]: { ...state.resources[kind], [key]: next },
+        },
+      };
+    },
+    false,
+    `WidgetsStore/${action}`,
+  );
+};
+
+/** Starts a load for one snapshot key and returns its generation; only the latest generation may commit. */
+export const setWidgetResourceLoading = (
+  kind: WidgetResourceKind,
+  key: string,
+): number => {
+  const generation = getWidgetResource(kind, key).generation + 1;
+  updateWidgetResource(
+    kind,
+    key,
+    (resource) => ({
+      ...resource,
+      errorMessage: undefined,
+      generation,
+      loading: true,
+    }),
+    "setWidgetResourceLoading",
+  );
+  return generation;
+};
+
+/** Commits a snapshot; a `generation` that a newer load superseded is ignored, and an omitted one supersedes every pending load. */
+export const setWidgetResource = <TKind extends WidgetResourceKind>(
+  kind: TKind,
+  key: string,
+  snapshot: WidgetSnapshots[TKind],
+  generation?: number,
+): void => {
+  updateWidgetResource(
+    kind,
+    key,
+    (resource) =>
+      generation !== undefined && generation !== resource.generation
+        ? undefined
+        : {
+            errorMessage: undefined,
+            generation:
+              generation === undefined
+                ? resource.generation + 1
+                : resource.generation,
+            loadedAt: new Date().toISOString(),
+            loading: false,
+            snapshot,
+          },
+    "setWidgetResource",
+  );
+};
+
+/** Records a failed load beside any retained snapshot unless a newer load superseded it. */
+export const setWidgetResourceError = (
+  kind: WidgetResourceKind,
+  key: string,
+  errorMessage: string,
+  generation: number,
+): void => {
+  updateWidgetResource(
+    kind,
+    key,
+    (resource) =>
+      generation !== resource.generation
+        ? undefined
+        : { ...resource, errorMessage, loading: false },
+    "setWidgetResourceError",
+  );
+};
+
+export const useHouseholdFlowWidgetSession = (
+  widgetKey: string,
+): HouseholdFlowWidgetSession | undefined =>
+  useWidgetsStore((state) => state.householdFlowSessions[widgetKey]);
+
+export const setHouseholdFlowWidgetSession = (
+  widgetKey: string,
+  session: HouseholdFlowWidgetSession,
+): void => {
+  widgetsStore.setState(
+    (state) => ({
+      householdFlowSessions: {
+        ...state.householdFlowSessions,
+        [widgetKey]: session,
+      },
+    }),
+    false,
+    "WidgetsStore/setHouseholdFlowWidgetSession",
+  );
+};

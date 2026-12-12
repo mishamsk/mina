@@ -91,6 +91,7 @@ export {
   transactionPageSizes,
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
+export { TransactionPreviewWidget } from "./transaction-preview-widget";
 export { transactionRowFallback } from "./transaction-row-focus";
 export { TransactionSearchInput } from "./transaction-search-input";
 export { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
@@ -101,6 +102,7 @@ export {
   transactionEntrySavedEvent,
   useTransactionDetail,
 } from "./use-transaction-detail";
+export { refreshTransactionPreviews } from "./use-transaction-preview-resource";
 export {
   invalidateAccountRegistersForTransaction,
   invalidateReferencePagesAfterTransactionMutation,

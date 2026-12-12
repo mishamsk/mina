@@ -1,0 +1,87 @@
+import { useId } from "react";
+
+import type { HouseholdFlowReportQuery } from "@/api";
+import { ErrorState } from "@/components/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { widgetStateKey } from "@/store";
+
+import {
+  FlowReportTopLine,
+  FlowReportVisualization,
+} from "./entity-overview-page";
+import { useHouseholdFlowWidget } from "./use-household-flow-widget";
+
+const FlowReportSkeleton = () => (
+  <div className="space-y-3" aria-label="Loading household flow report">
+    <div className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] sm:grid-cols-2 xl:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div
+          key={index}
+          className="min-h-28 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 xl:border-t-0 xl:border-l xl:first:border-l-0 sm:[&:nth-child(2)]:border-t-0 sm:[&:nth-child(even)]:border-l"
+        >
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-1 h-7 w-44 max-w-full" />
+          <Skeleton className="mt-1 h-3 w-32 max-w-full" />
+        </div>
+      ))}
+    </div>
+    <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
+      <Skeleton className="order-2 h-64 lg:order-1 lg:h-[calc(32rem+19px)]" />
+      <Skeleton className="order-1 h-[calc(32rem+19px)] lg:order-2" />
+    </div>
+    <Skeleton className="h-4 w-80 max-w-full" />
+  </div>
+);
+
+/** The household flow report, requested with its whole configuration. */
+export const HouseholdFlowWidget = ({
+  config,
+  pageId,
+  widgetId,
+}: {
+  readonly config: HouseholdFlowReportQuery;
+  readonly pageId: string;
+  readonly widgetId: string;
+}) => {
+  const titleId = useId();
+  const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
+  const dataset = flow.snapshot?.dataset;
+
+  return (
+    <section
+      className="flex flex-col gap-3"
+      aria-labelledby={titleId}
+      data-testid="overview-flow-report"
+    >
+      <h2
+        id={titleId}
+        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
+      >
+        Household net flow
+      </h2>
+      {flow.errorMessage ? (
+        <ErrorState
+          message={
+            dataset
+              ? "Household flow could not be refreshed."
+              : "Household flow could not be loaded."
+          }
+          details={flow.errorMessage}
+          onRetry={() => void flow.retry()}
+        />
+      ) : null}
+      {dataset ? (
+        <>
+          <FlowReportTopLine dataset={dataset} />
+          <FlowReportVisualization
+            dataset={dataset}
+            load={flow.loadSelection}
+            onDatasetChange={flow.commitDataset}
+          />
+        </>
+      ) : flow.errorMessage ? null : (
+        <FlowReportSkeleton />
+      )}
+    </section>
+  );
+};

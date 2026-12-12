@@ -8,6 +8,7 @@ import type {
 } from "@/models/transaction-sorting";
 
 import type {
+  Account,
   AccountingHistoryRange,
   AccountType,
   CategoryEconomicIntent,
@@ -23,6 +24,7 @@ import type {
   CreateTagRequest,
   CreateTransactionRequest,
   CreateTransferTransactionRequest,
+  GetHouseholdFlowReportData,
   HouseholdFlowBreakdownDimension,
   HouseholdFlowDataset,
   HouseholdFlowEntityResponse,
@@ -401,18 +403,26 @@ export const householdFlowSelectionFromDataset = (
   trend: dataset.configuration.trend,
 });
 
+/** The household flow report request query, every field optional as the request names it. */
+export type HouseholdFlowReportQuery = NonNullable<
+  GetHouseholdFlowReportData["query"]
+>;
+
+/** Maps flow-report control selections to the request fields they set. */
+export const householdFlowSelectionQuery = (
+  selection: HouseholdFlowSelection,
+): HouseholdFlowReportQuery => ({
+  breakdown: selection.breakdown,
+  excluded_contributor_id: [...selection.excludedContributorIds],
+  grain: selection.grain,
+  named_series_count: selection.namedSeriesCount,
+  anchor_date: selection.anchorDate,
+  period_count: selection.periodCount,
+  trend: selection.trend,
+});
+
 const householdFlowQuery = (selection?: HouseholdFlowSelection) =>
-  selection
-    ? {
-        breakdown: selection.breakdown,
-        excluded_contributor_id: [...selection.excludedContributorIds],
-        grain: selection.grain,
-        named_series_count: selection.namedSeriesCount,
-        anchor_date: selection.anchorDate,
-        period_count: selection.periodCount,
-        trend: selection.trend,
-      }
-    : undefined;
+  selection ? householdFlowSelectionQuery(selection) : undefined;
 
 export const fetchEntityOverview = (
   request: EntityOverviewRequest,
@@ -445,11 +455,11 @@ export const fetchEntityOverview = (
 };
 
 export const fetchHouseholdFlowReport = (
-  selection?: HouseholdFlowSelection,
+  query: HouseholdFlowReportQuery,
 ): Promise<{
   data?: HouseholdFlowDataset;
   error?: unknown;
-}> => getHouseholdFlowReport({ query: householdFlowQuery(selection) });
+}> => getHouseholdFlowReport({ query });
 
 export const fetchAccountingHistoryRange = (): Promise<{
   data?: AccountingHistoryRange;
@@ -952,9 +962,9 @@ export const dismissExpectedTransactionById = (
     },
   });
 
-export const fetchOverviewAccountBalances = () => listAccountBalances();
+export const fetchAccountBalances = () => listAccountBalances();
 
-export const fetchOverviewAccounts = () =>
+export const fetchAccountList = () =>
   listAccounts({
     query: {
       limit: lookupLimit,
@@ -964,7 +974,7 @@ export const fetchOverviewAccounts = () =>
     },
   });
 
-export const fetchAccountsByIds = (accountIds: readonly number[]) =>
+const fetchAccountsByIds = (accountIds: readonly number[]) =>
   Promise.all(
     [...new Set(accountIds)].map((accountId) =>
       getAccount({
@@ -977,6 +987,37 @@ export const fetchAccountsByIds = (accountIds: readonly number[]) =>
       }),
     ),
   );
+
+/**
+ * Reads every account in `accountIds` that `accounts` lacks, tombstoned
+ * included; the first failed read fails the whole lookup.
+ */
+export const fetchMissingAccounts = async (
+  accounts: readonly Account[],
+  accountIds: readonly number[],
+): Promise<{
+  readonly data?: readonly Account[];
+  readonly error?: unknown;
+}> => {
+  const knownAccountIds = new Set(
+    accounts.map((account) => account.account_id),
+  );
+  const missingAccountIds = accountIds.filter(
+    (accountId) => !knownAccountIds.has(accountId),
+  );
+  if (missingAccountIds.length === 0) {
+    return { data: [] };
+  }
+
+  const results = await fetchAccountsByIds(missingAccountIds);
+  const failedResult = results.find((result) => !result.data);
+  if (failedResult) {
+    return { error: failedResult.error };
+  }
+  return {
+    data: results.flatMap((result) => (result.data ? [result.data] : [])),
+  };
+};
 
 export const fetchTransactionMonthTotalsByMonth = (month: string) =>
   getTransactionMonthTotals({
