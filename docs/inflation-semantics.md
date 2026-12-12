@@ -24,7 +24,7 @@ This document is the semantic ground truth for the household's CPI index choice.
 - Mina stores only published monthly observations: provider series, first day of the month, value, and load time. It stores no interpolated rows, no adjusted amounts, and no dense cache, and never rewrites ledger values.
 - Changing the area keeps the old area's observations; reads use only the chosen series.
 - One write boundary takes a batch for one series and validates it against what was requested: positive values, first-of-month dates, no repeated month, the requested series, and months inside the requested window. The batch is upserted in one transaction; a republished value replaces the stored one, and rows are never deleted.
-- Full database validation reports stored observations with a non-positive value or a date that is not the first of its month.
+- Full database validation reports stored observations with a non-positive value, a date that is not the first of its month, or an empty source or series.
 
 ## Loading
 
@@ -39,8 +39,8 @@ This document is the semantic ground truth for the household's CPI index choice.
 
 ## BLS Provider
 
-- Requests go to the BLS Public Data API v2 for one series at a time, at most 10 years per request without a registration key and 20 with one; BLS silently truncates a longer range and still reports success.
-- Only periods `M01`–`M12` are observations; annual and semiannual rows are dropped, and a value of `-` means no observation, never zero.
+- Requests go to the BLS Public Data API v2 for one series at a time, at most 10 years per request without a registration key and 20 with one; BLS truncates a longer range, adding only a notice, and still reports success.
+- Only periods `M01`–`M12` are observations; annual `M13` and semiannual `S01`–`S03` rows are dropped, any other period fails the run, and a value of `-` means no observation, never zero.
 - "No data available" for a requested year on a successful answer is a normal answer, as is the requested series with no rows. A successful answer that is not complete — a missing or extra series, a year with neither rows nor that notice, a row outside the requested years, or any other notice — fails the run, as does a non-success BLS status, whatever the HTTP status.
 - The registration key comes only from `MINA_BLS_REGISTRATION_KEY`, is sent only when set, and never appears in logs, errors, settings, or the database.
 
