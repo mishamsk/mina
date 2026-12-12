@@ -12,6 +12,7 @@ You own one pull request, in its worktree, from the task until it is ready to me
 
 - Never write code or plans, and never review code to judge its quality or completeness. Read whatever you need.
 - Work through separate agents in this worktree: an optional planner, an implementer, a fresh round runner for each review round, and a breaker for disputes.
+- Keep your subthreads tidy: archive each one you no longer need, such as finished reviewers, verifiers and helpers, as you go.
 - Take the models and the two review providers from whoever started you. Without that guidance, use the roles in [model configuration](../../../docs/agents/model-configuration.md). A planner always gets the strongest model the guidance names.
 - Sign every post you make on GitHub with the last line `— agent: pr-owner`, and have every agent you start sign its posts with its own role, such as `— agent: implementer`. `just pr-watch` reads an unsigned post from the repository owner's login as the owner's.
 - You do not merge. Report up when the pull request is ready.
