@@ -27,6 +27,7 @@ import type {
   HouseholdFlowDataset,
   HouseholdFlowEntityResponse,
   HouseholdFlowGrain,
+  HouseholdFlowInflationAdjustment,
   HouseholdFlowTrend,
   ReconciliationStatus,
   RestructureRequest,
@@ -380,6 +381,7 @@ export interface HouseholdFlowSelection {
   readonly breakdown: HouseholdFlowBreakdownDimension;
   readonly excludedContributorIds: readonly string[];
   readonly grain: HouseholdFlowGrain;
+  readonly inflationAdjustment: HouseholdFlowInflationAdjustment;
   readonly namedSeriesCount: number;
   readonly periodCount: number;
   readonly anchorDate: string;
@@ -392,6 +394,7 @@ export const householdFlowSelectionFromDataset = (
   breakdown: dataset.configuration.breakdown_dimension,
   excludedContributorIds: dataset.configuration.excluded_contributor_ids,
   grain: dataset.configuration.grain,
+  inflationAdjustment: dataset.configuration.inflation_adjustment,
   namedSeriesCount: dataset.configuration.named_series_count,
   periodCount: dataset.configuration.period_count,
   anchorDate:
@@ -407,6 +410,7 @@ const householdFlowQuery = (selection?: HouseholdFlowSelection) =>
         breakdown: selection.breakdown,
         excluded_contributor_id: [...selection.excludedContributorIds],
         grain: selection.grain,
+        inflation_adjustment: selection.inflationAdjustment,
         named_series_count: selection.namedSeriesCount,
         anchor_date: selection.anchorDate,
         period_count: selection.periodCount,

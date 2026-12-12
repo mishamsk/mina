@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type {
-  EntityOverviewRequest,
-  HouseholdFlowDataset,
-  HouseholdFlowEntityResponse,
-} from "@/api";
+import type { EntityOverviewRequest, HouseholdFlowEntityResponse } from "@/api";
 import {
   apiErrorMessage,
   fetchEntityOverview,
   householdFlowSelectionFromDataset,
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
+
+import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 
 interface EntityOverviewState {
   readonly errorMessage?: string;
@@ -68,11 +66,14 @@ export const useEntityOverview = (
       reportRef.current?.requestKey === requestKey
         ? reportRef.current.report
         : undefined;
-    void fetchEntityOverview(
-      currentRequest,
+    const entityRequest = currentRequest;
+    void fetchFlowReportForDisplayed(
+      previousReport?.dataset,
       previousReport
         ? householdFlowSelectionFromDataset(previousReport.dataset)
         : undefined,
+      (selection) => fetchEntityOverview(entityRequest, selection),
+      (report) => report.dataset,
     ).then((result) => {
       if (!active) {
         return;
@@ -110,15 +111,14 @@ export const useEntityOverview = (
     };
   }, [refresh]);
 
-  const setFlowReportDataset = useCallback(
-    (dataset: HouseholdFlowDataset): void => {
+  const commitReport = useCallback(
+    (report: HouseholdFlowEntityResponse): void => {
       setState((currentState) => {
         if (currentState.requestKey !== requestKey || !currentState.report) {
           return currentState;
         }
-        const report = { ...currentState.report, dataset };
         reportRef.current = { report, requestKey };
-        return { ...currentState, report };
+        return { report, requestKey };
       });
     },
     [requestKey],
@@ -130,7 +130,7 @@ export const useEntityOverview = (
     loading: Boolean(request && !current),
     notFound: current?.notFound ?? false,
     report: current?.report,
+    commitReport,
     retry: refresh,
-    setFlowReportDataset,
   };
 };
