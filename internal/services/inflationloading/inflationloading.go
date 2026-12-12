@@ -3,7 +3,6 @@ package inflationloading
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services/dataaggregates"
@@ -77,9 +76,6 @@ func (s *Service) Load(ctx context.Context) error {
 	if !choice.Configured() {
 		return nil
 	}
-	if choice.Source != inflation.SourceBLSCPIU {
-		return fmt.Errorf("%w: source %q has no provider", ErrInvalidProviderConfig, choice.Source)
-	}
 	history, err := s.history.AccountingHistoryRange(ctx)
 	if err != nil {
 		return err
@@ -87,9 +83,6 @@ func (s *Service) Load(ctx context.Context) error {
 	currentYear := values.LocalCivilDateFromTime(s.clock.Now()).Time().Year()
 	startYear := max(inflation.SourceBLSCPIUFirstYear, min(history.StartDate.Time().Year()-1, currentYear-(historyYears-1)))
 	limit := s.provider.YearsPerRequest()
-	if limit < 1 {
-		return fmt.Errorf("%w: provider allows no years per request", ErrInvalidProviderConfig)
-	}
 	series := inflation.SeriesID(choice.Area)
 	observations := []inflation.SeriesObservation{}
 	for year := startYear; year <= currentYear; year += limit {

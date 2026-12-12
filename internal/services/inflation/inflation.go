@@ -91,7 +91,7 @@ type Index struct {
 	Months    []IndexMonth
 }
 
-// MonthRange optionally bounds a dense index read; both bounds are first days of months.
+// MonthRange optionally bounds a dense index read; callers pass first days of months.
 type MonthRange struct {
 	From *values.CivilDate
 	To   *values.CivilDate
@@ -246,11 +246,6 @@ func (s *Service) Resolve(ctx context.Context) (Index, error) {
 }
 
 func validateRange(months MonthRange) error {
-	for _, bound := range []*values.CivilDate{months.From, months.To} {
-		if bound != nil && !IsMonthStart(*bound) {
-			return services.InvalidRequest("month range bounds must be months in YYYY-MM form")
-		}
-	}
 	if months.From != nil && months.To != nil && months.To.Time().Before(months.From.Time()) {
 		return services.InvalidRequest("from must not be after to")
 	}
