@@ -171,7 +171,7 @@ func (c *Client) completeAnswer(decoded responseBody, series string, startYear i
 			return nil, fmt.Errorf("%w: BLS year %q outside the requested %d-%d", loading.ErrMalformedProviderResponse, row.Year, startYear, endYear)
 		}
 		answered[year] = true
-		observation, ok, err := monthlyObservation(series, row.Year, row.Period, row.Value)
+		observation, ok, err := monthlyObservation(series, year, row.Period, row.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -196,7 +196,7 @@ func (c *Client) redact(message string) string {
 
 // monthlyObservation keeps periods M01-M12 with a published value; annual M13, semiannual S01-S03, and "-" rows are
 // not observations, and any other period is malformed.
-func monthlyObservation(series string, year string, period string, value string) (inflation.SeriesObservation, bool, error) {
+func monthlyObservation(series string, year int, period string, value string) (inflation.SeriesObservation, bool, error) {
 	switch period {
 	case "M13", "S01", "S02", "S03":
 		return inflation.SeriesObservation{}, false, nil
@@ -208,17 +208,13 @@ func monthlyObservation(series string, year string, period string, value string)
 	if value == unavailableValue {
 		return inflation.SeriesObservation{}, false, nil
 	}
-	yearValue, err := strconv.Atoi(year)
-	if err != nil || len(year) != 4 {
-		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS year %q", loading.ErrMalformedProviderResponse, year)
-	}
 	parsed, err := values.ParsePositiveDecimal(value)
 	if err != nil {
-		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS value %q for %s %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
+		return inflation.SeriesObservation{}, false, fmt.Errorf("%w: BLS value %q for %d %s: %v", loading.ErrMalformedProviderResponse, value, year, period, err)
 	}
 	return inflation.SeriesObservation{
 		Series: series,
-		Month:  values.CivilDateFromTime(time.Date(yearValue, time.Month(month), 1, 0, 0, 0, 0, time.UTC)),
+		Month:  values.CivilDateFromTime(time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC)),
 		Value:  parsed,
 	}, true, nil
 }
