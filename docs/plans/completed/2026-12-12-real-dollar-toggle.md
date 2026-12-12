@@ -89,17 +89,17 @@ Every flow report in the browser (Household overview, Category, Tag) can be swit
 
 ## Success Criteria
 
-- [ ] On Overview, a Category page, and a Tag page, switching to Real refetches the report with `inflation_adjustment=cpi`, shows the caption and the top-line marker, and switching back removes both.
-- [ ] Real is disabled with the matching hint on `not_configured` and on `no_data`, and enabled on `ready` and `stale`.
-- [ ] A refused adjusted request leaves the last successful dataset visible with the server's message, and the report can always be returned to Nominal.
-- [ ] "Reload inflation index" starts a run from the command palette, and an open report refetches when a browser-started run succeeds.
-- [ ] `docs/webui-design.md` describes the toggle, the caption and marker, both disabled hints, the stale consequence stated above, and the palette action; `PROJECT_STATE.md` and the touched package docs are current.
-- [ ] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass on the final head.
-- [ ] The pull request is open against base branch `ckjw-cpi`, ready for review and never a draft, titled `feat(webui): real-dollar toggle on flow reports`, and its description states the intent and the validation run. It is retargeted to `main` after the pull request it is stacked on merges.
-- [ ] The description states `UI impact: yes — flow reports gain a Nominal / Real toggle with a caption, and the command palette gains "Reload inflation index"`, with 1440x900 screenshots from `just ui-evidence` attached through `gh pr edit --attach '<file>#<one-line scenario>'`: Overview nominal; Overview real; a Category page nominal; the same Category page real; the disabled toggle with its hint on a household with no index chosen; the palette listing the action.
-- [ ] The nominal and real screenshots of one page show a visible difference in amounts, not only the caption.
-- [ ] The description, comments, and screenshots contain no local paths, hostnames, private names, or real financial data.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] On Overview, a Category page, and a Tag page, switching to Real refetches the report with `inflation_adjustment=cpi`, shows the caption and the top-line marker, and switching back removes both.
+- [x] Real is disabled with the matching hint on `not_configured` and on `no_data`, and enabled on `ready` and `stale`.
+- [x] A refused adjusted request leaves the last successful dataset visible with the server's message, and the report can always be returned to Nominal.
+- [x] "Reload inflation index" starts a run from the command palette, and an open report refetches when a browser-started run succeeds.
+- [x] `docs/webui-design.md` describes the toggle, the caption and marker, both disabled hints, the stale consequence stated above, and the palette action; `PROJECT_STATE.md` and the touched package docs are current.
+- [x] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass on the final head (CI green; locally two `recurring-page.spec.ts` tests fail intermittently, as they do on `main`, and `categories-page.spec.ts`, `members-page.spec.ts` and `transactions/entry.spec.ts` each failed intermittently and passed on rerun).
+- [x] The pull request is open against base branch `ckjw-cpi`, ready for review and never a draft, titled `feat(webui): real-dollar toggle on flow reports`, and its description states the intent and the validation run. It is retargeted to `main` after the pull request it is stacked on merges.
+- [x] The description states `UI impact: yes — flow reports gain a Nominal / Real toggle with a caption, and the command palette gains "Reload inflation index"`, with 1440x900 screenshots from `just ui-evidence` attached through `gh pr edit --attach '<file>#<one-line scenario>'`: Overview nominal; Overview real; a Category page nominal; the same Category page real; the disabled toggle with its hint on a household with no index chosen; the palette listing the action.
+- [x] The nominal and real screenshots of one page show a visible difference in amounts, not only the caption.
+- [x] The description, comments, and screenshots contain no local paths, hostnames, private names, or real financial data.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
@@ -112,8 +112,8 @@ Add the adjustment to the flow-report selection and its API helpers, the index r
 - A transaction dated today on that backend lies more than 6 months after the last published month, so an adjusted report that includes it is refused; no test is required for it.
 - Frontend e2e coverage, at most two new tests: one journey that switches a report to Real and back and asserts the caption and marker, with a shallow check that the toggle is present on the other report kind; one check of the disabled toggle and its hint on a household with no index chosen.
 - Update `docs/webui-design.md` for the toggle, caption, marker, hints, and the stale consequence. Add the toggle to the chart-deck line of `docs/household-flow-reporting.md` only if that line would otherwise be inaccurate; change no semantics there.
-- [ ] The first four binding-decision groups and "Refused and Failed Requests" hold on Overview, a Category page, and a Tag page.
-- [ ] Commit as `feat(webui): add the real-dollar toggle to flow reports`.
+- [x] The first four binding-decision groups and "Refused and Failed Requests" hold on Overview, a Category page, and a Tag page.
+- [x] Commit as `feat(webui): add the real-dollar toggle to flow reports`.
 
 ### Task 2: The index reloads from the palette and open reports refetch
 
@@ -121,8 +121,8 @@ Add the "Reload inflation index" action, the following of a browser-started run 
 
 - Frontend e2e coverage, at most one new test: the palette offers the action and reports the started run, on a household whose section is `{}` so nothing leaves the machine. Refetch after a finished load cannot be shown offline and needs no test.
 - Update `docs/webui-design.md` for the palette action.
-- [ ] The Freshness and Command Palette decisions hold.
-- [ ] Commit as `feat(webui): reload the inflation index from the command palette`.
+- [x] The Freshness and Command Palette decisions hold.
+- [x] Commit as `feat(webui): reload the inflation index from the command palette`.
 
 ### Task 3: Project state and the pull request
 
@@ -132,4 +132,4 @@ Update the Web UI section of `PROJECT_STATE.md`, push the branch, and open the p
 - The server follows the wall clock, so the current-month cards may be empty in both modes. Move the chart window onto the seeded months and open one period's tooltip so both screenshots of a page show amounts.
 - Reach the no-index state last: read the section's revision with `mina client --server http://127.0.0.1:18083 household-config get inflation-index`, replace it with `household-config replace inflation-index --json '{"expected_revision":<revision>,"value":{}}'`, and reload the page.
 - Running "Reload inflation index" on the evidence server contacts BLS while an area is chosen. The palette screenshot shows the action listed; run it only after the section is `{}`.
-- [ ] Commit as `docs: record the real-dollar toggle in project state`.
+- [x] Commit as `docs: record the real-dollar toggle in project state`.
