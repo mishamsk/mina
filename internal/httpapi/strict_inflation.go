@@ -13,7 +13,7 @@ import (
 const monthLayout = "2006-01"
 
 func (s *strictServer) ListInflationAreas(_ context.Context, _ openapi.ListInflationAreasRequestObject) (openapi.ListInflationAreasResponseObject, error) {
-	areas := s.deps.Inflation.Areas()
+	areas := inflation.Areas()
 	response := openapi.InflationAreaListResponse{Areas: make([]openapi.InflationArea, 0, len(areas))}
 	for _, area := range areas {
 		response.Areas = append(response.Areas, inflationAreaResponse(area))

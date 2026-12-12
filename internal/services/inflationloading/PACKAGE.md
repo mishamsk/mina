@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - A load reads the household choice once; with no choice it returns success without calling the provider.
-- The window is whole years from the earlier of the year before the earliest active accounting date and nine years before the current server-local year, through the current year; it is split into requests no longer than the provider's `YearsPerRequest`.
+- The load window follows [inflation semantics](../../../docs/inflation-semantics.md#loading); it is split into requests no longer than the provider's `YearsPerRequest`.
 - Every provider answer of the run is gathered before the single batch write, so any provider error leaves stored observations untouched.
 - Providers must wrap outages in `ErrProviderUnavailable` or `ErrProviderTimeout`; runtime retries only those, so a spent quota (`ErrQuotaExhausted`) is not retried.
 

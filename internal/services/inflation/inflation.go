@@ -129,11 +129,6 @@ func NewService(config ConfigReader, repo Repository, clock Clock, snapshot Snap
 	return &Service{config: config, repo: repo, clock: clock, snapshot: snapshot}
 }
 
-// Areas returns the built-in CPI area catalog.
-func (s *Service) Areas() []Area {
-	return Areas()
-}
-
 // Choice reads the household's current index choice.
 func (s *Service) Choice(ctx context.Context) (Choice, error) {
 	record, err := s.config.Get(ctx, SectionName)
