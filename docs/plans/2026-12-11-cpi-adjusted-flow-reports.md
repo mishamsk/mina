@@ -72,7 +72,7 @@ A household chooses a U.S. CPI area, Mina loads that index from BLS into the acc
 
 - Background operation `inflation-index-loading`, with status, start, and run endpoints like every other operation.
 - Each run reads the section once. With no choice the run succeeds without touching the network.
-- Window: whole calendar years from the earlier of (year of the earliest active accounting date − 1) and (current year − 9), through the current year.
+- Window: whole calendar years from the earlier of (year of the earliest active accounting date − 1) and (current year − 9), floored at the source's first published year (1913 for `bls-cpi-u`), through the current year: first year = max(1913, min(earliest accounting year − 1, current year − 9)). The floor belongs to the source, not the area; there is no per-run request cap.
 - Every run requests the whole window again, split to the provider's years-per-request limit, and commits all of it in one batch or nothing. A failed run leaves stored data untouched.
 - It runs at long-running startup and on the host's daily UTC schedule when automatic operations and the inflation switch are enabled. A manual start works in every app profile.
 - Outages are retryable; a spent quota is not.
