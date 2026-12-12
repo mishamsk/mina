@@ -229,8 +229,10 @@ const FlowReportSkeleton = () => (
       ))}
     </div>
     <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
-      <Skeleton className="order-2 h-64 lg:order-1 lg:h-[calc(32rem+19px)]" />
-      <Skeleton className="order-1 h-[calc(32rem+19px)] lg:order-2" />
+      {/* Heights mirror the loaded deck, including its reserved
+          Real-unavailable hint row, which grows where text wraps. */}
+      <Skeleton className="order-2 h-64 min-[1024px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-1" />
+      <Skeleton className="order-1 h-[754px] min-[640px]:h-[710px] min-[768px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-2" />
     </div>
     <Skeleton className="h-4 w-80 max-w-full" />
   </div>
