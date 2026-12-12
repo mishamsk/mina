@@ -38,6 +38,7 @@ func TestInflationIndexLoadsAtStartupAndOnItsDailyUTCSchedule(t *testing.T) {
 		httpclient.BackgroundOperationRunOutcomeSucceeded,
 		clock.Now(),
 	)
+	clock.WaitForPendingDeadlineWaits(t, 3)
 	status := client.InflationIndexLoadingStatus()
 	if !status.Enabled || status.ScheduleUtc != "0 15 * * *" || status.RunCount != 1 {
 		t.Fatalf("status after the startup run = %+v", status)
@@ -80,7 +81,10 @@ func TestInflationIndexLoadingTurnedOffRunsOnlyWhenStartedManually(t *testing.T)
 		httpclient.BackgroundOperationRunOutcomeSucceeded,
 		clock.Now(),
 	)
+	// Only audit-log compaction and recurring catch-up wait on a schedule; an inflation schedule would make a third wait.
+	clock.WaitForPendingDeadlineWaits(t, 2)
 	clock.Advance(2 * time.Minute)
+	clock.WaitForPendingDeadlineWaits(t, 2)
 	status := client.InflationIndexLoadingStatus()
 	if status.Enabled || status.ScheduleUtc != "0 15 * * *" || status.RunCount != 0 || len(fake.Requests()) != 0 {
 		t.Fatalf("status with automatic loading off = %+v after %d BLS requests", status, len(fake.Requests()))
