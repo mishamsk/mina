@@ -192,6 +192,19 @@ func (s *Service) Index(ctx context.Context, months MonthRange) (Index, error) {
 	if err := validateRange(months); err != nil {
 		return Index{}, err
 	}
+	index, err := s.Resolve(ctx)
+	if err != nil || index.Coverage == nil {
+		return index, err
+	}
+	index.Months, err = s.repo.DenseIndex(ctx, index.Choice.Source, index.Series, months)
+	if err != nil {
+		return Index{}, err
+	}
+	return index, nil
+}
+
+// Resolve reads the chosen index, its readiness, and its coverage without the dense months.
+func (s *Service) Resolve(ctx context.Context) (Index, error) {
 	choice, err := s.Choice(ctx)
 	if err != nil {
 		return Index{}, err
@@ -213,10 +226,6 @@ func (s *Service) Index(ctx context.Context, months MonthRange) (Index, error) {
 	index.Readiness = ReadinessReady
 	if MonthsBetween(coverage.Last, MonthStart(values.LocalCivilDateFromTime(s.clock.Now()))) > MaxUnpublishedMonths {
 		index.Readiness = ReadinessStale
-	}
-	index.Months, err = s.repo.DenseIndex(ctx, choice.Source, index.Series, months)
-	if err != nil {
-		return Index{}, err
 	}
 	return index, nil
 }

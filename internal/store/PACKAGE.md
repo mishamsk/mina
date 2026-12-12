@@ -32,6 +32,7 @@
 - The accounting-history range read returns the earliest active, non-tombstoned transaction date through the runtime-local current date, falling back to today for an empty ledger.
 - Each flow-report read materializes matched transactions, economic components, and contributor ranks once in request-scoped runtime tables, then drops them before its single read transaction ends; calendar spines and metrics remain query-local CTEs.
 - Inflation observations are upserted per batch in one transaction and never deleted. `inflationIndexCTE` is the one dense-index definition: index reads and flow reports both use it, so coverage, interpolation, and carry rules change in one place.
+- A CPI-adjusted flow report first materializes nominal components with a `needs_index` flag, passes the flagged records' month range to the service's activity check in the same read transaction, then forms the adjusted component table once from the shared dense index; every later report query reads only the adjusted table.
 - Report arithmetic stays within `values.Decimal` / DuckDB `DECIMAL(18,8)` and returns errors on overflow.
 
 ## Boundaries

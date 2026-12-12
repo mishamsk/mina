@@ -550,6 +550,39 @@ func (e HouseholdFlowGrain) Valid() bool {
 	}
 }
 
+// Defines values for HouseholdFlowInflationAdjustment.
+const (
+	Cpi  HouseholdFlowInflationAdjustment = "cpi"
+	None HouseholdFlowInflationAdjustment = "none"
+)
+
+// Valid indicates whether the value is a known member of the HouseholdFlowInflationAdjustment enum.
+func (e HouseholdFlowInflationAdjustment) Valid() bool {
+	switch e {
+	case Cpi:
+		return true
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HouseholdFlowInflationDisclosureSource.
+const (
+	HouseholdFlowInflationDisclosureSourceBlsCpiU HouseholdFlowInflationDisclosureSource = "bls-cpi-u"
+)
+
+// Valid indicates whether the value is a known member of the HouseholdFlowInflationDisclosureSource enum.
+func (e HouseholdFlowInflationDisclosureSource) Valid() bool {
+	switch e {
+	case HouseholdFlowInflationDisclosureSourceBlsCpiU:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HouseholdFlowScopeKind.
 const (
 	HouseholdFlowScopeKindGroup HouseholdFlowScopeKind = "group"
@@ -609,13 +642,13 @@ func (e InflationAreaKind) Valid() bool {
 
 // Defines values for InflationIndexChoiceSource.
 const (
-	BlsCpiU InflationIndexChoiceSource = "bls-cpi-u"
+	InflationIndexChoiceSourceBlsCpiU InflationIndexChoiceSource = "bls-cpi-u"
 )
 
 // Valid indicates whether the value is a known member of the InflationIndexChoiceSource enum.
 func (e InflationIndexChoiceSource) Valid() bool {
 	switch e {
-	case BlsCpiU:
+	case InflationIndexChoiceSourceBlsCpiU:
 		return true
 	default:
 		return false
@@ -2846,15 +2879,19 @@ type HouseholdFlowComparison struct {
 
 // HouseholdFlowConfiguration defines model for HouseholdFlowConfiguration.
 type HouseholdFlowConfiguration struct {
-	AnchorPeriod           string                          `json:"anchor_period"`
-	BarGroups              []HouseholdFlowBarGroup         `json:"bar_groups"`
-	BreakdownDimension     HouseholdFlowBreakdownDimension `json:"breakdown_dimension"`
-	CoreMetric             HouseholdFlowCoreMetric         `json:"core_metric"`
-	ExcludedContributorIds []string                        `json:"excluded_contributor_ids"`
-	Grain                  HouseholdFlowGrain              `json:"grain"`
-	NamedSeriesCount       int                             `json:"named_series_count"`
-	PeriodCount            int                             `json:"period_count"`
-	Trend                  HouseholdFlowTrend              `json:"trend"`
+	AnchorPeriod           string                           `json:"anchor_period"`
+	BarGroups              []HouseholdFlowBarGroup          `json:"bar_groups"`
+	BreakdownDimension     HouseholdFlowBreakdownDimension  `json:"breakdown_dimension"`
+	CoreMetric             HouseholdFlowCoreMetric          `json:"core_metric"`
+	ExcludedContributorIds []string                         `json:"excluded_contributor_ids"`
+	Grain                  HouseholdFlowGrain               `json:"grain"`
+	InflationAdjustment    HouseholdFlowInflationAdjustment `json:"inflation_adjustment"`
+
+	// InflationBasePeriod Effective base month of a CPI-adjusted dataset; null for nominal datasets.
+	InflationBasePeriod *string            `json:"inflation_base_period"`
+	NamedSeriesCount    int                `json:"named_series_count"`
+	PeriodCount         int                `json:"period_count"`
+	Trend               HouseholdFlowTrend `json:"trend"`
 }
 
 // HouseholdFlowCoreMetric defines model for HouseholdFlowCoreMetric.
@@ -2865,8 +2902,11 @@ type HouseholdFlowDataset struct {
 	Breakdown        []HouseholdFlowBreakdownSeries `json:"breakdown"`
 	Configuration    HouseholdFlowConfiguration     `json:"configuration"`
 	ExcludedActivity HouseholdFlowExcludedActivity  `json:"excluded_activity"`
-	Periods          []HouseholdFlowPeriod          `json:"periods"`
-	TopLine          HouseholdFlowTopLine           `json:"top_line"`
+
+	// Inflation Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+	Inflation *HouseholdFlowInflationDisclosure `json:"inflation,omitempty"`
+	Periods   []HouseholdFlowPeriod             `json:"periods"`
+	TopLine   HouseholdFlowTopLine              `json:"top_line"`
 }
 
 // HouseholdFlowEntityKind defines model for HouseholdFlowEntityKind.
@@ -2887,6 +2927,23 @@ type HouseholdFlowExcludedActivity struct {
 
 // HouseholdFlowGrain defines model for HouseholdFlowGrain.
 type HouseholdFlowGrain string
+
+// HouseholdFlowInflationAdjustment defines model for HouseholdFlowInflationAdjustment.
+type HouseholdFlowInflationAdjustment string
+
+// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+type HouseholdFlowInflationDisclosure struct {
+	Area        string                                 `json:"area"`
+	AreaLabel   string                                 `json:"area_label"`
+	BasePeriod  string                                 `json:"base_period"`
+	First       string                                 `json:"first"`
+	Last        string                                 `json:"last"`
+	RetrievedAt time.Time                              `json:"retrieved_at"`
+	Source      HouseholdFlowInflationDisclosureSource `json:"source"`
+}
+
+// HouseholdFlowInflationDisclosureSource defines model for HouseholdFlowInflationDisclosure.Source.
+type HouseholdFlowInflationDisclosureSource string
 
 // HouseholdFlowMetricValue defines model for HouseholdFlowMetricValue.
 type HouseholdFlowMetricValue struct {
@@ -3854,6 +3911,9 @@ type HouseholdFlowBreakdown = HouseholdFlowBreakdownDimension
 // HouseholdFlowExcludedContributorIDs defines model for HouseholdFlowExcludedContributorIDs.
 type HouseholdFlowExcludedContributorIDs = []string
 
+// HouseholdFlowInflationBasePeriod defines model for HouseholdFlowInflationBasePeriod.
+type HouseholdFlowInflationBasePeriod = string
+
 // HouseholdFlowNamedSeriesCount defines model for HouseholdFlowNamedSeriesCount.
 type HouseholdFlowNamedSeriesCount = int
 
@@ -4203,6 +4263,12 @@ type GetCategoryGroupOverviewParams struct {
 
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
+
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
 // SearchCategoriesParams defines parameters for SearchCategories.
@@ -4250,6 +4316,12 @@ type GetCategoryOverviewParams struct {
 
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
+
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
 // GetCreditLimitHistoryParams defines parameters for GetCreditLimitHistory.
@@ -4396,6 +4468,12 @@ type GetHouseholdFlowReportParams struct {
 
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
+
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
@@ -4594,6 +4672,12 @@ type GetTagGroupOverviewParams struct {
 
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
+
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
 // SearchTagsParams defines parameters for SearchTags.
@@ -4641,6 +4725,12 @@ type GetTagOverviewParams struct {
 
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
+
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
 // ListTransactionTemplatesParams defines parameters for ListTransactionTemplates.
@@ -10021,6 +10111,30 @@ func NewGetCategoryGroupOverviewRequest(server string, params *GetCategoryGroupO
 
 		}
 
+		if params.InflationAdjustment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_adjustment", *params.InflationAdjustment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationBasePeriod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_base_period", *params.InflationBasePeriod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10473,6 +10587,30 @@ func NewGetCategoryOverviewRequest(server string, categoryId int64, params *GetC
 		if params.Trend != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trend", *params.Trend, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationAdjustment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_adjustment", *params.InflationAdjustment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationBasePeriod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_base_period", *params.InflationBasePeriod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -11793,6 +11931,30 @@ func NewGetHouseholdFlowReportRequest(server string, params *GetHouseholdFlowRep
 		if params.Trend != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trend", *params.Trend, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationAdjustment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_adjustment", *params.InflationAdjustment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationBasePeriod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_base_period", *params.InflationBasePeriod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -13341,6 +13503,30 @@ func NewGetTagGroupOverviewRequest(server string, params *GetTagGroupOverviewPar
 
 		}
 
+		if params.InflationAdjustment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_adjustment", *params.InflationAdjustment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationBasePeriod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_base_period", *params.InflationBasePeriod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -13793,6 +13979,30 @@ func NewGetTagOverviewRequest(server string, tagId int64, params *GetTagOverview
 		if params.Trend != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trend", *params.Trend, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationAdjustment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_adjustment", *params.InflationAdjustment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InflationBasePeriod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inflation_base_period", *params.InflationBasePeriod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -16931,6 +17141,7 @@ type GetCategoryGroupOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -17166,6 +17377,7 @@ type GetCategoryOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -17893,6 +18105,7 @@ type GetHouseholdFlowReportResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -18657,6 +18870,7 @@ type GetTagGroupOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -18892,6 +19106,7 @@ type GetTagOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -23205,6 +23420,13 @@ func ParseGetCategoryGroupOverviewResponse(rsp *http.Response) (*GetCategoryGrou
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -23561,6 +23783,13 @@ func ParseGetCategoryOverviewResponse(rsp *http.Response) (*GetCategoryOverviewR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -24602,6 +24831,13 @@ func ParseGetHouseholdFlowReportResponse(rsp *http.Response) (*GetHouseholdFlowR
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -25719,6 +25955,13 @@ func ParseGetTagGroupOverviewResponse(rsp *http.Response) (*GetTagGroupOverviewR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -26075,6 +26318,13 @@ func ParseGetTagOverviewResponse(rsp *http.Response) (*GetTagOverviewResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

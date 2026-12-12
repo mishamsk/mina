@@ -377,6 +377,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -388,6 +390,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowDataset"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/background-operations:
@@ -1038,6 +1042,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1049,6 +1055,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/categories/set-hidden:
@@ -1182,6 +1190,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1193,6 +1203,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags:
@@ -1442,6 +1454,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1453,6 +1467,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags/set-hidden:
@@ -1586,6 +1602,8 @@ paths:
         - $ref: "#/components/parameters/HouseholdFlowNamedSeriesCount"
         - $ref: "#/components/parameters/HouseholdFlowExcludedContributorIDs"
         - $ref: "#/components/parameters/HouseholdFlowTrend"
+        - $ref: "#/components/parameters/HouseholdFlowInflationAdjustment"
+        - $ref: "#/components/parameters/HouseholdFlowInflationBasePeriod"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -1597,6 +1615,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/members:
@@ -4402,6 +4422,20 @@ components:
       description: Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
       schema:
         $ref: "#/components/schemas/HouseholdFlowTrend"
+    HouseholdFlowInflationAdjustment:
+      name: inflation_adjustment
+      in: query
+      required: false
+      description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index."
+      schema:
+        $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
+    HouseholdFlowInflationBasePeriod:
+      name: inflation_base_period
+      in: query
+      required: false
+      description: Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+      schema:
+        type: string
   responses:
     Unauthenticated:
       description: Authentication is required or the supplied credential is invalid.
@@ -6209,10 +6243,41 @@ components:
         end_date:
           type: string
           format: date
+    HouseholdFlowInflationAdjustment:
+      type: string
+      enum:
+        - none
+        - cpi
+    HouseholdFlowInflationDisclosure:
+      type: object
+      additionalProperties: false
+      description: "Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation."
+      required: [source, area, area_label, base_period, first, last, retrieved_at]
+      properties:
+        source:
+          type: string
+          enum:
+            - bls-cpi-u
+        area:
+          type: string
+        area_label:
+          type: string
+        base_period:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        first:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        last:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        retrieved_at:
+          type: string
+          format: date-time
     HouseholdFlowConfiguration:
       type: object
       additionalProperties: false
-      required: [core_metric, breakdown_dimension, bar_groups, grain, period_count, anchor_period, named_series_count, excluded_contributor_ids, trend]
+      required: [core_metric, breakdown_dimension, bar_groups, grain, period_count, anchor_period, named_series_count, excluded_contributor_ids, trend, inflation_adjustment, inflation_base_period]
       properties:
         core_metric:
           $ref: "#/components/schemas/HouseholdFlowCoreMetric"
@@ -6243,6 +6308,13 @@ components:
             minLength: 1
         trend:
           $ref: "#/components/schemas/HouseholdFlowTrend"
+        inflation_adjustment:
+          $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
+        inflation_base_period:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Effective base month of a CPI-adjusted dataset; null for nominal datasets.
     HouseholdFlowBreakdownSeries:
       type: object
       additionalProperties: false
@@ -6362,6 +6434,8 @@ components:
             $ref: "#/components/schemas/HouseholdFlowPeriod"
         excluded_activity:
           $ref: "#/components/schemas/HouseholdFlowExcludedActivity"
+        inflation:
+          $ref: "#/components/schemas/HouseholdFlowInflationDisclosure"
     HouseholdFlowEntityResponse:
       type: object
       additionalProperties: false

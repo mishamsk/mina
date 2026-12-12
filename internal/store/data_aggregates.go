@@ -58,13 +58,14 @@ func (s *DataAggregateStore) FlowReport(ctx context.Context, query dataaggregate
 
 type aggregateTables struct {
 	matchedTransactions string
+	nominalComponents   string
 	economicComponents  string
 	rankedContributors  string
 }
 
 func (t aggregateTables) drop(ctx context.Context, db sqlQueryer) error {
 	var err error
-	for _, table := range []string{t.rankedContributors, t.economicComponents, t.matchedTransactions} {
+	for _, table := range []string{t.rankedContributors, t.economicComponents, t.nominalComponents, t.matchedTransactions} {
 		if table == "" {
 			continue
 		}
@@ -139,11 +140,73 @@ func (s *DataAggregateStore) prepareFlowTables(ctx context.Context, query dataag
 		return aggregateTables{}, fmt.Errorf("materialize flow-report matches: %w", err)
 	}
 	economic, economicArgs := s.flowEconomicComponents(query, tables.matchedTransactions)
-	if _, err := db.ExecContext(ctx, "CREATE TEMP TABLE "+tables.economicComponents+" AS "+economic, economicArgs...); err != nil {
+	componentTable := tables.economicComponents
+	if query.Inflation != nil {
+		tables.nominalComponents = "data_aggregate_economic_nominal"
+		componentTable = tables.nominalComponents
+	}
+	if _, err := db.ExecContext(ctx, "CREATE TEMP TABLE "+componentTable+" AS "+economic, economicArgs...); err != nil {
 		_ = tables.drop(ctx, db)
 		return aggregateTables{}, fmt.Errorf("materialize flow-report components: %w", err)
 	}
+	if query.Inflation == nil {
+		return tables, nil
+	}
+	if err := s.adjustComponents(ctx, tables, *query.Inflation); err != nil {
+		_ = tables.drop(ctx, db)
+		return aggregateTables{}, err
+	}
 	return tables, nil
+}
+
+// adjustComponents checks the months of records that need an index, then forms the adjusted components once:
+// adjusted = amount × index(base month) ÷ index(record month), exact in scaled integers and rounded half-even once.
+func (s *DataAggregateStore) adjustComponents(ctx context.Context, tables aggregateTables, adjustment dataaggregates.InflationQuery) error {
+	db := s.db.query()
+	var earliest, latest sql.NullTime
+	if err := db.QueryRowContext(ctx, `SELECT
+	MIN(CAST(date_trunc('month', initiated_date) AS DATE)), MAX(CAST(date_trunc('month', initiated_date) AS DATE))
+FROM `+tables.nominalComponents+` WHERE needs_index`).Scan(&earliest, &latest); err != nil {
+		return fmt.Errorf("query flow-report index activity: %w", err)
+	}
+	activity := dataaggregates.ActivityMonths{Found: earliest.Valid}
+	if activity.Found {
+		activity.Earliest, activity.Latest = values.CivilDateFromTime(earliest.Time), values.CivilDateFromTime(latest.Time)
+	}
+	if err := adjustment.CheckActivity(activity); err != nil {
+		return err
+	}
+	adjusted := func(column string) string {
+		return `CASE WHEN nominal.needs_index THEN CAST((
+		(CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) // record_index.record_scaled + CASE
+			WHEN abs((CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) % record_index.record_scaled) * 2 > record_index.record_scaled OR (
+				abs((CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) % record_index.record_scaled) * 2 = record_index.record_scaled
+				AND abs((CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) // record_index.record_scaled) % 2 = 1
+			) THEN sign(nominal.` + column + `)
+			ELSE 0
+		END
+	) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8)) ELSE nominal.` + column + ` END`
+	}
+	statement := `CREATE TEMP TABLE ` + tables.economicComponents + ` AS
+WITH ` + inflationIndexCTE(s.db) + `,
+base AS (
+	SELECT CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS base_scaled FROM inflation_index WHERE month = CAST(? AS DATE)
+), record_index AS (
+	SELECT month, CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS record_scaled FROM inflation_index
+)
+SELECT
+	nominal.initiated_date, nominal.contributor_key, nominal.contributor_fqn, nominal.contributor_label_override,
+	nominal.contributor_category_id, nominal.bar_group,
+	` + adjusted("bar_amount_usd") + ` AS bar_amount_usd,
+	` + adjusted("core_amount_usd") + ` AS core_amount_usd,
+	nominal.unconverted_count
+FROM ` + tables.nominalComponents + ` nominal
+CROSS JOIN base
+LEFT JOIN record_index ON record_index.month = CAST(date_trunc('month', nominal.initiated_date) AS DATE)`
+	if _, err := db.ExecContext(ctx, statement, adjustment.Source, adjustment.Series, civilDateArg(adjustment.BaseMonth)); err != nil {
+		return fmt.Errorf("adjust flow-report components: %w", err)
+	}
+	return nil
 }
 
 func (s *DataAggregateStore) rankContributors(ctx context.Context, tables *aggregateTables, query dataaggregates.Query) error {
@@ -224,6 +287,7 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 	contributorCategoryID := "c.category_id"
 	where := ""
 	args := []any{}
+	whereArgs := []any{}
 	if query.Configuration.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
 		contributorKey = "'account:' || CAST(a.account_id AS VARCHAR)"
 		contributorFQN = "a.fqn"
@@ -235,15 +299,17 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		contributorCategoryID = "CASE WHEN c.fqn = ? || ':' || split_part(substr(c.fqn, length(?) + 2), ':', 1) THEN c.category_id ELSE NULL END"
 		args = append(args, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN)
 	}
+	args = append(args, civilDateArg(query.AnalysisStart))
 	if query.Scope.EntityKind == dataaggregates.EntityKindCategory {
 		if query.Scope.ScopeKind == dataaggregates.ScopeKindLeaf {
 			where = " AND c.category_id = ?"
-			args = append(args, *query.Scope.EntityID)
+			whereArgs = append(whereArgs, *query.Scope.EntityID)
 		} else {
 			where = " AND starts_with(c.fqn, ? || ':')"
-			args = append(args, query.Scope.FQN)
+			whereArgs = append(whereArgs, query.Scope.FQN)
 		}
 	}
+	args = append(args, whereArgs...)
 
 	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"
@@ -265,6 +331,7 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		` + contributorFQN + ` AS contributor_fqn,
 		` + contributorOverride + ` AS contributor_label_override,
 		` + contributorCategoryID + ` AS contributor_category_id,
+		jr.amount_usd IS NOT NULL AND matched.initiated_date >= CAST(? AS DATE) AS needs_index,
 		` + barGroup + ` AS bar_group,
 		CAST(` + barAmount + ` AS DECIMAL(18,8)) AS bar_amount_usd,
 		CAST(` + coreAmount + ` AS DECIMAL(18,8)) AS core_amount_usd,

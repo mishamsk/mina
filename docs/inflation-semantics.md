@@ -35,6 +35,7 @@ This document is the semantic ground truth for the household's CPI index choice.
 - Long-running hosts with automatic operations run it at startup and on the daily UTC schedule while `[inflation] automatic_loading_enabled` (`MINA_INFLATION_AUTO_LOAD_ENABLED`, default `true`) is on; `[inflation] load_schedule_utc` defaults to `0 15 * * *`. A manual start works in every app profile.
 - `[inflation.bls] base_url` (`MINA_INFLATION_BLS_BASE_URL`) selects the BLS endpoint. A host with loading off or without network keeps serving adjusted reports from stored observations, and the household's choice stays in place.
 - Reports and index reads never contact the provider.
+- How flow reports use the index — adjustment arithmetic, disclosure, and refusals — is owned by [household flow reporting](household-flow-reporting.md#inflation-adjustment).
 
 ## BLS Provider
 

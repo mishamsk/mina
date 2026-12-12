@@ -483,11 +483,17 @@ func newAccountingServices(
 		opts.clock(),
 		currencyUsageChanged,
 	)
+	householdConfig, err := newHouseholdConfigService(appDB, opts.Dependencies.HouseholdConfigDefinitions)
+	if err != nil {
+		return appServices{}, err
+	}
+	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock())
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
 		categoryService,
 		tagService,
 		transactionService,
+		inflationService,
 		opts.clock(),
 	)
 	apiAuditService := apiaudit.NewService(store.NewAPIAuditStore(appDB))
@@ -515,11 +521,6 @@ func newAccountingServices(
 	accountService.SetTypeChangeValidator(transactionService)
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
-	householdConfig, err := newHouseholdConfigService(appDB, opts.Dependencies.HouseholdConfigDefinitions)
-	if err != nil {
-		return appServices{}, err
-	}
-	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock())
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),

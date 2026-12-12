@@ -11,6 +11,7 @@ func (s *strictServer) GetCategoryOverview(ctx context.Context, request openapi.
 	report, err := s.deps.DataAggregates.Category(ctx, request.CategoryId, flowReportInput(
 		request.Params.Breakdown, request.Params.Grain, request.Params.PeriodCount, request.Params.AnchorDate,
 		request.Params.NamedSeriesCount, request.Params.ExcludedContributorId, request.Params.Trend,
+		request.Params.InflationAdjustment, request.Params.InflationBasePeriod,
 	))
 	if err != nil {
 		return nil, err
@@ -22,6 +23,7 @@ func (s *strictServer) GetCategoryGroupOverview(ctx context.Context, request ope
 	report, err := s.deps.DataAggregates.CategoryGroup(ctx, request.Params.Fqn, flowReportInput(
 		request.Params.Breakdown, request.Params.Grain, request.Params.PeriodCount, request.Params.AnchorDate,
 		request.Params.NamedSeriesCount, request.Params.ExcludedContributorId, request.Params.Trend,
+		request.Params.InflationAdjustment, request.Params.InflationBasePeriod,
 	))
 	if err != nil {
 		return nil, err
@@ -33,6 +35,7 @@ func (s *strictServer) GetTagOverview(ctx context.Context, request openapi.GetTa
 	report, err := s.deps.DataAggregates.Tag(ctx, request.TagId, flowReportInput(
 		request.Params.Breakdown, request.Params.Grain, request.Params.PeriodCount, request.Params.AnchorDate,
 		request.Params.NamedSeriesCount, request.Params.ExcludedContributorId, request.Params.Trend,
+		request.Params.InflationAdjustment, request.Params.InflationBasePeriod,
 	))
 	if err != nil {
 		return nil, err
@@ -44,6 +47,7 @@ func (s *strictServer) GetTagGroupOverview(ctx context.Context, request openapi.
 	report, err := s.deps.DataAggregates.TagGroup(ctx, request.Params.Fqn, flowReportInput(
 		request.Params.Breakdown, request.Params.Grain, request.Params.PeriodCount, request.Params.AnchorDate,
 		request.Params.NamedSeriesCount, request.Params.ExcludedContributorId, request.Params.Trend,
+		request.Params.InflationAdjustment, request.Params.InflationBasePeriod,
 	))
 	if err != nil {
 		return nil, err
@@ -55,6 +59,7 @@ func (s *strictServer) GetHouseholdFlowReport(ctx context.Context, request opena
 	dataset, err := s.deps.DataAggregates.Household(ctx, flowReportInput(
 		request.Params.Breakdown, request.Params.Grain, request.Params.PeriodCount, request.Params.AnchorDate,
 		request.Params.NamedSeriesCount, request.Params.ExcludedContributorId, request.Params.Trend,
+		request.Params.InflationAdjustment, request.Params.InflationBasePeriod,
 	))
 	if err != nil {
 		return nil, err
@@ -81,6 +86,8 @@ func flowReportInput(
 	namedSeriesCount *openapi.HouseholdFlowNamedSeriesCount,
 	excludedContributorIDs *openapi.HouseholdFlowExcludedContributorIDs,
 	trend *openapi.HouseholdFlowTrend,
+	inflationAdjustment *openapi.HouseholdFlowInflationAdjustment,
+	inflationBasePeriod *openapi.HouseholdFlowInflationBasePeriod,
 ) dataaggregates.ReportConfigurationInput {
 	input := dataaggregates.ReportConfigurationInput{}
 	if breakdown != nil {
@@ -107,6 +114,11 @@ func flowReportInput(
 		value := dataaggregates.Trend(*trend)
 		input.Trend = &value
 	}
+	if inflationAdjustment != nil {
+		value := dataaggregates.InflationAdjustment(*inflationAdjustment)
+		input.InflationAdjustment = &value
+	}
+	input.InflationBasePeriod = inflationBasePeriod
 	return input
 }
 
@@ -164,12 +176,26 @@ func flowDatasetAPIResponse(dataset dataaggregates.Dataset) openapi.HouseholdFlo
 			NamedSeriesCount:       dataset.Configuration.NamedSeriesCount,
 			ExcludedContributorIds: append([]string{}, dataset.Configuration.ExcludedContributorIDs...),
 			Trend:                  openapi.HouseholdFlowTrend(dataset.Configuration.Trend),
+			InflationAdjustment:    openapi.HouseholdFlowInflationAdjustment(dataset.Configuration.InflationAdjustment),
+			InflationBasePeriod:    dataset.Configuration.InflationBasePeriod,
 		},
 		TopLine: flowTopLineAPIResponse(dataset.TopLine), Breakdown: breakdown, Periods: periods,
 		ExcludedActivity: openapi.HouseholdFlowExcludedActivity{
 			AdjustmentTransactionCount: dataset.ExcludedActivity.AdjustmentTransactionCount,
 			ExchangeTransactionCount:   dataset.ExcludedActivity.ExchangeTransactionCount,
 		},
+		Inflation: flowInflationAPIResponse(dataset.Inflation),
+	}
+}
+
+func flowInflationAPIResponse(disclosure *dataaggregates.InflationDisclosure) *openapi.HouseholdFlowInflationDisclosure {
+	if disclosure == nil {
+		return nil
+	}
+	return &openapi.HouseholdFlowInflationDisclosure{
+		Source: openapi.HouseholdFlowInflationDisclosureSource(disclosure.Source), Area: disclosure.Area, AreaLabel: disclosure.AreaLabel,
+		BasePeriod: monthLabel(disclosure.BaseMonth), First: monthLabel(disclosure.First), Last: monthLabel(disclosure.Last),
+		RetrievedAt: disclosure.RetrievedAt,
 	}
 }
 

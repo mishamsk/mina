@@ -1,0 +1,366 @@
+package runtime_test
+
+import (
+	"context"
+	"net/http"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/mishamsk/mina/internal/apptest"
+	"github.com/mishamsk/mina/internal/httpclient"
+)
+
+// cpiReportFixture loads a national index with published months 2025-01..2026-05 except 2026-02:
+// 2025 is 100, 2026-01 is 150, 2026-02 interpolates to 160, 2026-03 is 170, 2026-04 is 180, and 2026-05 is 200.
+// With the default base month 2026-05, 2025 amounts double, 2026-02 amounts grow by a quarter, and 2026-05 onward keep their amount.
+type cpiReportFixture struct {
+	client   *apptest.Client
+	fake     *apptest.FakeBLS
+	checking int64
+	eurCash  int64
+	merchant int64
+}
+
+func newCPIReportFixture(t *testing.T, options ...apptest.Option) cpiReportFixture {
+	t.Helper()
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, append([]apptest.Option{apptest.WithFakeBLS(fake)}, options...)...)
+	return cpiReportFixture{
+		client:   client,
+		fake:     fake,
+		checking: client.Scenario().AccountWithCurrency("banks:Checking", "USD").AccountId,
+		eurCash:  client.Scenario().AccountWithCurrency("cash:Travel:EUR", "EUR").AccountId,
+		merchant: client.Scenario().AccountWithType("merchants:Market", httpclient.WritableAccountTypeFlow).AccountId,
+	}
+}
+
+func (f cpiReportFixture) loadNationalIndex(t *testing.T) {
+	t.Helper()
+	setMonthly(f.fake, nationalSeries, "2025-01", "100", "100", "100", "100", "100", "100", "100", "100", "100", "100", "100", "100", "150", "-", "170", "180", "200")
+	f.client.ChooseInflationArea("0000")
+	if run := f.client.LoadInflationIndex(); run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+		t.Fatalf("load national index = %+v", run)
+	}
+}
+
+func (f cpiReportFixture) category(t *testing.T, fqn string) int64 {
+	t.Helper()
+	return f.client.Scenario().CategoryWithIntent(fqn, httpclient.CategoryEconomicIntentExpense).CategoryId
+}
+
+func (f cpiReportFixture) spend(t *testing.T, date string, categoryID int64, amount string, tagIDs ...int64) httpclient.Transaction {
+	t.Helper()
+	expense := record(f.merchant, categoryID, "USD", amount)
+	if len(tagIDs) > 0 {
+		expense = withOverviewTags(expense, tagIDs...)
+	}
+	return createOverviewTransaction(t, f.client, date, balanceRecord(f.checking, "USD", negate(amount)), expense)
+}
+
+func (f cpiReportFixture) unconvertedSpend(t *testing.T, date string, categoryID int64, amount string) httpclient.Transaction {
+	t.Helper()
+	return createOverviewTransaction(t, f.client, date, balanceRecord(f.eurCash, "EUR", negate(amount)), record(f.merchant, categoryID, "EUR", amount))
+}
+
+func negate(amount string) string {
+	if strings.HasPrefix(amount, "-") {
+		return strings.TrimPrefix(amount, "-")
+	}
+	return "-" + amount
+}
+
+func cpiCategoryParams(base string, options ...func(*httpclient.GetCategoryOverviewParams)) *httpclient.GetCategoryOverviewParams {
+	adjustment := httpclient.Cpi
+	params := &httpclient.GetCategoryOverviewParams{InflationAdjustment: &adjustment}
+	if base != "" {
+		params.InflationBasePeriod = &base
+	}
+	for _, option := range options {
+		option(params)
+	}
+	return params
+}
+
+func categoryOverviewResponse(t *testing.T, client *apptest.Client, id int64, params *httpclient.GetCategoryOverviewParams) *httpclient.GetCategoryOverviewResponse {
+	t.Helper()
+	response, err := client.REST().GetCategoryOverviewWithResponse(context.Background(), id, params)
+	requireNoTransportError(t, "get category overview", err)
+	return response
+}
+
+func requireRefusal(t *testing.T, label string, status int, body []byte, wantStatus int, wantCode string, fragments ...string) {
+	t.Helper()
+	if status != wantStatus || !strings.Contains(string(body), `"code":"`+wantCode+`"`) {
+		t.Fatalf("%s = %d %s, want %d %s", label, status, body, wantStatus, wantCode)
+	}
+	for _, fragment := range fragments {
+		if !strings.Contains(string(body), fragment) {
+			t.Fatalf("%s message %s lacks %q", label, body, fragment)
+		}
+	}
+}
+
+func requireDisclosure(t *testing.T, dataset httpclient.HouseholdFlowDataset, base string, first string, last string) {
+	t.Helper()
+	if dataset.Configuration.InflationAdjustment != httpclient.Cpi || dataset.Configuration.InflationBasePeriod == nil || *dataset.Configuration.InflationBasePeriod != base {
+		t.Fatalf("configuration echo = %+v, want cpi based on %s", dataset.Configuration, base)
+	}
+	disclosure := dataset.Inflation
+	if disclosure == nil || disclosure.Source != httpclient.HouseholdFlowInflationDisclosureSourceBlsCpiU || disclosure.Area != "0000" || disclosure.AreaLabel != "U.S. city average" ||
+		disclosure.BasePeriod != base || disclosure.First != first || disclosure.Last != last || disclosure.RetrievedAt.IsZero() {
+		t.Fatalf("disclosure = %+v, want national index %s..%s based on %s", disclosure, first, last, base)
+	}
+}
+
+func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
+	f := newCPIReportFixture(t)
+	f.loadNationalIndex(t)
+	groceries := f.category(t, "Food:Groceries")
+	summer := f.client.Scenario().Tag("Trips:Summer").TagId
+	f.spend(t, "2025-07-10", groceries, "10.00", summer)
+	f.spend(t, "2026-02-10", groceries, "8.00")
+	f.spend(t, "2026-05-10", groceries, "12.34")
+	f.spend(t, "2026-07-10", groceries, "5.00")
+	ctx := context.Background()
+	cpi := httpclient.Cpi
+
+	leaf := getCategoryOverviewWithParams(t, f.client, groceries, cpiCategoryParams("")).Dataset
+	requireDisclosure(t, leaf, "2026-05", "2025-01", "2026-05")
+	assertPeriodBarGroupSum(t, leaf, "2026-02", "10.00000000")
+	assertPeriodBarGroupSum(t, leaf, "2026-05", "12.34000000")
+	assertPeriodBarGroupSum(t, leaf, "2026-07", "5.00000000")
+	if leaf.TopLine.YearOverYear.Baseline.AmountUsd != "20.00000000" || leaf.TopLine.YearOverYear.Current.AmountUsd != "5.00000000" {
+		t.Fatalf("year-over-year = %+v, want adjusted 2025-07 baseline", leaf.TopLine.YearOverYear)
+	}
+
+	group := getCategoryGroupOverviewWithParams(t, f.client, &httpclient.GetCategoryGroupOverviewParams{Fqn: "Food", InflationAdjustment: &cpi}).Dataset
+	requireDisclosure(t, group, "2026-05", "2025-01", "2026-05")
+	assertPeriodBarGroupSum(t, group, "2026-02", "10.00000000")
+	tag := getTagOverviewWithParams(t, f.client, summer, &httpclient.GetTagOverviewParams{InflationAdjustment: &cpi}).Dataset
+	requireDisclosure(t, tag, "2026-05", "2025-01", "2026-05")
+	if tag.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+		t.Fatalf("tag year-over-year baseline = %+v", tag.TopLine.YearOverYear)
+	}
+	tagGroup := getTagGroupOverviewWithParams(t, f.client, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationAdjustment: &cpi}).Dataset
+	requireDisclosure(t, tagGroup, "2026-05", "2025-01", "2026-05")
+	if tagGroup.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+		t.Fatalf("tag group year-over-year baseline = %+v", tagGroup.TopLine.YearOverYear)
+	}
+	household := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	requireDisclosure(t, household, "2026-05", "2025-01", "2026-05")
+	assertPeriodBarGroupSum(t, household, "2026-02", "-10.00000000")
+
+	for label, status := range map[string]func() (int, []byte){
+		"category group": func() (int, []byte) {
+			response, err := f.client.REST().GetCategoryGroupOverviewWithResponse(ctx, &httpclient.GetCategoryGroupOverviewParams{Fqn: "Food", InflationBasePeriod: apptest.StringPtr("2026-01")})
+			requireNoTransportError(t, "category group refusal", err)
+			return response.StatusCode(), response.Body
+		},
+		"tag": func() (int, []byte) {
+			response, err := f.client.REST().GetTagOverviewWithResponse(ctx, summer, &httpclient.GetTagOverviewParams{InflationBasePeriod: apptest.StringPtr("2026-01")})
+			requireNoTransportError(t, "tag refusal", err)
+			return response.StatusCode(), response.Body
+		},
+		"tag group": func() (int, []byte) {
+			response, err := f.client.REST().GetTagGroupOverviewWithResponse(ctx, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationBasePeriod: apptest.StringPtr("2026-01")})
+			requireNoTransportError(t, "tag group refusal", err)
+			return response.StatusCode(), response.Body
+		},
+		"household": func() (int, []byte) {
+			response, err := f.client.REST().GetHouseholdFlowReportWithResponse(ctx, &httpclient.GetHouseholdFlowReportParams{InflationBasePeriod: apptest.StringPtr("2026-01")})
+			requireNoTransportError(t, "household refusal", err)
+			return response.StatusCode(), response.Body
+		},
+	} {
+		code, body := status()
+		requireRefusal(t, label+" base month without cpi", code, body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
+	}
+}
+
+func TestCPIAdjustmentArithmetic(t *testing.T) {
+	f := newCPIReportFixture(t)
+	f.loadNationalIndex(t)
+
+	identity := f.category(t, "Arithmetic:Identity")
+	f.spend(t, "2026-05-31", identity, "12.34")
+	f.spend(t, "2026-07-01", identity, "5.00")
+	report := getCategoryOverviewWithParams(t, f.client, identity, cpiCategoryParams("")).Dataset
+	assertPeriodBarGroupSum(t, report, "2026-05", "12.34000000")
+	assertPeriodBarGroupSum(t, report, "2026-07", "5.00000000")
+	explicit := getCategoryOverviewWithParams(t, f.client, identity, cpiCategoryParams("2025-12")).Dataset
+	requireDisclosure(t, explicit, "2025-12", "2025-01", "2026-05")
+	assertPeriodBarGroupSum(t, explicit, "2026-05", "6.17000000")
+	assertPeriodBarGroupSum(t, explicit, "2026-07", "2.50000000")
+	interpolatedBase := getCategoryOverviewWithParams(t, f.client, identity, cpiCategoryParams("2026-02")).Dataset
+	assertPeriodBarGroupSum(t, interpolatedBase, "2026-05", "9.87200000")
+
+	refunds := f.category(t, "Arithmetic:Refunds")
+	f.spend(t, "2026-01-05", refunds, "3.00")
+	f.spend(t, "2026-01-20", refunds, "-1.50")
+	f.spend(t, "2026-03-20", refunds, "-1.00")
+	report = getCategoryOverviewWithParams(t, f.client, refunds, cpiCategoryParams("")).Dataset
+	assertPeriodBarGroupSum(t, report, "2026-01", "2.00000000")
+	assertPeriodBarGroupSum(t, report, "2026-03", "-1.17647059")
+
+	roundsDown := f.category(t, "Arithmetic:TieDown")
+	roundsUp := f.category(t, "Arithmetic:TieUp")
+	f.spend(t, "2026-02-14", roundsDown, "0.00000002")
+	f.spend(t, "2026-02-14", roundsUp, "0.00000006")
+	assertPeriodBarGroupSum(t, getCategoryOverviewWithParams(t, f.client, roundsDown, cpiCategoryParams("")).Dataset, "2026-02", "0.00000002")
+	assertPeriodBarGroupSum(t, getCategoryOverviewWithParams(t, f.client, roundsUp, cpiCategoryParams("")).Dataset, "2026-02", "0.00000008")
+
+	yearly := f.category(t, "Arithmetic:Yearly")
+	f.spend(t, "2025-07-01", yearly, "10.00")
+	f.spend(t, "2025-08-01", yearly, "10.00")
+	f.spend(t, "2026-01-31", yearly, "1.00")
+	f.spend(t, "2026-02-01", yearly, "8.00")
+	year := httpclient.HouseholdFlowGrainYear
+	three := 3
+	yearReport := getCategoryOverviewWithParams(t, f.client, yearly, cpiCategoryParams("", func(params *httpclient.GetCategoryOverviewParams) {
+		params.Grain = &year
+		params.PeriodCount = &three
+	})).Dataset
+	assertPeriodLabels(t, yearReport, "2024", "2025", "2026")
+	assertPeriodBarGroupSum(t, yearReport, "2025", "40.00000000")
+	assertPeriodBarGroupSum(t, yearReport, "2026", "11.33333333")
+}
+
+func TestCPIAdjustmentOverflowFailsTheReport(t *testing.T) {
+	f := newCPIReportFixture(t)
+	f.loadNationalIndex(t)
+	large := f.category(t, "Overflow:Large")
+	f.spend(t, "2025-07-01", large, "9000000000.00")
+	if nominal := categoryOverviewResponse(t, f.client, large, nil); nominal.StatusCode() != http.StatusOK {
+		t.Fatalf("nominal report status = %d; body %s", nominal.StatusCode(), nominal.Body)
+	}
+	adjusted := categoryOverviewResponse(t, f.client, large, cpiCategoryParams(""))
+	if adjusted.StatusCode() != http.StatusInternalServerError {
+		t.Fatalf("overflowing adjusted report status = %d, want %d; body %s", adjusted.StatusCode(), http.StatusInternalServerError, adjusted.Body)
+	}
+	if fits := categoryOverviewResponse(t, f.client, large, cpiCategoryParams("2026-04")); fits.StatusCode() != http.StatusInternalServerError {
+		t.Fatalf("adjusted report at base 2026-04 status = %d, want overflow; body %s", fits.StatusCode(), fits.Body)
+	}
+	if fits := categoryOverviewResponse(t, f.client, large, cpiCategoryParams("2025-12")); fits.StatusCode() != http.StatusOK {
+		t.Fatalf("adjusted report at a base that keeps the amount = %d; body %s", fits.StatusCode(), fits.Body)
+	}
+}
+
+func TestCPIAdjustedReportKeepsNominalSurfacesAndDefaults(t *testing.T) {
+	f := newCPIReportFixture(t)
+	groceries := f.category(t, "Food:Groceries")
+	f.spend(t, "2026-02-10", groceries, "8.00")
+	f.unconvertedSpend(t, "2026-02-11", groceries, "4.00")
+	f.spend(t, "2023-03-01", groceries, "7.00")
+	f.spend(t, "2026-07-10", groceries, "5.00")
+	createOverviewTransaction(t, f.client, "2026-07-12",
+		balanceRecord(f.checking, "USD", "-1.00"),
+		semanticRecordWithoutSettlement(fixedSystemAccounts(t, f.client)["system:correction"].AccountId, "1.00", "USD", nil),
+	)
+
+	before := getCategoryOverview(t, f.client, groceries)
+	if before.Dataset.Configuration.InflationAdjustment != httpclient.None || before.Dataset.Configuration.InflationBasePeriod != nil || before.Dataset.Inflation != nil {
+		t.Fatalf("nominal configuration = %+v, inflation %+v", before.Dataset.Configuration, before.Dataset.Inflation)
+	}
+	beforeHousehold := getHouseholdFlowReport(t, f.client)
+	f.loadNationalIndex(t)
+	none := httpclient.None
+	if after := getCategoryOverview(t, f.client, groceries); !reflect.DeepEqual(after, before) {
+		t.Fatalf("nominal report changed after choosing an index:\n%+v\nwant\n%+v", after, before)
+	}
+	if explicit := getCategoryOverviewWithParams(t, f.client, groceries, &httpclient.GetCategoryOverviewParams{InflationAdjustment: &none}); !reflect.DeepEqual(explicit, before) {
+		t.Fatalf("explicit nominal report differs from the default")
+	}
+	if household := getHouseholdFlowReport(t, f.client); !reflect.DeepEqual(household, beforeHousehold) {
+		t.Fatalf("nominal household report changed after choosing an index")
+	}
+
+	adjusted := getCategoryOverviewWithParams(t, f.client, groceries, cpiCategoryParams(""))
+	assertPeriodBarGroupSum(t, adjusted.Dataset, "2026-02", "10.00000000")
+	assertPeriodUnconvertedCounts(t, adjusted.Dataset, "2026-02", 0, 1, 1)
+	if !reflect.DeepEqual(adjusted.Transactions, before.Transactions) {
+		t.Fatalf("adjusted preview = %+v, want the nominal preview %+v", adjusted.Transactions, before.Transactions)
+	}
+	cpi := httpclient.Cpi
+	adjustedHousehold := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	if adjustedHousehold.ExcludedActivity != beforeHousehold.ExcludedActivity || adjustedHousehold.ExcludedActivity.AdjustmentTransactionCount != 1 {
+		t.Fatalf("adjusted excluded activity = %+v, want nominal %+v", adjustedHousehold.ExcludedActivity, beforeHousehold.ExcludedActivity)
+	}
+}
+
+func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
+	// Today is 2026-12-15: month reports analyze activity from 2025-10, and the index below covers 2025-12..2026-05, carried through 2026-11.
+	f := newCPIReportFixture(t, apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-12-15T12:00:00Z"))))
+	early := f.category(t, "Refusal:Early")
+	late := f.category(t, "Refusal:Late")
+	covered := f.category(t, "Refusal:Covered")
+	old := f.category(t, "Refusal:Old")
+	unconverted := f.category(t, "Refusal:Unconverted")
+	f.spend(t, "2025-11-10", early, "10.00")
+	f.spend(t, "2026-12-01", late, "10.00")
+	f.spend(t, "2026-03-01", covered, "10.00")
+	f.spend(t, "2025-08-01", old, "10.00")
+	foreign := f.unconvertedSpend(t, "2025-11-10", unconverted, "4.00")
+
+	malformed := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-3"))
+	requireRefusal(t, "malformed base month", malformed.StatusCode(), malformed.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+	impossible := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-13"))
+	requireRefusal(t, "impossible base month", impossible.StatusCode(), impossible.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+	withoutCPI := categoryOverviewResponse(t, f.client, covered, &httpclient.GetCategoryOverviewParams{InflationBasePeriod: apptest.StringPtr("2026-03")})
+	requireRefusal(t, "base month without cpi", withoutCPI.StatusCode(), withoutCPI.Body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
+
+	notChosen := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams(""))
+	requireRefusal(t, "no index chosen", notChosen.StatusCode(), notChosen.Body, http.StatusConflict, "conflict", "choose a geography")
+	f.client.ChooseInflationArea("0000")
+	notLoaded := categoryOverviewResponse(t, f.client, early, cpiCategoryParams(""))
+	requireRefusal(t, "nothing loaded", notLoaded.StatusCode(), notLoaded.Body, http.StatusConflict, "conflict", "U.S. city average", "run the inflation index load")
+	malformedFirst := categoryOverviewResponse(t, f.client, early, cpiCategoryParams("June"))
+	requireRefusal(t, "malformed base month before readiness", malformedFirst.StatusCode(), malformedFirst.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+
+	setMonthly(f.fake, nationalSeries, "2025-12", "300", "301", "302", "303", "304", "305")
+	f.client.LoadInflationIndex()
+	if index := f.client.InflationIndex("", ""); index.Readiness != httpclient.Stale {
+		t.Fatalf("index readiness = %s, want stale", index.Readiness)
+	}
+
+	outside := categoryOverviewResponse(t, f.client, early, cpiCategoryParams("2025-11"))
+	requireRefusal(t, "base month outside coverage", outside.StatusCode(), outside.Body, http.StatusBadRequest, "invalid_request", "2025-12", "2026-05")
+	tooLate := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-06"))
+	requireRefusal(t, "base month after last", tooLate.StatusCode(), tooLate.Body, http.StatusBadRequest, "invalid_request", "2025-12", "2026-05")
+
+	before := categoryOverviewResponse(t, f.client, early, cpiCategoryParams(""))
+	requireRefusal(t, "activity before first", before.StatusCode(), before.Body, http.StatusConflict, "conflict", "2025-12", "pick a later window or another geography")
+	after := categoryOverviewResponse(t, f.client, late, cpiCategoryParams(""))
+	requireRefusal(t, "activity after the carry", after.StatusCode(), after.Body, http.StatusConflict, "conflict", "2026-05", "run the inflation index load")
+	cpi := httpclient.Cpi
+	both, err := f.client.REST().GetHouseholdFlowReportWithResponse(context.Background(), &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	requireNoTransportError(t, "household report with early and late activity", err)
+	requireRefusal(t, "early and late activity", both.StatusCode(), both.Body, http.StatusConflict, "conflict", "2025-12", "pick a later window")
+
+	if stale := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("")).Dataset; stale.Inflation == nil {
+		t.Fatalf("stale index without uncovered activity = %+v, want an adjusted report", stale)
+	} else {
+		assertPeriodBarGroupSum(t, stale, "2026-03", "10.06600660")
+	}
+	if older := getCategoryOverviewWithParams(t, f.client, old, cpiCategoryParams("")).Dataset; older.Inflation == nil {
+		t.Fatalf("activity older than the analysis start refused the report")
+	}
+
+	if exempt := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset; exempt.Inflation == nil {
+		t.Fatalf("unconverted-only report = %+v, want an adjusted report", exempt)
+	}
+	converted := httpclient.CreateTransactionRequest{
+		InitiatedDate: foreign.InitiatedDate,
+		Records: []httpclient.CreateJournalRecordRequest{
+			balanceRecord(f.eurCash, "EUR", "-4.00"),
+			record(f.merchant, unconverted, "EUR", "4.00"),
+		},
+	}
+	converted.Records[0].AmountUsd = apptest.StringPtr("-4.40")
+	converted.Records[1].AmountUsd = apptest.StringPtr("4.40")
+	replaced, err := f.client.ReplaceTransactionRetainingRecords(context.Background(), &foreign, converted)
+	requireNoTransportError(t, "give the record a USD value", err)
+	assertStatus(t, "give the record a USD value", replaced.StatusCode(), http.StatusOK, replaced.Body)
+	refused := categoryOverviewResponse(t, f.client, unconverted, cpiCategoryParams(""))
+	requireRefusal(t, "converted record before first", refused.StatusCode(), refused.Body, http.StatusConflict, "conflict", "2025-12")
+}

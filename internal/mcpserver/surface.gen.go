@@ -1790,7 +1790,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "categories", Name: "group_overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -1847,6 +1847,19 @@ func Operations() []Operation {
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
 					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
+					},
 				},
 			},
 			Invoke: invokeGetCategoryGroupOverview,
@@ -1860,7 +1873,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "categories", Name: "overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"category_id\":{\"description\":\"Category leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"category_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"category_id\":{\"description\":\"Category leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"category_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -1918,6 +1931,19 @@ func Operations() []Operation {
 						Description: "Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.",
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
+					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
 					},
 				},
 			},
@@ -2074,7 +2100,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "overview", Name: "flow",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -2124,6 +2150,19 @@ func Operations() []Operation {
 						Description: "Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.",
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
+					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
 					},
 				},
 			},
@@ -2340,7 +2379,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "tags", Name: "group_overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -2397,6 +2436,19 @@ func Operations() []Operation {
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
 					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
+					},
 				},
 			},
 			Invoke: invokeGetTagGroupOverview,
@@ -2410,7 +2462,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "tags", Name: "overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"tag_id\":{\"description\":\"Tag leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"tag_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"tag_id\":{\"description\":\"Tag leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"tag_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -2468,6 +2520,19 @@ func Operations() []Operation {
 						Description: "Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.",
 						Required:    false,
 						Enum:        []string{"rolling_average", "rolling_sum"},
+					},
+					{
+						Name:        "inflation_adjustment",
+						Type:        "string",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Required:    false,
+						Enum:        []string{"none", "cpi"},
+					},
+					{
+						Name:        "inflation_base_period",
+						Type:        "string",
+						Description: "Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.",
+						Required:    false,
 					},
 				},
 			},
@@ -5839,7 +5904,7 @@ func invokeGetCategory(ctx context.Context, client httpclient.ClientWithResponse
 }
 
 func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetCategoryGroupOverviewParams{}
@@ -6012,6 +6077,46 @@ func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.Clien
 		}
 		params.Trend = &queryValue7
 	}
+	queryValues8, querySupplied8 := input.Query["inflation_adjustment"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["inflation_base_period"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue9
+	}
 	response, err := client.GetCategoryGroupOverviewWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -6023,7 +6128,7 @@ func invokeGetCategoryGroupOverview(ctx context.Context, client httpclient.Clien
 }
 
 func invokeGetCategoryOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"category_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"category_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 int64
@@ -6177,6 +6282,46 @@ func invokeGetCategoryOverview(ctx context.Context, client httpclient.ClientWith
 			}
 		}
 		params.Trend = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
 	}
 	response, err := client.GetCategoryOverviewWithResponse(ctx, pathValue0, params)
 	if err != nil {
@@ -6344,7 +6489,7 @@ func invokeGetHouseholdConfig(ctx context.Context, client httpclient.ClientWithR
 }
 
 func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetHouseholdFlowReportParams{}
@@ -6489,6 +6634,46 @@ func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientW
 			}
 		}
 		params.Trend = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
 	}
 	response, err := client.GetHouseholdFlowReportWithResponse(ctx, params)
 	if err != nil {
@@ -6755,7 +6940,7 @@ func invokeGetTag(ctx context.Context, client httpclient.ClientWithResponsesInte
 }
 
 func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "fqn", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetTagGroupOverviewParams{}
@@ -6928,6 +7113,46 @@ func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWith
 		}
 		params.Trend = &queryValue7
 	}
+	queryValues8, querySupplied8 := input.Query["inflation_adjustment"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["inflation_base_period"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue9
+	}
 	response, err := client.GetTagGroupOverviewWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -6939,7 +7164,7 @@ func invokeGetTagGroupOverview(ctx context.Context, client httpclient.ClientWith
 }
 
 func invokeGetTagOverview(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"tag_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"tag_id"}, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 int64
@@ -7093,6 +7318,46 @@ func invokeGetTagOverview(ctx context.Context, client httpclient.ClientWithRespo
 			}
 		}
 		params.Trend = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
+	if querySupplied7 {
+		if len(queryValues7) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+			}
+		}
+		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_adjustment",
+				Value:    queryValues7[0],
+				Err:      err,
+			}
+		}
+		params.InflationAdjustment = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
+	if querySupplied8 {
+		if len(queryValues8) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+			}
+		}
+		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "inflation_base_period",
+				Value:    queryValues8[0],
+				Err:      err,
+			}
+		}
+		params.InflationBasePeriod = &queryValue8
 	}
 	response, err := client.GetTagOverviewWithResponse(ctx, pathValue0, params)
 	if err != nil {

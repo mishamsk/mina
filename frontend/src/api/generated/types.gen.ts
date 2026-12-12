@@ -1000,6 +1000,21 @@ export type AccountingHistoryRange = {
     end_date: string;
 };
 
+export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
+
+/**
+ * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+ */
+export type HouseholdFlowInflationDisclosure = {
+    source: 'bls-cpi-u';
+    area: string;
+    area_label: string;
+    base_period: string;
+    first: string;
+    last: string;
+    retrieved_at: string;
+};
+
 export type HouseholdFlowConfiguration = {
     core_metric: HouseholdFlowCoreMetric;
     breakdown_dimension: HouseholdFlowBreakdownDimension;
@@ -1010,6 +1025,11 @@ export type HouseholdFlowConfiguration = {
     named_series_count: number;
     excluded_contributor_ids: Array<string>;
     trend: HouseholdFlowTrend;
+    inflation_adjustment: HouseholdFlowInflationAdjustment;
+    /**
+     * Effective base month of a CPI-adjusted dataset; null for nominal datasets.
+     */
+    inflation_base_period: string | null;
 };
 
 export type HouseholdFlowBreakdownSeries = {
@@ -1060,6 +1080,7 @@ export type HouseholdFlowDataset = {
     breakdown: Array<HouseholdFlowBreakdownSeries>;
     periods: Array<HouseholdFlowPeriod>;
     excluded_activity: HouseholdFlowExcludedActivity;
+    inflation?: HouseholdFlowInflationDisclosure;
 };
 
 export type HouseholdFlowEntityResponse = {
@@ -2179,6 +2200,16 @@ export type HouseholdFlowExcludedContributorIds = Array<string>;
  */
 export type HouseholdFlowTrend2 = HouseholdFlowTrend;
 
+/**
+ * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+ */
+export type HouseholdFlowInflationAdjustment2 = HouseholdFlowInflationAdjustment;
+
+/**
+ * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+ */
+export type HouseholdFlowInflationBasePeriod = string;
+
 export type SeedDemoData = {
     body?: never;
     path?: never;
@@ -2702,6 +2733,14 @@ export type GetHouseholdFlowReportData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/overview/flow';
 };
@@ -2719,6 +2758,10 @@ export type GetHouseholdFlowReportErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetHouseholdFlowReportError = GetHouseholdFlowReportErrors[keyof GetHouseholdFlowReportErrors];
@@ -3618,6 +3661,14 @@ export type GetCategoryGroupOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/categories/groups/overview';
 };
@@ -3635,6 +3686,10 @@ export type GetCategoryGroupOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetCategoryGroupOverviewError = GetCategoryGroupOverviewErrors[keyof GetCategoryGroupOverviewErrors];
@@ -3853,6 +3908,14 @@ export type GetCategoryOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/categories/{category_id}/overview';
 };
@@ -3870,6 +3933,10 @@ export type GetCategoryOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetCategoryOverviewError = GetCategoryOverviewErrors[keyof GetCategoryOverviewErrors];
@@ -4166,6 +4233,14 @@ export type GetTagGroupOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/tags/groups/overview';
 };
@@ -4183,6 +4258,10 @@ export type GetTagGroupOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetTagGroupOverviewError = GetTagGroupOverviewErrors[keyof GetTagGroupOverviewErrors];
@@ -4401,6 +4480,14 @@ export type GetTagOverviewData = {
          * Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
          */
         trend?: HouseholdFlowTrend;
+        /**
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         */
+        inflation_adjustment?: HouseholdFlowInflationAdjustment;
+        /**
+         * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+         */
+        inflation_base_period?: string;
     };
     url: '/api/tags/{tag_id}/overview';
 };
@@ -4418,6 +4505,10 @@ export type GetTagOverviewErrors = {
      * The requested resource was not found.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type GetTagOverviewError = GetTagOverviewErrors[keyof GetTagOverviewErrors];
