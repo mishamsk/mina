@@ -1,8 +1,11 @@
 import { useId } from "react";
 
-import type { HouseholdFlowReportQuery } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import type {
+  FlowReportWidgetConfig,
+  WidgetProps,
+} from "@/models/page-definition";
 import { widgetStateKey } from "@/store";
 
 import {
@@ -33,16 +36,12 @@ const FlowReportSkeleton = () => (
   </div>
 );
 
-/** The household flow report, requested with its whole configuration. */
+/** The `flow_report` kind: the household flow report, requested with its whole configuration. */
 export const HouseholdFlowWidget = ({
   config,
   pageId,
   widgetId,
-}: {
-  readonly config: HouseholdFlowReportQuery;
-  readonly pageId: string;
-  readonly widgetId: string;
-}) => {
+}: WidgetProps<FlowReportWidgetConfig>) => {
   const titleId = useId();
   const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
   const dataset = flow.snapshot?.dataset;

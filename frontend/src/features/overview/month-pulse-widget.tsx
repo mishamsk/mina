@@ -59,7 +59,7 @@ const PulseTile = ({
   </Card>
 );
 
-/** Current-month spend and income totals. */
+/** The `month_pulse` kind: current-month spend and income totals. */
 export const MonthPulseWidget = () => {
   const month = localYearMonth();
   const pulse = useMonthPulseResource(month);

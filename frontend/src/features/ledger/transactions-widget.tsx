@@ -7,6 +7,10 @@ import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import type {
+  TransactionsWidgetConfig,
+  WidgetProps,
+} from "@/models/page-definition";
 
 import { AmountText } from "./amount-text";
 import {
@@ -152,12 +156,11 @@ const RecentActivityLine = ({
   );
 };
 
-/** The newest transaction lines as a compact list linking into Transactions. */
-export const TransactionPreviewWidget = ({
-  limit,
-}: {
-  readonly limit: number;
-}) => {
+/** The `transactions` kind; its preview form lists the newest lines compactly, linking into Transactions. */
+export const TransactionsWidget = ({
+  config,
+}: WidgetProps<TransactionsWidgetConfig>) => {
+  const { limit } = config;
   const titleId = useId();
   const preview = useTransactionPreviewResource({ limit });
   const snapshot = preview.snapshot;

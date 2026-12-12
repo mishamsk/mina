@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns frontend UI-state shapes plus canonical transaction-filter and sorting values that are not generated API DTOs.
+- Owns frontend UI-state shapes, canonical transaction-filter and sorting values, and page definition and widget types plus Mina's default page definitions; none are generated API DTOs.
 
 ## Implicit Contracts
 
@@ -20,9 +20,10 @@
 - Category and Tag scopes encode exact FQNs or explicit `:*` prefixes in the expression; entity-ID literals retain their `#<entity-id>` representation independently from human-readable values.
 - Status view selection, filters, pagination, and detail identity are URL query state rather than frontend-owned persisted models.
 - Editable journal-record drafts retain server record identities; only newly introduced draft records lack an identity.
+- Page definitions stay plain JSON with snake_case fields so a stored page can replace a default without reshaping; a widget's `config` type is its kind's whole configuration, and the `flow_report` configuration is the generated household flow request query.
 - Converted journal drafts retain the originating shorthand input fingerprint so saving can distinguish unchanged source input from later edits, including after reload.
 
 ## Boundaries
 
-- Owns UI data shapes and transaction-filter canonicalization only.
+- Owns UI data shapes, transaction-filter canonicalization, and page definitions as plain JSON-shaped data only.
 - Does not own generated API DTOs, transaction URL parsing or writing (ledger), or browser persistence and compatibility handling (services and stores).

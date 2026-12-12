@@ -1,0 +1,73 @@
+import type { HouseholdFlowReportQuery } from "@/api";
+
+/**
+ * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
+ * `narrow` widgets share one row on wide viewports in a 3:2 proportion.
+ */
+export type WidgetWidth = "full" | "narrow" | "wide";
+
+interface PageWidgetOf<TKind extends string, TConfig extends object> {
+  /** Unique within the page, matching `^[a-z][a-z0-9_]*$`; keys the widget's state, URL parameters and errors. */
+  readonly id: string;
+  readonly kind: TKind;
+  readonly width?: WidgetWidth;
+  readonly config: TConfig;
+}
+
+/** The household flow report's request configuration, every field optional and named as the request names it. */
+export type FlowReportWidgetConfig = HouseholdFlowReportQuery;
+
+export type EmptyWidgetConfig = Readonly<Record<string, never>>;
+
+export interface TransactionsWidgetConfig {
+  readonly form: "preview";
+  /** Number of rows. */
+  readonly limit: number;
+}
+
+/** A page widget as plain JSON data: a kind plus that kind's configuration. */
+export type PageWidget =
+  | PageWidgetOf<"balances", EmptyWidgetConfig>
+  | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
+  | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
+  | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
+
+export type WidgetKind = PageWidget["kind"];
+
+export type WidgetConfig<TKind extends WidgetKind> = Extract<
+  PageWidget,
+  { readonly kind: TKind }
+>["config"];
+
+/** A page as plain JSON data: an identity, a heading and an ordered list of widgets. */
+export interface PageDefinition {
+  readonly id: string;
+  readonly title: string;
+  /** Id of the widget that owns the page's unprefixed URL parameters. */
+  readonly primary_widget?: string;
+  readonly widgets: readonly PageWidget[];
+}
+
+/** Everything a widget receives. */
+export interface WidgetProps<TConfig> {
+  readonly config: TConfig;
+  readonly pageId: string;
+  readonly widgetId: string;
+}
+
+/** Mina's default Overview. */
+export const overviewPageDefinition: PageDefinition = {
+  id: "overview",
+  title: "Overview",
+  widgets: [
+    { id: "flow", kind: "flow_report", config: {} },
+    { id: "balances", kind: "balances", config: {} },
+    { id: "month_pulse", kind: "month_pulse", width: "narrow", config: {} },
+    {
+      id: "recent_activity",
+      kind: "transactions",
+      width: "wide",
+      config: { form: "preview", limit: 8 },
+    },
+  ],
+};

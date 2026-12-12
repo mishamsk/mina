@@ -256,7 +256,7 @@ const BalanceGroups = ({
   );
 };
 
-/** Owned and party balances grouped by account type and FQN root. */
+/** The `balances` kind: owned and party balances grouped by account type and FQN root. */
 export const BalancesWidget = () => {
   const titleId = useId();
   const balances = useBalancesResource();
