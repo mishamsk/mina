@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { EntityOverviewRequest, HouseholdFlowEntityResponse } from "@/api";
+import type {
+  EntityOverviewRequest,
+  HouseholdFlowDataset,
+  HouseholdFlowEntityResponse,
+} from "@/api";
 import {
   apiErrorMessage,
   fetchEntityOverview,
@@ -114,14 +118,17 @@ export const useEntityOverview = (
     };
   }, [refresh]);
 
-  const commitReport = useCallback(
-    (report: HouseholdFlowEntityResponse): void => {
+  // A chart-control response changes only the dataset; the page refresh owns
+  // the rest of the report. Its success clears a stale page refresh alert.
+  const setFlowReportDataset = useCallback(
+    (dataset: HouseholdFlowDataset): void => {
       setState((currentState) => {
         if (currentState.requestKey !== requestKey || !currentState.report) {
           return currentState;
         }
+        const report = { ...currentState.report, dataset };
         reportRef.current = { report, requestKey };
-        return { report, requestKey };
+        return { ...currentState, errorMessage: undefined, report };
       });
     },
     [requestKey],
@@ -133,7 +140,7 @@ export const useEntityOverview = (
     loading: Boolean(request && !current),
     notFound: current?.notFound ?? false,
     report: current?.report,
-    commitReport,
     retry: refresh,
+    setFlowReportDataset,
   };
 };
