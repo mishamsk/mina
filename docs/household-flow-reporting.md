@@ -64,7 +64,7 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 - The adjustment is applied once, where the economic components are formed, so ranks, stacks, totals, top-line summaries, comparisons, and trends all read the adjusted basis; a year bucket sums records each adjusted by its own month.
 - Records that need an index are the scope's component records with `amount_usd`, dated from the report's analysis start (the earlier of the trend lookback and the 14-month summary lookback) through today. Older records are neither adjusted nor checked. A record without `amount_usd` stays unconverted and disclosed as in nominal reports and never needs an index.
 - Refusals use the ordinary `code` and `message` error, checked in this order:
-  1. A malformed base month, or a base month without `cpi`: 400 `invalid_request` naming the `YYYY-MM` form.
+  1. A malformed base month: 400 `invalid_request` naming the `YYYY-MM` form. A well-formed base month without `cpi`: 400 `invalid_request` saying it is accepted only with `inflation_adjustment=cpi`.
   2. No index chosen: 409 `conflict`; choose a geography.
   3. Nothing loaded for the chosen index: 409 `conflict`; run the load.
   4. A base month outside coverage: 400 `invalid_request` naming `first` and `last`.
