@@ -677,6 +677,9 @@ func isolateEnvironmentSecret(t *testing.T, name string) func() {
 
 	return func() {
 		if !present {
+			if err := os.Unsetenv(name); err != nil {
+				t.Fatalf("restore absent test %s: %v", name, err)
+			}
 			return
 		}
 		if err := os.Setenv(name, value); err != nil {

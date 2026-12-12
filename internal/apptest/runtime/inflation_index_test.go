@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -465,4 +466,14 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 			t.Fatalf("settings mention the registration key")
 		}
 	})
+}
+
+func TestBLSRegistrationKeyLivesOnlyWhileTheClientIsComposed(t *testing.T) {
+	if _, present := os.LookupEnv("MINA_BLS_REGISTRATION_KEY"); present {
+		t.Skip("the process environment already carries a BLS registration key")
+	}
+	apptest.New(t, apptest.WithFakeBLS(apptest.NewFakeBLS()), apptest.WithBLSRegistrationKey("bls-key-fixture"))
+	if value, present := os.LookupEnv("MINA_BLS_REGISTRATION_KEY"); present {
+		t.Fatalf("registration key %q stayed in the environment after composition", value)
+	}
 }
