@@ -12,6 +12,9 @@ import {
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
+import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
+
 interface EntityOverviewState {
   readonly errorMessage?: string;
   readonly notFound?: boolean;
@@ -68,11 +71,14 @@ export const useEntityOverview = (
       reportRef.current?.requestKey === requestKey
         ? reportRef.current.report
         : undefined;
-    void fetchEntityOverview(
-      currentRequest,
+    const entityRequest = currentRequest;
+    void fetchFlowReportForDisplayed(
+      previousReport?.dataset,
       previousReport
         ? householdFlowSelectionFromDataset(previousReport.dataset)
         : undefined,
+      (selection) => fetchEntityOverview(entityRequest, selection),
+      (report) => report.dataset,
     ).then((result) => {
       if (!active) {
         return;
@@ -105,11 +111,15 @@ export const useEntityOverview = (
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
+    window.addEventListener(inflationIndexLoadedEvent, refresh);
     return () => {
       window.removeEventListener(transactionEntrySavedEvent, refresh);
+      window.removeEventListener(inflationIndexLoadedEvent, refresh);
     };
   }, [refresh]);
 
+  // A chart-control response changes only the dataset; the page refresh owns
+  // the rest of the report. Its success clears a stale page refresh alert.
   const setFlowReportDataset = useCallback(
     (dataset: HouseholdFlowDataset): void => {
       setState((currentState) => {
@@ -118,7 +128,7 @@ export const useEntityOverview = (
         }
         const report = { ...currentState.report, dataset };
         reportRef.current = { report, requestKey };
-        return { ...currentState, report };
+        return { ...currentState, errorMessage: undefined, report };
       });
     },
     [requestKey],

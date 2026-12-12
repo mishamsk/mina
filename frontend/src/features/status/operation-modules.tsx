@@ -20,9 +20,9 @@ import {
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
   startExchangeRateLoadingRun,
-  startInflationIndexLoadingRun,
   startRecurringCatchUpRun,
 } from "@/api";
+import { startInflationIndexLoad } from "@/features/inflation-index";
 
 export interface OperationStatusSummary {
   readonly enabled: boolean;
@@ -315,7 +315,7 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
         <InflationIndexLoadingRunDetail run={run as InflationIndexLoadingRun} />
       ),
       start: async () => {
-        const result = await startInflationIndexLoadingRun();
+        const result = await startInflationIndexLoad();
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };

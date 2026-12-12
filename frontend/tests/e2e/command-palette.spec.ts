@@ -290,3 +290,29 @@ test("command palette starts a database backup", async ({ page }) => {
     "Database backup started: run",
   );
 });
+
+test("command palette starts an inflation index reload", async ({ page }) => {
+  const section = await page.request.get(
+    "/api/household-config/inflation-index",
+  );
+  expect(section.ok(), await section.text()).toBe(true);
+  const { revision } = (await section.json()) as { readonly revision: number };
+  const replaced = await page.request.put(
+    "/api/household-config/inflation-index",
+    { data: { expected_revision: revision, value: {} } },
+  );
+  expect(replaced.ok(), await replaced.text()).toBe(true);
+
+  await page.goto("/overview");
+  await openPalette(page);
+
+  const dialog = page.getByRole("dialog", { name: "Command Palette" });
+  await dialog
+    .getByRole("combobox", { name: "Command search" })
+    .fill("inflation");
+  await dialog.getByRole("option", { name: "Reload inflation index" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    "Inflation index reload started: run",
+  );
+});

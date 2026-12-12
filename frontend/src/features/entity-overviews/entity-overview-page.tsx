@@ -1,7 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import { Eye, EyeOff, Minus, Plus, Reload } from "pixelarticons/react";
 import { Slider } from "radix-ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   Bar,
@@ -18,6 +25,7 @@ import type {
   HouseholdFlowBreakdownSeries,
   HouseholdFlowDataset,
   HouseholdFlowEntityResponse,
+  HouseholdFlowInflationDisclosure,
   HouseholdFlowMetricValue,
   HouseholdFlowSelection,
   Transaction,
@@ -70,7 +78,12 @@ import {
   withTransactionFilterEntityScope,
 } from "@/models/transaction-filters";
 
+import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import { useEntityOverview } from "./use-entity-overview";
+import {
+  type InflationIndexReadinessState,
+  useInflationIndexReadiness,
+} from "./use-inflation-index-readiness";
 
 interface EntityOverviewPageProps {
   readonly backHref: string;
@@ -156,6 +169,16 @@ const metricLabel = (dataset: HouseholdFlowDataset): string =>
     net_flow: "Net flow",
   })[dataset.configuration.core_metric];
 
+const inflationSourceLabels: Record<
+  HouseholdFlowInflationDisclosure["source"],
+  string
+> = { "bls-cpi-u": "CPI-U" };
+
+const inflationCaption = (
+  disclosure: HouseholdFlowInflationDisclosure,
+): string =>
+  `${disclosure.base_period} dollars · ${inflationSourceLabels[disclosure.source]} ${disclosure.area_label} · CPI through ${disclosure.last}`;
+
 const UnconvertedDisclosure = ({
   label,
   value,
@@ -202,52 +225,62 @@ export const FlowReportTopLine = ({
 }: {
   readonly dataset: HouseholdFlowDataset;
 }) => (
-  <dl
-    className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-[var(--hairline)] xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t xl:[&>*:not(:first-child)]:border-l sm:[&>*:nth-child(2)]:border-t-0 sm:[&>*:nth-child(even)]:border-l"
+  <div
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     data-testid="entity-overview-top-line"
   >
-    <div className="min-w-0 px-4 py-3">
-      <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
-        This month · {metricLabel(dataset)}
-      </dt>
-      <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
-        <USDValue
-          amount={dataset.top_line.current_month_total.amount_usd}
-          positiveSign={dataset.configuration.core_metric === "net_flow"}
-        />
-      </dd>
-      <p className="text-muted-foreground mt-1 text-xs">
-        Through today · {monthLabel(dataset.top_line.current_month, true)}
+    {dataset.inflation ? (
+      <p
+        className="text-muted-foreground border-b border-[var(--hairline)] px-4 py-2 font-mono text-xs"
+        data-testid="flow-top-line-inflation"
+      >
+        {inflationCaption(dataset.inflation)}
       </p>
-      <UnconvertedDisclosure value={dataset.top_line.current_month_total} />
-    </div>
-    <div className="min-w-0 px-4 py-3">
-      <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
-        3-month average
-      </dt>
-      <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
-        <USDValue
-          amount={dataset.top_line.trailing_three_month_average.amount_usd}
-          positiveSign={dataset.configuration.core_metric === "net_flow"}
+    ) : null}
+    <dl className="grid sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-[var(--hairline)] xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t xl:[&>*:not(:first-child)]:border-l sm:[&>*:nth-child(2)]:border-t-0 sm:[&>*:nth-child(even)]:border-l">
+      <div className="min-w-0 px-4 py-3">
+        <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
+          This month · {metricLabel(dataset)}
+        </dt>
+        <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
+          <USDValue
+            amount={dataset.top_line.current_month_total.amount_usd}
+            positiveSign={dataset.configuration.core_metric === "net_flow"}
+          />
+        </dd>
+        <p className="text-muted-foreground mt-1 text-xs">
+          Through today · {monthLabel(dataset.top_line.current_month, true)}
+        </p>
+        <UnconvertedDisclosure value={dataset.top_line.current_month_total} />
+      </div>
+      <div className="min-w-0 px-4 py-3">
+        <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
+          3-month average
+        </dt>
+        <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
+          <USDValue
+            amount={dataset.top_line.trailing_three_month_average.amount_usd}
+            positiveSign={dataset.configuration.core_metric === "net_flow"}
+          />
+        </dd>
+        <p className="text-muted-foreground mt-1 text-xs">
+          {monthLabel(dataset.top_line.trailing_three_month_start)}–
+          {monthLabel(dataset.top_line.trailing_three_month_end)}
+        </p>
+        <UnconvertedDisclosure
+          value={dataset.top_line.trailing_three_month_average}
         />
-      </dd>
-      <p className="text-muted-foreground mt-1 text-xs">
-        {monthLabel(dataset.top_line.trailing_three_month_start)}–
-        {monthLabel(dataset.top_line.trailing_three_month_end)}
-      </p>
-      <UnconvertedDisclosure
-        value={dataset.top_line.trailing_three_month_average}
+      </div>
+      <ComparisonMetric
+        label="Month over month"
+        comparison={dataset.top_line.month_over_month}
       />
-    </div>
-    <ComparisonMetric
-      label="Month over month"
-      comparison={dataset.top_line.month_over_month}
-    />
-    <ComparisonMetric
-      label="Year over year"
-      comparison={dataset.top_line.year_over_year}
-    />
-  </dl>
+      <ComparisonMetric
+        label="Year over year"
+        comparison={dataset.top_line.year_over_year}
+      />
+    </dl>
+  </div>
 );
 
 const chartKey = (seriesIndex: number, barGroup: string): string =>
@@ -676,17 +709,104 @@ const FlowWindowControl = ({
   );
 };
 
+const realUnavailableHint = (
+  readiness: InflationIndexReadinessState,
+): string | undefined => {
+  if (readiness.status === "failed") {
+    return "Real is unavailable because the CPI index state could not be read.";
+  }
+  if (readiness.status !== "read") return undefined;
+  if (readiness.readiness === "not_configured") {
+    return "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.";
+  }
+  if (readiness.readiness === "no_data") {
+    return "Real is unavailable because the CPI index is not loaded yet; run “Reload inflation index” from the command palette.";
+  }
+  return undefined;
+};
+
+const InflationAdjustmentControl = ({
+  hintId,
+  onSelectionChange,
+  readiness,
+  selection,
+}: {
+  readonly hintId: string;
+  readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
+  readonly readiness: InflationIndexReadinessState;
+  readonly selection: HouseholdFlowSelection;
+}) => {
+  const realAvailable =
+    readiness.status === "read" &&
+    (readiness.readiness === "ready" || readiness.readiness === "stale");
+  const hint = realUnavailableHint(readiness);
+  return (
+    <div
+      aria-label="Dollars"
+      className="flex gap-1"
+      data-testid="flow-inflation-select"
+      role="group"
+    >
+      {(["none", "cpi"] as const).map((inflationAdjustment) => {
+        const button = (
+          <Button
+            key={inflationAdjustment}
+            aria-describedby={
+              inflationAdjustment === "cpi" && hint ? hintId : undefined
+            }
+            aria-pressed={selection.inflationAdjustment === inflationAdjustment}
+            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            disabled={inflationAdjustment === "cpi" && !realAvailable}
+            onClick={() =>
+              onSelectionChange({
+                ...selection,
+                excludedContributorIds: [],
+                inflationAdjustment,
+              })
+            }
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            {inflationAdjustment === "none" ? "Nominal" : "Real"}
+          </Button>
+        );
+        // A disabled button takes no pointer events, so the theme's tooltip
+        // sits on a wrapper that does; the visible hint stays the description.
+        return inflationAdjustment === "cpi" && hint ? (
+          <Tooltip
+            key={inflationAdjustment}
+            className="cursor-not-allowed"
+            focusable={false}
+            label={hint}
+          >
+            {button}
+          </Tooltip>
+        ) : (
+          button
+        );
+      })}
+    </div>
+  );
+};
+
 const FlowChart = ({
   dataset,
   historyRange,
+  onRetryReadiness,
   onSelectionChange,
+  readiness,
   selection,
 }: {
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
+  readonly onRetryReadiness: () => void;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
+  readonly readiness: InflationIndexReadinessState;
   readonly selection: HouseholdFlowSelection;
 }) => {
+  const inflationHintId = useId();
+  const realHint = realUnavailableHint(readiness);
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
@@ -717,8 +837,8 @@ const FlowChart = ({
       aria-labelledby="entity-overview-chart-title"
       data-testid="entity-overview-chart"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
           <h2
             id="entity-overview-chart-title"
             className="font-heading text-sm font-semibold uppercase"
@@ -731,8 +851,22 @@ const FlowChart = ({
             {metricLabel(dataset).toLowerCase()} · line shows{" "}
             {trendLabel.toLowerCase()}
           </p>
+          {dataset.inflation ? (
+            <p
+              className="mt-1 font-mono text-xs font-semibold"
+              data-testid="flow-chart-inflation"
+            >
+              {inflationCaption(dataset.inflation)}
+            </p>
+          ) : null}
         </div>
-        <div className="shrink-0">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+          <InflationAdjustmentControl
+            hintId={inflationHintId}
+            onSelectionChange={onSelectionChange}
+            readiness={readiness}
+            selection={selection}
+          />
           <label className="sr-only" htmlFor="flow-trend">
             Trend
           </label>
@@ -756,6 +890,21 @@ const FlowChart = ({
           </Select>
         </div>
       </div>
+      {realHint ? (
+        <div className="text-muted-foreground mt-2 flex flex-wrap items-center justify-end gap-2 text-xs">
+          <p id={inflationHintId}>{realHint}</p>
+          {readiness.status === "failed" ? (
+            <Button
+              onClick={onRetryReadiness}
+              size="xs"
+              type="button"
+              variant="outline"
+            >
+              Retry index
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <ChartContainer
         config={chartConfig}
         className="mt-4 aspect-auto h-[22rem] w-full"
@@ -978,11 +1127,15 @@ const FlowReportController = ({
   dataset,
   load,
   onDatasetChange,
+  onRetryReadiness,
+  readiness,
 }: {
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
   readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
+  readonly onRetryReadiness: () => void;
+  readonly readiness: InflationIndexReadinessState;
 }) => {
   const [displayedDataset, setDisplayedDataset] = useState(dataset);
   const [selection, setSelection] = useState(() =>
@@ -1047,7 +1200,12 @@ const FlowReportController = ({
       setLoading(true);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
-      const result = await load(next);
+      const result = await fetchFlowReportForDisplayed(
+        displayedDataset,
+        next,
+        (selection) => load(selection ?? next),
+        (data) => data,
+      );
       if (generation !== requestGeneration.current) return;
       setLoading(false);
       if (!result.data) {
@@ -1076,6 +1234,7 @@ const FlowReportController = ({
   const contributorActionsDisabled =
     selection.breakdown !== displayedSelection.breakdown ||
     selection.grain !== displayedSelection.grain ||
+    selection.inflationAdjustment !== displayedSelection.inflationAdjustment ||
     selection.periodCount !== displayedSelection.periodCount ||
     selection.anchorDate !== displayedSelection.anchorDate ||
     selection.namedSeriesCount !== displayedSelection.namedSeriesCount;
@@ -1125,7 +1284,9 @@ const FlowReportController = ({
         <FlowChart
           dataset={displayedDataset}
           historyRange={historyRange}
+          onRetryReadiness={onRetryReadiness}
           onSelectionChange={(next) => void requestReport(next)}
+          readiness={readiness}
           selection={selection}
         />
       </div>
@@ -1173,6 +1334,7 @@ export const FlowReportVisualization = ({
   onDatasetChange,
   reportKey = "household",
 }: FlowReportVisualizationProps) => {
+  const readiness = useInflationIndexReadiness();
   const [controllerState, setControllerState] = useState(() => ({
     dataset,
     generation: 0,
@@ -1191,6 +1353,8 @@ export const FlowReportVisualization = ({
       dataset={dataset}
       load={load}
       onDatasetChange={onDatasetChange}
+      onRetryReadiness={readiness.retry}
+      readiness={readiness.state}
     />
   );
 };
