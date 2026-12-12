@@ -2,6 +2,7 @@
 import { Eye, EyeOff, Minus, Plus, Reload } from "pixelarticons/react";
 import { Slider } from "radix-ui";
 import {
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -726,11 +727,13 @@ const realUnavailableHint = (
 };
 
 const InflationAdjustmentControl = ({
+  groupRef,
   hintId,
   onSelectionChange,
   readiness,
   selection,
 }: {
+  readonly groupRef: Ref<HTMLDivElement>;
   readonly hintId: string;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
   readonly readiness: InflationIndexReadinessState;
@@ -742,6 +745,7 @@ const InflationAdjustmentControl = ({
   const hint = realUnavailableHint(readiness);
   return (
     <div
+      ref={groupRef}
       aria-label="Dollars"
       className="flex gap-1"
       data-testid="flow-inflation-select"
@@ -791,6 +795,19 @@ const FlowChart = ({
 }) => {
   const inflationHintId = useId();
   const realHint = realUnavailableHint(readiness);
+  const dollarsRef = useRef<HTMLDivElement>(null);
+  const focusAfterReadinessRetry = useRef(false);
+  // A successful retry removes the Retry index button; focus moves to the
+  // dollar toggle, preferring Real when it became available.
+  useEffect(() => {
+    if (!focusAfterReadinessRetry.current) return;
+    focusAfterReadinessRetry.current = false;
+    if (readiness.status === "failed") return;
+    const buttons = [
+      ...(dollarsRef.current?.querySelectorAll("button") ?? []),
+    ].reverse();
+    buttons.find((button) => !button.disabled)?.focus();
+  }, [readiness]);
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
@@ -846,6 +863,7 @@ const FlowChart = ({
         </div>
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
+            groupRef={dollarsRef}
             hintId={inflationHintId}
             onSelectionChange={onSelectionChange}
             readiness={readiness}
@@ -879,7 +897,10 @@ const FlowChart = ({
           <p id={inflationHintId}>{realHint}</p>
           {readiness.status === "failed" ? (
             <Button
-              onClick={onRetryReadiness}
+              onClick={() => {
+                focusAfterReadinessRetry.current = true;
+                onRetryReadiness();
+              }}
               size="xs"
               type="button"
               variant="outline"

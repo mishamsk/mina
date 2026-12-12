@@ -10,6 +10,7 @@
 - Contributor selection is server-applied report configuration. The inline chart deck resets stale selections and disables the previous universe's checklist while a ranked window changes, retains the last successful dataset during refetch and transaction-save refreshes, ignores stale responses, and returns to the last successful configuration after a failed request while preserving that request for Retry.
 - The inflation adjustment is report selection like trend and grain: it starts a new ranked universe, and any refetch whose inflation disclosure differs from the displayed one is repeated with no excluded contributors (`fetchFlowReportForDisplayed`).
 - Each mounted flow report reads the inflation-index readiness on entry and again on `inflationIndexLoadedEvent`, which also refetches a mounted Category or Tag report; only `ready` and `stale` enable Real, Nominal is never gated, and captions come only from the displayed dataset's disclosure.
+- A failed readiness read keeps its hint and Retry index control until a retry succeeds, then focus moves to the dollar toggle.
 - Only an outside refresh remounts the chart deck; a dataset the deck committed comes back without a remount, so the activated control keeps focus.
 - A Category or Tag chart load commits the whole entity response it fetched, so the preview stays current and a stale page-level refresh alert clears.
 - The range slider loads global accounting-history bounds separately from the scoped report and falls back to the visible report window with an inline retry when that read fails.
