@@ -420,6 +420,23 @@ func TestInflationIndexProviderAnswersMapToRunOutcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("an answer for another series fails the run and keeps the index", func(t *testing.T) {
+		client, fake := newLoad(t)
+		setMonthly(fake, nationalSeries, "2026-03", "320", "321")
+		client.LoadInflationIndex()
+		before := client.InflationIndex("", "")
+		client.AdvanceTime(time.Hour)
+		fake.RespondNext(http.StatusOK, `{"status":"REQUEST_SUCCEEDED","message":[],"Results":{"series":[{"seriesID":"`+sanFranciscoSeries+`","data":[`+
+			`{"year":"2026","period":"M05","value":"400.0","footnotes":[{}]},{"year":"2026","period":"M04","value":"399.0","footnotes":[{}]}]}]}}`)
+		run := client.LoadInflationIndex()
+		if run.Outcome != httpclient.BackgroundOperationRunOutcomeFailed || run.Error == nil || !strings.Contains(*run.Error, sanFranciscoSeries) {
+			t.Fatalf("load answered with another series = %+v, want failure", run)
+		}
+		if after := client.InflationIndex("", ""); !reflect.DeepEqual(after, before) {
+			t.Fatalf("load answered with another series changed the index: %+v, want %+v", after, before)
+		}
+	})
+
 	t.Run("outages are retried", func(t *testing.T) {
 		client, fake := newLoad(t)
 		setMonthly(fake, nationalSeries, "2026-03", "320")
