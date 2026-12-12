@@ -11,7 +11,8 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// MaxEstimateMonths is the longest stretch Mina estimates without a published value.
+// MaxEstimateMonths bounds every estimate by calendar-month distance from a published month: Mina interpolates only
+// between published months at most 6 months apart and carries a value up to 6 months after the last published month.
 const MaxEstimateMonths = 6
 
 // ErrInvalidObservations identifies a load batch that breaks the observation write rules.

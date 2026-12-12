@@ -47,10 +47,10 @@ This document is the semantic ground truth for the household's CPI index choice.
 
 ## Index Semantics
 
-- Mina never estimates across more than 6 months without a published value. `last` is the latest published month of the chosen series.
+- Mina estimates a month only between published months at most 6 months apart, or up to 6 months after the last published month; both limits are calendar-month distances from a published month. `last` is the latest published month of the chosen series.
 - Coverage is the latest unbroken run of published months: walking back from `last`, it ends at the first pair of published months more than 6 months apart; `first` is the start of that run. Older stored months are unused.
 - Inside `first`..`last`, a published month uses its value and a month between two published months is linearly interpolated by calendar-month distance, rounded half-even to 8 decimals.
-- For up to 6 months after `last`, a month carries the `last` value forward. Before `first`, or more than 6 months after `last`, a month has no index.
+- Up to 6 months after the last published month, a month carries the `last` value forward. Before `first`, or more than 6 months after `last`, a month has no index.
 - Readiness: `not_configured` when the section is `{}`; `no_data` when the chosen series has no stored observation; `stale` when the current server-local month is more than 6 calendar months after `last` (with `last` 2026-05, November is still `ready` and December is `stale`); otherwise `ready`. Readiness describes the index, not a report.
 - The retrieval time is the latest load time of any observation of the chosen series.
 - The index read lists the dense months, each marked `published`, `interpolated`, or `carried`, for an optional month range, with the BLS notice that BLS cannot vouch for the data after retrieval.
