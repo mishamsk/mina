@@ -596,7 +596,7 @@ func (s *DataAggregateStore) flowPeriods(ctx context.Context, tables aggregateTa
 		FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 ` + strings.ToUpper(unit) + `) periods(period_start)
 	), period_core AS (
 		SELECT period_start,
-			CAST(COALESCE(SUM(core_amount_usd), 0) AS DECIMAL(18,8)) AS amount_usd,
+			CAST(COALESCE(SUM(core_amount_usd) FILTER (WHERE NOT empty_period), 0) AS DECIMAL(18,8)) AS amount_usd,
 			CAST(SUM(unconverted_count) AS BIGINT) AS unconverted_count
 		FROM retained_contributors GROUP BY period_start
 	), period_values AS (

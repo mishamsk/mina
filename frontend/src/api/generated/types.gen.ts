@@ -1003,7 +1003,7 @@ export type AccountingHistoryRange = {
 export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
 
 /**
- * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Such periods have no stacks.
+ * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Only periods containing uncovered activity lose their stacks. A trend can be null because of an earlier gap even when the current period has bars.
  */
 export type HouseholdFlowInflationDisclosure = {
     source: 'bls-cpi-u';

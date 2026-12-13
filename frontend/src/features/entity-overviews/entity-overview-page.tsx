@@ -903,7 +903,7 @@ const FlowChart = ({
       data-testid="entity-overview-chart"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
+        <div className="min-w-0 grow basis-64">
           <h2
             id="entity-overview-chart-title"
             className="font-heading text-sm font-semibold uppercase"

@@ -2903,7 +2903,7 @@ type HouseholdFlowDataset struct {
 	Configuration    HouseholdFlowConfiguration     `json:"configuration"`
 	ExcludedActivity HouseholdFlowExcludedActivity  `json:"excluded_activity"`
 
-	// Inflation Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Such periods have no stacks.
+	// Inflation Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Only periods containing uncovered activity lose their stacks. A trend can be null because of an earlier gap even when the current period has bars.
 	Inflation *HouseholdFlowInflationDisclosure `json:"inflation,omitempty"`
 	Periods   []HouseholdFlowPeriod             `json:"periods"`
 	TopLine   HouseholdFlowTopLine              `json:"top_line"`
@@ -2931,7 +2931,7 @@ type HouseholdFlowGrain string
 // HouseholdFlowInflationAdjustment defines model for HouseholdFlowInflationAdjustment.
 type HouseholdFlowInflationAdjustment string
 
-// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Such periods have no stacks.
+// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Only periods containing uncovered activity lose their stacks. A trend can be null because of an earlier gap even when the current period has bars.
 type HouseholdFlowInflationDisclosure struct {
 	Area        string                                 `json:"area"`
 	AreaLabel   string                                 `json:"area_label"`

@@ -398,9 +398,11 @@ func TestCPIAdjustedReportPrerequisitesAndPartialCoverage(t *testing.T) {
 		t.Fatalf("activity older than the analysis start refused the report")
 	}
 
-	if exempt := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset; exempt.Inflation == nil {
+	exempt := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset
+	if exempt.Inflation == nil {
 		t.Fatalf("unconverted-only report = %+v, want an adjusted report", exempt)
 	}
+	assertEntityOverviewMetric(t, "unconverted November baseline", exempt.TopLine.YearOverYear.Baseline, "0.00000000", 1)
 	converted := httpclient.CreateTransactionRequest{
 		InitiatedDate: foreign.InitiatedDate,
 		Records: []httpclient.CreateJournalRecordRequest{
