@@ -93,6 +93,7 @@ export {
 } from "./transaction-page-position";
 export { transactionRowFallback } from "./transaction-row-focus";
 export { TransactionSearchInput } from "./transaction-search-input";
+export { TransactionsWidget } from "./transactions-widget";
 export { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 export { useResolvedEntityOptions } from "./use-resolved-entity-options";
 export { useTransactionBrowserPage } from "./use-transaction-browser-page";
@@ -101,6 +102,7 @@ export {
   transactionEntrySavedEvent,
   useTransactionDetail,
 } from "./use-transaction-detail";
+export { refreshTransactionPreviews } from "./use-transaction-preview-resource";
 export {
   invalidateAccountRegistersForTransaction,
   invalidateReferencePagesAfterTransactionMutation,

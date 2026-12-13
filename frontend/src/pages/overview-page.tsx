@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import { PageHelp } from "@/components/page-help";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/features/app-shell";
-import { OverviewDashboard } from "@/features/overview";
+import { WidgetHost } from "@/features/widget-host";
+import { overviewPageDefinition } from "@/models/page-definition";
 
 export const OverviewPage = () => (
   <section className="flex flex-col gap-6" aria-labelledby="overview-title">
     <PageHeader
-      title="Overview"
+      title={overviewPageDefinition.title}
       titleId="overview-title"
       titleTabIndex={-1}
       eyebrow="Household pulse"
@@ -28,6 +29,6 @@ export const OverviewPage = () => (
       }
     />
 
-    <OverviewDashboard />
+    <WidgetHost definition={overviewPageDefinition} />
   </section>
 );

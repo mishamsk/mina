@@ -1,0 +1,24 @@
+import type { ComponentType } from "react";
+
+import { HouseholdFlowWidget } from "@/features/entity-overviews";
+import { TransactionsWidget } from "@/features/ledger";
+import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import type {
+  WidgetConfig,
+  WidgetKind,
+  WidgetProps,
+} from "@/models/page-definition";
+
+type WidgetRegistry = {
+  readonly [TKind in WidgetKind]: ComponentType<
+    WidgetProps<WidgetConfig<TKind>>
+  >;
+};
+
+/** The only place the host learns widget kinds; each kind belongs to the feature that owns its product area. */
+export const widgetRegistry: WidgetRegistry = {
+  balances: BalancesWidget,
+  flow_report: HouseholdFlowWidget,
+  month_pulse: MonthPulseWidget,
+  transactions: TransactionsWidget,
+};

@@ -1,0 +1,101 @@
+import { Reload } from "pixelarticons/react";
+import { useId } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type {
+  FlowReportWidgetConfig,
+  WidgetProps,
+} from "@/models/page-definition";
+import { widgetStateKey } from "@/store";
+
+import {
+  FlowReportTopLine,
+  FlowReportVisualization,
+} from "./entity-overview-page";
+import { useHouseholdFlowWidget } from "./use-household-flow-widget";
+
+const FlowReportSkeleton = () => (
+  <div className="space-y-3" aria-label="Loading household flow report">
+    <div className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] sm:grid-cols-2 xl:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div
+          key={index}
+          className="min-h-28 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 xl:border-t-0 xl:border-l xl:first:border-l-0 sm:[&:nth-child(2)]:border-t-0 sm:[&:nth-child(even)]:border-l"
+        >
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-1 h-7 w-44 max-w-full" />
+          <Skeleton className="mt-1 h-3 w-32 max-w-full" />
+        </div>
+      ))}
+    </div>
+    <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
+      {/* Heights mirror the loaded deck, including its reserved
+          Real-unavailable hint row, which grows where text wraps. */}
+      <Skeleton className="order-2 h-64 min-[1024px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-1" />
+      <Skeleton className="order-1 h-[754px] min-[640px]:h-[710px] min-[768px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-2" />
+    </div>
+    <Skeleton className="h-4 w-80 max-w-full" />
+  </div>
+);
+
+/** The `flow_report` kind: the household flow report, requested with its whole configuration. */
+export const HouseholdFlowWidget = ({
+  config,
+  pageId,
+  widgetId,
+}: WidgetProps<FlowReportWidgetConfig>) => {
+  const titleId = useId();
+  const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
+  const dataset = flow.snapshot?.dataset;
+
+  return (
+    <section
+      className="flex flex-col gap-3"
+      aria-labelledby={titleId}
+      data-testid="overview-flow-report"
+    >
+      <h2
+        id={titleId}
+        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
+      >
+        Household net flow
+      </h2>
+      {flow.errorMessage ? (
+        <div
+          className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3"
+          role="alert"
+        >
+          <div>
+            <p className="text-destructive font-semibold">
+              Household flow could not be refreshed.
+            </p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              {flow.errorMessage}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void flow.retry()}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      ) : null}
+      {dataset ? (
+        <>
+          <FlowReportTopLine dataset={dataset} />
+          <FlowReportVisualization
+            dataset={dataset}
+            load={flow.loadSelection}
+            onDatasetChange={flow.commitDataset}
+          />
+        </>
+      ) : flow.errorMessage ? null : (
+        <FlowReportSkeleton />
+      )}
+    </section>
+  );
+};

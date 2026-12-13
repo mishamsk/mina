@@ -7,6 +7,7 @@ import {
 import { localTodayISODate } from "@/utils/date";
 
 import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
+import { loadedTransactionPreviewTransactions } from "./use-transaction-preview-resource";
 
 const currentRegisterRecords = () => {
   const accountsSnapshot = getAccountsSnapshot();
@@ -54,8 +55,7 @@ export const captureTransactionEntryLaunchContext =
     const transactionsSnapshot = getTransactionsSnapshot();
     if (window.location.pathname === "/overview") {
       return {
-        recentTransactions:
-          transactionsSnapshot.overview?.recentTransactions.slice(0, 12) ?? [],
+        recentTransactions: loadedTransactionPreviewTransactions().slice(0, 12),
       };
     }
 
