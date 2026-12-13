@@ -79,8 +79,9 @@ Mina's default Overview:
 
 ### Errors
 
-- Errors show in place: a widget loads its own data, and when its read fails it shows a plain error where it sits, following the error-state rule in `docs/webui-design.md`: a plain-language message with the machine-readable error expandable beneath it.
-- A widget that already has a snapshot keeps it visible and shows the error with it, as the flow report does today.
+- Errors show in place, per widget, each with Retry: a widget loads its own data, and when its read fails it shows its error where it sits, keeps any snapshot it already has, and Retry reloads that widget.
+- Balances, month pulse and recent activity share one presentation: a plain-language message, the API error expandable beneath it, and Retry. The flow report keeps "Household flow could not be refreshed." with the API message and Retry above the kept report, and the shared chart deck keeps its own control-request and history-range errors.
+- No test mocks one widget failing while the others load.
 - This replaces Overview's page-wide "could not be loaded" alert and its all-or-nothing first load. It shows only when a read fails.
 
 ### URL rules
