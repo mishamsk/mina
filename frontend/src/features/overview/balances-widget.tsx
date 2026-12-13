@@ -14,7 +14,7 @@ import {
 import type { BalanceRow as BalanceSnapshotRow } from "@/store";
 
 import { UnconvertedNote } from "./unconverted-note";
-import { useBalancesResource } from "./use-balances-resource";
+import { retryBalances, useBalancesResource } from "./use-balances-resource";
 
 interface BalanceGroup {
   readonly accountType: "owned" | "party";
@@ -278,6 +278,7 @@ export const BalancesWidget = () => {
         <ErrorState
           message="Balances could not be loaded."
           details={balances.errorMessage}
+          onRetry={() => void retryBalances()}
         />
       ) : null}
       {snapshot ? (

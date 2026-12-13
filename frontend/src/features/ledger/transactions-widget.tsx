@@ -25,7 +25,10 @@ import {
 } from "./format";
 import { ClassIcon, StatusIcon } from "./line-icons";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
-import { useTransactionPreviewResource } from "./use-transaction-preview-resource";
+import {
+  retryTransactionPreview,
+  useTransactionPreviewResource,
+} from "./use-transaction-preview-resource";
 
 const RecentSkeleton = () => (
   <Card aria-label="Loading recent activity">
@@ -190,6 +193,7 @@ export const TransactionsWidget = ({
         <ErrorState
           message="Recent activity could not be loaded."
           details={preview.errorMessage}
+          onRetry={() => void retryTransactionPreview({ limit })}
         />
       ) : null}
       {snapshot ? (

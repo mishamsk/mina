@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import type { Account, AccountBalance } from "@/api";
 import {
-  apiErrorDetails,
+  apiErrorMessage,
   fetchAccountBalances,
   fetchAccountList,
   fetchMissingAccounts,
@@ -45,7 +45,7 @@ const loadBalances = async (key: string): Promise<void> => {
     setWidgetResourceError(
       "balances",
       key,
-      apiErrorDetails(accountsResult.error),
+      apiErrorMessage(accountsResult.error),
       generation,
     );
     return;
@@ -54,7 +54,7 @@ const loadBalances = async (key: string): Promise<void> => {
     setWidgetResourceError(
       "balances",
       key,
-      apiErrorDetails(balancesResult.error),
+      apiErrorMessage(balancesResult.error),
       generation,
     );
     return;
@@ -70,7 +70,7 @@ const loadBalances = async (key: string): Promise<void> => {
     setWidgetResourceError(
       "balances",
       key,
-      apiErrorDetails(missingAccounts.error),
+      apiErrorMessage(missingAccounts.error),
       generation,
     );
     return;
@@ -88,6 +88,8 @@ const loadBalances = async (key: string): Promise<void> => {
     generation,
   );
 };
+
+export const retryBalances = (): Promise<void> => loadBalances(balancesKey);
 
 /** Mutation refresh fan-out: reloads loaded balances and never bootstraps them. */
 export const refreshBalances = async (): Promise<void> => {

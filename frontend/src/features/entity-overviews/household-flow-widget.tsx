@@ -1,6 +1,7 @@
+import { Reload } from "pixelarticons/react";
 import { useId } from "react";
 
-import { ErrorState } from "@/components/error-state";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
   FlowReportWidgetConfig,
@@ -61,10 +62,27 @@ export const HouseholdFlowWidget = ({
         Household net flow
       </h2>
       {flow.errorMessage ? (
-        <ErrorState
-          message="Household flow could not be loaded."
-          details={flow.errorMessage}
-        />
+        <div
+          className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3"
+          role="alert"
+        >
+          <div>
+            <p className="text-destructive font-semibold">
+              Household flow could not be refreshed.
+            </p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              {flow.errorMessage}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void flow.retry()}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
       ) : null}
       {dataset ? (
         <>

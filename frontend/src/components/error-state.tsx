@@ -1,10 +1,16 @@
-/** In-place read failure: a plain-language message with the machine-readable error expandable beneath it. */
+import { Reload } from "pixelarticons/react";
+
+import { Button } from "@/components/ui/button";
+
+/** In-place read failure: a plain-language message, the API error expandable beneath it, and Retry. */
 export const ErrorState = ({
   details,
   message,
+  onRetry,
 }: {
   readonly details: string;
   readonly message: string;
+  readonly onRetry: () => void;
 }) => (
   <div className="border-destructive bg-card border-2 p-4" role="alert">
     <p className="text-destructive font-semibold">{message}</p>
@@ -14,5 +20,9 @@ export const ErrorState = ({
         {details}
       </pre>
     </details>
+    <Button type="button" variant="outline" className="mt-4" onClick={onRetry}>
+      <Reload aria-hidden="true" />
+      Retry
+    </Button>
   </div>
 );

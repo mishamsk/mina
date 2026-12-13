@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import {
-  apiErrorDetails,
+  apiErrorMessage,
   fetchAccountList,
   fetchMissingAccounts,
   fetchTransactionPage,
@@ -46,7 +46,7 @@ const loadTransactionPreview = async (
     setWidgetResourceError(
       "transactionPreview",
       key,
-      apiErrorDetails(transactionsResult.error),
+      apiErrorMessage(transactionsResult.error),
       generation,
     );
     return;
@@ -55,7 +55,7 @@ const loadTransactionPreview = async (
     setWidgetResourceError(
       "transactionPreview",
       key,
-      apiErrorDetails(accountsResult.error),
+      apiErrorMessage(accountsResult.error),
       generation,
     );
     return;
@@ -73,7 +73,7 @@ const loadTransactionPreview = async (
     setWidgetResourceError(
       "transactionPreview",
       key,
-      apiErrorDetails(missingAccounts.error),
+      apiErrorMessage(missingAccounts.error),
       generation,
     );
     return;
@@ -104,6 +104,10 @@ export const loadedTransactionPreviewTransactions = () =>
   Object.values(getWidgetsSnapshot().resources.transactionPreview).flatMap(
     (resource) => resource.snapshot?.transactions ?? [],
   );
+
+export const retryTransactionPreview = (
+  params: TransactionPreviewParams,
+): Promise<void> => loadTransactionPreview(params);
 
 export const useTransactionPreviewResource = (
   params: TransactionPreviewParams,

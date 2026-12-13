@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { apiErrorDetails, fetchTransactionMonthTotalsByMonth } from "@/api";
+import { apiErrorMessage, fetchTransactionMonthTotalsByMonth } from "@/api";
 import {
   getLoadedWidgetResourceKeys,
   setWidgetResource,
@@ -18,7 +18,7 @@ const loadMonthPulse = async (month: string): Promise<void> => {
     setWidgetResourceError(
       "monthPulse",
       month,
-      apiErrorDetails(result.error),
+      apiErrorMessage(result.error),
       generation,
     );
     return;
@@ -37,6 +37,9 @@ export const refreshMonthPulses = async (): Promise<void> => {
     getLoadedWidgetResourceKeys("monthPulse").map(loadMonthPulse),
   );
 };
+
+export const retryMonthPulse = (month: string): Promise<void> =>
+  loadMonthPulse(month);
 
 export const useMonthPulseResource = (month: string) => {
   const view = useWidgetResourceView("monthPulse", month);

@@ -6,7 +6,7 @@ import type {
   HouseholdFlowSelection,
 } from "@/api";
 import {
-  apiErrorDetails,
+  apiErrorMessage,
   fetchHouseholdFlowReport,
   householdFlowSelectionFromDataset,
   householdFlowSelectionQuery,
@@ -92,7 +92,7 @@ const loadHouseholdFlow = async (
     setWidgetResourceError(
       "householdFlow",
       key,
-      apiErrorDetails(result.error),
+      apiErrorMessage(result.error),
       generation,
     );
     return;
@@ -181,5 +181,7 @@ export const useHouseholdFlowWidget = (
     [config, widgetKey],
   );
 
-  return { ...view, commitDataset, loadSelection };
+  const retry = () => loadHouseholdFlow(query);
+
+  return { ...view, commitDataset, loadSelection, retry };
 };
