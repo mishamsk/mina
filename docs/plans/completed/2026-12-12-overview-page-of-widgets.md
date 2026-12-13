@@ -2,7 +2,7 @@
 
 ## Goal
 
-Task 1 of the program plan, [Agent-arranged pages of widgets](2026-12-12-agent-arranged-pages.md): Overview renders from one page definition held as data in the frontend, through a widget host that every later task reuses. Overview looks and behaves as before, and this plan fixes the page and widget contract the later tasks inherit. Below, "program Task N" names a task of the program plan.
+Task 1 of the program plan, [Agent-arranged pages of widgets](../2026-12-12-agent-arranged-pages.md): Overview renders from one page definition held as data in the frontend, through a widget host that every later task reuses. Overview looks and behaves as before, and this plan fixes the page and widget contract the later tasks inherit. Below, "program Task N" names a task of the program plan.
 
 - Page definition and widget types, and Mina's default Overview definition.
 - A widget host: a registry of kinds, layout from width hints, and failures contained per widget.
@@ -110,13 +110,13 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 - [x] Overview renders only from Mina's default Overview definition through the widget host: removing, reordering or reconfiguring an entry in that definition changes the screen with no other code change.
 - [x] Before-and-after Overview screenshots match. Both sets come from `just ui-evidence` demo data at a 1440x900 viewport, cover the whole page, are captured on the same day, and set the flow report's final period to May 2026 through its range control. Before is this branch's base; after is its head.
 - [x] A screenshot from the same setup shows one uncommitted variant of the definition: a single `flow_report` widget with `{ "grain": "month", "period_count": 6, "named_series_count": 10, "anchor_date": "2026-05-31" }`. It shows only the flow report, six monthly periods ending May 2026 and ten named series. The variant is discarded, never committed.
-- [ ] `just test-frontend-e2e` passes with no existing test under `frontend/tests/e2e/` changed.
+- [x] `just test-frontend-e2e` passes with no existing test under `frontend/tests/e2e/` changed.
 - [x] The flow-report request starts from the whole configuration and overlays control changes.
 - [x] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live; the package docs of every touched package state the new ownership.
-- [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
+- [x] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [x] The pull request carries the three screenshot sets, attached as `AGENTS.md` describes.
-- [x] Program Task 1's two checkboxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] Program Task 1's two checkboxes in the [program plan](../2026-12-12-agent-arranged-pages.md) are ticked.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
@@ -126,7 +126,7 @@ Capture the before screenshots first, from the branch's base. Then split Overvie
 
 - [x] The before screenshots exist, captured as Success Criteria describes.
 - [x] The combined Overview snapshot and its page-wide loading and error state are gone, and every mutation that refreshed Overview still refreshes each loaded block.
-- [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
+- [x] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [x] Commit as `refactor(frontend): load Overview blocks independently`.
 
 ### Task 2: Overview renders from its page definition
@@ -135,7 +135,7 @@ Add the definition and widget types, Mina's default Overview definition, the wid
 
 - [x] Overview renders from the definition, and the flow report sends its whole configuration.
 - [x] `docs/frontend-architecture.md` and the touched package docs are updated in this commit.
-- [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
+- [x] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [x] Commit as `refactor(frontend): render Overview from a page definition`.
 
 ### Task 3: Evidence
