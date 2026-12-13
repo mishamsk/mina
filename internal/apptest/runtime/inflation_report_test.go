@@ -447,7 +447,8 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 	cpi := httpclient.Cpi
 	count := 16
 	monthly := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, PeriodCount: &count})
-	assertPeriodBarGroupSum(t, monthly, "2025-05", "0.00000000")
+	assertMonthlyBarGroupTotal(t, monthly, "2025-05", "inflow", "0.00000000")
+	assertMonthlyBarGroupTotal(t, monthly, "2025-05", "outflow", "0.00000000")
 	assertEmptyCPIPeriod(t, monthly.Periods[1], 2)
 	assertPeriodBarGroupSum(t, monthly, "2025-07", "-100.00000000")
 	for _, period := range monthly.Periods[2:5] {
