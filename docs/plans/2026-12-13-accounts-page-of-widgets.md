@@ -57,28 +57,28 @@ All fields are optional. Derive the three server filters from `ListAccountsData`
 
 ## Success Criteria
 
-- [ ] The definition alone drives the hosted list. With `config: {}`, existing deep links and control writes keep their meaning, and clearing filters returns to the bare URL when no other parameters remain.
-- [ ] Matching before and after screenshots show the loaded `/accounts` screen at the same scroll position, density and sidebar state. Capture all evidence with `just ui-evidence` demo data at 1440x900, rebuilding for each definition.
-- [ ] One uncommitted variant changes only `config` to `{ "account_type": ["owned", "party"], "hide_zero_balances": true }`. A screenshot at bare `/accounts` shows Owned and Party selected, the non-zero toggle active and the filtered tree.
-- [ ] In that variant turn off “Hide zero-standing accounts”. Verify `/accounts?nonzero=false` shows a zero-standing row such as `cash:Home-Stash` with both types still selected. Reload keeps it visible, Back returns to bare `/accounts` and hides it, Forward restores the clear and the row. Record the URLs and visible results.
-- [ ] Deselect both configured types in the variant. Verify `type=` restores All types across reload without losing `nonzero=false`. Returning each filter to its configured value removes its parameter.
-- [ ] The pull request includes the history check and the before, after and variant captures attached per `AGENTS.md` with `gh pr edit --attach '<file>#<one-line scenario>'`. Only demo data appears.
-- [ ] Amend Pages and Widgets in `docs/frontend-architecture.md` with the kind, owning feature and how the helper divides URL responsibilities between host and kind. Use the `write-package-docs` skill to update every touched package's `PACKAGE.md`, including the new helper.
-- [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass with the default definition and unchanged assertions under `frontend/tests/e2e`. No tests mock partial failures.
-- [ ] Both Task 2 boxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked once the demo passes.
+- [x] The definition alone drives the hosted list. With `config: {}`, existing deep links and control writes keep their meaning, and clearing filters returns to the bare URL when no other parameters remain.
+- [x] Matching before and after screenshots show the loaded `/accounts` screen at the same scroll position, density and sidebar state. Capture all evidence with `just ui-evidence` demo data at 1440x900, rebuilding for each definition.
+- [x] One uncommitted variant changes only `config` to `{ "account_type": ["owned", "party"], "hide_zero_balances": true }`. A screenshot at bare `/accounts` shows Owned and Party selected, the non-zero toggle active and the filtered tree.
+- [x] In that variant turn off “Hide zero-standing accounts”. Verify `/accounts?nonzero=false` shows a zero-standing row such as `cash:Home-Stash` with both types still selected. Reload keeps it visible, Back returns to bare `/accounts` and hides it, Forward restores the clear and the row. Record the URLs and visible results.
+- [x] Deselect both configured types in the variant. Verify `type=` restores All types across reload without losing `nonzero=false`. Returning each filter to its configured value removes its parameter.
+- [x] The pull request includes the history check and the before, after and variant captures attached per `AGENTS.md` with `gh pr edit --attach '<file>#<one-line scenario>'`. Only demo data appears.
+- [x] Amend Pages and Widgets in `docs/frontend-architecture.md` with the kind, owning feature and how the helper divides URL responsibilities between host and kind. Use the `write-package-docs` skill to update every touched package's `PACKAGE.md`, including the new helper.
+- [x] `just pre-commit`, `just test` and `just test-frontend-e2e` pass with the default definition and unchanged assertions under `frontend/tests/e2e`. No tests mock partial failures.
+- [x] Both Task 2 boxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked once the demo passes.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
 ### Task 1: Render Accounts from the definition
 
-- [ ] Capture before from the branch base before changing the UI.
-- [ ] Deliver the hosted list, scoped URL helper and contract docs together. Open `/accounts?type=owned&type=party&hidden=true&q=cash&other.q=keep`. Verify the four controls, then clear the filters and check that only `other.q=keep` remains.
-- [ ] Run `just prose-fmt` after doc edits and the three application checks above during development and before committing.
-- [ ] Commit as `refactor(frontend): render Accounts from a page definition`.
+- [x] Capture before from the branch base before changing the UI.
+- [x] Deliver the hosted list, scoped URL helper and contract docs together. Open `/accounts?type=owned&type=party&hidden=true&q=cash&other.q=keep`. Verify the four controls, then clear the filters and check that only `other.q=keep` remains.
+- [x] Run `just prose-fmt` after doc edits and the three application checks above during development and before committing.
+- [x] Commit as `refactor(frontend): render Accounts from a page definition`.
 
 ### Task 2: Prove the defaults and overrides
 
-- [ ] Capture after from the implementation commit, compare it with before, then run the variant demo above. Restore the default definition without committing the variant.
-- [ ] Attach the evidence and tick program Task 2 after both checks pass.
-- [ ] Run `just prose-fmt` and commit as `docs(plans): tick Accounts as a page of widgets`.
+- [x] Capture after from the implementation commit, compare it with before, then run the variant demo above. Restore the default definition without committing the variant.
+- [x] Attach the evidence and tick program Task 2 after both checks pass.
+- [x] Run `just prose-fmt` and commit as `docs(plans): tick Accounts as a page of widgets`.

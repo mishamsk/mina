@@ -53,8 +53,8 @@ Build the widget host and the page definition, and express Overview as four widg
 
 Express the Accounts screen as one account-list widget configured by account types, non-zero balances, hidden accounts and search. The screen's URL marks "all types" and "show zero balances" by an absent parameter; the widget must be able to express a cleared filter explicitly without changing what existing links mean.
 
-- [ ] Accounts passes the refactor proof; variant: owned and party accounts with non-zero balances.
-- [ ] In that variant, clearing the non-zero filter in the browser shows zero-balance accounts and survives reload, Back and Forward.
+- [x] Accounts passes the refactor proof; variant: owned and party accounts with non-zero balances.
+- [x] In that variant, clearing the non-zero filter in the browser shows zero-balance accounts and survives reload, Back and Forward.
 
 ### Task 3: Transactions is a page of widgets
 
