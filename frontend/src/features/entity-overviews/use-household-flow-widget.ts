@@ -11,7 +11,6 @@ import {
   householdFlowSelectionFromDataset,
   householdFlowSelectionQuery,
 } from "@/api";
-import type { HouseholdFlowWidgetSession } from "@/store";
 import {
   getWidgetResource,
   getWidgetsSnapshot,
@@ -37,13 +36,6 @@ const householdFlowRequestKey = (query: HouseholdFlowReportQuery): string =>
 
 const householdFlowQueryFromKey = (key: string): HouseholdFlowReportQuery =>
   Object.fromEntries(JSON.parse(key) as [string, unknown][]);
-
-const sameConfig = (
-  session: HouseholdFlowWidgetSession | undefined,
-  config: HouseholdFlowReportQuery,
-): session is HouseholdFlowWidgetSession =>
-  session !== undefined &&
-  householdFlowRequestKey(session.config) === householdFlowRequestKey(config);
 
 /** The widget's request: its whole configuration overlaid by what its controls changed. */
 const householdFlowWidgetQuery = (
@@ -153,25 +145,17 @@ export const useHouseholdFlowWidget = (
   config: HouseholdFlowReportQuery,
 ) => {
   const session = useHouseholdFlowWidgetSession(widgetKey);
-  const configKey = householdFlowRequestKey(config);
-  const query = householdFlowWidgetQuery(
-    config,
-    sameConfig(session, config) ? session.controls : undefined,
-  );
+  const query = householdFlowWidgetQuery(config, session?.controls);
   const requestKey = householdFlowRequestKey(query);
   const view = useWidgetResourceView("householdFlow", requestKey);
   const month = localYearMonth();
 
+  // Refresh finds loaded flow widgets through their sessions.
   useEffect(() => {
-    const widgetConfig = householdFlowQueryFromKey(configKey);
-    const current = getWidgetsSnapshot().householdFlowSessions[widgetKey];
-    if (!sameConfig(current, widgetConfig)) {
-      setHouseholdFlowWidgetSession(widgetKey, {
-        config: widgetConfig,
-        controls: undefined,
-      });
+    if (!getWidgetsSnapshot().householdFlowSessions[widgetKey]) {
+      setHouseholdFlowWidgetSession(widgetKey, { config, controls: undefined });
     }
-  }, [configKey, widgetKey]);
+  }, [config, widgetKey]);
 
   useEffect(() => {
     if (!widgetResourceNeedsLoad("householdFlow", requestKey)) {
