@@ -235,5 +235,6 @@ export {
   useHouseholdFlowWidgetSession,
   useWidgetResourceView,
   useWidgetsStore,
+  widgetResourceNeedsLoad,
   widgetStateKey,
 } from "./widgets";

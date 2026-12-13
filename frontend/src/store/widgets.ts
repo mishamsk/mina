@@ -10,6 +10,7 @@ import type {
   Transaction,
   TransactionMonthTotalsResponse,
 } from "@/api";
+import { localYearMonth } from "@/utils/date";
 
 import { createSelectors } from "./selectors";
 
@@ -49,7 +50,7 @@ export type WidgetResourceKind = keyof WidgetSnapshots;
 export interface WidgetResource<TSnapshot> {
   readonly errorMessage: string | undefined;
   readonly generation: number;
-  readonly loadedAt: string | undefined;
+  readonly loadedMonth: string | undefined;
   readonly loading: boolean;
   readonly snapshot: TSnapshot | undefined;
 }
@@ -92,7 +93,7 @@ export const useWidgetsStore = createSelectors(widgetsStore);
 const emptyWidgetResource: WidgetResource<never> = {
   errorMessage: undefined,
   generation: 0,
-  loadedAt: undefined,
+  loadedMonth: undefined,
   loading: false,
   snapshot: undefined,
 };
@@ -108,6 +109,15 @@ export const getWidgetResource = <TKind extends WidgetResourceKind>(
   key: string,
 ): WidgetResource<WidgetSnapshots[TKind]> =>
   widgetsStore.getState().resources[kind][key] ?? emptyWidgetResource;
+
+/** Whether a mounting widget must load: nothing is loaded or loading for the key, or its snapshot was loaded in an earlier local month. */
+export const widgetResourceNeedsLoad = (
+  kind: WidgetResourceKind,
+  key: string,
+): boolean => {
+  const resource = getWidgetResource(kind, key);
+  return !resource.loading && resource.loadedMonth !== localYearMonth();
+};
 
 /** Keys of one kind that hold a snapshot or have a load in flight. */
 export const getLoadedWidgetResourceKeys = (
@@ -200,7 +210,7 @@ export const setWidgetResource = <TKind extends WidgetResourceKind>(
               generation === undefined
                 ? resource.generation + 1
                 : resource.generation,
-            loadedAt: new Date().toISOString(),
+            loadedMonth: localYearMonth(),
             loading: false,
             snapshot,
           },

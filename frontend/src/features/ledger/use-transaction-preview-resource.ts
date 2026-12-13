@@ -12,13 +12,14 @@ import {
 } from "@/models/transaction-sorting";
 import {
   getLoadedWidgetResourceKeys,
-  getWidgetResource,
   getWidgetsSnapshot,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
   useWidgetResourceView,
+  widgetResourceNeedsLoad,
 } from "@/store";
+import { localYearMonth } from "@/utils/date";
 
 interface TransactionPreviewParams {
   readonly limit: number;
@@ -109,14 +110,14 @@ export const useTransactionPreviewResource = (
 ) => {
   const key = transactionPreviewKey(params);
   const view = useWidgetResourceView("transactionPreview", key);
+  const month = localYearMonth();
 
   useEffect(() => {
-    const resource = getWidgetResource("transactionPreview", key);
-    if (resource.snapshot || resource.loading) {
+    if (!widgetResourceNeedsLoad("transactionPreview", key)) {
       return;
     }
     void loadTransactionPreview(JSON.parse(key) as TransactionPreviewParams);
-  }, [key]);
+  }, [key, month]);
 
   return view;
 };

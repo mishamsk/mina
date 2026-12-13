@@ -21,7 +21,9 @@ import {
   setWidgetResourceLoading,
   useHouseholdFlowWidgetSession,
   useWidgetResourceView,
+  widgetResourceNeedsLoad,
 } from "@/store";
+import { localYearMonth } from "@/utils/date";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 
@@ -158,6 +160,7 @@ export const useHouseholdFlowWidget = (
   );
   const requestKey = householdFlowRequestKey(query);
   const view = useWidgetResourceView("householdFlow", requestKey);
+  const month = localYearMonth();
 
   useEffect(() => {
     const widgetConfig = householdFlowQueryFromKey(configKey);
@@ -171,12 +174,11 @@ export const useHouseholdFlowWidget = (
   }, [configKey, widgetKey]);
 
   useEffect(() => {
-    const resource = getWidgetResource("householdFlow", requestKey);
-    if (resource.snapshot || resource.loading) {
+    if (!widgetResourceNeedsLoad("householdFlow", requestKey)) {
       return;
     }
     void loadHouseholdFlow(householdFlowQueryFromKey(requestKey));
-  }, [requestKey]);
+  }, [requestKey, month]);
 
   const loadSelection = useCallback(
     (selection: HouseholdFlowSelection) =>

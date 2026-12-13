@@ -3,11 +3,11 @@ import { useEffect } from "react";
 import { apiErrorDetails, fetchTransactionMonthTotalsByMonth } from "@/api";
 import {
   getLoadedWidgetResourceKeys,
-  getWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
   useWidgetResourceView,
+  widgetResourceNeedsLoad,
 } from "@/store";
 
 // Month totals are keyed by their only request parameter, the year-month.
@@ -42,8 +42,7 @@ export const useMonthPulseResource = (month: string) => {
   const view = useWidgetResourceView("monthPulse", month);
 
   useEffect(() => {
-    const resource = getWidgetResource("monthPulse", month);
-    if (resource.snapshot || resource.loading) {
+    if (!widgetResourceNeedsLoad("monthPulse", month)) {
       return;
     }
     void loadMonthPulse(month);

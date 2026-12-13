@@ -10,12 +10,13 @@ import {
 import type { BalanceRow } from "@/store";
 import {
   getLoadedWidgetResourceKeys,
-  getWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
   useWidgetResourceView,
+  widgetResourceNeedsLoad,
 } from "@/store";
+import { localYearMonth } from "@/utils/date";
 
 // The balances read takes no parameters, so one snapshot key serves every widget.
 const balancesKey = "";
@@ -95,14 +96,14 @@ export const refreshBalances = async (): Promise<void> => {
 
 export const useBalancesResource = () => {
   const view = useWidgetResourceView("balances", balancesKey);
+  const month = localYearMonth();
 
   useEffect(() => {
-    const resource = getWidgetResource("balances", balancesKey);
-    if (resource.snapshot || resource.loading) {
+    if (!widgetResourceNeedsLoad("balances", balancesKey)) {
       return;
     }
     void loadBalances(balancesKey);
-  }, []);
+  }, [month]);
 
   return view;
 };
