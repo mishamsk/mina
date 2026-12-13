@@ -51,6 +51,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   invalidateAccountHeaders,
+  invalidateAccountsPage,
   invalidateAllAccountRegisterPages,
   invalidateAllAccountTransactionCache,
   invalidateGroupRegisterPages,
@@ -248,6 +249,7 @@ export const refreshAfterRecurringDefinitionConfirmation = async (
   refresh: RefreshDefinitions,
 ): Promise<boolean> => {
   invalidateAccountHeaders();
+  invalidateAccountsPage();
   invalidateRecurringDefinitionMutationCaches();
   const [, , definitionsRefreshed] = await Promise.all([
     refreshFeaturedBalances(),

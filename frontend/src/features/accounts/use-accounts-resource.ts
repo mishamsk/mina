@@ -14,6 +14,7 @@ import {
   getAccountsSnapshot,
   invalidateAccountHeaders,
   invalidateAccountRegisterPages,
+  invalidateAccountsPage,
   invalidateAllAccountRegisterPages,
   invalidateAllAccountTransactionCache,
   invalidateTransactionPages,
@@ -96,8 +97,13 @@ const loadAccountsPage = async (
   params: AccountsManagementParams,
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
+  const { chartInvalidation } = getAccountsSnapshot();
   const isCurrentLoad = () => isCurrentAccountsPageLoad(generation);
-  const commitCurrent = () => shouldCommit() && isCurrentLoad();
+  // A load that an invalidation overtook may hold pre-mutation data; the chart stays stale instead.
+  const commitCurrent = () =>
+    shouldCommit() &&
+    isCurrentLoad() &&
+    getAccountsSnapshot().chartInvalidation === chartInvalidation;
 
   const result = await fetchAccountsPageWithRetries(params, commitCurrent);
   if (!commitCurrent()) {
@@ -157,7 +163,12 @@ export const refreshAccountsAfterMutation = async (options?: {
   if (options?.templateCompatibilityChanged) {
     invalidateTransactionTemplates();
   }
-  await refreshAccountsPage();
+  // Stale first so no pre-mutation snapshot is restored from cache; refresh only a chart that has loaded.
+  const { loading, snapshot } = getAccountsSnapshot();
+  invalidateAccountsPage();
+  if (snapshot || loading) {
+    await refreshAccountsPage();
+  }
   await Promise.all([
     refreshFeaturedBalances(),
     refreshOverview(),

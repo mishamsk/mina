@@ -1,4 +1,4 @@
-import type { HouseholdFlowReportQuery } from "@/api";
+import type { HouseholdFlowReportQuery, ListAccountsQuery } from "@/api";
 
 /**
  * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
@@ -17,6 +17,14 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
 /** The household flow report's request configuration, every field optional and named as the request names it. */
 export type FlowReportWidgetConfig = HouseholdFlowReportQuery;
 
+/** The account list's server filters, named as the account list request names them, plus its zero-standing presentation filter. */
+export type AccountListWidgetConfig = Readonly<
+  Pick<ListAccountsQuery, "account_type" | "include_hidden" | "q">
+> & {
+  /** Hides owned and party accounts whose primary native standings are all zero. */
+  readonly hide_zero_balances?: boolean;
+};
+
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
 export interface TransactionsWidgetConfig {
@@ -27,6 +35,7 @@ export interface TransactionsWidgetConfig {
 
 /** A page widget as plain JSON data: a kind plus that kind's configuration. */
 export type PageWidget =
+  | PageWidgetOf<"account_list", AccountListWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
@@ -70,4 +79,12 @@ export const overviewPageDefinition: PageDefinition = {
       config: { form: "preview", limit: 8 },
     },
   ],
+};
+
+/** Mina's default Accounts. */
+export const accountsPageDefinition: PageDefinition = {
+  id: "accounts",
+  title: "Accounts",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "account_list", config: {} }],
 };

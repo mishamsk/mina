@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router";
 
-import type { Account, AccountType } from "@/api";
+import type { AccountType } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,18 +19,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useListSearchShortcuts } from "@/features/app-shell";
-import type { AccountsPageSnapshot } from "@/store";
+import type { WidgetUrl } from "@/features/widget-url";
+import type { AccountListWidgetConfig } from "@/models/page-definition";
 
-import type { AccountTypeFilter } from "./accounts-tree";
-import { AccountsTree } from "./accounts-tree";
-import { refreshAccountsPage } from "./use-accounts-resource";
-
-const accountTypes: readonly AccountType[] = [
-  "owned",
-  "party",
-  "flow",
-  "system",
-];
+import {
+  type AccountListFilters,
+  accountTypes,
+  readAccountListFilters,
+  writeAccountListFlag,
+  writeAccountListSearch,
+  writeAccountListTypes,
+} from "./account-list-filters";
 
 const accountTypeLabels: Readonly<Record<AccountType, string>> = {
   flow: "Flow",
@@ -39,51 +38,22 @@ const accountTypeLabels: Readonly<Record<AccountType, string>> = {
   system: "System",
 };
 
-export const readAccountsSearchState = (
-  searchParams: URLSearchParams,
-): {
-  readonly includeHidden: boolean;
-  readonly hideZeroBalances: boolean;
-  readonly search: string;
-  readonly typeFilter: AccountTypeFilter;
-} => {
-  const selectedTypes = new Set(searchParams.getAll("type"));
-  return {
-    hideZeroBalances: searchParams.get("nonzero") === "true",
-    includeHidden: searchParams.get("hidden") === "true",
-    search: searchParams.get("q") ?? "",
-    typeFilter: accountTypes.filter((type) => selectedTypes.has(type)),
-  };
-};
-
 interface AccountsToolbarProps {
-  readonly hideZeroBalances: boolean;
-  readonly includeHidden: boolean;
-  readonly search: string;
+  readonly config: AccountListWidgetConfig;
+  readonly filters: AccountListFilters;
+  readonly searchInputId: string;
   readonly setSearchParams: SetURLSearchParams;
-  readonly typeFilter: AccountTypeFilter;
+  readonly typeInputId: string;
+  readonly widgetUrl: WidgetUrl;
 }
 
-const updateAccountsSearchParam = (
-  current: URLSearchParams,
-  key: "hidden" | "nonzero" | "q",
-  value: string | undefined,
-): URLSearchParams => {
-  const next = new URLSearchParams(current);
-  if (value) {
-    next.set(key, value);
-  } else {
-    next.delete(key);
-  }
-  return next;
-};
-
 export const AccountsToolbar = ({
-  hideZeroBalances,
-  includeHidden,
-  search,
+  config,
+  filters: { hideZeroBalances, includeHidden, search, typeFilter },
+  searchInputId,
   setSearchParams,
-  typeFilter,
+  typeInputId,
+  widgetUrl,
 }: AccountsToolbarProps) => {
   useListSearchShortcuts();
   const [searchInputDraft, setSearchInputDraft] = useState<
@@ -106,64 +76,54 @@ export const AccountsToolbar = ({
     };
   }, []);
 
-  const setSearch = useCallback(
-    (nextSearch: string) => {
-      const normalizedSearch = nextSearch.trim();
-      setSearchInputDraft(nextSearch);
-      if (normalizedSearch === requestedSearchRef.current) {
-        return;
-      }
-      requestedSearchRef.current = normalizedSearch;
-      setSearchParams((current) =>
-        updateAccountsSearchParam(current, "q", normalizedSearch || undefined),
-      );
-    },
-    [setSearchParams],
-  );
+  const writeSearch = (nextSearch: string) => {
+    const normalizedSearch = nextSearch.trim();
+    if (normalizedSearch === requestedSearchRef.current) {
+      return;
+    }
+    requestedSearchRef.current = normalizedSearch;
+    setSearchParams((current) =>
+      writeAccountListSearch(current, widgetUrl, config, normalizedSearch),
+    );
+  };
 
-  const commitSearch = useCallback(
-    (nextSearch: string) => {
-      const normalizedSearch = nextSearch.trim();
-      setSearchInputDraft(undefined);
-      if (normalizedSearch === requestedSearchRef.current) {
-        return;
-      }
-      requestedSearchRef.current = normalizedSearch;
-      setSearchParams((current) =>
-        updateAccountsSearchParam(current, "q", normalizedSearch || undefined),
-      );
-    },
-    [setSearchParams],
-  );
+  const setSearch = (nextSearch: string) => {
+    setSearchInputDraft(nextSearch);
+    writeSearch(nextSearch);
+  };
+
+  const commitSearch = (nextSearch: string) => {
+    setSearchInputDraft(undefined);
+    writeSearch(nextSearch);
+  };
 
   const toggleTypeFilter = useCallback(
     (type: AccountType) => {
       setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        const selectedTypes = new Set(current.getAll("type"));
+        const selectedTypes = new Set(
+          readAccountListFilters(current, widgetUrl, config).typeFilter,
+        );
         if (selectedTypes.has(type)) {
           selectedTypes.delete(type);
         } else {
           selectedTypes.add(type);
         }
-        next.delete("type");
-        for (const accountType of accountTypes) {
-          if (selectedTypes.has(accountType)) {
-            next.append("type", accountType);
-          }
-        }
-        return next;
+        return writeAccountListTypes(current, widgetUrl, config, [
+          ...selectedTypes,
+        ]);
       });
     },
-    [setSearchParams],
+    [config, setSearchParams, widgetUrl],
   );
 
   const setHideZeroBalances = (nextHideZeroBalances: boolean) => {
     setSearchParams((current) =>
-      updateAccountsSearchParam(
+      writeAccountListFlag(
         current,
+        widgetUrl,
+        config,
         "nonzero",
-        nextHideZeroBalances ? "true" : undefined,
+        nextHideZeroBalances,
       ),
     );
   };
@@ -176,21 +136,23 @@ export const AccountsToolbar = ({
   const setIncludeHidden = useCallback(
     (nextIncludeHidden: boolean) => {
       setSearchParams((current) =>
-        updateAccountsSearchParam(
+        writeAccountListFlag(
           current,
+          widgetUrl,
+          config,
           "hidden",
-          nextIncludeHidden ? "true" : undefined,
+          nextIncludeHidden,
         ),
       );
     },
-    [setSearchParams],
+    [config, setSearchParams, widgetUrl],
   );
 
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-[16rem] flex-col gap-1">
         <label
-          htmlFor="accounts-search"
+          htmlFor={searchInputId}
           className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase"
         >
           Search
@@ -201,7 +163,7 @@ export const AccountsToolbar = ({
             className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
           />
           <input
-            id="accounts-search"
+            id={searchInputId}
             type="search"
             data-list-search-input
             autoComplete="off"
@@ -223,7 +185,7 @@ export const AccountsToolbar = ({
 
       <div className="flex flex-col gap-1">
         <label
-          htmlFor="accounts-type"
+          htmlFor={typeInputId}
           className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase"
         >
           Type
@@ -232,7 +194,7 @@ export const AccountsToolbar = ({
           <Tooltip label={typeFilterLabel} asChild>
             <PopoverTrigger asChild>
               <Button
-                id="accounts-type"
+                id={typeInputId}
                 type="button"
                 variant="outline"
                 size="lg"
@@ -323,52 +285,5 @@ export const AccountsToolbar = ({
         </Button>
       </Tooltip>
     </div>
-  );
-};
-
-interface AccountsPageContentProps {
-  readonly accountsPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: AccountsPageSnapshot | undefined;
-  };
-  readonly hideZeroBalances: boolean;
-  readonly onCreateAccount: (opener: HTMLElement) => void;
-  readonly onEditAccount: (account: Account, opener: HTMLElement) => void;
-  readonly onNotice?: (message: string) => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
-  readonly search: string;
-  readonly typeFilter: AccountTypeFilter;
-}
-
-export const AccountsPageContent = ({
-  accountsPage,
-  hideZeroBalances,
-  onCreateAccount,
-  onEditAccount,
-  onNotice,
-  onRestructurePath,
-  search,
-  typeFilter,
-}: AccountsPageContentProps) => {
-  return (
-    <AccountsTree
-      accounts={accountsPage.snapshot?.accounts}
-      balances={accountsPage.snapshot?.balances}
-      errorMessage={accountsPage.errorMessage}
-      filtered={
-        hideZeroBalances || search.trim() !== "" || typeFilter.length > 0
-      }
-      hideZeroBalances={hideZeroBalances}
-      loading={accountsPage.loading}
-      groups={accountsPage.snapshot?.groups}
-      onCreateAccount={onCreateAccount}
-      onEditAccount={onEditAccount}
-      onNotice={onNotice}
-      onRestructurePath={onRestructurePath}
-      onRetry={() => {
-        void refreshAccountsPage();
-      }}
-    />
   );
 };

@@ -50,6 +50,8 @@ export interface AccountTransactionSnapshot {
 }
 
 interface AccountsState {
+  /** Advances on every chart invalidation; a chart load commits only if none happened since it started. */
+  readonly chartInvalidation: number;
   readonly accountHeaderErrors: Readonly<Record<number, string>>;
   readonly accountHeaderGeneration: number;
   readonly accountHeaderLoading: Readonly<Record<number, boolean>>;
@@ -77,6 +79,7 @@ interface AccountsState {
 }
 
 const initialAccountsState: AccountsState = {
+  chartInvalidation: 0,
   accountHeaderErrors: {},
   accountHeaderGeneration: 1,
   accountHeaderLoading: {},
@@ -257,11 +260,12 @@ export const setAccountsPageError = (errorMessage: string): void => {
 
 export const invalidateAccountsPage = (): void => {
   useAccountsStore.setState(
-    {
+    (state) => ({
+      chartInvalidation: state.chartInvalidation + 1,
       errorMessage: undefined,
       loading: false,
       stale: true,
-    },
+    }),
     false,
     "AccountsStore/invalidateAccountsPage",
   );

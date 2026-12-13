@@ -10,7 +10,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import type { Account, AccountBalance, AccountType, GroupState } from "@/api";
+import type { Account, AccountBalance, GroupState } from "@/api";
 import {
   apiErrorMessage,
   deleteLedgerAccountById,
@@ -45,8 +45,6 @@ import { AccountTypeBadge } from "./account-type-badge";
 import { CreditLimitIndicator } from "./credit-limit-indicator";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
-export type AccountTypeFilter = readonly AccountType[];
-
 interface AccountsTreeProps {
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
@@ -60,6 +58,8 @@ interface AccountsTreeProps {
   readonly onNotice?: (message: string) => void;
   readonly onRestructurePath?: (fqn: string, opener: HTMLElement) => void;
   readonly onRetry?: () => void;
+  /** The list search field that successful deletion focuses when visible. */
+  readonly searchInputId?: string;
 }
 
 interface AccountTreeRow {
@@ -305,6 +305,7 @@ export const AccountsTree = ({
   onNotice,
   onRestructurePath,
   onRetry,
+  searchInputId,
 }: AccountsTreeProps) => {
   useShortcutGroup(
     accountsShortcuts,
@@ -365,7 +366,9 @@ export const AccountsTree = ({
 
   const focusDeleteSuccessFallback = useCallback(() => {
     window.requestAnimationFrame(() => {
-      const searchField = document.getElementById("accounts-search");
+      const searchField = searchInputId
+        ? document.getElementById(searchInputId)
+        : null;
       if (
         searchField instanceof HTMLElement &&
         searchField.isConnected &&
@@ -380,7 +383,7 @@ export const AccountsTree = ({
         focusWithoutTooltip(tableScroll, { preventScroll: true });
       }
     });
-  }, []);
+  }, [searchInputId]);
 
   const showNotice = (message: string) => {
     onNotice?.(message);

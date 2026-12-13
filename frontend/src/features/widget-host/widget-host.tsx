@@ -1,5 +1,6 @@
 import type { ComponentType, CSSProperties } from "react";
 
+import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
   PageDefinition,
   PageWidget,
@@ -47,12 +48,7 @@ const HostedWidget = ({
   return <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />;
 };
 
-/** Renders a page definition's widgets in order, laid out from their width hints. */
-export const WidgetHost = ({
-  definition,
-}: {
-  readonly definition: PageDefinition;
-}) =>
+const WidgetRows = ({ definition }: { readonly definition: PageDefinition }) =>
   widgetRows(definition.widgets).map((row) => {
     const [first] = row;
     if (row.length === 1 && first && (first.width ?? "full") === "full") {
@@ -85,3 +81,14 @@ export const WidgetHost = ({
       </div>
     );
   });
+
+/** Renders a page definition's widgets in order, laid out from their width hints, and tells them which widget is primary. */
+export const WidgetHost = ({
+  definition,
+}: {
+  readonly definition: PageDefinition;
+}) => (
+  <PrimaryWidgetContext value={definition.primary_widget}>
+    <WidgetRows definition={definition} />
+  </PrimaryWidgetContext>
+);
