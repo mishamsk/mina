@@ -112,7 +112,7 @@ Rules:
 - Fetched data are snapshots keyed by normalized request params that widgets may share. Session state such as control selections is keyed by page id and widget id, starts from the configuration, and returns to it on reload.
 - After a mutation every loaded widget refreshes; a refresh never bootstraps a widget that has not loaded.
 - Each widget loads its own data, and a failed read shows that widget's plain error in place through the shared `ErrorState`, beside any retained snapshot.
-- URL state: an absent parameter means the configured default and a present one wins; every parameter whose default a configuration can set has an explicit cleared value; a widget writes a parameter only while its state differs from its configured default, so default definitions keep today's URLs.
+- URL state: an absent parameter means the configured default and a present one wins; every parameter whose default a configuration can set has an explicit cleared value; a widget writes a parameter only while its state differs from its configured default, so a widget left at its configured default adds nothing to the URL.
 - URL parameter names and value formats keep their meaning; a kind may add a value but never reinterprets one. The page's `primary_widget` uses unprefixed names, other widgets use `<widget id>.<name>`, and shell overlay parameters such as `entry` are never prefixed.
 - URL-owned state has no second copy: a widget derives it from the location on every change, keeps its screen's push-or-replace choice, and preserves parameters it does not own. State not in the URL stays session state.
 
