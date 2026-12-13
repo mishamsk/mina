@@ -2,13 +2,13 @@
 
 ## Goal
 
-Complete Task 2 of [Agent-arranged pages of widgets](2026-12-12-agent-arranged-pages.md). Render `/accounts` through the existing widget host with one account list. Its four filters take defaults from the definition, and the URL remembers overrides, including cleared filters.
+Complete Task 2 of [Agent-arranged pages of widgets](../2026-12-12-agent-arranged-pages.md). Render `/accounts` through the existing widget host with one account list. Its four filters take defaults from the definition, and the URL remembers overrides, including cleared filters.
 
 ## Constraints
 
 - Pure frontend refactor. No stored data, settings, migrations, REST, CLI, MCP, `api/openapi.yaml`, generated-client or dependency changes.
-- Preserve the [Accounts screen](../webui-design.md#accounts) at every breakpoint, including copy, controls, links, actions, keyboard and focus behavior, loading, empty and error states, Retry and test ids.
-- Follow the [page and widget contract](../frontend-architecture.md#pages-and-widgets). Build only what Accounts needs. Leave other routes, shell overlays, `docs/webui-design.md` and `PROJECT_STATE.md` alone.
+- Preserve the [Accounts screen](../../webui-design.md#accounts) at every breakpoint, including copy, controls, links, actions, keyboard and focus behavior, loading, empty and error states, Retry and test ids.
+- Follow the [page and widget contract](../../frontend-architecture.md#pages-and-widgets). Build only what Accounts needs. Leave other routes, shell overlays, `docs/webui-design.md` and `PROJECT_STATE.md` alone.
 
 ## Design
 
@@ -65,8 +65,8 @@ All fields are optional. Derive the three server filters from `ListAccountsData`
 - [x] The pull request includes the history check and the before, after and variant captures attached per `AGENTS.md` with `gh pr edit --attach '<file>#<one-line scenario>'`. Only demo data appears.
 - [x] Amend Pages and Widgets in `docs/frontend-architecture.md` with the kind, owning feature and how the helper divides URL responsibilities between host and kind. Use the `write-package-docs` skill to update every touched package's `PACKAGE.md`, including the new helper.
 - [x] `just pre-commit`, `just test` and `just test-frontend-e2e` pass with the default definition and unchanged assertions under `frontend/tests/e2e`. No tests mock partial failures.
-- [x] Both Task 2 boxes in the [program plan](2026-12-12-agent-arranged-pages.md) are ticked once the demo passes.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] Both Task 2 boxes in the [program plan](../2026-12-12-agent-arranged-pages.md) are ticked once the demo passes.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
