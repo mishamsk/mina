@@ -245,7 +245,7 @@ test("overview switches the household flow report to real dollars and back", asy
   page,
 }) => {
   const caption =
-    "2026-04 dollars · CPI-U U.S. city average · CPI through 2026-04";
+    "2026-04 dollars · CPI-U U.S. city average · CPI 2025-05 through 2026-04";
   await page.goto("/overview");
 
   const chart = page.getByTestId("entity-overview-chart");

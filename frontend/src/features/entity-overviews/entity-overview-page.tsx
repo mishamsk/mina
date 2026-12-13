@@ -180,7 +180,7 @@ const inflationSourceLabels: Record<
 const inflationCaption = (
   disclosure: HouseholdFlowInflationDisclosure,
 ): string =>
-  `${disclosure.base_period} dollars · ${inflationSourceLabels[disclosure.source]} ${disclosure.area_label} · CPI through ${disclosure.last}`;
+  `${disclosure.base_period} dollars · ${inflationSourceLabels[disclosure.source]} ${disclosure.area_label} · CPI ${disclosure.first} through ${disclosure.last}`;
 
 const UnconvertedDisclosure = ({
   label,
