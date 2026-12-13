@@ -3008,7 +3008,7 @@ type InflationAreaListResponse struct {
 	Areas []InflationArea `json:"areas"`
 }
 
-// InflationIndexChoice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+// InflationIndexChoice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
 type InflationIndexChoice struct {
 	// Area A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
 	Area *string `json:"area,omitempty"`
@@ -3079,7 +3079,7 @@ type InflationIndexResponse struct {
 	// Area The chosen catalog area; null when no index is chosen.
 	Area *InflationArea `json:"area"`
 
-	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
 	Choice InflationIndexChoice `json:"choice"`
 
 	// First Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.

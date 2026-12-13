@@ -1553,7 +1553,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+ * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
  */
 export type InflationIndexChoice = {
     /**

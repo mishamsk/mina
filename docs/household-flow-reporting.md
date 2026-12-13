@@ -82,7 +82,7 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 ## Whole-Scope Summaries
 
 - Household, Category, and Tag reports show the current calendar-month total through today.
-- Their monthly average is the arithmetic mean of the three complete calendar months before the current month; zero-activity months count as zero.
+- Their monthly average is the arithmetic mean of the three complete calendar months before the current month; zero-activity months count as zero, and months without CPI in an adjusted report follow [Inflation Adjustment](#inflation-adjustment).
 - Month-over-month compares the most recent complete month with its preceding complete month. Year-over-year compares that month with the same month one year earlier.
 - A zero baseline or a null amount on either side produces an unavailable percentage, never zero or infinity.
 - Summary values and the adjustment/exchange exclusion disclosure use the full report scope and never respond to chart contributor filters.
@@ -97,7 +97,7 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 ## Trends
 
 - Every chart exposes one selected trend line, painted in high contrast above every bar.
-- Rolling average for a plotted bucket is the arithmetic mean of the three complete calendar buckets immediately before it. Zero-activity buckets count as zero; the current partial bucket uses the preceding three complete buckets.
+- Rolling average for a plotted bucket is the arithmetic mean of the three complete calendar buckets immediately before it. Zero-activity buckets count as zero, and empty buckets in an adjusted report follow [Inflation Adjustment](#inflation-adjustment); the current partial bucket uses the preceding three complete buckets.
 - Rolling sum is range-to-date: each point sums from the first visible bucket through that bucket. Its final point equals the filtered net total for the entire selected range.
 - Trend values retain signed net meaning and carry their own unconverted count.
 
