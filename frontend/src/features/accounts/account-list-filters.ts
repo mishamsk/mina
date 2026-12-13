@@ -2,7 +2,7 @@ import type { AccountType } from "@/api";
 import type { WidgetUrl } from "@/features/widget-url";
 import type { AccountListWidgetConfig } from "@/models/page-definition";
 
-/** Picker order; URL and request type selections follow it. */
+/** Picker order; URL and control type selections follow it. */
 export const accountTypes: readonly AccountType[] = [
   "owned",
   "party",

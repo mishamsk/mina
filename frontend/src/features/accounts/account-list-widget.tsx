@@ -21,7 +21,6 @@ import type {
   AccountListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
-import { widgetStateKey } from "@/store";
 
 import { readAccountListFilters } from "./account-list-filters";
 import { AccountsSidePanel } from "./accounts-side-panel";
@@ -46,7 +45,6 @@ interface Notice {
  */
 export const AccountListWidget = ({
   config,
-  pageId,
   widgetId,
 }: WidgetProps<AccountListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,8 +57,7 @@ export const AccountListWidget = ({
       : undefined;
   const filters = readAccountListFilters(searchParams, widgetUrl, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
-  const chartConsumer = widgetStateKey(pageId, widgetId);
-  const accountsPage = useAccountsResource(chartConsumer, {
+  const accountsPage = useAccountsResource({
     accountTypes: typeFilter,
     includeHidden,
     q: search,
@@ -221,24 +218,8 @@ export const AccountListWidget = ({
     />
   );
 
-  return (
+  const body = (
     <>
-      {headerSlots ? (
-        <>
-          {headerSlots.actions
-            ? createPortal(newAccountAction, headerSlots.actions)
-            : null}
-          {headerSlots.toolbar
-            ? createPortal(toolbar, headerSlots.toolbar)
-            : null}
-        </>
-      ) : (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          {toolbar}
-          {newAccountAction}
-        </div>
-      )}
-
       <div className="min-h-0 flex-1">
         <AccountsTree
           accounts={accountsPage.snapshot?.accounts}
@@ -255,7 +236,7 @@ export const AccountListWidget = ({
           onNotice={showNotice}
           onRestructurePath={openRestructureDialog}
           onRetry={() => {
-            void refreshAccountsPage(chartConsumer);
+            void refreshAccountsPage();
           }}
           searchInputId={searchInputId}
         />
@@ -292,5 +273,23 @@ export const AccountListWidget = ({
         />
       ) : null}
     </>
+  );
+
+  return headerSlots ? (
+    <>
+      {headerSlots.actions
+        ? createPortal(newAccountAction, headerSlots.actions)
+        : null}
+      {headerSlots.toolbar ? createPortal(toolbar, headerSlots.toolbar) : null}
+      {body}
+    </>
+  ) : (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {toolbar}
+        {newAccountAction}
+      </div>
+      {body}
+    </div>
   );
 };

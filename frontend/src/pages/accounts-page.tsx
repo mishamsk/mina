@@ -6,6 +6,9 @@ import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { WidgetHost } from "@/features/widget-host";
 import { accountsPageDefinition } from "@/models/page-definition";
 
+// Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
+const offersHeaderSlots = accountsPageDefinition.primary_widget !== undefined;
+
 export const AccountsPage = () => {
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
@@ -26,11 +29,21 @@ export const AccountsPage = () => {
             state.
           </PageHelp>
         }
-        actions={<div ref={setActionsSlot} className="contents" />}
-        toolbar={<div ref={setToolbarSlot} className="contents" />}
+        actions={
+          offersHeaderSlots ? (
+            <div ref={setActionsSlot} className="contents" />
+          ) : undefined
+        }
+        toolbar={
+          offersHeaderSlots ? (
+            <div ref={setToolbarSlot} className="contents" />
+          ) : undefined
+        }
       />
 
-      <PageHeaderSlotsContext value={headerSlots}>
+      <PageHeaderSlotsContext
+        value={offersHeaderSlots ? headerSlots : undefined}
+      >
         <WidgetHost definition={accountsPageDefinition} />
       </PageHeaderSlotsContext>
     </section>
