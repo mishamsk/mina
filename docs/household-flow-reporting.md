@@ -58,19 +58,16 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 
 [`docs/inflation-semantics.md`](inflation-semantics.md) owns the CPI area choice, the stored index, and its coverage.
 
-- `inflation_adjustment` is `none` (default) or `cpi`. `inflation_base_period` is a `YYYY-MM` month accepted only with `cpi`; it defaults to the index's `last` and must lie inside `first`..`last`. A request without either field is the nominal report with no CPI prerequisite.
-- The dataset echoes both effective values. An adjusted dataset carries an `inflation` disclosure: source, area and its label, base month, `first`, `last`, and the retrieval time. Index values are published through `last`; later months assume no further inflation.
+- `inflation_adjustment` is `none` (default) or `cpi`. `inflation_base_period` is a `YYYY-MM` month accepted only with `cpi`; it defaults to the index's `last`. A request without either field is the nominal report with no CPI prerequisite.
+- The dataset echoes both effective values; the base month is null when neither the request nor the index names one. Every adjusted dataset carries an `inflation` disclosure: source, area and its label (null when no area is chosen), base month, `first`, `last`, and the retrieval time (null when nothing is loaded). The index has values from `first` through 6 months after `last`.
 - In adjusted mode every amount field keeps its name and is USD of the base month: `adjusted = amount_usd × index(base month) ÷ index(month of initiated_date)`, computed exactly in scaled integers and rounded half-even once to 8 decimals. A record in the base month keeps its amount, signs are preserved, and a result outside `DECIMAL(18,8)` fails the report.
 - The adjustment is applied once, where the economic components are formed, so ranks, stacks, totals, top-line summaries, comparisons, and trends all read the adjusted basis; a year bucket sums records each adjusted by its own month.
-- Records that need an index are the scope's component records with `amount_usd`, dated from the report's analysis start (the earlier of the trend lookback and the 14-month summary lookback) through today. Older records are neither adjusted nor checked. A record without `amount_usd` stays unconverted and disclosed as in nominal reports and never needs an index.
-- Refusals use the ordinary `code` and `message` error, checked in this order:
-  1. A malformed base month: 400 `invalid_request` naming the `YYYY-MM` form. A well-formed base month without `cpi`: 400 `invalid_request` saying it is accepted only with `inflation_adjustment=cpi`.
-  2. No index chosen: 409 `conflict`; choose a geography.
-  3. Nothing loaded for the chosen index: 409 `conflict`; run the load.
-  4. A base month outside coverage: 400 `invalid_request` naming `first` and `last`.
-  5. A record that needs an index is before `first`: 409 `conflict` naming `first`; pick a later window or another geography.
-  6. A record that needs an index is more than 6 months after `last`: 409 `conflict` naming `last`; run the load.
-- Readiness never refuses a report by itself: a stale index still serves a report with no activity in the months it does not cover. Clients that need the index state as data read the index endpoint.
+- A month has CPI when the index has a value for it; with no area chosen or nothing loaded, no month has CPI. The base month is valued the same way, and when it has no CPI, no month counts as having CPI.
+- Months count from the report's analysis start (the earlier of the trend lookback and the 14-month summary lookback) through the current month. Every amount that covers a month without CPI is null, whether or not the month holds transactions; it never depends on which records exist, have a USD value, or are filtered. Every other amount is computed, so a covered month without activity reads zero, and unconverted counts are unchanged.
+- A period covering a month without CPI is empty: no stacks and a null total for every bar group, even for a partly covered year. Its records add zero to ranking magnitude but retain their contributors.
+- A rolling average is null if any of the three preceding periods is empty, including in the lookback. A rolling sum is null from the first empty visible period onward. Top-line values always use their own months, including each comparison side, regardless of chart grain.
+- A report request never fails because of CPI. Only two mistakes in the request text fail it, the same in every index state: a malformed base month (400 `invalid_request` naming the `YYYY-MM` form) and a base month without `cpi` (400 `invalid_request` saying it is accepted only with `inflation_adjustment=cpi`).
+- A stale index still serves adjusted reports; the current month then has no CPI, so it and every top-line value that reads it are null. Clients that need the index state as data read the index endpoint.
 - Entity transaction previews, excluded-activity counts, and everything outside flow reports stay nominal; foreign-currency activity is adjusted from its stored USD value and never re-valued.
 
 ## Period Dataset
@@ -85,22 +82,22 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 ## Whole-Scope Summaries
 
 - Household, Category, and Tag reports show the current calendar-month total through today.
-- Their monthly average is the arithmetic mean of the three complete calendar months before the current month; zero-activity months count as zero.
+- Their monthly average is the arithmetic mean of the three complete calendar months before the current month; zero-activity months count as zero, and months without CPI in an adjusted report follow [Inflation Adjustment](#inflation-adjustment).
 - Month-over-month compares the most recent complete month with its preceding complete month. Year-over-year compares that month with the same month one year earlier.
-- A zero comparison baseline produces an unavailable percentage, never zero or infinity.
+- A zero baseline or a null amount on either side produces an unavailable percentage, never zero or infinity.
 - Summary values and the adjustment/exchange exclusion disclosure use the full report scope and never respond to chart contributor filters.
 
 ## Contributor Filtering
 
 - Every named breakdown item and `Other` is a server-applied chart filter.
 - Filters use stable identities from the ranked dataset. Ranking and `Other` membership do not change when contributors are excluded.
-- Selecting all contributors returns the unfiltered chart. Selecting none returns the complete requested period spine with zero stacks, zero totals, zero unconverted counts, and a trend computed from those retained zeros.
+- Selecting all contributors returns the unfiltered chart. Selecting none returns the complete requested period spine with no stacks, zero unconverted counts, and totals and trends computed from zeros subject to the same CPI gaps.
 - The server recomputes stacks, period group totals, conversion disclosure, and the selected trend from retained contributors. The browser performs no accounting or trend arithmetic.
 
 ## Trends
 
 - Every chart exposes one selected trend line, painted in high contrast above every bar.
-- Rolling average for a plotted bucket is the arithmetic mean of the three complete calendar buckets immediately before it. Zero-activity buckets count as zero; the current partial bucket uses the preceding three complete buckets.
+- Rolling average for a plotted bucket is the arithmetic mean of the three complete calendar buckets immediately before it. Zero-activity buckets count as zero, and empty buckets in an adjusted report follow [Inflation Adjustment](#inflation-adjustment); the current partial bucket uses the preceding three complete buckets.
 - Rolling sum is range-to-date: each point sums from the first visible bucket through that bucket. Its final point equals the filtered net total for the entire selected range.
 - Trend values retain signed net meaning and carry their own unconverted count.
 

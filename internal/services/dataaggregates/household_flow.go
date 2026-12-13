@@ -2,7 +2,6 @@ package dataaggregates
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
@@ -136,9 +135,9 @@ type AccountingHistoryRange struct {
 	EndDate   values.CivilDate
 }
 
-// MetricValue is one USD-equivalent aggregate and its conversion disclosure.
+// MetricValue is one USD-equivalent aggregate and its conversion disclosure. Missing CPI makes the amount nil.
 type MetricValue struct {
-	AmountUSD        values.Decimal
+	AmountUSD        *values.Decimal
 	UnconvertedCount int64
 }
 
@@ -181,10 +180,10 @@ type StackValue struct {
 	UnconvertedCount int64
 }
 
-// BarGroupTotal is one filtered total across every retained contributor.
+// BarGroupTotal is one filtered total across every retained contributor. Empty periods have nil amounts.
 type BarGroupTotal struct {
 	BarGroup         BarGroup
-	AmountUSD        values.Decimal
+	AmountUSD        *values.Decimal
 	UnconvertedCount int64
 }
 
@@ -204,15 +203,17 @@ type ExcludedActivity struct {
 }
 
 // InflationDisclosure states the index behind a CPI-adjusted dataset; amounts are USD of BaseMonth.
-// Values are published through Last; later months assume no further inflation.
+// The index has a value from First through six months after Last. Source, Area, and AreaLabel are nil when no area is
+// chosen; First, Last, and RetrievedAt are nil when nothing is loaded; BaseMonth is nil when neither the request nor
+// the index names one.
 type InflationDisclosure struct {
-	Source      string
-	Area        string
-	AreaLabel   string
-	BaseMonth   values.CivilDate
-	First       values.CivilDate
-	Last        values.CivilDate
-	RetrievedAt time.Time
+	Source      *string
+	Area        *string
+	AreaLabel   *string
+	BaseMonth   *values.CivilDate
+	First       *values.CivilDate
+	Last        *values.CivilDate
+	RetrievedAt *time.Time
 }
 
 // Dataset is the repository-computed report portion.
@@ -246,21 +247,13 @@ type Query struct {
 	Inflation           *InflationQuery
 }
 
-// InflationQuery asks the repository to adjust component amounts by one stored index series.
+// InflationQuery asks the repository to adjust component amounts by one stored index series. Source and Series are
+// empty when no area is chosen. A month has CPI when the series' dense index has a value for it; every amount that
+// covers a month without CPI is null, and a nil BaseMonth or one without CPI leaves every month without CPI.
 type InflationQuery struct {
 	Source    string
 	Series    string
-	BaseMonth values.CivilDate
-	// CheckActivity runs inside the report's read, before any adjustment, with the months of
-	// records that need an index; its error ends the report.
-	CheckActivity func(ActivityMonths) error
-}
-
-// ActivityMonths is the month range of the scope's records that need an index.
-type ActivityMonths struct {
-	Found    bool
-	Earliest values.CivilDate
-	Latest   values.CivilDate
+	BaseMonth *values.CivilDate
 }
 
 // Repository computes household-flow aggregate datasets in DuckDB.
@@ -509,47 +502,27 @@ func (s *Service) query(ctx context.Context, index InflationIndexReader, scope S
 	return query, disclosure, nil
 }
 
-// resolveInflation applies refusals 2-4 and installs the activity check for refusals 5 and 6.
 func resolveInflation(ctx context.Context, reader InflationIndexReader, query *Query, basePeriod *values.CivilDate) (*InflationDisclosure, error) {
 	index, err := reader.Resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
-	switch index.Readiness {
-	case inflation.ReadinessNotConfigured:
-		return nil, services.Conflict("no inflation index is chosen; choose a geography by replacing the inflation-index household config section")
-	case inflation.ReadinessNoData:
-		return nil, services.Conflict(fmt.Sprintf("no CPI data is loaded for %s; run the inflation index load", index.Area.Label))
+	query.Inflation = &InflationQuery{Source: index.Choice.Source, Series: index.Series, BaseMonth: basePeriod}
+	disclosure := &InflationDisclosure{}
+	if index.Area != nil {
+		disclosure.Source, disclosure.Area, disclosure.AreaLabel = &index.Choice.Source, &index.Choice.Area, &index.Area.Label
 	}
-	first, last := index.Coverage.First, index.Coverage.Last
-	base := last
-	if basePeriod != nil {
-		base = *basePeriod
+	if index.Coverage != nil {
+		disclosure.First, disclosure.Last, disclosure.RetrievedAt = &index.Coverage.First, &index.Coverage.Last, &index.Coverage.RetrievedAt
+		if query.Inflation.BaseMonth == nil {
+			query.Inflation.BaseMonth = &index.Coverage.Last
+		}
 	}
-	if base.Time().Before(first.Time()) || base.Time().After(last.Time()) {
-		return nil, services.InvalidRequest(fmt.Sprintf("inflation_base_period must be between %s and %s", monthText(first), monthText(last)))
+	disclosure.BaseMonth = query.Inflation.BaseMonth
+	if disclosure.BaseMonth != nil {
+		query.Configuration.InflationBasePeriod = new(monthText(*disclosure.BaseMonth))
 	}
-	label := index.Area.Label
-	query.Configuration.InflationBasePeriod = new(monthText(base))
-	query.Inflation = &InflationQuery{
-		Source: index.Choice.Source, Series: index.Series, BaseMonth: base,
-		CheckActivity: func(activity ActivityMonths) error {
-			if !activity.Found {
-				return nil
-			}
-			if activity.Earliest.Time().Before(first.Time()) {
-				return services.Conflict(fmt.Sprintf("this report has activity before %s, the first month of the %s CPI index; pick a later window or another geography", monthText(first), label))
-			}
-			if inflation.MonthsBetween(last, activity.Latest) > inflation.MaxEstimateMonths {
-				return services.Conflict(fmt.Sprintf("this report has activity more than %d months after %s, the latest published month of the %s CPI index; run the inflation index load", inflation.MaxEstimateMonths, monthText(last), label))
-			}
-			return nil
-		},
-	}
-	return &InflationDisclosure{
-		Source: index.Choice.Source, Area: index.Choice.Area, AreaLabel: label,
-		BaseMonth: base, First: first, Last: last, RetrievedAt: index.Coverage.RetrievedAt,
-	}, nil
+	return disclosure, nil
 }
 
 func monthText(month values.CivilDate) string {

@@ -15,7 +15,7 @@ This document is the semantic ground truth for the household's CPI index choice.
 - The choice is the `inflation-index` household config section, replaced through the generic household config operations; see [household config sections](settings-architecture.md#household-config-sections).
 - The value is exactly `{}` or exactly `{"source": "bls-cpi-u", "area": "<catalog code>"}`.
 - One field without the other, any other field, an unknown source, or an area outside the catalog is rejected.
-- `{}` is the default and means no index is chosen: reports stay nominal and an adjusted request is refused.
+- `{}` is the default and means no index is chosen: reports stay nominal and an adjusted report has no amounts.
 - There is no automatic or national-by-default value. A later source adds a `source` value and never changes what a stored value means.
 - Replacing the value validates against the catalog and commits; it never loads data.
 
@@ -36,7 +36,7 @@ This document is the semantic ground truth for the household's CPI index choice.
 - Long-running hosts with automatic operations run it at startup and on the daily UTC schedule while `[inflation] automatic_loading_enabled` (`MINA_INFLATION_AUTO_LOAD_ENABLED`, default `true`) is on; `[inflation] load_schedule_utc` defaults to `0 15 * * *`. A manual start works in every app profile.
 - `[inflation.bls] base_url` (`MINA_INFLATION_BLS_BASE_URL`) selects the BLS endpoint. A host with loading off or without network keeps serving adjusted reports from stored observations, and the household's choice stays in place.
 - Reports and index reads never contact the provider.
-- How flow reports use the index — adjustment arithmetic, disclosure, and refusals — is owned by [household flow reporting](household-flow-reporting.md#inflation-adjustment).
+- How flow reports use the index — adjustment arithmetic, disclosure, and missing amounts — is owned by [household flow reporting](household-flow-reporting.md#inflation-adjustment).
 
 ## BLS Provider
 
