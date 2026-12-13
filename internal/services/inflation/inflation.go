@@ -18,7 +18,7 @@ const MaxEstimateMonths = 6
 // ErrInvalidObservations identifies a load batch that breaks the observation write rules.
 var ErrInvalidObservations = errors.New("invalid inflation index observations")
 
-// Readiness describes whether the chosen index can serve adjusted reports.
+// Readiness describes whether the chosen index is chosen, loaded, and current.
 type Readiness string
 
 const (

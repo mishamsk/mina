@@ -91,7 +91,7 @@ interface EntityOverviewPageProps {
   readonly request?: EntityOverviewRequest;
 }
 
-type ChartDatum = Record<string, number | string> & {
+type ChartDatum = Record<string, number | string | null> & {
   readonly period: string;
   readonly periodLabel: string;
 };
@@ -118,14 +118,17 @@ const USDValue = ({
   amount,
   positiveSign = false,
 }: {
-  readonly amount: string;
+  readonly amount: string | null;
   readonly positiveSign?: boolean;
-}) => (
-  <>
-    {formatUSDAmount(amount, positiveSign)}{" "}
-    <span className="text-muted-foreground font-normal">USD</span>
-  </>
-);
+}) =>
+  amount === null ? (
+    "Unavailable"
+  ) : (
+    <>
+      {formatUSDAmount(amount, positiveSign)}{" "}
+      <span className="text-muted-foreground font-normal">USD</span>
+    </>
+  );
 
 const monthLabel = (value: string, long = false): string => {
   const [year = "0", month = "1"] = value.split("-");
@@ -170,14 +173,26 @@ const metricLabel = (dataset: HouseholdFlowDataset): string =>
   })[dataset.configuration.core_metric];
 
 const inflationSourceLabels: Record<
-  HouseholdFlowInflationDisclosure["source"],
+  NonNullable<HouseholdFlowInflationDisclosure["source"]>,
   string
 > = { "bls-cpi-u": "CPI-U" };
 
-const inflationCaption = (
-  disclosure: HouseholdFlowInflationDisclosure,
-): string =>
-  `${disclosure.base_period} dollars · ${inflationSourceLabels[disclosure.source]} ${disclosure.area_label} · CPI through ${disclosure.last}`;
+const inflationCaption = ({
+  source,
+  area_label,
+  base_period,
+  first,
+  last,
+}: HouseholdFlowInflationDisclosure): string => {
+  if (source === null || area_label === null) {
+    return "Real dollars · no CPI geography chosen";
+  }
+  const index = `${inflationSourceLabels[source]} ${area_label}`;
+  if (first === null || last === null) {
+    return `Real dollars · ${index} · CPI index not loaded`;
+  }
+  return `${base_period} dollars · ${index} · CPI ${first} through ${last}`;
+};
 
 const UnconvertedDisclosure = ({
   label,
@@ -286,6 +301,9 @@ export const FlowReportTopLine = ({
 const chartKey = (seriesIndex: number, barGroup: string): string =>
   `series_${seriesIndex}_${barGroup}`;
 
+const tooltipAmount = (value: unknown): string | null =>
+  typeof value === "string" ? value : null;
+
 const totalKey = (barGroup: string): string => `total_${barGroup}`;
 
 const barGroupLabel = (value: string): string =>
@@ -296,10 +314,13 @@ const chartPresentation = (dataset: HouseholdFlowDataset) => {
     dataset.breakdown.map((series, index) => [series.series_id, index]),
   );
   const data: ChartDatum[] = dataset.periods.map((period) => {
-    const row: Record<string, number | string> = {
+    const row: Record<string, number | string | null> = {
       period: period.label,
       periodLabel: periodLabel(period.label, dataset.configuration.grain),
-      overlay_trend: Number(period.trend.amount_usd),
+      overlay_trend:
+        period.trend.amount_usd === null
+          ? null
+          : Number(period.trend.amount_usd),
       overlay_trend_decimal: period.trend.amount_usd,
       overlay_trend_unconverted: period.trend.unconverted_count,
     };
@@ -894,7 +915,7 @@ const FlowChart = ({
       data-testid="entity-overview-chart"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
+        <div className="min-w-0 grow basis-64">
           <h2
             id="entity-overview-chart-title"
             className="font-heading text-sm font-semibold uppercase"
@@ -1011,8 +1032,8 @@ const FlowChart = ({
                             <span>{trendLabel}</span>
                             <span className="shrink-0 text-right font-mono tabular-nums">
                               <USDValue
-                                amount={String(
-                                  item.payload?.overlay_trend_decimal ?? 0,
+                                amount={tooltipAmount(
+                                  item.payload?.overlay_trend_decimal,
                                 )}
                                 positiveSign={signedValues}
                               />
@@ -1051,8 +1072,8 @@ const FlowChart = ({
                                   </span>
                                   <span className="shrink-0 text-right font-mono tabular-nums">
                                     <USDValue
-                                      amount={String(
-                                        item.payload?.[groupKey] ?? 0,
+                                      amount={tooltipAmount(
+                                        item.payload?.[groupKey],
                                       )}
                                       positiveSign={signedValues}
                                     />

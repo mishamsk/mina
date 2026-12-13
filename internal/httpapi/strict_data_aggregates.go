@@ -146,7 +146,7 @@ func flowDatasetAPIResponse(dataset dataaggregates.Dataset) openapi.HouseholdFlo
 		barGroupTotals := make([]openapi.HouseholdFlowBarGroupTotal, 0, len(period.BarGroupTotals))
 		for _, total := range period.BarGroupTotals {
 			barGroupTotals = append(barGroupTotals, openapi.HouseholdFlowBarGroupTotal{
-				BarGroup: openapi.HouseholdFlowBarGroup(total.BarGroup), AmountUsd: total.AmountUSD.String(),
+				BarGroup: openapi.HouseholdFlowBarGroup(total.BarGroup), AmountUsd: nullableDecimalString(total.AmountUSD),
 				UnconvertedCount: total.UnconvertedCount,
 			})
 		}
@@ -193,8 +193,8 @@ func flowInflationAPIResponse(disclosure *dataaggregates.InflationDisclosure) *o
 		return nil
 	}
 	return &openapi.HouseholdFlowInflationDisclosure{
-		Source: openapi.HouseholdFlowInflationDisclosureSource(disclosure.Source), Area: disclosure.Area, AreaLabel: disclosure.AreaLabel,
-		BasePeriod: monthLabel(disclosure.BaseMonth), First: monthLabel(disclosure.First), Last: monthLabel(disclosure.Last),
+		Source: disclosure.Source, Area: disclosure.Area, AreaLabel: disclosure.AreaLabel,
+		BasePeriod: nullableMonthLabel(disclosure.BaseMonth), First: nullableMonthLabel(disclosure.First), Last: nullableMonthLabel(disclosure.Last),
 		RetrievedAt: disclosure.RetrievedAt,
 	}
 }
@@ -210,18 +210,13 @@ func flowTopLineAPIResponse(top dataaggregates.TopLine) openapi.HouseholdFlowTop
 }
 
 func flowComparisonAPIResponse(comparison dataaggregates.Comparison) openapi.HouseholdFlowComparison {
-	var changePercent *string
-	if comparison.ChangePercent != nil {
-		value := comparison.ChangePercent.String()
-		changePercent = &value
-	}
 	return openapi.HouseholdFlowComparison{
 		CurrentMonth: comparison.CurrentMonth, BaselineMonth: comparison.BaselineMonth,
 		Current: flowMetricAPIResponse(comparison.Current), Baseline: flowMetricAPIResponse(comparison.Baseline),
-		ChangePercent: changePercent,
+		ChangePercent: nullableDecimalString(comparison.ChangePercent),
 	}
 }
 
 func flowMetricAPIResponse(value dataaggregates.MetricValue) openapi.HouseholdFlowMetricValue {
-	return openapi.HouseholdFlowMetricValue{AmountUsd: value.AmountUSD.String(), UnconvertedCount: value.UnconvertedCount}
+	return openapi.HouseholdFlowMetricValue{AmountUsd: nullableDecimalString(value.AmountUSD), UnconvertedCount: value.UnconvertedCount}
 }

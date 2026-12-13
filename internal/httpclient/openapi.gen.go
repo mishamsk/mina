@@ -568,21 +568,6 @@ func (e HouseholdFlowInflationAdjustment) Valid() bool {
 	}
 }
 
-// Defines values for HouseholdFlowInflationDisclosureSource.
-const (
-	HouseholdFlowInflationDisclosureSourceBlsCpiU HouseholdFlowInflationDisclosureSource = "bls-cpi-u"
-)
-
-// Valid indicates whether the value is a known member of the HouseholdFlowInflationDisclosureSource enum.
-func (e HouseholdFlowInflationDisclosureSource) Valid() bool {
-	switch e {
-	case HouseholdFlowInflationDisclosureSourceBlsCpiU:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for HouseholdFlowScopeKind.
 const (
 	HouseholdFlowScopeKindGroup HouseholdFlowScopeKind = "group"
@@ -642,13 +627,13 @@ func (e InflationAreaKind) Valid() bool {
 
 // Defines values for InflationIndexChoiceSource.
 const (
-	InflationIndexChoiceSourceBlsCpiU InflationIndexChoiceSource = "bls-cpi-u"
+	BlsCpiU InflationIndexChoiceSource = "bls-cpi-u"
 )
 
 // Valid indicates whether the value is a known member of the InflationIndexChoiceSource enum.
 func (e InflationIndexChoiceSource) Valid() bool {
 	switch e {
-	case InflationIndexChoiceSourceBlsCpiU:
+	case BlsCpiU:
 		return true
 	default:
 		return false
@@ -2846,8 +2831,8 @@ type HouseholdFlowBarGroup string
 
 // HouseholdFlowBarGroupTotal defines model for HouseholdFlowBarGroupTotal.
 type HouseholdFlowBarGroupTotal struct {
-	// AmountUsd JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
-	AmountUsd        string                `json:"amount_usd"`
+	// AmountUsd JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+	AmountUsd        *string               `json:"amount_usd"`
 	BarGroup         HouseholdFlowBarGroup `json:"bar_group"`
 	UnconvertedCount int64                 `json:"unconverted_count"`
 }
@@ -2871,7 +2856,7 @@ type HouseholdFlowComparison struct {
 	Baseline      HouseholdFlowMetricValue `json:"baseline"`
 	BaselineMonth string                   `json:"baseline_month"`
 
-	// ChangePercent JSON string, not a JSON number. Signed DECIMAL(18,8) percentage, or null when the comparison baseline is zero.
+	// ChangePercent JSON string, not a JSON number. Signed DECIMAL(18,8) percentage, or null when either amount is null or the baseline is zero.
 	ChangePercent *string                  `json:"change_percent"`
 	Current       HouseholdFlowMetricValue `json:"current"`
 	CurrentMonth  string                   `json:"current_month"`
@@ -2887,7 +2872,7 @@ type HouseholdFlowConfiguration struct {
 	Grain                  HouseholdFlowGrain               `json:"grain"`
 	InflationAdjustment    HouseholdFlowInflationAdjustment `json:"inflation_adjustment"`
 
-	// InflationBasePeriod Effective base month of a CPI-adjusted dataset; null for nominal datasets.
+	// InflationBasePeriod Effective base month of a CPI-adjusted dataset, the requested month or otherwise the index's `last`; null for nominal datasets and for adjusted datasets with neither.
 	InflationBasePeriod *string            `json:"inflation_base_period"`
 	NamedSeriesCount    int                `json:"named_series_count"`
 	PeriodCount         int                `json:"period_count"`
@@ -2903,7 +2888,7 @@ type HouseholdFlowDataset struct {
 	Configuration    HouseholdFlowConfiguration     `json:"configuration"`
 	ExcludedActivity HouseholdFlowExcludedActivity  `json:"excluded_activity"`
 
-	// Inflation Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+	// Inflation Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
 	Inflation *HouseholdFlowInflationDisclosure `json:"inflation,omitempty"`
 	Periods   []HouseholdFlowPeriod             `json:"periods"`
 	TopLine   HouseholdFlowTopLine              `json:"top_line"`
@@ -2931,24 +2916,34 @@ type HouseholdFlowGrain string
 // HouseholdFlowInflationAdjustment defines model for HouseholdFlowInflationAdjustment.
 type HouseholdFlowInflationAdjustment string
 
-// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
 type HouseholdFlowInflationDisclosure struct {
-	Area        string                                 `json:"area"`
-	AreaLabel   string                                 `json:"area_label"`
-	BasePeriod  string                                 `json:"base_period"`
-	First       string                                 `json:"first"`
-	Last        string                                 `json:"last"`
-	RetrievedAt time.Time                              `json:"retrieved_at"`
-	Source      HouseholdFlowInflationDisclosureSource `json:"source"`
-}
+	// Area Null when no area is chosen.
+	Area *string `json:"area"`
 
-// HouseholdFlowInflationDisclosureSource defines model for HouseholdFlowInflationDisclosure.Source.
-type HouseholdFlowInflationDisclosureSource string
+	// AreaLabel Null when no area is chosen.
+	AreaLabel *string `json:"area_label"`
+
+	// BasePeriod Equals `configuration.inflation_base_period`.
+	BasePeriod *string `json:"base_period"`
+
+	// First Null when nothing is loaded for the chosen area.
+	First *string `json:"first"`
+
+	// Last Null when nothing is loaded for the chosen area.
+	Last *string `json:"last"`
+
+	// RetrievedAt Null when nothing is loaded for the chosen area.
+	RetrievedAt *time.Time `json:"retrieved_at"`
+
+	// Source The index source; null when no area is chosen.
+	Source *string `json:"source"`
+}
 
 // HouseholdFlowMetricValue defines model for HouseholdFlowMetricValue.
 type HouseholdFlowMetricValue struct {
-	// AmountUsd JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits.
-	AmountUsd string `json:"amount_usd"`
+	// AmountUsd JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+	AmountUsd *string `json:"amount_usd"`
 
 	// UnconvertedCount Count of contributing economic records without USD conversion; transfer movement is excluded.
 	UnconvertedCount int64 `json:"unconverted_count"`
@@ -3013,7 +3008,7 @@ type InflationAreaListResponse struct {
 	Areas []InflationArea `json:"areas"`
 }
 
-// InflationIndexChoice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+// InflationIndexChoice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
 type InflationIndexChoice struct {
 	// Area A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
 	Area *string `json:"area,omitempty"`
@@ -3076,7 +3071,7 @@ type InflationIndexMonth struct {
 // InflationIndexMonthKind `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
 type InflationIndexMonthKind string
 
-// InflationIndexReadiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+// InflationIndexReadiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 type InflationIndexReadiness string
 
 // InflationIndexResponse defines model for InflationIndexResponse.
@@ -3084,7 +3079,7 @@ type InflationIndexResponse struct {
 	// Area The chosen catalog area; null when no index is chosen.
 	Area *InflationArea `json:"area"`
 
-	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; reports stay nominal) or exactly both `source` and `area`.
+	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
 	Choice InflationIndexChoice `json:"choice"`
 
 	// First Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
@@ -3099,7 +3094,7 @@ type InflationIndexResponse struct {
 	// Notice Source notice to show with values derived from the index; null when no index is chosen.
 	Notice *string `json:"notice"`
 
-	// Readiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+	// Readiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 	Readiness InflationIndexReadiness `json:"readiness"`
 
 	// RetrievedAt Latest time any observation of the chosen series was loaded.
@@ -4264,10 +4259,10 @@ type GetCategoryGroupOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
-	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
@@ -4317,10 +4312,10 @@ type GetCategoryOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
-	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
@@ -4469,10 +4464,10 @@ type GetHouseholdFlowReportParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
-	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
@@ -4673,10 +4668,10 @@ type GetTagGroupOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
-	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
@@ -4726,10 +4721,10 @@ type GetTagOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
-	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
@@ -17141,7 +17136,6 @@ type GetCategoryGroupOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
-	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -17377,7 +17371,6 @@ type GetCategoryOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
-	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -18105,7 +18098,6 @@ type GetHouseholdFlowReportResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON405      *MethodNotAllowed
-	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -18870,7 +18862,6 @@ type GetTagGroupOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
-	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -19106,7 +19097,6 @@ type GetTagOverviewResponse struct {
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
-	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -23420,13 +23410,6 @@ func ParseGetCategoryGroupOverviewResponse(rsp *http.Response) (*GetCategoryGrou
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	}
 
 	return response, nil
@@ -23783,13 +23766,6 @@ func ParseGetCategoryOverviewResponse(rsp *http.Response) (*GetCategoryOverviewR
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 
@@ -24831,13 +24807,6 @@ func ParseGetHouseholdFlowReportResponse(rsp *http.Response) (*GetHouseholdFlowR
 			return nil, err
 		}
 		response.JSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 
@@ -25955,13 +25924,6 @@ func ParseGetTagGroupOverviewResponse(rsp *http.Response) (*GetTagGroupOverviewR
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	}
 
 	return response, nil
@@ -26318,13 +26280,6 @@ func ParseGetTagOverviewResponse(rsp *http.Response) (*GetTagOverviewResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 

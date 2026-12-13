@@ -89,7 +89,7 @@ func categoryOverviewResponse(t *testing.T, client *apptest.Client, id int64, pa
 	return response
 }
 
-func requireRefusal(t *testing.T, label string, status int, body []byte, wantStatus int, wantCode string, fragments ...string) {
+func requireRequestError(t *testing.T, label string, status int, body []byte, wantStatus int, wantCode string, fragments ...string) {
 	t.Helper()
 	if status != wantStatus || !strings.Contains(string(body), `"code":"`+wantCode+`"`) {
 		t.Fatalf("%s = %d %s, want %d %s", label, status, body, wantStatus, wantCode)
@@ -103,13 +103,58 @@ func requireRefusal(t *testing.T, label string, status int, body []byte, wantSta
 
 func requireDisclosure(t *testing.T, dataset httpclient.HouseholdFlowDataset, base string, first string, last string) {
 	t.Helper()
-	if dataset.Configuration.InflationAdjustment != httpclient.Cpi || dataset.Configuration.InflationBasePeriod == nil || *dataset.Configuration.InflationBasePeriod != base {
-		t.Fatalf("configuration echo = %+v, want cpi based on %s", dataset.Configuration, base)
+	requireIndexState(t, dataset, base, true, true)
+	if disclosure := dataset.Inflation; *disclosure.First != first || *disclosure.Last != last {
+		t.Fatalf("disclosure covers %s..%s, want %s..%s", *disclosure.First, *disclosure.Last, first, last)
+	}
+}
+
+// requireIndexState checks the echoed base month ("" for none) and which disclosure fields the index state fills.
+func requireIndexState(t *testing.T, dataset httpclient.HouseholdFlowDataset, base string, chosen, loaded bool) {
+	t.Helper()
+	if dataset.Configuration.InflationAdjustment != httpclient.Cpi || amountText(dataset.Configuration.InflationBasePeriod) != nullableText(base) {
+		t.Fatalf("configuration echo = %+v, want cpi based on %s", dataset.Configuration, nullableText(base))
 	}
 	disclosure := dataset.Inflation
-	if disclosure == nil || disclosure.Source != httpclient.HouseholdFlowInflationDisclosureSourceBlsCpiU || disclosure.Area != "0000" || disclosure.AreaLabel != "U.S. city average" ||
-		disclosure.BasePeriod != base || disclosure.First != first || disclosure.Last != last || disclosure.RetrievedAt.IsZero() {
-		t.Fatalf("disclosure = %+v, want national index %s..%s based on %s", disclosure, first, last, base)
+	if disclosure == nil || amountText(disclosure.BasePeriod) != nullableText(base) {
+		t.Fatalf("disclosure = %+v, want base %s", disclosure, nullableText(base))
+	}
+	if gotChosen := disclosure.Source != nil && *disclosure.Source == "bls-cpi-u" && disclosure.Area != nil && *disclosure.Area == "0000" &&
+		disclosure.AreaLabel != nil && *disclosure.AreaLabel == "U.S. city average"; gotChosen != chosen ||
+		(!chosen && (disclosure.Source != nil || disclosure.Area != nil || disclosure.AreaLabel != nil)) {
+		t.Fatalf("disclosure area = %+v, want chosen %t", disclosure, chosen)
+	}
+	if gotLoaded := disclosure.First != nil && disclosure.Last != nil && disclosure.RetrievedAt != nil && !disclosure.RetrievedAt.IsZero(); gotLoaded != loaded ||
+		(!loaded && (disclosure.First != nil || disclosure.Last != nil || disclosure.RetrievedAt != nil)) {
+		t.Fatalf("disclosure coverage = %+v, want loaded %t", disclosure, loaded)
+	}
+}
+
+func nullableText(value string) string {
+	if value == "" {
+		return "null"
+	}
+	return value
+}
+
+// requireEveryAmountNull checks that no amount of the dataset has a value: every period is empty and has no trend.
+func requireEveryAmountNull(t *testing.T, label string, dataset httpclient.HouseholdFlowDataset) {
+	t.Helper()
+	top := dataset.TopLine
+	for _, amount := range []*string{
+		top.CurrentMonthTotal.AmountUsd, top.TrailingThreeMonthAverage.AmountUsd,
+		top.MonthOverMonth.Current.AmountUsd, top.MonthOverMonth.Baseline.AmountUsd, top.MonthOverMonth.ChangePercent,
+		top.YearOverYear.Current.AmountUsd, top.YearOverYear.Baseline.AmountUsd, top.YearOverYear.ChangePercent,
+	} {
+		if amount != nil {
+			t.Fatalf("%s top line = %+v, want every amount null", label, top)
+		}
+	}
+	for _, period := range dataset.Periods {
+		assertEmptyCPIPeriod(t, period, len(dataset.Configuration.BarGroups))
+		if period.Trend.AmountUsd != nil {
+			t.Fatalf("%s %s trend = %s, want null", label, period.Label, *period.Trend.AmountUsd)
+		}
 	}
 }
 
@@ -130,7 +175,7 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, leaf, "2026-02", "10.00000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-05", "12.34000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-07", "5.00000000")
-	if leaf.TopLine.YearOverYear.Baseline.AmountUsd != "20.00000000" || leaf.TopLine.YearOverYear.Current.AmountUsd != "5.00000000" {
+	if amountText(leaf.TopLine.YearOverYear.Baseline.AmountUsd) != "20.00000000" || amountText(leaf.TopLine.YearOverYear.Current.AmountUsd) != "5.00000000" {
 		t.Fatalf("year-over-year = %+v, want adjusted 2025-07 baseline", leaf.TopLine.YearOverYear)
 	}
 
@@ -139,12 +184,12 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, group, "2026-02", "10.00000000")
 	tag := getTagOverviewWithParams(t, f.client, summer, &httpclient.GetTagOverviewParams{InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tag, "2026-05", "2025-01", "2026-05")
-	if tag.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+	if amountText(tag.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
 		t.Fatalf("tag year-over-year baseline = %+v", tag.TopLine.YearOverYear)
 	}
 	tagGroup := getTagGroupOverviewWithParams(t, f.client, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tagGroup, "2026-05", "2025-01", "2026-05")
-	if tagGroup.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+	if amountText(tagGroup.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
 		t.Fatalf("tag group year-over-year baseline = %+v", tagGroup.TopLine.YearOverYear)
 	}
 	household := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
@@ -174,7 +219,7 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 		},
 	} {
 		code, body := status()
-		requireRefusal(t, label+" base month without cpi", code, body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
+		requireRequestError(t, label+" base month without cpi", code, body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
 	}
 }
 
@@ -318,38 +363,56 @@ func TestCPIAdjustedReportKeepsNominalSurfacesAndDefaults(t *testing.T) {
 	}
 }
 
-func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
-	// Today is 2026-12-15: month reports analyze activity from 2025-10, and the index below covers 2025-12..2026-05, carried through 2026-11.
+func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
+	// Today is 2026-12-15: month reports analyze 2025-10 onward, and the index below covers 2025-12..2026-05, carried through 2026-11.
 	f := newCPIReportFixture(t, apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-12-15T12:00:00Z"))))
-	early := f.category(t, "Refusal:Early")
-	late := f.category(t, "Refusal:Late")
-	covered := f.category(t, "Refusal:Covered")
-	old := f.category(t, "Refusal:Old")
-	unconverted := f.category(t, "Refusal:Unconverted")
-	// The analysis start is 2025-10-01: a record on that day is checked, one the day before is not.
+	early := f.category(t, "Coverage:Early")
+	late := f.category(t, "Coverage:Late")
+	covered := f.category(t, "Coverage:Covered")
+	old := f.category(t, "Coverage:Old")
+	unconverted := f.category(t, "Coverage:Unconverted")
+	// The analysis start is 2025-10-01: a record on that day is read, one the day before is not.
 	f.spend(t, "2025-10-01", early, "10.00")
 	f.spend(t, "2026-12-01", late, "10.00")
 	f.spend(t, "2026-03-01", covered, "10.00")
 	f.spend(t, "2025-09-30", old, "10.00")
-	edge := f.category(t, "Refusal:Edge")
+	edge := f.category(t, "Coverage:Edge")
 	f.spend(t, "2025-12-01", edge, "10.00")
 	f.spend(t, "2026-11-30", edge, "10.00")
 	foreign := f.unconvertedSpend(t, "2025-11-10", unconverted, "4.00")
 
 	malformed := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-3"))
-	requireRefusal(t, "malformed base month", malformed.StatusCode(), malformed.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+	requireRequestError(t, "malformed base month", malformed.StatusCode(), malformed.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
 	impossible := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-13"))
-	requireRefusal(t, "impossible base month", impossible.StatusCode(), impossible.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+	requireRequestError(t, "impossible base month", impossible.StatusCode(), impossible.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
 	withoutCPI := categoryOverviewResponse(t, f.client, covered, &httpclient.GetCategoryOverviewParams{InflationBasePeriod: apptest.StringPtr("2026-03")})
-	requireRefusal(t, "base month without cpi", withoutCPI.StatusCode(), withoutCPI.Body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
+	requireRequestError(t, "base month without cpi", withoutCPI.StatusCode(), withoutCPI.Body, http.StatusBadRequest, "invalid_request", "inflation_adjustment=cpi")
 
-	notChosen := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams(""))
-	requireRefusal(t, "no index chosen", notChosen.StatusCode(), notChosen.Body, http.StatusConflict, "conflict", "choose a geography")
+	// The household report holds the unconverted November record: its counts survive every all-null report.
+	cpi := httpclient.Cpi
+	requireUnconvertedNovember := func(label string, dataset httpclient.HouseholdFlowDataset) {
+		t.Helper()
+		requireEveryAmountNull(t, label, dataset)
+		if dataset.TopLine.YearOverYear.Baseline.UnconvertedCount != 1 || dataset.Periods[0].Trend.UnconvertedCount != 1 {
+			t.Fatalf("%s lost the unconverted November record: %+v", label, dataset.TopLine.YearOverYear.Baseline)
+		}
+	}
+	notChosen := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	requireIndexState(t, notChosen, "", false, false)
+	requireUnconvertedNovember("no area chosen", notChosen)
+	notChosenBase := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("2026-03")).Dataset
+	requireIndexState(t, notChosenBase, "2026-03", false, false)
+	requireEveryAmountNull(t, "no area chosen with a base month", notChosenBase)
+
 	f.client.ChooseInflationArea("0000")
-	notLoaded := categoryOverviewResponse(t, f.client, early, cpiCategoryParams(""))
-	requireRefusal(t, "nothing loaded", notLoaded.StatusCode(), notLoaded.Body, http.StatusConflict, "conflict", "U.S. city average", "run the inflation index load")
+	notLoaded := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	requireIndexState(t, notLoaded, "", true, false)
+	requireUnconvertedNovember("nothing loaded", notLoaded)
+	notLoadedBase := getCategoryOverviewWithParams(t, f.client, early, cpiCategoryParams("2026-03")).Dataset
+	requireIndexState(t, notLoadedBase, "2026-03", true, false)
+	requireEveryAmountNull(t, "nothing loaded with a base month", notLoadedBase)
 	malformedFirst := categoryOverviewResponse(t, f.client, early, cpiCategoryParams("June"))
-	requireRefusal(t, "malformed base month before readiness", malformedFirst.StatusCode(), malformedFirst.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
+	requireRequestError(t, "malformed base month before loading", malformedFirst.StatusCode(), malformedFirst.Body, http.StatusBadRequest, "invalid_request", "YYYY-MM")
 
 	setMonthly(f.fake, nationalSeries, "2025-12", "300", "301", "302", "303", "304", "305")
 	f.client.LoadInflationIndex()
@@ -357,42 +420,54 @@ func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
 		t.Fatalf("index readiness = %s, want stale", index.Readiness)
 	}
 
-	outside := categoryOverviewResponse(t, f.client, early, cpiCategoryParams("2025-11"))
-	requireRefusal(t, "base month outside coverage", outside.StatusCode(), outside.Body, http.StatusBadRequest, "invalid_request", "2025-12", "2026-05")
-	tooLate := categoryOverviewResponse(t, f.client, covered, cpiCategoryParams("2026-06"))
-	requireRefusal(t, "base month after last", tooLate.StatusCode(), tooLate.Body, http.StatusBadRequest, "invalid_request", "2025-12", "2026-05")
+	outside := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, InflationBasePeriod: apptest.StringPtr("2025-11")})
+	requireDisclosure(t, outside, "2025-11", "2025-12", "2026-05")
+	requireUnconvertedNovember("base month before first", outside)
+	defaultBase := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
+	requireDisclosure(t, defaultBase, "2026-05", "2025-12", "2026-05")
+	carried := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, InflationBasePeriod: apptest.StringPtr("2026-06")})
+	requireDisclosure(t, carried, "2026-06", "2025-12", "2026-05")
+	if !reflect.DeepEqual(carried.TopLine, defaultBase.TopLine) || !reflect.DeepEqual(carried.Periods, defaultBase.Periods) || !reflect.DeepEqual(carried.Breakdown, defaultBase.Breakdown) {
+		t.Fatalf("carried base month 2026-06 amounts differ from the default base 2026-05")
+	}
 
-	before := categoryOverviewResponse(t, f.client, early, cpiCategoryParams(""))
-	requireRefusal(t, "activity before first", before.StatusCode(), before.Body, http.StatusConflict, "conflict", "2025-12", "pick a later window or another geography")
-	after := categoryOverviewResponse(t, f.client, late, cpiCategoryParams(""))
-	requireRefusal(t, "activity after the carry", after.StatusCode(), after.Body, http.StatusConflict, "conflict", "2026-05", "run the inflation index load")
-	cpi := httpclient.Cpi
-	both, err := f.client.REST().GetHouseholdFlowReportWithResponse(context.Background(), &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
-	requireNoTransportError(t, "household report with early and late activity", err)
-	requireRefusal(t, "early and late activity", both.StatusCode(), both.Body, http.StatusConflict, "conflict", "2025-12", "pick a later window")
+	before := getCategoryOverviewWithParams(t, f.client, early, cpiCategoryParams("")).Dataset
+	if before.Periods[0].Trend.AmountUsd != nil {
+		t.Fatal("January average includes uncovered October in the lookback")
+	}
+	assertPeriodTrend(t, before, "2026-02", "null")
+	assertPeriodTrend(t, before, "2026-03", "0.00000000")
+	after := getCategoryOverviewWithParams(t, f.client, late, cpiCategoryParams("")).Dataset
+	assertEmptyCPIPeriod(t, after.Periods[11], 1)
+	assertPeriodTrend(t, after, "2026-12", "0.00000000")
+	assertEmptyCPIPeriod(t, defaultBase.Periods[11], 2)
+	if defaultBase.Periods[0].Trend.AmountUsd != nil || defaultBase.TopLine.CurrentMonthTotal.AmountUsd != nil {
+		t.Fatal("expected gaps in January trend and December total")
+	}
+	assertPeriodBarGroupSum(t, defaultBase, "2026-11", "-10.00000000")
+	assertPeriodTrend(t, defaultBase, "2026-12", "-3.33333333")
+	// The rolling sum keeps its value through November and turns null at the empty December.
+	rollingSum := httpclient.HouseholdFlowTrendRollingSum
+	summed := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, Trend: &rollingSum})
+	assertPeriodTrend(t, summed, "2026-11", "-20.06600660")
+	assertPeriodTrend(t, summed, "2026-12", "null")
 
-	if stale := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("")).Dataset; stale.Inflation == nil {
-		t.Fatalf("stale index without uncovered activity = %+v, want an adjusted report", stale)
-	} else {
-		assertPeriodBarGroupSum(t, stale, "2026-03", "10.06600660")
+	// On the stale index the current month has no CPI, so it is empty although it holds no Covered transaction.
+	stale := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("")).Dataset
+	assertPeriodBarGroupSum(t, stale, "2026-03", "10.06600660")
+	assertEmptyCPIPeriod(t, stale.Periods[11], 1)
+	if stale.TopLine.CurrentMonthTotal.AmountUsd != nil {
+		t.Fatalf("stale index current-month total = %s, want null", *stale.TopLine.CurrentMonthTotal.AmountUsd)
 	}
 	edges := getCategoryOverviewWithParams(t, f.client, edge, cpiCategoryParams("")).Dataset
-	if edges.Inflation == nil {
-		t.Fatalf("activity in the first month and six months after the last month refused the report")
-	}
 	assertPeriodBarGroupSum(t, edges, "2026-11", "10.00000000")
 	for _, base := range []string{"2025-12", "2026-05"} {
-		if bounded := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams(base)).Dataset; bounded.Inflation == nil || bounded.Inflation.BasePeriod != base {
-			t.Fatalf("base month %s at a coverage bound = %+v", base, bounded.Inflation)
-		}
+		requireDisclosure(t, getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams(base)).Dataset, base, "2025-12", "2026-05")
 	}
-	if older := getCategoryOverviewWithParams(t, f.client, old, cpiCategoryParams("")).Dataset; older.Inflation == nil {
-		t.Fatalf("activity older than the analysis start refused the report")
-	}
+	requireDisclosure(t, getCategoryOverviewWithParams(t, f.client, old, cpiCategoryParams("")).Dataset, "2026-05", "2025-12", "2026-05")
 
-	if exempt := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset; exempt.Inflation == nil {
-		t.Fatalf("unconverted-only report = %+v, want an adjusted report", exempt)
-	}
+	exempt := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset
+	assertEntityOverviewMetric(t, "unconverted November baseline", exempt.TopLine.YearOverYear.Baseline, "null", 1)
 	converted := httpclient.CreateTransactionRequest{
 		InitiatedDate: foreign.InitiatedDate,
 		Records: []httpclient.CreateJournalRecordRequest{
@@ -405,6 +480,129 @@ func TestCPIAdjustedReportRefusalsInOrder(t *testing.T) {
 	replaced, err := f.client.ReplaceTransactionRetainingRecords(context.Background(), &foreign, converted)
 	requireNoTransportError(t, "give the record a USD value", err)
 	assertStatus(t, "give the record a USD value", replaced.StatusCode(), http.StatusOK, replaced.Body)
-	refused := categoryOverviewResponse(t, f.client, unconverted, cpiCategoryParams(""))
-	requireRefusal(t, "converted record before first", refused.StatusCode(), refused.Body, http.StatusConflict, "conflict", "2025-12")
+	updated := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset
+	if updated.TopLine.YearOverYear.Baseline.AmountUsd != nil || updated.TopLine.YearOverYear.ChangePercent != nil {
+		t.Fatal("a converted record in a month without CPI must leave the comparison unavailable")
+	}
+}
+
+func assertEmptyCPIPeriod(t *testing.T, period httpclient.HouseholdFlowPeriod, groups int) {
+	t.Helper()
+	if period.Stacks == nil || len(period.Stacks) != 0 || len(period.BarGroupTotals) != groups {
+		t.Fatalf("expected empty stacks and %d totals in %+v", groups, period)
+	}
+	for _, total := range period.BarGroupTotals {
+		if total.AmountUsd != nil {
+			t.Fatalf("%s %s total = %s, want null", period.Label, total.BarGroup, amountText(total.AmountUsd))
+		}
+	}
+}
+
+func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
+	f := newCPIReportFixture(t)
+	setMonthly(f.fake, nationalSeries, "2025-07", "100", "100", "100", "100", "100", "100", "100", "100", "100")
+	f.client.ChooseInflationArea("0000")
+	f.client.LoadInflationIndex()
+	early := f.category(t, "Food:Early")
+	covered := f.category(t, "Food:Covered")
+	tag := f.client.Scenario().Tag("Trips:Summer").TagId
+	f.spend(t, "2025-06-15", early, "20", tag)
+	f.spend(t, "2025-07-15", early, "100", tag)
+	f.spend(t, "2026-07-15", covered, "9", tag)
+	cpi := httpclient.Cpi
+	count := 16
+	monthly := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, PeriodCount: &count})
+	// May 2025 holds no transaction but has no CPI, so it is empty like June.
+	assertMonthlyBarGroupTotal(t, monthly, "2025-05", "inflow", "null")
+	assertMonthlyBarGroupTotal(t, monthly, "2025-05", "outflow", "null")
+	assertEmptyCPIPeriod(t, monthly.Periods[1], 2)
+	assertPeriodBarGroupSum(t, monthly, "2025-07", "-100.00000000")
+	for _, period := range monthly.Periods[2:5] {
+		if period.Trend.AmountUsd != nil {
+			t.Fatalf("%s average includes June", period.Label)
+		}
+	}
+	assertPeriodTrend(t, monthly, "2025-10", "-33.33333333")
+
+	year, three := httpclient.HouseholdFlowGrainYear, 3
+	params := &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, Grain: &year, PeriodCount: &three}
+	household := getHouseholdFlowReportWithParams(t, f.client, params)
+	if len(household.Breakdown) != 2 || household.Breakdown[0].Label != "Covered" || household.Breakdown[1].Label != "Early" {
+		t.Fatalf("empty year must contribute zero to ranks: %+v", household.Breakdown)
+	}
+	params.ExcludedContributorId = &[]string{household.Breakdown[1].SeriesId}
+	filtered := getHouseholdFlowReportWithParams(t, f.client, params)
+	for _, report := range []httpclient.HouseholdFlowDataset{
+		household, filtered,
+		getTagOverviewWithParams(t, f.client, tag, &httpclient.GetTagOverviewParams{InflationAdjustment: &cpi, Grain: &year, PeriodCount: &three}).Dataset,
+		getTagGroupOverviewWithParams(t, f.client, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationAdjustment: &cpi, Grain: &year, PeriodCount: &three}).Dataset,
+	} {
+		assertEmptyCPIPeriod(t, report.Periods[0], 2)
+		assertEmptyCPIPeriod(t, report.Periods[1], 2)
+		assertPeriodBarGroupSum(t, report, "2026", "-9.00000000")
+		for _, period := range report.Periods {
+			if period.Trend.AmountUsd != nil {
+				t.Fatalf("%s rolling sum must be null from the empty 2024 onward", period.Label)
+			}
+		}
+		assertEntityOverviewMetric(t, "July baseline", report.TopLine.YearOverYear.Baseline, "-100.00000000", 0)
+	}
+	rollingAverage := httpclient.HouseholdFlowTrendRollingAverage
+	params.Trend, params.ExcludedContributorId = &rollingAverage, nil
+	for _, period := range getHouseholdFlowReportWithParams(t, f.client, params).Periods {
+		if period.Trend.AmountUsd != nil {
+			t.Fatalf("%s rolling average reads years before the index", period.Label)
+		}
+	}
+	group := getCategoryGroupOverviewWithParams(t, f.client, &httpclient.GetCategoryGroupOverviewParams{Fqn: "Food", InflationAdjustment: &cpi, Grain: &year, PeriodCount: &three}).Dataset
+	assertEmptyCPIPeriod(t, group.Periods[1], 1)
+	assertPeriodBarGroupSum(t, group, "2026", "9.00000000")
+}
+
+func TestCPIRollingSumKeepsValueWhenOnlyTheLookbackIsUncovered(t *testing.T) {
+	// Today is 2026-08-14: twelve months show 2025-09..2026-08 and look back to 2025-06, which precedes the index.
+	f := newCPIReportFixture(t)
+	setMonthly(f.fake, nationalSeries, "2025-07", "100", "100", "100", "100", "100", "100", "100", "100", "100")
+	f.client.ChooseInflationArea("0000")
+	f.client.LoadInflationIndex()
+	food := f.category(t, "Food")
+	f.spend(t, "2025-06-15", food, "20")
+	f.spend(t, "2025-09-15", food, "100")
+	f.spend(t, "2026-07-15", food, "9")
+	rollingSum := httpclient.HouseholdFlowTrendRollingSum
+	report := getCategoryOverviewWithParams(t, f.client, food, cpiCategoryParams("", func(params *httpclient.GetCategoryOverviewParams) {
+		params.Trend = &rollingSum
+	})).Dataset
+	if report.Periods[0].Label != "2025-09" {
+		t.Fatalf("first visible period = %s, want 2025-09", report.Periods[0].Label)
+	}
+	for _, period := range report.Periods {
+		if period.Trend.AmountUsd == nil {
+			t.Fatalf("%s rolling sum is null, but only the lookback lacks the index", period.Label)
+		}
+	}
+	assertPeriodTrend(t, report, "2025-09", "100.00000000")
+	assertPeriodTrend(t, report, "2026-08", "109.00000000")
+}
+
+func TestCPIUncoveredComparisonMonth(t *testing.T) {
+	f := newCPIReportFixture(t)
+	setMonthly(f.fake, nationalSeries, "2025-12", "100")
+	f.client.ChooseInflationArea("0000")
+	f.client.LoadInflationIndex()
+	food := f.category(t, "Food")
+	f.spend(t, "2026-06-10", food, "8")
+	f.spend(t, "2026-07-10", food, "10")
+	f.unconvertedSpend(t, "2026-07-11", food, "4")
+	report := getCategoryOverviewWithParams(t, f.client, food, cpiCategoryParams("")).Dataset
+	top := report.TopLine
+	assertEntityOverviewMetric(t, "June", top.MonthOverMonth.Baseline, "8.00000000", 0)
+	assertEntityOverviewMetric(t, "August", top.CurrentMonthTotal, "null", 0)
+	if top.TrailingThreeMonthAverage.AmountUsd != nil || top.MonthOverMonth.Current.AmountUsd != nil || top.MonthOverMonth.ChangePercent != nil {
+		t.Fatal("July must make the average and month-over-month comparison unavailable")
+	}
+	assertEmptyCPIPeriod(t, report.Periods[10], 1)
+	if top.TrailingThreeMonthAverage.UnconvertedCount != 1 || report.Periods[10].BarGroupTotals[0].UnconvertedCount != 1 || report.Periods[11].Trend.UnconvertedCount != 1 {
+		t.Fatal("missing CPI must preserve unconverted counts")
+	}
 }
