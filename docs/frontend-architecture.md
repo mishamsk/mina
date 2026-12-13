@@ -108,7 +108,7 @@ Rules:
 - The feature that owns a product area owns its widget kinds: `flow_report` in `entity-overviews`, `balances` and `month_pulse` in `overview`, `transactions` in `ledger`.
 - A route screen renders the page header and hands a definition to the host; eyebrow, help, and header actions are not definition data.
 - A widget receives only its page id, widget id, and configuration, loads its own data through `frontend/src/api`, and renders its own heading, skeleton, empty state, and content; it never reads or writes another widget's state.
-- A widget honors every configuration field; an omitted field means Mina's default. A configuration that mirrors a request derives from that request's generated type and is sent whole, overlaid by what the widget's controls changed.
+- A widget honors every configuration field; an omitted field means Mina's default. A configuration that mirrors a request derives from that request's generated type and is sent whole, overlaid by what the widget's controls changed. Send every configured field unless the current controls make it invalid, in which case omit it for that request only.
 - Fetched data are snapshots keyed by normalized request params that widgets may share. Session state such as control selections is keyed by page id and widget id, starts from the configuration, and returns to it on reload.
 - After a mutation every loaded widget refreshes; a refresh never bootstraps a widget that has not loaded.
 - Each widget loads its own data, and a failed read shows that widget's plain error in place through the shared `ErrorState`, beside any retained snapshot.

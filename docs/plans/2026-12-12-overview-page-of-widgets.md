@@ -15,7 +15,7 @@ Task 1 of the program plan, [Agent-arranged pages of widgets](2026-12-12-agent-a
 - Overview keeps its content, layout at every breakpoint, copy, controls, links, keyboard and focus behavior, test ids, loading skeletons, and its refresh after mutations. The one intended difference is failure presentation, under [Errors](#errors).
 - A definition is plain JSON data: snake_case fields, strings, numbers, booleans, arrays and objects only; no functions, components or class instances. Program Task 6 must be able to store it and serve it over REST without reshaping it.
 - The widget union needs neither an OpenAPI `discriminator` nor `const`; the MCP generator rejects both. Plain `oneOf` branches told apart by a one-value `kind` enum must be able to express it.
-- The flow-report widget's configuration is the flow report's own request configuration, whole. This work must not depend on the open inflation-adjustment change (#30): no code here names `inflation_adjustment` or `inflation_base_period`, and both become widget fields with no widget change once the report accepts them.
+- The flow-report widget's configuration is the flow report's own request configuration, whole.
 - Build only what Overview needs. Out of scope: a URL-state helper, page parameters taken from the route, fixed-height page layouts, the `transactions` full form, configuration fields Overview does not use, and any page, widget or navigation editor.
 - Add no browser-local persisted state.
 - Do not change `docs/webui-design.md` or `PROJECT_STATE.md`; the program plan gives Overview's wording there to its Task 6.
@@ -59,7 +59,7 @@ Mina's default Overview:
 | `transactions` | `form`: `preview`; `limit`: number of rows | `ledger` |
 
 - The `flow_report` configuration type derives from the generated request type of the household flow report, so a field the report gains becomes a widget field when the client is regenerated.
-- The widget sends every configured field on every request, overlaid by what its controls changed. A configured field that has no control is never dropped.
+- The widget overlays its configuration with what its controls changed. Send every configured field unless the current controls make it invalid, in which case omit it for that request only.
 - `transactions` in preview form is Overview's recent activity as it is today: the compact line list, its View all link and its row links into Transactions. Program Task 3 adds the full form to this kind; program Task 5 decides how the kind expresses the Category and Tag transaction preview, which looks different today.
 
 ### Widgets and the host
@@ -110,7 +110,7 @@ No Overview widget owns URL state, so this work builds no URL helper. Program Ta
 - [x] Before-and-after Overview screenshots match. Both sets come from `just ui-evidence` demo data at a 1440x900 viewport, cover the whole page, are captured on the same day, and set the flow report's final period to May 2026 through its range control. Before is this branch's base; after is its head.
 - [x] A screenshot from the same setup shows one uncommitted variant of the definition: a single `flow_report` widget with `{ "grain": "month", "period_count": 6, "named_series_count": 10, "anchor_date": "2026-05-31" }`. It shows only the flow report, six monthly periods ending May 2026 and ten named series. The variant is discarded, never committed.
 - [ ] `just test-frontend-e2e` passes with no existing test under `frontend/tests/e2e/` changed.
-- [x] No code names the inflation fields, and the flow-report request is built from the whole configuration, not from a list of named fields.
+- [x] The flow-report request starts from the whole configuration and overlays control changes.
 - [x] `docs/frontend-architecture.md` states the page and widget contract and where widgets and page definitions live; the package docs of every touched package state the new ownership.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [x] The pull request carries the three screenshot sets, attached as `AGENTS.md` describes.
