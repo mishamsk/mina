@@ -60,12 +60,13 @@ type aggregateTables struct {
 	matchedTransactions string
 	nominalComponents   string
 	economicComponents  string
+	uncoveredMonths     string
 	rankedContributors  string
 }
 
 func (t aggregateTables) drop(ctx context.Context, db sqlQueryer) error {
 	var err error
-	for _, table := range []string{t.rankedContributors, t.economicComponents, t.nominalComponents, t.matchedTransactions} {
+	for _, table := range []string{t.rankedContributors, t.uncoveredMonths, t.economicComponents, t.nominalComponents, t.matchedTransactions} {
 		if table == "" {
 			continue
 		}
@@ -132,6 +133,7 @@ func (s *DataAggregateStore) prepareFlowTables(ctx context.Context, query dataag
 	tables := aggregateTables{
 		matchedTransactions: "data_aggregate_matched",
 		economicComponents:  "data_aggregate_economic",
+		uncoveredMonths:     "data_aggregate_uncovered",
 		rankedContributors:  "data_aggregate_ranked",
 	}
 	db := s.db.query()
@@ -150,6 +152,10 @@ func (s *DataAggregateStore) prepareFlowTables(ctx context.Context, query dataag
 		return aggregateTables{}, fmt.Errorf("materialize flow-report components: %w", err)
 	}
 	if query.Inflation == nil {
+		if _, err := db.ExecContext(ctx, "CREATE TEMP TABLE "+tables.uncoveredMonths+" (month_start DATE)"); err != nil {
+			_ = tables.drop(ctx, db)
+			return aggregateTables{}, fmt.Errorf("materialize flow-report uncovered months: %w", err)
+		}
 		return tables, nil
 	}
 	if err := s.adjustComponents(ctx, tables, query); err != nil {
@@ -159,13 +165,29 @@ func (s *DataAggregateStore) prepareFlowTables(ctx context.Context, query dataag
 	return tables, nil
 }
 
-// Mark missing months for the summary and whole chart periods for ranking and
-// plotting before any contributor filter can hide the activity that needs CPI.
+// adjustComponents lists the months without CPI from the analysis start through the current month, every month when
+// the base month has none, and adjusts each component by its month's index. Coverage is a property of months, so a
+// month without CPI blanks its amounts with or without activity; a component in such a month carries a NULL amount
+// and its chart bucket is an empty period.
 func (s *DataAggregateStore) adjustComponents(ctx context.Context, tables aggregateTables, query dataaggregates.Query) error {
 	adjustment := query.Inflation
+	var baseMonth any
+	if adjustment.BaseMonth != nil {
+		baseMonth = civilDateArg(*adjustment.BaseMonth)
+	}
+	uncovered := `CREATE TEMP TABLE ` + tables.uncoveredMonths + ` AS
+WITH ` + inflationIndexCTE(s.db) + `
+SELECT CAST(report_month.month_start AS DATE) AS month_start
+FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 MONTH) report_month(month_start)
+LEFT JOIN inflation_index ON inflation_index.month = CAST(report_month.month_start AS DATE)
+WHERE inflation_index.month IS NULL OR NOT EXISTS (SELECT 1 FROM inflation_index WHERE month = CAST(? AS DATE))`
+	if _, err := s.db.query().ExecContext(ctx, uncovered, adjustment.Source, adjustment.Series,
+		civilDateArg(query.AnalysisStart), civilDateArg(query.CurrentMonth), baseMonth); err != nil {
+		return fmt.Errorf("materialize flow-report uncovered months: %w", err)
+	}
 	unit, _ := grainSQL(query.Configuration.Grain)
 	adjusted := func(column string) string {
-		return `CASE WHEN nominal.needs_index THEN CAST((
+		return `CAST((
 		(CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) // record_index.record_scaled + CASE
 			WHEN abs((CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) % record_index.record_scaled) * 2 > record_index.record_scaled OR (
 				abs((CAST(nominal.` + column + ` * 100000000::HUGEINT AS HUGEINT) * base.base_scaled) % record_index.record_scaled) * 2 = record_index.record_scaled
@@ -173,7 +195,7 @@ func (s *DataAggregateStore) adjustComponents(ctx context.Context, tables aggreg
 			) THEN sign(nominal.` + column + `)
 			ELSE 0
 		END
-	) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8)) ELSE nominal.` + column + ` END`
+	) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8))`
 	}
 	statement := `CREATE TEMP TABLE ` + tables.economicComponents + ` AS
 WITH ` + inflationIndexCTE(s.db) + `,
@@ -181,6 +203,8 @@ base AS (
 	SELECT CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS base_scaled FROM inflation_index WHERE month = CAST(? AS DATE)
 ), record_index AS (
 	SELECT month, CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS record_scaled FROM inflation_index
+), empty_periods AS (
+	SELECT DISTINCT CAST(date_trunc('` + unit + `', month_start) AS DATE) AS period_start FROM ` + tables.uncoveredMonths + `
 )
 SELECT
 	nominal.initiated_date, nominal.contributor_key, nominal.contributor_fqn, nominal.contributor_label_override,
@@ -188,12 +212,12 @@ SELECT
 	` + adjusted("bar_amount_usd") + ` AS bar_amount_usd,
 	` + adjusted("core_amount_usd") + ` AS core_amount_usd,
 	nominal.unconverted_count,
-	nominal.needs_index AND record_index.month IS NULL AS uncovered,
-	bool_or(nominal.needs_index AND record_index.month IS NULL) OVER (PARTITION BY date_trunc('` + unit + `', nominal.initiated_date)) AS empty_period
+	empty_periods.period_start IS NOT NULL AS empty_period
 FROM ` + tables.nominalComponents + ` nominal
-CROSS JOIN base
-LEFT JOIN record_index ON record_index.month = CAST(date_trunc('month', nominal.initiated_date) AS DATE)`
-	if _, err := s.db.query().ExecContext(ctx, statement, adjustment.Source, adjustment.Series, civilDateArg(adjustment.BaseMonth)); err != nil {
+LEFT JOIN base ON true
+LEFT JOIN record_index ON record_index.month = CAST(date_trunc('month', nominal.initiated_date) AS DATE)
+LEFT JOIN empty_periods ON empty_periods.period_start = CAST(date_trunc('` + unit + `', nominal.initiated_date) AS DATE)`
+	if _, err := s.db.query().ExecContext(ctx, statement, adjustment.Source, adjustment.Series, baseMonth); err != nil {
 		return fmt.Errorf("adjust flow-report components: %w", err)
 	}
 	return nil
@@ -289,7 +313,6 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		contributorCategoryID = "CASE WHEN c.fqn = ? || ':' || split_part(substr(c.fqn, length(?) + 2), ':', 1) THEN c.category_id ELSE NULL END"
 		args = append(args, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN)
 	}
-	args = append(args, civilDateArg(query.AnalysisStart))
 	if query.Scope.EntityKind == dataaggregates.EntityKindCategory {
 		if query.Scope.ScopeKind == dataaggregates.ScopeKindLeaf {
 			where = " AND c.category_id = ?"
@@ -321,8 +344,7 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		` + contributorFQN + ` AS contributor_fqn,
 		` + contributorOverride + ` AS contributor_label_override,
 		` + contributorCategoryID + ` AS contributor_category_id,
-		jr.amount_usd IS NOT NULL AND matched.initiated_date >= CAST(? AS DATE) AS needs_index,
-		false AS uncovered, false AS empty_period,
+		false AS empty_period,
 		` + barGroup + ` AS bar_group,
 		CAST(` + barAmount + ` AS DECIMAL(18,8)) AS bar_amount_usd,
 		CAST(` + coreAmount + ` AS DECIMAL(18,8)) AS core_amount_usd,
@@ -342,15 +364,15 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 	FROM generate_series(CAST(? AS DATE) - INTERVAL 13 MONTH, CAST(? AS DATE), INTERVAL 1 MONTH) months(month_start)
 ), month_core AS (
 	SELECT CAST(date_trunc('month', initiated_date) AS DATE) AS month_start,
-		bool_or(uncovered) AS uncovered,
 		CAST(COALESCE(SUM(core_amount_usd), 0) AS DECIMAL(18,8)) AS amount_usd,
 		CAST(SUM(unconverted_count) AS BIGINT) AS unconverted_count
 	FROM ` + tables.economicComponents + ` GROUP BY 1
 ), month_values AS (
 	SELECT spine.month_start,
-		CASE WHEN NOT COALESCE(core.uncovered, false) THEN COALESCE(core.amount_usd, CAST(0 AS DECIMAL(18,8))) END AS amount_usd,
+		CASE WHEN gaps.month_start IS NULL THEN COALESCE(core.amount_usd, CAST(0 AS DECIMAL(18,8))) END AS amount_usd,
 		COALESCE(core.unconverted_count, 0) AS unconverted_count
 	FROM month_spine spine LEFT JOIN month_core core USING (month_start)
+	LEFT JOIN ` + tables.uncoveredMonths + ` gaps USING (month_start)
 ), month_windows AS (
 	SELECT *,
 		CASE WHEN COUNT(amount_usd) OVER prior_three = 3 THEN SUM(CAST(amount_usd * 100000000::HUGEINT AS HUGEINT)) OVER prior_three END AS trailing_numerator,
@@ -565,7 +587,7 @@ func retainedContributorsCTE(tables aggregateTables, query dataaggregates.Query,
 	WHERE economic.initiated_date >= CAST(? AS DATE)
 	  AND economic.initiated_date < CAST(? AS DATE)
 ), empty_periods AS (
-	SELECT DISTINCT period_start FROM mapped_contributors WHERE empty_period
+	SELECT DISTINCT CAST(date_trunc('` + unit + `', month_start) AS DATE) AS period_start FROM ` + tables.uncoveredMonths + `
 ), retained_contributors AS (
 	SELECT * FROM mapped_contributors`
 	if len(query.Configuration.ExcludedContributorIDs) > 0 {

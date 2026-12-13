@@ -390,8 +390,6 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowDataset"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/background-operations:
@@ -1055,8 +1053,6 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/categories/set-hidden:
@@ -1203,8 +1199,6 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags:
@@ -1467,8 +1461,6 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/tags/set-hidden:
@@ -1615,8 +1607,6 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowEntityResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/members:
@@ -4426,14 +4416,14 @@ components:
       name: inflation_adjustment
       in: query
       required: false
-      description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null."
+      description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null."
       schema:
         $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
     HouseholdFlowInflationBasePeriod:
       name: inflation_base_period
       in: query
       required: false
-      description: Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last` and must lie inside `first`..`last`.
+      description: Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
       schema:
         type: string
   responses:
@@ -6158,7 +6148,7 @@ components:
         amount_usd:
           type: string
           nullable: true
-          description: JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that depend on activity without a CPI index.
+          description: JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
         unconverted_count:
@@ -6252,29 +6242,45 @@ components:
     HouseholdFlowInflationDisclosure:
       type: object
       additionalProperties: false
-      description: "Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Only periods containing uncovered activity lose their stacks. A trend can be null because of an earlier gap even when the current period has bars."
+      description: "Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars."
       required: [source, area, area_label, base_period, first, last, retrieved_at]
       properties:
         source:
           type: string
+          nullable: true
           enum:
             - bls-cpi-u
+            - null
+          x-go-type: string
+          description: The index source; null when no area is chosen.
         area:
           type: string
+          nullable: true
+          description: Null when no area is chosen.
         area_label:
           type: string
+          nullable: true
+          description: Null when no area is chosen.
         base_period:
           type: string
+          nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Equals `configuration.inflation_base_period`.
         first:
           type: string
+          nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Null when nothing is loaded for the chosen area.
         last:
           type: string
+          nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: Null when nothing is loaded for the chosen area.
         retrieved_at:
           type: string
+          nullable: true
           format: date-time
+          description: Null when nothing is loaded for the chosen area.
     HouseholdFlowConfiguration:
       type: object
       additionalProperties: false
@@ -6315,7 +6321,7 @@ components:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Effective base month of a CPI-adjusted dataset; null for nominal datasets.
+          description: Effective base month of a CPI-adjusted dataset, the requested month or otherwise the index's `last`; null for nominal datasets and for adjusted datasets with neither.
     HouseholdFlowBreakdownSeries:
       type: object
       additionalProperties: false
@@ -6374,7 +6380,7 @@ components:
         amount_usd:
           type: string
           nullable: true
-          description: JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that depend on activity without a CPI index.
+          description: JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
         unconverted_count:
@@ -7400,7 +7406,7 @@ components:
           description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
     InflationIndexReadiness:
       type: string
-      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Both `ready` and `stale` support adjusted reports."
+      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise."
       enum:
         - not_configured
         - no_data

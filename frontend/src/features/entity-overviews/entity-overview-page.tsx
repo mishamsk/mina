@@ -173,14 +173,26 @@ const metricLabel = (dataset: HouseholdFlowDataset): string =>
   })[dataset.configuration.core_metric];
 
 const inflationSourceLabels: Record<
-  HouseholdFlowInflationDisclosure["source"],
+  NonNullable<HouseholdFlowInflationDisclosure["source"]>,
   string
 > = { "bls-cpi-u": "CPI-U" };
 
-const inflationCaption = (
-  disclosure: HouseholdFlowInflationDisclosure,
-): string =>
-  `${disclosure.base_period} dollars · ${inflationSourceLabels[disclosure.source]} ${disclosure.area_label} · CPI ${disclosure.first} through ${disclosure.last}`;
+const inflationCaption = ({
+  source,
+  area_label,
+  base_period,
+  first,
+  last,
+}: HouseholdFlowInflationDisclosure): string => {
+  if (source === null || area_label === null) {
+    return "Real dollars · no CPI geography chosen";
+  }
+  const index = `${inflationSourceLabels[source]} ${area_label}`;
+  if (first === null || last === null) {
+    return `Real dollars · ${index} · CPI index not loaded`;
+  }
+  return `${base_period} dollars · ${index} · CPI ${first} through ${last}`;
+};
 
 const UnconvertedDisclosure = ({
   label,

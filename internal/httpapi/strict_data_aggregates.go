@@ -193,8 +193,8 @@ func flowInflationAPIResponse(disclosure *dataaggregates.InflationDisclosure) *o
 		return nil
 	}
 	return &openapi.HouseholdFlowInflationDisclosure{
-		Source: openapi.HouseholdFlowInflationDisclosureSource(disclosure.Source), Area: disclosure.Area, AreaLabel: disclosure.AreaLabel,
-		BasePeriod: monthLabel(disclosure.BaseMonth), First: monthLabel(disclosure.First), Last: monthLabel(disclosure.Last),
+		Source: disclosure.Source, Area: disclosure.Area, AreaLabel: disclosure.AreaLabel,
+		BasePeriod: nullableMonthLabel(disclosure.BaseMonth), First: nullableMonthLabel(disclosure.First), Last: nullableMonthLabel(disclosure.Last),
 		RetrievedAt: disclosure.RetrievedAt,
 	}
 }

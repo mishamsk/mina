@@ -86,3 +86,10 @@ func optionalMonthParam(value *string, name string) (*values.CivilDate, error) {
 func monthLabel(month values.CivilDate) string {
 	return month.Time().Format(monthLayout)
 }
+
+func nullableMonthLabel(month *values.CivilDate) *string {
+	if month == nil {
+		return nil
+	}
+	return new(monthLabel(*month))
+}

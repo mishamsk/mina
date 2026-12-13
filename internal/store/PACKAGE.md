@@ -32,7 +32,7 @@
 - The accounting-history range read returns the earliest active, non-tombstoned transaction date through the runtime-local current date, falling back to today for an empty ledger.
 - Each flow-report read materializes matched transactions, economic components, and contributor ranks once in request-scoped runtime tables, then drops them before its single read transaction ends; calendar spines and metrics remain query-local CTEs.
 - Inflation observations are upserted per batch in one transaction and never deleted. `inflationIndexCTE` is the one dense-index definition: index reads and flow reports both use it, so coverage, interpolation, and carry rules change in one place.
-- Adjusted components use the shared dense index and mark missing CPI before contributor filtering. Summaries use monthly coverage while ranks, bars, and trends use whole chart periods per [household flow reporting](../../docs/household-flow-reporting.md#inflation-adjustment).
+- Adjusted reports list the months without CPI from the analysis start through the current month (all of them when the base month has none) from the shared dense index, independent of activity and contributor filters. Summaries read those months while ranks, bars, and trends read whole chart periods per [household flow reporting](../../docs/household-flow-reporting.md#inflation-adjustment).
 - Report results, nominal or CPI-adjusted, are `DECIMAL(18,8)`: intermediates use exact scaled `HUGEINT` arithmetic, averages, percentages, interpolated indexes, and adjusted amounts round half-even once, and a result outside `DECIMAL(18,8)` returns an error.
 
 ## Boundaries
