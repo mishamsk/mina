@@ -386,6 +386,7 @@ const BreakdownControl = ({
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
   readonly selection: HouseholdFlowSelection;
 }) => {
+  const titleId = useId();
   const updateStructure = (changes: Partial<HouseholdFlowSelection>): void =>
     onSelectionChange({
       ...selection,
@@ -396,12 +397,12 @@ const BreakdownControl = ({
   return (
     <aside
       className="bg-card order-2 flex min-h-0 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-1"
-      aria-labelledby="entity-overview-breakdown-title"
+      aria-labelledby={titleId}
       data-testid="entity-overview-breakdown"
     >
       <div className="flex items-center justify-between gap-3">
         <h2
-          id="entity-overview-breakdown-title"
+          id={titleId}
           className="font-heading text-sm font-semibold uppercase"
         >
           Contributors
@@ -863,6 +864,8 @@ const FlowChart = ({
   readonly selection: HouseholdFlowSelection;
 }) => {
   const inflationHintId = useId();
+  const chartTitleId = useId();
+  const trendId = useId();
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
@@ -890,13 +893,13 @@ const FlowChart = ({
   return (
     <section
       className="bg-card order-1 min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-2"
-      aria-labelledby="entity-overview-chart-title"
+      aria-labelledby={chartTitleId}
       data-testid="entity-overview-chart"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2
-            id="entity-overview-chart-title"
+            id={chartTitleId}
             className="font-heading text-sm font-semibold uppercase"
           >
             {dataset.configuration.grain === "month" ? "Monthly" : "Yearly"}{" "}
@@ -923,7 +926,7 @@ const FlowChart = ({
             readiness={readiness}
             selection={selection}
           />
-          <label className="sr-only" htmlFor="flow-trend">
+          <label className="sr-only" htmlFor={trendId}>
             Trend
           </label>
           <Select
@@ -934,7 +937,7 @@ const FlowChart = ({
           >
             <SelectTrigger
               className="font-heading h-7 min-w-32 px-2 text-xs uppercase shadow-[var(--shadow-chip)]"
-              id="flow-trend"
+              id={trendId}
               data-testid="flow-trend-select"
             >
               <SelectValue />
