@@ -43,6 +43,7 @@ import {
 } from "./use-account-register-resource";
 import { useAccountRegisterTransactionDetail } from "./use-account-register-transaction-detail";
 import {
+  accountGroupChartConsumer,
   refreshAccountsPage,
   useAccountsResource,
 } from "./use-accounts-resource";
@@ -420,7 +421,7 @@ export const AccountGroupPageContent = ({
 }: {
   readonly prefix: string;
 }) => {
-  const accountsResource = useAccountsResource();
+  const accountsResource = useAccountsResource(accountGroupChartConsumer);
   const matchingAccounts = useMemo(
     () =>
       accountsResource.snapshot?.accounts
@@ -480,7 +481,7 @@ export const AccountGroupPageContent = ({
         <GroupPageError
           message="Account group data could not be loaded."
           action={() => {
-            void refreshAccountsPage();
+            void refreshAccountsPage(accountGroupChartConsumer);
           }}
         />
       ) : null}

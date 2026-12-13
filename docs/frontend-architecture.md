@@ -105,8 +105,8 @@ Rules:
 - A widget is an `id` unique within its page (`^[a-z][a-z0-9_]*$`), a `kind`, a `config` object (`{}` when the kind has none), and an optional `width`: `full` (default) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide viewports and stack below that.
 - The widget union must be expressible as plain `oneOf` branches told apart by a one-value `kind` enum, without an OpenAPI `discriminator` or `const`.
 - `frontend/src/features/widget-host` renders a definition in order, lays it out from width hints, and knows kinds only through its registry.
-- The feature that owns a product area owns its widget kinds: `flow_report` in `entity-overviews`, `balances` and `month_pulse` in `overview`, `transactions` in `ledger`.
-- A route screen renders the page header and hands a definition to the host; eyebrow, help, and header actions are not definition data.
+- The feature that owns a product area owns its widget kinds: `account_list` in `accounts`, `flow_report` in `entity-overviews`, `balances` and `month_pulse` in `overview`, `transactions` in `ledger`.
+- A route screen renders the page header and hands a definition to the host; eyebrow, help, and header actions are not definition data. A widget may portal its header actions and toolbar into slots the route provides.
 - A widget receives only its page id, widget id, and configuration, loads its own data through `frontend/src/api`, and renders its own heading, skeleton, empty state, and content; it never reads or writes another widget's state.
 - A widget honors every configuration field; an omitted field means Mina's default. A configuration that mirrors a request derives from that request's generated type and is sent whole, overlaid by what the widget's controls changed. Send every configured field unless the current controls make it invalid, in which case omit it for that request only.
 - Fetched data are snapshots keyed by normalized request params that widgets may share. Session state such as control selections is keyed by page id and widget id, starts from the configuration, and returns to it on reload.
@@ -114,6 +114,7 @@ Rules:
 - Each widget loads its own data; a failed read shows that widget's error in place beside any retained snapshot, with a Retry that reloads that widget. Tests do not mock one widget failing while others load.
 - URL state: an absent parameter means the configured default and a present one wins; every parameter whose default a configuration can set has an explicit cleared value; a widget writes a parameter only while its state differs from its configured default, so a widget left at its configured default adds nothing to the URL.
 - URL parameter names and value formats keep their meaning; a kind may add a value but never reinterprets one. The page's `primary_widget` uses unprefixed names, other widgets use `<widget id>.<name>`, and shell overlay parameters such as `entry` are never prefixed.
+- `frontend/src/features/widget-url` divides URL work: the host supplies `primary_widget`, the helper scopes names and reads or writes one key against its defaults, and the kind owns parsing, normalization, and clear encodings.
 - URL-owned state has no second copy: a widget derives it from the location on every change, keeps its screen's push-or-replace choice, and preserves parameters it does not own. State not in the URL stays session state.
 
 ## Zustand Stores

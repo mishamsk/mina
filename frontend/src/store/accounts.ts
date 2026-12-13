@@ -49,6 +49,15 @@ export interface AccountTransactionSnapshot {
   readonly transaction: Transaction;
 }
 
+/** One chart consumer's latest snapshot and the state of its current request. */
+export interface AccountsChartState {
+  readonly errorMessage: string | undefined;
+  readonly loading: boolean;
+  readonly requestKey: string | undefined;
+  readonly snapshot: AccountsPageSnapshot | undefined;
+  readonly stale: boolean;
+}
+
 interface AccountsState {
   readonly accountHeaderErrors: Readonly<Record<number, string>>;
   readonly accountHeaderGeneration: number;
@@ -66,11 +75,8 @@ interface AccountsState {
   readonly registerPages: Readonly<
     Record<string, AccountRegisterPageSnapshot | GroupRegisterPageSnapshot>
   >;
-  readonly errorMessage: string | undefined;
-  readonly loading: boolean;
-  readonly requestKey: string | undefined;
-  readonly snapshot: AccountsPageSnapshot | undefined;
-  readonly stale: boolean;
+  /** Chart state by consumer, such as a page widget or the group register. */
+  readonly charts: Readonly<Record<string, AccountsChartState>>;
   readonly transactionCache: Readonly<
     Record<number, AccountTransactionSnapshot>
   >;
@@ -87,11 +93,7 @@ const initialAccountsState: AccountsState = {
   registerLoadingPageKey: undefined,
   registerPageErrors: {},
   registerPages: {},
-  errorMessage: undefined,
-  loading: false,
-  requestKey: undefined,
-  snapshot: undefined,
-  stale: false,
+  charts: {},
   transactionCache: {},
 };
 
@@ -101,16 +103,54 @@ const accountsStore = create<AccountsState>()(
 
 export const useAccountsStore = createSelectors(accountsStore);
 
-export const useAccountsPageView = () =>
-  useAccountsStore(
-    useShallow((state) => ({
-      errorMessage: state.errorMessage,
-      loading: state.loading,
-      requestKey: state.requestKey,
-      snapshot: state.snapshot,
-      stale: state.stale,
-    })),
+const emptyAccountsChart: AccountsChartState = {
+  errorMessage: undefined,
+  loading: false,
+  requestKey: undefined,
+  snapshot: undefined,
+  stale: false,
+};
+
+/** One consumer's chart; a consumer that has not loaded yet has an empty chart. */
+export const getAccountsChart = (consumer: string): AccountsChartState =>
+  accountsStore.getState().charts[consumer] ?? emptyAccountsChart;
+
+/** Consumers whose chart holds a snapshot or has a load in flight. */
+export const getLoadedAccountsChartConsumers = (): readonly string[] =>
+  Object.entries(accountsStore.getState().charts).flatMap(
+    ([consumer, chart]) => (chart.snapshot || chart.loading ? [consumer] : []),
   );
+
+export const useAccountsPageView = (consumer: string) =>
+  useAccountsStore(
+    useShallow((state) => {
+      const chart = state.charts[consumer] ?? emptyAccountsChart;
+      return {
+        errorMessage: chart.errorMessage,
+        loading: chart.loading,
+        requestKey: chart.requestKey,
+        snapshot: chart.snapshot,
+        stale: chart.stale,
+      };
+    }),
+  );
+
+const updateAccountsChart = (
+  consumer: string,
+  update: (chart: AccountsChartState) => AccountsChartState,
+  action: string,
+): void => {
+  useAccountsStore.setState(
+    (state) => ({
+      charts: {
+        ...state.charts,
+        [consumer]: update(state.charts[consumer] ?? emptyAccountsChart),
+      },
+    }),
+    false,
+    `AccountsStore/${action}`,
+  );
+};
 
 export const accountRegisterPageKey = (
   params: AccountRecordsPageParams & { readonly accountId: number },
@@ -190,46 +230,50 @@ export const useAccountTransactionCacheView = () =>
 export const getAccountsSnapshot = (): AccountsState =>
   useAccountsStore.getState();
 
-export const setAccountsPageLoading = (key: string): void => {
-  useAccountsStore.setState(
-    {
+export const setAccountsPageLoading = (consumer: string, key: string): void => {
+  updateAccountsChart(
+    consumer,
+    (chart) => ({
+      ...chart,
       errorMessage: undefined,
       loading: true,
       requestKey: key,
-    },
-    false,
-    "AccountsStore/setAccountsPageLoading",
+    }),
+    "setAccountsPageLoading",
   );
 };
 
-export const clearAccountsPageLoading = (): void => {
-  useAccountsStore.setState(
-    {
-      loading: false,
-      requestKey: undefined,
-    },
-    false,
-    "AccountsStore/clearAccountsPageLoading",
+export const clearAccountsPageLoading = (consumer: string): void => {
+  updateAccountsChart(
+    consumer,
+    (chart) => ({ ...chart, loading: false, requestKey: undefined }),
+    "clearAccountsPageLoading",
   );
 };
 
-export const setAccountsPageFromCache = (key: string): void => {
-  useAccountsStore.setState(
-    {
+export const setAccountsPageFromCache = (
+  consumer: string,
+  key: string,
+): void => {
+  updateAccountsChart(
+    consumer,
+    (chart) => ({
+      ...chart,
       errorMessage: undefined,
       loading: false,
       requestKey: key,
-    },
-    false,
-    "AccountsStore/setAccountsPageFromCache",
+    }),
+    "setAccountsPageFromCache",
   );
 };
 
 export const setAccountsPage = (
+  consumer: string,
   snapshot: Omit<AccountsPageSnapshot, "loadedAt">,
 ): void => {
-  useAccountsStore.setState(
-    {
+  updateAccountsChart(
+    consumer,
+    () => ({
       errorMessage: undefined,
       loading: false,
       requestKey: snapshot.key,
@@ -238,30 +282,33 @@ export const setAccountsPage = (
         loadedAt: new Date().toISOString(),
       },
       stale: false,
-    },
-    false,
-    "AccountsStore/setAccountsPage",
+    }),
+    "setAccountsPage",
   );
 };
 
-export const setAccountsPageError = (errorMessage: string): void => {
-  useAccountsStore.setState(
-    {
-      errorMessage,
-      loading: false,
-    },
-    false,
-    "AccountsStore/setAccountsPageError",
+export const setAccountsPageError = (
+  consumer: string,
+  errorMessage: string,
+): void => {
+  updateAccountsChart(
+    consumer,
+    (chart) => ({ ...chart, errorMessage, loading: false }),
+    "setAccountsPageError",
   );
 };
 
+/** Marks every consumer's chart stale so each reloads when next used. */
 export const invalidateAccountsPage = (): void => {
   useAccountsStore.setState(
-    {
-      errorMessage: undefined,
-      loading: false,
-      stale: true,
-    },
+    (state) => ({
+      charts: Object.fromEntries(
+        Object.entries(state.charts).map(([consumer, chart]) => [
+          consumer,
+          { ...chart, errorMessage: undefined, loading: false, stale: true },
+        ]),
+      ),
+    }),
     false,
     "AccountsStore/invalidateAccountsPage",
   );

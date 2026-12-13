@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns chart-of-accounts resources and management UI, plus reusable account and group register content.
+- Owns chart-of-accounts resources and management UI as the `account_list` widget kind, plus reusable account and group register content.
 
 ## Implicit Contracts
 
@@ -18,7 +18,9 @@
 - Roomy group subtotals share a capped scrolling region with space for card shadows, reserving the remaining height for register rows and pagination.
 - Account/group register errors scroll within the available register slot so expanded API details cannot make Retry unreachable.
 - A failed group-register entity-filter lookup warns without navigating. Leaving the register or unmounting aborts and discards pending lookups; same-route query changes keep them alive.
-- Chart snapshots are keyed by normalized `q`, repeated `type`, and `hidden`; each load follows all server-filtered pages in canonical FQN order, and only `nonzero` remains a local balance-presentation filter. Repeated types use any-of matching; no valid type selects all. The modal type picker absorbs its dismissing pointer event so it cannot activate an underlying tree row; its trigger names the current selection and exposes the full summary in a tooltip.
+- Each chart consumer keeps its own latest snapshot, request generation, loading, error, and Retry: an account list widget keyed by page and widget id, and the group register's unfiltered, hidden-inclusive load. Snapshots are keyed by normalized `q`, repeated `type`, and `hidden`; each load follows all server-filtered pages in canonical FQN order, and only `nonzero` remains a local balance-presentation filter. Repeated types use any-of matching.
+- The account list reads `type`, `nonzero`, `hidden`, and `q` through `widget-url`: an absent parameter means the configuration, and `type=`, `nonzero=false`, `hidden=false`, and `q=` are explicit clears. Types read as a set in picker order, unknowns drop out, and no valid type means all types; scalars keep their first value and only literal `true` enables a toggle. Controls write from the effective selection and push history.
+- The widget portals its New account action and toolbar into the route's page header slots and scopes its control ids, overlays, notices, and focus targets to its instance. The modal type picker absorbs its dismissing pointer event so it cannot activate an underlying tree row; its trigger names the current selection and exposes the full summary in a tooltip.
 - The focused account search field retains its raw draft, including trailing whitespace; its URL query normalizes on each change without navigating for normalized no-ops, and blur or browser history navigation releases the draft.
 - The account search field marks its native input for app-shell list-search shortcut resolution, registers List search help for exactly its mounted lifetime, and opts out of browser value-history suggestions so Mina's server-filtered search remains the only search experience.
 - A failed chart load replaces any mismatched cached chart with its error and Retry affordance until the requested snapshot loads successfully.
@@ -28,7 +30,7 @@
 - Account and group registers load records directly; transaction listing is non-mutating, while register queries exclude expected transactions from accounting views.
 - `page` and `pageSize` are register URL state; ledger owns the composable `transaction` detail parameter. Pointer interaction with register pagination closes detail before changing page state.
 - Account/group register pagination joins the shared compact Controls surface; in the compact shell, register rows grow with the document without a vertical table scroller, keyboard row walks keep their target above the fixed app toolbar, and loading skeletons stay horizontally clipped, while roomy layouts retain the bounded sticky-header register.
-- Account mutations use `refreshAccountsAfterMutation`: refresh the chart, featured balances, Overview, and ledger lookups before success feedback. Bulk mutations also discard account/group registers and cached transactions; type or currency changes additionally discard template compatibility.
+- Account mutations use `refreshAccountsAfterMutation`: refresh every loaded chart, featured balances, Overview, and ledger lookups before success feedback. Bulk mutations also discard account/group registers and cached transactions; type or currency changes additionally discard template compatibility.
 - Register-detail lifecycle mutations seed the returned transaction before invalidating register caches so the open panel remains complete during refresh; expected-transaction confirmation forwards the dialog's actual date and reloads the resulting transaction, and successful fallback detail fetches seed the transaction cache.
 - Register rows render the record-search response's server-derived transaction display title and account-ID context; omitted enrichment renders as unavailable, and full transaction loading begins only when detail opens.
 - Register category chips re-read the category by stable ID before constructing a Transactions DSL filter, so external renames cannot submit stale FQNs.

@@ -60,6 +60,8 @@ interface AccountsTreeProps {
   readonly onNotice?: (message: string) => void;
   readonly onRestructurePath?: (fqn: string, opener: HTMLElement) => void;
   readonly onRetry?: () => void;
+  /** The list search field that successful deletion focuses when visible. */
+  readonly searchInputId?: string;
 }
 
 interface AccountTreeRow {
@@ -305,6 +307,7 @@ export const AccountsTree = ({
   onNotice,
   onRestructurePath,
   onRetry,
+  searchInputId,
 }: AccountsTreeProps) => {
   useShortcutGroup(
     accountsShortcuts,
@@ -365,7 +368,9 @@ export const AccountsTree = ({
 
   const focusDeleteSuccessFallback = useCallback(() => {
     window.requestAnimationFrame(() => {
-      const searchField = document.getElementById("accounts-search");
+      const searchField = searchInputId
+        ? document.getElementById(searchInputId)
+        : null;
       if (
         searchField instanceof HTMLElement &&
         searchField.isConnected &&
@@ -380,7 +385,7 @@ export const AccountsTree = ({
         focusWithoutTooltip(tableScroll, { preventScroll: true });
       }
     });
-  }, []);
+  }, [searchInputId]);
 
   const showNotice = (message: string) => {
     onNotice?.(message);

@@ -11,7 +11,8 @@ import { refreshLedgerLookups } from "@/features/ledger";
 import { refreshOverview } from "@/features/overview";
 import {
   clearAccountsPageLoading,
-  getAccountsSnapshot,
+  getAccountsChart,
+  getLoadedAccountsChartConsumers,
   invalidateAccountHeaders,
   invalidateAccountRegisterPages,
   invalidateAllAccountRegisterPages,
@@ -26,13 +27,16 @@ import {
   useAccountsPageView,
 } from "@/store";
 
-let accountsPageLoadGeneration = 0;
+/** The group register's chart consumer: every type, hidden accounts included, no search. */
+export const accountGroupChartConsumer = "account-group";
+
 const defaultAccountsPageParams: AccountsManagementParams = {
   accountTypes: [],
   includeHidden: true,
   q: "",
 };
-let currentAccountsPageParams = defaultAccountsPageParams;
+const accountsPageLoadGenerations = new Map<string, number>();
+const currentAccountsPageParams = new Map<string, AccountsManagementParams>();
 const accountsPageRefreshRetryDelayMs = 200;
 const accountsPageRefreshAttempts = 8;
 
@@ -47,17 +51,21 @@ const normalizedAccountsPageParams = (
 const accountsPageKey = (params: AccountsManagementParams): string =>
   `${params.includeHidden ? "hidden" : "visible"}:${params.accountTypes.join(",")}:${params.q.toLowerCase()}`;
 
-const nextAccountsPageLoadGeneration = (
-  params: AccountsManagementParams,
-): number => {
-  accountsPageLoadGeneration += 1;
-  currentAccountsPageParams = normalizedAccountsPageParams(params);
-  setAccountsPageLoading(accountsPageKey(currentAccountsPageParams));
-  return accountsPageLoadGeneration;
+const supersedeAccountsPageLoads = (consumer: string): number => {
+  const generation = (accountsPageLoadGenerations.get(consumer) ?? 0) + 1;
+  accountsPageLoadGenerations.set(consumer, generation);
+  return generation;
 };
 
-const isCurrentAccountsPageLoad = (generation: number): boolean =>
-  generation === accountsPageLoadGeneration;
+const nextAccountsPageLoadGeneration = (
+  consumer: string,
+  params: AccountsManagementParams,
+): number => {
+  const generation = supersedeAccountsPageLoads(consumer);
+  currentAccountsPageParams.set(consumer, params);
+  setAccountsPageLoading(consumer, accountsPageKey(params));
+  return generation;
+};
 
 const accountsPageLoaded = (
   result: Awaited<ReturnType<typeof fetchAccountsPage>>,
@@ -92,37 +100,39 @@ const fetchAccountsPageWithRetries = async (
 };
 
 const loadAccountsPage = async (
+  consumer: string,
   generation: number,
   params: AccountsManagementParams,
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
-  const isCurrentLoad = () => isCurrentAccountsPageLoad(generation);
+  const isCurrentLoad = () =>
+    accountsPageLoadGenerations.get(consumer) === generation;
   const commitCurrent = () => shouldCommit() && isCurrentLoad();
 
   const result = await fetchAccountsPageWithRetries(params, commitCurrent);
   if (!commitCurrent()) {
     if (isCurrentLoad()) {
-      clearAccountsPageLoading();
+      clearAccountsPageLoading(consumer);
     }
     return;
   }
 
   if (!result.accounts.data) {
-    setAccountsPageError(apiErrorMessage(result.accounts.error));
+    setAccountsPageError(consumer, apiErrorMessage(result.accounts.error));
     return;
   }
 
   if (!result.balances.data) {
-    setAccountsPageError(apiErrorMessage(result.balances.error));
+    setAccountsPageError(consumer, apiErrorMessage(result.balances.error));
     return;
   }
 
   if (!result.groups.data) {
-    setAccountsPageError(apiErrorMessage(result.groups.error));
+    setAccountsPageError(consumer, apiErrorMessage(result.groups.error));
     return;
   }
 
-  setAccountsPage({
+  setAccountsPage(consumer, {
     accounts: result.accounts.data.accounts,
     balances: result.balances.data.balances,
     groups: result.groups.data.groups,
@@ -130,9 +140,15 @@ const loadAccountsPage = async (
   });
 };
 
-export const refreshAccountsPage = async (): Promise<void> => {
-  const params = currentAccountsPageParams;
-  await loadAccountsPage(nextAccountsPageLoadGeneration(params), params);
+/** Reloads one consumer's current request; Retry for that chart. */
+export const refreshAccountsPage = async (consumer: string): Promise<void> => {
+  const params =
+    currentAccountsPageParams.get(consumer) ?? defaultAccountsPageParams;
+  await loadAccountsPage(
+    consumer,
+    nextAccountsPageLoadGeneration(consumer, params),
+    params,
+  );
 };
 
 export const refreshAccountsAfterMutation = async (options?: {
@@ -157,7 +173,7 @@ export const refreshAccountsAfterMutation = async (options?: {
   if (options?.templateCompatibilityChanged) {
     invalidateTransactionTemplates();
   }
-  await refreshAccountsPage();
+  await Promise.all(getLoadedAccountsChartConsumers().map(refreshAccountsPage));
   await Promise.all([
     refreshFeaturedBalances(),
     refreshOverview(),
@@ -165,10 +181,12 @@ export const refreshAccountsAfterMutation = async (options?: {
   ]);
 };
 
+/** Loads one consumer's chart for its requested filters; each consumer keeps its own latest snapshot, request, error and Retry. */
 export const useAccountsResource = (
+  consumer: string,
   requestedParams: AccountsManagementParams = defaultAccountsPageParams,
 ) => {
-  const accountsPage = useAccountsPageView();
+  const accountsPage = useAccountsPageView(consumer);
   const mountedRef = useRef(false);
   const params = normalizedAccountsPageParams(requestedParams);
   const key = accountsPageKey(params);
@@ -181,33 +199,33 @@ export const useAccountsResource = (
   }, []);
 
   useEffect(() => {
-    const snapshot = getAccountsSnapshot();
-    currentAccountsPageParams = params;
-    if (snapshot.snapshot?.key === key && !snapshot.stale) {
-      if (
-        snapshot.requestKey !== key &&
-        (snapshot.loading || snapshot.errorMessage)
-      ) {
-        accountsPageLoadGeneration += 1;
-        setAccountsPageFromCache(key);
+    const chart = getAccountsChart(consumer);
+    currentAccountsPageParams.set(consumer, params);
+    if (chart.snapshot?.key === key && !chart.stale) {
+      if (chart.requestKey !== key && (chart.loading || chart.errorMessage)) {
+        supersedeAccountsPageLoads(consumer);
+        setAccountsPageFromCache(consumer, key);
       }
       return;
     }
-    if (
-      snapshot.requestKey === key &&
-      (snapshot.loading || snapshot.errorMessage)
-    ) {
+    if (chart.requestKey === key && (chart.loading || chart.errorMessage)) {
       return;
     }
 
-    const generation = nextAccountsPageLoadGeneration(params);
+    const generation = nextAccountsPageLoadGeneration(consumer, params);
 
-    void loadAccountsPage(generation, params, () => mountedRef.current);
+    void loadAccountsPage(
+      consumer,
+      generation,
+      params,
+      () => mountedRef.current,
+    );
   }, [
     accountsPage.errorMessage,
     accountsPage.loading,
     accountsPage.snapshot,
     accountsPage.stale,
+    consumer,
     key,
   ]);
 

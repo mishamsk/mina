@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - A `full` widget renders directly in the page flow; each run of adjacent non-`full` widgets shares one grid row whose columns follow the width shares, stacking below the `xl` breakpoint.
+- The host supplies the definition's `primary_widget` to its widgets through `widget-url`, keeping `WidgetProps` to page id, widget id, and configuration.
 - Only route screens import this package, so kind features never depend on it.
 
 ## Boundaries

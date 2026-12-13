@@ -11,6 +11,7 @@
 - Account header Transactions links use the shared ledger URL builder.
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
+- Accounts renders its header, hands Mina's default Accounts definition to the widget host, and provides empty header action and toolbar slots that the account list widget fills; the definition supplies only the title.
 
 - The Status route registers tab-navigation keyboard help; the active feature owns its additional row shortcuts.
 
