@@ -2,7 +2,7 @@
 
 ## Goal
 
-A flow report request never fails because of CPI. Whatever the state of the index — no area chosen, nothing loaded, a base month without a CPI value, or months the index does not reach — a CPI-adjusted report answers 200, and every amount that covers a month without a CPI value is null. REST, CLI, and MCP behave the same whether or not CPI is set up; errors about the index belong only to the direct index operations. This revises pull request 36 on branch `hpbw-cpi-no-refusal`, on top of the implemented [first plan](completed/2026-12-12-cpi-no-refusal.md).
+A flow report request never fails because of CPI. Whatever the state of the index — no area chosen, nothing loaded, a base month without a CPI value, or months the index does not reach — a CPI-adjusted report answers 200, and every amount that covers a month without a CPI value is null. REST, CLI, and MCP behave the same whether or not CPI is set up; errors about the index belong only to the direct index operations. This revises pull request 36 on branch `hpbw-cpi-no-refusal`, on top of the implemented [first plan](2026-12-12-cpi-no-refusal.md).
 
 - Three request errors become a 200 with null amounts: Real with no CPI area chosen (409 today), Real with an area chosen but nothing loaded (409 today), and Real with a base month that has no CPI value (400 today). The base month is the month whose prices the Real amounts are expressed in.
 - A month without CPI blanks every amount that covers it, whether or not the month holds transactions, so the disclosure's `first` and `last` alone tell which months are blank.
