@@ -1668,7 +1668,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -1749,7 +1749,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -1963,7 +1963,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -2208,7 +2208,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -2289,7 +2289,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.",
+						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},

@@ -958,9 +958,9 @@ export type HouseholdFlowBarGroup = 'net' | 'inflow' | 'outflow';
 
 export type HouseholdFlowMetricValue = {
     /**
-     * JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits.
+     * JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that depend on activity without a CPI index.
      */
-    amount_usd: string;
+    amount_usd: string | null;
     /**
      * Count of contributing economic records without USD conversion; transfer movement is excluded.
      */
@@ -973,7 +973,7 @@ export type HouseholdFlowComparison = {
     current: HouseholdFlowMetricValue;
     baseline: HouseholdFlowMetricValue;
     /**
-     * JSON string, not a JSON number. Signed DECIMAL(18,8) percentage, or null when the comparison baseline is zero.
+     * JSON string, not a JSON number. Signed DECIMAL(18,8) percentage, or null when either amount is null or the baseline is zero.
      */
     change_percent: string | null;
 };
@@ -1003,7 +1003,7 @@ export type AccountingHistoryRange = {
 export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
 
 /**
- * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. Index values are published through `last`; later months assume no further inflation.
+ * Index behind a CPI-adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value dated from the analysis start is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. A null amount reads a month outside that range with USD activity in the scope before filtering. Such periods have no stacks.
  */
 export type HouseholdFlowInflationDisclosure = {
     source: 'bls-cpi-u';
@@ -1055,9 +1055,9 @@ export type HouseholdFlowStackValue = {
 export type HouseholdFlowBarGroupTotal = {
     bar_group: HouseholdFlowBarGroup;
     /**
-     * JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
+     * JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that depend on activity without a CPI index.
      */
-    amount_usd: string;
+    amount_usd: string | null;
     unconverted_count: number;
 };
 
@@ -1546,7 +1546,7 @@ export type InflationIndexChoice = {
 };
 
 /**
- * `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Readiness describes the index; adjusted reports refuse only on activity the index does not cover.
+ * `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise. Both `ready` and `stale` support adjusted reports.
  */
 export type InflationIndexReadiness = 'not_configured' | 'no_data' | 'stale' | 'ready';
 
@@ -2201,7 +2201,7 @@ export type HouseholdFlowExcludedContributorIds = Array<string>;
 export type HouseholdFlowTrend2 = HouseholdFlowTrend;
 
 /**
- * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+ * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
  */
 export type HouseholdFlowInflationAdjustment2 = HouseholdFlowInflationAdjustment;
 
@@ -2734,7 +2734,7 @@ export type GetHouseholdFlowReportData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -3662,7 +3662,7 @@ export type GetCategoryGroupOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -3909,7 +3909,7 @@ export type GetCategoryOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4234,7 +4234,7 @@ export type GetTagGroupOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4481,7 +4481,7 @@ export type GetTagOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it is refused with 409 when no index is chosen, nothing is loaded, or report activity from the analysis start through today falls outside the index.
+         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; it returns 409 when no index is chosen or nothing is loaded. Activity without index coverage makes affected amounts null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**

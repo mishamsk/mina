@@ -411,11 +411,11 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 	fullyFiltered := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{ExcludedContributorId: &excludeAll})
 	assertStableBreakdown(t, defaults.Breakdown, fullyFiltered.Breakdown)
 	for _, period := range fullyFiltered.Periods {
-		if period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 || len(period.Stacks) != 0 {
+		if *period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 || len(period.Stacks) != 0 {
 			t.Fatalf("fully filtered period = %+v, want zero totals/trend/disclosure and no stacks", period)
 		}
 		for _, total := range period.BarGroupTotals {
-			if total.AmountUsd != "0.00000000" || total.UnconvertedCount != 0 {
+			if *total.AmountUsd != "0.00000000" || total.UnconvertedCount != 0 {
 				t.Fatalf("fully filtered bar-group total = %+v, want zero", total)
 			}
 		}
@@ -438,7 +438,7 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 		Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount, ExcludedContributorId: &excludeLookbackDataset,
 	})
 	for _, period := range fullyFilteredLookback.Periods {
-		if period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 {
+		if *period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 {
 			t.Fatalf("fully filtered lookback trend = %+v, want zero", period.Trend)
 		}
 	}
@@ -840,9 +840,9 @@ func assertPeriodBarGroupSum(t *testing.T, report httpclient.HouseholdFlowDatase
 		if period.Label == label {
 			total := new(big.Rat)
 			for _, group := range period.BarGroupTotals {
-				parsed, ok := new(big.Rat).SetString(group.AmountUsd)
+				parsed, ok := new(big.Rat).SetString(*group.AmountUsd)
 				if !ok {
-					t.Fatalf("parse bar-group total %q", group.AmountUsd)
+					t.Fatalf("parse bar-group total %q", *group.AmountUsd)
 				}
 				total.Add(total, parsed)
 			}
@@ -859,8 +859,8 @@ func assertPeriodTrend(t *testing.T, report httpclient.HouseholdFlowDataset, lab
 	t.Helper()
 	for _, period := range report.Periods {
 		if period.Label == label {
-			if period.Trend.AmountUsd != want {
-				t.Fatalf("%s period trend = %s, want %s", label, period.Trend.AmountUsd, want)
+			if *period.Trend.AmountUsd != want {
+				t.Fatalf("%s period trend = %s, want %s", label, *period.Trend.AmountUsd, want)
 			}
 			return
 		}
@@ -958,14 +958,14 @@ func assertEntityOverviewErrorResponses(t *testing.T, client *apptest.Client) {
 
 func assertEntityOverviewMetric(t *testing.T, label string, got httpclient.HouseholdFlowMetricValue, wantAmount string, wantUnconverted int64) {
 	t.Helper()
-	if got.AmountUsd != wantAmount || got.UnconvertedCount != wantUnconverted {
-		t.Fatalf("%s = (%s, %d), want (%s, %d)", label, got.AmountUsd, got.UnconvertedCount, wantAmount, wantUnconverted)
+	if *got.AmountUsd != wantAmount || got.UnconvertedCount != wantUnconverted {
+		t.Fatalf("%s = (%s, %d), want (%s, %d)", label, *got.AmountUsd, got.UnconvertedCount, wantAmount, wantUnconverted)
 	}
 }
 
 func assertComparison(t *testing.T, label string, got httpclient.HouseholdFlowComparison, wantCurrentMonth, wantBaselineMonth, wantCurrent, wantBaseline, wantPercent string) {
 	t.Helper()
-	if got.CurrentMonth != wantCurrentMonth || got.BaselineMonth != wantBaselineMonth || got.Current.AmountUsd != wantCurrent || got.Baseline.AmountUsd != wantBaseline || got.ChangePercent == nil || *got.ChangePercent != wantPercent {
+	if got.CurrentMonth != wantCurrentMonth || got.BaselineMonth != wantBaselineMonth || *got.Current.AmountUsd != wantCurrent || *got.Baseline.AmountUsd != wantBaseline || got.ChangePercent == nil || *got.ChangePercent != wantPercent {
 		t.Fatalf("%s = %+v, want months %s/%s values %s/%s change %s", label, got, wantCurrentMonth, wantBaselineMonth, wantCurrent, wantBaseline, wantPercent)
 	}
 }
@@ -1047,8 +1047,8 @@ func assertMonthlyBarGroupTotal(t *testing.T, report httpclient.HouseholdFlowDat
 		}
 		for _, total := range bucket.BarGroupTotals {
 			if string(total.BarGroup) == barGroup {
-				if total.AmountUsd != amount {
-					t.Fatalf("%s %s total = %s, want %s", month, barGroup, total.AmountUsd, amount)
+				if *total.AmountUsd != amount {
+					t.Fatalf("%s %s total = %s, want %s", month, barGroup, *total.AmountUsd, amount)
 				}
 				return
 			}
@@ -1064,8 +1064,8 @@ func assertMonthlyTrailingAverages(t *testing.T, report httpclient.HouseholdFlow
 		t.Fatalf("overview month count = %d, want %d trailing averages", len(report.Periods), len(want))
 	}
 	for index, bucket := range report.Periods {
-		if bucket.Trend.AmountUsd != want[index] {
-			t.Fatalf("%s trailing average = %s, want %s", bucket.Label, bucket.Trend.AmountUsd, want[index])
+		if *bucket.Trend.AmountUsd != want[index] {
+			t.Fatalf("%s trailing average = %s, want %s", bucket.Label, *bucket.Trend.AmountUsd, want[index])
 		}
 	}
 }

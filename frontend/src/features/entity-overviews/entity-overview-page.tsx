@@ -91,7 +91,7 @@ interface EntityOverviewPageProps {
   readonly request?: EntityOverviewRequest;
 }
 
-type ChartDatum = Record<string, number | string> & {
+type ChartDatum = Record<string, number | string | null> & {
   readonly period: string;
   readonly periodLabel: string;
 };
@@ -118,14 +118,17 @@ const USDValue = ({
   amount,
   positiveSign = false,
 }: {
-  readonly amount: string;
+  readonly amount: string | null;
   readonly positiveSign?: boolean;
-}) => (
-  <>
-    {formatUSDAmount(amount, positiveSign)}{" "}
-    <span className="text-muted-foreground font-normal">USD</span>
-  </>
-);
+}) =>
+  amount === null ? (
+    "Unavailable"
+  ) : (
+    <>
+      {formatUSDAmount(amount, positiveSign)}{" "}
+      <span className="text-muted-foreground font-normal">USD</span>
+    </>
+  );
 
 const monthLabel = (value: string, long = false): string => {
   const [year = "0", month = "1"] = value.split("-");
@@ -286,6 +289,9 @@ export const FlowReportTopLine = ({
 const chartKey = (seriesIndex: number, barGroup: string): string =>
   `series_${seriesIndex}_${barGroup}`;
 
+const tooltipAmount = (value: unknown): string | null =>
+  typeof value === "string" ? value : null;
+
 const totalKey = (barGroup: string): string => `total_${barGroup}`;
 
 const barGroupLabel = (value: string): string =>
@@ -296,10 +302,13 @@ const chartPresentation = (dataset: HouseholdFlowDataset) => {
     dataset.breakdown.map((series, index) => [series.series_id, index]),
   );
   const data: ChartDatum[] = dataset.periods.map((period) => {
-    const row: Record<string, number | string> = {
+    const row: Record<string, number | string | null> = {
       period: period.label,
       periodLabel: periodLabel(period.label, dataset.configuration.grain),
-      overlay_trend: Number(period.trend.amount_usd),
+      overlay_trend:
+        period.trend.amount_usd === null
+          ? null
+          : Number(period.trend.amount_usd),
       overlay_trend_decimal: period.trend.amount_usd,
       overlay_trend_unconverted: period.trend.unconverted_count,
     };
@@ -1011,8 +1020,8 @@ const FlowChart = ({
                             <span>{trendLabel}</span>
                             <span className="shrink-0 text-right font-mono tabular-nums">
                               <USDValue
-                                amount={String(
-                                  item.payload?.overlay_trend_decimal ?? 0,
+                                amount={tooltipAmount(
+                                  item.payload?.overlay_trend_decimal,
                                 )}
                                 positiveSign={signedValues}
                               />
@@ -1051,8 +1060,8 @@ const FlowChart = ({
                                   </span>
                                   <span className="shrink-0 text-right font-mono tabular-nums">
                                     <USDValue
-                                      amount={String(
-                                        item.payload?.[groupKey] ?? 0,
+                                      amount={tooltipAmount(
+                                        item.payload?.[groupKey],
                                       )}
                                       positiveSign={signedValues}
                                     />
