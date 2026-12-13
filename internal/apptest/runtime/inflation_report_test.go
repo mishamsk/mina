@@ -440,13 +440,17 @@ func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
 	after := getCategoryOverviewWithParams(t, f.client, late, cpiCategoryParams("")).Dataset
 	assertEmptyCPIPeriod(t, after.Periods[11], 1)
 	assertPeriodTrend(t, after, "2026-12", "0.00000000")
-	both := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
-	assertEmptyCPIPeriod(t, both.Periods[11], 2)
-	if both.Periods[0].Trend.AmountUsd != nil || both.TopLine.CurrentMonthTotal.AmountUsd != nil {
+	assertEmptyCPIPeriod(t, defaultBase.Periods[11], 2)
+	if defaultBase.Periods[0].Trend.AmountUsd != nil || defaultBase.TopLine.CurrentMonthTotal.AmountUsd != nil {
 		t.Fatal("expected gaps in January trend and December total")
 	}
-	assertPeriodBarGroupSum(t, both, "2026-11", "-10.00000000")
-	assertPeriodTrend(t, both, "2026-12", "-3.33333333")
+	assertPeriodBarGroupSum(t, defaultBase, "2026-11", "-10.00000000")
+	assertPeriodTrend(t, defaultBase, "2026-12", "-3.33333333")
+	// The rolling sum keeps its value through November and turns null at the empty December.
+	rollingSum := httpclient.HouseholdFlowTrendRollingSum
+	summed := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, Trend: &rollingSum})
+	assertPeriodTrend(t, summed, "2026-11", "-20.06600660")
+	assertPeriodTrend(t, summed, "2026-12", "null")
 
 	// On the stale index the current month has no CPI, so it is empty although it holds no Covered transaction.
 	stale := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("")).Dataset
