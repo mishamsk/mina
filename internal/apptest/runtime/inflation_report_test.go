@@ -483,6 +483,32 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 	assertPeriodBarGroupSum(t, group, "2026", "9.00000000")
 }
 
+func TestCPIRollingSumKeepsValueWhenOnlyTheLookbackIsUncovered(t *testing.T) {
+	// Today is 2026-08-14: twelve months show 2025-09..2026-08 and look back to 2025-06, which precedes the index.
+	f := newCPIReportFixture(t)
+	setMonthly(f.fake, nationalSeries, "2025-07", "100", "100", "100", "100", "100", "100", "100", "100", "100")
+	f.client.ChooseInflationArea("0000")
+	f.client.LoadInflationIndex()
+	food := f.category(t, "Food")
+	f.spend(t, "2025-06-15", food, "20")
+	f.spend(t, "2025-09-15", food, "100")
+	f.spend(t, "2026-07-15", food, "9")
+	rollingSum := httpclient.HouseholdFlowTrendRollingSum
+	report := getCategoryOverviewWithParams(t, f.client, food, cpiCategoryParams("", func(params *httpclient.GetCategoryOverviewParams) {
+		params.Trend = &rollingSum
+	})).Dataset
+	if report.Periods[0].Label != "2025-09" {
+		t.Fatalf("first visible period = %s, want 2025-09", report.Periods[0].Label)
+	}
+	for _, period := range report.Periods {
+		if period.Trend.AmountUsd == nil {
+			t.Fatalf("%s rolling sum is null, but only the lookback lacks the index", period.Label)
+		}
+	}
+	assertPeriodTrend(t, report, "2025-09", "100.00000000")
+	assertPeriodTrend(t, report, "2026-08", "109.00000000")
+}
+
 func TestCPIUncoveredComparisonMonth(t *testing.T) {
 	f := newCPIReportFixture(t)
 	setMonthly(f.fake, nationalSeries, "2025-12", "100")
