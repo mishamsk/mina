@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
-import { PageHeader, PageHeaderSlotsProvider } from "@/features/app-shell";
+import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { WidgetHost } from "@/features/widget-host";
 import { accountsPageDefinition } from "@/models/page-definition";
 
@@ -30,9 +30,9 @@ export const AccountsPage = () => {
         toolbar={<div ref={setToolbarSlot} className="contents" />}
       />
 
-      <PageHeaderSlotsProvider slots={headerSlots}>
+      <PageHeaderSlotsContext value={headerSlots}>
         <WidgetHost definition={accountsPageDefinition} />
-      </PageHeaderSlotsProvider>
+      </PageHeaderSlotsContext>
     </section>
   );
 };

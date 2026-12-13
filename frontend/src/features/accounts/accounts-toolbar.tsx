@@ -59,11 +59,11 @@ export const AccountsToolbar = ({
   const [searchInputDraft, setSearchInputDraft] = useState<
     string | undefined
   >();
-  const requestedSearchRef = useRef(search.trim());
+  const requestedSearchRef = useRef(search);
   const searchInputValue = searchInputDraft ?? search;
 
   useEffect(() => {
-    requestedSearchRef.current = search.trim();
+    requestedSearchRef.current = search;
   }, [search]);
 
   useEffect(() => {
@@ -76,35 +76,26 @@ export const AccountsToolbar = ({
     };
   }, []);
 
-  const writeSearch = useCallback(
-    (nextSearch: string) => {
-      const normalizedSearch = nextSearch.trim();
-      if (normalizedSearch === requestedSearchRef.current) {
-        return;
-      }
-      requestedSearchRef.current = normalizedSearch;
-      setSearchParams((current) =>
-        writeAccountListSearch(current, widgetUrl, config, normalizedSearch),
-      );
-    },
-    [config, setSearchParams, widgetUrl],
-  );
+  const writeSearch = (nextSearch: string) => {
+    const normalizedSearch = nextSearch.trim();
+    if (normalizedSearch === requestedSearchRef.current) {
+      return;
+    }
+    requestedSearchRef.current = normalizedSearch;
+    setSearchParams((current) =>
+      writeAccountListSearch(current, widgetUrl, config, normalizedSearch),
+    );
+  };
 
-  const setSearch = useCallback(
-    (nextSearch: string) => {
-      setSearchInputDraft(nextSearch);
-      writeSearch(nextSearch);
-    },
-    [writeSearch],
-  );
+  const setSearch = (nextSearch: string) => {
+    setSearchInputDraft(nextSearch);
+    writeSearch(nextSearch);
+  };
 
-  const commitSearch = useCallback(
-    (nextSearch: string) => {
-      setSearchInputDraft(undefined);
-      writeSearch(nextSearch);
-    },
-    [writeSearch],
-  );
+  const commitSearch = (nextSearch: string) => {
+    setSearchInputDraft(undefined);
+    writeSearch(nextSearch);
+  };
 
   const toggleTypeFilter = useCallback(
     (type: AccountType) => {

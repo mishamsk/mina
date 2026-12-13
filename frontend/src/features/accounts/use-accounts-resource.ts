@@ -35,7 +35,6 @@ const defaultAccountsPageParams: AccountsManagementParams = {
   includeHidden: true,
   q: "",
 };
-const accountsPageLoadGenerations = new Map<string, number>();
 const currentAccountsPageParams = new Map<string, AccountsManagementParams>();
 const accountsPageRefreshRetryDelayMs = 200;
 const accountsPageRefreshAttempts = 8;
@@ -51,20 +50,12 @@ const normalizedAccountsPageParams = (
 const accountsPageKey = (params: AccountsManagementParams): string =>
   `${params.includeHidden ? "hidden" : "visible"}:${params.accountTypes.join(",")}:${params.q.toLowerCase()}`;
 
-const supersedeAccountsPageLoads = (consumer: string): number => {
-  const generation = (accountsPageLoadGenerations.get(consumer) ?? 0) + 1;
-  accountsPageLoadGenerations.set(consumer, generation);
-  return generation;
-};
-
 const nextAccountsPageLoadGeneration = (
   consumer: string,
   params: AccountsManagementParams,
 ): number => {
-  const generation = supersedeAccountsPageLoads(consumer);
   currentAccountsPageParams.set(consumer, params);
-  setAccountsPageLoading(consumer, accountsPageKey(params));
-  return generation;
+  return setAccountsPageLoading(consumer, accountsPageKey(params));
 };
 
 const accountsPageLoaded = (
@@ -106,7 +97,7 @@ const loadAccountsPage = async (
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
   const isCurrentLoad = () =>
-    accountsPageLoadGenerations.get(consumer) === generation;
+    getAccountsChart(consumer).generation === generation;
   const commitCurrent = () => shouldCommit() && isCurrentLoad();
 
   const result = await fetchAccountsPageWithRetries(params, commitCurrent);
@@ -203,7 +194,6 @@ export const useAccountsResource = (
     currentAccountsPageParams.set(consumer, params);
     if (chart.snapshot?.key === key && !chart.stale) {
       if (chart.requestKey !== key && (chart.loading || chart.errorMessage)) {
-        supersedeAccountsPageLoads(consumer);
         setAccountsPageFromCache(consumer, key);
       }
       return;

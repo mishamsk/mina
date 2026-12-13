@@ -10,7 +10,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import type { Account, AccountBalance, AccountType, GroupState } from "@/api";
+import type { Account, AccountBalance, GroupState } from "@/api";
 import {
   apiErrorMessage,
   deleteLedgerAccountById,
@@ -44,8 +44,6 @@ import {
 import { AccountTypeBadge } from "./account-type-badge";
 import { CreditLimitIndicator } from "./credit-limit-indicator";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
-
-export type AccountTypeFilter = readonly AccountType[];
 
 interface AccountsTreeProps {
   readonly accounts: readonly Account[] | undefined;

@@ -1,5 +1,5 @@
 export {
-  PrimaryWidgetProvider,
+  PrimaryWidgetContext,
   useWidgetUrl,
   type WidgetUrl,
 } from "./widget-url";

@@ -1,16 +1,8 @@
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 
-const PrimaryWidgetContext = createContext<string | undefined>(undefined);
-
-/** Supplies the page's `primary_widget` to the widgets rendered below it. */
-export const PrimaryWidgetProvider = ({
-  children,
-  primaryWidget,
-}: {
-  readonly children: ReactNode;
-  readonly primaryWidget: string | undefined;
-}) => (
-  <PrimaryWidgetContext value={primaryWidget}>{children}</PrimaryWidgetContext>
+/** The page's `primary_widget`, supplied by the widget host to the widgets it renders. */
+export const PrimaryWidgetContext = createContext<string | undefined>(
+  undefined,
 );
 
 /** One widget's view of the URL: parameter names scoped to that widget, values as arrays of strings. */

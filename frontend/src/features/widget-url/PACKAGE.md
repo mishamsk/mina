@@ -6,10 +6,8 @@
 
 ## Implicit Contracts
 
-- The widget host supplies the primary widget id; outside a host every widget is prefixed.
-- Values stay arrays of strings so repeated keys and empty strings survive; `read` returns the defaults only when the key is absent.
-- `write` returns a copy changing only its key: removed when values equal the defaults element by element, otherwise every value is written.
-- Kinds pass canonical values and defaults and own normalization and clear encodings, such as one empty value for a cleared selection or search; there is no universal empty-value rule.
+- The widget host supplies the primary widget id through `PrimaryWidgetContext`; outside a host every widget is prefixed. Kinds may read the same context to decide where their header controls render.
+- Kinds pass canonical values and defaults, element order included, and own normalization and clear encodings, such as one empty value for a cleared selection or search; there is no universal empty-value rule.
 - Neither operation navigates: callers choose push or replace and keep overlay history policy.
 
 ## Boundaries

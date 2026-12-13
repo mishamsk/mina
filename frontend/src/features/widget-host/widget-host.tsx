@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties } from "react";
 
-import { PrimaryWidgetProvider } from "@/features/widget-url";
+import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
   PageDefinition,
   PageWidget,
@@ -88,7 +88,7 @@ export const WidgetHost = ({
 }: {
   readonly definition: PageDefinition;
 }) => (
-  <PrimaryWidgetProvider primaryWidget={definition.primary_widget}>
+  <PrimaryWidgetContext value={definition.primary_widget}>
     <WidgetRows definition={definition} />
-  </PrimaryWidgetProvider>
+  </PrimaryWidgetContext>
 );

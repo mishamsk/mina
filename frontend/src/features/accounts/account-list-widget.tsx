@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useContext, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 
@@ -11,12 +11,12 @@ import {
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
-import { usePageHeaderSlots } from "@/features/app-shell";
+import { PageHeaderSlotsContext } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { useWidgetUrl } from "@/features/widget-url";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   AccountListWidgetConfig,
   WidgetProps,
@@ -40,8 +40,9 @@ interface Notice {
 
 /**
  * The chart of accounts as a page widget: toolbar, tree, editor, restructure
- * dialog and notices. Its New account action and toolbar render into the
- * route's page header slots.
+ * dialog and notices. As the page's primary widget it renders its New account
+ * action and toolbar into the route's header slots when offered, otherwise
+ * inline in its own block.
  */
 export const AccountListWidget = ({
   config,
@@ -50,7 +51,12 @@ export const AccountListWidget = ({
 }: WidgetProps<AccountListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
-  const headerSlots = usePageHeaderSlots();
+  const offeredHeaderSlots = useContext(PageHeaderSlotsContext);
+  // Only the primary widget on a page that offers slots renders into the header; a slot still null waits for its first commit.
+  const headerSlots =
+    useContext(PrimaryWidgetContext) === widgetId
+      ? offeredHeaderSlots
+      : undefined;
   const filters = readAccountListFilters(searchParams, widgetUrl, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const chartConsumer = widgetStateKey(pageId, widgetId);
@@ -192,36 +198,46 @@ export const AccountListWidget = ({
     }));
   };
 
+  const newAccountAction = (
+    <Button
+      ref={createAccountButtonRef}
+      type="button"
+      onClick={(event) => {
+        openCreatePanel(event.currentTarget);
+      }}
+    >
+      <Plus aria-hidden="true" />
+      New account
+    </Button>
+  );
+  const toolbar = (
+    <AccountsToolbar
+      config={config}
+      filters={filters}
+      searchInputId={searchInputId}
+      setSearchParams={setSearchParams}
+      typeInputId={`${idPrefix}type`}
+      widgetUrl={widgetUrl}
+    />
+  );
+
   return (
     <>
-      {headerSlots.actions
-        ? createPortal(
-            <Button
-              ref={createAccountButtonRef}
-              type="button"
-              onClick={(event) => {
-                openCreatePanel(event.currentTarget);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              New account
-            </Button>,
-            headerSlots.actions,
-          )
-        : null}
-      {headerSlots.toolbar
-        ? createPortal(
-            <AccountsToolbar
-              config={config}
-              filters={filters}
-              searchInputId={searchInputId}
-              setSearchParams={setSearchParams}
-              typeInputId={`${idPrefix}type`}
-              widgetUrl={widgetUrl}
-            />,
-            headerSlots.toolbar,
-          )
-        : null}
+      {headerSlots ? (
+        <>
+          {headerSlots.actions
+            ? createPortal(newAccountAction, headerSlots.actions)
+            : null}
+          {headerSlots.toolbar
+            ? createPortal(toolbar, headerSlots.toolbar)
+            : null}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          {toolbar}
+          {newAccountAction}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1">
         <AccountsTree
