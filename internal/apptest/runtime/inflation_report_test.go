@@ -130,7 +130,7 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, leaf, "2026-02", "10.00000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-05", "12.34000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-07", "5.00000000")
-	if *leaf.TopLine.YearOverYear.Baseline.AmountUsd != "20.00000000" || *leaf.TopLine.YearOverYear.Current.AmountUsd != "5.00000000" {
+	if amountText(leaf.TopLine.YearOverYear.Baseline.AmountUsd) != "20.00000000" || amountText(leaf.TopLine.YearOverYear.Current.AmountUsd) != "5.00000000" {
 		t.Fatalf("year-over-year = %+v, want adjusted 2025-07 baseline", leaf.TopLine.YearOverYear)
 	}
 
@@ -139,12 +139,12 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, group, "2026-02", "10.00000000")
 	tag := getTagOverviewWithParams(t, f.client, summer, &httpclient.GetTagOverviewParams{InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tag, "2026-05", "2025-01", "2026-05")
-	if *tag.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+	if amountText(tag.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
 		t.Fatalf("tag year-over-year baseline = %+v", tag.TopLine.YearOverYear)
 	}
 	tagGroup := getTagGroupOverviewWithParams(t, f.client, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tagGroup, "2026-05", "2025-01", "2026-05")
-	if *tagGroup.TopLine.YearOverYear.Baseline.AmountUsd != "-20.00000000" {
+	if amountText(tagGroup.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
 		t.Fatalf("tag group year-over-year baseline = %+v", tagGroup.TopLine.YearOverYear)
 	}
 	household := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
@@ -428,7 +428,7 @@ func assertEmptyCPIPeriod(t *testing.T, period httpclient.HouseholdFlowPeriod, g
 	}
 	for _, total := range period.BarGroupTotals {
 		if total.AmountUsd != nil {
-			t.Fatalf("%s %s total = %s, want null", period.Label, total.BarGroup, *total.AmountUsd)
+			t.Fatalf("%s %s total = %s, want null", period.Label, total.BarGroup, amountText(total.AmountUsd))
 		}
 	}
 }

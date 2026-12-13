@@ -411,11 +411,11 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 	fullyFiltered := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{ExcludedContributorId: &excludeAll})
 	assertStableBreakdown(t, defaults.Breakdown, fullyFiltered.Breakdown)
 	for _, period := range fullyFiltered.Periods {
-		if *period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 || len(period.Stacks) != 0 {
+		if amountText(period.Trend.AmountUsd) != "0.00000000" || period.Trend.UnconvertedCount != 0 || len(period.Stacks) != 0 {
 			t.Fatalf("fully filtered period = %+v, want zero totals/trend/disclosure and no stacks", period)
 		}
 		for _, total := range period.BarGroupTotals {
-			if *total.AmountUsd != "0.00000000" || total.UnconvertedCount != 0 {
+			if amountText(total.AmountUsd) != "0.00000000" || total.UnconvertedCount != 0 {
 				t.Fatalf("fully filtered bar-group total = %+v, want zero", total)
 			}
 		}
@@ -438,7 +438,7 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 		Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount, ExcludedContributorId: &excludeLookbackDataset,
 	})
 	for _, period := range fullyFilteredLookback.Periods {
-		if *period.Trend.AmountUsd != "0.00000000" || period.Trend.UnconvertedCount != 0 {
+		if amountText(period.Trend.AmountUsd) != "0.00000000" || period.Trend.UnconvertedCount != 0 {
 			t.Fatalf("fully filtered lookback trend = %+v, want zero", period.Trend)
 		}
 	}
