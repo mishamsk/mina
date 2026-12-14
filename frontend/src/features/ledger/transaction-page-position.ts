@@ -1,4 +1,6 @@
 import type { TransactionClass } from "@/api";
+import type { WidgetUrl } from "@/features/widget-url";
+import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   normalizeTransactionFilters,
   transactionClasses,
@@ -100,15 +102,12 @@ export const readTransactionPageFromSearchParams = (
   };
 };
 
-const readAllowedParams = <T extends string>(
-  searchParams: URLSearchParams,
-  name: string,
+const readAllowedValues = <T extends string>(
+  values: readonly string[],
   allowed: readonly T[],
 ): readonly T[] => {
   const allowedSet = new Set<T>(allowed);
-  return searchParams
-    .getAll(name)
-    .filter((value): value is T => allowedSet.has(value as T));
+  return values.filter((value): value is T => allowedSet.has(value as T));
 };
 
 const readPatternParam = (
@@ -138,9 +137,8 @@ export const readTransactionFiltersFromSearchParams = (
 ): TransactionFilters => {
   const filterText = searchParams.get("filter");
   return normalizeTransactionFilters({
-    classes: readAllowedParams<TransactionClass>(
-      searchParams,
-      "class",
+    classes: readAllowedValues<TransactionClass>(
+      searchParams.getAll("class"),
       transactionClasses,
     ),
     ...(filterText !== null ? { filterText } : {}),
@@ -179,6 +177,205 @@ export const writeTransactionFiltersToSearchParams = (
   }
 
   return next;
+};
+
+export interface TransactionListPosition {
+  readonly anchorDate?: string;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly sort: TransactionSort;
+  readonly sortDirection: TransactionSortDirection;
+}
+
+/** One transaction browser's URL state: effective reads and writes that preserve every parameter the browser does not own. */
+export interface TransactionListUrl {
+  readonly readFilters: (params: URLSearchParams) => TransactionFilters;
+  /** Writes the filters and returns to the first page. */
+  readonly writeFilters: (
+    params: URLSearchParams,
+    filters: Partial<TransactionFilters>,
+  ) => URLSearchParams;
+  readonly readPosition: (params: URLSearchParams) => TransactionListPosition;
+  /** Writes both page and page size explicitly. */
+  readonly writePage: (
+    params: URLSearchParams,
+    page: number,
+    pageSize: number,
+  ) => URLSearchParams;
+  readonly writeAnchorDate: (
+    params: URLSearchParams,
+    anchorDate: string | undefined,
+  ) => URLSearchParams;
+  /** Writes one sort choice, dropping the date anchor and returning to the first page. */
+  readonly writeSort: (
+    params: URLSearchParams,
+    sort: TransactionSort,
+    sortDirection: TransactionSortDirection,
+  ) => URLSearchParams;
+}
+
+/** Unprefixed list parameters without configured defaults, as member drill-downs and fresh Transactions links use them. */
+export const routeTransactionListUrl: TransactionListUrl = {
+  readFilters: readTransactionFiltersFromSearchParams,
+  writeFilters: (params, filters) =>
+    writeTransactionFiltersToSearchParams(params, filters),
+  readPosition: (params) => ({
+    ...readTransactionPageFromSearchParams(params),
+    anchorDate: readTransactionAnchorDateFromSearchParams(params),
+  }),
+  writePage: (params, page, pageSize) => {
+    const next = new URLSearchParams(params);
+    next.set("page", String(page));
+    next.set("pageSize", String(pageSize));
+    return next;
+  },
+  writeAnchorDate: (params, anchorDate) => {
+    const next = new URLSearchParams(params);
+    if (anchorDate === undefined) {
+      next.delete("anchor_date");
+    } else {
+      next.set("anchor_date", anchorDate);
+    }
+    return next;
+  },
+  writeSort: (params, sort, sortDirection) => {
+    const next = new URLSearchParams(params);
+    next.delete("anchor_date");
+    next.set("page", String(defaultTransactionPage));
+    next.set("sort", sort);
+    next.set("sortDir", sortDirection);
+    return next;
+  },
+};
+
+const filterClearedParamName = "filterCleared";
+
+/** Valid classes in picker order; an empty selection is one empty value, which clears configured classes. */
+const transactionClassValues = (
+  values: readonly string[],
+): readonly string[] => {
+  const selected = new Set(values);
+  const classes = transactionClasses.filter((transactionClass) =>
+    selected.has(transactionClass),
+  );
+  return classes.length > 0 ? classes : [""];
+};
+
+/**
+ * The full Transactions widget's list parameters, scoped by `widgetUrl`: an
+ * absent parameter means the configured default, a present one wins, and
+ * writes omit values that match their defaults. `filterCleared=true` without
+ * `filter` clears a configured expression.
+ */
+export const configuredTransactionListUrl = (
+  widgetUrl: WidgetUrl,
+  config: TransactionsFullConfig,
+): TransactionListUrl => {
+  const defaultClasses = transactionClassValues(config.transaction_class ?? []);
+  const defaultSearch = [config.search?.trim() ?? ""];
+  const defaultSort = config.sort ?? defaultTransactionSort;
+  const defaultSortDirection =
+    config.sort_dir ?? defaultTransactionSortDirection;
+  const first = (params: URLSearchParams, name: string): string | undefined =>
+    widgetUrl.read(params, name, [])[0];
+  const remove = (params: URLSearchParams, name: string): URLSearchParams =>
+    widgetUrl.write(params, name, [], []);
+  const set = (
+    params: URLSearchParams,
+    name: string,
+    values: readonly string[],
+  ): URLSearchParams => widgetUrl.write(params, name, values, []);
+  const writeAnchorDate = (
+    params: URLSearchParams,
+    anchorDate: string | undefined,
+  ): URLSearchParams =>
+    anchorDate === undefined
+      ? remove(params, "anchor_date")
+      : set(params, "anchor_date", [anchorDate]);
+
+  return {
+    readFilters: (params) => {
+      const filterText =
+        first(params, "filter") ??
+        (first(params, filterClearedParamName) === "true"
+          ? undefined
+          : config.filter);
+      return normalizeTransactionFilters({
+        classes: readAllowedValues(
+          widgetUrl.read(params, "class", defaultClasses),
+          transactionClasses,
+        ),
+        ...(filterText !== undefined ? { filterText } : {}),
+        search: widgetUrl.read(params, "q", defaultSearch)[0],
+      });
+    },
+    writeFilters: (params, filters) => {
+      const normalized = normalizeTransactionFilters(filters);
+      let next = params;
+      for (const name of [...filterParamNames, filterClearedParamName]) {
+        next = remove(next, name);
+      }
+      next = widgetUrl.write(
+        next,
+        "class",
+        transactionClassValues(normalized.classes),
+        defaultClasses,
+      );
+      if (normalized.filterText !== config.filter) {
+        next =
+          normalized.filterText === undefined
+            ? set(next, filterClearedParamName, ["true"])
+            : set(next, "filter", [normalized.filterText]);
+      }
+      next = widgetUrl.write(
+        next,
+        "q",
+        [normalized.search ?? ""],
+        defaultSearch,
+      );
+      return set(next, "page", [String(defaultTransactionPage)]);
+    },
+    readPosition: (params) => {
+      const sort = first(params, "sort") ?? defaultSort;
+      const sortDirection = first(params, "sortDir") ?? defaultSortDirection;
+      const anchorDate = first(params, "anchor_date")?.trim();
+      return {
+        anchorDate:
+          anchorDate && isoDatePattern.test(anchorDate)
+            ? anchorDate
+            : undefined,
+        page: parsePositiveInteger(
+          first(params, "page") ?? null,
+          defaultTransactionPage,
+        ),
+        pageSize: normalizeTransactionPageSize(
+          parsePositiveInteger(
+            first(params, "pageSize") ?? null,
+            defaultTransactionPageSize,
+          ),
+        ),
+        sort: transactionSortOptions.includes(sort as TransactionSort)
+          ? (sort as TransactionSort)
+          : defaultSort,
+        sortDirection: transactionSortDirectionOptions.includes(
+          sortDirection as TransactionSortDirection,
+        )
+          ? (sortDirection as TransactionSortDirection)
+          : defaultSortDirection,
+      };
+    },
+    writePage: (params, page, pageSize) =>
+      set(set(params, "page", [String(page)]), "pageSize", [String(pageSize)]),
+    writeAnchorDate,
+    writeSort: (params, sort, sortDirection) => {
+      const next = set(writeAnchorDate(params, undefined), "page", [
+        String(defaultTransactionPage),
+      ]);
+      return sort === defaultSort && sortDirection === defaultSortDirection
+        ? remove(remove(next, "sort"), "sortDir")
+        : set(set(next, "sort", [sort]), "sortDir", [sortDirection]);
+    },
+  };
 };
 
 export const accountTransactionsUrl = (account: number | string): string => {

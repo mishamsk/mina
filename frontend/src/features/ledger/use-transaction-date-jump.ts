@@ -6,8 +6,7 @@ import type { TransactionFilters } from "@/models/transaction-filters";
 import { transactionFilterSignature } from "@/models/transaction-filters";
 
 import {
-  readTransactionFiltersFromSearchParams,
-  readTransactionPageFromSearchParams,
+  type TransactionListUrl,
   transactionPageFromOffset,
 } from "./transaction-page-position";
 import { jumpToTransactionDatePage } from "./use-transactions-resource";
@@ -37,6 +36,7 @@ interface UseTransactionDateJumpOptions {
   readonly anchorDate?: string;
   readonly page: number;
   readonly pageSize: number;
+  readonly listUrl: TransactionListUrl;
   readonly params: TransactionPageParams;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
@@ -53,8 +53,9 @@ export const useTransactionDateJump = ({
   anchorDate,
   page,
   pageSize,
+  listUrl,
   params,
-  readFiltersFromSearchParams = readTransactionFiltersFromSearchParams,
+  readFiltersFromSearchParams = listUrl.readFilters,
   setSearchParams,
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
@@ -83,11 +84,11 @@ export const useTransactionDateJump = ({
     setDateJumpLoading(false);
     setDateJumpAnchor(undefined);
     const current = new URLSearchParams(window.location.search);
-    if (current.has("anchor_date")) {
-      current.delete("anchor_date");
-      setSearchParams(current, { replace: true });
+    const next = listUrl.writeAnchorDate(current, undefined);
+    if (next.toString() !== current.toString()) {
+      setSearchParams(next, { replace: true });
     }
-  }, [setSearchParams]);
+  }, [listUrl, setSearchParams]);
 
   const jumpToDate = useCallback(
     async (anchorDate: string) => {
@@ -123,7 +124,7 @@ export const useTransactionDateJump = ({
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
         let applied = false;
         setSearchParams((current) => {
-          const currentPage = readTransactionPageFromSearchParams(current);
+          const currentPage = listUrl.readPosition(current);
           const currentFilterSignature = transactionFilterSignature(
             readFiltersFromSearchParams(current),
           );
@@ -136,12 +137,11 @@ export const useTransactionDateJump = ({
             return current;
           }
 
-          const next = new URLSearchParams(current);
-          next.set("page", String(landedPage));
-          next.set("pageSize", String(pageSize));
-          next.set("anchor_date", anchorDate);
           applied = true;
-          return next;
+          return listUrl.writeAnchorDate(
+            listUrl.writePage(current, landedPage, pageSize),
+            anchorDate,
+          );
         });
         if (applied) {
           setDateJumpAnchor({ date: anchorDate, page: landedPage });
@@ -153,6 +153,7 @@ export const useTransactionDateJump = ({
       }
     },
     [
+      listUrl,
       page,
       pageSize,
       params.filters,
