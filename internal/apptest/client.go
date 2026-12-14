@@ -175,6 +175,7 @@ type clientOptions struct {
 	runtimeOptions            runtime.Options
 	processDB                 *ProcessDB
 	duckDBTimeZone            string
+	transactionGate           *TransactionGate
 }
 
 // ProcessDB is a reusable in-memory DuckDB process handle for app tests.
@@ -615,6 +616,16 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	}
 
 	processDB := opts.processDB
+	if opts.transactionGate != nil {
+		if processDB != nil || opts.duckDBTimeZone != "" {
+			return nil, fmt.Errorf("transaction gate owns its DuckDB process; do not combine it with a process DB or DuckDB timezone")
+		}
+		var err error
+		processDB, err = openTransactionGateProcessDB(t, opts.transactionGate)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if opts.duckDBTimeZone != "" {
 		if processDB == nil {
 			var err error
@@ -657,6 +668,10 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		clock: opts.runtimeOptions.Dependencies.Clock,
 	}
 	t.Cleanup(client.Close)
+	if opts.transactionGate != nil {
+		// Runs before client.Close so a commit still held by a failed test cannot block app shutdown.
+		t.Cleanup(opts.transactionGate.disarm)
+	}
 
 	return client, nil
 }
