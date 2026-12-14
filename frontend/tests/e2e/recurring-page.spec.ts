@@ -46,6 +46,7 @@ test("recurring definition editor creates a balanced definition", async ({
     name: "New recurring definition",
   });
   await expect(editor).toBeVisible();
+  await expect(editor).toBeFocused();
   await editor.getByLabel("Definition FQN").fill(fqn);
 
   const records = editor.getByLabel("Definition records").locator("section");
@@ -273,6 +274,7 @@ test("definition drill-down discards changes and opens shareable editable transa
   const editor = page.getByRole("complementary", {
     name: "Edit recurring definition",
   });
+  await expect(editor).toBeFocused();
   const id = await row.getAttribute("data-recurring-definition-id");
   await editor.getByLabel("Every").fill("2");
   const link = editor.getByRole("link", { name: "View transactions" });
