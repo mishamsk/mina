@@ -50,8 +50,13 @@ func RunOverlappingRequests[T any](t testing.TB, gate *TransactionGate, held, co
 		heldResult <- held(noBarrier)
 	}()
 	AwaitSignal(t, heldSignal, "held request commit")
-	competingResult := competing(noBarrier)
-	return AwaitValue(t, heldResult, "held request result"), competingResult
+	competingResult := make(chan T, 1)
+	go func() {
+		competingResult <- competing(noBarrier)
+	}()
+	competed := AwaitValue(t, competingResult, "competing request result")
+	gate.disarm()
+	return AwaitValue(t, heldResult, "held request result"), competed
 }
 
 func (g *TransactionGate) arm() <-chan struct{} {
@@ -77,25 +82,13 @@ func (g *TransactionGate) holdCommit() {
 	<-release
 }
 
-func (g *TransactionGate) writingTransactionEnded() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.armed && g.holding {
-		g.disarmLocked()
-	}
-}
-
 func (g *TransactionGate) disarm() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.armed {
-		g.disarmLocked()
+		g.armed = false
+		close(g.release)
 	}
-}
-
-func (g *TransactionGate) disarmLocked() {
-	g.armed = false
-	close(g.release)
 }
 
 func openTransactionGateProcessDB(t *testing.T, gate *TransactionGate) (*ProcessDB, error) {
@@ -163,7 +156,7 @@ func (c *gatedConn) QueryContext(ctx context.Context, query string, args []drive
 	return c.Conn.QueryContext(ctx, query, args)
 }
 
-// noteStatement treats every statement other than a plain SELECT as a write, so read-only transactions are never held.
+// noteStatement marks the open transaction as writing when a statement does not start with SELECT; only such transactions are held.
 func (c *gatedConn) noteStatement(query string) {
 	if c.tx == nil {
 		return
@@ -181,21 +174,8 @@ type gatedTx struct {
 }
 
 func (tx *gatedTx) Commit() error {
-	tx.conn.tx = nil
-	if !tx.wrote {
-		return tx.Tx.Commit()
-	}
-	tx.conn.gate.holdCommit()
-	err := tx.Tx.Commit()
-	tx.conn.gate.writingTransactionEnded()
-	return err
-}
-
-func (tx *gatedTx) Rollback() error {
-	tx.conn.tx = nil
-	err := tx.Tx.Rollback()
 	if tx.wrote {
-		tx.conn.gate.writingTransactionEnded()
+		tx.conn.gate.holdCommit()
 	}
-	return err
+	return tx.Tx.Commit()
 }

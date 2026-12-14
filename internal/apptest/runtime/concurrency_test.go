@@ -769,6 +769,7 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 		t.Fatalf("bulk mutation competing with an uncommitted one = status %d err %v, want 409; body %s", conflicting.status, conflicting.err, conflicting.body)
 	}
 
+	batchSucceeded := false
 	for _, result := range apptest.RunConcurrentRequests(t, append(requests[1:2:2], requests[3:]...)...) {
 		if result.err != nil {
 			t.Fatalf("concurrent bulk mutation request: %v", result.err)
@@ -776,6 +777,10 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 		if result.status != http.StatusOK && result.status != http.StatusConflict {
 			t.Fatalf("concurrent bulk mutation status = %d, want 200 or 409; body %s", result.status, result.body)
 		}
+		batchSucceeded = batchSucceeded || result.status == http.StatusOK
+	}
+	if !batchSucceeded {
+		t.Fatal("concurrent bulk mutation batch had no successful request")
 	}
 }
 
@@ -790,20 +795,20 @@ func TestConcurrentBulkAccountReplacementConflictRollsBackSelection(t *testing.T
 
 	const transactionCount = 3
 	transactionIDs := make([]int64, 0, transactionCount)
-	sourceRecordIDs := make([]int64, 0, transactionCount)
+	var reconciledRecordID int64
 	for range transactionCount {
 		created := createTransaction(t, client, classificationRequest(
 			semanticRecord(source.AccountId, "-1.00", "USD", nil),
 			semanticRecord(merchant.AccountId, "1.00", "USD", &category.CategoryId),
 		)).JSON201
 		transactionIDs = append(transactionIDs, created.TransactionId)
-		sourceRecordIDs = append(sourceRecordIDs, created.Records[0].RecordId)
+		reconciledRecordID = created.Records[0].RecordId
 	}
 
 	// The competing reconciliation stays uncommitted until the replacement of its transaction ends.
 	reconcile := func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
 		response, err := client.REST().BulkSetJournalRecordReconciliationWithResponse(context.Background(), httpclient.BulkSetRecordReconciliationRequest{
-			RecordIds:            []int64{sourceRecordIDs[transactionCount-1]},
+			RecordIds:            []int64{reconciledRecordID},
 			ReconciliationStatus: httpclient.Unreconciled,
 		}, editor)
 		if err != nil {
