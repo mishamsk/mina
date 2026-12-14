@@ -760,10 +760,23 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 		}
 	}
 
-	// The first mutation to commit stays open until a competing mutation of the same transaction ends.
+	// A reconciliation stays uncommitted after touching the shared transaction, so a reassignment of another record conflicts by construction.
+	noBarrier := func(context.Context, *http.Request) error { return nil }
 	gate.HoldNextCommit()
+	held := make(chan concurrentHTTPResult, 1)
+	go func() {
+		held <- requests[2](noBarrier)
+	}()
+	gate.AwaitHeldCommit(t)
+	conflicting := requests[0](noBarrier)
+	if conflicting.err != nil || conflicting.status != http.StatusConflict {
+		t.Fatalf("bulk mutation competing with an uncommitted one = status %d err %v, want 409; body %s", conflicting.status, conflicting.err, conflicting.body)
+	}
+	results := []concurrentHTTPResult{conflicting, apptest.AwaitValue(t, held, "held bulk mutation result")}
+	results = append(results, apptest.RunConcurrentRequests(t, append(requests[1:2:2], requests[3:]...)...)...)
+
 	statuses := map[int]int{}
-	for _, result := range apptest.RunConcurrentRequests(t, requests...) {
+	for _, result := range results {
 		if result.err != nil {
 			t.Fatalf("concurrent bulk mutation request: %v", result.err)
 		}
