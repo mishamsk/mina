@@ -192,6 +192,11 @@ test("dense funding-record tags remain discoverable with an untagged flow leg", 
 
   for (const width of [1600, 1100]) {
     await page.setViewportSize({ width, height: 800 });
+    if (width === 1100) {
+      // 1100x800 switches to the compact shell, whose content slides into the
+      // sidebar's space in steps; hover only once the table stops moving.
+      await expect(page.getByRole("main")).toHaveCSS("margin-left", "0px");
+    }
     await expect(row).toBeVisible();
     const tagList = row.getByTestId("transaction-tag-chips-list");
     const overflow = row.getByTestId("transaction-tags-overflow");
