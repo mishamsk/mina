@@ -80,4 +80,4 @@ Pick the following optional full-form fields from `NonNullable<ListTransactionsD
 
 - [x] Capture after from the implementation commit, compare with before, then run the variant checks. Restore the shipped definition and verify no variant diff remains. Never commit the variant.
 - [x] Attach evidence, tick the program checkbox and run `just prose-fmt`.
-- [ ] Commit as `docs(plans): tick Transactions as a page of widgets`.
+- [x] Commit as `docs(plans): tick Transactions as a page of widgets`.
