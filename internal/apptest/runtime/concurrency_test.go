@@ -761,35 +761,21 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 	}
 
 	// A reconciliation stays uncommitted after touching the shared transaction, so a reassignment of another record conflicts by construction.
-	noBarrier := func(context.Context, *http.Request) error { return nil }
-	gate.HoldNextCommit()
-	held := make(chan concurrentHTTPResult, 1)
-	go func() {
-		held <- requests[2](noBarrier)
-	}()
-	gate.AwaitHeldCommit(t)
-	conflicting := requests[0](noBarrier)
+	held, conflicting := apptest.RunOverlappingRequests(t, gate, requests[2], requests[0])
+	if held.err != nil || held.status != http.StatusOK {
+		t.Fatalf("held bulk mutation = status %d err %v, want 200; body %s", held.status, held.err, held.body)
+	}
 	if conflicting.err != nil || conflicting.status != http.StatusConflict {
 		t.Fatalf("bulk mutation competing with an uncommitted one = status %d err %v, want 409; body %s", conflicting.status, conflicting.err, conflicting.body)
 	}
-	results := []concurrentHTTPResult{conflicting, apptest.AwaitValue(t, held, "held bulk mutation result")}
-	results = append(results, apptest.RunConcurrentRequests(t, append(requests[1:2:2], requests[3:]...)...)...)
 
-	statuses := map[int]int{}
-	for _, result := range results {
+	for _, result := range apptest.RunConcurrentRequests(t, append(requests[1:2:2], requests[3:]...)...) {
 		if result.err != nil {
 			t.Fatalf("concurrent bulk mutation request: %v", result.err)
 		}
-		statuses[result.status]++
 		if result.status != http.StatusOK && result.status != http.StatusConflict {
 			t.Fatalf("concurrent bulk mutation status = %d, want 200 or 409; body %s", result.status, result.body)
 		}
-	}
-	if statuses[http.StatusOK] == 0 {
-		t.Fatalf("concurrent bulk mutation statuses = %+v, want at least one success", statuses)
-	}
-	if statuses[http.StatusConflict] == 0 {
-		t.Fatalf("concurrent bulk mutation statuses = %+v, want at least one conflict", statuses)
 	}
 }
 
@@ -815,38 +801,33 @@ func TestConcurrentBulkAccountReplacementConflictRollsBackSelection(t *testing.T
 	}
 
 	// The competing reconciliation stays uncommitted until the replacement of its transaction ends.
-	gate.HoldNextCommit()
-	competing := make(chan concurrentHTTPResult, 1)
-	go func() {
+	reconcile := func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
 		response, err := client.REST().BulkSetJournalRecordReconciliationWithResponse(context.Background(), httpclient.BulkSetRecordReconciliationRequest{
 			RecordIds:            []int64{sourceRecordIDs[transactionCount-1]},
 			ReconciliationStatus: httpclient.Unreconciled,
-		})
+		}, editor)
 		if err != nil {
-			competing <- concurrentHTTPResult{err: err}
-			return
+			return concurrentHTTPResult{err: err}
 		}
-		competing <- concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
-	}()
-	gate.AwaitHeldCommit(t)
-
-	replaced, err := client.REST().BulkReplaceTransactionAccountWithResponse(context.Background(), httpclient.BulkReplaceTransactionAccountRequest{
-		TransactionIds:       transactionIDs,
-		SourceAccountId:      source.AccountId,
-		ReplacementAccountId: replacement.AccountId,
-	})
-	if err != nil {
-		t.Fatalf("concurrent account replacement request: %v", err)
+		return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
 	}
-	if replaced.StatusCode() != http.StatusConflict {
-		t.Fatalf("concurrent account replacement status = %d, want 409; body %s", replaced.StatusCode(), replaced.Body)
+	replace := func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
+		response, err := client.REST().BulkReplaceTransactionAccountWithResponse(context.Background(), httpclient.BulkReplaceTransactionAccountRequest{
+			TransactionIds:       transactionIDs,
+			SourceAccountId:      source.AccountId,
+			ReplacementAccountId: replacement.AccountId,
+		}, editor)
+		if err != nil {
+			return concurrentHTTPResult{err: err}
+		}
+		return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
 	}
-	reconciled := apptest.AwaitValue(t, competing, "competing reconciliation result")
-	if reconciled.err != nil {
-		t.Fatalf("concurrent reconciliation request: %v", reconciled.err)
+	reconciled, replaced := apptest.RunOverlappingRequests(t, gate, reconcile, replace)
+	if replaced.err != nil || replaced.status != http.StatusConflict {
+		t.Fatalf("concurrent account replacement = status %d err %v, want 409; body %s", replaced.status, replaced.err, replaced.body)
 	}
-	if reconciled.status != http.StatusOK {
-		t.Fatalf("concurrent reconciliation status = %d, want 200; body %s", reconciled.status, reconciled.body)
+	if reconciled.err != nil || reconciled.status != http.StatusOK {
+		t.Fatalf("concurrent reconciliation = status %d err %v, want 200; body %s", reconciled.status, reconciled.err, reconciled.body)
 	}
 
 	for index, transactionID := range transactionIDs {
