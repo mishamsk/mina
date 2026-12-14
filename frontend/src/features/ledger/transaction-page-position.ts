@@ -263,19 +263,18 @@ const transactionClassValues = (
   return classes.length > 0 ? classes : [""];
 };
 
-/** The configured expression as written and, when chips can edit it, as the chip editor rewrites it, so editing back to the configured chips returns to the default. */
-const configuredFilterSources = (
+/** The configured expression in the chip editor's form when chips can edit it, otherwise as written, so the default and chip edits back to it share one source. */
+const configuredFilterSource = (
   filter: string | undefined,
-): ReadonlySet<string> => {
+): string | undefined => {
   if (filter === undefined) {
-    return new Set();
+    return undefined;
   }
   const configured = normalizeTransactionFilters({ filterText: filter });
   const rows = transactionFilterRows(configured);
-  const rewritten = rows
-    ? withTransactionFilterRows(configured, rows).filterText
-    : undefined;
-  return new Set(rewritten === undefined ? [filter] : [filter, rewritten]);
+  return rows
+    ? (withTransactionFilterRows(configured, rows).filterText ?? filter)
+    : filter;
 };
 
 /**
@@ -293,11 +292,7 @@ export const configuredTransactionListUrl = (
   const defaultSort = config.sort ?? defaultTransactionSort;
   const defaultSortDirection =
     config.sort_dir ?? defaultTransactionSortDirection;
-  const configuredSources = configuredFilterSources(config.filter);
-  const isConfiguredSource = (filterText: string | undefined): boolean =>
-    filterText === undefined
-      ? config.filter === undefined
-      : configuredSources.has(filterText);
+  const configuredSource = configuredFilterSource(config.filter);
   const first = (params: URLSearchParams, name: string): string | undefined =>
     widgetUrl.read(params, name, [])[0];
   const remove = (params: URLSearchParams, name: string): URLSearchParams =>
@@ -323,7 +318,7 @@ export const configuredTransactionListUrl = (
         first(params, "filter") ??
         (first(params, filterClearedParamName) === "true"
           ? undefined
-          : config.filter);
+          : configuredSource);
       return normalizeTransactionFilters({
         classes: readAllowedValues(
           widgetUrl.read(params, "class", defaultClasses),
@@ -345,7 +340,7 @@ export const configuredTransactionListUrl = (
         transactionClassValues(normalized.classes),
         defaultClasses,
       );
-      if (!isConfiguredSource(normalized.filterText)) {
+      if (normalized.filterText !== configuredSource) {
         next =
           normalized.filterText === undefined
             ? set(next, filterClearedParamName, ["true"])
