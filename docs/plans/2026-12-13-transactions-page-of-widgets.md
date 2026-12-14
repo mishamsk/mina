@@ -58,26 +58,26 @@ Pick the following optional full-form fields from `NonNullable<ListTransactionsD
 
 ## Success Criteria
 
-- [ ] The definition alone drives the hosted browser. Existing links, including explicitly empty and Advanced filters, still work. From a filtered, sorted second page, leave and return via sidebar and palette separately. Verify restored controls, rows and URL, then open a palette result from another route and close detail onto the remembered list.
-- [ ] Matching before and after screenshots show bare `/transactions` loaded, table Edit mode with selection and dock, and the populated edit form over detail. Use `just ui-evidence` at 1440x900 for every build on the same day with matching density, sidebar, scroll and focus. Use the demo “Amazon gift card purchase” via `/transactions?q=Amazon%20gift%20card%20purchase` for both editing states.
-- [ ] One uncommitted variant changes only the full widget config to `{ "form": "full", "filter": "not category:* and initiated>=-29d and initiated<=-0d", "sort": "created_at", "sort_dir": "asc" }`. Screenshot bare `/transactions` showing the filter, order and matching rows. This means no categorized record and 30 UTC civil dates including today. The demo seed is pinned to May 31, 2026 but offsets follow the service clock. If needed, create a dated transfer through the throwaway demo UI and reopen the bare route.
-- [ ] In that variant, clear the expression. Verify `filterCleared=true`, no `filter`, and the broader list after reload, Back to the configured view and Forward to the clear. Check an explicit `filter=lifecycle%3Aexpected` replaces the default. Switch to Date newest first, jump to a day and restore the configured order. Verify the sort keys and anchor disappear and unrelated keys such as `other.q=keep` survive.
-- [ ] Document both forms and the one-full-form rule in `docs/frontend-architecture.md`. Use `write-package-docs` for every touched package, especially models, pages and ledger. Move ownership and URL rules with the workflow. Existing UX already matches `docs/webui-design.md`. Leave it and `PROJECT_STATE.md` unchanged.
+- [x] The definition alone drives the hosted browser. Existing links, including explicitly empty and Advanced filters, still work. From a filtered, sorted second page, leave and return via sidebar and palette separately. Verify restored controls, rows and URL, then open a palette result from another route and close detail onto the remembered list.
+- [x] Matching before and after screenshots show bare `/transactions` loaded, table Edit mode with selection and dock, and the populated edit form over detail. Use `just ui-evidence` at 1440x900 for every build on the same day with matching density, sidebar, scroll and focus. Use the demo “Amazon gift card purchase” via `/transactions?q=Amazon%20gift%20card%20purchase` for both editing states.
+- [x] One uncommitted variant changes only the full widget config to `{ "form": "full", "filter": "not category:* and initiated>=-29d and initiated<=-0d", "sort": "created_at", "sort_dir": "asc" }`. Screenshot bare `/transactions` showing the filter, order and matching rows. This means no categorized record and 30 UTC civil dates including today. The demo seed is pinned to May 31, 2026 but offsets follow the service clock. If needed, create a dated transfer through the throwaway demo UI and reopen the bare route.
+- [x] In that variant, clear the expression. Verify `filterCleared=true`, no `filter`, and the broader list after reload, Back to the configured view and Forward to the clear. Check an explicit `filter=lifecycle%3Aexpected` replaces the default. Switch to Date newest first, jump to a day and restore the configured order. Verify the sort keys and anchor disappear and unrelated keys such as `other.q=keep` survive.
+- [x] Document both forms and the one-full-form rule in `docs/frontend-architecture.md`. Use `write-package-docs` for every touched package, especially models, pages and ledger. Move ownership and URL rules with the workflow. Existing UX already matches `docs/webui-design.md`. Leave it and `PROJECT_STATE.md` unchanged.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass on the shipped definition with unchanged assertions under `frontend/tests/e2e`.
 - [ ] The pull request carries the navigation results and all captures per `AGENTS.md` using `gh pr edit --attach '<file>#<one-line scenario>'`. Use only demo data. Record the PR on mina#ymgw and leave the issue open until merge.
-- [ ] Tick Task 3 in the [program plan](2026-12-12-agent-arranged-pages.md) after the demo passes.
+- [x] Tick Task 3 in the [program plan](2026-12-12-agent-arranged-pages.md) after the demo passes.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit and adjust its relative links.
 
 ## Tasks
 
 ### Task 1: Render Transactions from its definition
 
-- [ ] Capture before from the branch base before editing. Deliver the hosted full form, URL handling and contract docs together.
-- [ ] Verify navigation and editing, run `just prose-fmt` after doc edits and run the three application checks above during development and before committing.
-- [ ] Commit as `refactor(frontend): render Transactions from a page definition`.
+- [x] Capture before from the branch base before editing. Deliver the hosted full form, URL handling and contract docs together.
+- [x] Verify navigation and editing, run `just prose-fmt` after doc edits and run the three application checks above during development and before committing.
+- [x] Commit as `refactor(frontend): render Transactions from a page definition`.
 
 ### Task 2: Prove the definition drives the screen
 
-- [ ] Capture after from the implementation commit, compare with before, then run the variant checks. Restore the shipped definition and verify no variant diff remains. Never commit the variant.
-- [ ] Attach evidence, tick the program checkbox and run `just prose-fmt`.
+- [x] Capture after from the implementation commit, compare with before, then run the variant checks. Restore the shipped definition and verify no variant diff remains. Never commit the variant.
+- [x] Attach evidence, tick the program checkbox and run `just prose-fmt`.
 - [ ] Commit as `docs(plans): tick Transactions as a page of widgets`.
