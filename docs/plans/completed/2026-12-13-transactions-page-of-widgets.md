@@ -2,11 +2,11 @@
 
 ## Goal
 
-Complete Task 3 of [Agent-arranged pages of widgets](2026-12-12-agent-arranged-pages.md). Render `/transactions` from one built-in page definition through the existing host. The full form of Overview's `transactions` kind supplies the browser, including editing, with configurable filter and sort defaults.
+Complete Task 3 of [Agent-arranged pages of widgets](../2026-12-12-agent-arranged-pages.md). Render `/transactions` from one built-in page definition through the existing host. The full form of Overview's `transactions` kind supplies the browser, including editing, with configurable filter and sort defaults.
 
 ## Constraints
 
-- Pure frontend refactor. Preserve the [Transactions screen](../webui-design.md#transactions) at all breakpoints, including copy, controls, links, keyboard and focus behavior, test ids, loading, empty and error states. Keep the [page and widget contract](../frontend-architecture.md#pages-and-widgets).
+- Pure frontend refactor. Preserve the [Transactions screen](../../webui-design.md#transactions) at all breakpoints, including copy, controls, links, keyboard and focus behavior, test ids, loading, empty and error states. Keep the [page and widget contract](../../frontend-architecture.md#pages-and-widgets).
 - No persistence, settings, migrations, REST, CLI, MCP, OpenAPI, generated-client or dependency changes. Keep the existing browser and resource machinery. No page editor, runtime definition validator or conversion of other routes.
 - Each form owns its errors and Retry. Preserve main's retry eligibility and failure presentation. No tests mock partial failures.
 
@@ -28,7 +28,7 @@ Extend `TransactionsWidgetConfig` in `frontend/src/models/page-definition.ts` wi
 ```
 
 - Keep one registry entry. `features/ledger/transactions-widget.tsx` mounts only the chosen form and its hooks. Preview keeps its compact links, limit-keyed resource and independent refresh.
-- **At most one full form per page.** The shell and palette address a single Edit mode, pending amount save and compact Edit sheet. One detail panel has one focus return path. URL prefixes alone cannot route these actions to two owners. Record this definition rule in [Pages and Widgets](../frontend-architecture.md#pages-and-widgets) for Task 6 validation. No host special case.
+- **At most one full form per page.** The shell and palette address a single Edit mode, pending amount save and compact Edit sheet. One detail panel has one focus return path. URL prefixes alone cannot route these actions to two owners. Record this definition rule in [Pages and Widgets](../../frontend-architecture.md#pages-and-widgets) for Task 6 validation. No host special case.
 - Duplicate Recent rows (mina#e3zs) remain unreachable. Only Overview loads a preview, at one limit, and the full form uses transaction pages outside the preview snapshots.
 
 ### Route and browser
@@ -41,7 +41,7 @@ Extend `TransactionsWidgetConfig` in `frontend/src/models/page-definition.ts` wi
 
 ### Defaults and URL
 
-Pick the following optional full-form fields from `NonNullable<ListTransactionsData["query"]>` through `@/api`. Use the existing [filter DSL](../transaction-filter-dsl.md) and `normalizeTransactionFilters`. Page, page size (initially 1 and 50), date anchor and detail remain navigation state.
+Pick the following optional full-form fields from `NonNullable<ListTransactionsData["query"]>` through `@/api`. Use the existing [filter DSL](../../transaction-filter-dsl.md) and `normalizeTransactionFilters`. Page, page size (initially 1 and 50), date anchor and detail remain navigation state.
 
 | Config | Mina's default | URL | Explicit clear or reset |
 | --- | --- | --- | --- |
@@ -65,8 +65,8 @@ Pick the following optional full-form fields from `NonNullable<ListTransactionsD
 - [x] Document both forms and the one-full-form rule in `docs/frontend-architecture.md`. Use `write-package-docs` for every touched package, especially models, pages and ledger. Move ownership and URL rules with the workflow. Existing UX already matches `docs/webui-design.md`. Leave it and `PROJECT_STATE.md` unchanged.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass on the shipped definition with unchanged assertions under `frontend/tests/e2e`.
 - [ ] The pull request carries the navigation results and all captures per `AGENTS.md` using `gh pr edit --attach '<file>#<one-line scenario>'`. Use only demo data. Record the PR on mina#ymgw and leave the issue open until merge.
-- [x] Tick Task 3 in the [program plan](2026-12-12-agent-arranged-pages.md) after the demo passes.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit and adjust its relative links.
+- [x] Tick Task 3 in the [program plan](../2026-12-12-agent-arranged-pages.md) after the demo passes.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit and adjust its relative links.
 
 ## Tasks
 
