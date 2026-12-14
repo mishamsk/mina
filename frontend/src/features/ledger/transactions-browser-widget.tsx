@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 
@@ -29,7 +29,10 @@ import {
 } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
-import { captureTransactionEntryLaunchContext } from "./entry-launch-context";
+import {
+  captureTransactionEntryLaunchContext,
+  registerTransactionEntryAnchorDate,
+} from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -82,6 +85,14 @@ export const TransactionsBrowserWidget = ({
     searchParams,
     setSearchParams,
   });
+  // Registered before passive effects so a URL-opened entry on first load already sees the anchor.
+  useLayoutEffect(
+    () =>
+      registerTransactionEntryAnchorDate(
+        () => listUrl.readPosition(readLiveSearchParams()).anchorDate,
+      ),
+    [listUrl],
+  );
   const {
     beginEntityFilterRequest,
     cancelEntityFilterRequests,

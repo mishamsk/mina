@@ -279,7 +279,9 @@ export const configuredTransactionListUrl = (
   const first = (params: URLSearchParams, name: string): string | undefined =>
     widgetUrl.read(params, name, [])[0];
   const remove = (params: URLSearchParams, name: string): URLSearchParams =>
-    widgetUrl.write(params, name, [], []);
+    first(params, name) === undefined
+      ? params
+      : widgetUrl.write(params, name, [], []);
   const set = (
     params: URLSearchParams,
     name: string,
@@ -336,12 +338,28 @@ export const configuredTransactionListUrl = (
       return set(next, "page", [String(defaultTransactionPage)]);
     },
     readPosition: (params) => {
-      const sort = first(params, "sort") ?? defaultSort;
-      const sortDirection = first(params, "sortDir") ?? defaultSortDirection;
+      // An absent key means its configured default; an invalid one keeps the route's fallback.
+      const requestedSort = first(params, "sort") ?? defaultSort;
+      const requestedSortDirection =
+        first(params, "sortDir") ?? defaultSortDirection;
+      const sort = transactionSortOptions.includes(
+        requestedSort as TransactionSort,
+      )
+        ? (requestedSort as TransactionSort)
+        : defaultTransactionSort;
+      const sortDirection = transactionSortDirectionOptions.includes(
+        requestedSortDirection as TransactionSortDirection,
+      )
+        ? (requestedSortDirection as TransactionSortDirection)
+        : defaultTransactionSortDirection;
       const anchorDate = first(params, "anchor_date")?.trim();
       return {
+        // Only initiated-date descending order accepts an anchor; the browser removes an incompatible one from the URL.
         anchorDate:
-          anchorDate && isoDatePattern.test(anchorDate)
+          anchorDate &&
+          isoDatePattern.test(anchorDate) &&
+          sort === "initiated_date" &&
+          sortDirection === "desc"
             ? anchorDate
             : undefined,
         page: parsePositiveInteger(
@@ -354,14 +372,8 @@ export const configuredTransactionListUrl = (
             defaultTransactionPageSize,
           ),
         ),
-        sort: transactionSortOptions.includes(sort as TransactionSort)
-          ? (sort as TransactionSort)
-          : defaultSort,
-        sortDirection: transactionSortDirectionOptions.includes(
-          sortDirection as TransactionSortDirection,
-        )
-          ? (sortDirection as TransactionSortDirection)
-          : defaultSortDirection,
+        sort,
+        sortDirection,
       };
     },
     writePage: (params, page, pageSize) =>
