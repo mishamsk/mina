@@ -71,9 +71,12 @@ export const KeyboardShortcutsDialog = () => {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
+            const opener = launch?.opener;
             focusWithoutTooltip(
-              launch?.opener?.isConnected && launch.opener !== document.body
-                ? launch.opener
+              opener?.isConnected &&
+                opener !== document.body &&
+                opener.getClientRects().length > 0
+                ? opener
                 : (document.querySelector<HTMLElement>(
                     "[data-transaction-entry-modal][data-state='open']",
                   ) ??
