@@ -182,16 +182,18 @@ test("dense funding-record tags remain discoverable with an untagged flow leg", 
     },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  await page.goto(
-    `/transactions?page=1&pageSize=50&q=${encodeURIComponent(memo)}`,
-  );
 
   const row = transactionRow(page, memo);
   const lastTag = tags.at(-1);
   expect(lastTag).toBeDefined();
 
   for (const width of [1600, 1100]) {
+    // Load each width fresh: resizing across the compact-shell breakpoint
+    // animates the content into place, moving the chip under the pointer.
     await page.setViewportSize({ width, height: 800 });
+    await page.goto(
+      `/transactions?page=1&pageSize=50&q=${encodeURIComponent(memo)}`,
+    );
     await expect(row).toBeVisible();
     const tagList = row.getByTestId("transaction-tag-chips-list");
     const overflow = row.getByTestId("transaction-tags-overflow");

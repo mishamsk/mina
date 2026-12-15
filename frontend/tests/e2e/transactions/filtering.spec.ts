@@ -50,6 +50,7 @@ test("transactions page changes page size and pages through results", async ({
       url.searchParams.get("pageSize") === "25"
     );
   });
+  await expect(page.getByLabel("Rows")).toHaveText("25");
   await expect(page.getByText(/Page 1 of \d+/)).toBeVisible();
 
   await page.getByRole("button", { exact: true, name: "Next" }).click();

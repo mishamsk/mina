@@ -11,7 +11,8 @@
 - `FakeClock` deadline waits block without real-time polling, wake when fake time reaches their deadline, and release on runtime cancellation.
 - `FakeExchangeRateProvider` preserves rows added with `Add`, including repeated currency/date keys, while `Set` remains convenient unique-key configuration.
 - Asynchronous helpers pass only on observable REST state or controlled fake events; typed helpers cover every concrete background-operation run, and their real-time watchdog fails harness hangs and cancels condition polling without waiting on an uncooperative probe.
-- `RunConcurrentRequests` releases app-boundary requests only after every request reaches the shared HTTP barrier and returns results in caller order.
+- `RunConcurrentRequests` releases app-boundary requests only after every request reaches the shared HTTP barrier and returns results in caller order; it aligns request entry, not database transactions.
+- `WithTransactionGate` clients run on a dedicated two-connection in-memory DuckDB; `RunOverlappingRequests` marks the held request's context, holds only that request's transactions that ran a statement not starting with `SELECT` (a `WITH` read counts), releases them once the competing request returns or the test ends, and ignores every other writer; DuckDB reports no conflict between an `UPDATE ... RETURNING` and a plain `UPDATE` of one row, so held and competing mutations must write the shared row the same way.
 - Accounting schema helpers provide process-unique names without wall time, randomness, or UUIDs so repeated test runs can safely share one DuckDB process.
 - Clients configured with `WithDuckDBTimeZone` own one DuckDB session whose timezone is set before database startup.
 - Complete-replacement helpers send the transaction ETag so scenarios exercise the public concurrency contract; `ReplaceTransactionRetainingRecords` retains identities by position, while `ReplaceTransactionWithNewRecords` intentionally omits them.

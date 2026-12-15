@@ -711,7 +711,7 @@ func TestConcurrentDependentMutationsAndReferenceDeletion(t *testing.T) {
 }
 
 func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T) {
-	client := apptest.New(t)
+	client := apptest.New(t, apptest.WithTransactionGate())
 	refs := createSearchRefs(t, client)
 	request := httpclient.CreateTransactionRequest{InitiatedDate: apptest.Date("2026-08-19")}
 	for range 20 {
@@ -759,105 +759,93 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 		}
 	}
 
-	statuses := map[int]int{}
-	for _, result := range apptest.RunConcurrentRequests(t, requests...) {
+	// A reconciliation stays uncommitted after touching the shared transaction, so a reassignment of another record conflicts by construction.
+	held, conflicting := apptest.RunOverlappingRequests(t, client, requests[2], requests[0])
+	if held.err != nil || held.status != http.StatusOK {
+		t.Fatalf("held bulk mutation = status %d err %v, want 200; body %s", held.status, held.err, held.body)
+	}
+	if conflicting.err != nil || conflicting.status != http.StatusConflict {
+		t.Fatalf("bulk mutation competing with an uncommitted one = status %d err %v, want 409; body %s", conflicting.status, conflicting.err, conflicting.body)
+	}
+
+	batchSucceeded := false
+	for _, result := range apptest.RunConcurrentRequests(t, append(requests[1:2:2], requests[3:]...)...) {
 		if result.err != nil {
 			t.Fatalf("concurrent bulk mutation request: %v", result.err)
 		}
-		statuses[result.status]++
 		if result.status != http.StatusOK && result.status != http.StatusConflict {
 			t.Fatalf("concurrent bulk mutation status = %d, want 200 or 409; body %s", result.status, result.body)
 		}
+		batchSucceeded = batchSucceeded || result.status == http.StatusOK
 	}
-	if statuses[http.StatusOK] == 0 {
-		t.Fatalf("concurrent bulk mutation statuses = %+v, want at least one success", statuses)
-	}
-	if statuses[http.StatusConflict] == 0 {
-		t.Fatalf("concurrent bulk mutation statuses = %+v, want at least one conflict", statuses)
+	if !batchSucceeded {
+		t.Fatal("concurrent bulk mutation batch had no successful request")
 	}
 }
 
 func TestConcurrentBulkAccountReplacementConflictRollsBackSelection(t *testing.T) {
-	client := apptest.New(t)
+	client := apptest.New(t, apptest.WithTransactionGate())
 	scenario := client.Scenario()
 	source := scenario.AccountWithCurrency("checking:ConcurrentAccountReplace:Source", "USD")
 	replacement := scenario.AccountWithType("people:ConcurrentAccountReplace:Replacement", httpclient.WritableAccountTypeParty)
 	merchant := scenario.Account("merchant:ConcurrentAccountReplace")
 	category := scenario.Category("ConcurrentAccountReplace:Expense")
 
-	const (
-		maxAttempts      = 5
-		transactionCount = 20
-	)
-	for range maxAttempts {
-		transactionIDs := make([]int64, 0, transactionCount)
-		sourceRecordIDs := make([]int64, 0, transactionCount)
-		for range transactionCount {
-			created := createTransaction(t, client, classificationRequest(
-				semanticRecord(source.AccountId, "-1.00", "USD", nil),
-				semanticRecord(merchant.AccountId, "1.00", "USD", &category.CategoryId),
-			)).JSON201
-			transactionIDs = append(transactionIDs, created.TransactionId)
-			sourceRecordIDs = append(sourceRecordIDs, created.Records[0].RecordId)
-		}
-
-		requests := make([]func(httpclient.RequestEditorFn) concurrentHTTPResult, 0, transactionCount+1)
-		requests = append(requests, func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
-			response, err := client.REST().BulkReplaceTransactionAccountWithResponse(context.Background(), httpclient.BulkReplaceTransactionAccountRequest{
-				TransactionIds:       transactionIDs,
-				SourceAccountId:      source.AccountId,
-				ReplacementAccountId: replacement.AccountId,
-			}, editor)
-			if err != nil {
-				return concurrentHTTPResult{err: err}
-			}
-			return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
-		})
-		for _, recordID := range sourceRecordIDs {
-			requests = append(requests, func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
-				response, err := client.REST().BulkSetJournalRecordReconciliationWithResponse(context.Background(), httpclient.BulkSetRecordReconciliationRequest{
-					RecordIds:            []int64{recordID},
-					ReconciliationStatus: httpclient.Unreconciled,
-				}, editor)
-				if err != nil {
-					return concurrentHTTPResult{err: err}
-				}
-				return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
-			})
-		}
-
-		results := apptest.RunConcurrentRequests(t, requests...)
-		if results[0].err != nil {
-			t.Fatalf("concurrent account replacement request: %v", results[0].err)
-		}
-		if results[0].status != http.StatusOK && results[0].status != http.StatusConflict {
-			t.Fatalf("concurrent account replacement status = %d, want 200 or 409; body %s", results[0].status, results[0].body)
-		}
-		competingMutationSucceeded := false
-		for _, result := range results[1:] {
-			if result.err != nil {
-				t.Fatalf("concurrent reconciliation request: %v", result.err)
-			}
-			if result.status != http.StatusOK && result.status != http.StatusConflict {
-				t.Fatalf("concurrent reconciliation status = %d, want 200 or 409; body %s", result.status, result.body)
-			}
-			competingMutationSucceeded = competingMutationSucceeded || result.status == http.StatusOK
-		}
-		if results[0].status == http.StatusOK {
-			continue
-		}
-		if !competingMutationSucceeded {
-			t.Fatal("conflicting account replacement had no committed competing mutation")
-		}
-		for _, transactionID := range transactionIDs {
-			transaction := getTransaction(t, client, transactionID).JSON200
-			if transaction.Records[0].AccountId != source.AccountId {
-				t.Fatalf("transaction %d source account = %d after conflict, want %d", transactionID, transaction.Records[0].AccountId, source.AccountId)
-			}
-		}
-		return
+	const transactionCount = 3
+	transactionIDs := make([]int64, 0, transactionCount)
+	var reconciledRecordID int64
+	for range transactionCount {
+		created := createTransaction(t, client, classificationRequest(
+			semanticRecord(source.AccountId, "-1.00", "USD", nil),
+			semanticRecord(merchant.AccountId, "1.00", "USD", &category.CategoryId),
+		)).JSON201
+		transactionIDs = append(transactionIDs, created.TransactionId)
+		reconciledRecordID = created.Records[0].RecordId
 	}
-	t.Fatalf("account replacement committed before competing mutations in all %d attempts", maxAttempts)
+
+	// The competing reconciliation stays uncommitted until the replacement of its transaction ends.
+	reconcile := func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
+		response, err := client.REST().BulkSetJournalRecordReconciliationWithResponse(context.Background(), httpclient.BulkSetRecordReconciliationRequest{
+			RecordIds:            []int64{reconciledRecordID},
+			ReconciliationStatus: httpclient.Unreconciled,
+		}, editor)
+		if err != nil {
+			return concurrentHTTPResult{err: err}
+		}
+		return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
+	}
+	replace := func(editor httpclient.RequestEditorFn) concurrentHTTPResult {
+		response, err := client.REST().BulkReplaceTransactionAccountWithResponse(context.Background(), httpclient.BulkReplaceTransactionAccountRequest{
+			TransactionIds:       transactionIDs,
+			SourceAccountId:      source.AccountId,
+			ReplacementAccountId: replacement.AccountId,
+		}, editor)
+		if err != nil {
+			return concurrentHTTPResult{err: err}
+		}
+		return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
+	}
+	reconciled, replaced := apptest.RunOverlappingRequests(t, client, reconcile, replace)
+	if reconciled.err != nil || reconciled.status != http.StatusOK {
+		t.Fatalf("concurrent reconciliation = status %d err %v, want 200; body %s", reconciled.status, reconciled.err, reconciled.body)
+	}
+	if replaced.err != nil || replaced.status != http.StatusConflict {
+		t.Fatalf("concurrent account replacement = status %d err %v, want 409; body %s", replaced.status, replaced.err, replaced.body)
+	}
+
+	for index, transactionID := range transactionIDs {
+		transaction := getTransaction(t, client, transactionID).JSON200
+		if transaction.Records[0].AccountId != source.AccountId {
+			t.Fatalf("transaction %d source account = %d after conflict, want %d", transactionID, transaction.Records[0].AccountId, source.AccountId)
+		}
+		wantReconciliation := httpclient.Reconciled
+		if index == transactionCount-1 {
+			wantReconciliation = httpclient.Unreconciled
+		}
+		if transaction.Records[0].ReconciliationStatus != wantReconciliation {
+			t.Fatalf("transaction %d source reconciliation = %q after conflict, want %q", transactionID, transaction.Records[0].ReconciliationStatus, wantReconciliation)
+		}
+	}
 }
 
 func TestConcurrentDuplicateCreditLimitCreation(t *testing.T) {
