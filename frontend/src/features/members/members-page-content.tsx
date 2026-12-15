@@ -40,16 +40,6 @@ import {
   refreshMembersPage,
 } from "./use-members-resource";
 
-export const readMembersSearchState = (
-  searchParams: URLSearchParams,
-): {
-  readonly includeHidden: boolean;
-  readonly search: string;
-} => ({
-  includeHidden: searchParams.get("hidden") === "true",
-  search: searchParams.get("q") ?? "",
-});
-
 interface MembersPageContentProps {
   readonly includeHidden: boolean;
   readonly membersPage: {
@@ -61,6 +51,7 @@ interface MembersPageContentProps {
   readonly onMemberDeleted: (memberId: number) => void;
   readonly onNotice: (message: string) => void;
   readonly search: string;
+  readonly searchInputId: string;
 }
 
 type MemberDeleteTarget = {
@@ -147,7 +138,9 @@ const MembersList = ({
   onEditMember,
   onMemberDeleted,
   onNotice,
+  searchInputId,
 }: {
+  readonly searchInputId: string;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly includeHidden: boolean;
@@ -211,7 +204,7 @@ const MembersList = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById("members-search");
+        const searchField = document.getElementById(searchInputId);
         const focusTarget =
           searchField instanceof HTMLElement &&
           searchField.getClientRects().length > 0
@@ -235,7 +228,7 @@ const MembersList = ({
         focusWithoutTooltip(opener, { preventScroll: true });
         return;
       }
-      const searchField = document.getElementById("members-search");
+      const searchField = document.getElementById(searchInputId);
       const focusTarget =
         searchField instanceof HTMLElement &&
         searchField.getClientRects().length > 0
@@ -489,6 +482,7 @@ export const MembersPageContent = ({
   onMemberDeleted,
   onNotice,
   search,
+  searchInputId,
 }: MembersPageContentProps) => {
   const currentSnapshot = membersPage.snapshot;
   const refreshErrorMessage = currentSnapshot
@@ -523,6 +517,7 @@ export const MembersPageContent = ({
       ) : null}
       <div className="min-h-0 flex-1">
         <MembersList
+          searchInputId={searchInputId}
           errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
           filtered={search.trim() !== ""}
           includeHidden={includeHidden}

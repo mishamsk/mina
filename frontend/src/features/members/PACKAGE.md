@@ -8,10 +8,10 @@
 
 - Member rows opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
 
-- The mounted member list owns its row-activation keyboard help registration.
+- The `member_list` widget owns search and hidden visibility, row-activation keyboard help and panel focus recovery. It keeps the opened member available when filtering removes its row.
 
 - The list flexes within the route’s fixed-page slot beneath refresh banners; loaded rows use the shared reference table frame, and loading/error/empty surfaces use the shared state bound in roomy shells. Loading/error wrappers reserve shadow padding without shifting their cards.
-- Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.
+- The resource tracks one current request. Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.
 - Keep the last loaded member list visible while a different key loads, and retain the matching snapshot with a refresh error instead of replacing it with an error screen; late responses cannot replace a newer request.
 - Every successful member mutation refreshes the member list and ledger lookups; a rename also invalidates transaction snapshots so cached member labels cannot persist.
 - Creating a hidden member is a create followed by a hidden-state update; if the second request fails, refresh the list before reporting the partial failure.
@@ -22,5 +22,5 @@
 ## Boundaries
 
 - Owns the members list, editor, and feature-level resource refreshes.
-- Pages own route registration, URL mutation, and panel opener recovery; Reference owns the shared toolbar and drill-down UI; Ledger owns lookup and transaction caches.
+- Pages own route registration and header slots. Reference owns the shared toolbar and drill-down UI; Ledger owns lookup and transaction caches.
 - Does not own REST endpoint setup, accounting validation, or transaction entry workflows.

@@ -18,3 +18,4 @@ export {
   ReferenceTree,
   referenceTreeRows,
 } from "./reference-tree";
+export { ReferenceWidgetHeader } from "./reference-widget-header";

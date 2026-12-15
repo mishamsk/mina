@@ -32,6 +32,8 @@ import type {
   HouseholdFlowInflationAdjustment,
   HouseholdFlowTrend,
   ListAccountsData,
+  ListMembersData,
+  ListTransactionTemplatesData,
   ReconciliationStatus,
   RestructureRequest,
   SetHiddenByPathRequest,
@@ -657,6 +659,10 @@ export const fetchFeaturedAccountBalances = async () => {
 
 /** The account list request query, every field optional as the request names it. */
 export type ListAccountsQuery = NonNullable<ListAccountsData["query"]>;
+export type ListMembersQuery = NonNullable<ListMembersData["query"]>;
+export type ListTransactionTemplatesQuery = NonNullable<
+  ListTransactionTemplatesData["query"]
+>;
 
 export interface AccountsManagementParams {
   readonly accountTypes: readonly AccountType[];

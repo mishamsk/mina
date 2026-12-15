@@ -1,4 +1,9 @@
-import type { HouseholdFlowReportQuery, ListAccountsQuery } from "@/api";
+import type {
+  HouseholdFlowReportQuery,
+  ListAccountsQuery,
+  ListMembersQuery,
+  ListTransactionTemplatesQuery,
+} from "@/api";
 
 /**
  * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
@@ -25,6 +30,13 @@ export type AccountListWidgetConfig = Readonly<
   readonly hide_zero_balances?: boolean;
 };
 
+export type MemberListWidgetConfig = Readonly<
+  Pick<ListMembersQuery, "include_hidden" | "q">
+>;
+export type TemplateListWidgetConfig = Readonly<
+  Pick<ListTransactionTemplatesQuery, "q">
+>;
+
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
 export interface TransactionsWidgetConfig {
@@ -38,7 +50,9 @@ export type PageWidget =
   | PageWidgetOf<"account_list", AccountListWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
+  | PageWidgetOf<"member_list", MemberListWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
+  | PageWidgetOf<"template_list", TemplateListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
 
 export type WidgetKind = PageWidget["kind"];
@@ -87,4 +101,18 @@ export const accountsPageDefinition: PageDefinition = {
   title: "Accounts",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "account_list", config: {} }],
+};
+
+export const membersPageDefinition: PageDefinition = {
+  id: "members",
+  title: "Members",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "member_list", config: {} }],
+};
+
+export const templatesPageDefinition: PageDefinition = {
+  id: "templates",
+  title: "Templates",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "template_list", config: {} }],
 };

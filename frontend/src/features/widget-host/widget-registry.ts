@@ -3,7 +3,9 @@ import type { ComponentType } from "react";
 import { AccountListWidget } from "@/features/accounts";
 import { HouseholdFlowWidget } from "@/features/entity-overviews";
 import { TransactionsWidget } from "@/features/ledger";
+import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { TemplateListWidget } from "@/features/templates";
 import type {
   WidgetConfig,
   WidgetKind,
@@ -22,5 +24,7 @@ export const widgetRegistry: WidgetRegistry = {
   balances: BalancesWidget,
   flow_report: HouseholdFlowWidget,
   month_pulse: MonthPulseWidget,
+  member_list: MemberListWidget,
+  template_list: TemplateListWidget,
   transactions: TransactionsWidget,
 };
