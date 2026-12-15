@@ -18,4 +18,4 @@ export {
   ReferenceTree,
   referenceTreeRows,
 } from "./reference-tree";
-export { ReferenceWidgetHeader } from "./reference-widget-header";
+export { ReferenceWidgetFrame } from "./reference-widget-frame";

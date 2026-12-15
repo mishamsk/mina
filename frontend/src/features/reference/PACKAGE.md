@@ -12,7 +12,6 @@
 
 - Roomy reference trees use the shared reference table frame and bounded loading/error/empty surfaces; callers provide a shrinking flex slot beneath page headers and banners, and the inner viewport alone scrolls loaded rows. Loading/error wrappers reserve shadow padding without shifting their cards.
 - The toolbar pushes a trimmed search on change and blur while retaining the focused draft until blur or an explicit reset. Widgets supply scoped URL access and defaults so clearing a configured filter sticks. Other callers use bare keys and omit empty search and disabled hidden visibility.
-- Reference widgets portal their action and toolbar only when primary slots are offered. Otherwise their controls render inline.
 - The toolbar search field marks its native input for app-shell list-search shortcut resolution, registers List search help for exactly its mounted lifetime, and opts out of browser value-history suggestions so Mina's server-filtered search remains the only search experience.
 - Tree rows preserve the canonical order of server-filtered leaves and derive only their ancestors; group API data supplies group state only. Do not perform another substring match, render orphan groups, or use a group's hidden state to hide visible descendants.
 - Tree navigation uses caller-supplied `rowHref` destinations for name links and shared row shortcuts. Editor actions use `onRowClick`, whose caller guards leaf eligibility, and return the opener for focus recovery; embedded controls never activate the row.

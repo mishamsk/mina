@@ -10,7 +10,7 @@ import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { ReferenceToolbar, ReferenceWidgetHeader } from "@/features/reference";
+import { ReferenceToolbar, ReferenceWidgetFrame } from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TemplateListWidgetConfig,
@@ -108,35 +108,34 @@ export const TemplateListWidget = ({
   };
 
   return (
-    <>
-      <ReferenceWidgetHeader
-        widgetId={widgetId}
-        title="Templates"
-        action={
-          <Button
-            type="button"
-            data-template-editor-restore-target
-            onClick={(event) => {
-              openNewTemplateEditor(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New template
-          </Button>
-        }
-        toolbar={
-          <ReferenceToolbar
-            includeHidden={false}
-            search={search}
-            searchInputId={searchInputId}
-            widgetUrl={widgetUrl}
-            defaultSearch={defaultSearch}
-            searchPlaceholder="Full template path"
-            setSearchParams={setSearchParams}
-            showIncludeHiddenToggle={false}
-          />
-        }
-      />
+    <ReferenceWidgetFrame
+      widgetId={widgetId}
+      title="Templates"
+      action={
+        <Button
+          type="button"
+          data-template-editor-restore-target
+          onClick={(event) => {
+            openNewTemplateEditor(event.currentTarget);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          New template
+        </Button>
+      }
+      toolbar={
+        <ReferenceToolbar
+          includeHidden={false}
+          search={search}
+          searchInputId={searchInputId}
+          widgetUrl={widgetUrl}
+          defaultSearch={defaultSearch}
+          searchPlaceholder="Full template path"
+          setSearchParams={setSearchParams}
+          showIncludeHiddenToggle={false}
+        />
+      }
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
           searchInputId={searchInputId}
@@ -179,6 +178,6 @@ export const TemplateListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </>
+    </ReferenceWidgetFrame>
   );
 };

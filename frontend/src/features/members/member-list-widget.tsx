@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import type { Member } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { ReferenceToolbar, ReferenceWidgetHeader } from "@/features/reference";
+import { ReferenceToolbar, ReferenceWidgetFrame } from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
@@ -97,38 +97,37 @@ export const MemberListWidget = ({
   };
 
   return (
-    <>
-      <ReferenceWidgetHeader
-        widgetId={widgetId}
-        title="Members"
-        action={
-          <Button
-            ref={createMemberButtonRef}
-            type="button"
-            onClick={(event) => {
-              openCreatePanel(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New member
-          </Button>
-        }
-        toolbar={
-          <ReferenceToolbar
-            includeHidden={includeHidden}
-            search={search}
-            searchInputId={searchInputId}
-            widgetUrl={widgetUrl}
-            defaultSearch={defaultSearch}
-            defaultIncludeHidden={defaultIncludeHidden}
-            searchPlaceholder="Member name"
-            setSearchParams={setSearchParams}
-            toggleLabel="Include hidden"
-            toggleOffTooltip="Include hidden members"
-            toggleOnTooltip="Hide hidden members"
-          />
-        }
-      />
+    <ReferenceWidgetFrame
+      widgetId={widgetId}
+      title="Members"
+      action={
+        <Button
+          ref={createMemberButtonRef}
+          type="button"
+          onClick={(event) => {
+            openCreatePanel(event.currentTarget);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          New member
+        </Button>
+      }
+      toolbar={
+        <ReferenceToolbar
+          includeHidden={includeHidden}
+          search={search}
+          searchInputId={searchInputId}
+          widgetUrl={widgetUrl}
+          defaultSearch={defaultSearch}
+          defaultIncludeHidden={defaultIncludeHidden}
+          searchPlaceholder="Member name"
+          setSearchParams={setSearchParams}
+          toggleLabel="Include hidden"
+          toggleOffTooltip="Include hidden members"
+          toggleOnTooltip="Hide hidden members"
+        />
+      }
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         <MembersPageContent
           searchInputId={searchInputId}
@@ -157,6 +156,6 @@ export const MemberListWidget = ({
         onNotice={showNotice}
         open={Boolean(panelMode)}
       />
-    </>
+    </ReferenceWidgetFrame>
   );
 };
