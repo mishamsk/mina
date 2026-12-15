@@ -1,7 +1,6 @@
 import { Plus } from "pixelarticons/react";
-import { useCallback, useContext, useEffect, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -38,13 +37,13 @@ import {
 } from "./transaction-filter-controls";
 import {
   defaultTransactionPage,
-  prefillTransactionListUrl,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
+import { useTransactionListUrl } from "./use-transaction-list-url";
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
@@ -55,19 +54,7 @@ import { useTransactionBrowserPage } from "./use-transaction-browser-page";
 export const TransactionsBrowserWidget = ({
   config,
 }: WidgetProps<TransactionsFullConfig>) => {
-  const [locationSearchParams, setSearchParams] = useSearchParams();
-  // Reads the prefilled location in this render so the first request already uses the configured values.
-  const searchParams = useMemo(
-    () => prefillTransactionListUrl(locationSearchParams, config),
-    [config, locationSearchParams],
-  );
-  useEffect(() => {
-    const current = readLiveSearchParams();
-    const prefilled = prefillTransactionListUrl(current, config);
-    if (prefilled !== current) {
-      setSearchParams(prefilled, { replace: true });
-    }
-  }, [config, locationSearchParams, setSearchParams]);
+  const [searchParams, setSearchParams] = useTransactionListUrl(config);
   // A slot still null waits for its first commit.
   const headerSlots = useContext(PageHeaderSlotsContext);
   const filters = useMemo(

@@ -431,12 +431,9 @@ export const householdFlowSelectionQuery = (
   trend: selection.trend,
 });
 
-const householdFlowQuery = (selection?: HouseholdFlowSelection) =>
-  selection ? householdFlowSelectionQuery(selection) : undefined;
-
 export const fetchEntityOverview = (
   request: EntityOverviewRequest,
-  selection?: HouseholdFlowSelection,
+  query: HouseholdFlowReportQuery,
 ): Promise<{
   data?: HouseholdFlowEntityResponse;
   error?: unknown;
@@ -445,22 +442,22 @@ export const fetchEntityOverview = (
   if (request.entityKind === "category" && request.scopeKind === "leaf") {
     return getCategoryOverview({
       path: { category_id: request.entityId },
-      query: householdFlowQuery(selection),
+      query,
     });
   }
   if (request.entityKind === "category") {
     return getCategoryGroupOverview({
-      query: { fqn: request.fqn, ...householdFlowQuery(selection) },
+      query: { fqn: request.fqn, ...query },
     });
   }
   if (request.scopeKind === "leaf") {
     return getTagOverview({
       path: { tag_id: request.entityId },
-      query: householdFlowQuery(selection),
+      query,
     });
   }
   return getTagGroupOverview({
-    query: { fqn: request.fqn, ...householdFlowQuery(selection) },
+    query: { fqn: request.fqn, ...query },
   });
 };
 

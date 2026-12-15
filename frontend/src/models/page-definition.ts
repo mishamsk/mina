@@ -84,6 +84,8 @@ export type TransactionsWidgetConfig =
 /** A page widget as plain JSON data: a kind plus that kind's configuration. */
 export type PageWidget =
   | PageWidgetOf<"account_list", AccountListWidgetConfig>
+  | PageWidgetOf<"account_register", EmptyWidgetConfig>
+  | PageWidgetOf<"account_summary", EmptyWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"category_list", CategoryListWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
@@ -184,4 +186,83 @@ export const recurringPageDefinition: PageDefinition = {
   title: "Recurring",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "recurring_list", config: {} }],
+};
+
+export const accountPageDefinition: PageDefinition = {
+  id: "account",
+  title: "Account",
+  primary_widget: "register",
+  widgets: [
+    { id: "summary", kind: "account_summary", config: {} },
+    { id: "register", kind: "account_register", config: {} },
+  ],
+};
+
+export const accountGroupPageDefinition: PageDefinition = {
+  id: "account_group",
+  title: "Account group",
+  primary_widget: "register",
+  widgets: [
+    { id: "summary", kind: "account_summary", config: {} },
+    { id: "register", kind: "account_register", config: {} },
+  ],
+};
+
+export const categoryPageDefinition: PageDefinition = {
+  id: "category",
+  title: "Category",
+  widgets: [
+    { id: "flow", kind: "flow_report", config: {} },
+    {
+      id: "recent",
+      kind: "transactions",
+      config: { form: "preview", limit: 8 },
+    },
+  ],
+};
+
+export const categoryGroupPageDefinition: PageDefinition = {
+  id: "category_group",
+  title: "Category group",
+  widgets: [
+    { id: "flow", kind: "flow_report", config: {} },
+    {
+      id: "recent",
+      kind: "transactions",
+      config: { form: "preview", limit: 8 },
+    },
+  ],
+};
+
+export const tagPageDefinition: PageDefinition = {
+  id: "tag",
+  title: "Tag",
+  widgets: [
+    { id: "flow", kind: "flow_report", config: {} },
+    {
+      id: "recent",
+      kind: "transactions",
+      config: { form: "preview", limit: 8 },
+    },
+  ],
+};
+
+export const tagGroupPageDefinition: PageDefinition = {
+  id: "tag_group",
+  title: "Tag group",
+  widgets: [
+    { id: "flow", kind: "flow_report", config: {} },
+    {
+      id: "recent",
+      kind: "transactions",
+      config: { form: "preview", limit: 8 },
+    },
+  ],
+};
+
+export const memberPageDefinition: PageDefinition = {
+  id: "member",
+  title: "Member",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "transactions", config: { form: "full" } }],
 };

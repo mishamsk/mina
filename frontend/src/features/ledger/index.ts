@@ -82,6 +82,7 @@ export {
   defaultTransactionPage,
   defaultTransactionPageSize,
   normalizeTransactionPageSize,
+  parsePositiveInteger,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
@@ -93,7 +94,11 @@ export {
 } from "./transaction-page-position";
 export { transactionRowFallback } from "./transaction-row-focus";
 export { TransactionSearchInput } from "./transaction-search-input";
-export { TransactionsWidget } from "./transactions-widget";
+export {
+  MemberScopeContext,
+  ReportPreviewContext,
+  TransactionsWidget,
+} from "./transactions-widget";
 export { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 export { useResolvedEntityOptions } from "./use-resolved-entity-options";
 export { useTransactionBrowserPage } from "./use-transaction-browser-page";

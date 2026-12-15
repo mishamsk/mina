@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   type AccountRecordsPageParams,
@@ -269,9 +269,8 @@ const useRegisterPageResource = <Params>({
 };
 
 export const useAccountRegisterResource = (params: AccountRegisterParams) => {
-  const header = useAccountHeaderView(params.accountId);
   const register = useAccountRegisterPageView(params);
-  const registerResource = useRegisterPageResource({
+  return useRegisterPageResource({
     clearRegisterPageLoading: clearAccountRegisterPageLoading,
     fetchRegisterPage: fetchAccountRegisterPage,
     params,
@@ -281,20 +280,24 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
     setRegisterPageError: setAccountRegisterPageError,
     setRegisterPageLoading: setAccountRegisterPageLoading,
   });
+};
 
+export const useAccountHeaderResource = (accountId: number) => {
+  const header = useAccountHeaderView(accountId);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const snapshot = getAccountsSnapshot();
     if (
-      snapshot.accountHeaders[params.accountId] ||
-      snapshot.accountHeaderLoading[params.accountId]
+      snapshot.accountHeaders[accountId] ||
+      snapshot.accountHeaderLoading[accountId]
     ) {
       return;
     }
 
     let active = true;
-    const generation = setAccountHeaderLoading(params.accountId);
+    const generation = setAccountHeaderLoading(accountId);
 
-    void fetchAccountHeader(params.accountId).then((result) => {
+    void fetchAccountHeader(accountId).then((result) => {
       if (!active) {
         return;
       }
@@ -305,7 +308,7 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
         result.creditLimitHistory.data
       ) {
         setAccountHeader(
-          params.accountId,
+          accountId,
           {
             account: result.account.data,
             balances: result.balances.data.balances,
@@ -318,7 +321,7 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
       }
 
       setAccountHeaderError(
-        params.accountId,
+        accountId,
         apiErrorMessage(
           result.account.error ??
             result.balances.error ??
@@ -330,13 +333,13 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
 
     return () => {
       active = false;
-      clearAccountHeaderLoading(params.accountId, generation);
+      clearAccountHeaderLoading(accountId, generation);
     };
-  }, [header.generation, header.snapshot, params.accountId]);
+  }, [header.generation, header.snapshot, accountId, attempt]);
 
   return {
-    header,
-    ...registerResource,
+    ...header,
+    retry: () => setAttempt((value) => value + 1),
   };
 };
 

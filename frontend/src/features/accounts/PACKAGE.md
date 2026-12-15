@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns chart-of-accounts resources and management UI as the `account_list` widget kind, plus reusable account and group register content.
+- Owns chart-of-accounts resources and management UI as the `account_list` widget kind, plus the `account_summary` and `account_register` kinds for accounts and groups.
 
 ## Implicit Contracts
 
@@ -15,10 +15,13 @@
 - Register dates use the ledger formatter's browser-local posted day, then pending day, then initiated civil date without a marker; ordering, pagination, and running balances retain server-owned initiated-date semantics.
 
 - Account/group registers use the shared fixed-page bound; account-tree loading, error, and empty surfaces use the shared state bound, while loaded rows scroll within the reference table frame in roomy shells.
+- Single-account registers link to Transactions using an exact stable account-ID filter in a fresh URL, independent of register pagination and detail state.
+- Roomy single-account summaries use a capped, keyboard-accessible scroller with compensated shadow padding to align cards with the register and an inward focus outline to avoid page-frame clipping; arbitrary currency balances and expanded header errors remain reachable while reserving space for register rows and pagination. Compact summaries stay in document flow.
+- Summary and register reads are independent. The leaf summary shares the route header snapshot and retries only failed reads. The group summary uses the hidden-inclusive unfiltered chart. The primary register portals its Transactions link into the offered action slot and otherwise keeps it inline.
 - Roomy group subtotals share a capped scrolling region with space for card shadows, reserving the remaining height for register rows and pagination.
 - Account/group register errors scroll within the available register slot so expanded API details cannot make Retry unreachable.
-- A failed group-register entity-filter lookup warns without navigating. Leaving the register or unmounting aborts and discards pending lookups; same-route query changes keep them alive.
-- One chart serves the mounted account list widget and the group register: a single current request whose snapshot is keyed by normalized `q`, repeated `type`, and `hidden`, so a page holds at most one account list. Each load follows all server-filtered pages in canonical FQN order, and only `nonzero` remains a local balance-presentation filter. Repeated types use any-of matching. The modal type picker absorbs its dismissing pointer event so it cannot activate an underlying tree row; its trigger names the current selection and exposes the full summary in a tooltip.
+- A failed register entity-filter lookup warns without navigating. History traversal and unmount cancel pending lookups. Same-route query pushes keep them alive.
+- One chart serves the mounted account list widget and the group summary: a single current request whose snapshot is keyed by normalized `q`, repeated `type`, and `hidden`, so a page holds at most one account list. Each load follows all server-filtered pages in canonical FQN order, and only `nonzero` remains a local balance-presentation filter. Repeated types use any-of matching. The modal type picker absorbs its dismissing pointer event so it cannot activate an underlying tree row; its trigger names the current selection and exposes the full summary in a tooltip.
 - The account list reads `type`, `nonzero`, `hidden`, and `q` through `widget-url`: an absent parameter means the configuration, and `type=`, `nonzero=false`, `hidden=false`, and `q=` are explicit clears. Types read as a set in picker order, unknowns drop out, and no valid type means all types; scalars keep their first value and only literal `true` enables a toggle. Controls write from the effective selection and push history.
 - As the page's primary widget on a route that offers header slots, the widget portals its New account action and toolbar into them; otherwise it renders both inline in its own block, never switching after mount. Overlays, notices, and focus targets belong to the widget instance, and its toolbar control ids are per instance.
 - The account list widget retains an opened account independently of the filtered chart snapshot, so a mutation or toolbar change that removes it from current membership cannot invalidate the editor or its focus lifecycle.
@@ -29,7 +32,7 @@
 - The `nonzero` chart filter follows the [Accounts toolbar rules](../../../../docs/webui-design.md#accounts).
 - Register snapshots are keyed by their account or group request. An exact cache miss may keep the last snapshot for that target visible while fetching; request-backed header and register writes must reject results from an invalidated generation.
 - Account and group registers load records directly; transaction listing is non-mutating, while register queries exclude expected transactions from accounting views.
-- `page` and `pageSize` are register URL state; ledger owns the composable `transaction` detail parameter. Pointer interaction with register pagination closes detail before changing page state.
+- `page` and `pageSize` are scoped by `widget-url` and written explicitly on register paging and size resets; ledger owns the composable `transaction` detail parameter. Pointer interaction with register pagination closes detail before changing page state.
 - Account/group register pagination joins the shared compact Controls surface; in the compact shell, register rows grow with the document without a vertical table scroller, keyboard row walks keep their target above the fixed app toolbar, and loading skeletons stay horizontally clipped, while roomy layouts retain the bounded sticky-header register.
 - Account mutations use `refreshAccountsAfterMutation`: mark the chart stale and reload it if it has loaded, then refresh featured balances, Overview, and ledger lookups before success feedback. Bulk mutations also discard account/group registers and cached transactions; type or currency changes additionally discard template compatibility.
 - Register-detail lifecycle mutations seed the returned transaction before invalidating register caches so the open panel remains complete during refresh; expected-transaction confirmation forwards the dialog's actual date and reloads the resulting transaction, and successful fallback detail fetches seed the transaction cache.
@@ -42,5 +45,5 @@
 ## Boundaries
 
 - Owns account-management and register resource coordination, including their refresh fan-out.
-- Pages own route registration and individual-account route orchestration; `store` owns snapshot storage and invalidation primitives.
-- `api` owns generated operations and backend validation; this package does not own accounting rules or transaction-entry workflows. Account presentation follows the [Accounts specification](../../../../docs/webui-design.md#5-accounts-chart-of-accounts--phase-2).
+- Pages own route registration and scope; `store` owns snapshot storage and invalidation primitives.
+- `api` owns generated operations and backend validation; this package does not own accounting rules or transaction-entry workflows. Account presentation follows the [Accounts specification](../../../../docs/webui-design.md#accounts).

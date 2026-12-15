@@ -5,12 +5,14 @@ import { apiErrorMessage, getMember, type Member } from "@/api";
 import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader } from "@/features/app-shell";
+import { MemberScopeContext } from "@/features/ledger";
 import {
   ReferenceDrilldownError,
   ReferenceDrilldownNotFound,
-  ReferenceDrilldownPage,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
+import { WidgetHost } from "@/features/widget-host";
+import { memberPageDefinition } from "@/models/page-definition";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -102,7 +104,11 @@ export const MemberPage = () => {
           entityKindLabel="Member"
         />
       ) : null}
-      {member ? <ReferenceDrilldownPage memberName={member.name} /> : null}
+      {member ? (
+        <MemberScopeContext value={member.name}>
+          <WidgetHost definition={memberPageDefinition} />
+        </MemberScopeContext>
+      ) : null}
     </section>
   );
 };

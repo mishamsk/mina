@@ -1,7 +1,7 @@
-import { useId, useMemo } from "react";
+import { createContext, useContext, useId, useMemo } from "react";
 import { Link } from "react-router";
 
-import type { Transaction } from "@/api";
+import type { HouseholdFlowEntityResponse, Transaction } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -25,7 +25,9 @@ import {
   transactionHasMoreParts,
 } from "./format";
 import { ClassIcon, StatusIcon } from "./line-icons";
+import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
+import { ReportPreview } from "./report-preview";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
 import {
   retryTransactionPreview,
@@ -227,13 +229,28 @@ const TransactionsPreview = ({
   );
 };
 
+export const MemberScopeContext = createContext<string | undefined>(undefined);
+export const ReportPreviewContext = createContext<
+  HouseholdFlowEntityResponse | undefined
+>(undefined);
+
 /** The `transactions` kind; mounts only the configured form and its data. */
 export const TransactionsWidget = ({
   config,
   ...props
-}: WidgetProps<TransactionsWidgetConfig>) =>
-  config.form === "full" ? (
-    <TransactionsBrowserWidget config={config} {...props} />
+}: WidgetProps<TransactionsWidgetConfig>) => {
+  const memberName = useContext(MemberScopeContext);
+  const report = useContext(ReportPreviewContext);
+  if (config.form === "full") {
+    return memberName === undefined ? (
+      <TransactionsBrowserWidget config={config} {...props} />
+    ) : (
+      <MemberTransactions config={config} memberName={memberName} />
+    );
+  }
+  return report ? (
+    <ReportPreview report={report} limit={config.limit} />
   ) : (
     <TransactionsPreview config={config} {...props} />
   );
+};

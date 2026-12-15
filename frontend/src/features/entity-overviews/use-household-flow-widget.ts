@@ -38,7 +38,7 @@ const householdFlowQueryFromKey = (key: string): HouseholdFlowReportQuery =>
   Object.fromEntries(JSON.parse(key) as [string, unknown][]);
 
 /** The widget's request: its whole configuration overlaid by what its controls changed. */
-const householdFlowWidgetQuery = (
+export const householdFlowWidgetQuery = (
   config: HouseholdFlowReportQuery,
   controls?: HouseholdFlowReportQuery,
 ): HouseholdFlowReportQuery => {
