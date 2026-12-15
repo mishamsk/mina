@@ -2,7 +2,7 @@
 
 ## Goal
 
-Render `/categories` and `/tags` through `WidgetHost` without changing either list's appearance or behavior. This covers two of the five screens in [Task 4](2026-12-12-agent-arranged-pages.md#task-4-the-list-screens-are-pages-of-widgets). Leave that milestone unchecked.
+Render `/categories` and `/tags` through `WidgetHost` without changing either list's appearance or behavior. This covers two of the five screens in [Task 4](../2026-12-12-agent-arranged-pages.md#task-4-the-list-screens-are-pages-of-widgets). Leave that milestone unchecked.
 
 ## Constraints
 
@@ -17,10 +17,10 @@ Render `/categories` and `/tags` through `WidgetHost` without changing either li
 
 ## Success Criteria
 
-- [ ] Before editing, capture both loaded default routes on the branch base. Rebuild with `just ui-evidence` for each capture set using demo data at 1440×900 with matching browser, density, sidebar and scroll position.
-- [ ] Both lists follow the [widget contract](../frontend-architecture.md#pages-and-widgets). Verify deep links, clearing filters and history on both pages, including preservation of an unrelated parameter. Update the kind ownership list and affected package docs.
-- [ ] With default definitions, `just prose-fmt`, `just pre-commit`, `just test` and `just test-frontend-e2e` pass. Leave the frontend e2e suite unchanged.
-- [ ] The PR description reports the unchanged e2e result and includes both before/after pairs. Compare decoded pixels at full size and report **0 differing pixels** separately for Categories and Tags.
-- [ ] Attach a fifth screenshot to the PR description showing bare `/categories` with Income selected and matching rows after changing only its definition to `config: { "economic_intent": "income" }`. Verify `?economic_intent=expense` overrides it. Restore the default without committing the variant.
-- [ ] The PR owner records the PR URL on the assigned issue and leaves it open.
-- [ ] When the PR owner calls for it after the PR converges, move this plan to `docs/plans/completed/` in a documentation-only commit.
+- [x] Before editing, capture both loaded default routes on the branch base. Rebuild with `just ui-evidence` for each capture set using demo data at 1440×900 with matching browser, density, sidebar and scroll position.
+- [x] Both lists follow the [widget contract](../../frontend-architecture.md#pages-and-widgets). Verify deep links, clearing filters and history on both pages, including preservation of an unrelated parameter. Update the kind ownership list and affected package docs.
+- [x] With default definitions, `just prose-fmt`, `just pre-commit`, `just test` and `just test-frontend-e2e` pass. Leave the frontend e2e suite unchanged.
+- [x] The PR description reports the unchanged e2e result and includes both before/after pairs. Compare decoded pixels at full size and report **0 differing pixels** separately for Categories and Tags.
+- [x] Attach a fifth screenshot to the PR description showing bare `/categories` with Income selected and matching rows after changing only its definition to `config: { "economic_intent": "income" }`. Verify `?economic_intent=expense` overrides it. Restore the default without committing the variant.
+- [x] The PR owner records the PR URL on the assigned issue and leaves it open.
+- [x] When the PR owner calls for it after the PR converges, move this plan to `docs/plans/completed/` in a documentation-only commit.
