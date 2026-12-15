@@ -57,7 +57,7 @@ export type TemplateListWidgetConfig = Readonly<
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
-/** The compact form: the newest lines, linking into Transactions. */
+/** Read-only recent lines link to Transactions on Overview and open detail in place in full-width Category and Tag previews. */
 export interface TransactionsPreviewConfig {
   readonly form: "preview";
   /** Number of rows. */

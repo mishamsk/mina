@@ -44,7 +44,7 @@ export const FlowReportWidget = (
   if (!entity) return <HouseholdFlowWidget {...props} />;
   const { request, report, setFlowReportDataset } = entity;
   return (
-    <>
+    <div className="min-w-0 space-y-6">
       <FlowReportTopLine dataset={report.dataset} />
       <FlowReportVisualization
         categoriesUnavailable={
@@ -66,7 +66,7 @@ export const FlowReportWidget = (
           report.scope.fqn,
         ])}
       />
-    </>
+    </div>
   );
 };
 

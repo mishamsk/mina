@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. The account identity header shares the summary read. Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read.
+- Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. The account identity header shares the summary read. Group routes with a summary defer register presentation until the chart has a snapshot, without delaying the register read. Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read.
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
 - Accounts, Categories, Members, Recurring, Tags, Templates, and Transactions render the definition title, supply the eyebrow and help, and offer action and toolbar slots to the primary widget when named. The widget host renders the definition.

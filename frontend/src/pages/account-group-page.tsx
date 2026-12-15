@@ -7,6 +7,7 @@ import { PageHeader } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
 import { WidgetHost } from "@/features/widget-host";
 import { accountGroupPageDefinition } from "@/models/page-definition";
+import { useAccountsPageView } from "@/store";
 
 const AccountGroupPageError = ({ message }: { readonly message: string }) => (
   <section className={fixedPageClassName}>
@@ -20,7 +21,12 @@ const AccountGroupPageError = ({ message }: { readonly message: string }) => (
   </section>
 );
 
+const hasSummary = accountGroupPageDefinition.widgets.some(
+  (widget) => widget.kind === "account_summary",
+);
+
 export const AccountGroupPage = () => {
+  const { snapshot } = useAccountsPageView();
   const [searchParams] = useSearchParams();
   const prefix = searchParams.get("prefix")?.trim() ?? "";
 
@@ -59,7 +65,9 @@ export const AccountGroupPage = () => {
         }
       />
 
-      <AccountDetailContext value={{ prefix }}>
+      <AccountDetailContext
+        value={{ prefix, showRegister: !hasSummary || Boolean(snapshot) }}
+      >
         <WidgetHost definition={accountGroupPageDefinition} />
       </AccountDetailContext>
     </section>

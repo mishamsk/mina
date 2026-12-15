@@ -67,8 +67,7 @@ export const AccountRegisterWidget = ({
     setSearchParams(next);
   };
   const paging = { page, pageSize, setPage };
-  if ("prefix" in scope)
-    return <GroupRegister prefix={scope.prefix} {...paging} />;
+  if ("prefix" in scope) return <GroupRegister {...scope} {...paging} />;
   const account = scope.header.snapshot?.account;
   const action =
     account && !account.tombstoned_at ? (
@@ -112,8 +111,12 @@ const AccountRegister = ({
 
 const GroupRegister = ({
   prefix,
+  showRegister,
   ...paging
-}: RegisterProps & { readonly prefix: string }) => {
+}: RegisterProps & {
+  readonly prefix: string;
+  readonly showRegister: boolean;
+}) => {
   const { page, pageSize } = paging;
   const params = useMemo(
     () => ({
@@ -124,11 +127,11 @@ const GroupRegister = ({
     [page, pageSize, prefix],
   );
   const resource = useGroupRegisterResource(params);
+  if (!showRegister) return null;
 
   return (
     <Register
       {...paging}
-      prefix={prefix}
       resource={resource}
       retry={() => void refreshGroupRegisterPage(params)}
     />
@@ -139,15 +142,14 @@ const Register = ({
   page,
   pageSize,
   setPage,
-  prefix,
   resource,
   retry,
 }: RegisterProps & {
-  readonly prefix?: string;
   readonly resource: ReturnType<typeof useAccountRegisterResource>;
   readonly retry: () => void;
 }) => {
   const scope = useAccountDetail();
+  const prefix = "prefix" in scope ? scope.prefix : undefined;
   const setNotice = "accountId" in scope ? scope.setNotice : undefined;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();

@@ -375,6 +375,7 @@ export const invalidateAccountHeaders = (): void => {
     (state) => ({
       accountHeaderErrors: {},
       accountHeaderGeneration: state.accountHeaderGeneration + 1,
+      accountHeaderLoading: {},
       accountHeaders: {},
     }),
     false,
@@ -392,6 +393,7 @@ export const invalidateAccountHeader = (accountId: number): void => {
       return {
         accountHeaderErrors,
         accountHeaderGeneration: state.accountHeaderGeneration + 1,
+        accountHeaderLoading: {},
         accountHeaders,
       };
     },

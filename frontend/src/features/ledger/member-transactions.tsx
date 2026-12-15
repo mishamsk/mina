@@ -85,6 +85,7 @@ export const MemberTransactions = ({
   const browser = useTransactionBrowserPage({
     filters,
     readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
+    retryDateJumps: true,
     searchParams,
     setSearchParams,
   });
