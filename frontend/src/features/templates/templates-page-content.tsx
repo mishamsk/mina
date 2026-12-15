@@ -52,6 +52,7 @@ interface TemplatesPageContentProps {
   readonly onNotice: (message: string) => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
+  readonly searchInputId: string;
 }
 
 type DeleteTarget = {
@@ -68,9 +69,10 @@ interface FilteredTemplatesState {
 }
 
 const visibleTemplatesFocusTarget = (
+  searchInputId: string,
   fallback: HTMLElement | null,
 ): HTMLElement | null => {
-  const searchField = document.getElementById("templates-search");
+  const searchField = document.getElementById(searchInputId);
   if (searchField?.getClientRects().length) {
     return searchField;
   }
@@ -127,6 +129,7 @@ export const TemplatesPageContent = ({
   onNotice,
   onRestructurePath,
   search,
+  searchInputId,
 }: TemplatesPageContentProps) => {
   const normalizedSearch = search.trim();
   const templatesResource = useTransactionTemplatesResource(
@@ -189,13 +192,14 @@ export const TemplatesPageContent = ({
           return;
         }
         focusWithoutTooltip(
-          visibleTemplatesFocusTarget(focusFallbackRef.current),
+          visibleTemplatesFocusTarget(searchInputId, focusFallbackRef.current),
           { preventScroll: true },
         );
       });
     });
   }, [
     filteredRetryVersion,
+    searchInputId,
     normalizedSearch,
     templatesResource.mutationVersion,
   ]);
@@ -226,7 +230,10 @@ export const TemplatesPageContent = ({
       focusWithoutTooltip(
         opener?.isConnected && opener.getClientRects().length
           ? opener
-          : visibleTemplatesFocusTarget(focusFallbackRef.current),
+          : visibleTemplatesFocusTarget(
+              searchInputId,
+              focusFallbackRef.current,
+            ),
         { preventScroll: true },
       );
     });
@@ -257,7 +264,7 @@ export const TemplatesPageContent = ({
       onNotice("Template deleted.");
       setDeleting(false);
       void refreshTransactionTemplates();
-      const searchField = document.getElementById("templates-search");
+      const searchField = document.getElementById(searchInputId);
       restoreFocus(
         searchField instanceof HTMLElement ? searchField : undefined,
       );
@@ -339,9 +346,12 @@ export const TemplatesPageContent = ({
       ? undefined
       : templatesResource.errorMessage;
   const retryTemplates = () => {
-    focusWithoutTooltip(visibleTemplatesFocusTarget(focusFallbackRef.current), {
-      preventScroll: true,
-    });
+    focusWithoutTooltip(
+      visibleTemplatesFocusTarget(searchInputId, focusFallbackRef.current),
+      {
+        preventScroll: true,
+      },
+    );
     if (normalizedSearch) {
       setFilteredRetryVersion((current) => current + 1);
       return;

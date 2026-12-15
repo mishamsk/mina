@@ -3,9 +3,11 @@ import type {
   HouseholdFlowReportQuery,
   ListAccountsQuery,
   ListCategoriesQuery,
+  ListMembersQuery,
   ListRecurringDefinitionsData,
   ListTagsQuery,
   ListTransactionsQuery,
+  ListTransactionTemplatesQuery,
 } from "@/api";
 
 /**
@@ -43,8 +45,14 @@ export type TagListWidgetConfig = Readonly<
   Pick<ListTagsQuery, "q" | "include_hidden">
 >;
 
+export type MemberListWidgetConfig = Readonly<
+  Pick<ListMembersQuery, "include_hidden" | "q">
+>;
 export type RecurringListWidgetConfig = Readonly<
   Pick<NonNullable<ListRecurringDefinitionsData["query"]>, "q">
+>;
+export type TemplateListWidgetConfig = Readonly<
+  Pick<ListTransactionTemplatesQuery, "q">
 >;
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
@@ -79,9 +87,11 @@ export type PageWidget =
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"category_list", CategoryListWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
+  | PageWidgetOf<"member_list", MemberListWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
   | PageWidgetOf<"recurring_list", RecurringListWidgetConfig>
   | PageWidgetOf<"tag_list", TagListWidgetConfig>
+  | PageWidgetOf<"template_list", TemplateListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
 
 export type WidgetKind = PageWidget["kind"];
@@ -144,6 +154,20 @@ export const tagsPageDefinition: PageDefinition = {
   title: "Tags",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "tag_list", config: {} }],
+};
+
+export const membersPageDefinition: PageDefinition = {
+  id: "members",
+  title: "Members",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "member_list", config: {} }],
+};
+
+export const templatesPageDefinition: PageDefinition = {
+  id: "templates",
+  title: "Templates",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "template_list", config: {} }],
 };
 
 /** Mina's default Transactions. */

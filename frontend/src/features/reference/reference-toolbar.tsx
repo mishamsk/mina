@@ -1,11 +1,11 @@
 import { Eye, EyeOff, Search } from "pixelarticons/react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { SetURLSearchParams } from "react-router";
 
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { useListSearchShortcuts } from "@/features/app-shell";
-import type { WidgetUrl } from "@/features/widget-url";
+import { unprefixedUrl, type WidgetUrl } from "@/features/widget-url";
 import type {
   CategoryListWidgetConfig,
   TagListWidgetConfig,
@@ -21,49 +21,26 @@ export const readReferenceSearchState = (
   search: searchParams.get("q") ?? "",
 });
 
-const updateReferenceSearchParam = (
-  current: URLSearchParams,
-  key: "hidden" | "q",
-  value: string | undefined,
-): URLSearchParams => {
-  const next = new URLSearchParams(current);
-  if (value) {
-    next.set(key, value);
-  } else {
-    next.delete(key);
-  }
-  return next;
-};
-
 export const readReferenceListFilters = (
   params: URLSearchParams,
   url: WidgetUrl,
   config: CategoryListWidgetConfig | TagListWidgetConfig,
 ) => {
-  const defaults = {
-    q: [config.q?.trim() ?? ""],
-    hidden: [String(config.include_hidden ?? false)],
-  };
-  const updateSearchParam: typeof updateReferenceSearchParam = (
-    current,
-    key,
-    value,
-  ) =>
-    url.write(
-      current,
-      key,
-      [value ?? (key === "hidden" ? "false" : "")],
-      defaults[key],
-    );
+  const defaultSearch = config.q?.trim() ?? "";
+  const defaultIncludeHidden = config.include_hidden ?? false;
   return {
-    includeHidden: url.read(params, "hidden", defaults.hidden)[0] === "true",
-    search: url.read(params, "q", defaults.q)[0] ?? "",
-    updateSearchParam,
+    defaultSearch,
+    defaultIncludeHidden,
+    includeHidden:
+      url.read(params, "hidden", [String(defaultIncludeHidden)])[0] === "true",
+    search: url.read(params, "q", [defaultSearch])[0] ?? "",
   };
 };
 
 interface ReferenceToolbarProps {
-  readonly updateSearchParam?: typeof updateReferenceSearchParam;
+  readonly widgetUrl?: WidgetUrl;
+  readonly defaultSearch?: string;
+  readonly defaultIncludeHidden?: boolean;
   readonly extraControls?: ReactNode;
   readonly includeHidden: boolean;
   readonly search: string;
@@ -78,7 +55,9 @@ interface ReferenceToolbarProps {
 }
 
 export const ReferenceToolbar = ({
-  updateSearchParam = updateReferenceSearchParam,
+  widgetUrl = unprefixedUrl,
+  defaultSearch = "",
+  defaultIncludeHidden = false,
   extraControls,
   includeHidden,
   search,
@@ -101,46 +80,26 @@ export const ReferenceToolbar = ({
       ? (searchInputDraft.value ?? search)
       : search;
 
-  const setSearch = useCallback(
-    (nextSearch: string) => {
-      const normalizedSearch = nextSearch.trim();
-      setSearchInputDraft({
-        resetVersion: searchDraftResetVersion,
-        value: nextSearch,
-      });
-      setSearchParams((current) =>
-        updateSearchParam(current, "q", normalizedSearch || undefined),
-      );
-    },
-    [searchDraftResetVersion, setSearchParams, updateSearchParam],
-  );
+  const setSearch = (value: string, focused: boolean) => {
+    setSearchInputDraft({
+      resetVersion: searchDraftResetVersion,
+      value: focused ? value : undefined,
+    });
+    setSearchParams((current) =>
+      widgetUrl.write(current, "q", [value.trim()], [defaultSearch]),
+    );
+  };
 
-  const commitSearch = useCallback(
-    (nextSearch: string) => {
-      const normalizedSearch = nextSearch.trim();
-      setSearchInputDraft({
-        resetVersion: searchDraftResetVersion,
-        value: undefined,
-      });
-      setSearchParams((current) =>
-        updateSearchParam(current, "q", normalizedSearch || undefined),
-      );
-    },
-    [searchDraftResetVersion, setSearchParams, updateSearchParam],
-  );
-
-  const setIncludeHidden = useCallback(
-    (nextIncludeHidden: boolean) => {
-      setSearchParams((current) =>
-        updateSearchParam(
-          current,
-          "hidden",
-          nextIncludeHidden ? "true" : undefined,
-        ),
-      );
-    },
-    [setSearchParams, updateSearchParam],
-  );
+  const setIncludeHidden = (enabled: boolean) => {
+    setSearchParams((current) =>
+      widgetUrl.write(
+        current,
+        "hidden",
+        [String(enabled)],
+        [String(defaultIncludeHidden)],
+      ),
+    );
+  };
 
   const hiddenToggleLabel = toggleLabel ?? "Include hidden";
   const hiddenToggleOffTooltip = toggleOffTooltip ?? hiddenToggleLabel;
@@ -175,10 +134,10 @@ export const ReferenceToolbar = ({
               });
             }}
             onBlur={(event) => {
-              commitSearch(event.currentTarget.value);
+              setSearch(event.currentTarget.value, false);
             }}
             onChange={(event) => {
-              setSearch(event.target.value);
+              setSearch(event.target.value, true);
             }}
           />
         </div>

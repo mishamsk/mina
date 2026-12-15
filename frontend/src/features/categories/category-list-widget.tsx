@@ -56,11 +56,8 @@ export const CategoryListWidget = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
   const searchInputId = useId();
-  const { includeHidden, search, updateSearchParam } = readReferenceListFilters(
-    searchParams,
-    widgetUrl,
-    config,
-  );
+  const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
+    readReferenceListFilters(searchParams, widgetUrl, config);
   const intentId = useId();
   const defaultIntent = [config.economic_intent ?? ""];
   const intent = widgetUrl.read(
@@ -303,7 +300,9 @@ export const CategoryListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          updateSearchParam={updateSearchParam}
+          widgetUrl={widgetUrl}
+          defaultSearch={defaultSearch}
+          defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full category path"
           setSearchParams={setSearchParams}
           toggleLabel="Include hidden"

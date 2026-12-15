@@ -1,5 +1,6 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { WidgetHost } from "@/features/widget-host";
@@ -10,10 +11,10 @@ export const ReferenceListPage = ({
   help,
 }: {
   readonly definition: PageDefinition;
-  readonly help: ReactNode;
+  readonly help: string;
 }) => {
+  const titleId = `${definition.id}-title`;
   const offersHeaderSlots = definition.primary_widget !== undefined;
-  const titleId = definition.id + "-title";
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const headerSlots = useMemo(
@@ -27,7 +28,7 @@ export const ReferenceListPage = ({
         title={definition.title}
         titleId={titleId}
         eyebrow="Reference data"
-        help={help}
+        help={<PageHelp label={`${definition.title} help`}>{help}</PageHelp>}
         actions={
           offersHeaderSlots ? (
             <div ref={setActionsSlot} className="contents" />

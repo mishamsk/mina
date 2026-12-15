@@ -4,9 +4,11 @@ import { AccountListWidget } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { HouseholdFlowWidget } from "@/features/entity-overviews";
 import { TransactionsWidget } from "@/features/ledger";
+import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
 import { RecurringListWidget } from "@/features/recurring";
 import { TagListWidget } from "@/features/tags";
+import { TemplateListWidget } from "@/features/templates";
 import type {
   WidgetConfig,
   WidgetKind,
@@ -26,7 +28,9 @@ export const widgetRegistry: WidgetRegistry = {
   category_list: CategoryListWidget,
   flow_report: HouseholdFlowWidget,
   month_pulse: MonthPulseWidget,
+  member_list: MemberListWidget,
   recurring_list: RecurringListWidget,
   tag_list: TagListWidget,
+  template_list: TemplateListWidget,
   transactions: TransactionsWidget,
 };

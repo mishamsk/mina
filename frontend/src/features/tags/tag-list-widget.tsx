@@ -41,11 +41,8 @@ export const TagListWidget = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
   const searchInputId = useId();
-  const { includeHidden, search, updateSearchParam } = readReferenceListFilters(
-    searchParams,
-    widgetUrl,
-    config,
-  );
+  const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
+    readReferenceListFilters(searchParams, widgetUrl, config);
   const tagsPage = useTagsResource({ includeHidden, q: search });
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedTagId, setSelectedTagId] = useState<number | undefined>();
@@ -193,7 +190,9 @@ export const TagListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          updateSearchParam={updateSearchParam}
+          widgetUrl={widgetUrl}
+          defaultSearch={defaultSearch}
+          defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full tag path"
           setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
