@@ -12,8 +12,8 @@ import {
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
-  ReferenceListFrame,
   ReferenceToolbar,
+  ReferenceWidgetFrame,
 } from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
@@ -170,10 +170,10 @@ export const TagListWidget = ({
   };
 
   return (
-    <ReferenceListFrame
+    <ReferenceWidgetFrame
       title="Tags"
       widgetId={widgetId}
-      actions={
+      action={
         <Button
           ref={createTagButtonRef}
           type="button"
@@ -246,6 +246,6 @@ export const TagListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </ReferenceListFrame>
+    </ReferenceWidgetFrame>
   );
 };

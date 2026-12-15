@@ -24,8 +24,8 @@ import {
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
-  ReferenceListFrame,
   ReferenceToolbar,
+  ReferenceWidgetFrame,
 } from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
@@ -257,10 +257,10 @@ export const CategoryListWidget = ({
   };
 
   return (
-    <ReferenceListFrame
+    <ReferenceWidgetFrame
       title="Categories"
       widgetId={widgetId}
-      actions={
+      action={
         <Button
           ref={createCategoryButtonRef}
           type="button"
@@ -358,6 +358,6 @@ export const CategoryListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </ReferenceListFrame>
+    </ReferenceWidgetFrame>
   );
 };

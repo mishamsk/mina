@@ -11,16 +11,6 @@ import type {
   TagListWidgetConfig,
 } from "@/models/page-definition";
 
-export const readReferenceSearchState = (
-  searchParams: URLSearchParams,
-): {
-  readonly includeHidden: boolean;
-  readonly search: string;
-} => ({
-  includeHidden: searchParams.get("hidden") === "true",
-  search: searchParams.get("q") ?? "",
-});
-
 export const readReferenceListFilters = (
   params: URLSearchParams,
   url: WidgetUrl,

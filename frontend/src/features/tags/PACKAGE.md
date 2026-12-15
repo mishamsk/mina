@@ -19,5 +19,5 @@
 
 ## Boundaries
 
-- Owns tag management and resource lifecycle. Tag drill-down filtering belongs to the drill-down page.
+- Owns tag management and resource lifecycle. Tag routes in `pages` supply the leaf or group scope to [entity-overviews](../entity-overviews/PACKAGE.md), which renders the report and transaction preview.
 - Does not own generated REST setup, accounting validation, hierarchy operations, or transaction-entry workflows.
