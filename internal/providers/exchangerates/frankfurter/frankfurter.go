@@ -649,19 +649,34 @@ func validateRateRow(row rateRow) error {
 	if _, err := values.ParseCivilDate(row.Date); err != nil {
 		return fmt.Errorf("%w: parse Frankfurter cache date: %v", loading.ErrMalformedProviderResponse, err)
 	}
-	if _, err := values.ParsePositiveDecimal(row.Rate.String()); err != nil {
-		return fmt.Errorf("%w: parse Frankfurter cache rate: %v", loading.ErrMalformedProviderResponse, err)
+	if values.ValidCurrencyCode(row.Quote) {
+		if _, err := values.ParsePositiveDecimal(row.Rate.String()); err != nil {
+			return fmt.Errorf("%w: parse Frankfurter cache rate: %v", loading.ErrMalformedProviderResponse, err)
+		}
+	} else if !positiveProviderRate(row.Rate) {
+		return fmt.Errorf("%w: Frankfurter cache rate must be positive", loading.ErrMalformedProviderResponse)
 	}
 
 	return nil
 }
 
+// The JSON decoder checks number syntax. Check the sign and significand
+// without rounding provider-only rates to Mina's decimal scale.
+func positiveProviderRate(rate json.Number) bool {
+	s := rate.String()
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		s = s[:i]
+	}
+
+	return !strings.HasPrefix(s, "-") && strings.ContainsAny(s, "123456789")
+}
+
 func validFrankfurterQuoteCode(code string) bool {
-	if len(code) != 3 {
+	if code == "" {
 		return false
 	}
 	for i := 0; i < len(code); i++ {
-		if code[i] < 'A' || code[i] > 'Z' {
+		if (code[i] < 'A' || code[i] > 'Z') && (code[i] < '0' || code[i] > '9') {
 			return false
 		}
 	}
