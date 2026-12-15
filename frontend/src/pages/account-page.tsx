@@ -29,7 +29,10 @@ const AccountPageContent = ({ accountId }: { readonly accountId: number }) => {
   const [toggleNotice, setToggleNotice] = useState<ToggleNotice | undefined>();
 
   return (
-    <section className={fixedPageClassName} aria-labelledby="account-title">
+    <section
+      className={`${fixedPageClassName} roomy-shell:[&>.grid]:min-h-0`}
+      aria-labelledby="account-title"
+    >
       <PageHeader
         actions={
           account &&

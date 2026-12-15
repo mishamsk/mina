@@ -75,13 +75,20 @@ export const AccountRegisterWidget = ({
         <Link to={accountTransactionsUrl(scope.accountId)}>Transactions</Link>
       </Button>
     ) : null;
+  const register = <AccountRegister accountId={scope.accountId} {...paging} />;
+  if (primary === widgetId && slots) {
+    return (
+      <>
+        {slots.actions && createPortal(action, slots.actions)}
+        {register}
+      </>
+    );
+  }
   return (
-    <>
-      {primary === widgetId && slots
-        ? slots.actions && createPortal(action, slots.actions)
-        : action}
-      <AccountRegister accountId={scope.accountId} {...paging} />
-    </>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      {action}
+      {register}
+    </div>
   );
 };
 
