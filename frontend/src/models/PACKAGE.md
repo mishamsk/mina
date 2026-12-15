@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns frontend UI-state shapes, canonical transaction-filter and sorting values, and page definition and widget types plus Mina's default page definitions; none are generated API DTOs.
+- Owns frontend UI-state shapes, canonical transaction-filter and sorting values, and page definition and widget types plus Mina's defaults for built-in pages outside the REST catalog; none are generated API DTOs.
 
 ## Implicit Contracts
 

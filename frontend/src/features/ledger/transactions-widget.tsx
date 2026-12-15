@@ -164,9 +164,9 @@ const RecentActivityLine = ({
 const TransactionsPreview = ({
   config,
 }: WidgetProps<TransactionsPreviewConfig>) => {
-  const { limit } = config;
+  const { filter, limit } = config;
   const titleId = useId();
-  const preview = useTransactionPreviewResource({ limit });
+  const preview = useTransactionPreviewResource({ filter, limit });
   const snapshot = preview.snapshot;
   const accountsById = useMemo(
     () =>
@@ -187,17 +187,32 @@ const TransactionsPreview = ({
           Recent activity
         </h2>
         <Link
-          to="/transactions"
+          to={
+            filter === undefined
+              ? "/transactions"
+              : `/transactions?${new URLSearchParams({ filter }).toString()}`
+          }
           className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
         >
           View all
         </Link>
       </div>
+      {filter === undefined ? null : (
+        <p
+          className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
+          data-testid="transactions-preview-scope"
+        >
+          Newest {limit} matching{" "}
+          <code className="font-mono text-[var(--frame-foreground)]">
+            {filter}
+          </code>
+        </p>
+      )}
       {preview.errorMessage ? (
         <ErrorState
           message="Recent activity could not be loaded."
           details={preview.errorMessage}
-          onRetry={() => void retryTransactionPreview({ limit })}
+          onRetry={() => void retryTransactionPreview({ filter, limit })}
         />
       ) : null}
       {snapshot ? (
@@ -218,7 +233,11 @@ const TransactionsPreview = ({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground">No activity yet.</p>
+              <p className="text-muted-foreground">
+                {filter === undefined
+                  ? "No activity yet."
+                  : "No transactions match this filter."}
+              </p>
             )}
           </CardContent>
         </Card>

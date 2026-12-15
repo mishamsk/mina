@@ -10,6 +10,8 @@ import {
   ListBox,
   Logout,
   Menu,
+  Notes,
+  Reload,
   Search,
   SettingsCog2,
   User,
@@ -65,6 +67,7 @@ import {
   transactionRowFallback,
   useLedgerLookupsResource,
 } from "@/features/ledger";
+import { usePageSummaries } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   type DefinitionNavigationGuard,
@@ -319,7 +322,7 @@ const SidebarNav = ({
           data-entry-modal-restore-target={
             item.entryModalRestoreTarget ? "" : undefined
           }
-          key={item.label}
+          key={typeof item.to === "string" ? item.to : item.label}
           to={item.to}
           onClick={(event) => {
             if (isPlainLinkClick(event)) onNavigate?.();
@@ -331,7 +334,11 @@ const SidebarNav = ({
       );
 
       return collapsed ? (
-        <Tooltip key={item.label} label={item.label} asChild>
+        <Tooltip
+          key={typeof item.to === "string" ? item.to : item.label}
+          label={item.label}
+          asChild
+        >
           {navLink}
         </Tooltip>
       ) : (
@@ -418,6 +425,57 @@ const LogoutButton = ({
   );
 };
 
+/** Custom pages after the Reference group; a failed discovery leaves every built-in link usable. */
+interface PageNavigation {
+  readonly errorMessage: string | undefined;
+  readonly items: readonly NavItem[];
+  readonly retry: () => void;
+}
+
+const PageNavigationSection = ({
+  collapsed,
+  navigation,
+  onNavigate,
+}: {
+  readonly collapsed: boolean;
+  readonly navigation: PageNavigation;
+  readonly onNavigate?: () => void;
+}) =>
+  navigation.items.length > 0 || navigation.errorMessage !== undefined ? (
+    <section className="flex flex-col gap-2" aria-label="Pages">
+      <p
+        className={cn(
+          "text-pixel text-muted-foreground px-2 text-xs",
+          "text-[var(--frame-muted)]",
+          collapsed && "sr-only",
+        )}
+      >
+        Pages
+      </p>
+      <SidebarNav
+        collapsed={collapsed}
+        items={navigation.items}
+        onNavigate={onNavigate}
+      />
+      {navigation.errorMessage !== undefined ? (
+        <Tooltip
+          label={`Pages could not be loaded: ${navigation.errorMessage}`}
+          asChild
+        >
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("w-full", collapsed && "px-0")}
+            onClick={navigation.retry}
+          >
+            <Reload aria-hidden="true" />
+            <span className={cn(collapsed && "sr-only")}>Retry pages</span>
+          </Button>
+        </Tooltip>
+      ) : null}
+    </section>
+  ) : null;
+
 const NavigationSections = ({
   collapsed,
   logoutButtonRef,
@@ -425,6 +483,7 @@ const NavigationSections = ({
   onLogout,
   onNavigate,
   onOpenCommandPalette,
+  pageNavigation,
   primaryNavItems,
   showLogout,
 }: {
@@ -434,6 +493,7 @@ const NavigationSections = ({
   readonly onLogout: () => void;
   readonly onNavigate?: () => void;
   readonly onOpenCommandPalette?: () => void;
+  readonly pageNavigation: PageNavigation;
   readonly primaryNavItems: readonly NavItem[];
   readonly showLogout: boolean;
 }) => (
@@ -467,6 +527,12 @@ const NavigationSections = ({
         onNavigate={onNavigate}
       />
     </section>
+
+    <PageNavigationSection
+      collapsed={collapsed}
+      navigation={pageNavigation}
+      onNavigate={onNavigate}
+    />
 
     <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
 
@@ -702,6 +768,19 @@ export const AppShell = () => {
       focusWithoutTooltip(target, { preventScroll: true });
     }
   }, [commandPaletteOpen, logoutError, logoutPending]);
+
+  const pageSummaries = usePageSummaries();
+  const pageNavigation: PageNavigation = {
+    errorMessage: pageSummaries.errorMessage,
+    items: (pageSummaries.summaries ?? [])
+      .filter((page) => page.source === "custom")
+      .map((page) => ({
+        icon: Notes,
+        label: page.title,
+        to: `/pages/${page.id}`,
+      })),
+    retry: pageSummaries.retry,
+  };
 
   const primaryNavItems: readonly NavItem[] = [
     { icon: Home, label: "Overview", to: "/overview" },
@@ -1104,6 +1183,7 @@ export const AppShell = () => {
           logoutButtonRef={desktopLogoutButtonRef}
           logoutPending={logoutPending}
           onLogout={handleLogout}
+          pageNavigation={pageNavigation}
           primaryNavItems={primaryNavItems}
           showLogout={authentication.phase === "authenticated"}
         />
@@ -1224,6 +1304,7 @@ export const AppShell = () => {
                     onOpenCommandPalette={
                       openCommandPaletteFromMobileNavigation
                     }
+                    pageNavigation={pageNavigation}
                     primaryNavItems={primaryNavItems}
                     showLogout={authentication.phase === "authenticated"}
                   />

@@ -1,5 +1,6 @@
 import {
   getAccountsSnapshot,
+  getPagesSnapshot,
   getTransactionsSnapshot,
   type TransactionEntryLaunchContext,
   type TransactionEntryRecentTransaction,
@@ -44,6 +45,35 @@ const currentRegisterRecords = () => {
   };
 };
 
+/** Overview and custom pages render stored definitions; their previews feed the Recent rail. */
+const storedPageIdFromPathname = (pathname: string): string | undefined => {
+  if (pathname === "/overview") {
+    return "overview";
+  }
+  const match = /^\/pages\/([^/]+)$/.exec(pathname);
+  return match ? decodeURIComponent(match[1] ?? "") : undefined;
+};
+
+/** This page's loaded compact previews in widget then row order, each transaction once, up to 12. */
+const storedPageRecentTransactions = (pageId: string) => {
+  const definition = getPagesSnapshot().records[pageId]?.record?.definition;
+  const previews = (definition?.widgets ?? []).flatMap((widget) =>
+    widget.kind === "transactions" && widget.config.form === "preview"
+      ? [{ filter: widget.config.filter, limit: widget.config.limit }]
+      : [],
+  );
+  const seen = new Set<number>();
+  return loadedTransactionPreviewTransactions(previews)
+    .filter((transaction) => {
+      if (seen.has(transaction.transaction_id)) {
+        return false;
+      }
+      seen.add(transaction.transaction_id);
+      return true;
+    })
+    .slice(0, 12);
+};
+
 export const captureTransactionEntryLaunchContext =
   (): TransactionEntryLaunchContext => {
     const initiatedDate =
@@ -53,10 +83,9 @@ export const captureTransactionEntryLaunchContext =
           ) ?? localTodayISODate())
         : undefined;
     const transactionsSnapshot = getTransactionsSnapshot();
-    if (window.location.pathname === "/overview") {
-      return {
-        recentTransactions: loadedTransactionPreviewTransactions().slice(0, 12),
-      };
+    const storedPageId = storedPageIdFromPathname(window.location.pathname);
+    if (storedPageId !== undefined) {
+      return { recentTransactions: storedPageRecentTransactions(storedPageId) };
     }
 
     const registerTransactionIds = [

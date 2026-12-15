@@ -18,6 +18,7 @@ import (
 	openapimiddleware "github.com/oapi-codegen/nethttp-middleware"
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
+	"github.com/mishamsk/mina/internal/services/pages"
 )
 
 // AccessLogger writes one access-log line for each handled request.
@@ -78,9 +79,11 @@ func mustOpenAPIValidationSpec() *openapi3.T {
 	return spec
 }
 
-func openAPIRequestValidationMiddleware(spec *openapi3.T) func(http.Handler) http.Handler {
+func openAPIRequestValidationMiddleware(spec *openapi3.T, clock Clock) func(http.Handler) http.Handler {
 	validator := openapimiddleware.OapiRequestValidatorWithOptions(spec, &openapimiddleware.Options{
-		ErrorHandlerWithOpts: openAPIValidationErrorHandler,
+		ErrorHandlerWithOpts: func(ctx context.Context, err error, w http.ResponseWriter, r *http.Request, opts openapimiddleware.ErrorHandlerOpts) {
+			openAPIValidationErrorHandler(ctx, err, w, r, opts, clock)
+		},
 		DoNotValidateServers: true,
 		Options: openapi3filter.Options{
 			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
@@ -145,6 +148,7 @@ func openAPIValidationErrorHandler(
 	w http.ResponseWriter,
 	r *http.Request,
 	opts openapimiddleware.ErrorHandlerOpts,
+	clock Clock,
 ) {
 	if missingRequiredIfMatch(err) {
 		WriteAPIError(w, http.StatusPreconditionRequired, openapi.APIErrorCodePreconditionRequired, "header parameter \"If-Match\" is required")
@@ -154,7 +158,7 @@ func openAPIValidationErrorHandler(
 	if status == 0 || status >= http.StatusInternalServerError {
 		status = http.StatusBadRequest
 	}
-	WriteAPIError(w, status, openapi.APIErrorCodeInvalidRequest, openAPIValidationErrorMessage(r, err))
+	WriteAPIError(w, status, openapi.APIErrorCodeInvalidRequest, openAPIValidationErrorMessage(r, err, opts, clock))
 }
 
 func missingRequiredIfMatch(err error) bool {
@@ -166,13 +170,18 @@ func missingRequiredIfMatch(err error) bool {
 		errors.Is(requestErr.Err, openapi3filter.ErrInvalidRequired)
 }
 
-func openAPIValidationErrorMessage(r *http.Request, err error) string {
+func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddleware.ErrorHandlerOpts, clock Clock) string {
 	var maxBytesError *http.MaxBytesError
 	if errors.As(err, &maxBytesError) {
 		return fmt.Sprintf("request body exceeds %d MiB limit", maxBytesError.Limit/(1<<20))
 	}
 	var requestErr *openapi3filter.RequestError
 	if errors.As(err, &requestErr) {
+		var schemaErr *openapi3.SchemaError
+		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil &&
+			opts.MatchedRoute.Route.Operation.OperationID == "putPage" {
+			return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+		}
 		if requestErr.RequestBody != nil {
 			return "invalid JSON request body"
 		}
@@ -231,4 +240,32 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 	}
 	dst.WriteHeader(status)
 	_, _ = w.body.WriteTo(dst)
+}
+
+// pageDefinitionErrorMessage names the indexed field of a page definition the schema rejected. Errors inside a widget
+// union say only that no branch matched, so the pages decoder reports those from the restored request body.
+func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time) string {
+	if schemaErr.SchemaField == "oneOf" && r.GetBody != nil {
+		if body, err := r.GetBody(); err == nil {
+			data, readErr := io.ReadAll(body)
+			_ = body.Close()
+			if readErr == nil {
+				if _, err := pages.Decode(data, now); err != nil {
+					return err.Error()
+				}
+			}
+		}
+	}
+	field := "page definition"
+	for index, segment := range schemaErr.JSONPointer() {
+		switch {
+		case index == 0:
+			field = segment
+		case strings.Trim(segment, "0123456789") == "":
+			field += "[" + segment + "]"
+		default:
+			field += "." + segment
+		}
+	}
+	return field + ": " + schemaErr.Reason
 }

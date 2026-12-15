@@ -274,6 +274,21 @@ func (e BackgroundOperationRunTrigger) Valid() bool {
 	}
 }
 
+// Defines values for BalancesPageWidgetKind.
+const (
+	BalancesPageWidgetKindBalances BalancesPageWidgetKind = "balances"
+)
+
+// Valid indicates whether the value is a known member of the BalancesPageWidgetKind enum.
+func (e BalancesPageWidgetKind) Valid() bool {
+	switch e {
+	case BalancesPageWidgetKindBalances:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CategoryEconomicIntent.
 const (
 	CategoryEconomicIntentExpense CategoryEconomicIntent = "expense"
@@ -433,6 +448,21 @@ func (e ExchangeRateLoadingStatusResponseState) Valid() bool {
 	case ExchangeRateLoadingStatusResponseStateIdle:
 		return true
 	case ExchangeRateLoadingStatusResponseStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowReportPageWidgetKind.
+const (
+	FlowReportPageWidgetKindFlowReport FlowReportPageWidgetKind = "flow_report"
+)
+
+// Valid indicates whether the value is a known member of the FlowReportPageWidgetKind enum.
+func (e FlowReportPageWidgetKind) Valid() bool {
+	switch e {
+	case FlowReportPageWidgetKindFlowReport:
 		return true
 	default:
 		return false
@@ -733,6 +763,21 @@ func (e InflationIndexReadiness) Valid() bool {
 	}
 }
 
+// Defines values for MonthPulsePageWidgetKind.
+const (
+	MonthPulsePageWidgetKindMonthPulse MonthPulsePageWidgetKind = "month_pulse"
+)
+
+// Valid indicates whether the value is a known member of the MonthPulsePageWidgetKind enum.
+func (e MonthPulsePageWidgetKind) Valid() bool {
+	switch e {
+	case MonthPulsePageWidgetKindMonthPulse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
 	OperationRunReferenceResponseOperationIdAuditLogCompaction    OperationRunReferenceResponseOperationId = "audit-log-compaction"
@@ -754,6 +799,63 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	case OperationRunReferenceResponseOperationIdInflationIndexLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdRecurringCatchUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageSource.
+const (
+	PageSourceCustom   PageSource = "custom"
+	PageSourceDefault  PageSource = "default"
+	PageSourceOverride PageSource = "override"
+)
+
+// Valid indicates whether the value is a known member of the PageSource enum.
+func (e PageSource) Valid() bool {
+	switch e {
+	case PageSourceCustom:
+		return true
+	case PageSourceDefault:
+		return true
+	case PageSourceOverride:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageViewMode.
+const (
+	PageViewModeDefault PageViewMode = "default"
+)
+
+// Valid indicates whether the value is a known member of the PageViewMode enum.
+func (e PageViewMode) Valid() bool {
+	switch e {
+	case PageViewModeDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageWidgetWidth.
+const (
+	PageWidgetWidthFull   PageWidgetWidth = "full"
+	PageWidgetWidthNarrow PageWidgetWidth = "narrow"
+	PageWidgetWidthWide   PageWidgetWidth = "wide"
+)
+
+// Valid indicates whether the value is a known member of the PageWidgetWidth enum.
+func (e PageWidgetWidth) Valid() bool {
+	switch e {
+	case PageWidgetWidthFull:
+		return true
+	case PageWidgetWidthNarrow:
+		return true
+	case PageWidgetWidthWide:
 		return true
 	default:
 		return false
@@ -1174,6 +1276,36 @@ func (e TransactionTemplateShorthandType) Valid() bool {
 	case Spend:
 		return true
 	case Transfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionsPageWidgetKind.
+const (
+	TransactionsPageWidgetKindTransactions TransactionsPageWidgetKind = "transactions"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsPageWidgetKind enum.
+func (e TransactionsPageWidgetKind) Valid() bool {
+	switch e {
+	case TransactionsPageWidgetKindTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionsPreviewWidgetConfigForm.
+const (
+	TransactionsPreviewWidgetConfigFormPreview TransactionsPreviewWidgetConfigForm = "preview"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsPreviewWidgetConfigForm enum.
+func (e TransactionsPreviewWidgetConfigForm) Valid() bool {
+	switch e {
+	case TransactionsPreviewWidgetConfigFormPreview:
 		return true
 	default:
 		return false
@@ -2056,6 +2188,22 @@ type BackgroundOperationSummary struct {
 	OperationId BackgroundOperationId    `json:"operation_id"`
 }
 
+// BalancesPageWidget Current balance-account standings.
+type BalancesPageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID           `json:"id"`
+	Kind BalancesPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// BalancesPageWidgetKind defines model for BalancesPageWidget.Kind.
+type BalancesPageWidgetKind string
+
 // BulkCategorizeRecordsRequest defines model for BulkCategorizeRecordsRequest.
 type BulkCategorizeRecordsRequest struct {
 	// CategoryId Category identifier for this journal record or shorthand transaction.
@@ -2687,6 +2835,9 @@ type DisplayAmount struct {
 	Currency  string  `json:"currency"`
 }
 
+// EmptyWidgetConfig Exactly `{}`.
+type EmptyWidgetConfig = map[string]interface{}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Error APIError `json:"error"`
@@ -2771,6 +2922,44 @@ type ExpectedTransactionConfirmRequest struct {
 
 	// Status Server-derived balance-record settlement.
 	Status SettlementStatus `json:"status"`
+}
+
+// FlowReportPageWidget The Household flow report.
+type FlowReportPageWidget struct {
+	// Config The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+	Config FlowReportWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID             `json:"id"`
+	Kind FlowReportPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// FlowReportPageWidgetKind defines model for FlowReportPageWidget.Kind.
+type FlowReportPageWidgetKind string
+
+// FlowReportWidgetConfig The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+type FlowReportWidgetConfig struct {
+	// AnchorDate Date whose month or year is the final visible period; cannot be in the future when saved.
+	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
+	Breakdown  *HouseholdFlowBreakdownDimension `json:"breakdown,omitempty"`
+
+	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
+	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
+	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
+
+	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
+	InflationBasePeriod *string `json:"inflation_base_period,omitempty"`
+
+	// NamedSeriesCount Named contributors before Other; defaults to 5.
+	NamedSeriesCount *int `json:"named_series_count,omitempty"`
+
+	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	PeriodCount *int                `json:"period_count,omitempty"`
+	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
 }
 
 // GroupState defines model for GroupState.
@@ -3212,6 +3401,22 @@ type MemberSearchResponse struct {
 	Items   []MemberSearchItem `json:"items"`
 }
 
+// MonthPulsePageWidget The current month's flow pulse.
+type MonthPulsePageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID             `json:"id"`
+	Kind MonthPulsePageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// MonthPulsePageWidgetKind defines model for MonthPulsePageWidget.Kind.
+type MonthPulsePageWidgetKind string
+
 // OperationRunReferenceResponse defines model for OperationRunReferenceResponse.
 type OperationRunReferenceResponse struct {
 	OperationId    OperationRunReferenceResponseOperationId `json:"operation_id"`
@@ -3221,6 +3426,58 @@ type OperationRunReferenceResponse struct {
 
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
+
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+type PageDefinition = json.RawMessage
+
+// PageListResponse defines model for PageListResponse.
+type PageListResponse struct {
+	Pages []PageSummary `json:"pages"`
+}
+
+// PageNotice A saved reference that no longer resolves; the widget still loads.
+type PageNotice struct {
+	// Field Configuration field, such as `filter`.
+	Field    string `json:"field"`
+	Message  string `json:"message"`
+	WidgetId string `json:"widget_id"`
+}
+
+// PageRecord defines model for PageRecord.
+type PageRecord struct {
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+	Definition PageDefinition `json:"definition"`
+	Notices    []PageNotice   `json:"notices"`
+
+	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
+	Source PageSource `json:"source"`
+}
+
+// PageSource `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
+type PageSource string
+
+// PageSummary defines model for PageSummary.
+type PageSummary struct {
+	Id string `json:"id"`
+
+	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
+	Source PageSource `json:"source"`
+	Title  string     `json:"title"`
+}
+
+// PageViewMode `default` reads Mina's built-in definition.
+type PageViewMode string
+
+// PageWidget defines model for PageWidget.
+type PageWidget struct {
+	union json.RawMessage
+}
+
+// PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
+type PageWidgetID = string
+
+// PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+type PageWidgetWidth string
 
 // ReconciliationStatus Whether a journal record has been reconciled with its external or expected source.
 type ReconciliationStatus string
@@ -3767,6 +4024,39 @@ type TransactionTemplateWriteRequest struct {
 	Records []TransactionTemplateRecordRequest `json:"records"`
 }
 
+// TransactionsPageWidget Transactions in one of its forms.
+type TransactionsPageWidget struct {
+	Config TransactionsWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID               `json:"id"`
+	Kind TransactionsPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// TransactionsPageWidgetKind defines model for TransactionsPageWidget.Kind.
+type TransactionsPageWidgetKind string
+
+// TransactionsPreviewWidgetConfig A compact read-only list of the newest matching lines.
+type TransactionsPreviewWidgetConfig struct {
+	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+	Filter *string                             `json:"filter,omitempty"`
+	Form   TransactionsPreviewWidgetConfigForm `json:"form"`
+
+	// Limit Number of rows.
+	Limit int `json:"limit"`
+}
+
+// TransactionsPreviewWidgetConfigForm defines model for TransactionsPreviewWidgetConfig.Form.
+type TransactionsPreviewWidgetConfigForm string
+
+// TransactionsWidgetConfig defines model for TransactionsWidgetConfig.
+type TransactionsWidgetConfig struct {
+	union json.RawMessage
+}
+
 // UpdateAccountRequest defines model for UpdateAccountRequest.
 type UpdateAccountRequest struct {
 	// AccountType User-writable account semantic type. System accounts are installed and managed only by Mina.
@@ -3914,6 +4204,12 @@ type HouseholdFlowNamedSeriesCount = int
 
 // HouseholdFlowPeriodCount defines model for HouseholdFlowPeriodCount.
 type HouseholdFlowPeriodCount = int
+
+// PageID defines model for PageID.
+type PageID = string
+
+// PageView `default` reads Mina's built-in definition.
+type PageView = PageViewMode
 
 // AccountFQNConflict defines model for AccountFQNConflict.
 type AccountFQNConflict = ErrorResponse
@@ -4471,6 +4767,12 @@ type GetHouseholdFlowReportParams struct {
 	InflationBasePeriod *HouseholdFlowInflationBasePeriod `form:"inflation_base_period,omitempty" json:"inflation_base_period,omitempty"`
 }
 
+// GetPageParams defines parameters for GetPage.
+type GetPageParams struct {
+	// View `default` reads Mina's built-in definition instead of a stored override.
+	View *PageView `form:"view,omitempty" json:"view,omitempty"`
+}
+
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
 type SearchJournalRecordsParams struct {
 	// AccountId Account identifier to target or filter by.
@@ -4870,6 +5172,9 @@ type UpdateMemberJSONRequestBody = UpdateMemberRequest
 // UpdateMemberHiddenJSONRequestBody defines body for UpdateMemberHidden for application/json ContentType.
 type UpdateMemberHiddenJSONRequestBody = UpdateMemberHiddenRequest
 
+// PutPageJSONRequestBody defines body for PutPage for application/json ContentType.
+type PutPageJSONRequestBody = PageDefinition
+
 // BulkReassignJournalRecordAccountJSONRequestBody defines body for BulkReassignJournalRecordAccount for application/json ContentType.
 type BulkReassignJournalRecordAccountJSONRequestBody = BulkReassignRecordsAccountRequest
 
@@ -4950,6 +5255,156 @@ type ReplaceTransactionJSONRequestBody = UpdateTransactionRequest
 
 // ConfirmExpectedTransactionJSONRequestBody defines body for ConfirmExpectedTransaction for application/json ContentType.
 type ConfirmExpectedTransactionJSONRequestBody = ExpectedTransactionConfirmRequest
+
+// AsFlowReportPageWidget returns the union data inside the PageWidget as a FlowReportPageWidget
+func (t PageWidget) AsFlowReportPageWidget() (FlowReportPageWidget, error) {
+	var body FlowReportPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFlowReportPageWidget overwrites any union data inside the PageWidget as the provided FlowReportPageWidget
+func (t *PageWidget) FromFlowReportPageWidget(v FlowReportPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFlowReportPageWidget performs a merge with any union data inside the PageWidget, using the provided FlowReportPageWidget
+func (t *PageWidget) MergeFlowReportPageWidget(v FlowReportPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBalancesPageWidget returns the union data inside the PageWidget as a BalancesPageWidget
+func (t PageWidget) AsBalancesPageWidget() (BalancesPageWidget, error) {
+	var body BalancesPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBalancesPageWidget overwrites any union data inside the PageWidget as the provided BalancesPageWidget
+func (t *PageWidget) FromBalancesPageWidget(v BalancesPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBalancesPageWidget performs a merge with any union data inside the PageWidget, using the provided BalancesPageWidget
+func (t *PageWidget) MergeBalancesPageWidget(v BalancesPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMonthPulsePageWidget returns the union data inside the PageWidget as a MonthPulsePageWidget
+func (t PageWidget) AsMonthPulsePageWidget() (MonthPulsePageWidget, error) {
+	var body MonthPulsePageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMonthPulsePageWidget overwrites any union data inside the PageWidget as the provided MonthPulsePageWidget
+func (t *PageWidget) FromMonthPulsePageWidget(v MonthPulsePageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMonthPulsePageWidget performs a merge with any union data inside the PageWidget, using the provided MonthPulsePageWidget
+func (t *PageWidget) MergeMonthPulsePageWidget(v MonthPulsePageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTransactionsPageWidget returns the union data inside the PageWidget as a TransactionsPageWidget
+func (t PageWidget) AsTransactionsPageWidget() (TransactionsPageWidget, error) {
+	var body TransactionsPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTransactionsPageWidget overwrites any union data inside the PageWidget as the provided TransactionsPageWidget
+func (t *PageWidget) FromTransactionsPageWidget(v TransactionsPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTransactionsPageWidget performs a merge with any union data inside the PageWidget, using the provided TransactionsPageWidget
+func (t *PageWidget) MergeTransactionsPageWidget(v TransactionsPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageWidget) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageWidget) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsTransactionsPreviewWidgetConfig returns the union data inside the TransactionsWidgetConfig as a TransactionsPreviewWidgetConfig
+func (t TransactionsWidgetConfig) AsTransactionsPreviewWidgetConfig() (TransactionsPreviewWidgetConfig, error) {
+	var body TransactionsPreviewWidgetConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTransactionsPreviewWidgetConfig overwrites any union data inside the TransactionsWidgetConfig as the provided TransactionsPreviewWidgetConfig
+func (t *TransactionsWidgetConfig) FromTransactionsPreviewWidgetConfig(v TransactionsPreviewWidgetConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTransactionsPreviewWidgetConfig performs a merge with any union data inside the TransactionsWidgetConfig, using the provided TransactionsPreviewWidgetConfig
+func (t *TransactionsWidgetConfig) MergeTransactionsPreviewWidgetConfig(v TransactionsPreviewWidgetConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TransactionsWidgetConfig) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TransactionsWidgetConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsUpdateExistingJournalRecordRequest returns the union data inside the UpdateTransactionRequest_Records_Item as a UpdateExistingJournalRecordRequest
 func (t UpdateTransactionRequest_Records_Item) AsUpdateExistingJournalRecordRequest() (UpdateExistingJournalRecordRequest, error) {
@@ -5392,6 +5847,20 @@ type ClientInterface interface {
 
 	// GetHouseholdFlowReport request
 	GetHouseholdFlowReport(ctx context.Context, params *GetHouseholdFlowReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPages request
+	ListPages(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePage request
+	DeletePage(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPage request
+	GetPage(ctx context.Context, pageId PageID, params *GetPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPageWithBody request with any body
+	PutPageWithBody(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6656,6 +7125,66 @@ func (c *Client) UpdateMemberHidden(ctx context.Context, memberId int64, body Up
 
 func (c *Client) GetHouseholdFlowReport(ctx context.Context, params *GetHouseholdFlowReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHouseholdFlowReportRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListPages(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPagesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeletePage(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePageRequest(c.Server, pageId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetPage(ctx context.Context, pageId PageID, params *GetPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPageRequest(c.Server, pageId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutPageWithBody(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPageRequestWithBody(c.Server, pageId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPageRequest(c.Server, pageId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11973,6 +12502,175 @@ func NewGetHouseholdFlowReportRequest(server string, params *GetHouseholdFlowRep
 	return req, nil
 }
 
+// NewListPagesRequest generates requests for ListPages
+func NewListPagesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeletePageRequest generates requests for DeletePage
+func NewDeletePageRequest(server string, pageId PageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPageRequest generates requests for GetPage
+func NewGetPageRequest(server string, pageId PageID, params *GetPageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.View != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "view", *params.View, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutPageRequest calls the generic PutPage builder with application/json body
+func NewPutPageRequest(server string, pageId PageID, body PutPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutPageRequestWithBody(server, pageId, "application/json", bodyReader)
+}
+
+// NewPutPageRequestWithBody generates requests for PutPage with any type of body
+func NewPutPageRequestWithBody(server string, pageId PageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSearchJournalRecordsRequest generates requests for SearchJournalRecords
 func NewSearchJournalRecordsRequest(server string, params *SearchJournalRecordsParams) (*http.Request, error) {
 	var err error
@@ -15527,6 +16225,20 @@ type ClientWithResponsesInterface interface {
 	// GetHouseholdFlowReportWithResponse request
 	GetHouseholdFlowReportWithResponse(ctx context.Context, params *GetHouseholdFlowReportParams, reqEditors ...RequestEditorFn) (*GetHouseholdFlowReportResponse, error)
 
+	// ListPagesWithResponse request
+	ListPagesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPagesResponse, error)
+
+	// DeletePageWithResponse request
+	DeletePageWithResponse(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*DeletePageResponse, error)
+
+	// GetPageWithResponse request
+	GetPageWithResponse(ctx context.Context, pageId PageID, params *GetPageParams, reqEditors ...RequestEditorFn) (*GetPageResponse, error)
+
+	// PutPageWithBodyWithResponse request with any body
+	PutPageWithBodyWithResponse(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
+
+	PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
+
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
 
@@ -18124,6 +18836,137 @@ func (r GetHouseholdFlowReportResponse) ContentType() string {
 	return ""
 }
 
+type ListPagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PageListResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PageRecord
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PageRecord
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r PutPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchJournalRecordsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20697,6 +21540,50 @@ func (c *ClientWithResponses) GetHouseholdFlowReportWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseGetHouseholdFlowReportResponse(rsp)
+}
+
+// ListPagesWithResponse request returning *ListPagesResponse
+func (c *ClientWithResponses) ListPagesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPagesResponse, error) {
+	rsp, err := c.ListPages(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPagesResponse(rsp)
+}
+
+// DeletePageWithResponse request returning *DeletePageResponse
+func (c *ClientWithResponses) DeletePageWithResponse(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*DeletePageResponse, error) {
+	rsp, err := c.DeletePage(ctx, pageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePageResponse(rsp)
+}
+
+// GetPageWithResponse request returning *GetPageResponse
+func (c *ClientWithResponses) GetPageWithResponse(ctx context.Context, pageId PageID, params *GetPageParams, reqEditors ...RequestEditorFn) (*GetPageResponse, error) {
+	rsp, err := c.GetPage(ctx, pageId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPageResponse(rsp)
+}
+
+// PutPageWithBodyWithResponse request with arbitrary body returning *PutPageResponse
+func (c *ClientWithResponses) PutPageWithBodyWithResponse(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPageResponse, error) {
+	rsp, err := c.PutPageWithBody(ctx, pageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPageResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error) {
+	rsp, err := c.PutPage(ctx, pageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPageResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -24782,6 +25669,187 @@ func ParseGetHouseholdFlowReportResponse(rsp *http.Response) (*GetHouseholdFlowR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HouseholdFlowDataset
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPagesResponse parses an HTTP response from a ListPagesWithResponse call
+func ParseListPagesResponse(rsp *http.Response) (*ListPagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PageListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePageResponse parses an HTTP response from a DeletePageWithResponse call
+func ParseDeletePageResponse(rsp *http.Response) (*DeletePageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPageResponse parses an HTTP response from a GetPageWithResponse call
+func ParseGetPageResponse(rsp *http.Response) (*GetPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PageRecord
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutPageResponse parses an HTTP response from a PutPageWithResponse call
+func ParsePutPageResponse(rsp *http.Response) (*PutPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PageRecord
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

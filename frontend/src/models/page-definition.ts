@@ -57,11 +57,13 @@ export type TemplateListWidgetConfig = Readonly<
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
-/** Read-only recent lines link to Transactions on Overview and open detail in place in full-width Category and Tag previews. */
+/** Read-only recent lines link to Transactions on Overview and custom pages and open detail in place in full-width Category and Tag previews. */
 export interface TransactionsPreviewConfig {
   readonly form: "preview";
   /** Number of rows. */
   readonly limit: number;
+  /** Fixed filter expression of a compact preview. */
+  readonly filter?: string;
 }
 
 /**
@@ -118,23 +120,6 @@ export interface WidgetProps<TConfig> {
   readonly pageId: string;
   readonly widgetId: string;
 }
-
-/** Mina's default Overview. */
-export const overviewPageDefinition: PageDefinition = {
-  id: "overview",
-  title: "Overview",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    { id: "balances", kind: "balances", config: {} },
-    { id: "month_pulse", kind: "month_pulse", width: "narrow", config: {} },
-    {
-      id: "recent_activity",
-      kind: "transactions",
-      width: "wide",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
 
 /** Mina's default Accounts. */
 export const accountsPageDefinition: PageDefinition = {

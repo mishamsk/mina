@@ -1,5 +1,7 @@
+import { WarningDiamond } from "pixelarticons/react";
 import type { ComponentType, CSSProperties } from "react";
 
+import type { PageNotice } from "@/api";
 import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
   PageDefinition,
@@ -35,25 +37,74 @@ const widgetRows = (
   return rows;
 };
 
+/** Saved references that no longer resolve, above the widget's usual result or error. */
+const WidgetNotices = ({
+  notices,
+}: {
+  readonly notices: readonly PageNotice[];
+}) => (
+  <ul
+    className="flex flex-col gap-1 border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm"
+    aria-label="Saved configuration warnings"
+    data-testid="widget-notices"
+  >
+    {notices.map((notice) => (
+      <li key={`${notice.field}:${notice.message}`} className="flex gap-2">
+        <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          Saved configuration <code className="font-mono">{notice.field}</code>:{" "}
+          {notice.message}
+        </span>
+      </li>
+    ))}
+  </ul>
+);
+
 const HostedWidget = ({
+  notices,
   pageId,
   widget,
 }: {
+  readonly notices: readonly PageNotice[];
   readonly pageId: string;
   readonly widget: PageWidget;
 }) => {
   const Widget = widgetRegistry[widget.kind] as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
-  return <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />;
+  const widgetNotices = notices.filter(
+    (notice) => notice.widget_id === widget.id,
+  );
+  const rendered = (
+    <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />
+  );
+  return widgetNotices.length > 0 ? (
+    <div className="flex min-w-0 flex-col gap-3">
+      <WidgetNotices notices={widgetNotices} />
+      {rendered}
+    </div>
+  ) : (
+    rendered
+  );
 };
 
-const WidgetRows = ({ definition }: { readonly definition: PageDefinition }) =>
+const WidgetRows = ({
+  definition,
+  notices,
+}: {
+  readonly definition: PageDefinition;
+  readonly notices: readonly PageNotice[];
+}) =>
   widgetRows(definition.widgets).map((row) => {
     const [first] = row;
     if (row.length === 1 && first && (first.width ?? "full") === "full") {
       return (
-        <HostedWidget key={first.id} pageId={definition.id} widget={first} />
+        <HostedWidget
+          key={first.id}
+          notices={notices}
+          pageId={definition.id}
+          widget={first}
+        />
       );
     }
     return (
@@ -74,6 +125,7 @@ const WidgetRows = ({ definition }: { readonly definition: PageDefinition }) =>
         {row.map((widget) => (
           <HostedWidget
             key={widget.id}
+            notices={notices}
             pageId={definition.id}
             widget={widget}
           />
@@ -82,13 +134,15 @@ const WidgetRows = ({ definition }: { readonly definition: PageDefinition }) =>
     );
   });
 
-/** Renders a page definition's widgets in order, laid out from their width hints, and tells them which widget is primary. */
+/** Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices above it, and tells them which widget is primary. */
 export const WidgetHost = ({
   definition,
+  notices = [],
 }: {
   readonly definition: PageDefinition;
+  readonly notices?: readonly PageNotice[];
 }) => (
   <PrimaryWidgetContext value={definition.primary_widget}>
-    <WidgetRows definition={definition} />
+    <WidgetRows definition={definition} notices={notices} />
   </PrimaryWidgetContext>
 );

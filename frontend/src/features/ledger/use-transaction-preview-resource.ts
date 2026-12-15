@@ -6,12 +6,14 @@ import {
   fetchMissingAccounts,
   fetchTransactionPage,
 } from "@/api";
+import { transactionFilterUsesRelativeTime } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
 } from "@/models/transaction-sorting";
 import {
   getLoadedWidgetResourceKeys,
+  getWidgetResource,
   getWidgetsSnapshot,
   setWidgetResource,
   setWidgetResourceError,
@@ -21,12 +23,15 @@ import {
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
-interface TransactionPreviewParams {
+export interface TransactionPreviewParams {
+  /** Fixed filter expression, sent as written. */
+  readonly filter?: string;
   readonly limit: number;
 }
 
+/** Previews share snapshots by fixed filter and limit. */
 const transactionPreviewKey = (params: TransactionPreviewParams): string =>
-  JSON.stringify({ limit: params.limit });
+  JSON.stringify({ filter: params.filter, limit: params.limit });
 
 const loadTransactionPreview = async (
   params: TransactionPreviewParams,
@@ -35,6 +40,9 @@ const loadTransactionPreview = async (
   const generation = setWidgetResourceLoading("transactionPreview", key);
   const [transactionsResult, accountsResult] = await Promise.all([
     fetchTransactionPage({
+      ...(params.filter === undefined
+        ? {}
+        : { filters: { classes: [], filterText: params.filter } }),
       limit: params.limit,
       offset: 0,
       sort: defaultTransactionSort,
@@ -99,10 +107,15 @@ export const refreshTransactionPreviews = async (): Promise<void> => {
   );
 };
 
-/** Transactions held by loaded preview snapshots, in snapshot and row order. */
-export const loadedTransactionPreviewTransactions = () =>
-  Object.values(getWidgetsSnapshot().resources.transactionPreview).flatMap(
-    (resource) => resource.snapshot?.transactions ?? [],
+/** Transactions held by the loaded snapshots of the given previews, in preview then row order. */
+export const loadedTransactionPreviewTransactions = (
+  previews: readonly TransactionPreviewParams[],
+) =>
+  previews.flatMap(
+    (params) =>
+      getWidgetsSnapshot().resources.transactionPreview[
+        transactionPreviewKey(params)
+      ]?.snapshot?.transactions ?? [],
   );
 
 export const retryTransactionPreview = (
@@ -117,10 +130,14 @@ export const useTransactionPreviewResource = (
   const month = localYearMonth();
 
   useEffect(() => {
-    if (!widgetResourceNeedsLoad("transactionPreview", key)) {
+    const keyParams = JSON.parse(key) as TransactionPreviewParams;
+    const revalidate =
+      transactionFilterUsesRelativeTime({ filterText: keyParams.filter }) &&
+      !getWidgetResource("transactionPreview", key).loading;
+    if (!revalidate && !widgetResourceNeedsLoad("transactionPreview", key)) {
       return;
     }
-    void loadTransactionPreview(JSON.parse(key) as TransactionPreviewParams);
+    void loadTransactionPreview(keyParams);
   }, [key, month]);
 
   return view;

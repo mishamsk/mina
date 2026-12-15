@@ -57,7 +57,7 @@ There are no separate "transaction mode" and "record mode" screens; context dete
 
 Structure and navigation only; how any of it looks is owned by the theme specification.
 
-- Roomy shells use fixed left sidebar navigation, collapsible to an icon rail. Compact shells remove the sidebar from layout and expose the same navigation in an overlay opened from the bottom app toolbar. Sections: Overview, Transactions, Recurring, Accounts, then a Reference group (Categories, Tags, Members, Templates), then Status/Settings pinned at the bottom.
+- Roomy shells use fixed left sidebar navigation, collapsible to an icon rail. Compact shells remove the sidebar from layout and expose the same navigation in an overlay opened from the bottom app toolbar. Sections: Overview, Transactions, Recurring, Accounts, then a Reference group (Categories, Tags, Members, Templates), then a Pages group of custom pages by title, then Status/Settings pinned at the bottom. Page discovery loads independently; when it fails, a Retry pages action replaces the group and every built-in link stays usable.
 - A compact balance strip of featured accounts is visible from every screen within the active navigation surface. Entries use account display labels with full-FQN tooltips and link to account pages; featured is a backend account metadata flag in portable state.
 - Generic "New transaction" buttons appear only in the Transactions page header and its empty state; the global `n` shortcut and command-palette entry commands remain available from every screen.
 - Content area is fluid; data tables may use the full content width.
@@ -252,6 +252,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 ### Overview
 
 - Purpose: recent household flow and current balances at a glance, plus a pulse of recent activity. The landing page. Report semantics are owned by [household flow reporting](household-flow-reporting.md).
+- Composition: Mina's default Overview definition, served by the backend, holds the flow report, balances, month pulse, and recent activity below. A stored override replaces it whole on the next load; the page renders nothing in its place while its definition loads, Retry on a failed read.
 - Flow report: the first content row is the shared configurable household-flow report. Its controls are embedded in the visualization: a Nominal/Real toggle and a small trend selector sit inside the graph's upper-right; the contributor checklist footer places named-series minus/plus controls at left and an arcade-style Accounts/Categories toggle at right; below the x-axis, a Month/Year toggle sits under the y-axis labels and precedes one sliding window whose handles resize the range and move its final-period anchor into the past. Its available bounds come from the separate accounting-history range read. The visualization places the checklist at roughly one quarter width before the graph on wide screens; on narrow screens the graph comes first and the checklist follows beneath it. The browser loads no accounting rows or transaction preview for this report.
 - Real dollars: every flow report (Overview, Category, Tag) switches between nominal USD and CPI-adjusted USD of the index's latest published month; the base month is not selectable. The choice is report control state like trend and grain: each report keeps its own, Overview for the app session and Category or Tag pages until left, and a browser reload returns to Nominal. Switching starts a new ranked universe and resets contributor selections, as does a refetch whose inflation disclosure changed.
   - Real is enabled when the index reads `ready` or `stale`. Real is disabled with a visible hint, exposed as its description and repeated in its hover tooltip, when no CPI geography is chosen (chosen with the CLI or MCP), when the index is not loaded yet (run "Reload inflation index" from the command palette), or when the index state could not be read (with an inline retry). Nominal is always available.
@@ -261,6 +262,13 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - Balances: `owned` and `party` accounts grouped by FQN root prefix (`banks`, `cash`, `people`, …), each group listing account display labels with full-FQN tooltips and distinct non-zero native standings nested by currency; group subtotal as `≈ USD`. `party` groups read as amounts owed to or by the household, never as household funds. Prominent accounts surface on top. Accounts with a current credit limit lead with server-derived remaining credit; all others lead with current balance.
 - Month pulse: current-month spend and income totals as plain numbers beneath balances.
 - Recent activity: the latest classified transaction lines, linking into Transactions.
+
+### Custom pages
+
+- Agents store custom pages at `/pages/:pageId` from the same widgets as Overview; each page shows its definition title and its widgets in order, with adjacent narrow and wide widgets sharing a row on wide screens and stacking below.
+- A compact transaction preview with a fixed filter shows `Newest <limit> matching <filter>`, says `No transactions match this filter.` when empty instead of `No activity yet.`, and its View all opens Transactions with that filter.
+- A deleted page reads `This page no longer exists.` with a Back to Overview link.
+- A widget whose saved configuration names an entity or path that no longer resolves still loads and shows a warning above its usual result or error naming the saved field.
 
 ### Transactions
 

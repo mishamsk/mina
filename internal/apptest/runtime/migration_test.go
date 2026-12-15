@@ -412,3 +412,39 @@ func TestMigrationV21AddsInflationObservationsWithoutChangingExistingAccountingD
 		t.Fatalf("preserved category = %+v", category.JSON200)
 	}
 }
+
+func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 21)
+	ctx := context.Background()
+	pages, err := client.REST().ListPagesWithResponse(ctx)
+	requireClientResponse(t, "list pages after migration", err, pages.StatusCode(), http.StatusOK, pages.Body)
+	if !reflect.DeepEqual(pages.JSON200.Pages, []httpclient.PageSummary{{Id: "overview", Title: "Overview", Source: httpclient.PageSourceDefault}}) {
+		t.Fatalf("pages after migration = %+v, want only Mina's Overview", pages.JSON200.Pages)
+	}
+	overview, err := client.REST().GetPageWithResponse(ctx, "overview", nil)
+	requireClientResponse(t, "read Overview after migration", err, overview.StatusCode(), http.StatusOK, overview.Body)
+	if overview.JSON200.Source != httpclient.PageSourceDefault {
+		t.Fatalf("Overview after migration = %+v, want the default", overview.JSON200)
+	}
+	client.AssertHouseholdConfigValue(apptest.InflationIndexSection, `{}`, 1)
+	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
+	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
+	if transactions.JSON200.TotalCount != 1 || len(transactions.JSON200.Transactions) != 1 {
+		t.Fatalf("preserved transactions = total %d rows %d, want 1", transactions.JSON200.TotalCount, len(transactions.JSON200.Transactions))
+	}
+	transaction := transactions.JSON200.Transactions[0]
+	if transaction.TransactionId != 9 || transaction.InitiatedDate.String() != "2026-11-03" || len(transaction.Records) != 2 {
+		t.Fatalf("preserved transaction = %+v", transaction)
+	}
+	for _, record := range transaction.Records {
+		want := map[int64]string{6: "-42.50000000", 8: "42.50000000"}[record.AccountId]
+		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+			t.Fatalf("preserved journal record = %+v", record)
+		}
+	}
+	category, err := client.REST().GetCategoryWithResponse(ctx, 5, nil)
+	requireClientResponse(t, "read preserved category", err, category.StatusCode(), http.StatusOK, category.Body)
+	if category.JSON200.Fqn != "Food:Groceries" {
+		t.Fatalf("preserved category = %+v", category.JSON200)
+	}
+}

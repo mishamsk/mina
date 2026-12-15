@@ -68,6 +68,23 @@ stdout '"client_surface":"mcp"'
 stdout -count=1 '"operation_id":"createMember"'
 stdout '"response_status":201'
 
+# Page tools take the definition as a nested body over both transports, and rejections name the field.
+mcplist stdio http://127.0.0.1:$PORT
+stdout '^transport=stdio tool=pages_get read_only=true destructive=false idempotent=true open_world=false$'
+stdout '^transport=stdio tool=pages_put read_only=false destructive=true idempotent=true open_world=false$'
+mcpcall stdio http://127.0.0.1:$PORT pages_put '{"page_id":"overview","body":{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"period_count":6,"named_series_count":10}}]}}'
+stdout '"status":200'
+stdout '"source":"override"'
+mcpcall http http://127.0.0.1:$PORT/mcp pages_get '{"page_id":"overview","view":"default"}'
+stdout '"source":"default"'
+stdout '"id":"recent_activity"'
+! mcpcall http http://127.0.0.1:$PORT/mcp pages_put '{"page_id":"overview","body":{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"grain":"month","period_count":5}}]}}'
+stderr 'widgets\[0\].config.period_count'
+mcpcall http http://127.0.0.1:$PORT/mcp pages_delete '{"page_id":"overview"}'
+stdout '"status":204'
+exec mina client --server http://127.0.0.1:$PORT pages get overview
+stdout '"source":"default"'
+
 # Non-loopback origins stay forbidden on Streamable HTTP.
 httpget -bearer-env MINA_API_KEY -method POST -status 403 -accept 'application/json, text/event-stream' -origin https://example.com -body initialize.json http://127.0.0.1:$PORT/mcp
 stdout 'Forbidden: Origin must be loopback'

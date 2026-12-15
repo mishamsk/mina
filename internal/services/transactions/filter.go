@@ -1,6 +1,9 @@
 package transactions
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 const (
 	maxFilterLength            = 4096
@@ -18,4 +21,10 @@ func (s *Service) resolveTransactionFilter(ctx context.Context, text string) (*R
 		return nil, err
 	}
 	return &ResolvedFilter{Expression: expression}, nil
+}
+
+// ParseFilter parses one transaction filter expression without resolving entity references.
+// Relative offsets resolve against now in UTC; syntax and limit failures are invalid requests.
+func ParseFilter(text string, now time.Time) (FilterExpression, error) {
+	return parseFilterExpression(text, now.UTC())
 }

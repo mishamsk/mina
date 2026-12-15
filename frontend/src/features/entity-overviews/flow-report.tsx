@@ -217,7 +217,7 @@ export const FlowReportTopLine = ({
         {inflationCaption(dataset.inflation)}
       </p>
     ) : null}
-    <dl className="grid sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-[var(--hairline)] xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t xl:[&>*:not(:first-child)]:border-l sm:[&>*:nth-child(2)]:border-t-0 sm:[&>*:nth-child(even)]:border-l">
+    <dl className="grid @xl:grid-cols-2 @4xl:grid-cols-4 [&>*]:border-[var(--hairline)] @4xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t @4xl:[&>*:not(:first-child)]:border-l @xl:[&>*:nth-child(2)]:border-t-0 @xl:[&>*:nth-child(even)]:border-l">
       <div className="min-w-0 px-4 py-3">
         <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
           This month · {metricLabel(dataset)}
@@ -382,7 +382,7 @@ const BreakdownControl = ({
 
   return (
     <aside
-      className="bg-card order-2 flex min-h-0 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-1"
+      className="bg-card order-2 flex min-h-0 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] @2xl:order-1"
       aria-labelledby={titleId}
       data-testid="entity-overview-breakdown"
     >
@@ -609,7 +609,7 @@ const FlowWindowControl = ({
   };
 
   return (
-    <div className="mt-3 grid items-end gap-4 border-t-2 border-[var(--border-ink)] pt-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+    <div className="mt-3 grid items-end gap-4 border-t-2 border-[var(--border-ink)] pt-3 @xl:grid-cols-[auto_minmax(0,1fr)]">
       <div>
         <span className="font-heading block text-xs font-semibold uppercase">
           Grain
@@ -878,7 +878,7 @@ const FlowChart = ({
 
   return (
     <section
-      className="bg-card order-1 min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-2"
+      className="bg-card order-1 min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] @2xl:order-2"
       aria-labelledby={chartTitleId}
       data-testid="entity-overview-chart"
     >
@@ -1261,9 +1261,13 @@ const FlowReportController = ({
     [displayedDataset, load, onDatasetChange],
   );
 
-  const includedCount =
-    displayedDataset.breakdown.length -
-    displayedDataset.configuration.excluded_contributor_ids.length;
+  // A stored exclusion may name a series the dataset does not return.
+  const includedCount = displayedDataset.breakdown.filter(
+    (series) =>
+      !displayedDataset.configuration.excluded_contributor_ids.includes(
+        series.series_id,
+      ),
+  ).length;
   const displayedSelection =
     householdFlowSelectionFromDataset(displayedDataset);
   const contributorActionsDisabled =
@@ -1304,7 +1308,7 @@ const FlowReportController = ({
           Updating report…
         </span>
       ) : null}
-      <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
+      <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
         <BreakdownControl
           categoriesUnavailable={categoriesUnavailable}
           dataset={displayedDataset}

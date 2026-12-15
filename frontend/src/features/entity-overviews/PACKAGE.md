@@ -17,6 +17,7 @@
 - Null amounts stay null for chart gaps and display as `Unavailable` in cards and hover summaries. The selected trend renders on an explicit layer above the stacks; the hover summary leads with that metric and totals, then uses the same magnitude ordering as the stacks. Contributor labels, checkboxes, signs, and tooltips remain sufficient when series colors repeat.
 - Category breakdown links route groups by FQN prefix and leaves by numeric category ID.
 - Report semantics are owned by [`docs/household-flow-reporting.md`](../../../../docs/household-flow-reporting.md); page composition is owned by [`docs/webui-design.md`](../../../../docs/webui-design.md).
+- Report layout follows the report's own width through container queries, so a report in a narrow or wide widget stacks its checklist below the graph; the included-contributor count counts returned series that are not excluded.
 
 ## Boundaries
 

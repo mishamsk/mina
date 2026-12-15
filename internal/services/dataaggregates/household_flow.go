@@ -454,8 +454,8 @@ func (s *Service) query(ctx context.Context, index InflationIndexReader, scope S
 	}
 	visibleEndTime := currentPeriodTime
 	if input.AnchorDate != nil {
-		if input.AnchorDate.Time().After(today.Time()) {
-			return Query{}, nil, services.InvalidRequest("anchor_date cannot be in the future")
+		if err := CheckAnchorDate(*input.AnchorDate, today); err != nil {
+			return Query{}, nil, err
 		}
 		visibleEndTime = time.Date(input.AnchorDate.Time().Year(), input.AnchorDate.Time().Month(), 1, 0, 0, 0, 0, time.UTC)
 		if configuration.Grain == GrainYear {
@@ -539,17 +539,17 @@ func resolveConfiguration(scope Scope, metric CoreMetric, defaultBreakdown Break
 		configuration.InflationAdjustment = *input.InflationAdjustment
 	}
 	if configuration.InflationAdjustment != InflationAdjustmentNone && configuration.InflationAdjustment != InflationAdjustmentCPI {
-		return Configuration{}, nil, services.InvalidRequest("inflation_adjustment must be none or cpi")
+		return Configuration{}, nil, fieldError("inflation_adjustment", "inflation_adjustment must be none or cpi")
 	}
 	if input.InflationBasePeriod == nil {
 		return configuration, nil, nil
 	}
 	parsed, err := time.Parse(basePeriodLayout, *input.InflationBasePeriod)
 	if err != nil {
-		return Configuration{}, nil, services.InvalidRequest("inflation_base_period must be a month in YYYY-MM form, such as 2025-06")
+		return Configuration{}, nil, fieldError("inflation_base_period", "inflation_base_period must be a month in YYYY-MM form, such as 2025-06")
 	}
 	if configuration.InflationAdjustment != InflationAdjustmentCPI {
-		return Configuration{}, nil, services.InvalidRequest("inflation_base_period is accepted only with inflation_adjustment=cpi")
+		return Configuration{}, nil, fieldError("inflation_base_period", "inflation_base_period is accepted only with inflation_adjustment=cpi")
 	}
 	base := values.CivilDateFromTime(parsed)
 	return configuration, &base, nil
@@ -561,17 +561,17 @@ func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown 
 		breakdown = *input.BreakdownDimension
 	}
 	if breakdown != BreakdownDimensionAccounts && breakdown != BreakdownDimensionCategories {
-		return Configuration{}, services.InvalidRequest("breakdown must be accounts or categories")
+		return Configuration{}, fieldError("breakdown", "breakdown must be accounts or categories")
 	}
 	if scope.EntityKind == EntityKindCategory && scope.ScopeKind == ScopeKindLeaf && breakdown == BreakdownDimensionCategories {
-		return Configuration{}, services.InvalidRequest("categories breakdown is unavailable for category leaves")
+		return Configuration{}, fieldError("breakdown", "categories breakdown is unavailable for category leaves")
 	}
 	grain := GrainMonth
 	if input.Grain != nil {
 		grain = *input.Grain
 	}
 	if grain != GrainMonth && grain != GrainYear {
-		return Configuration{}, services.InvalidRequest("grain must be month or year")
+		return Configuration{}, fieldError("grain", "grain must be month or year")
 	}
 	periodCount := defaultMonthCount
 	if grain == GrainYear {
@@ -581,17 +581,17 @@ func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown 
 		periodCount = *input.PeriodCount
 	}
 	if grain == GrainMonth && (periodCount < 6 || periodCount > 24) {
-		return Configuration{}, services.InvalidRequest("month period_count must be between 6 and 24")
+		return Configuration{}, fieldError("period_count", "month period_count must be between 6 and 24")
 	}
 	if grain == GrainYear && periodCount < 3 {
-		return Configuration{}, services.InvalidRequest("year period_count must be at least 3")
+		return Configuration{}, fieldError("period_count", "year period_count must be at least 3")
 	}
 	namedSeriesCount := defaultNamedSeriesCount
 	if input.NamedSeriesCount != nil {
 		namedSeriesCount = *input.NamedSeriesCount
 	}
 	if namedSeriesCount < 5 {
-		return Configuration{}, services.InvalidRequest("named_series_count must be at least 5")
+		return Configuration{}, fieldError("named_series_count", "named_series_count must be at least 5")
 	}
 	trend := TrendRollingAverage
 	if grain == GrainYear {
@@ -601,10 +601,10 @@ func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown 
 		trend = *input.Trend
 	}
 	if trend != TrendRollingAverage && trend != TrendRollingSum {
-		return Configuration{}, services.InvalidRequest("trend must be rolling_average or rolling_sum")
+		return Configuration{}, fieldError("trend", "trend must be rolling_average or rolling_sum")
 	}
 	if duplicateStrings(input.ExcludedContributorIDs) {
-		return Configuration{}, services.InvalidRequest("excluded_contributor_id values must be unique")
+		return Configuration{}, fieldError("excluded_contributor_id", "excluded_contributor_id values must be unique")
 	}
 	barGroups := []BarGroup{BarGroupInflow, BarGroupOutflow}
 	if metric != CoreMetricNetFlow {
@@ -636,4 +636,42 @@ func duplicateStrings(values []string) bool {
 		seen[value] = struct{}{}
 	}
 	return false
+}
+
+// FieldError is an invalid report configuration naming the request field it concerns.
+type FieldError struct {
+	Field string
+	Err   *services.Error
+}
+
+func (e *FieldError) Error() string { return e.Err.Message }
+
+// Unwrap exposes the invalid-request service error.
+func (e *FieldError) Unwrap() error { return e.Err }
+
+func fieldError(field string, message string) error {
+	return &FieldError{Field: field, Err: services.InvalidRequest(message)}
+}
+
+// CheckConfiguration validates a saved report configuration for scope without running a report, using the same rules
+// as report requests except the future-anchor check, which depends on the day. It returns the resolved configuration,
+// or a *FieldError when the configuration is invalid.
+func CheckConfiguration(scope Scope, input ReportConfigurationInput) (Configuration, error) {
+	defaultBreakdown := BreakdownDimensionCategories
+	if scope.EntityKind == EntityKindCategory && scope.ScopeKind == ScopeKindLeaf {
+		defaultBreakdown = BreakdownDimensionAccounts
+	}
+	configuration, _, err := resolveConfiguration(scope, CoreMetricNetFlow, defaultBreakdown, input)
+	if err != nil {
+		return Configuration{}, err
+	}
+	return configuration, nil
+}
+
+// CheckAnchorDate rejects an anchor date after today, when a report runs or its configuration is saved.
+func CheckAnchorDate(anchor values.CivilDate, today values.CivilDate) error {
+	if anchor.Time().After(today.Time()) {
+		return fieldError("anchor_date", "anchor_date cannot be in the future")
+	}
+	return nil
 }

@@ -76,6 +76,34 @@ operations:
       name: replace
       description: Replace a complete household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  listPages:
+    cli: {state: exposed, name: list}
+    mcp:
+      state: exposed
+      name: list
+      description: List every page with its ID, title and source (default, override or custom). Built-in pages come first in catalog order, then custom pages by title. Use before reading or storing a page.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  getPage:
+    cli: {state: exposed, name: get}
+    mcp:
+      state: exposed
+      name: get
+      description: Read a page's current definition, its source and notices for saved references that no longer resolve. Pass view=default to read Mina's built-in definition of an overridden page. To change a page, edit structuredContent.body.definition and pass it as body to pages_put.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  putPage:
+    cli: {state: exposed, name: put}
+    mcp:
+      state: exposed
+      name: put
+      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take flow_report, balances, month_pulse and transactions previews ({"form":"preview","limit":1-8,"filter"?}). Rejections name the field; the last write wins.
+      annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
+  deletePage:
+    cli: {state: exposed, name: delete}
+    mcp:
+      state: exposed
+      name: delete
+      description: Delete a page's stored definition. A built-in page returns to Mina's default; a custom page disappears. Fails with not_found when nothing is stored.
+      annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   listInflationAreas:
     cli: {state: exposed, name: areas}
     mcp:
