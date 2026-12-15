@@ -7,6 +7,8 @@ export const PrimaryWidgetContext = createContext<string | undefined>(
 
 /** One widget's view of the URL: parameter names scoped to that widget, values as arrays of strings. */
 export interface WidgetUrl {
+  /** The URL key of the scoped parameter `name`. */
+  readonly name: (name: string) => string;
   /** All values of the scoped parameter when present, otherwise `defaults`. */
   readonly read: (
     params: URLSearchParams,
@@ -30,6 +32,7 @@ const sameValues = (
   left.every((value, index) => value === right[index]);
 
 const widgetUrl = (prefix: string): WidgetUrl => ({
+  name: (name) => `${prefix}${name}`,
   read: (params, name, defaults) => {
     const key = `${prefix}${name}`;
     return params.has(key) ? params.getAll(key) : defaults;

@@ -1,5 +1,11 @@
 import { Plus } from "pixelarticons/react";
-import { useCallback, useContext, useLayoutEffect, useMemo } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+} from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 
@@ -41,9 +47,10 @@ import {
   TransactionFilterControls,
 } from "./transaction-filter-controls";
 import {
-  configuredTransactionListUrl,
   defaultTransactionPage,
+  prefillTransactionListUrl,
   readLiveSearchParams,
+  transactionListUrl,
 } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
@@ -58,12 +65,21 @@ export const TransactionsBrowserWidget = ({
   config,
   widgetId,
 }: WidgetProps<TransactionsFullConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const listUrl = useMemo(
-    () => configuredTransactionListUrl(widgetUrl, config),
-    [config, widgetUrl],
+  const [locationSearchParams, setSearchParams] = useSearchParams();
+  const { name: paramName } = useWidgetUrl(widgetId);
+  const listUrl = useMemo(() => transactionListUrl(paramName), [paramName]);
+  // A URL without any list parameter gets the configuration; this render already reads it so the first request is the configured one.
+  const searchParams = useMemo(
+    () => prefillTransactionListUrl(locationSearchParams, paramName, config),
+    [config, locationSearchParams, paramName],
   );
+  useEffect(() => {
+    const current = readLiveSearchParams();
+    const prefilled = prefillTransactionListUrl(current, paramName, config);
+    if (prefilled !== current) {
+      setSearchParams(prefilled, { replace: true });
+    }
+  }, [config, locationSearchParams, paramName, setSearchParams]);
   const readFilterText = useCallback(
     (params: URLSearchParams) => listUrl.readFilters(params).filterText,
     [listUrl],

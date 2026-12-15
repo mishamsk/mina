@@ -99,7 +99,7 @@ export type TransactionAmountDisplayMode = "native" | "usd";
 
 interface UseTransactionBrowserPageOptions {
   readonly filters: TransactionFilters;
-  /** Where the browser keeps its list state; unprefixed and unconfigured by default. */
+  /** Where the browser keeps its list state; unprefixed by default. */
   readonly listUrl?: TransactionListUrl;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
