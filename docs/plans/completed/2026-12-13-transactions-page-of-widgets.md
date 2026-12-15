@@ -56,6 +56,14 @@ Pick the following optional full-form fields from `NonNullable<ListTransactionsD
 - Omit filter, search and class overrides when they match their normalized defaults. Read partial sort links per key with existing invalid-value fallbacks. Write sort as one choice encoded by two keys. When it differs, emit both, including `sort=updated_at&sortDir=desc` as asserted by `navigation.spec.ts`. Returning to the configured pair removes both. Preserve explicit position writes such as `page=1&pageSize=25`, page resets and the initiated-descending restriction on date jumps.
 - Carry the same effective reads and scoped writes through `transaction-page-position.ts`, browser paging and sorting, date-jump cancellation and completion guards, and the filter editor's `popstate` source check. Debounced search and guarded async chip additions must use the live URL, including configured values absent from it. Preserve push versus replace and the synchronous background replace followed by overlay push so Back dismisses the overlay onto the updated list.
 
+## As revised
+
+By the repository owner's direction during review, this rule supersedes "Defaults and URL" and the variant clear criterion under Success Criteria:
+
+- A page holds at most one full transactions widget; previews are read-only and never driven by URL parameters.
+- When the full widget's location carries none of `filter`, `class`, `q`, `sort`, `sortDir`, `page`, `pageSize` or `anchor_date` (scoped when not primary; empty or invalid ones count), the frontend writes the configuration into the URL with a history replace before the first request.
+- Otherwise the URL alone drives the widget with the Transactions screen's existing reads and writes, ignoring the configuration. Clearing is just the URL: filter and sort writes leave `page=1`, so a cleared filter stays cleared. There is no clear marker.
+
 ## Success Criteria
 
 - [x] The definition alone drives the hosted browser. Existing links, including explicitly empty and Advanced filters, still work. From a filtered, sorted second page, leave and return via sidebar and palette separately. Verify restored controls, rows and URL, then open a palette result from another route and close detail onto the remembered list.
