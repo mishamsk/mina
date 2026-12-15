@@ -3043,6 +3043,7 @@ export const EntryPanel = ({
     : undefined;
   const entryPanelRef = useRef<HTMLElement>(null);
   const entryScrollRegionRef = useRef<HTMLDivElement>(null);
+  const attentionButtonRef = useRef<HTMLButtonElement>(null);
   const entityPickerHandlesRef = useRef(new Map<string, EntityPickerHandle>());
   const registerEntityPickerHandle = useCallback(
     (handle: EntityPickerHandle | null) => {
@@ -3885,7 +3886,14 @@ export const EntryPanel = ({
   }, []);
 
   const measureAttentionErrors = useCallback(() => {
-    setAttentionErrorCount(offscreenFieldErrors().length);
+    const count = offscreenFieldErrors().length;
+    const button = attentionButtonRef.current;
+    if (count === 0 && button && document.activeElement === button) {
+      button
+        .closest<HTMLElement>("[data-transaction-entry-modal]")
+        ?.focus({ preventScroll: true });
+    }
+    setAttentionErrorCount(count);
   }, [offscreenFieldErrors]);
 
   useLayoutEffect(() => {
@@ -6835,6 +6843,7 @@ export const EntryPanel = ({
               </p>
             ) : null}
             <button
+              ref={attentionButtonRef}
               type="button"
               hidden={attentionErrorCount === 0}
               className="font-heading w-full border-2 border-[var(--color-class-adjustment-ink)] bg-[var(--color-class-adjustment-bright)] px-2 py-1 text-left text-xs font-semibold text-[var(--color-class-adjustment-ink)] uppercase"
