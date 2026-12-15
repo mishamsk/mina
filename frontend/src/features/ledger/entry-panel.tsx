@@ -4374,6 +4374,16 @@ export const EntryPanel = ({
     setConfirmTemplateReplaceOpen(false);
   }, [applyTemplate, pendingTemplateApplication]);
 
+  const focusAfterClearRef = useRef(false);
+  useEffect(() => {
+    if (focusAfterClearRef.current) {
+      focusAfterClearRef.current = false;
+      entityPickerHandlesRef.current
+        .get("entry-template")
+        ?.focus({ preventScroll: true });
+    }
+  }, [pickerLifecycle]);
+
   const resetCreateDraft = useCallback(async () => {
     if (clearingDraft) {
       return;
@@ -4397,6 +4407,7 @@ export const EntryPanel = ({
     restoredSavedDraftRef.current = false;
     setDraftPersistence("ordinary");
     setDraft(seedDraftDates(blankDraft));
+    focusAfterClearRef.current = true;
     setPickerLifecycle((current) => current + 1);
     setPendingTemplateApplication(undefined);
     setConfirmTemplateReplaceOpen(false);
@@ -4410,8 +4421,7 @@ export const EntryPanel = ({
     setExchangeRate(undefined);
     setExchangeRateError(undefined);
     setClearingDraft(false);
-    focusTemplatePicker();
-  }, [clearingDraft, draft.activeTab, focusTemplatePicker, seedDraftDates]);
+  }, [clearingDraft, draft.activeTab, seedDraftDates]);
 
   const requestClearDraft = useCallback(() => {
     templateApplicationRequestGenerationRef.current += 1;
