@@ -6,16 +6,26 @@ import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { useListSearchShortcuts } from "@/features/app-shell";
 import { unprefixedUrl, type WidgetUrl } from "@/features/widget-url";
+import type {
+  CategoryListWidgetConfig,
+  TagListWidgetConfig,
+} from "@/models/page-definition";
 
-export const readReferenceSearchState = (
-  searchParams: URLSearchParams,
-): {
-  readonly includeHidden: boolean;
-  readonly search: string;
-} => ({
-  includeHidden: searchParams.get("hidden") === "true",
-  search: searchParams.get("q") ?? "",
-});
+export const readReferenceListFilters = (
+  params: URLSearchParams,
+  url: WidgetUrl,
+  config: CategoryListWidgetConfig | TagListWidgetConfig,
+) => {
+  const defaultSearch = config.q?.trim() ?? "";
+  const defaultIncludeHidden = config.include_hidden ?? false;
+  return {
+    defaultSearch,
+    defaultIncludeHidden,
+    includeHidden:
+      url.read(params, "hidden", [String(defaultIncludeHidden)])[0] === "true",
+    search: url.read(params, "q", [defaultSearch])[0] ?? "",
+  };
+};
 
 interface ReferenceToolbarProps {
   readonly widgetUrl?: WidgetUrl;

@@ -1,8 +1,11 @@
 import type {
+  CategoryEconomicIntent,
   HouseholdFlowReportQuery,
   ListAccountsQuery,
+  ListCategoriesQuery,
   ListMembersQuery,
   ListRecurringDefinitionsData,
+  ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
 } from "@/api";
@@ -31,6 +34,16 @@ export type AccountListWidgetConfig = Readonly<
   /** Hides owned and party accounts whose primary native standings are all zero. */
   readonly hide_zero_balances?: boolean;
 };
+
+export type CategoryListWidgetConfig = Readonly<
+  Pick<ListCategoriesQuery, "q" | "include_hidden">
+> & {
+  readonly economic_intent?: CategoryEconomicIntent;
+};
+
+export type TagListWidgetConfig = Readonly<
+  Pick<ListTagsQuery, "q" | "include_hidden">
+>;
 
 export type MemberListWidgetConfig = Readonly<
   Pick<ListMembersQuery, "include_hidden" | "q">
@@ -72,10 +85,12 @@ export type TransactionsWidgetConfig =
 export type PageWidget =
   | PageWidgetOf<"account_list", AccountListWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
+  | PageWidgetOf<"category_list", CategoryListWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
   | PageWidgetOf<"member_list", MemberListWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
   | PageWidgetOf<"recurring_list", RecurringListWidgetConfig>
+  | PageWidgetOf<"tag_list", TagListWidgetConfig>
   | PageWidgetOf<"template_list", TemplateListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
 
@@ -125,6 +140,20 @@ export const accountsPageDefinition: PageDefinition = {
   title: "Accounts",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "account_list", config: {} }],
+};
+
+export const categoriesPageDefinition: PageDefinition = {
+  id: "categories",
+  title: "Categories",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "category_list", config: {} }],
+};
+
+export const tagsPageDefinition: PageDefinition = {
+  id: "tags",
+  title: "Tags",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "tag_list", config: {} }],
 };
 
 export const membersPageDefinition: PageDefinition = {

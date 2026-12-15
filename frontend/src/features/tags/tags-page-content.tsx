@@ -22,14 +22,8 @@ import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import type { TagsPageSnapshot } from "@/store";
 
-import {
-  readReferenceSearchState,
-  ReferenceTree,
-  type ReferenceTreeRow,
-} from "../reference";
+import { ReferenceTree, type ReferenceTreeRow } from "../reference";
 import { refreshTagsAfterMutation, refreshTagsPage } from "./use-tags-resource";
-
-export const readTagsSearchState = readReferenceSearchState;
 
 interface TagsPageContentProps {
   readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
@@ -37,6 +31,7 @@ interface TagsPageContentProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
+  readonly searchInputId: string;
   readonly tagsPage: {
     readonly errorMessage: string | undefined;
     readonly loading: boolean;
@@ -55,6 +50,7 @@ export const TagsPageContent = ({
   onNotice,
   onRestructurePath,
   search,
+  searchInputId,
   tagsPage,
 }: TagsPageContentProps) => {
   const focusFallbackRef = useRef<HTMLDivElement | null>(null);
@@ -100,7 +96,7 @@ export const TagsPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById("tags-search");
+        const searchField = document.getElementById(searchInputId);
         const focusTarget =
           searchField instanceof HTMLElement &&
           searchField.getClientRects().length > 0

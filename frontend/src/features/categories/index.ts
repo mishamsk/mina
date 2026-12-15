@@ -1,8 +1,4 @@
-export {
-  CategoriesPageContent,
-  readCategoriesSearchState,
-} from "./categories-page-content";
-export { CategoriesSidePanel } from "./categories-side-panel";
+export { CategoryListWidget } from "./category-list-widget";
 export { IntentBadge, intentLabel } from "./intent-badge";
 export {
   refreshCategoriesAfterMutation,

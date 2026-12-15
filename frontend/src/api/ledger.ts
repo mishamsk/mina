@@ -32,7 +32,9 @@ import type {
   HouseholdFlowInflationAdjustment,
   HouseholdFlowTrend,
   ListAccountsData,
+  ListCategoriesData,
   ListMembersData,
+  ListTagsData,
   ListTransactionsData,
   ListTransactionTemplatesData,
   ReconciliationStatus,
@@ -664,6 +666,9 @@ export type ListMembersQuery = NonNullable<ListMembersData["query"]>;
 export type ListTransactionTemplatesQuery = NonNullable<
   ListTransactionTemplatesData["query"]
 >;
+
+export type ListCategoriesQuery = NonNullable<ListCategoriesData["query"]>;
+export type ListTagsQuery = NonNullable<ListTagsData["query"]>;
 
 /** The transaction list request query, every field optional as the request names it. */
 export type ListTransactionsQuery = NonNullable<ListTransactionsData["query"]>;

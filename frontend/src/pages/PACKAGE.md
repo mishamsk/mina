@@ -9,7 +9,7 @@
 - Account header Transactions links use the shared ledger URL builder.
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
-- Accounts, Members, Recurring, Templates and Transactions render the definition title, supply the eyebrow and help, and offer action and toolbar slots to the primary widget when named. The widget host renders the definition.
+- Accounts, Categories, Members, Recurring, Tags, Templates, and Transactions render the definition title, supply the eyebrow and help, and offer action and toolbar slots to the primary widget when named. The widget host renders the definition.
 - Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
 - Route-local query updates preserve parameters owned by other layers.
 
@@ -18,9 +18,6 @@
 - The browser data router renders every page through the AppShell layout outlet and rethrows route render errors to the application error boundary for its status panel and logging; routes do not own loaders or actions.
 - Single-account registers link to Transactions using an exact stable account-ID filter in a fresh URL, independent of register pagination and detail state.
 - Roomy single-account summaries use a capped, keyboard-accessible scroller with compensated shadow padding to align cards with the register and an inward focus outline to avoid page-frame clipping; arbitrary currency balances and expanded header errors remain reachable while reserving space for register rows and pagination. Compact summaries stay in document flow.
-- Categories owns the optional typed `economic_intent` query parameter; omitting it represents the All selection, while a selected intent seeds new-category creation.
-- Category and Tag management routes retain an opened entity independently of filtered resource snapshots so a mutation or toolbar change that removes it from current membership cannot invalidate the editor or its focus lifecycle; Categories may reconcile refreshed API deleteability without replacing its draft.
-- Category and Tag routes pass their URL-owned normalized search, hidden visibility, and applicable typed filters to keyed management resources. List widgets own their own filter state.
 - A failed register entity-filter lookup warns without navigating, while an intervening register URL change or page unmount aborts and discards its delayed result.
 - A page that coordinates a local panel or restructure dialog retains its opener and restores focus on close; use a visible page control or the compact Controls trigger as the fallback when that opener no longer exists.
 - Category and Tag group routes use canonical `/categories/group?prefix=FQN` and `/tags/group?prefix=FQN` forms; leaf routes retain numeric IDs.

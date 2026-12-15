@@ -1,5 +1,4 @@
-export { readTagsSearchState, TagsPageContent } from "./tags-page-content";
-export { TagsSidePanel } from "./tags-side-panel";
+export { TagListWidget } from "./tag-list-widget";
 export {
   refreshTagsAfterMutation,
   refreshTagsPage,
