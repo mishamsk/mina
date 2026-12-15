@@ -5,6 +5,7 @@ import { HouseholdFlowWidget } from "@/features/entity-overviews";
 import { TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { RecurringListWidget } from "@/features/recurring";
 import { TemplateListWidget } from "@/features/templates";
 import type {
   WidgetConfig,
@@ -25,6 +26,7 @@ export const widgetRegistry: WidgetRegistry = {
   flow_report: HouseholdFlowWidget,
   month_pulse: MonthPulseWidget,
   member_list: MemberListWidget,
+  recurring_list: RecurringListWidget,
   template_list: TemplateListWidget,
   transactions: TransactionsWidget,
 };
