@@ -80,10 +80,6 @@ export const TransactionsBrowserWidget = ({
       setSearchParams(prefilled, { replace: true });
     }
   }, [config, locationSearchParams, paramName, setSearchParams]);
-  const readFilterText = useCallback(
-    (params: URLSearchParams) => listUrl.readFilters(params).filterText,
-    [listUrl],
-  );
   const offeredHeaderSlots = useContext(PageHeaderSlotsContext);
   // Only the primary widget on a page that offers slots renders into the header; a slot still null waits for its first commit.
   const headerSlots =
@@ -318,7 +314,7 @@ export const TransactionsBrowserWidget = ({
           filters={filters}
           lookups={browser.lookups.snapshot}
           onChange={setTransactionFilters}
-          readFilterText={readFilterText}
+          filterParamName={paramName("filter")}
         />
       }
       hasActiveFilterChips={hasActiveTransactionFilterChips(filters)}

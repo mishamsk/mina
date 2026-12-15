@@ -287,9 +287,10 @@ export const transactionListUrl = (
 export const routeTransactionListUrl = transactionListUrl();
 
 /**
- * Writes a full widget's configured list state into a URL that carries none
- * of its list parameters, present-but-empty ones included; otherwise, or when
- * the configuration sets nothing, returns `params` itself.
+ * Adds a full widget's configured list state to a URL that carries none of its
+ * list parameters, present-but-empty ones included, keeping every other
+ * parameter; otherwise, or when the configuration sets nothing, returns
+ * `params` itself.
  */
 export const prefillTransactionListUrl = (
   params: URLSearchParams,
@@ -299,23 +300,35 @@ export const prefillTransactionListUrl = (
   if (transactionListParamNames.some((name) => params.has(paramName(name)))) {
     return params;
   }
-  const listUrl = transactionListUrl(paramName);
-  let next = params;
+  const filters = normalizeTransactionFilters({
+    classes: config.transaction_class ?? [],
+    ...(config.filter !== undefined ? { filterText: config.filter } : {}),
+    search: config.search,
+  });
+  const sorted = config.sort !== undefined || config.sort_dir !== undefined;
   if (
-    config.filter !== undefined ||
-    (config.transaction_class?.length ?? 0) > 0 ||
-    config.search?.trim()
+    filters.classes.length === 0 &&
+    filters.filterText === undefined &&
+    filters.search === undefined &&
+    !sorted
   ) {
-    next = listUrl.writeFilters(next, {
-      classes: config.transaction_class ?? [],
-      ...(config.filter !== undefined ? { filterText: config.filter } : {}),
-      search: config.search,
-    });
+    return params;
   }
-  if (config.sort !== undefined || config.sort_dir !== undefined) {
-    next = listUrl.writeSort(
-      next,
-      config.sort ?? defaultTransactionSort,
+  const next = new URLSearchParams(params);
+  for (const transactionClass of filters.classes) {
+    next.append(paramName("class"), transactionClass);
+  }
+  if (filters.filterText !== undefined) {
+    next.set(paramName("filter"), filters.filterText);
+  }
+  if (filters.search !== undefined) {
+    next.set(paramName("q"), filters.search);
+  }
+  next.set(paramName("page"), String(defaultTransactionPage));
+  if (sorted) {
+    next.set(paramName("sort"), config.sort ?? defaultTransactionSort);
+    next.set(
+      paramName("sortDir"),
       config.sort_dir ?? defaultTransactionSortDirection,
     );
   }

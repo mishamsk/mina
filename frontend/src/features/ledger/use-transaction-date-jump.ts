@@ -85,7 +85,7 @@ export const useTransactionDateJump = ({
     setDateJumpAnchor(undefined);
     const current = new URLSearchParams(window.location.search);
     const next = listUrl.writeAnchorDate(current, undefined);
-    if (next.toString() !== current.toString()) {
+    if (next.size !== current.size) {
       setSearchParams(next, { replace: true });
     }
   }, [listUrl, setSearchParams]);
