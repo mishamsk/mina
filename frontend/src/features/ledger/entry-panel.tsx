@@ -6834,17 +6834,16 @@ export const EntryPanel = ({
                 {generalError}
               </p>
             ) : null}
-            {attentionErrorCount > 0 ? (
-              <button
-                type="button"
-                className="font-heading w-full border-2 border-[var(--color-class-adjustment-ink)] bg-[var(--color-class-adjustment-bright)] px-2 py-1 text-left text-xs font-semibold text-[var(--color-class-adjustment-ink)] uppercase"
-                onClick={() => focusFirstError(false)}
-              >
-                {attentionErrorCount}{" "}
-                {attentionErrorCount === 1 ? "field needs" : "fields need"}{" "}
-                attention
-              </button>
-            ) : null}
+            <button
+              type="button"
+              hidden={attentionErrorCount === 0}
+              className="font-heading w-full border-2 border-[var(--color-class-adjustment-ink)] bg-[var(--color-class-adjustment-bright)] px-2 py-1 text-left text-xs font-semibold text-[var(--color-class-adjustment-ink)] uppercase"
+              onClick={() => focusFirstError(false)}
+            >
+              {attentionErrorCount}{" "}
+              {attentionErrorCount === 1 ? "field needs" : "fields need"}{" "}
+              attention
+            </button>
             <div className="flex items-center justify-between gap-3">
               <div className="text-muted-foreground flex min-w-0 flex-1 items-center font-mono text-sm">
                 {replacement ? (
