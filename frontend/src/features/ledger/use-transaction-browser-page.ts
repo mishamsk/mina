@@ -74,8 +74,8 @@ import type { EditDockUpdate } from "./transaction-edit-dock";
 import {
   defaultTransactionPage,
   readLiveSearchParams,
-  routeTransactionListUrl,
-  type TransactionListUrl,
+  readTransactionAnchorDateFromSearchParams,
+  readTransactionPageFromSearchParams,
   transactionOffsetFromPage,
 } from "./transaction-page-position";
 import { useTransactionDateJump } from "./use-transaction-date-jump";
@@ -99,8 +99,6 @@ export type TransactionAmountDisplayMode = "native" | "usd";
 
 interface UseTransactionBrowserPageOptions {
   readonly filters: TransactionFilters;
-  /** Where the browser keeps its list state; unprefixed by default. */
-  readonly listUrl?: TransactionListUrl;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
   ) => TransactionFilters;
@@ -110,7 +108,6 @@ interface UseTransactionBrowserPageOptions {
 
 export const useTransactionBrowserPage = ({
   filters,
-  listUrl = routeTransactionListUrl,
   readFiltersFromSearchParams,
   searchParams,
   setSearchParams,
@@ -166,8 +163,9 @@ export const useTransactionBrowserPage = ({
   const confirmingProjectionDefinitionId = pendingProjectionConfirmationIds
     .values()
     .next().value;
-  const { anchorDate, page, pageSize, sort, sortDirection } =
-    listUrl.readPosition(searchParams);
+  const { page, pageSize, sort, sortDirection } =
+    readTransactionPageFromSearchParams(searchParams);
+  const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
   const unanchoredParams: TransactionPageParams = useMemo(
     () => ({
       filters,
@@ -190,7 +188,6 @@ export const useTransactionBrowserPage = ({
     setDateJumpValue,
   } = useTransactionDateJump({
     anchorDate,
-    listUrl,
     page,
     pageSize,
     params: unanchoredParams,
@@ -1110,26 +1107,29 @@ export const useTransactionBrowserPage = ({
   const setPage = useCallback(
     (nextPage: number) => {
       clearTransactionSelection();
-      setSearchParams((current) =>
-        listUrl.writePage(current, nextPage, pageSize),
-      );
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set("page", String(nextPage));
+        next.set("pageSize", String(pageSize));
+        return next;
+      });
     },
-    [clearTransactionSelection, listUrl, pageSize, setSearchParams],
+    [clearTransactionSelection, pageSize, setSearchParams],
   );
 
   const setPageSize = useCallback(
     (nextPageSize: number) => {
       cancelDateJump();
       clearTransactionSelection();
-      setSearchParams((current) =>
-        listUrl.writePage(
-          listUrl.writeAnchorDate(current, undefined),
-          defaultTransactionPage,
-          nextPageSize,
-        ),
-      );
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("anchor_date");
+        next.set("page", String(defaultTransactionPage));
+        next.set("pageSize", String(nextPageSize));
+        return next;
+      });
     },
-    [cancelDateJump, clearTransactionSelection, listUrl, setSearchParams],
+    [cancelDateJump, clearTransactionSelection, setSearchParams],
   );
 
   const setSort = useCallback(
@@ -1140,7 +1140,11 @@ export const useTransactionBrowserPage = ({
       cancelDateJump();
       clearTransactionSelection();
       const current = readLiveSearchParams();
-      const next = listUrl.writeSort(current, nextSort, sortDirection);
+      const next = new URLSearchParams(current);
+      next.delete("anchor_date");
+      next.set("page", String(defaultTransactionPage));
+      next.set("sort", nextSort);
+      next.set("sortDir", sortDirection);
       if (current.has("transaction")) {
         const background = new URLSearchParams(next);
         background.delete("transaction");
@@ -1151,7 +1155,6 @@ export const useTransactionBrowserPage = ({
     [
       cancelDateJump,
       clearTransactionSelection,
-      listUrl,
       setSearchParams,
       sort,
       sortDirection,
@@ -1166,7 +1169,11 @@ export const useTransactionBrowserPage = ({
       cancelDateJump();
       clearTransactionSelection();
       const current = readLiveSearchParams();
-      const next = listUrl.writeSort(current, sort, nextSortDirection);
+      const next = new URLSearchParams(current);
+      next.delete("anchor_date");
+      next.set("page", String(defaultTransactionPage));
+      next.set("sort", sort);
+      next.set("sortDir", nextSortDirection);
       if (current.has("transaction")) {
         const background = new URLSearchParams(next);
         background.delete("transaction");
@@ -1177,7 +1184,6 @@ export const useTransactionBrowserPage = ({
     [
       cancelDateJump,
       clearTransactionSelection,
-      listUrl,
       setSearchParams,
       sort,
       sortDirection,

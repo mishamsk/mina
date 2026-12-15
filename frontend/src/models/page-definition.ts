@@ -41,8 +41,9 @@ export interface TransactionsPreviewConfig {
 /**
  * The full browser with detail and Edit mode. Its list state, named as the
  * transaction list request names it, is written into a URL that carries no
- * list parameter. At most one full form per page: the shell and palette
- * address a single Edit mode, entry editor and detail panel.
+ * list parameter. At most one full form per page, and it is the page's
+ * primary widget: the shell and palette address a single Edit mode, entry
+ * editor and detail panel through the bare Transactions parameters.
  */
 export type TransactionsFullConfig = Readonly<
   Pick<

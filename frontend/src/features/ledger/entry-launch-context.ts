@@ -6,21 +6,8 @@ import {
 } from "@/store";
 import { localTodayISODate } from "@/utils/date";
 
+import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
 import { loadedTransactionPreviewTransactions } from "./use-transaction-preview-resource";
-
-let readBrowserAnchorDate: (() => string | undefined) | undefined;
-
-/** The mounted full Transactions widget supplies its URL-scoped date anchor to create launches until the returned cleanup runs. */
-export const registerTransactionEntryAnchorDate = (
-  read: () => string | undefined,
-): (() => void) => {
-  readBrowserAnchorDate = read;
-  return () => {
-    if (readBrowserAnchorDate === read) {
-      readBrowserAnchorDate = undefined;
-    }
-  };
-};
 
 const currentRegisterRecords = () => {
   const accountsSnapshot = getAccountsSnapshot();
@@ -59,9 +46,12 @@ const currentRegisterRecords = () => {
 
 export const captureTransactionEntryLaunchContext =
   (): TransactionEntryLaunchContext => {
-    const initiatedDate = readBrowserAnchorDate
-      ? (readBrowserAnchorDate() ?? localTodayISODate())
-      : undefined;
+    const initiatedDate =
+      window.location.pathname === "/transactions"
+        ? (readTransactionAnchorDateFromSearchParams(
+            new URLSearchParams(window.location.search),
+          ) ?? localTodayISODate())
+        : undefined;
     const transactionsSnapshot = getTransactionsSnapshot();
     if (window.location.pathname === "/overview") {
       return {

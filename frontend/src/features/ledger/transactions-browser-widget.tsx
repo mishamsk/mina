@@ -1,11 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 
@@ -22,7 +16,6 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { PageHeaderSlotsContext } from "@/features/app-shell";
-import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   TransactionsFullConfig,
   WidgetProps,
@@ -35,10 +28,7 @@ import {
 } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
-import {
-  captureTransactionEntryLaunchContext,
-  registerTransactionEntryAnchorDate,
-} from "./entry-launch-context";
+import { captureTransactionEntryLaunchContext } from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -50,61 +40,47 @@ import {
   defaultTransactionPage,
   prefillTransactionListUrl,
   readLiveSearchParams,
-  transactionListUrl,
+  readTransactionFiltersFromSearchParams,
+  writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
- * date jump, Edit mode, inline amounts and detail. As the page's primary
- * widget it renders New transaction and its toolbar into the route's header
- * slots when offered, otherwise inline in its own block.
+ * date jump, Edit mode, inline amounts and detail. It must be the page's
+ * primary widget, so its list parameters are the bare Transactions keys. It
+ * renders New transaction and its toolbar into the route's header slots when
+ * offered, otherwise inline in its own block.
  */
 export const TransactionsBrowserWidget = ({
   config,
-  widgetId,
 }: WidgetProps<TransactionsFullConfig>) => {
   const [locationSearchParams, setSearchParams] = useSearchParams();
-  const { name: paramName } = useWidgetUrl(widgetId);
-  const listUrl = useMemo(() => transactionListUrl(paramName), [paramName]);
   // A URL without any list parameter gets the configuration; this render already reads it so the first request is the configured one.
   const searchParams = useMemo(
-    () => prefillTransactionListUrl(locationSearchParams, paramName, config),
-    [config, locationSearchParams, paramName],
+    () => prefillTransactionListUrl(locationSearchParams, config),
+    [config, locationSearchParams],
   );
   useEffect(() => {
     const current = readLiveSearchParams();
-    const prefilled = prefillTransactionListUrl(current, paramName, config);
+    const prefilled = prefillTransactionListUrl(current, config);
     if (prefilled !== current) {
       setSearchParams(prefilled, { replace: true });
     }
-  }, [config, locationSearchParams, paramName, setSearchParams]);
-  const offeredHeaderSlots = useContext(PageHeaderSlotsContext);
-  // Only the primary widget on a page that offers slots renders into the header; a slot still null waits for its first commit.
-  const headerSlots =
-    useContext(PrimaryWidgetContext) === widgetId
-      ? offeredHeaderSlots
-      : undefined;
+  }, [config, locationSearchParams, setSearchParams]);
+  // A slot still null waits for its first commit.
+  const headerSlots = useContext(PageHeaderSlotsContext);
   const filters = useMemo(
-    () => listUrl.readFilters(searchParams),
-    [listUrl, searchParams],
+    () => readTransactionFiltersFromSearchParams(searchParams),
+    [searchParams],
   );
   const filterRowsEditable = transactionFilterRows(filters) !== undefined;
   const browser = useTransactionBrowserPage({
     filters,
-    listUrl,
     searchParams,
     setSearchParams,
   });
-  // Registered before passive effects so a URL-opened entry on first load already sees the anchor.
-  useLayoutEffect(
-    () =>
-      registerTransactionEntryAnchorDate(
-        () => listUrl.readPosition(readLiveSearchParams()).anchorDate,
-      ),
-    [listUrl],
-  );
   const {
     beginEntityFilterRequest,
     cancelEntityFilterRequests,
@@ -176,8 +152,8 @@ export const TransactionsBrowserWidget = ({
     (normalizedSearch: string) => {
       browser.cancelDateJump();
       const current = readLiveSearchParams();
-      const next = listUrl.writeFilters(current, {
-        ...listUrl.readFilters(current),
+      const next = writeTransactionFiltersToSearchParams(current, {
+        ...readTransactionFiltersFromSearchParams(current),
         search: normalizedSearch,
       });
       const activeSurfaceParam = current.has("entry")
@@ -194,37 +170,44 @@ export const TransactionsBrowserWidget = ({
       }
       setSearchParams(next);
     },
-    [browser, listUrl, setSearchParams],
+    [browser, setSearchParams],
   );
 
   const setTransactionFilters = useCallback(
     (nextFilters: TransactionFilters) => {
       browser.cancelDateJump();
       setSearchParams(
-        listUrl.writeFilters(readLiveSearchParams(), nextFilters),
+        writeTransactionFiltersToSearchParams(
+          readLiveSearchParams(),
+          nextFilters,
+        ),
       );
     },
-    [browser, listUrl, setSearchParams],
+    [browser, setSearchParams],
   );
   const setTransactionClassFilters = useCallback(
     (classes: TransactionFilters["classes"]) => {
-      const currentFilters = listUrl.readFilters(readLiveSearchParams());
+      const currentFilters = readTransactionFiltersFromSearchParams(
+        readLiveSearchParams(),
+      );
       setTransactionFilters({
         ...currentFilters,
         classes,
       });
     },
-    [listUrl, setTransactionFilters],
+    [setTransactionFilters],
   );
   const clearFilterChips = useCallback(() => {
     cancelEntityFilterRequests();
-    const currentFilters = listUrl.readFilters(readLiveSearchParams());
+    const currentFilters = readTransactionFiltersFromSearchParams(
+      readLiveSearchParams(),
+    );
     setTransactionFilters({
       ...emptyTransactionFilters,
       classes: currentFilters.classes,
       search: currentFilters.search,
     });
-  }, [cancelEntityFilterRequests, listUrl, setTransactionFilters]);
+  }, [cancelEntityFilterRequests, setTransactionFilters]);
   const addEntityFilter = useCallback(
     async (kind: "category" | "member" | "tag", id: number) => {
       const controller = beginEntityFilterRequest();
@@ -267,19 +250,20 @@ export const TransactionsBrowserWidget = ({
       }
       browser.cancelDateJump();
       const current = readLiveSearchParams();
-      const currentFilters = listUrl.readFilters(current);
+      const currentFilters = readTransactionFiltersFromSearchParams(current);
       const nextFilters = addTransactionFilterMembership(
         currentFilters,
         kind,
         value,
       );
-      setSearchParams(listUrl.writeFilters(current, nextFilters));
+      setSearchParams(
+        writeTransactionFiltersToSearchParams(current, nextFilters),
+      );
     },
     [
       beginEntityFilterRequest,
       browser,
       completeEntityFilterRequest,
-      listUrl,
       setSearchParams,
     ],
   );
@@ -314,7 +298,6 @@ export const TransactionsBrowserWidget = ({
           filters={filters}
           lookups={browser.lookups.snapshot}
           onChange={setTransactionFilters}
-          filterParamName={paramName("filter")}
         />
       }
       hasActiveFilterChips={hasActiveTransactionFilterChips(filters)}

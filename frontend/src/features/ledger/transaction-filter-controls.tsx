@@ -102,8 +102,6 @@ interface TransactionFilterControlsProps {
   readonly hiddenDimensions?: readonly TransactionFilterDimension[];
   readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onChange: (filters: TransactionFilters) => void;
-  /** The URL key holding these controls' expression source; `filter` by default. */
-  readonly filterParamName?: string;
 }
 
 interface DimensionDefinition {
@@ -888,7 +886,6 @@ export const TransactionFilterControls = ({
   hiddenDimensions = [],
   lookups,
   onChange,
-  filterParamName = "filter",
 }: TransactionFilterControlsProps) => {
   const parsedRows = transactionFilterRows(filters);
   const source = filterSourceKey(filters.filterText);
@@ -1000,14 +997,16 @@ export const TransactionFilterControls = ({
 
   useEffect(() => {
     const recordHistorySource = () => {
+      const searchParams = new URL(window.location.href).searchParams;
       historySourceRef.current = filterSourceKey(
-        new URL(window.location.href).searchParams.get(filterParamName) ??
-          undefined,
+        searchParams.has("filter")
+          ? (searchParams.get("filter") ?? "")
+          : undefined,
       );
     };
     window.addEventListener("popstate", recordHistorySource);
     return () => window.removeEventListener("popstate", recordHistorySource);
-  }, [filterParamName]);
+  }, []);
 
   useLayoutEffect(() => {
     if (!editor) return;

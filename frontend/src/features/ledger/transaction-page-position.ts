@@ -45,23 +45,6 @@ const filterParamNames = [
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Maps a list parameter name to its URL key, such as a widget's scoped name. */
-export type TransactionListParamName = (name: string) => string;
-
-const unscopedParamName: TransactionListParamName = (name) => name;
-
-/** Every list parameter a transaction browser owns; overlay parameters such as `transaction` and `entry` are not among them. */
-const transactionListParamNames = [
-  "filter",
-  "class",
-  "q",
-  "sort",
-  "sortDir",
-  "page",
-  "pageSize",
-  "anchor_date",
-] as const;
-
 export const parsePositiveInteger = (
   value: string | null,
   fallback: number,
@@ -88,7 +71,6 @@ export const transactionPageFromOffset = (
 
 export const readTransactionPageFromSearchParams = (
   searchParams: URLSearchParams,
-  paramName: TransactionListParamName = unscopedParamName,
 ): {
   readonly page: number;
   readonly pageSize: number;
@@ -96,15 +78,15 @@ export const readTransactionPageFromSearchParams = (
   readonly sortDirection: TransactionSortDirection;
 } => {
   const page = parsePositiveInteger(
-    searchParams.get(paramName("page")),
+    searchParams.get("page"),
     defaultTransactionPage,
   );
   const requestedPageSize = parsePositiveInteger(
-    searchParams.get(paramName("pageSize")),
+    searchParams.get("pageSize"),
     defaultTransactionPageSize,
   );
-  const requestedSort = searchParams.get(paramName("sort"));
-  const requestedSortDirection = searchParams.get(paramName("sortDir"));
+  const requestedSort = searchParams.get("sort");
+  const requestedSortDirection = searchParams.get("sortDir");
   return {
     page,
     pageSize: normalizeTransactionPageSize(requestedPageSize),
@@ -149,23 +131,21 @@ const readTextParam = (
 
 export const readTransactionAnchorDateFromSearchParams = (
   searchParams: URLSearchParams,
-  paramName: TransactionListParamName = unscopedParamName,
 ): string | undefined =>
-  readPatternParam(searchParams, paramName("anchor_date"), isoDatePattern);
+  readPatternParam(searchParams, "anchor_date", isoDatePattern);
 
 export const readTransactionFiltersFromSearchParams = (
   searchParams: URLSearchParams,
-  paramName: TransactionListParamName = unscopedParamName,
 ): TransactionFilters => {
-  const filterText = searchParams.get(paramName("filter"));
+  const filterText = searchParams.get("filter");
   return normalizeTransactionFilters({
     classes: readAllowedParams<TransactionClass>(
       searchParams,
-      paramName("class"),
+      "class",
       transactionClasses,
     ),
     ...(filterText !== null ? { filterText } : {}),
-    search: readTextParam(searchParams, paramName("q")),
+    search: readTextParam(searchParams, "q"),
   });
 };
 
@@ -175,129 +155,56 @@ export const readLiveSearchParams = (): URLSearchParams =>
 export const writeTransactionFiltersToSearchParams = (
   searchParams: URLSearchParams,
   filters: Partial<TransactionFilters>,
-  options: {
-    readonly paramName?: TransactionListParamName;
-    readonly resetPage?: boolean;
-  } = {},
+  options: { readonly resetPage?: boolean } = {},
 ): URLSearchParams => {
-  const paramName = options.paramName ?? unscopedParamName;
   const normalized = normalizeTransactionFilters(filters);
   const next = new URLSearchParams(searchParams);
 
   for (const name of filterParamNames) {
-    next.delete(paramName(name));
+    next.delete(name);
   }
 
   for (const transactionClass of normalized.classes) {
-    next.append(paramName("class"), transactionClass);
+    next.append("class", transactionClass);
   }
   const setIfPresent = (name: string, value: string | undefined) => {
     if (value !== undefined) {
-      next.set(paramName(name), value);
+      next.set(name, value);
     }
   };
   setIfPresent("filter", normalized.filterText);
   setIfPresent("q", normalized.search);
 
   if (options.resetPage ?? true) {
-    next.set(paramName("page"), String(defaultTransactionPage));
+    next.set("page", String(defaultTransactionPage));
   }
 
   return next;
 };
 
-export interface TransactionListPosition {
-  readonly anchorDate?: string;
-  readonly page: number;
-  readonly pageSize: number;
-  readonly sort: TransactionSort;
-  readonly sortDirection: TransactionSortDirection;
-}
-
-/** One transaction browser's list URL state under one parameter naming; writes preserve every parameter the browser does not own. */
-export interface TransactionListUrl {
-  readonly readFilters: (params: URLSearchParams) => TransactionFilters;
-  /** Writes the filters and returns to the first page. */
-  readonly writeFilters: (
-    params: URLSearchParams,
-    filters: Partial<TransactionFilters>,
-  ) => URLSearchParams;
-  readonly readPosition: (params: URLSearchParams) => TransactionListPosition;
-  /** Writes both page and page size. */
-  readonly writePage: (
-    params: URLSearchParams,
-    page: number,
-    pageSize: number,
-  ) => URLSearchParams;
-  readonly writeAnchorDate: (
-    params: URLSearchParams,
-    anchorDate: string | undefined,
-  ) => URLSearchParams;
-  /** Writes both sort keys, dropping the date anchor and returning to the first page. */
-  readonly writeSort: (
-    params: URLSearchParams,
-    sort: TransactionSort,
-    sortDirection: TransactionSortDirection,
-  ) => URLSearchParams;
-}
-
-/** The Transactions list URL semantics with every list parameter named through `paramName`. */
-export const transactionListUrl = (
-  paramName: TransactionListParamName = unscopedParamName,
-): TransactionListUrl => {
-  const writeAnchorDate = (
-    params: URLSearchParams,
-    anchorDate: string | undefined,
-  ): URLSearchParams => {
-    const next = new URLSearchParams(params);
-    if (anchorDate === undefined) {
-      next.delete(paramName("anchor_date"));
-    } else {
-      next.set(paramName("anchor_date"), anchorDate);
-    }
-    return next;
-  };
-  return {
-    readFilters: (params) =>
-      readTransactionFiltersFromSearchParams(params, paramName),
-    writeFilters: (params, filters) =>
-      writeTransactionFiltersToSearchParams(params, filters, { paramName }),
-    readPosition: (params) => ({
-      ...readTransactionPageFromSearchParams(params, paramName),
-      anchorDate: readTransactionAnchorDateFromSearchParams(params, paramName),
-    }),
-    writePage: (params, page, pageSize) => {
-      const next = new URLSearchParams(params);
-      next.set(paramName("page"), String(page));
-      next.set(paramName("pageSize"), String(pageSize));
-      return next;
-    },
-    writeAnchorDate,
-    writeSort: (params, sort, sortDirection) => {
-      const next = writeAnchorDate(params, undefined);
-      next.set(paramName("page"), String(defaultTransactionPage));
-      next.set(paramName("sort"), sort);
-      next.set(paramName("sortDir"), sortDirection);
-      return next;
-    },
-  };
-};
-
-/** Unprefixed list parameters, as Transactions links, member drill-downs and a primary full widget use them. */
-export const routeTransactionListUrl = transactionListUrl();
+/** Every list parameter of the Transactions browser; overlay parameters such as `transaction` and `entry` are not among them. */
+const transactionListParamNames = [
+  "filter",
+  "class",
+  "q",
+  "sort",
+  "sortDir",
+  "page",
+  "pageSize",
+  "anchor_date",
+] as const;
 
 /**
- * Adds a full widget's configured list state to a URL that carries none of its
- * list parameters, present-but-empty ones included, keeping every other
- * parameter; otherwise, or when the configuration sets nothing, returns
- * `params` itself.
+ * Adds a full Transactions widget's configured list state to a URL that
+ * carries none of the list parameters, present-but-empty ones included,
+ * keeping every other parameter; otherwise, or when the configuration sets
+ * nothing, returns `params` itself.
  */
 export const prefillTransactionListUrl = (
   params: URLSearchParams,
-  paramName: TransactionListParamName,
   config: TransactionsFullConfig,
 ): URLSearchParams => {
-  if (transactionListParamNames.some((name) => params.has(paramName(name)))) {
+  if (transactionListParamNames.some((name) => params.has(name))) {
     return params;
   }
   const filters = normalizeTransactionFilters({
@@ -316,21 +223,18 @@ export const prefillTransactionListUrl = (
   }
   const next = new URLSearchParams(params);
   for (const transactionClass of filters.classes) {
-    next.append(paramName("class"), transactionClass);
+    next.append("class", transactionClass);
   }
   if (filters.filterText !== undefined) {
-    next.set(paramName("filter"), filters.filterText);
+    next.set("filter", filters.filterText);
   }
   if (filters.search !== undefined) {
-    next.set(paramName("q"), filters.search);
+    next.set("q", filters.search);
   }
-  next.set(paramName("page"), String(defaultTransactionPage));
+  next.set("page", String(defaultTransactionPage));
   if (sorted) {
-    next.set(paramName("sort"), config.sort ?? defaultTransactionSort);
-    next.set(
-      paramName("sortDir"),
-      config.sort_dir ?? defaultTransactionSortDirection,
-    );
+    next.set("sort", config.sort ?? defaultTransactionSort);
+    next.set("sortDir", config.sort_dir ?? defaultTransactionSortDirection);
   }
   return next;
 };
