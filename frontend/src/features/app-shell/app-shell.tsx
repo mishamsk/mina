@@ -877,6 +877,8 @@ export const AppShell = () => {
     closingEntryRef.current = true;
     previousEntryParamRef.current = null;
     historyEntryClosePendingRef.current = false;
+    // Flush after closing the store so a reopen cannot see the old entry URL.
+    closeTransactionEntryPanel();
     setSearchParams(
       () => {
         const next = new URLSearchParams(window.location.search);
@@ -886,9 +888,8 @@ export const AppShell = () => {
         }
         return next;
       },
-      { replace: true },
+      { flushSync: true, replace: true },
     );
-    closeTransactionEntryPanel();
   }, [setSearchParams]);
 
   useEffect(() => {
