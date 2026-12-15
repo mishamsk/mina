@@ -9,7 +9,7 @@
 - Account header Transactions links use the shared ledger URL builder.
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
-- Accounts and Transactions render their header, hand Mina's default definition to the widget host, and, when the definition names a primary widget, provide empty header action and toolbar slots for it to fill; the definition supplies only the title.
+- Accounts, Recurring and Transactions render their header, hand Mina's default definition to the widget host, and, when the definition names a primary widget, provide empty header action and toolbar slots for it to fill; the definition supplies only the title.
 - Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
 - Route-local query updates preserve parameters owned by other layers.
 
@@ -21,7 +21,6 @@
 - Categories owns the optional typed `economic_intent` query parameter; omitting it represents the All selection, while a selected intent seeds new-category creation.
 - Category, Tag, and Member management routes retain an opened entity independently of filtered resource snapshots so a mutation or toolbar change that removes it from current membership cannot invalidate the editor or its focus lifecycle; Categories may reconcile refreshed API deleteability without replacing its draft.
 - Category, Tag, and Member routes pass their URL-owned normalized search, hidden visibility, and applicable typed filters to keyed management resources; the account list widget owns the same for Accounts.
-- The Recurring route launches new and existing definitions in the app-shell editor with drafts bound to the launch pathname; it owns its search query, preserves a definition fragment while that query changes, passes the query to the backend-filtered next-due snapshot, re-resolves restored history fragments into fresh drafts from that snapshot or an exact read when filtered out, treats only exact-read missing responses as unavailable, preserves the fragment with Retry after transient failures before handing linked edits to the app-shell editor, and restores Clear-filter focus to the visible search field or compact Controls trigger; user-visible resolution, overlay ordering, close, and focus behavior follow [Recurring transactions and definitions](../../../docs/webui-design.md#recurring-transactions-and-definitions).
 - A failed register entity-filter lookup warns without navigating, while an intervening register URL change or page unmount aborts and discards its delayed result.
 - A page that coordinates a local panel or restructure dialog retains its opener and restores focus on close; use a visible page control or the compact Controls trigger as the fallback when that opener no longer exists.
 - Category and Tag group routes use canonical `/categories/group?prefix=FQN` and `/tags/group?prefix=FQN` forms; leaf routes retain numeric IDs.

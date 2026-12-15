@@ -10,17 +10,14 @@ export {
   recurringDefinitionRecordsFromTemplate,
   recurringDefinitionRecordsFromTransaction,
 } from "./recurring-definition-draft";
+export { RecurringListWidget } from "./recurring-list-widget";
 export {
   confirmNextRecurringDefinitionPosted,
   getPendingPostedRecurringDefinitionConfirmationIds,
   invalidateRecurringDefinitionMutationCaches,
-  RecurringPageContent,
   refreshAfterRecurringDefinitionConfirmation,
   refreshAfterRecurringDefinitionMutation,
   revealRecurringDefinitionActionRow,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "./recurring-page-content";
-export {
-  refreshMountedRecurringDefinitions,
-  useRecurringDefinitionsResource,
-} from "./use-recurring-definitions-resource";
+export { refreshMountedRecurringDefinitions } from "./use-recurring-definitions-resource";
