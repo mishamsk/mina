@@ -145,7 +145,7 @@ export const replaceHouseholdConfig = <ThrowOnError extends boolean = false>(opt
 /**
  * List pages.
  *
- * Lists each built-in page once in catalog order, including entity detail templates, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
+ * Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
  */
 export const listPages = <ThrowOnError extends boolean = false>(options?: Options<ListPagesData, ThrowOnError>): RequestResult<ListPagesResponses, ListPagesErrors, ThrowOnError> => (options?.client ?? client).get<ListPagesResponses, ListPagesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

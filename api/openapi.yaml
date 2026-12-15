@@ -297,7 +297,7 @@ paths:
       tags:
         - pages
       summary: List pages.
-      description: Lists each built-in page once in catalog order, including entity detail templates, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
+      description: Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"

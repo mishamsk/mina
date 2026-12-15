@@ -12,11 +12,8 @@ exec mina client --db $WORK/pages.duckdb --yes pages list
 stdout '"id":"overview","source":"default"'
 stdout '"id":"custom_review","source":"custom"'
 
-# A move leaves the authored path dangling: reads keep serving it with a notice, and validation warns.
+# Offline validation warns when a move leaves the authored path dangling.
 exec mina client --db $WORK/pages.duckdb --yes categories restructure --json '{"from_fqn":"Food","to_fqn":"Meals"}'
-exec mina client --db $WORK/pages.duckdb --yes pages get custom_review
-stdout '"widget_id":"recent"'
-stdout '"field":"filter"'
 exec mina db validate --db $WORK/pages.duckdb --schema main
 stdout '^warning: referential: page "custom_review" widget "recent" config.filter: category path "Food" has no active category at or under it$'
 

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/cases"
+
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
 	"github.com/mishamsk/mina/internal/services/values"
@@ -134,8 +136,9 @@ func (s *Service) List(ctx context.Context) ([]Summary, error) {
 			custom = append(custom, Summary{ID: page.ID, Title: titles[page.ID], Source: SourceCustom})
 		}
 	}
+	fold := cases.Fold()
 	slices.SortFunc(custom, func(a, b Summary) int {
-		if order := strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)); order != 0 {
+		if order := strings.Compare(fold.String(a.Title), fold.String(b.Title)); order != 0 {
 			return order
 		}
 		return strings.Compare(a.ID, b.ID)

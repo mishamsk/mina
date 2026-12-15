@@ -84,6 +84,7 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 
 	// An identical copy of the default is still a stored override until deleted.
 	putPage(t, client, "overview", defaultOverviewDefinition)
+	requireDefinition(t, "frozen copy", getPage(t, client, "overview", nil).Definition, defaultOverviewDefinition)
 	if pages := listPages(t, client); pages[0].Source != httpclient.PageSourceOverride {
 		t.Fatalf("copy of the default listed as %+v", pages[0])
 	}
@@ -95,10 +96,12 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 	again, err := client.REST().DeletePageWithResponse(ctx, "overview")
 	requireClientResponse(t, "reset overview without a stored row", err, again.StatusCode(), http.StatusNotFound, again.Body)
 
-	putPage(t, client, "custom_review", `{"id":"custom_review","title":"review","widgets":[{"id":"balances","kind":"balances","config":{}}]}`)
+	putPage(t, client, "custom_review", `{"id":"custom_review","title":"Alpha","widgets":[{"id":"balances","kind":"balances","config":{}}]}`)
 	putPage(t, client, "custom_budget", `{"id":"custom_budget","title":"Review","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
-	putPage(t, client, "custom_alpha", `{"id":"custom_alpha","title":"Alpha","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
-	wantOrder := []string{"overview", "custom_alpha", "custom_budget", "custom_review"}
+	putPage(t, client, "custom_alpha", `{"id":"custom_alpha","title":"review","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
+	putPage(t, client, "custom_a", `{"id":"custom_a","title":"Σ","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
+	putPage(t, client, "custom_b", `{"id":"custom_b","title":"ς","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
+	wantOrder := []string{"overview", "custom_review", "custom_alpha", "custom_budget", "custom_a", "custom_b"}
 	gotOrder := []string{}
 	for _, page := range listPages(t, client) {
 		gotOrder = append(gotOrder, page.Id)
@@ -182,6 +185,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "duplicate widget IDs", body: `{"id":"overview","title":"Overview","widgets":[{"id":"w","kind":"balances","config":{}},{"id":"w","kind":"month_pulse","config":{}}]}`, fragment: "widgets[1].id"},
 		{name: "primary not on page", body: `{"id":"overview","title":"Overview","primary_widget":"x","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "primary_widget"},
 		{name: "unknown top-level property", body: `{"id":"overview","title":"Overview","editable":true,"widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "editable"},
+		{name: "trailing JSON", body: widget("balances", `{}`) + " {}", fragment: "invalid JSON request body"},
 		{name: "malformed JSON", body: `{"id":`, fragment: "invalid JSON request body"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -209,7 +213,7 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	pantry := client.Scenario().AccountWithType("Merchants:Pantry", httpclient.WritableAccountTypeFlow).AccountId
 	definition := fmt.Sprintf(`{"id":"custom_review","title":"Review","widgets":[`+
 		`{"id":"balances","kind":"balances","config":{}},`+
-		`{"id":"food","kind":"transactions","config":{"form":"preview","limit":5,"filter":"category:\"Food:*\" or category:#%d or member:Avery"}},`+
+		`{"id":"food","kind":"transactions","config":{"form":"preview","limit":5,"filter":"category:\"Food:*\" or category:#%d or (category:\"Food:*\" and member:Avery)"}},`+
 		`{"id":"not_food","kind":"transactions","config":{"form":"preview","limit":5,"filter":"not category:\"Food:*\""}},`+
 		`{"id":"flow","kind":"flow_report","config":{"breakdown":"accounts","excluded_contributor_id":["account:%d"]}}]}`, groceries, pantry)
 	putPage(t, client, "custom_review", definition)
@@ -247,6 +251,25 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	putPage(t, reopened, "custom_review", strings.Replace(repaired, `Meals:*`, `Food:*`, 1))
 }
 
+func TestPageKeepsCancelledRecurringProvenance(t *testing.T) {
+	client := apptest.New(t)
+	refs := createRecurringDefinitionRefs(t, client, "Page")
+	created := createRecurringDefinition(t, client, recurringDefinitionRequest("Video", refs, "-10.00000000", "10.00000000", intervalRule(2, "WEEK"), "2026-12-01"))
+	id := created.JSON201.RecurringDefinitionId
+	byID := fmt.Sprintf(`{"id":"provenance","kind":"transactions","config":{"form":"preview","limit":3,"filter":"recurring_definition:#%d"}}`, id)
+	const byName = `{"id":"named","kind":"transactions","config":{"form":"preview","limit":3,"filter":"not recurring_definition:Video"}}`
+	const page = `{"id":"overview","title":"Overview","widgets":[%s]}`
+	putPage(t, client, "overview", fmt.Sprintf(page, byID+","+byName))
+
+	cancelled, err := client.REST().DeleteRecurringDefinitionWithResponse(context.Background(), id)
+	requireClientResponse(t, "cancel recurring definition", err, cancelled.StatusCode(), http.StatusNoContent, cancelled.Body)
+	want := []httpclient.PageNotice{{WidgetId: "named", Field: "filter", Message: `recurring definition "Video" is not active`}}
+	if notices := getPage(t, client, "overview", nil).Notices; !reflect.DeepEqual(notices, want) {
+		t.Fatalf("notices after cancellation = %+v, want %+v", notices, want)
+	}
+	putPage(t, client, "overview", fmt.Sprintf(page, byID))
+}
+
 func TestPageAuditKeepsOnlyAcceptedWriteBodies(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
@@ -256,6 +279,8 @@ func TestPageAuditKeepsOnlyAcceptedWriteBodies(t *testing.T) {
 	requireClientResponse(t, "reject page write", err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
 	deleted, err := client.REST().DeletePageWithResponse(ctx, "custom_review")
 	requireClientResponse(t, "delete page", err, deleted.StatusCode(), http.StatusNoContent, deleted.Body)
+	again, err := client.REST().DeletePageWithResponse(ctx, "custom_review")
+	requireClientResponse(t, "reject missing page deletion", err, again.StatusCode(), http.StatusNotFound, again.Body)
 
 	operation := "putPage"
 	entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
@@ -279,7 +304,15 @@ func TestPageAuditKeepsOnlyAcceptedWriteBodies(t *testing.T) {
 		}
 	}
 	deleteOperation := "deletePage"
-	if deletes := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &deleteOperation}); deletes.TotalCount != 1 || deletes.Entries[0].ResponseStatus != http.StatusNoContent {
+	deletes := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &deleteOperation})
+	statuses := map[int]bool{}
+	for _, entry := range deletes.Entries {
+		statuses[entry.ResponseStatus] = true
+		if entry.RequestJsonPresent || entry.ResponseJsonPresent {
+			t.Fatalf("page delete audit retained a body: %+v", entry)
+		}
+	}
+	if deletes.TotalCount != 2 || !statuses[http.StatusNoContent] || !statuses[http.StatusNotFound] {
 		t.Fatalf("page delete audit entries = %+v", deletes)
 	}
 }

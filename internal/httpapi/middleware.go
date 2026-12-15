@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -89,14 +90,14 @@ func openAPIRequestValidationMiddleware(spec *openapi3.T, clock Clock) func(http
 			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
 		},
 	})
-	queryValidator := openAPIQueryParameterValidationMiddleware(spec)
+	bindingValidator := openAPIBindingValidationMiddleware(spec)
 
 	return func(next http.Handler) http.Handler {
-		return validator(queryValidator(next))
+		return validator(bindingValidator(next))
 	}
 }
 
-func openAPIQueryParameterValidationMiddleware(spec *openapi3.T) func(http.Handler) http.Handler {
+func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) http.Handler {
 	router := mustOpenAPIRouter(spec)
 
 	return func(next http.Handler) http.Handler {
@@ -105,6 +106,17 @@ func openAPIQueryParameterValidationMiddleware(spec *openapi3.T) func(http.Handl
 			if err != nil {
 				next.ServeHTTP(w, r)
 				return
+			}
+
+			// Both kin-openapi and the generated binder decode only the first JSON value.
+			// A whole-page replacement must consume exactly one complete document.
+			if route.Operation.OperationID == "putPage" {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || !json.Valid(body) {
+					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")
+					return
+				}
+				r.Body = io.NopCloser(bytes.NewReader(body))
 			}
 
 			// kin-openapi validates declared query parameters but intentionally

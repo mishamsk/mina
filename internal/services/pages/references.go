@@ -90,10 +90,15 @@ func termReferences(field string, terms []transactions.FilterExpression, negated
 // problems checks every widget's references against one read of stored entities, in widget then field order.
 func (p decodedPage) problems(refs References) []problem {
 	result := []problem{}
+	seen := make(map[problem]bool)
 	for index, config := range p.configs {
 		for _, ref := range config.references() {
 			if message, ok := refs.check(ref); !ok {
-				result = append(result, problem{widget: index, field: ref.field, message: message})
+				issue := problem{widget: index, field: ref.field, message: message}
+				if !seen[issue] {
+					seen[issue] = true
+					result = append(result, issue)
+				}
 			}
 		}
 	}
@@ -150,7 +155,7 @@ func (r References) check(ref reference) (string, bool) {
 		}
 		message = fmt.Sprintf("%s %q is not active", ref.kind, ref.name)
 	}
-	if ref.negated {
+	if ref.negated && (ref.scoped || ref.id > 0) {
 		message += "; under not, the filter can match every row"
 	}
 	return message, false

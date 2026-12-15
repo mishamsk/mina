@@ -2951,7 +2951,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/pages",
 			Summary:     "List pages.",
-			Description: "Lists each built-in page once in catalog order, including entity detail templates, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.",
+			Description: "Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.",
 			CLI:         CLIOperation{Area: "pages", Name: "list"},
 			Input:       InputDescriptor{},
 			Invoke:      invokeListPages,
