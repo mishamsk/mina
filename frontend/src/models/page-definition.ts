@@ -1,4 +1,8 @@
-import type { HouseholdFlowReportQuery, ListAccountsQuery } from "@/api";
+import type {
+  HouseholdFlowReportQuery,
+  ListAccountsQuery,
+  ListRecurringDefinitionsData,
+} from "@/api";
 
 /**
  * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
@@ -25,6 +29,10 @@ export type AccountListWidgetConfig = Readonly<
   readonly hide_zero_balances?: boolean;
 };
 
+export type RecurringListWidgetConfig = Readonly<
+  Pick<NonNullable<ListRecurringDefinitionsData["query"]>, "q">
+>;
+
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
 export interface TransactionsWidgetConfig {
@@ -39,6 +47,7 @@ export type PageWidget =
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
+  | PageWidgetOf<"recurring_list", RecurringListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
 
 export type WidgetKind = PageWidget["kind"];
@@ -87,4 +96,12 @@ export const accountsPageDefinition: PageDefinition = {
   title: "Accounts",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "account_list", config: {} }],
+};
+
+/** Mina's default Recurring page. */
+export const recurringPageDefinition: PageDefinition = {
+  id: "recurring",
+  title: "Recurring",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "recurring_list", config: {} }],
 };
