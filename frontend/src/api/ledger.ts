@@ -34,6 +34,7 @@ import type {
   ListAccountsData,
   ListCategoriesData,
   ListTagsData,
+  ListTransactionsData,
   ReconciliationStatus,
   RestructureRequest,
   SetHiddenByPathRequest,
@@ -662,6 +663,9 @@ export type ListAccountsQuery = NonNullable<ListAccountsData["query"]>;
 
 export type ListCategoriesQuery = NonNullable<ListCategoriesData["query"]>;
 export type ListTagsQuery = NonNullable<ListTagsData["query"]>;
+
+/** The transaction list request query, every field optional as the request names it. */
+export type ListTransactionsQuery = NonNullable<ListTransactionsData["query"]>;
 
 export interface AccountsManagementParams {
   readonly accountTypes: readonly AccountType[];
