@@ -71,6 +71,9 @@ test("a custom page is linked after the reference pages and disappears when dele
 
   await page.goto("/overview");
   const pagesGroup = page.getByRole("region", { name: "Pages" });
+  await expect(
+    page.getByRole("link", { name: /^(Templates|E2E Review|Status)$/i }),
+  ).toHaveText([/Templates/i, "E2E Review", /Status/i]);
   await pagesGroup.getByRole("link", { name: "E2E Review" }).click();
 
   await expect(page).toHaveURL(/\/pages\/custom_e2e_review$/);
@@ -88,10 +91,20 @@ test("a custom page is linked after the reference pages and disappears when dele
     `/transactions?${new URLSearchParams({ filter }).toString()}`,
   );
 
+  await putPage(page, {
+    id: "custom_remaining",
+    title: "Remaining page",
+    widgets: [{ id: "pulse", kind: "month_pulse", config: {} }],
+  });
   await deletePage(page, "custom_e2e_review");
   await page.reload();
   await expect(page.getByText("This page no longer exists.")).toBeVisible();
-  await expect(pagesGroup).toHaveCount(0);
+  await expect(
+    pagesGroup.getByRole("link", { name: "Remaining page" }),
+  ).toBeVisible();
+  await expect(
+    pagesGroup.getByRole("link", { name: "E2E Review" }),
+  ).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Overview" }).click();
   await expect(page).toHaveURL(/\/overview$/);
 });
@@ -118,11 +131,18 @@ test("a widget warns in place when its saved path no longer resolves", async ({
   expect(moved.ok(), await moved.text()).toBe(true);
 
   await page.goto("/pages/custom_e2e_food");
-  await expect(page.getByTestId("widget-notices")).toContainText(
+  const preview = page
+    .getByTestId("widget-with-notices")
+    .filter({ has: page.getByRole("heading", { name: "Recent activity" }) });
+  const warning = preview.getByTestId("widget-notices");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText(
     'category path "Food" has no active category at or under it',
   );
   await expect(page.getByRole("heading", { name: "Balances" })).toBeVisible();
-  await expect(
-    page.getByText("No transactions match this filter."),
-  ).toBeVisible();
+  const result = preview.getByText("No transactions match this filter.");
+  await expect(result).toBeVisible();
+  expect((await warning.boundingBox())!.y).toBeLessThan(
+    (await result.boundingBox())!.y,
+  );
 });

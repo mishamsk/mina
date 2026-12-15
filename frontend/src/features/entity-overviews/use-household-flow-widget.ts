@@ -12,8 +12,10 @@ import {
   householdFlowSelectionQuery,
 } from "@/api";
 import {
+  getLoadedWidgetResourceKeys,
   getWidgetResource,
   getWidgetsSnapshot,
+  invalidateHouseholdFlowRequest,
   setHouseholdFlowWidgetSession,
   setWidgetResource,
   setWidgetResourceError,
@@ -103,7 +105,7 @@ const loadHouseholdFlow = async (
     previous.dataset.configuration.excluded_contributor_ids.length > 0 &&
     result.data.configuration.excluded_contributor_ids.length === 0
   ) {
-    setWidgetResource("householdFlow", key, previous, generation);
+    invalidateHouseholdFlowRequest(key);
     for (const [widgetKey, session] of Object.entries(
       getWidgetsSnapshot().householdFlowSessions,
     )) {
@@ -133,6 +135,9 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
       queries.set(key, query);
     }
   }
+  for (const key of getLoadedWidgetResourceKeys("householdFlow")) {
+    if (!queries.has(key)) invalidateHouseholdFlowRequest(key);
+  }
   await Promise.all([...queries.values()].map(loadHouseholdFlow));
 };
 
@@ -145,17 +150,23 @@ export const useHouseholdFlowWidget = (
   config: HouseholdFlowReportQuery,
 ) => {
   const session = useHouseholdFlowWidgetSession(widgetKey);
-  const query = householdFlowWidgetQuery(config, session?.controls);
+  const sameConfig =
+    session !== undefined &&
+    householdFlowRequestKey(session.config) === householdFlowRequestKey(config);
+  const query = householdFlowWidgetQuery(
+    config,
+    sameConfig ? session.controls : undefined,
+  );
   const requestKey = householdFlowRequestKey(query);
   const view = useWidgetResourceView("householdFlow", requestKey);
   const month = localYearMonth();
 
   // Refresh finds loaded flow widgets through their sessions.
   useEffect(() => {
-    if (!getWidgetsSnapshot().householdFlowSessions[widgetKey]) {
+    if (!sameConfig) {
       setHouseholdFlowWidgetSession(widgetKey, { config, controls: undefined });
     }
-  }, [config, widgetKey]);
+  }, [config, sameConfig, widgetKey]);
 
   useEffect(() => {
     if (!widgetResourceNeedsLoad("householdFlow", requestKey)) {

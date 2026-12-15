@@ -386,7 +386,7 @@ const BreakdownControl = ({
       aria-labelledby={titleId}
       data-testid="entity-overview-breakdown"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id={titleId}
           className="font-heading text-sm font-semibold uppercase"

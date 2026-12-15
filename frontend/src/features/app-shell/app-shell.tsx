@@ -120,6 +120,7 @@ import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly customTitle?: boolean;
   readonly entryModalRestoreTarget?: boolean;
   readonly icon: PixelIcon;
   readonly label: string;
@@ -329,11 +330,18 @@ const SidebarNav = ({
           }}
         >
           <item.icon className="size-4 shrink-0" aria-hidden="true" />
-          <span className={cn(collapsed && "sr-only")}>{item.label}</span>
+          <span
+            className={cn(
+              collapsed && "sr-only",
+              item.customTitle && "min-w-0 truncate normal-case",
+            )}
+          >
+            {item.label}
+          </span>
         </NavLink>
       );
 
-      return collapsed ? (
+      return collapsed || item.customTitle ? (
         <Tooltip
           key={typeof item.to === "string" ? item.to : item.label}
           label={item.label}
@@ -497,46 +505,47 @@ const NavigationSections = ({
   readonly primaryNavItems: readonly NavItem[];
   readonly showLogout: boolean;
 }) => (
-  <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3">
-    <div className="flex flex-col gap-2">
-      <CommandPaletteButton
-        collapsed={collapsed}
-        onOpen={onOpenCommandPalette}
-      />
-    </div>
+  <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3">
+      <div className="flex flex-col gap-2">
+        <CommandPaletteButton
+          collapsed={collapsed}
+          onOpen={onOpenCommandPalette}
+        />
+      </div>
 
-    <SidebarNav
-      collapsed={collapsed}
-      items={primaryNavItems}
-      onNavigate={onNavigate}
-    />
-
-    <section className="flex flex-col gap-2">
-      <p
-        className={cn(
-          "text-pixel text-muted-foreground px-2 text-xs",
-          "text-[var(--frame-muted)]",
-          collapsed && "sr-only",
-        )}
-      >
-        Reference
-      </p>
       <SidebarNav
         collapsed={collapsed}
-        items={referenceNavItems}
+        items={primaryNavItems}
         onNavigate={onNavigate}
       />
-    </section>
 
-    <PageNavigationSection
-      collapsed={collapsed}
-      navigation={pageNavigation}
-      onNavigate={onNavigate}
-    />
+      <section className="flex flex-col gap-2">
+        <p
+          className={cn(
+            "text-pixel text-muted-foreground px-2 text-xs",
+            "text-[var(--frame-muted)]",
+            collapsed && "sr-only",
+          )}
+        >
+          Reference
+        </p>
+        <SidebarNav
+          collapsed={collapsed}
+          items={referenceNavItems}
+          onNavigate={onNavigate}
+        />
+      </section>
 
-    <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+      <PageNavigationSection
+        collapsed={collapsed}
+        navigation={pageNavigation}
+        onNavigate={onNavigate}
+      />
 
-    <div className="mt-auto flex flex-col gap-3">
+      <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+    </div>
+    <div className="flex shrink-0 flex-col gap-3 p-3 pt-0">
       <Separator />
       <SidebarNav
         collapsed={collapsed}
@@ -776,6 +785,7 @@ export const AppShell = () => {
       .filter((page) => page.source === "custom")
       .map((page) => ({
         icon: Notes,
+        customTitle: true,
         label: page.title,
         to: `/pages/${page.id}`,
       })),

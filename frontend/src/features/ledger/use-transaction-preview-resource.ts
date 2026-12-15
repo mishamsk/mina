@@ -6,6 +6,7 @@ import {
   fetchMissingAccounts,
   fetchTransactionPage,
 } from "@/api";
+import type { TransactionsPreviewConfig } from "@/models/page-definition";
 import { transactionFilterUsesRelativeTime } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
@@ -13,7 +14,6 @@ import {
 } from "@/models/transaction-sorting";
 import {
   getLoadedWidgetResourceKeys,
-  getWidgetResource,
   getWidgetsSnapshot,
   setWidgetResource,
   setWidgetResourceError,
@@ -23,11 +23,10 @@ import {
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
-export interface TransactionPreviewParams {
-  /** Fixed filter expression, sent as written. */
-  readonly filter?: string;
-  readonly limit: number;
-}
+export type TransactionPreviewParams = Pick<
+  TransactionsPreviewConfig,
+  "filter" | "limit"
+>;
 
 /** Previews share snapshots by fixed filter and limit. */
 const transactionPreviewKey = (params: TransactionPreviewParams): string =>
@@ -131,9 +130,9 @@ export const useTransactionPreviewResource = (
 
   useEffect(() => {
     const keyParams = JSON.parse(key) as TransactionPreviewParams;
-    const revalidate =
-      transactionFilterUsesRelativeTime({ filterText: keyParams.filter }) &&
-      !getWidgetResource("transactionPreview", key).loading;
+    const revalidate = transactionFilterUsesRelativeTime({
+      filterText: keyParams.filter,
+    });
     if (!revalidate && !widgetResourceNeedsLoad("transactionPreview", key)) {
       return;
     }

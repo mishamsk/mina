@@ -12,6 +12,7 @@ import type {
   TransactionsWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { localTodayISODate } from "@/utils/date";
 
 import { AmountText } from "./amount-text";
 import {
@@ -24,7 +25,7 @@ import {
   transactionClassLabel,
   transactionHasMoreParts,
 } from "./format";
-import { ClassIcon, StatusIcon } from "./line-icons";
+import { ClassIcon, OverdueMarker, StatusIcon } from "./line-icons";
 import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import { ReportPreview } from "./report-preview";
@@ -78,10 +79,10 @@ const RecentActivityLine = ({
   const displayStatus = lineStatus(transaction);
   const amounts = lineDisplayAmounts(transaction);
   const hasMoreParts = transactionHasMoreParts(transaction);
-  const amountDeemphasized =
-    displayStatus === "pending" ||
-    displayStatus === "mixed" ||
-    displayStatus === "cancelled";
+  const amountDeemphasized = displayStatus !== undefined;
+  const overdue =
+    displayStatus === "expected" &&
+    transaction.initiated_date < localTodayISODate();
   const lineInactive = displayStatus === "cancelled";
 
   return (
@@ -99,7 +100,7 @@ const RecentActivityLine = ({
           to={`/transactions?transaction=${transaction.transaction_id}`}
           data-testid="overview-recent-activity-link"
           className={cn(
-            "grid min-h-16 grid-cols-[1.75rem_4rem_1.75rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0",
+            "grid min-h-16 grid-cols-[1.75rem_4rem_1fr] items-center gap-2 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0 @lg:grid-cols-[1.75rem_4rem_1.75rem_minmax(0,1fr)_auto] @lg:gap-3",
             "hover:bg-muted focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
             lineInactive && "text-muted-foreground line-through",
           )}
@@ -114,13 +115,14 @@ const RecentActivityLine = ({
               {dateParts.year}
             </span>
           </span>
-          <span className="inline-grid size-6 place-items-center">
+          <span className="flex flex-wrap items-center gap-1 @lg:flex-col">
             {displayStatus ? (
               <StatusIcon focusable={false} status={displayStatus} />
             ) : null}
+            {overdue ? <OverdueMarker focusable={false} /> : null}
           </span>
-          <span className="min-w-0">
-            <span className="block truncate font-mono text-sm font-semibold">
+          <span className="col-span-full min-w-0 @lg:col-auto">
+            <span className="block font-mono text-sm font-semibold wrap-anywhere @lg:truncate">
               {transaction.display_title}
             </span>
             {memo ? (
@@ -131,13 +133,12 @@ const RecentActivityLine = ({
               </Tooltip>
             ) : null}
           </span>
-          <span className="flex max-w-56 min-w-0 flex-nowrap justify-end gap-1 overflow-hidden">
+          <span className="col-span-full flex min-w-0 flex-wrap justify-end gap-1 @lg:col-auto @lg:max-w-56">
             {amounts.map((amount, index) => (
               <AmountText
                 key={`${amount.currency}:${amount.amount}:${index}`}
                 amount={amount}
                 chip
-                overflowTooltip
                 className={cn(
                   "max-w-full min-w-0",
                   amountDeemphasized && "text-muted-foreground bg-card",
@@ -147,7 +148,6 @@ const RecentActivityLine = ({
                   transaction.transaction_class !== "currency_exchange"
                 }
                 tone="neutral"
-                truncate
               />
             ))}
             {hasMoreParts ? (
@@ -178,8 +178,11 @@ const TransactionsPreview = ({
   );
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-labelledby={titleId}>
-      <div className="flex items-center justify-between gap-3">
+    <section
+      className="@container flex min-w-0 flex-col gap-3"
+      aria-labelledby={titleId}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id={titleId}
           className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
@@ -203,7 +206,7 @@ const TransactionsPreview = ({
           data-testid="transactions-preview-scope"
         >
           Newest {limit} matching{" "}
-          <code className="font-mono text-[var(--frame-foreground)]">
+          <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
             {filter}
           </code>
         </p>

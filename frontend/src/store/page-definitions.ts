@@ -94,7 +94,7 @@ export const setPageSummaries = (summaries: readonly PageSummary[]): void =>
 
 export const setPageSummariesError = (message: string): void =>
   pagesStore.setState(
-    { summariesErrorMessage: message },
+    { summaries: undefined, summariesErrorMessage: message },
     false,
     "PagesStore/setPageSummariesError",
   );

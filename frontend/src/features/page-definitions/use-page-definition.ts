@@ -6,6 +6,7 @@ import {
   listPages,
   type PageDefinition,
   type PageNotice,
+  type PageRecord,
 } from "@/api";
 import {
   setPageRecord,
@@ -28,12 +29,19 @@ export type PageResource =
   | { readonly status: "missing" }
   | {
       readonly status: "ready";
+      readonly source: PageRecord["source"];
       readonly definition: PageDefinition;
       readonly notices: readonly PageNotice[];
     };
 
+const pendingReads = new Map<string, symbol>();
+
 const loadPageDefinition = async (pageId: string): Promise<void> => {
+  const request = Symbol(pageId);
+  pendingReads.set(pageId, request);
   const result = await getPage({ path: { page_id: pageId } });
+  if (pendingReads.get(pageId) !== request) return;
+  pendingReads.delete(pageId);
   if (result.data) {
     setPageRecord(pageId, result.data);
   } else if (result.response?.status === 404) {
@@ -60,6 +68,7 @@ export const usePageDefinition = (pageId: string): PageResource => {
   if (view.record) {
     return {
       status: "ready",
+      source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,
     };

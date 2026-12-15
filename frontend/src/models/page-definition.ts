@@ -8,6 +8,7 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  TransactionsPreviewWidgetConfig,
 } from "@/api";
 
 /**
@@ -58,13 +59,8 @@ export type TemplateListWidgetConfig = Readonly<
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
 /** Read-only recent lines link to Transactions on Overview and custom pages and open detail in place in full-width Category and Tag previews. */
-export interface TransactionsPreviewConfig {
-  readonly form: "preview";
-  /** Number of rows. */
-  readonly limit: number;
-  /** Fixed filter expression of a compact preview. */
-  readonly filter?: string;
-}
+export type TransactionsPreviewConfig =
+  Readonly<TransactionsPreviewWidgetConfig>;
 
 /**
  * The full browser with detail and Edit mode, its fields named as the

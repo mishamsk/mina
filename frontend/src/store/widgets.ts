@@ -256,3 +256,14 @@ export const setHouseholdFlowWidgetSession = (
     "WidgetsStore/setHouseholdFlowWidgetSession",
   );
 };
+/** Drop a superseded request without allowing an earlier load to republish it. */
+export const invalidateHouseholdFlowRequest = (key: string): void =>
+  updateWidgetResource(
+    "householdFlow",
+    key,
+    (resource) => ({
+      ...emptyWidgetResource,
+      generation: resource.generation + 1,
+    }),
+    "invalidateHouseholdFlowRequest",
+  );

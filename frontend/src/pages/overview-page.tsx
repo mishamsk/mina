@@ -16,6 +16,11 @@ export const OverviewPage = () => {
       <PageHeader
         title={page.status === "ready" ? page.definition.title : "Overview"}
         titleId="overview-title"
+        titleClassName={
+          page.status === "ready" && page.source === "override"
+            ? "wrap-anywhere normal-case!"
+            : undefined
+        }
         titleTabIndex={-1}
         eyebrow="Household pulse"
         help={

@@ -10,7 +10,6 @@ import {
   Repeat,
   Scissors,
   Trash,
-  WarningDiamond,
 } from "pixelarticons/react";
 import {
   type FocusEvent,
@@ -96,7 +95,7 @@ import {
   transactionHasMoreParts,
 } from "./format";
 import { FqnPath } from "./fqn-path";
-import { ClassIcon, StatusIcon } from "./line-icons";
+import { ClassIcon, OverdueMarker, StatusIcon } from "./line-icons";
 import { MemberChip } from "./member-chip";
 import { MixedSentinel, MorePartsIndicator } from "./mixed-sentinel";
 import {
@@ -1980,25 +1979,7 @@ export const TransactionBrowser = ({
                               data-testid="transaction-status-indicators"
                             >
                               <StatusIcon status={displayStatus} />
-                              {displayStatus === "expected" &&
-                              overdueExpected ? (
-                                <Tooltip
-                                  label="Overdue expected transaction"
-                                  className="inline-flex size-6 shrink-0"
-                                >
-                                  <span
-                                    aria-label="Overdue"
-                                    className="inline-flex size-6 items-center justify-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)] text-[var(--color-class-adjustment-ink)] shadow-[var(--shadow-chip)]"
-                                    data-testid="recurring-overdue-marker"
-                                    role="img"
-                                  >
-                                    <WarningDiamond
-                                      aria-hidden="true"
-                                      className="size-4"
-                                    />
-                                  </span>
-                                </Tooltip>
-                              ) : null}
+                              {overdueExpected ? <OverdueMarker /> : null}
                             </div>
                           ) : null}
                         </div>

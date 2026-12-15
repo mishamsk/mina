@@ -5,7 +5,10 @@ import {
   fetchMembersPage,
   type MembersManagementParams,
 } from "@/api";
-import { refreshLedgerLookups } from "@/features/ledger";
+import {
+  refreshLedgerLookups,
+  refreshTransactionPreviews,
+} from "@/features/ledger";
 import {
   clearMembersPageLoading,
   getMembersSnapshot,
@@ -122,7 +125,7 @@ export const refreshMembersAfterMutation = async (options?: {
     invalidateTransactionPages();
   }
   const membersRefreshed = await refreshMembersPage(options?.includeHidden);
-  await refreshLedgerLookups();
+  await Promise.all([refreshLedgerLookups(), refreshTransactionPreviews()]);
   return membersRefreshed;
 };
 

@@ -1,5 +1,6 @@
 import { Navigate, useParams } from "react-router";
 
+import { PageHelp } from "@/components/page-help";
 import { PageHeader } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
 
@@ -31,6 +32,13 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
     >
       <PageHeader
         title={title}
+        titleClassName="wrap-anywhere normal-case!"
+        help={
+          <PageHelp label="Custom page help">
+            This page shows a saved layout of household widgets. Reload to see
+            changes made through the API, CLI or MCP.
+          </PageHelp>
+        }
         titleId="custom-page-title"
         titleTabIndex={-1}
         eyebrow="Custom page"

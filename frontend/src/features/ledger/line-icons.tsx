@@ -10,6 +10,7 @@ import {
   Shuffle,
   Switch,
   Wallet,
+  WarningDiamond,
 } from "pixelarticons/react";
 import type { ComponentType, SVGProps } from "react";
 
@@ -134,6 +135,27 @@ interface StatusIconProps {
   readonly focusable?: boolean;
   readonly status: TransactionDisplayStatus;
 }
+
+export const OverdueMarker = ({
+  focusable = true,
+}: {
+  readonly focusable?: boolean;
+}) => (
+  <Tooltip
+    focusable={focusable}
+    label="Overdue expected transaction"
+    className="inline-flex size-6 shrink-0"
+  >
+    <span
+      aria-label="Overdue"
+      className="inline-flex size-6 items-center justify-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)] text-[var(--color-class-adjustment-ink)] shadow-[var(--shadow-chip)]"
+      data-testid="recurring-overdue-marker"
+      role="img"
+    >
+      <WarningDiamond aria-hidden="true" className="size-4" />
+    </span>
+  </Tooltip>
+);
 
 export const StatusIcon = ({
   className,

@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Every mount repeats the definition read; a loaded record renders at once and is replaced when the read returns, and nothing substitutes a browser default while loading.
+- Every mount repeats the definition read; a loaded record renders at once while the read runs. Only the latest read for each page may publish a result.
 - A 404 read is a missing page, distinct from a failed read with Retry.
 
 ## Boundaries

@@ -97,10 +97,10 @@ const partyBalanceLabel = (amount: string): string => {
 };
 
 const BalancesSkeleton = () => (
-  <div className="grid gap-4 xl:grid-cols-2" aria-label="Loading balances">
+  <div className="grid gap-4 @4xl:grid-cols-2" aria-label="Loading balances">
     {Array.from({ length: 2 }).map((_, groupIndex) => (
-      <Card key={groupIndex}>
-        <CardHeader className="grid-cols-[1fr_auto]">
+      <Card key={groupIndex} className="@container/balance">
+        <CardHeader className="grid-cols-1 @sm/balance:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <Skeleton className="h-5 w-28" />
             <Skeleton className="mt-2 h-3 w-20" />
@@ -115,7 +115,7 @@ const BalancesSkeleton = () => (
             {Array.from({ length: 3 }).map((_, rowIndex) => (
               <li
                 key={rowIndex}
-                className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[var(--hairline)] py-3 first:border-t-0"
+                className="grid min-h-16 grid-cols-1 items-center gap-3 border-t border-[var(--hairline)] py-3 first:border-t-0 @sm/balance:grid-cols-[minmax(0,1fr)_auto]"
               >
                 <div className="min-w-0">
                   <Skeleton className="h-5 w-40 max-w-full" />
@@ -136,7 +136,7 @@ const BalancesSkeleton = () => (
 const BalanceRow = ({ row }: { readonly row: AccountBalanceRow }) => (
   <li
     data-testid="overview-balance-row"
-    className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[var(--hairline)] py-3 first:border-t-0"
+    className="grid min-h-16 grid-cols-1 items-center gap-3 border-t border-[var(--hairline)] py-3 first:border-t-0 @sm/balance:grid-cols-[minmax(0,1fr)_auto]"
   >
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <AccountDisplayLabel
@@ -202,15 +202,16 @@ const BalanceGroups = ({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid gap-4 @4xl:grid-cols-2">
       {groups.map((group) => (
         <Card
           key={`${group.accountType}:${group.root}`}
+          className="@container/balance"
           data-testid="overview-balance-group"
         >
-          <CardHeader className="grid-cols-[1fr_auto]">
+          <CardHeader className="grid-cols-1 @sm/balance:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
-              <CardTitle className="font-heading text-base font-bold uppercase">
+              <CardTitle className="font-heading text-base font-bold wrap-anywhere uppercase">
                 <Link
                   to={`/accounts/group?prefix=${encodeURIComponent(group.root)}`}
                   className="focus-visible:outline-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -267,7 +268,10 @@ export const BalancesWidget = () => {
   );
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby={titleId}>
+    <section
+      className="@container flex min-w-0 flex-col gap-3"
+      aria-labelledby={titleId}
+    >
       <h2
         id={titleId}
         className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"

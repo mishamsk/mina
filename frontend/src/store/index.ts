@@ -240,6 +240,7 @@ export {
   getLoadedWidgetResourceKeys,
   getWidgetResource,
   getWidgetsSnapshot,
+  invalidateHouseholdFlowRequest,
   setHouseholdFlowWidgetSession,
   setWidgetResource,
   setWidgetResourceError,

@@ -51,7 +51,7 @@ const WidgetNotices = ({
     {notices.map((notice) => (
       <li key={`${notice.field}:${notice.message}`} className="flex gap-2">
         <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
+        <span className="min-w-0 wrap-anywhere">
           Saved configuration <code className="font-mono">{notice.field}</code>:{" "}
           {notice.message}
         </span>
@@ -79,7 +79,10 @@ const HostedWidget = ({
     <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />
   );
   return widgetNotices.length > 0 ? (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div
+      className="flex min-w-0 flex-col gap-3"
+      data-testid="widget-with-notices"
+    >
       <WidgetNotices notices={widgetNotices} />
       {rendered}
     </div>

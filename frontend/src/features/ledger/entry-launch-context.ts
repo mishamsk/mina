@@ -83,7 +83,9 @@ export const captureTransactionEntryLaunchContext =
           ) ?? localTodayISODate())
         : undefined;
     const transactionsSnapshot = getTransactionsSnapshot();
-    const storedPageId = storedPageIdFromPathname(window.location.pathname);
+    const storedPageId = storedPageIdFromPathname(
+      window.location.pathname.replace(/\/+$/, ""),
+    );
     if (storedPageId !== undefined) {
       return { recentTransactions: storedPageRecentTransactions(storedPageId) };
     }
