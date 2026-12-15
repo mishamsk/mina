@@ -1,5 +1,5 @@
 export { TemplateEditorModal } from "./template-editor-modal";
-export { TemplatesPageContent } from "./templates-page-content";
+export { TemplateListWidget } from "./template-list-widget";
 export { transactionTemplateRecordsFromTransaction } from "./transaction-template-draft";
 export {
   refreshTransactionTemplates,

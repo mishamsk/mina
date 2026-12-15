@@ -51,6 +51,9 @@ const widgetUrl = (prefix: string): WidgetUrl => ({
   },
 });
 
+/** Bare URL parameters for route controls outside widgets. */
+export const unprefixedUrl = widgetUrl("");
+
 /** Scopes URL parameter names to `name` for the page's primary widget and `<widgetId>.<name>` for every other widget. */
 export const useWidgetUrl = (widgetId: string): WidgetUrl => {
   const primaryWidget = useContext(PrimaryWidgetContext);
