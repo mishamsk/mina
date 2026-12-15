@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
+  TransactionsPreviewConfig,
   TransactionsWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
@@ -25,6 +26,7 @@ import {
 } from "./format";
 import { ClassIcon, StatusIcon } from "./line-icons";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
+import { TransactionsBrowserWidget } from "./transactions-browser-widget";
 import {
   retryTransactionPreview,
   useTransactionPreviewResource,
@@ -156,10 +158,10 @@ const RecentActivityLine = ({
   );
 };
 
-/** The `transactions` kind; its preview form lists the newest lines compactly, linking into Transactions. */
-export const TransactionsWidget = ({
+/** The preview form lists the newest lines compactly, linking into Transactions. */
+const TransactionsPreview = ({
   config,
-}: WidgetProps<TransactionsWidgetConfig>) => {
+}: WidgetProps<TransactionsPreviewConfig>) => {
   const { limit } = config;
   const titleId = useId();
   const preview = useTransactionPreviewResource({ limit });
@@ -224,3 +226,14 @@ export const TransactionsWidget = ({
     </section>
   );
 };
+
+/** The `transactions` kind; mounts only the configured form and its data. */
+export const TransactionsWidget = ({
+  config,
+  ...props
+}: WidgetProps<TransactionsWidgetConfig>) =>
+  config.form === "full" ? (
+    <TransactionsBrowserWidget config={config} {...props} />
+  ) : (
+    <TransactionsPreview config={config} {...props} />
+  );

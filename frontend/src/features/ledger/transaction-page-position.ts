@@ -1,4 +1,5 @@
 import type { TransactionClass } from "@/api";
+import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   normalizeTransactionFilters,
   transactionClasses,
@@ -178,6 +179,63 @@ export const writeTransactionFiltersToSearchParams = (
     next.set("page", String(defaultTransactionPage));
   }
 
+  return next;
+};
+
+/** Every list parameter of the Transactions browser; overlay parameters such as `transaction` and `entry` are not among them. */
+const transactionListParamNames = [
+  "filter",
+  "class",
+  "q",
+  "sort",
+  "sortDir",
+  "page",
+  "pageSize",
+  "anchor_date",
+] as const;
+
+/**
+ * Adds a full Transactions widget's configured list state to a URL that
+ * carries none of the list parameters, present-but-empty ones included,
+ * keeping every other parameter; otherwise, or when the configuration sets
+ * nothing, returns `params` itself.
+ */
+export const prefillTransactionListUrl = (
+  params: URLSearchParams,
+  config: TransactionsFullConfig,
+): URLSearchParams => {
+  if (transactionListParamNames.some((name) => params.has(name))) {
+    return params;
+  }
+  const filters = normalizeTransactionFilters({
+    classes: config.transaction_class ?? [],
+    ...(config.filter !== undefined ? { filterText: config.filter } : {}),
+    search: config.search,
+  });
+  const sorted = config.sort !== undefined || config.sort_dir !== undefined;
+  if (
+    filters.classes.length === 0 &&
+    filters.filterText === undefined &&
+    filters.search === undefined &&
+    !sorted
+  ) {
+    return params;
+  }
+  const next = new URLSearchParams(params);
+  for (const transactionClass of filters.classes) {
+    next.append("class", transactionClass);
+  }
+  if (filters.filterText !== undefined) {
+    next.set("filter", filters.filterText);
+  }
+  if (filters.search !== undefined) {
+    next.set("q", filters.search);
+  }
+  next.set("page", String(defaultTransactionPage));
+  if (sorted) {
+    next.set("sort", config.sort ?? defaultTransactionSort);
+    next.set("sortDir", config.sort_dir ?? defaultTransactionSortDirection);
+  }
   return next;
 };
 
