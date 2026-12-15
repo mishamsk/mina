@@ -1,6 +1,6 @@
 import { AlertCircle } from "lucide-react";
 import { useEffect } from "react";
-import { RouterProvider } from "react-router";
+import { RouterProvider } from "react-router/dom";
 
 import { ErrorBoundary } from "./components/error-boundary";
 import { AppTooltipProvider } from "./components/tooltip";

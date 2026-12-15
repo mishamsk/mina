@@ -3043,6 +3043,7 @@ export const EntryPanel = ({
     : undefined;
   const entryPanelRef = useRef<HTMLElement>(null);
   const entryScrollRegionRef = useRef<HTMLDivElement>(null);
+  const attentionButtonRef = useRef<HTMLButtonElement>(null);
   const entityPickerHandlesRef = useRef(new Map<string, EntityPickerHandle>());
   const registerEntityPickerHandle = useCallback(
     (handle: EntityPickerHandle | null) => {
@@ -3885,7 +3886,14 @@ export const EntryPanel = ({
   }, []);
 
   const measureAttentionErrors = useCallback(() => {
-    setAttentionErrorCount(offscreenFieldErrors().length);
+    const count = offscreenFieldErrors().length;
+    const button = attentionButtonRef.current;
+    if (count === 0 && button && document.activeElement === button) {
+      button
+        .closest<HTMLElement>("[data-transaction-entry-modal]")
+        ?.focus({ preventScroll: true });
+    }
+    setAttentionErrorCount(count);
   }, [offscreenFieldErrors]);
 
   useLayoutEffect(() => {
@@ -4374,6 +4382,16 @@ export const EntryPanel = ({
     setConfirmTemplateReplaceOpen(false);
   }, [applyTemplate, pendingTemplateApplication]);
 
+  const focusAfterClearRef = useRef(false);
+  useEffect(() => {
+    if (focusAfterClearRef.current) {
+      focusAfterClearRef.current = false;
+      entityPickerHandlesRef.current
+        .get("entry-template")
+        ?.focus({ preventScroll: true });
+    }
+  }, [pickerLifecycle]);
+
   const resetCreateDraft = useCallback(async () => {
     if (clearingDraft) {
       return;
@@ -4397,6 +4415,7 @@ export const EntryPanel = ({
     restoredSavedDraftRef.current = false;
     setDraftPersistence("ordinary");
     setDraft(seedDraftDates(blankDraft));
+    focusAfterClearRef.current = true;
     setPickerLifecycle((current) => current + 1);
     setPendingTemplateApplication(undefined);
     setConfirmTemplateReplaceOpen(false);
@@ -4410,8 +4429,7 @@ export const EntryPanel = ({
     setExchangeRate(undefined);
     setExchangeRateError(undefined);
     setClearingDraft(false);
-    focusTemplatePicker();
-  }, [clearingDraft, draft.activeTab, focusTemplatePicker, seedDraftDates]);
+  }, [clearingDraft, draft.activeTab, seedDraftDates]);
 
   const requestClearDraft = useCallback(() => {
     templateApplicationRequestGenerationRef.current += 1;
@@ -6824,17 +6842,17 @@ export const EntryPanel = ({
                 {generalError}
               </p>
             ) : null}
-            {attentionErrorCount > 0 ? (
-              <button
-                type="button"
-                className="font-heading w-full border-2 border-[var(--color-class-adjustment-ink)] bg-[var(--color-class-adjustment-bright)] px-2 py-1 text-left text-xs font-semibold text-[var(--color-class-adjustment-ink)] uppercase"
-                onClick={() => focusFirstError(false)}
-              >
-                {attentionErrorCount}{" "}
-                {attentionErrorCount === 1 ? "field needs" : "fields need"}{" "}
-                attention
-              </button>
-            ) : null}
+            <button
+              ref={attentionButtonRef}
+              type="button"
+              hidden={attentionErrorCount === 0}
+              className="font-heading w-full border-2 border-[var(--color-class-adjustment-ink)] bg-[var(--color-class-adjustment-bright)] px-2 py-1 text-left text-xs font-semibold text-[var(--color-class-adjustment-ink)] uppercase"
+              onClick={() => focusFirstError(false)}
+            >
+              {attentionErrorCount}{" "}
+              {attentionErrorCount === 1 ? "field needs" : "fields need"}{" "}
+              attention
+            </button>
             <div className="flex items-center justify-between gap-3">
               <div className="text-muted-foreground flex min-w-0 flex-1 items-center font-mono text-sm">
                 {replacement ? (
