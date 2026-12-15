@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   type AccountRecordsPageParams,
@@ -21,6 +21,7 @@ import {
   getTransactionsSnapshot,
   groupRegisterPageKey,
   type GroupRegisterPageSnapshot,
+  invalidateAccountHeader,
   setAccountHeader,
   setAccountHeaderError,
   setAccountHeaderLoading,
@@ -284,7 +285,6 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
 
 export const useAccountHeaderResource = (accountId: number) => {
   const header = useAccountHeaderView(accountId);
-  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const snapshot = getAccountsSnapshot();
     if (
@@ -335,11 +335,11 @@ export const useAccountHeaderResource = (accountId: number) => {
       active = false;
       clearAccountHeaderLoading(accountId, generation);
     };
-  }, [header.generation, header.snapshot, accountId, attempt]);
+  }, [header.generation, header.snapshot, accountId]);
 
   return {
     ...header,
-    retry: () => setAttempt((value) => value + 1),
+    retry: () => invalidateAccountHeader(accountId),
   };
 };
 

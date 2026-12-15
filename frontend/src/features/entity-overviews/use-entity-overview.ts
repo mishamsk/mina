@@ -72,8 +72,13 @@ export const useEntityOverview = (
     request && "entityId" in request ? request.entityId : undefined;
   const fqn = request && "fqn" in request ? request.fqn : undefined;
   const refresh = useCallback(() => {
+    setState((current) =>
+      current.requestKey === requestKey && current.report
+        ? { ...current, errorMessage: undefined }
+        : current,
+    );
     setRetryToken((current) => current + 1);
-  }, []);
+  }, [requestKey]);
 
   useEffect(() => {
     let currentRequest: EntityOverviewRequest | undefined;
@@ -133,16 +138,14 @@ export const useEntityOverview = (
     };
   }, [config, entityId, entityKind, fqn, requestKey, retryToken, scopeKind]);
 
-  const loaded = state.requestKey === requestKey && Boolean(state.report);
   useEffect(() => {
-    if (!loaded) return;
     window.addEventListener(transactionEntrySavedEvent, refresh);
     window.addEventListener(inflationIndexLoadedEvent, refresh);
     return () => {
       window.removeEventListener(transactionEntrySavedEvent, refresh);
       window.removeEventListener(inflationIndexLoadedEvent, refresh);
     };
-  }, [loaded, refresh]);
+  }, [refresh]);
 
   // A chart-control response changes only the dataset; the page refresh owns
   // the rest of the report and its alert. After a failed page refresh the

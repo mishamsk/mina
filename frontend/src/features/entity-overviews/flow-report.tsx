@@ -1192,13 +1192,6 @@ const FlowReportController = ({
   const historyRangeGeneration = useRef(0);
   const failedSelection = useRef<HouseholdFlowSelection | undefined>(undefined);
 
-  useEffect(
-    () => () => {
-      requestGeneration.current += 1;
-    },
-    [],
-  );
-
   const requestHistoryRange = useCallback(async (): Promise<void> => {
     const generation = ++historyRangeGeneration.current;
     const result = await fetchAccountingHistoryRange();
