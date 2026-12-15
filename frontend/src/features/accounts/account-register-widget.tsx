@@ -257,20 +257,22 @@ const Register = ({
         showRunningBalance={prefix === undefined}
         totalCount={registerSnapshot?.totalCount}
       />
-      <Toast
-        key={filterNotice ?? "empty-filter-notice"}
-        className="text-[var(--color-class-adjustment-ink)]"
-        containerClassName={
-          registerDetail.notice
-            ? "compact-shell:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] bottom-16"
-            : undefined
-        }
-        durationMs={toastDurationMs}
-        message={filterNotice}
-        onDismiss={() => {
-          setFilterNotice(undefined);
-        }}
-      />
+      {prefix !== undefined && (
+        <Toast
+          key={filterNotice ?? "empty-filter-notice"}
+          className="text-[var(--color-class-adjustment-ink)]"
+          containerClassName={
+            registerDetail.notice
+              ? "compact-shell:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] bottom-16"
+              : undefined
+          }
+          durationMs={toastDurationMs}
+          message={filterNotice}
+          onDismiss={() => {
+            setFilterNotice(undefined);
+          }}
+        />
+      )}
       <Toast
         containerClassName={
           "notice" in scope && scope.notice

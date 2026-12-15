@@ -38,7 +38,6 @@ interface UseTransactionDateJumpOptions {
   readonly page: number;
   readonly pageSize: number;
   readonly params: TransactionPageParams;
-  readonly retryDateJumps?: boolean;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
   ) => TransactionFilters;
@@ -55,7 +54,6 @@ export const useTransactionDateJump = ({
   page,
   pageSize,
   params,
-  retryDateJumps,
   readFiltersFromSearchParams = readTransactionFiltersFromSearchParams,
   setSearchParams,
 }: UseTransactionDateJumpOptions) => {
@@ -107,9 +105,16 @@ export const useTransactionDateJump = ({
       setDateJumpLoading(true);
       try {
         const result = await jumpToTransactionDatePage(
-          { ...params, anchorDate, offset: 0 },
+          {
+            anchorDate,
+            filters: params.filters,
+            includeExpectedByDefault: params.includeExpectedByDefault,
+            limit: pageSize,
+            offset: 0,
+            sort: params.sort,
+            sortDirection: params.sortDirection,
+          },
           () => activeDateJumpIdRef.current === jumpId,
-          retryDateJumps ? params : undefined,
         );
         if (!result) {
           return;
@@ -150,8 +155,10 @@ export const useTransactionDateJump = ({
     [
       page,
       pageSize,
-      params,
-      retryDateJumps,
+      params.filters,
+      params.includeExpectedByDefault,
+      params.sort,
+      params.sortDirection,
       readFiltersFromSearchParams,
       setSearchParams,
     ],

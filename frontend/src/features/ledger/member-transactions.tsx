@@ -85,7 +85,6 @@ export const MemberTransactions = ({
   const browser = useTransactionBrowserPage({
     filters,
     readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
-    retryDateJumps: true,
     searchParams,
     setSearchParams,
   });
@@ -363,7 +362,6 @@ export const MemberTransactions = ({
           onPreviousPage={() => {
             browser.setPage(Math.max(defaultTransactionPage, browser.page - 1));
           }}
-          onRetryRefresh={browser.retryPageLoad}
           onPostTransaction={browser.postTransaction}
           onRecoverTransactionAmountConflict={recoverTransactionAmountConflict}
           onSetEditMode={browser.setEditMode}

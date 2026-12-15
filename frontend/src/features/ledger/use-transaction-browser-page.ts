@@ -99,7 +99,6 @@ export type TransactionAmountDisplayMode = "native" | "usd";
 
 interface UseTransactionBrowserPageOptions {
   readonly filters: TransactionFilters;
-  readonly retryDateJumps?: boolean;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
   ) => TransactionFilters;
@@ -109,7 +108,6 @@ interface UseTransactionBrowserPageOptions {
 
 export const useTransactionBrowserPage = ({
   filters,
-  retryDateJumps,
   readFiltersFromSearchParams,
   searchParams,
   setSearchParams,
@@ -168,9 +166,8 @@ export const useTransactionBrowserPage = ({
   const { page, pageSize, sort, sortDirection } =
     readTransactionPageFromSearchParams(searchParams);
   const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
-  const params: TransactionPageParams = useMemo(
+  const unanchoredParams: TransactionPageParams = useMemo(
     () => ({
-      anchorDate,
       filters,
       includeExpectedByDefault: true,
       limit: pageSize,
@@ -178,7 +175,7 @@ export const useTransactionBrowserPage = ({
       sort,
       sortDirection,
     }),
-    [anchorDate, filters, page, pageSize, sort, sortDirection],
+    [filters, page, pageSize, sort, sortDirection],
   );
   const {
     cancelDateJump,
@@ -193,8 +190,7 @@ export const useTransactionBrowserPage = ({
     anchorDate,
     page,
     pageSize,
-    params,
-    retryDateJumps,
+    params: unanchoredParams,
     readFiltersFromSearchParams,
     setSearchParams,
   });
@@ -204,12 +200,18 @@ export const useTransactionBrowserPage = ({
       cancelDateJump();
     }
   }, [cancelDateJump, dateJumpEnabled]);
+  const params: TransactionPageParams = useMemo(
+    () => ({
+      ...unanchoredParams,
+      anchorDate,
+    }),
+    [anchorDate, unanchoredParams],
+  );
   const {
     lookups,
     page: pageResource,
     retryPage,
   } = useTransactionsResource(params);
-  const failedJumpDate = retryDateJumps && pageResource.failedJumpDate;
   const displayedSnapshot = pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
   const transactions = displayedSnapshot?.transactions;
@@ -1254,11 +1256,7 @@ export const useTransactionBrowserPage = ({
     pendingAmountSave,
     postTransaction,
     refreshErrorMessage,
-    retryPageLoad: lookups.errorMessage
-      ? undefined
-      : failedJumpDate
-        ? () => void jumpToDate(failedJumpDate)
-        : retryPage,
+    retryPageLoad: !lookups.errorMessage ? retryPage : undefined,
     pageStale: pageResource.stale,
     selectPageTransactions,
     selectTransactionRange,

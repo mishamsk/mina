@@ -58,7 +58,6 @@ export interface FeaturedBalancesSnapshot {
 }
 
 interface TransactionPageError {
-  readonly failedJumpDate?: string;
   readonly message: string;
 }
 
@@ -134,7 +133,6 @@ export const useTransactionPageView = (params: TransactionsPageParams) => {
       return {
         displayedSnapshot: snapshot ?? fallbackSnapshot,
         errorMessage: state.pageErrors[key]?.message,
-        failedJumpDate: state.pageErrors[key]?.failedJumpDate,
         generation: state.pageGeneration,
         loading: state.loadingPageKey === requestKey,
         refreshFailed: state.refreshFailedPageKeys[key] ?? false,
@@ -221,7 +219,6 @@ export const setTransactionPage = (
   transactions: readonly Transaction[],
   loadingParams: TransactionsPageParams,
   pageErrorsAtRequestStart: TransactionsState["pageErrors"],
-  jumpSource?: TransactionsPageParams,
 ): void => {
   const key = transactionPageKey({
     ...params,
@@ -239,15 +236,6 @@ export const setTransactionPage = (
       }
       if (pageErrors[sourceKey] === pageErrorsAtRequestStart[sourceKey]) {
         delete pageErrors[sourceKey];
-      }
-      if (jumpSource) {
-        const origin = transactionPageKey(jumpSource);
-        if (
-          pageErrors[origin]?.failedJumpDate &&
-          pageErrors[origin] === pageErrorsAtRequestStart[origin]
-        ) {
-          delete pageErrors[origin];
-        }
       }
       delete refreshFailedPageKeys[key];
       delete stalePageKeys[key];
@@ -438,7 +426,6 @@ export const markOtherTransactionPagesStale = (
 export const setTransactionPageError = (
   params: TransactionsPageParams,
   errorMessage: string,
-  failedJumpDate?: string,
 ): void => {
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
@@ -446,7 +433,7 @@ export const setTransactionPageError = (
     (state) => ({
       pageErrors: {
         ...state.pageErrors,
-        [pageKey]: { message: errorMessage, failedJumpDate },
+        [pageKey]: { message: errorMessage },
       },
       loadingPageGeneration:
         state.loadingPageKey === requestKey
