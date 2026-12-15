@@ -174,6 +174,7 @@ export const TagListWidget = ({
 
   return (
     <ReferenceListFrame
+      title="Tags"
       widgetId={widgetId}
       actions={
         <Button

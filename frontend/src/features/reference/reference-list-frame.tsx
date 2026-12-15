@@ -6,11 +6,13 @@ import { PrimaryWidgetContext } from "@/features/widget-url";
 
 export const ReferenceListFrame = ({
   actions,
+  title,
   toolbar,
   widgetId,
   children,
 }: {
   readonly actions: ReactNode;
+  readonly title: string;
   readonly toolbar: ReactNode;
   readonly widgetId: string;
   readonly children: ReactNode;
@@ -28,6 +30,9 @@ export const ReferenceListFrame = ({
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <h2 className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase">
+        {title}
+      </h2>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {toolbar}
         {actions}
