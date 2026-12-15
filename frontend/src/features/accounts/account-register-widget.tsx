@@ -126,7 +126,7 @@ const GroupRegister = ({
     }),
     [page, pageSize, prefix],
   );
-  const resource = useGroupRegisterResource(params);
+  const resource = useGroupRegisterResource(params, showRegister);
   if (!showRegister) return null;
 
   return (

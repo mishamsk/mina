@@ -65,6 +65,7 @@ type RegisterFetchResult =
   | Awaited<ReturnType<typeof fetchGroupRecordsPage>>;
 
 interface RegisterResourceOptions<Params> {
+  readonly visible?: boolean;
   readonly clearRegisterPageLoading: (
     params: Params,
     generation: number,
@@ -182,8 +183,12 @@ const useRegisterPageResource = <Params>({
   setRegisterPage,
   setRegisterPageError,
   setRegisterPageLoading,
+  visible = true,
 }: RegisterResourceOptions<Params>) => {
   const lookups = useLedgerLookupsView();
+  // Start both reads immediately. A failed hidden read resumes on first display.
+  const loadRecords = visible || !register.errorMessage;
+  const loadLookups = visible || !lookups.errorMessage;
   const records = register.displayedSnapshot?.records ?? emptyRecords;
   const transactionIds = useMemo(
     () => records.map((record) => record.transaction_id),
@@ -201,6 +206,7 @@ const useRegisterPageResource = <Params>({
   );
 
   useEffect(() => {
+    if (!loadRecords) return;
     const snapshot = getAccountsSnapshot();
     const key = registerPageKey(params);
     if (
@@ -238,6 +244,7 @@ const useRegisterPageResource = <Params>({
   }, [
     clearRegisterPageLoading,
     fetchRegisterPage,
+    loadRecords,
     params,
     register.generation,
     registerPageKey,
@@ -248,6 +255,7 @@ const useRegisterPageResource = <Params>({
   ]);
 
   useEffect(() => {
+    if (!loadLookups) return;
     const snapshot = getTransactionsSnapshot();
     if (snapshot.lookups || snapshot.lookupsLoading) {
       return;
@@ -260,7 +268,7 @@ const useRegisterPageResource = <Params>({
       active = false;
       clearLedgerLookupsLoading();
     };
-  }, []);
+  }, [loadLookups]);
 
   return {
     lookups,
@@ -343,7 +351,10 @@ export const useAccountHeaderResource = (accountId: number) => {
   };
 };
 
-export const useGroupRegisterResource = (params: GroupRegisterParams) => {
+export const useGroupRegisterResource = (
+  params: GroupRegisterParams,
+  visible: boolean,
+) => {
   const register = useGroupRegisterPageView(params);
 
   return useRegisterPageResource({
@@ -355,5 +366,6 @@ export const useGroupRegisterResource = (params: GroupRegisterParams) => {
     setRegisterPage: setGroupRegisterPage,
     setRegisterPageError: setGroupRegisterPageError,
     setRegisterPageLoading: setGroupRegisterPageLoading,
+    visible,
   });
 };
