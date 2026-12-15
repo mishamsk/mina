@@ -39,6 +39,8 @@ type Client struct {
 	app    *runtime.App
 	clock  runtime.Clock
 	closed bool
+
+	transactionGate bool
 }
 
 // FakeClock is a test clock for runtime-owned current-time decisions.
@@ -175,7 +177,7 @@ type clientOptions struct {
 	runtimeOptions            runtime.Options
 	processDB                 *ProcessDB
 	duckDBTimeZone            string
-	transactionGate           *TransactionGate
+	transactionGate           bool
 }
 
 // ProcessDB is a reusable in-memory DuckDB process handle for app tests.
@@ -616,12 +618,12 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	}
 
 	processDB := opts.processDB
-	if opts.transactionGate != nil {
+	if opts.transactionGate {
 		if processDB != nil || opts.duckDBTimeZone != "" {
 			return nil, fmt.Errorf("transaction gate owns its DuckDB process; do not combine it with a process DB or DuckDB timezone")
 		}
 		var err error
-		processDB, err = openTransactionGateProcessDB(t, opts.transactionGate)
+		processDB, err = openTransactionGateProcessDB(t)
 		if err != nil {
 			return nil, err
 		}
@@ -666,12 +668,10 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		rest:  restClient,
 		app:   appInstance,
 		clock: opts.runtimeOptions.Dependencies.Clock,
+
+		transactionGate: opts.transactionGate,
 	}
 	t.Cleanup(client.Close)
-	if opts.transactionGate != nil {
-		// Runs before client.Close so a commit still held by a failed test cannot block app shutdown.
-		t.Cleanup(opts.transactionGate.disarm)
-	}
 
 	return client, nil
 }

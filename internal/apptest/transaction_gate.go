@@ -15,89 +15,75 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 )
 
-// transactionGateConnections lets one transaction stay open at its held commit while another runs.
+// transactionGateConnections lets the held transaction keep one connection while the competing request uses the other.
 const transactionGateConnections = 2
 
-// TransactionGate makes database transactions overlap by construction instead of by scheduling luck.
-type TransactionGate struct {
-	mu      sync.Mutex
-	armed   bool
-	holding bool
-	held    chan struct{}
-	release chan struct{}
-}
-
-// NewTransactionGate returns a gate for WithTransactionGate and RunOverlappingRequests.
-func NewTransactionGate() *TransactionGate {
-	return &TransactionGate{}
-}
-
-// WithTransactionGate runs the test app on a dedicated in-memory DuckDB whose transactions pass through gate.
-func WithTransactionGate(gate *TransactionGate) Option {
+// WithTransactionGate runs the test app on a dedicated in-memory DuckDB whose transactions RunOverlappingRequests can hold at commit.
+func WithTransactionGate() Option {
 	return func(opts *clientOptions) {
-		opts.transactionGate = gate
+		opts.transactionGate = true
 	}
 }
 
 // RunOverlappingRequests sends held until its writing transaction is about to commit, then sends competing while that transaction stays uncommitted, and returns both results.
-func RunOverlappingRequests[T any](t testing.TB, gate *TransactionGate, held, competing func(httpclient.RequestEditorFn) T) (T, T) {
+// If held finishes without reaching such a commit, competing is not sent and its result is the zero value.
+func RunOverlappingRequests[T any](t testing.TB, client *Client, held, competing func(httpclient.RequestEditorFn) T) (T, T) {
 	t.Helper()
+	if !client.transactionGate {
+		t.Fatal("RunOverlappingRequests needs a client created WithTransactionGate")
+	}
 
-	noBarrier := func(context.Context, *http.Request) error { return nil }
-	heldSignal := gate.arm()
+	hold := &heldCommit{reached: make(chan bool, 2), release: make(chan struct{})}
+	t.Cleanup(hold.free)
+	markHeld := func(_ context.Context, request *http.Request) error {
+		*request = *request.WithContext(context.WithValue(request.Context(), heldCommitKey{}, hold))
+		return nil
+	}
 	heldResult := make(chan T, 1)
 	go func() {
-		heldResult <- held(noBarrier)
+		heldResult <- held(markHeld)
+		hold.reached <- false
 	}()
-	AwaitSignal(t, heldSignal, "held request commit")
+	var zero T
+	if !AwaitValue(t, hold.reached, "held request commit") {
+		return <-heldResult, zero
+	}
+
 	competingResult := make(chan T, 1)
 	go func() {
-		competingResult <- competing(noBarrier)
+		competingResult <- competing(func(context.Context, *http.Request) error { return nil })
 	}()
 	competed := AwaitValue(t, competingResult, "competing request result")
-	gate.disarm()
+	hold.free()
 	return AwaitValue(t, heldResult, "held request result"), competed
 }
 
-func (g *TransactionGate) arm() <-chan struct{} {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.armed = true
-	g.holding = false
-	g.held = make(chan struct{})
-	g.release = make(chan struct{})
-	return g.held
+type heldCommitKey struct{}
+
+// heldCommit belongs to one held request; only transactions begun with its context marker wait on it.
+type heldCommit struct {
+	reached     chan bool
+	reachedOnce sync.Once
+	release     chan struct{}
+	releaseOnce sync.Once
 }
 
-func (g *TransactionGate) holdCommit() {
-	g.mu.Lock()
-	if !g.armed || g.holding {
-		g.mu.Unlock()
-		return
-	}
-	g.holding = true
-	close(g.held)
-	release := g.release
-	g.mu.Unlock()
-	<-release
+func (h *heldCommit) wait() {
+	h.reachedOnce.Do(func() { h.reached <- true })
+	<-h.release
 }
 
-func (g *TransactionGate) disarm() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.armed {
-		g.armed = false
-		close(g.release)
-	}
+func (h *heldCommit) free() {
+	h.releaseOnce.Do(func() { close(h.release) })
 }
 
-func openTransactionGateProcessDB(t *testing.T, gate *TransactionGate) (*ProcessDB, error) {
+func openTransactionGateProcessDB(t *testing.T) (*ProcessDB, error) {
 	t.Helper()
 	connector, err := duckdb.NewConnector(":memory:", nil)
 	if err != nil {
 		return nil, fmt.Errorf("open gated in-memory duckdb connector: %w", err)
 	}
-	db := sql.OpenDB(gatedConnector{Connector: connector, gate: gate})
+	db := sql.OpenDB(gatedConnector{Connector: connector})
 	db.SetMaxOpenConns(transactionGateConnections)
 	if err := db.PingContext(context.Background()); err != nil {
 		if closeErr := db.Close(); closeErr != nil {
@@ -116,7 +102,6 @@ func openTransactionGateProcessDB(t *testing.T, gate *TransactionGate) (*Process
 
 type gatedConnector struct {
 	*duckdb.Connector
-	gate *TransactionGate
 }
 
 func (c gatedConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -124,13 +109,12 @@ func (c gatedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &gatedConn{Conn: conn.(*duckdb.Conn), gate: c.gate}, nil
+	return &gatedConn{Conn: conn.(*duckdb.Conn)}, nil
 }
 
 type gatedConn struct {
 	*duckdb.Conn
-	gate *TransactionGate
-	tx   *gatedTx
+	tx *gatedTx
 }
 
 func (c *gatedConn) Begin() (driver.Tx, error) {
@@ -142,7 +126,8 @@ func (c *gatedConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.
 	if err != nil {
 		return nil, err
 	}
-	c.tx = &gatedTx{Tx: tx, conn: c}
+	hold, _ := ctx.Value(heldCommitKey{}).(*heldCommit)
+	c.tx = &gatedTx{Tx: tx, hold: hold}
 	return c.tx, nil
 }
 
@@ -156,7 +141,7 @@ func (c *gatedConn) QueryContext(ctx context.Context, query string, args []drive
 	return c.Conn.QueryContext(ctx, query, args)
 }
 
-// noteStatement marks the open transaction as writing when a statement does not start with SELECT; only such transactions are held.
+// noteStatement marks the last begun transaction as writing when a statement does not start with SELECT; only such transactions are held.
 func (c *gatedConn) noteStatement(query string) {
 	if c.tx == nil {
 		return
@@ -169,13 +154,13 @@ func (c *gatedConn) noteStatement(query string) {
 
 type gatedTx struct {
 	driver.Tx
-	conn  *gatedConn
+	hold  *heldCommit
 	wrote bool
 }
 
 func (tx *gatedTx) Commit() error {
-	if tx.wrote {
-		tx.conn.gate.holdCommit()
+	if tx.hold != nil && tx.wrote {
+		tx.hold.wait()
 	}
 	return tx.Tx.Commit()
 }

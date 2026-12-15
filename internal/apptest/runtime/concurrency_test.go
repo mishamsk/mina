@@ -711,8 +711,7 @@ func TestConcurrentDependentMutationsAndReferenceDeletion(t *testing.T) {
 }
 
 func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T) {
-	gate := apptest.NewTransactionGate()
-	client := apptest.New(t, apptest.WithTransactionGate(gate))
+	client := apptest.New(t, apptest.WithTransactionGate())
 	refs := createSearchRefs(t, client)
 	request := httpclient.CreateTransactionRequest{InitiatedDate: apptest.Date("2026-08-19")}
 	for range 20 {
@@ -761,7 +760,7 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 	}
 
 	// A reconciliation stays uncommitted after touching the shared transaction, so a reassignment of another record conflicts by construction.
-	held, conflicting := apptest.RunOverlappingRequests(t, gate, requests[2], requests[0])
+	held, conflicting := apptest.RunOverlappingRequests(t, client, requests[2], requests[0])
 	if held.err != nil || held.status != http.StatusOK {
 		t.Fatalf("held bulk mutation = status %d err %v, want 200; body %s", held.status, held.err, held.body)
 	}
@@ -785,8 +784,7 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 }
 
 func TestConcurrentBulkAccountReplacementConflictRollsBackSelection(t *testing.T) {
-	gate := apptest.NewTransactionGate()
-	client := apptest.New(t, apptest.WithTransactionGate(gate))
+	client := apptest.New(t, apptest.WithTransactionGate())
 	scenario := client.Scenario()
 	source := scenario.AccountWithCurrency("checking:ConcurrentAccountReplace:Source", "USD")
 	replacement := scenario.AccountWithType("people:ConcurrentAccountReplace:Replacement", httpclient.WritableAccountTypeParty)
@@ -827,12 +825,12 @@ func TestConcurrentBulkAccountReplacementConflictRollsBackSelection(t *testing.T
 		}
 		return concurrentHTTPResult{status: response.StatusCode(), body: response.Body}
 	}
-	reconciled, replaced := apptest.RunOverlappingRequests(t, gate, reconcile, replace)
-	if replaced.err != nil || replaced.status != http.StatusConflict {
-		t.Fatalf("concurrent account replacement = status %d err %v, want 409; body %s", replaced.status, replaced.err, replaced.body)
-	}
+	reconciled, replaced := apptest.RunOverlappingRequests(t, client, reconcile, replace)
 	if reconciled.err != nil || reconciled.status != http.StatusOK {
 		t.Fatalf("concurrent reconciliation = status %d err %v, want 200; body %s", reconciled.status, reconciled.err, reconciled.body)
+	}
+	if replaced.err != nil || replaced.status != http.StatusConflict {
+		t.Fatalf("concurrent account replacement = status %d err %v, want 409; body %s", replaced.status, replaced.err, replaced.body)
 	}
 
 	for index, transactionID := range transactionIDs {
