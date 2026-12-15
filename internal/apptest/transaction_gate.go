@@ -25,8 +25,8 @@ func WithTransactionGate() Option {
 	}
 }
 
-// RunOverlappingRequests sends held until its writing transaction is about to commit, then sends competing while that transaction stays uncommitted, and returns both results.
-// If held finishes without reaching such a commit, competing is not sent and its result is the zero value.
+// RunOverlappingRequests sends held until one of its transactions that ran a statement not starting with SELECT is about to commit, then sends competing while that transaction stays uncommitted, and returns both results.
+// A transaction that reads through WITH also counts. If held finishes without such a commit, competing is not sent and its result is the zero value.
 func RunOverlappingRequests[T any](t testing.TB, client *Client, held, competing func(httpclient.RequestEditorFn) T) (T, T) {
 	t.Helper()
 	if !client.transactionGate {
@@ -117,10 +117,6 @@ type gatedConn struct {
 	tx *gatedTx
 }
 
-func (c *gatedConn) Begin() (driver.Tx, error) {
-	return c.BeginTx(context.Background(), driver.TxOptions{})
-}
-
 func (c *gatedConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
 	tx, err := c.Conn.BeginTx(ctx, opts)
 	if err != nil {
@@ -141,25 +137,25 @@ func (c *gatedConn) QueryContext(ctx context.Context, query string, args []drive
 	return c.Conn.QueryContext(ctx, query, args)
 }
 
-// noteStatement marks the last begun transaction as writing when a statement does not start with SELECT; only such transactions are held.
+// noteStatement marks the last begun transaction as holdable when a statement does not start with SELECT.
 func (c *gatedConn) noteStatement(query string) {
 	if c.tx == nil {
 		return
 	}
 	statement := strings.TrimSpace(query)
 	if len(statement) < len("SELECT") || !strings.EqualFold(statement[:len("SELECT")], "SELECT") {
-		c.tx.wrote = true
+		c.tx.holdable = true
 	}
 }
 
 type gatedTx struct {
 	driver.Tx
-	hold  *heldCommit
-	wrote bool
+	hold     *heldCommit
+	holdable bool
 }
 
 func (tx *gatedTx) Commit() error {
-	if tx.hold != nil && tx.wrote {
+	if tx.hold != nil && tx.holdable {
 		tx.hold.wait()
 	}
 	return tx.Tx.Commit()
