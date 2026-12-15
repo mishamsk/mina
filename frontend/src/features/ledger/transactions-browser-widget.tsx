@@ -48,16 +48,15 @@ import { useTransactionBrowserPage } from "./use-transaction-browser-page";
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
- * date jump, Edit mode, inline amounts and detail. It must be the page's
- * primary widget, so its list parameters are the bare Transactions keys. It
- * renders New transaction and its toolbar into the route's header slots when
- * offered, otherwise inline in its own block.
+ * date jump, Edit mode, inline amounts and detail, on the bare Transactions
+ * list parameters. It renders New transaction and its toolbar into the route's
+ * header slots when offered, otherwise inline in its own block.
  */
 export const TransactionsBrowserWidget = ({
   config,
 }: WidgetProps<TransactionsFullConfig>) => {
   const [locationSearchParams, setSearchParams] = useSearchParams();
-  // A URL without any list parameter gets the configuration; this render already reads it so the first request is the configured one.
+  // Reads the prefilled location in this render so the first request already uses the configured values.
   const searchParams = useMemo(
     () => prefillTransactionListUrl(locationSearchParams, config),
     [config, locationSearchParams],

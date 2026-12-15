@@ -10,7 +10,7 @@
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
 - Accounts and Transactions render their header, hand Mina's default definition to the widget host, and, when the definition names a primary widget, provide empty header action and toolbar slots for it to fill; the definition supplies only the title.
-- Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration on every location change; no widget replaces that memory.
+- Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
 - Route-local query updates preserve parameters owned by other layers.
 
 - The Status route registers tab-navigation keyboard help; the active feature owns its additional row shortcuts.

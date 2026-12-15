@@ -60,9 +60,9 @@ Pick the following optional full-form fields from `NonNullable<ListTransactionsD
 
 By the repository owner's direction during review, this rule supersedes "Defaults and URL" and the variant clear criterion under Success Criteria:
 
-- A page holds at most one full transactions widget, and it must be the page's `primary_widget`, so its list keys are the bare Transactions keys; previews are read-only and never driven by URL parameters.
-- When the full widget's location carries none of `filter`, `class`, `q`, `sort`, `sortDir`, `page`, `pageSize` or `anchor_date` (empty or invalid ones count) and the configuration supplies list state, the frontend adds it to the URL with a history replace before the first request, keeping every other parameter; with nothing configured the URL is left alone.
-- Otherwise the URL alone drives the widget with the Transactions screen's existing reads and writes, ignoring the configuration. Clearing is just the URL: filter and sort writes leave `page=1`, so a cleared filter stays cleared. There is no clear marker.
+- A page holds at most one full transactions widget, and it is the page's `primary_widget`. Previews are read-only and never driven by URL parameters.
+- When the full widget's location carries none of `filter`, `class`, `q`, `sort`, `sortDir`, `page`, `pageSize` or `anchor_date` (empty or invalid ones count) and the configuration sets a filter, classes, search or sort, the frontend adds the configured values to the URL with a history replace, keeping every other parameter; the first request already uses them.
+- Otherwise the URL alone drives the widget with the Transactions screen's existing reads and writes, ignoring the configuration. A cleared filter stays cleared because filter writes leave `page=1`; there is no clear marker.
 
 ## Success Criteria
 
