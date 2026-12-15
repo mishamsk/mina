@@ -167,7 +167,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "named series below five", body: widget("flow_report", `{"named_series_count":4}`), fragment: "widgets[0].config.named_series_count"},
 		{name: "future anchor", body: widget("flow_report", `{"anchor_date":"2026-08-15"}`), fragment: "widgets[0].config.anchor_date"},
 		{name: "base month without cpi", body: widget("flow_report", `{"inflation_base_period":"2026-01"}`), fragment: "widgets[0].config.inflation_base_period"},
-		{name: "contributor outside breakdown", body: widget("flow_report", `{"excluded_contributor_id":["account:1"]}`), fragment: "widgets[0].config.excluded_contributor_id[0]"},
+		{name: "contributor outside breakdown", body: widget("flow_report", `{"excluded_contributor_id":["account:1"]}`), fragment: "widgets[0].config.excluded_contributor_id[0]: must be other or a category contributor identity"},
 		{name: "missing contributor account", body: widget("flow_report", `{"breakdown":"accounts","excluded_contributor_id":["other","account:999"]}`), fragment: "widgets[0].config.excluded_contributor_id[1]: account #999 is not active"},
 		{name: "null field", body: widget("flow_report", `{"grain":null}`), fragment: "widgets[0].config.grain"},
 		{name: "non-empty empty config", body: widget("balances", `{"x":1}`), fragment: "widgets[0].config.x"},
@@ -175,6 +175,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "full transactions form", body: widget("transactions", `{"form":"full"}`), fragment: "widgets[0].config"},
 		{name: "preview limit above eight", body: widget("transactions", `{"form":"preview","limit":9}`), fragment: "widgets[0].config.limit"},
 		{name: "filter syntax", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:"}`), fragment: "widgets[0].config.filter"},
+		{name: "missing filter ID", body: widget("transactions", `{"form":"preview","limit":3,"filter":"account:#999"}`), fragment: "widgets[0].config.filter: account #999 is not active"},
 		{name: "unresolved filter name", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:\"Food:Groceries\""}`), fragment: `widgets[0].config.filter: category "Food:Groceries" is not active`},
 		{name: "unpopulated filter path", body: widget("transactions", `{"form":"preview","limit":3,"filter":"not tag:\"Trips:*\""}`), fragment: `widgets[0].config.filter: tag path "Trips" has no active tag at or under it`},
 		{name: "path and body IDs differ", id: "custom_review", body: valid, fragment: "id"},
@@ -185,6 +186,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "duplicate widget IDs", body: `{"id":"overview","title":"Overview","widgets":[{"id":"w","kind":"balances","config":{}},{"id":"w","kind":"month_pulse","config":{}}]}`, fragment: "widgets[1].id"},
 		{name: "primary not on page", body: `{"id":"overview","title":"Overview","primary_widget":"x","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "primary_widget"},
 		{name: "unknown top-level property", body: `{"id":"overview","title":"Overview","editable":true,"widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "editable"},
+		{name: "incomplete definition with trailing JSON", body: `{"id":"overview","title":"Overview"} {}`, fragment: "invalid JSON request body"},
 		{name: "trailing JSON", body: widget("balances", `{}`) + " {}", fragment: "invalid JSON request body"},
 		{name: "malformed JSON", body: `{"id":`, fragment: "invalid JSON request body"},
 	} {
@@ -215,7 +217,8 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 		`{"id":"balances","kind":"balances","config":{}},`+
 		`{"id":"food","kind":"transactions","config":{"form":"preview","limit":5,"filter":"category:\"Food:*\" or category:#%d or (category:\"Food:*\" and member:Avery)"}},`+
 		`{"id":"not_food","kind":"transactions","config":{"form":"preview","limit":5,"filter":"not category:\"Food:*\""}},`+
-		`{"id":"flow","kind":"flow_report","config":{"breakdown":"accounts","excluded_contributor_id":["account:%d"]}}]}`, groceries, pantry)
+		`{"id":"not_pantry","kind":"transactions","config":{"form":"preview","limit":3,"filter":"not account:#%d"}},`+
+		`{"id":"flow","kind":"flow_report","config":{"breakdown":"accounts","excluded_contributor_id":["account:%d"]}}]}`, groceries, pantry, pantry)
 	putPage(t, client, "custom_review", definition)
 	if notices := getPage(t, client, "custom_review", nil).Notices; len(notices) != 0 {
 		t.Fatalf("notices before changes = %+v", notices)
@@ -229,6 +232,7 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	want := []httpclient.PageNotice{
 		{WidgetId: "food", Field: "filter", Message: `category path "Food" has no active category at or under it`},
 		{WidgetId: "not_food", Field: "filter", Message: `category path "Food" has no active category at or under it; under not, the filter can match every row`},
+		{WidgetId: "not_pantry", Field: "filter", Message: fmt.Sprintf("account #%d is not active; under not, the filter can match every row", pantry)},
 		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: fmt.Sprintf("account #%d is not active", pantry)},
 	}
 	if !reflect.DeepEqual(moved.Notices, want) {
@@ -241,14 +245,17 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 		t.Fatalf("full startup validation with dangling page references = %v, want warnings only", err)
 	}
 	reopened := apptest.New(t, apptest.WithDatabasePath(database))
-	repaired := strings.NewReplacer(`Food:*`, `Meals:*`, fmt.Sprintf(`"account:%d"`, pantry), `"other"`).Replace(definition)
+	reopened.Scenario().CategoryWithIntent("Food:Snacks", httpclient.CategoryEconomicIntentExpense)
+	recovered := getPage(t, reopened, "custom_review", nil)
+	requireDefinition(t, "unchanged after path reuse", recovered.Definition, definition)
+	if !reflect.DeepEqual(recovered.Notices, want[2:]) {
+		t.Fatalf("notices after path reuse = %+v, want only the deleted account references", recovered.Notices)
+	}
+	repaired := strings.NewReplacer(fmt.Sprintf("not account:#%d", pantry), "account:*", fmt.Sprintf(`"account:%d"`, pantry), `"other"`).Replace(definition)
 	putPage(t, reopened, "custom_review", repaired)
 	if notices := getPage(t, reopened, "custom_review", nil).Notices; len(notices) != 0 {
 		t.Fatalf("notices after repair = %+v", notices)
 	}
-	// Reusing a vanished path matches the new data again.
-	reopened.Scenario().CategoryWithIntent("Food:Snacks", httpclient.CategoryEconomicIntentExpense)
-	putPage(t, reopened, "custom_review", strings.Replace(repaired, `Meals:*`, `Food:*`, 1))
 }
 
 func TestPageKeepsCancelledRecurringProvenance(t *testing.T) {

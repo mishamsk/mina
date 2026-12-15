@@ -2842,6 +2842,10 @@ export type DeletePageErrors = {
      */
     401: ErrorResponse;
     /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
      * The requested resource was not found.
      */
     404: ErrorResponse;
@@ -2930,6 +2934,10 @@ export type PutPageErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
     /**
      * The route does not support the requested method.
      */

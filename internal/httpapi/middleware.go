@@ -257,15 +257,14 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 // pageDefinitionErrorMessage names the indexed field of a page definition the schema rejected. Errors inside a widget
 // union say only that no branch matched, so the pages decoder reports those from the restored request body.
 func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time) string {
-	if schemaErr.SchemaField == "oneOf" && r.GetBody != nil {
-		if body, err := r.GetBody(); err == nil {
-			data, readErr := io.ReadAll(body)
-			_ = body.Close()
-			if readErr == nil {
-				if _, err := pages.Decode(data, now); err != nil {
-					return err.Error()
-				}
-			}
+	// Schema validation can fail on the first value before the binding guard runs.
+	data, err := io.ReadAll(r.Body)
+	if err != nil || !json.Valid(data) {
+		return "invalid JSON request body"
+	}
+	if schemaErr.SchemaField == "oneOf" {
+		if _, err := pages.Decode(data, now); err != nil {
+			return err.Error()
 		}
 	}
 	field := "page definition"

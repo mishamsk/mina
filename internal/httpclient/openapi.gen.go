@@ -18872,6 +18872,7 @@ type DeletePageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
 }
@@ -18940,6 +18941,7 @@ type PutPageResponse struct {
 	JSON200      *PageRecord
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
 }
 
@@ -25761,6 +25763,13 @@ func ParseDeletePageResponse(rsp *http.Response) (*DeletePageResponse, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -25868,6 +25877,13 @@ func ParsePutPageResponse(rsp *http.Response) (*PutPageResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed

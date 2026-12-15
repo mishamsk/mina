@@ -44,8 +44,8 @@ func decodeEmptyConfig(config object, _ string, _ time.Time) (widgetConfig, erro
 
 // flowReportConfig is a stored Household flow report request.
 type flowReportConfig struct {
-	input     dataaggregates.ReportConfigurationInput
-	breakdown dataaggregates.BreakdownDimension
+	anchor       *values.CivilDate
+	contributors []reference
 }
 
 func decodeFlowReportConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
@@ -113,58 +113,40 @@ func decodeFlowReportConfig(config object, _ string, _ time.Time) (widgetConfig,
 	if err != nil {
 		return nil, err
 	}
-	decoded := flowReportConfig{input: input, breakdown: resolved.BreakdownDimension}
-	for index, contributor := range input.ExcludedContributorIDs {
-		if _, ok := decoded.contributor(contributor); !ok {
-			return nil, invalid(fmt.Sprintf("%s[%d]", config.field("excluded_contributor_id"), index),
-				fmt.Sprintf("must be other or a %s contributor identity", strings.TrimSuffix(string(decoded.breakdown), "s")))
+	decoded := flowReportConfig{anchor: input.AnchorDate}
+	kind := referenceCategory
+	if resolved.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
+		kind = referenceAccount
+	}
+	for index, identity := range input.ExcludedContributorIDs {
+		if identity == "other" {
+			continue
 		}
+		field := fmt.Sprintf("excluded_contributor_id[%d]", index)
+		text, ok := strings.CutPrefix(identity, string(kind)+":")
+		id, err := strconv.ParseInt(text, 10, 64)
+		if !ok || err != nil || id < 1 || strconv.FormatInt(id, 10) != text {
+			return nil, invalid(config.field(field), fmt.Sprintf("must be other or a %s contributor identity", kind))
+		}
+		decoded.contributors = append(decoded.contributors, reference{field: field, kind: kind, id: id})
 	}
 	return decoded, nil
 }
 
-// contributor parses a Household contributor identity: other, account:<id> for Accounts or category:<id> for Categories.
-func (c flowReportConfig) contributor(identity string) (*reference, bool) {
-	if identity == "other" {
-		return nil, true
-	}
-	prefix, kind := "category:", referenceCategory
-	if c.breakdown == dataaggregates.BreakdownDimensionAccounts {
-		prefix, kind = "account:", referenceAccount
-	}
-	text, ok := strings.CutPrefix(identity, prefix)
-	if !ok {
-		return nil, false
-	}
-	id, err := strconv.ParseInt(text, 10, 64)
-	if err != nil || id < 1 || strconv.FormatInt(id, 10) != text {
-		return nil, false
-	}
-	return &reference{kind: kind, id: id}, true
-}
-
 func (c flowReportConfig) references() []reference {
-	result := []reference{}
-	for index, identity := range c.input.ExcludedContributorIDs {
-		if ref, _ := c.contributor(identity); ref != nil {
-			ref.field = fmt.Sprintf("excluded_contributor_id[%d]", index)
-			result = append(result, *ref)
-		}
-	}
-	return result
+	return c.contributors
 }
 
 // checkSavedAnchor rejects a future anchor when the configuration is saved.
 func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
-	if c.input.AnchorDate == nil {
+	if c.anchor == nil {
 		return nil
 	}
-	return dataaggregates.CheckAnchorDate(*c.input.AnchorDate, today)
+	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
 // transactionsPreviewConfig is the compact read-only list of the newest matching lines.
 type transactionsPreviewConfig struct {
-	filter     *string
 	expression transactions.FilterExpression
 }
 
@@ -194,7 +176,7 @@ func decodeTransactionsConfig(config object, _ string, now time.Time) (widgetCon
 	if err != nil {
 		return nil, invalid(config.field("filter"), err.Error())
 	}
-	return transactionsPreviewConfig{filter: filter, expression: expression}, nil
+	return transactionsPreviewConfig{expression: expression}, nil
 }
 
 func (c transactionsPreviewConfig) references() []reference {
