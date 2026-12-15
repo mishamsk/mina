@@ -1,4 +1,8 @@
-import type { HouseholdFlowReportQuery, ListAccountsQuery } from "@/api";
+import type {
+  HouseholdFlowReportQuery,
+  ListAccountsQuery,
+  ListTransactionsQuery,
+} from "@/api";
 
 /**
  * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
@@ -27,11 +31,29 @@ export type AccountListWidgetConfig = Readonly<
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
-export interface TransactionsWidgetConfig {
+/** The compact form: the newest lines, linking into Transactions. */
+export interface TransactionsPreviewConfig {
   readonly form: "preview";
   /** Number of rows. */
   readonly limit: number;
 }
+
+/**
+ * The full browser with detail and Edit mode, its fields named as the
+ * transaction list request names them. The widget writes them into a URL that
+ * carries no list parameter. A page has at most one, as its primary widget.
+ */
+export type TransactionsFullConfig = Readonly<
+  Pick<
+    ListTransactionsQuery,
+    "filter" | "search" | "sort" | "sort_dir" | "transaction_class"
+  >
+> & {
+  readonly form: "full";
+};
+
+export type TransactionsWidgetConfig =
+  TransactionsFullConfig | TransactionsPreviewConfig;
 
 /** A page widget as plain JSON data: a kind plus that kind's configuration. */
 export type PageWidget =
@@ -87,4 +109,12 @@ export const accountsPageDefinition: PageDefinition = {
   title: "Accounts",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "account_list", config: {} }],
+};
+
+/** Mina's default Transactions. */
+export const transactionsPageDefinition: PageDefinition = {
+  id: "transactions",
+  title: "Transactions",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "transactions", config: { form: "full" } }],
 };
