@@ -22,5 +22,5 @@
 ## Boundaries
 
 - Owns the members list, editor, and feature-level resource refreshes.
-- Pages own route registration and header slots. Reference owns the shared toolbar and drill-down UI; Ledger owns lookup and transaction caches.
+- Pages own route registration and header slots. Reference owns the shared toolbar and drill-down state cards. Ledger owns the Member transaction browser and the lookup and transaction caches.
 - Does not own REST endpoint setup, accounting validation, or transaction entry workflows.

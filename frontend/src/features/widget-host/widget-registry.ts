@@ -1,8 +1,12 @@
 import type { ComponentType } from "react";
 
-import { AccountListWidget } from "@/features/accounts";
+import {
+  AccountListWidget,
+  AccountRegisterWidget,
+  AccountSummaryWidget,
+} from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
-import { HouseholdFlowWidget } from "@/features/entity-overviews";
+import { FlowReportWidget } from "@/features/entity-overviews";
 import { TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
@@ -24,9 +28,11 @@ type WidgetRegistry = {
 /** The only place the host learns widget kinds; each kind belongs to the feature that owns its product area. */
 export const widgetRegistry: WidgetRegistry = {
   account_list: AccountListWidget,
+  account_register: AccountRegisterWidget,
+  account_summary: AccountSummaryWidget,
   balances: BalancesWidget,
   category_list: CategoryListWidget,
-  flow_report: HouseholdFlowWidget,
+  flow_report: FlowReportWidget,
   month_pulse: MonthPulseWidget,
   member_list: MemberListWidget,
   recurring_list: RecurringListWidget,

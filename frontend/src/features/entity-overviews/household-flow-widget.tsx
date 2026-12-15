@@ -1,5 +1,5 @@
 import { Reload } from "pixelarticons/react";
-import { useId } from "react";
+import { useContext, useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,10 +9,8 @@ import type {
 } from "@/models/page-definition";
 import { widgetStateKey } from "@/store";
 
-import {
-  FlowReportTopLine,
-  FlowReportVisualization,
-} from "./entity-overview-page";
+import { FlowReportTopLine, FlowReportVisualization } from "./flow-report";
+import { EntityFlowContext, loadEntityReport } from "./use-entity-overview";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
 const FlowReportSkeleton = () => (
@@ -39,8 +37,40 @@ const FlowReportSkeleton = () => (
   </div>
 );
 
-/** The `flow_report` kind: the household flow report, requested with its whole configuration. */
-export const HouseholdFlowWidget = ({
+export const FlowReportWidget = (
+  props: WidgetProps<FlowReportWidgetConfig>,
+) => {
+  const entity = useContext(EntityFlowContext);
+  if (!entity) return <HouseholdFlowWidget {...props} />;
+  const { request, report, setFlowReportDataset } = entity;
+  return (
+    <div className="min-w-0 space-y-6">
+      <FlowReportTopLine dataset={report.dataset} />
+      <FlowReportVisualization
+        categoriesUnavailable={
+          request.entityKind === "category" && request.scopeKind === "leaf"
+        }
+        dataset={report.dataset}
+        load={async (selection) => {
+          const result = await loadEntityReport(
+            request,
+            props.config,
+            selection,
+          );
+          return { data: result.data?.dataset, error: result.error };
+        }}
+        onDatasetChange={setFlowReportDataset}
+        reportKey={JSON.stringify([
+          props.pageId,
+          props.widgetId,
+          report.scope.fqn,
+        ])}
+      />
+    </div>
+  );
+};
+
+const HouseholdFlowWidget = ({
   config,
   pageId,
   widgetId,

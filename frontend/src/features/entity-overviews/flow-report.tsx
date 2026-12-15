@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import {
   Bar,
   CartesianGrid,
@@ -21,26 +21,17 @@ import {
 
 import type {
   AccountingHistoryRange,
-  EntityOverviewRequest,
   HouseholdFlowBreakdownSeries,
   HouseholdFlowDataset,
-  HouseholdFlowEntityResponse,
   HouseholdFlowInflationDisclosure,
   HouseholdFlowMetricValue,
   HouseholdFlowSelection,
-  Transaction,
 } from "@/api";
 import {
   apiErrorMessage,
   fetchAccountingHistoryRange,
-  fetchEntityOverview,
-  getCategory,
-  getMember,
-  getTag,
   householdFlowSelectionFromDataset,
 } from "@/api";
-import { PageHelp } from "@/components/page-help";
-import { Toast, toastDurationMs } from "@/components/toast";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,39 +48,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "@/features/app-shell";
-import {
-  formatDecimalAmount,
-  FqnPath,
-  refreshLedgerLookups,
-  TransactionBrowser,
-  TransactionDetailPanel,
-  useEntityFilterRequestGuard,
-  useLedgerLookupsResource,
-  useTransactionDetail,
-  writeTransactionFiltersToSearchParams,
-} from "@/features/ledger";
-import { ReferenceDrilldownNotFound } from "@/features/reference";
-import {
-  addRequiredTransactionFilterMembership,
-  emptyTransactionFilters,
-  type TransactionFilters,
-  withTransactionFilterEntityScope,
-} from "@/models/transaction-filters";
+import { formatDecimalAmount } from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
-import { useEntityOverview } from "./use-entity-overview";
 import {
   type InflationIndexReadinessState,
   useInflationIndexReadiness,
 } from "./use-inflation-index-readiness";
-
-interface EntityOverviewPageProps {
-  readonly backHref: string;
-  readonly entityKindLabel: "Category" | "Tag";
-  readonly request?: EntityOverviewRequest;
-}
 
 type ChartDatum = Record<string, number | string | null> & {
   readonly period: string;
@@ -1426,343 +1391,5 @@ export const FlowReportVisualization = ({
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
     />
-  );
-};
-
-const noop = () => undefined;
-const noopAsync = () => Promise.resolve();
-
-const TransactionPreview = ({
-  filters,
-  report,
-}: {
-  readonly filters: TransactionFilters;
-  readonly report: HouseholdFlowEntityResponse;
-}) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const lookups = useLedgerLookupsResource();
-  const [filterNotice, setFilterNotice] = useState<string>();
-  const {
-    beginEntityFilterRequest,
-    cancelEntityFilterRequests,
-    completeEntityFilterRequest,
-  } = useEntityFilterRequestGuard();
-  const retryLookups = useCallback(() => {
-    void refreshLedgerLookups();
-  }, []);
-  const detail = useTransactionDetail({
-    lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
-    searchParams,
-    setSearchParams,
-    transactions: report.transactions,
-  });
-  const selectedTransactions: readonly Transaction[] = [];
-  const transactionsParams = writeTransactionFiltersToSearchParams(
-    new URLSearchParams(),
-    filters,
-  );
-  const openTransactionsWithFilters = (
-    nextFilters: TransactionFilters,
-  ): void => {
-    const params = writeTransactionFiltersToSearchParams(
-      new URLSearchParams(),
-      nextFilters,
-    );
-    void navigate(`/transactions?${params.toString()}`);
-  };
-  const addPreviewFilter = async (
-    kind: "category" | "member" | "tag",
-    id: number,
-  ): Promise<void> => {
-    cancelEntityFilterRequests();
-    const controller = beginEntityFilterRequest();
-    let error: unknown;
-    let value: string | undefined;
-    if (kind === "category") {
-      const response = await getCategory({
-        path: { category_id: id },
-        signal: controller.signal,
-      });
-      error = response.error;
-      value = response.data?.fqn;
-    } else if (kind === "tag") {
-      const response = await getTag({
-        path: { tag_id: id },
-        signal: controller.signal,
-      });
-      error = response.error;
-      value = response.data?.fqn;
-    } else {
-      const response = await getMember({
-        path: { member_id: id },
-        signal: controller.signal,
-      });
-      error = response.error;
-      value = response.data?.name;
-    }
-    if (!completeEntityFilterRequest(controller)) {
-      return;
-    }
-    if (!value) {
-      setFilterNotice(
-        apiErrorMessage(
-          error,
-          `The ${kind} could not be loaded for filtering.`,
-        ),
-      );
-      return;
-    }
-    openTransactionsWithFilters(
-      addRequiredTransactionFilterMembership(filters, kind, value),
-    );
-  };
-
-  return (
-    <section
-      aria-labelledby="entity-overview-transactions-title"
-      data-transaction-detail-restore-target
-      data-testid="entity-overview-transactions"
-      tabIndex={-1}
-    >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2
-            id="entity-overview-transactions-title"
-            className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase"
-          >
-            Recent transactions
-          </h2>
-          <p className="mt-1 text-xs text-[var(--frame-muted)]">
-            Newest matching active transactions through today
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to={`/transactions?${transactionsParams.toString()}`}>
-            Transactions
-          </Link>
-        </Button>
-      </div>
-      <TransactionBrowser
-        amountDisplayMode="native"
-        preview
-        editMode={false}
-        errorMessage={undefined}
-        hasNextPage={false}
-        loading={false}
-        lookups={lookups.snapshot}
-        onConfirmExpectedTransaction={noopAsync}
-        onChangeTransactionLifecycle={noopAsync}
-        onClearSelection={noop}
-        onFilterCategory={(categoryId) => {
-          void addPreviewFilter("category", categoryId);
-        }}
-        onFilterMember={(memberId) => {
-          void addPreviewFilter("member", memberId);
-        }}
-        onFilterTag={(tagId) => {
-          void addPreviewFilter("tag", tagId);
-        }}
-        onDeleteTransaction={noopAsync}
-        onDismissExpectedTransaction={noopAsync}
-        onNextPage={noop}
-        onOpenTransaction={detail.openTransactionDetail}
-        onPageSizeChange={noop}
-        onPreviousPage={noop}
-        onRetryRefresh={retryLookups}
-        onPostTransaction={noopAsync}
-        onSetEditMode={noop}
-        onSelectRange={noop}
-        onTogglePageSelection={noop}
-        onToggleSelection={noop}
-        onUpdateTransactionAmount={() => Promise.resolve(false)}
-        onUpdateTransactionsEditRecordState={noopAsync}
-        page={1}
-        pageSize={8}
-        refreshErrorMessage={lookups.errorMessage}
-        selectedTransactionIds={new Set()}
-        selectedTransactions={selectedTransactions}
-        totalCount={report.transactions.length}
-        transactions={report.transactions}
-      />
-      <Toast
-        key={filterNotice ?? "empty"}
-        className="text-[var(--color-class-adjustment-ink)]"
-        durationMs={toastDurationMs}
-        message={filterNotice}
-        onDismiss={() => {
-          setFilterNotice(undefined);
-        }}
-      />
-      {detail.selectedTransactionId ? (
-        <TransactionDetailPanel
-          readOnly
-          errorMessage={detail.errorMessage}
-          loading={detail.loading}
-          lookups={lookups.snapshot}
-          onChangeLifecycle={noopAsync}
-          onClose={detail.closeTransactionDetail}
-          onDelete={noopAsync}
-          onFilterCategory={(categoryId) => {
-            void addPreviewFilter("category", categoryId);
-          }}
-          onFilterMember={(memberId) => {
-            void addPreviewFilter("member", memberId);
-          }}
-          onFilterTag={(tagId) => {
-            void addPreviewFilter("tag", tagId);
-          }}
-          onPost={noopAsync}
-          onRestoreFocus={detail.restoreDetailFocus}
-          transaction={detail.transaction}
-          transactionId={detail.selectedTransactionId}
-        />
-      ) : null}
-    </section>
-  );
-};
-
-const OverviewSkeleton = () => (
-  <div className="space-y-6" aria-label="Loading entity overview">
-    <Skeleton className="h-20 w-full" />
-    <Skeleton className="h-[26rem] w-full" />
-    <Skeleton className="h-64 w-full" />
-  </div>
-);
-
-export const EntityOverviewPage = ({
-  backHref,
-  entityKindLabel,
-  request,
-}: EntityOverviewPageProps) => {
-  const {
-    errorMessage,
-    loading,
-    notFound,
-    report,
-    retry,
-    setFlowReportDataset,
-  } = useEntityOverview(request);
-  const loadFlowReport = useCallback(
-    async (
-      selection: HouseholdFlowSelection,
-    ): Promise<FlowReportLoadResult> => {
-      if (!request) {
-        return { error: new Error("The entity scope is unavailable.") };
-      }
-      const result = await fetchEntityOverview(request, selection);
-      return { data: result.data?.dataset, error: result.error };
-    },
-    [request],
-  );
-  const entityKindPluralLabel =
-    entityKindLabel === "Category" ? "categories" : "tags";
-  const reportKey = report
-    ? `${report.scope.entity_kind}:${report.scope.scope_kind}:${report.scope.fqn}`
-    : "";
-  const filters = useMemo<TransactionFilters | undefined>(() => {
-    if (!report) return undefined;
-    return withTransactionFilterEntityScope(
-      emptyTransactionFilters,
-      report.scope.entity_kind,
-      report.scope.fqn,
-      report.scope.scope_kind === "group",
-    );
-  }, [report]);
-
-  return (
-    <section className="space-y-6 pb-8" aria-labelledby="entity-overview-title">
-      <PageHeader
-        title={
-          report ? (
-            <FqnPath
-              value={report.scope.fqn}
-              ancestorClassName="text-[var(--frame-muted)]"
-              className="text-2xl"
-              leafClassName="text-[var(--frame-foreground)]"
-            />
-          ) : (
-            entityKindLabel
-          )
-        }
-        titleId="entity-overview-title"
-        titleClassName="normal-case"
-        eyebrow={`${entityKindLabel} overview`}
-        help={
-          <PageHelp label={`${entityKindLabel} overview help`}>
-            {`This overview summarizes flow activity across the selected report range and recent transactions for the selected ${entityKindLabel.toLowerCase()} scope.`}
-          </PageHelp>
-        }
-      />
-      {!request ? (
-        <div className="bg-card border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
-          <h2 className="font-heading font-semibold uppercase">
-            Invalid {entityKindLabel.toLowerCase()}
-          </h2>
-          <Button asChild className="mt-4" variant="outline">
-            <Link to={backHref}>Back to {entityKindPluralLabel}</Link>
-          </Button>
-        </div>
-      ) : null}
-      {loading && !report ? <OverviewSkeleton /> : null}
-      {notFound ? (
-        <ReferenceDrilldownNotFound
-          backHref={backHref}
-          backLabel={`Back to ${entityKindPluralLabel}`}
-          entityKindLabel={entityKindLabel}
-        />
-      ) : null}
-      {errorMessage && !report ? (
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            {entityKindLabel} overview could not be loaded.
-          </p>
-          <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <div className="mt-4 flex gap-3">
-            <Button type="button" onClick={retry}>
-              <Reload aria-hidden="true" />
-              Retry
-            </Button>
-            <Button asChild variant="outline">
-              <Link to={backHref}>Back</Link>
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {errorMessage && report ? (
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            {entityKindLabel} overview could not be refreshed.
-          </p>
-          <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <Button className="mt-4" type="button" onClick={retry}>
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {report && filters ? (
-        <>
-          <FlowReportTopLine dataset={report.dataset} />
-          <FlowReportVisualization
-            categoriesUnavailable={
-              report.scope.entity_kind === "category" &&
-              report.scope.scope_kind === "leaf"
-            }
-            dataset={report.dataset}
-            load={loadFlowReport}
-            onDatasetChange={setFlowReportDataset}
-            reportKey={reportKey}
-          />
-          <TransactionPreview filters={filters} report={report} />
-        </>
-      ) : null}
-    </section>
   );
 };

@@ -78,8 +78,8 @@ Express the pages opened for one entity as page definitions that take the entity
 
 Evidence:
 
-- [ ] Every detail page passes the refactor proof; variant: one detail page with a reordered or reconfigured widget.
-- [ ] No routed screen other than Status and Settings renders outside a page definition.
+- [x] Every detail page passes the refactor proof; variant: one detail page with a reordered or reconfigured widget.
+- [x] No routed screen other than Status and Settings renders outside a page definition.
 
 ### Task 6: Pages are stored, read and written through CLI and MCP
 

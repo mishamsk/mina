@@ -21,6 +21,7 @@ import {
   getTransactionsSnapshot,
   groupRegisterPageKey,
   type GroupRegisterPageSnapshot,
+  invalidateAccountHeader,
   setAccountHeader,
   setAccountHeaderError,
   setAccountHeaderLoading,
@@ -64,6 +65,7 @@ type RegisterFetchResult =
   | Awaited<ReturnType<typeof fetchGroupRecordsPage>>;
 
 interface RegisterResourceOptions<Params> {
+  readonly visible?: boolean;
   readonly clearRegisterPageLoading: (
     params: Params,
     generation: number,
@@ -181,8 +183,12 @@ const useRegisterPageResource = <Params>({
   setRegisterPage,
   setRegisterPageError,
   setRegisterPageLoading,
+  visible = true,
 }: RegisterResourceOptions<Params>) => {
   const lookups = useLedgerLookupsView();
+  // Start both reads immediately. A failed hidden read resumes on first display.
+  const loadRecords = visible || !register.errorMessage;
+  const loadLookups = visible || !lookups.errorMessage;
   const records = register.displayedSnapshot?.records ?? emptyRecords;
   const transactionIds = useMemo(
     () => records.map((record) => record.transaction_id),
@@ -200,6 +206,7 @@ const useRegisterPageResource = <Params>({
   );
 
   useEffect(() => {
+    if (!loadRecords) return;
     const snapshot = getAccountsSnapshot();
     const key = registerPageKey(params);
     if (
@@ -237,6 +244,7 @@ const useRegisterPageResource = <Params>({
   }, [
     clearRegisterPageLoading,
     fetchRegisterPage,
+    loadRecords,
     params,
     register.generation,
     registerPageKey,
@@ -247,6 +255,7 @@ const useRegisterPageResource = <Params>({
   ]);
 
   useEffect(() => {
+    if (!loadLookups) return;
     const snapshot = getTransactionsSnapshot();
     if (snapshot.lookups || snapshot.lookupsLoading) {
       return;
@@ -259,7 +268,7 @@ const useRegisterPageResource = <Params>({
       active = false;
       clearLedgerLookupsLoading();
     };
-  }, []);
+  }, [loadLookups]);
 
   return {
     lookups,
@@ -269,9 +278,8 @@ const useRegisterPageResource = <Params>({
 };
 
 export const useAccountRegisterResource = (params: AccountRegisterParams) => {
-  const header = useAccountHeaderView(params.accountId);
   const register = useAccountRegisterPageView(params);
-  const registerResource = useRegisterPageResource({
+  return useRegisterPageResource({
     clearRegisterPageLoading: clearAccountRegisterPageLoading,
     fetchRegisterPage: fetchAccountRegisterPage,
     params,
@@ -281,20 +289,23 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
     setRegisterPageError: setAccountRegisterPageError,
     setRegisterPageLoading: setAccountRegisterPageLoading,
   });
+};
 
+export const useAccountHeaderResource = (accountId: number) => {
+  const header = useAccountHeaderView(accountId);
   useEffect(() => {
     const snapshot = getAccountsSnapshot();
     if (
-      snapshot.accountHeaders[params.accountId] ||
-      snapshot.accountHeaderLoading[params.accountId]
+      snapshot.accountHeaders[accountId] ||
+      snapshot.accountHeaderLoading[accountId]
     ) {
       return;
     }
 
     let active = true;
-    const generation = setAccountHeaderLoading(params.accountId);
+    const generation = setAccountHeaderLoading(accountId);
 
-    void fetchAccountHeader(params.accountId).then((result) => {
+    void fetchAccountHeader(accountId).then((result) => {
       if (!active) {
         return;
       }
@@ -305,7 +316,7 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
         result.creditLimitHistory.data
       ) {
         setAccountHeader(
-          params.accountId,
+          accountId,
           {
             account: result.account.data,
             balances: result.balances.data.balances,
@@ -318,7 +329,7 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
       }
 
       setAccountHeaderError(
-        params.accountId,
+        accountId,
         apiErrorMessage(
           result.account.error ??
             result.balances.error ??
@@ -330,17 +341,20 @@ export const useAccountRegisterResource = (params: AccountRegisterParams) => {
 
     return () => {
       active = false;
-      clearAccountHeaderLoading(params.accountId, generation);
+      clearAccountHeaderLoading(accountId, generation);
     };
-  }, [header.generation, header.snapshot, params.accountId]);
+  }, [header.generation, header.snapshot, accountId]);
 
   return {
-    header,
-    ...registerResource,
+    ...header,
+    retry: () => invalidateAccountHeader(accountId),
   };
 };
 
-export const useGroupRegisterResource = (params: GroupRegisterParams) => {
+export const useGroupRegisterResource = (
+  params: GroupRegisterParams,
+  visible: boolean,
+) => {
   const register = useGroupRegisterPageView(params);
 
   return useRegisterPageResource({
@@ -352,5 +366,6 @@ export const useGroupRegisterResource = (params: GroupRegisterParams) => {
     setRegisterPage: setGroupRegisterPage,
     setRegisterPageError: setGroupRegisterPageError,
     setRegisterPageLoading: setGroupRegisterPageLoading,
+    visible,
   });
 };

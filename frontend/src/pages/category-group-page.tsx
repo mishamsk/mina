@@ -1,12 +1,15 @@
 import { useSearchParams } from "react-router";
 
-import { EntityOverviewPage } from "@/features/entity-overviews";
+import { categoryGroupPageDefinition } from "@/models/page-definition";
+
+import { EntityOverviewPage } from "./entity-overview-page";
 
 export const CategoryGroupPage = () => {
   const [searchParams] = useSearchParams();
   const prefix = searchParams.get("prefix")?.trim();
   return (
     <EntityOverviewPage
+      definition={categoryGroupPageDefinition}
       backHref="/categories"
       entityKindLabel="Category"
       request={

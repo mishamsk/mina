@@ -1,6 +1,8 @@
 import { useParams } from "react-router";
 
-import { EntityOverviewPage } from "@/features/entity-overviews";
+import { tagPageDefinition } from "@/models/page-definition";
+
+import { EntityOverviewPage } from "./entity-overview-page";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -14,6 +16,7 @@ export const TagPage = () => {
   const tagId = parsePositiveInteger(tagIdParam);
   return (
     <EntityOverviewPage
+      definition={tagPageDefinition}
       backHref="/tags"
       entityKindLabel="Tag"
       request={

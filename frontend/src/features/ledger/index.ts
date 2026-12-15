@@ -64,8 +64,6 @@ export {
   transactionPartsLabel,
 } from "./mixed-sentinel";
 export { TagChip } from "./tag-chip";
-export { TransactionBrowser } from "./transaction-browser";
-export { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
 export {
   TransactionDetailContent,
   TransactionDetailErrorContent,
@@ -74,14 +72,11 @@ export {
   TransactionLifecycleStrip,
 } from "./transaction-detail-panel";
 export {
-  hasActiveTransactionFilterChips,
-  TransactionFilterControls,
-} from "./transaction-filter-controls";
-export {
   accountTransactionsUrl,
   defaultTransactionPage,
   defaultTransactionPageSize,
   normalizeTransactionPageSize,
+  parsePositiveInteger,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
@@ -93,10 +88,13 @@ export {
 } from "./transaction-page-position";
 export { transactionRowFallback } from "./transaction-row-focus";
 export { TransactionSearchInput } from "./transaction-search-input";
-export { TransactionsWidget } from "./transactions-widget";
+export {
+  MemberScopeContext,
+  ReportPreviewContext,
+  TransactionsWidget,
+} from "./transactions-widget";
 export { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 export { useResolvedEntityOptions } from "./use-resolved-entity-options";
-export { useTransactionBrowserPage } from "./use-transaction-browser-page";
 export { useTransactionDateJump } from "./use-transaction-date-jump";
 export {
   transactionEntrySavedEvent,

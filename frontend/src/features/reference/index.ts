@@ -1,7 +1,6 @@
 export {
   ReferenceDrilldownError,
   ReferenceDrilldownNotFound,
-  ReferenceDrilldownPage,
   ReferenceDrilldownSkeleton,
 } from "./reference-drilldown-page";
 export {

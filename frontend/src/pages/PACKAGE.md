@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Account header Transactions links use the shared ledger URL builder.
+- Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. The account identity header shares the summary read. Group routes with a summary defer register presentation until the chart has a snapshot, without delaying the register read. Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read.
 
 - Overview renders its header and hands Mina's default Overview definition to the widget host; the definition supplies only the title.
 - Accounts, Categories, Members, Recurring, Tags, Templates, and Transactions render the definition title, supply the eyebrow and help, and offer action and toolbar slots to the primary widget when named. The widget host renders the definition.
@@ -16,9 +16,6 @@
 - The Status route registers tab-navigation keyboard help; the active feature owns its additional row shortcuts.
 
 - The browser data router renders every page through the AppShell layout outlet and rethrows route render errors to the application error boundary for its status panel and logging; routes do not own loaders or actions.
-- Single-account registers link to Transactions using an exact stable account-ID filter in a fresh URL, independent of register pagination and detail state.
-- Roomy single-account summaries use a capped, keyboard-accessible scroller with compensated shadow padding to align cards with the register and an inward focus outline to avoid page-frame clipping; arbitrary currency balances and expanded header errors remain reachable while reserving space for register rows and pagination. Compact summaries stay in document flow.
-- A failed register entity-filter lookup warns without navigating, while an intervening register URL change or page unmount aborts and discards its delayed result.
 - A page that coordinates a local panel or restructure dialog retains its opener and restores focus on close; use a visible page control or the compact Controls trigger as the fallback when that opener no longer exists.
 - Category and Tag group routes use canonical `/categories/group?prefix=FQN` and `/tags/group?prefix=FQN` forms; leaf routes retain numeric IDs.
 - The member drill-down reads the exact member by stable route ID before applying its current name as a transaction scope; route changes abort obsolete reads without reacting to query-only list-state changes.

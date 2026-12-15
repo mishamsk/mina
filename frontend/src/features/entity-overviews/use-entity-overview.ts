@@ -1,19 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 
 import type {
   EntityOverviewRequest,
   HouseholdFlowDataset,
   HouseholdFlowEntityResponse,
+  HouseholdFlowReportQuery,
+  HouseholdFlowSelection,
 } from "@/api";
 import {
   apiErrorMessage,
   fetchEntityOverview,
   householdFlowSelectionFromDataset,
+  householdFlowSelectionQuery,
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import { householdFlowWidgetQuery } from "./use-household-flow-widget";
 import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
+
+export const EntityFlowContext = createContext<
+  | {
+      readonly request: EntityOverviewRequest;
+      readonly report: HouseholdFlowEntityResponse;
+      readonly setFlowReportDataset: (dataset: HouseholdFlowDataset) => void;
+    }
+  | undefined
+>(undefined);
+
+export const loadEntityReport = (
+  request: EntityOverviewRequest,
+  config: HouseholdFlowReportQuery,
+  selection?: HouseholdFlowSelection,
+) =>
+  fetchEntityOverview(
+    request,
+    householdFlowWidgetQuery(
+      config,
+      selection && householdFlowSelectionQuery(selection),
+    ),
+  );
+
+const defaultConfig: HouseholdFlowReportQuery = {};
 
 interface EntityOverviewState {
   readonly errorMessage?: string;
@@ -24,6 +52,7 @@ interface EntityOverviewState {
 
 export const useEntityOverview = (
   request: EntityOverviewRequest | undefined,
+  config: HouseholdFlowReportQuery = defaultConfig,
 ) => {
   const [retryToken, setRetryToken] = useState(0);
   const [state, setState] = useState<EntityOverviewState>({ requestKey: "" });
@@ -77,7 +106,7 @@ export const useEntityOverview = (
       previousReport
         ? householdFlowSelectionFromDataset(previousReport.dataset)
         : undefined,
-      (selection) => fetchEntityOverview(entityRequest, selection),
+      (selection) => loadEntityReport(entityRequest, config, selection),
       (report) => report.dataset,
     ).then((result) => {
       if (!active) {
@@ -107,7 +136,7 @@ export const useEntityOverview = (
     return () => {
       active = false;
     };
-  }, [entityId, entityKind, fqn, requestKey, retryToken, scopeKind]);
+  }, [config, entityId, entityKind, fqn, requestKey, retryToken, scopeKind]);
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
