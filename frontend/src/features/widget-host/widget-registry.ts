@@ -1,9 +1,11 @@
 import type { ComponentType } from "react";
 
 import { AccountListWidget } from "@/features/accounts";
+import { CategoryListWidget } from "@/features/categories";
 import { HouseholdFlowWidget } from "@/features/entity-overviews";
 import { TransactionsWidget } from "@/features/ledger";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { TagListWidget } from "@/features/tags";
 import type {
   WidgetConfig,
   WidgetKind,
@@ -20,7 +22,9 @@ type WidgetRegistry = {
 export const widgetRegistry: WidgetRegistry = {
   account_list: AccountListWidget,
   balances: BalancesWidget,
+  category_list: CategoryListWidget,
   flow_report: HouseholdFlowWidget,
   month_pulse: MonthPulseWidget,
+  tag_list: TagListWidget,
   transactions: TransactionsWidget,
 };

@@ -1,4 +1,10 @@
-import type { HouseholdFlowReportQuery, ListAccountsQuery } from "@/api";
+import type {
+  CategoryEconomicIntent,
+  HouseholdFlowReportQuery,
+  ListAccountsQuery,
+  ListCategoriesQuery,
+  ListTagsQuery,
+} from "@/api";
 
 /**
  * Coarse width hint: `full` (default) takes a whole row; adjacent `wide` and
@@ -25,6 +31,16 @@ export type AccountListWidgetConfig = Readonly<
   readonly hide_zero_balances?: boolean;
 };
 
+export type CategoryListWidgetConfig = Readonly<
+  Pick<ListCategoriesQuery, "q" | "include_hidden">
+> & {
+  readonly economic_intent?: CategoryEconomicIntent;
+};
+
+export type TagListWidgetConfig = Readonly<
+  Pick<ListTagsQuery, "q" | "include_hidden">
+>;
+
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
 export interface TransactionsWidgetConfig {
@@ -37,8 +53,10 @@ export interface TransactionsWidgetConfig {
 export type PageWidget =
   | PageWidgetOf<"account_list", AccountListWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
+  | PageWidgetOf<"category_list", CategoryListWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
+  | PageWidgetOf<"tag_list", TagListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;
 
 export type WidgetKind = PageWidget["kind"];
@@ -87,4 +105,18 @@ export const accountsPageDefinition: PageDefinition = {
   title: "Accounts",
   primary_widget: "list",
   widgets: [{ id: "list", kind: "account_list", config: {} }],
+};
+
+export const categoriesPageDefinition: PageDefinition = {
+  id: "categories",
+  title: "Categories",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "category_list", config: {} }],
+};
+
+export const tagsPageDefinition: PageDefinition = {
+  id: "tags",
+  title: "Tags",
+  primary_widget: "list",
+  widgets: [{ id: "list", kind: "tag_list", config: {} }],
 };

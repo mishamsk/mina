@@ -22,18 +22,12 @@ import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import type { CategoriesPageSnapshot } from "@/store";
 
-import {
-  readReferenceSearchState,
-  ReferenceTree,
-  type ReferenceTreeRow,
-} from "../reference";
+import { ReferenceTree, type ReferenceTreeRow } from "../reference";
 import { IntentBadge } from "./intent-badge";
 import {
   refreshCategoriesAfterMutation,
   refreshCategoriesPage,
 } from "./use-categories-resource";
-
-export const readCategoriesSearchState = readReferenceSearchState;
 
 interface CategoriesPageContentProps {
   readonly categoriesPage: {
@@ -47,6 +41,7 @@ interface CategoriesPageContentProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
+  readonly searchInputId: string;
 }
 
 type CategoryDeleteTarget = {
@@ -69,6 +64,7 @@ export const CategoriesPageContent = ({
   onNotice,
   onRestructurePath,
   search,
+  searchInputId,
 }: CategoriesPageContentProps) => {
   const [deleteTarget, setDeleteTarget] = useState<
     CategoryDeleteTarget | undefined
@@ -116,7 +112,7 @@ export const CategoriesPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById("categories-search");
+        const searchField = document.getElementById(searchInputId);
         const focusTarget =
           searchField instanceof HTMLElement &&
           searchField.getClientRects().length > 0

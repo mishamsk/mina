@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - The management content flexes within the route’s fixed-page slot, reserving room for refresh banners; tree layout follows the [reference package contract](../reference/PACKAGE.md).
+- The `tag_list` widget owns scoped search, hidden visibility and the opened tag, retaining the editor when filtering removes its row. One current request serves the list, so mount at most one tag list per page.
 - Tag snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical FQN order and derives ancestors only from returned leaves, while group reads supply canonical hidden metadata without creating orphan rows.
 - Keep the last loaded tree visible while another key loads or when refresh fails; only the latest load may replace it.
 - Every successful tag mutation refreshes the tag tree, ledger lookups, and Overview; path restructuring also invalidates transaction-page snapshots.
@@ -18,5 +19,5 @@
 
 ## Boundaries
 
-- Owns tag-management UI and resource lifecycle, not route URLs, search state, panel launch state, or tag drill-down filtering; those belong to `pages` and the shared reference feature.
+- Owns tag management and resource lifecycle. Tag drill-down filtering belongs to the drill-down page.
 - Does not own generated REST setup, accounting validation, hierarchy operations, or transaction-entry workflows.

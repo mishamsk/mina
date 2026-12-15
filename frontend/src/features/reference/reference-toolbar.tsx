@@ -5,6 +5,11 @@ import type { SetURLSearchParams } from "react-router";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { useListSearchShortcuts } from "@/features/app-shell";
+import type { WidgetUrl } from "@/features/widget-url";
+import type {
+  CategoryListWidgetConfig,
+  TagListWidgetConfig,
+} from "@/models/page-definition";
 
 export const readReferenceSearchState = (
   searchParams: URLSearchParams,
@@ -30,7 +35,35 @@ const updateReferenceSearchParam = (
   return next;
 };
 
+export const readReferenceListFilters = (
+  params: URLSearchParams,
+  url: WidgetUrl,
+  config: CategoryListWidgetConfig | TagListWidgetConfig,
+) => {
+  const defaults = {
+    q: [config.q?.trim() ?? ""],
+    hidden: [String(config.include_hidden ?? false)],
+  };
+  const updateSearchParam: typeof updateReferenceSearchParam = (
+    current,
+    key,
+    value,
+  ) =>
+    url.write(
+      current,
+      key,
+      [value ?? (key === "hidden" ? "false" : "")],
+      defaults[key],
+    );
+  return {
+    includeHidden: url.read(params, "hidden", defaults.hidden)[0] === "true",
+    search: url.read(params, "q", defaults.q)[0] ?? "",
+    updateSearchParam,
+  };
+};
+
 interface ReferenceToolbarProps {
+  readonly updateSearchParam?: typeof updateReferenceSearchParam;
   readonly extraControls?: ReactNode;
   readonly includeHidden: boolean;
   readonly search: string;
@@ -45,6 +78,7 @@ interface ReferenceToolbarProps {
 }
 
 export const ReferenceToolbar = ({
+  updateSearchParam = updateReferenceSearchParam,
   extraControls,
   includeHidden,
   search,
@@ -75,10 +109,10 @@ export const ReferenceToolbar = ({
         value: nextSearch,
       });
       setSearchParams((current) =>
-        updateReferenceSearchParam(current, "q", normalizedSearch || undefined),
+        updateSearchParam(current, "q", normalizedSearch || undefined),
       );
     },
-    [searchDraftResetVersion, setSearchParams],
+    [searchDraftResetVersion, setSearchParams, updateSearchParam],
   );
 
   const commitSearch = useCallback(
@@ -89,23 +123,23 @@ export const ReferenceToolbar = ({
         value: undefined,
       });
       setSearchParams((current) =>
-        updateReferenceSearchParam(current, "q", normalizedSearch || undefined),
+        updateSearchParam(current, "q", normalizedSearch || undefined),
       );
     },
-    [searchDraftResetVersion, setSearchParams],
+    [searchDraftResetVersion, setSearchParams, updateSearchParam],
   );
 
   const setIncludeHidden = useCallback(
     (nextIncludeHidden: boolean) => {
       setSearchParams((current) =>
-        updateReferenceSearchParam(
+        updateSearchParam(
           current,
           "hidden",
           nextIncludeHidden ? "true" : undefined,
         ),
       );
     },
-    [setSearchParams],
+    [setSearchParams, updateSearchParam],
   );
 
   const hiddenToggleLabel = toggleLabel ?? "Include hidden";
