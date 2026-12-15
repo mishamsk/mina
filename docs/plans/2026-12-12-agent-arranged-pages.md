@@ -60,7 +60,7 @@ Express the Accounts screen as one account-list widget configured by account typ
 
 Express the Transactions screen as the Transactions widget in full form, configured by a default filter and sort; it is the same kind as Task 1's preview form. The full form owns URL state, a detail panel and edit mode, so this task's plan decides whether a page may hold more than one. The shell and command palette keep restoring the last Transactions search.
 
-- [ ] Transactions passes the refactor proof, editing included; variant: opens on uncategorized transactions from the last 30 days.
+- [x] Transactions passes the refactor proof, editing included; variant: opens on uncategorized transactions from the last 30 days.
 
 ### Task 4: The list screens are pages of widgets
 

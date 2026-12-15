@@ -33,6 +33,7 @@ import type {
   HouseholdFlowTrend,
   ListAccountsData,
   ListMembersData,
+  ListTransactionsData,
   ListTransactionTemplatesData,
   ReconciliationStatus,
   RestructureRequest,
@@ -663,6 +664,9 @@ export type ListMembersQuery = NonNullable<ListMembersData["query"]>;
 export type ListTransactionTemplatesQuery = NonNullable<
   ListTransactionTemplatesData["query"]
 >;
+
+/** The transaction list request query, every field optional as the request names it. */
+export type ListTransactionsQuery = NonNullable<ListTransactionsData["query"]>;
 
 export interface AccountsManagementParams {
   readonly accountTypes: readonly AccountType[];
