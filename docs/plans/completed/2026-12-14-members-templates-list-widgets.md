@@ -2,12 +2,12 @@
 
 ## Goal
 
-Render `/members` and `/templates` from built-in page definitions, each with one primary list widget. Preserve the [reference screens](../webui-design.md#reference-data) exactly with Mina's defaults. This is one slice of [Task 4](2026-12-12-agent-arranged-pages.md#task-4-the-list-screens-are-pages-of-widgets). Leave its checkbox open.
+Render `/members` and `/templates` from built-in page definitions, each with one primary list widget. Preserve the [reference screens](../../webui-design.md#reference-data) exactly with Mina's defaults. This is one slice of [Task 4](../2026-12-12-agent-arranged-pages.md#task-4-the-list-screens-are-pages-of-widgets). Leave its checkbox open.
 
 ## Constraints
 
 - Pure frontend refactor on main's Accounts foundation. No storage, migrations, REST, CLI, MCP, generated code or dependency changes. Leave other routes, member drill-down, Transactions, transaction entry and shell editors unchanged. No dependency on the Transactions refactor.
-- Follow the [page and widget contract](../frontend-architecture.md#pages-and-widgets). Reuse the host, header slots, URL helper, toolbar and feature resources. No new list framework or cache layer.
+- Follow the [page and widget contract](../../frontend-architecture.md#pages-and-widgets). Reuse the host, header slots, URL helper, toolbar and feature resources. No new list framework or cache layer.
 
 ## Design
 
@@ -27,10 +27,10 @@ Alongside `accountsPageDefinition` in `page-definition.ts`, add two plain defini
 
 ## Success Criteria
 
-- [ ] Before editing, capture both loaded routes from the branch base. Rebuild with `just ui-evidence` for each version, using only local demo data at 1440×900 with matching sidebar, density, focus and scroll. Compare each default page before and after the refactor. Both pairs must match pixel for pixel.
-- [ ] Clear the controls at `/members?q=Avery&hidden=true&other.q=keep` and `/templates?q=Cleaning&hidden=true`. Only `other.q=keep` and `hidden=true` respectively remain.
-- [ ] Use `write-package-docs` for each touched package, correct ownership in affected package docs and list both kinds in the frontend architecture. Run `just prose-fmt` after doc edits. Leave `PROJECT_STATE.md` unchanged.
-- [ ] With shipped definitions, `just pre-commit`, `just test` and `just test-frontend-e2e` pass during development and before the signed implementation commit. Keep the browser suite unchanged. No partial failure mocks.
-- [ ] Temporarily change only the Members config to `{"q":"Avery","include_hidden":true}`. Capture bare `/members` showing Avery alone and Include hidden pressed. Clear search, blur, then turn off Include hidden. Reload `/members?q=&hidden=false` and verify all three demo members appear with the toggle off. Back restores the pressed toggle with `q=` intact. Forward restores both clears. Returning to the configured values removes both keys. Restore `{}` without committing the variant.
-- [ ] Attach all five screenshots to the pull request per `AGENTS.md` and report both pixel comparisons and the URL checks.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a signed doc-only commit.
+- [x] Before editing, capture both loaded routes from the branch base. Rebuild with `just ui-evidence` for each version, using only local demo data at 1440×900 with matching sidebar, density, focus and scroll. Compare each default page before and after the refactor. Both pairs must match pixel for pixel.
+- [x] Clear the controls at `/members?q=Avery&hidden=true&other.q=keep` and `/templates?q=Cleaning&hidden=true`. Only `other.q=keep` and `hidden=true` respectively remain.
+- [x] Use `write-package-docs` for each touched package, correct ownership in affected package docs and list both kinds in the frontend architecture. Run `just prose-fmt` after doc edits. Leave `PROJECT_STATE.md` unchanged.
+- [x] With shipped definitions, `just pre-commit`, `just test` and `just test-frontend-e2e` pass during development and before the signed implementation commit. Keep the browser suite unchanged. No partial failure mocks.
+- [x] Temporarily change only the Members config to `{"q":"Avery","include_hidden":true}`. Capture bare `/members` showing Avery alone and Include hidden pressed. Clear search, blur, then turn off Include hidden. Reload `/members?q=&hidden=false` and verify all three demo members appear with the toggle off. Back restores the pressed toggle with `q=` intact. Forward restores both clears. Returning to the configured values removes both keys. Restore `{}` without committing the variant.
+- [x] Attach all five screenshots to the pull request per `AGENTS.md` and report both pixel comparisons and the URL checks.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a signed doc-only commit.
