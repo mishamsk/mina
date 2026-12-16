@@ -393,14 +393,14 @@ func normalizeFilterCurrency(value string) string {
 
 func (p *filterParser) parseComparisonTermLeaf(offset int, field FilterField, op FilterCompareOp, value string) (FilterExpression, error) {
 	switch field {
-	case FilterFieldAmount, FilterFieldAmountUSD:
+	case FilterFieldAmount, FilterFieldAmountBase:
 		term := &FilterDecimalTerm{Field: field, Op: op}
 		currencyStart := strings.IndexFunc(value, func(character rune) bool {
 			return character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z'
 		})
 		if currencyStart > 0 {
 			if field != FilterFieldAmount {
-				return nil, filterErrorf(offset, "field amount_usd does not support a currency suffix")
+				return nil, filterErrorf(offset, "field amount_base does not support a currency suffix")
 			}
 			term.Currency = normalizeFilterCurrency(value[currencyStart:])
 			if !values.ValidCurrencyCode(term.Currency) {

@@ -17,18 +17,19 @@ import (
 
 // ExchangeRateStore persists exchange rates.
 type ExchangeRateStore struct {
-	db *AppDB
+	db   *AppDB
+	base func() string
 }
 
 var _ exchangerates.Repository = (*ExchangeRateStore)(nil)
 var _ exchangerateloading.Repository = (*ExchangeRateStore)(nil)
 
 // NewExchangeRateStore creates an exchange rate store using AppDB.
-func NewExchangeRateStore(db *AppDB) *ExchangeRateStore {
-	return &ExchangeRateStore{db: db}
+func NewExchangeRateStore(db *AppDB, base func() string) *ExchangeRateStore {
+	return &ExchangeRateStore{db: db, base: base}
 }
 
-// NeededCurrencies returns tracked currencies: all non-USD currencies seen in active journal records.
+// NeededCurrencies returns tracked currencies: all non-base currency currencies seen in active journal records.
 func (s *ExchangeRateStore) NeededCurrencies(ctx context.Context) ([]exchangerateloading.NeededCurrency, error) {
 	rows, err := s.db.query().QueryContext(
 		ctx,
@@ -38,8 +39,8 @@ JOIN `+s.db.accountingName("transaction")+` AS t
   ON t.transaction_id = jr.transaction_id
 WHERE jr.tombstoned_at IS NULL
   AND t.tombstoned_at IS NULL
-  AND jr.currency <> 'USD'
-ORDER BY jr.currency`,
+  AND jr.currency <> ?
+ORDER BY jr.currency`, s.base(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query needed exchange-rate currencies: %w", err)
@@ -68,8 +69,8 @@ ORDER BY jr.currency`,
 	return needed, nil
 }
 
-// LatestActiveUSDRateDates returns the latest active USD pair date for each currency.
-func (s *ExchangeRateStore) LatestActiveUSDRateDates(ctx context.Context, currencies []string) (map[string]values.CivilDate, error) {
+// LatestActiveBaseRateDates returns the latest active base currency pair date for each currency.
+func (s *ExchangeRateStore) LatestActiveBaseRateDates(ctx context.Context, currencies []string) (map[string]values.CivilDate, error) {
 	result := make(map[string]values.CivilDate)
 	if len(currencies) == 0 {
 		return result, nil
@@ -78,41 +79,41 @@ func (s *ExchangeRateStore) LatestActiveUSDRateDates(ctx context.Context, curren
 	query := `SELECT to_currency, MAX(CAST(effective_date AT TIME ZONE 'UTC' AS DATE))
 FROM ` + s.db.accountingName("exchange_rate") + `
 WHERE tombstoned_at IS NULL
-  AND from_currency = 'USD'
+  AND from_currency = ?
   AND to_currency IN (` + placeholders(len(currencies)) + `)
 GROUP BY to_currency`
-	args := make([]any, 0, len(currencies))
+	args := []any{s.base()}
 	for _, currency := range currencies {
 		args = append(args, currency)
 	}
 	rows, err := s.db.query().QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query latest USD exchange-rate dates: %w", err)
+		return nil, fmt.Errorf("query latest base currency exchange-rate dates: %w", err)
 	}
 
 	for rows.Next() {
 		var currency string
 		var latest time.Time
 		if err := rows.Scan(&currency, &latest); err != nil {
-			return nil, fmt.Errorf("scan latest USD exchange-rate date: %w", err)
+			return nil, fmt.Errorf("scan latest base currency exchange-rate date: %w", err)
 		}
 		result[currency] = values.CivilDateFromTime(latest)
 	}
 	if err := rows.Err(); err != nil {
 		if closeErr := rows.Close(); closeErr != nil {
-			return nil, fmt.Errorf("iterate latest USD exchange-rate dates: %w; close rows: %w", err, closeErr)
+			return nil, fmt.Errorf("iterate latest base currency exchange-rate dates: %w; close rows: %w", err, closeErr)
 		}
-		return nil, fmt.Errorf("iterate latest USD exchange-rate dates: %w", err)
+		return nil, fmt.Errorf("iterate latest base currency exchange-rate dates: %w", err)
 	}
 	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("close latest USD exchange-rate rows: %w", err)
+		return nil, fmt.Errorf("close latest base currency exchange-rate rows: %w", err)
 	}
 
 	return result, nil
 }
 
-// EarliestMissingActiveUSDRateDates returns demand-driven backfill dates for unresolved journal records without exact active USD rates.
-func (s *ExchangeRateStore) EarliestMissingActiveUSDRateDates(
+// EarliestMissingActiveBaseRateDates returns demand-driven backfill dates for unresolved journal records without exact active base currency rates.
+func (s *ExchangeRateStore) EarliestMissingActiveBaseRateDates(
 	ctx context.Context,
 	currencies []string,
 ) (map[string]values.CivilDate, error) {
@@ -128,7 +129,7 @@ func (s *ExchangeRateStore) EarliestMissingActiveUSDRateDates(
 	  ON t.transaction_id = jr.transaction_id
 	WHERE jr.tombstoned_at IS NULL
 	  AND t.tombstoned_at IS NULL
-	  AND jr.currency <> 'USD'
+	  AND jr.currency <> ?
 	  AND jr.amount_usd IS NULL
 	  AND jr.currency IN (` + placeholders(len(currencies)) + `)
 )
@@ -136,43 +137,44 @@ SELECT needed_record.currency, MIN(needed_record.needed_date)
 FROM needed_record
 LEFT JOIN ` + s.db.accountingName("exchange_rate") + ` AS er
   ON er.tombstoned_at IS NULL
- AND er.from_currency = 'USD'
+ AND er.from_currency = ?
  AND er.to_currency = needed_record.currency
  AND CAST(er.effective_date AT TIME ZONE 'UTC' AS DATE) = needed_record.needed_date
 WHERE er.exchange_rate_id IS NULL
 GROUP BY needed_record.currency`
-	args := make([]any, 0, len(currencies))
+	args := []any{s.base()}
 	for _, currency := range currencies {
 		args = append(args, currency)
 	}
+	args = append(args, s.base())
 	rows, err := s.db.query().QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query missing USD exchange-rate dates: %w", err)
+		return nil, fmt.Errorf("query missing base currency exchange-rate dates: %w", err)
 	}
 
 	for rows.Next() {
 		var currency string
 		var earliest time.Time
 		if err := rows.Scan(&currency, &earliest); err != nil {
-			return nil, fmt.Errorf("scan missing USD exchange-rate date: %w", err)
+			return nil, fmt.Errorf("scan missing base currency exchange-rate date: %w", err)
 		}
 		result[currency] = values.CivilDateFromTime(earliest)
 	}
 	if err := rows.Err(); err != nil {
 		if closeErr := rows.Close(); closeErr != nil {
-			return nil, fmt.Errorf("iterate missing USD exchange-rate dates: %w; close rows: %w", err, closeErr)
+			return nil, fmt.Errorf("iterate missing base currency exchange-rate dates: %w; close rows: %w", err, closeErr)
 		}
-		return nil, fmt.Errorf("iterate missing USD exchange-rate dates: %w", err)
+		return nil, fmt.Errorf("iterate missing base currency exchange-rate dates: %w", err)
 	}
 	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("close missing USD exchange-rate rows: %w", err)
+		return nil, fmt.Errorf("close missing base currency exchange-rate rows: %w", err)
 	}
 
 	return result, nil
 }
 
-// UpsertActiveUSDRates creates or updates active USD exchange rates.
-func (s *ExchangeRateStore) UpsertActiveUSDRates(ctx context.Context, rates []exchangerates.UpsertRate) error {
+// UpsertActiveBaseRates creates or updates active base currency exchange rates.
+func (s *ExchangeRateStore) UpsertActiveBaseRates(ctx context.Context, rates []exchangerates.UpsertRate) error {
 	if len(rates) == 0 {
 		return nil
 	}
@@ -188,41 +190,41 @@ func (s *ExchangeRateStore) UpsertActiveUSDRates(ctx context.Context, rates []ex
 		ctx,
 		`MERGE INTO `+s.db.accountingName("exchange_rate")+` AS target
 USING (VALUES `+strings.Join(sourceRows, ", ")+`) AS source(to_currency, rate, effective_date)
-ON target.from_currency = 'USD'
+ON target.from_currency = ?
  AND target.to_currency = source.to_currency
  AND target.effective_date = source.effective_date
  AND target.tombstoned_at IS NULL
 WHEN MATCHED THEN UPDATE SET rate = source.rate
 WHEN NOT MATCHED THEN INSERT (from_currency, to_currency, rate, effective_date)
-VALUES ('USD', source.to_currency, source.rate, source.effective_date)`,
-		args...,
+VALUES (?, source.to_currency, source.rate, source.effective_date)`,
+		append(args, s.base(), s.base())...,
 	)
 	if err != nil {
-		return fmt.Errorf("upsert active USD exchange rates: %w", err)
+		return fmt.Errorf("upsert active base currency exchange rates: %w", err)
 	}
 
 	return nil
 }
 
-// BracketingActiveUSDRates returns the nearest active USD rates around date.
-func (s *ExchangeRateStore) BracketingActiveUSDRates(
+// BracketingActiveBaseRates returns the nearest active base currency rates around date.
+func (s *ExchangeRateStore) BracketingActiveBaseRates(
 	ctx context.Context,
 	currency string,
 	date values.CivilDate,
-) (exchangerates.USDRateBracket, error) {
-	before, err := s.bracketingActiveUSDRate(ctx, currency, date, "<=", "DESC")
+) (exchangerates.BaseRateBracket, error) {
+	before, err := s.bracketingActiveBaseRate(ctx, currency, date, "<=", "DESC")
 	if err != nil {
-		return exchangerates.USDRateBracket{}, err
+		return exchangerates.BaseRateBracket{}, err
 	}
-	after, err := s.bracketingActiveUSDRate(ctx, currency, date, ">=", "ASC")
+	after, err := s.bracketingActiveBaseRate(ctx, currency, date, ">=", "ASC")
 	if err != nil {
-		return exchangerates.USDRateBracket{}, err
+		return exchangerates.BaseRateBracket{}, err
 	}
 
-	return exchangerates.USDRateBracket{AtOrBefore: before, AtOrAfter: after}, nil
+	return exchangerates.BaseRateBracket{AtOrBefore: before, AtOrAfter: after}, nil
 }
 
-func (s *ExchangeRateStore) bracketingActiveUSDRate(
+func (s *ExchangeRateStore) bracketingActiveBaseRate(
 	ctx context.Context,
 	currency string,
 	date values.CivilDate,
@@ -234,11 +236,11 @@ func (s *ExchangeRateStore) bracketingActiveUSDRate(
 		`SELECT exchange_rate_id, from_currency, to_currency, rate, effective_date, created_at, tombstoned_at
 FROM `+s.db.accountingName("exchange_rate")+`
 WHERE tombstoned_at IS NULL
-  AND from_currency = 'USD'
+  AND from_currency = ?
   AND to_currency = ?
   AND CAST(effective_date AT TIME ZONE 'UTC' AS DATE) `+operator+` ?
 ORDER BY CAST(effective_date AT TIME ZONE 'UTC' AS DATE) `+direction+`, effective_date `+direction+`, exchange_rate_id `+direction+`
-LIMIT 1`,
+LIMIT 1`, s.base(),
 		currency,
 		civilDateArg(date),
 	))
@@ -246,7 +248,7 @@ LIMIT 1`,
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("query bracketing active USD exchange rate: %w", err)
+		return nil, fmt.Errorf("query bracketing active base currency exchange rate: %w", err)
 	}
 
 	return &rate, nil

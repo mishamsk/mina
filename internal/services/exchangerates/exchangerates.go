@@ -43,15 +43,15 @@ type ListOptions struct {
 	List              services.ListOptions
 }
 
-// UpsertRate is one active USD rate to create or update.
+// UpsertRate is one active base currency rate to create or update.
 type UpsertRate struct {
 	ToCurrency    string
 	EffectiveDate values.CivilDate
 	Rate          values.Decimal
 }
 
-// USDRateBracket contains the active USD rates around a lookup date.
-type USDRateBracket struct {
+// BaseRateBracket contains the active base currency rates around a lookup date.
+type BaseRateBracket struct {
 	AtOrBefore *ExchangeRate
 	AtOrAfter  *ExchangeRate
 }
@@ -63,8 +63,8 @@ type Repository interface {
 	List(context.Context, ListOptions) (services.PaginatedList[ExchangeRate], error)
 	UpdateRate(context.Context, int64, values.Decimal) (ExchangeRate, error)
 	Tombstone(context.Context, int64) error
-	UpsertActiveUSDRates(context.Context, []UpsertRate) error
-	BracketingActiveUSDRates(context.Context, string, values.CivilDate) (USDRateBracket, error)
+	UpsertActiveBaseRates(context.Context, []UpsertRate) error
+	BracketingActiveBaseRates(context.Context, string, values.CivilDate) (BaseRateBracket, error)
 }
 
 // WriterCoordinator serializes exchange-rate business-key writes through commit.
@@ -74,29 +74,30 @@ type WriterCoordinator interface {
 
 // Service owns exchange rate use cases and validation.
 type Service struct {
+	base   func() string
 	repo   Repository
 	writer WriterCoordinator
 }
 
 // NewService creates an exchange rate service backed by repo.
-func NewService(repo Repository, writer WriterCoordinator) *Service {
-	return &Service{repo: repo, writer: writer}
+func NewService(repo Repository, writer WriterCoordinator, base func() string) *Service {
+	return &Service{base: base, repo: repo, writer: writer}
 }
 
-// SignedAmountUSD derives the signed USD value for a journal record amount.
+// SignedAmountBase derives the signed base currency value for a journal record amount.
 // Callers must pass a currency already validated by the service that owns the input.
-func (s *Service) SignedAmountUSD(
+func (s *Service) SignedAmountBase(
 	ctx context.Context,
 	currency string,
 	amount values.Decimal,
 	effectiveDate values.CivilDate,
 ) (*values.Decimal, error) {
-	if currency == "USD" {
-		amountUSD := amount
-		return &amountUSD, nil
+	if currency == s.BaseCurrency() {
+		amountBase := amount
+		return &amountBase, nil
 	}
 
-	bracket, err := s.repo.BracketingActiveUSDRates(ctx, currency, effectiveDate)
+	bracket, err := s.repo.BracketingActiveBaseRates(ctx, currency, effectiveDate)
 	if err != nil {
 		return nil, err
 	}
@@ -119,18 +120,18 @@ func (s *Service) SignedAmountUSD(
 		}
 	}
 
-	amountUSD, err := amount.Div(rate)
+	amountBase, err := amount.Div(rate)
 	if err != nil {
 		if inferredAmountOutsideDecimalRange(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("derive amount_usd: %w", err)
+		return nil, fmt.Errorf("derive amount_base: %w", err)
 	}
-	if amountUSD.IsZero() {
+	if amountBase.IsZero() {
 		return nil, nil
 	}
 
-	return &amountUSD, nil
+	return &amountBase, nil
 }
 
 // Create validates and creates an exchange rate.
@@ -195,8 +196,8 @@ func (s *Service) List(ctx context.Context, opts ListOptions) (services.Paginate
 	return s.repo.List(ctx, opts)
 }
 
-// UpsertActiveUSDRates creates or updates active USD exchange rates.
-func (s *Service) UpsertActiveUSDRates(ctx context.Context, rates []UpsertRate) error {
+// UpsertActiveBaseRates creates or updates active base currency exchange rates.
+func (s *Service) UpsertActiveBaseRates(ctx context.Context, rates []UpsertRate) error {
 	return s.writer.WithExclusiveLease(ctx, func(ctx context.Context) error {
 		keys := make(map[string]struct{}, len(rates))
 		for _, rate := range rates {
@@ -213,7 +214,7 @@ func (s *Service) UpsertActiveUSDRates(ctx context.Context, rates []UpsertRate) 
 			keys[key] = struct{}{}
 		}
 
-		return s.repo.UpsertActiveUSDRates(ctx, rates)
+		return s.repo.UpsertActiveBaseRates(ctx, rates)
 	})
 }
 
@@ -314,3 +315,6 @@ func interpolatedRate(
 
 	return rate, nil
 }
+
+// BaseCurrency returns the household unit for valuation.
+func (s *Service) BaseCurrency() string { return s.base() }

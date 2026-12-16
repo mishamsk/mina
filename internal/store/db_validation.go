@@ -202,7 +202,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.expectedTransactionRecurringDefinitionFindings,
 		s.nonPositiveExchangeRateFindings,
 		s.zeroAmountFindings,
-		s.zeroAmountUSDFindings,
+		s.zeroAmountBaseFindings,
 		s.tagIDValueFindings,
 		s.negativeCreditLimitFindings,
 		s.unpairedExternalIdentifierFindings,
@@ -697,13 +697,13 @@ func (s *DBValidationStore) zeroAmountFindings(ctx context.Context) ([]dbvalidat
 	return findings, nil
 }
 
-func (s *DBValidationStore) zeroAmountUSDFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+func (s *DBValidationStore) zeroAmountBaseFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	return s.existsFinding(ctx, `SELECT EXISTS (
 	SELECT 1
 	FROM `+s.db.accountingName("journal_record")+`
 	WHERE tombstoned_at IS NULL
 	  AND amount_usd = 0
-)`, dbvalidation.SeverityWarning, "journal_record.amount_usd is zero")
+)`, dbvalidation.SeverityWarning, "journal_record.amount_base is zero")
 }
 
 func (s *DBValidationStore) tagIDValueFindings(ctx context.Context) ([]dbvalidation.Finding, error) {

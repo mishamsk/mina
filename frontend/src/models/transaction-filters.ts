@@ -126,7 +126,7 @@ export type TransactionFilterChip =
       readonly to?: string;
     }
   | {
-      readonly field: "amount" | "amount_usd";
+      readonly field: "amount" | "amount_base";
       readonly kind: "amount";
       readonly currency?: string;
       readonly operator: TransactionFilterAmountOperator;
@@ -955,7 +955,7 @@ const filterRowFromExpression = (
     }
     if (
       candidate.kind === "term" &&
-      (candidate.field === "amount" || candidate.field === "amount_usd") &&
+      (candidate.field === "amount" || candidate.field === "amount_base") &&
       candidate.operator !== ":"
     ) {
       const qualified = /^([0-9.]+)([a-z]{3}|C::.+)$/i.exec(candidate.value);

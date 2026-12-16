@@ -1,4 +1,3 @@
-import { DollarSign } from "lucide-react";
 import {
   ArrowDown,
   ArrowUp,
@@ -33,6 +32,7 @@ import {
   type TransactionSortDirection,
   transactionSortOptions,
 } from "@/models/transaction-sorting";
+import { baseCurrency } from "@/store/household";
 
 import { transactionClassLabel } from "./format";
 import { TransactionSearchInput } from "./transaction-search-input";
@@ -583,23 +583,23 @@ export const TransactionBrowserToolbar = ({
             <AppTooltip
               asChild
               label={
-                amountDisplayMode === "usd"
+                amountDisplayMode === "base"
                   ? "Show native values"
-                  : "Show values in USD"
+                  : `Show values in ${baseCurrency()}`
               }
             >
               <Button
                 type="button"
                 variant="outline"
                 size="icon-lg"
-                aria-label="USD display mode"
-                aria-pressed={amountDisplayMode === "usd"}
+                aria-label={`${baseCurrency()} display mode`}
+                aria-pressed={amountDisplayMode === "base"}
                 className="aria-pressed:bg-[var(--table-header)]"
                 data-testid="transaction-amount-display-toggle"
                 onClick={onToggleAmountDisplayMode}
               >
-                {amountDisplayMode === "usd" ? (
-                  <DollarSign aria-hidden="true" />
+                {amountDisplayMode === "base" ? (
+                  <span>{baseCurrency()}</span>
                 ) : (
                   <Coins aria-hidden="true" />
                 )}

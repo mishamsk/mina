@@ -14,7 +14,7 @@ Picture a read-only replica: a second Mina serving the same accounting database 
 
 Examples:
 
-- The base currency, if stored amounts were kept in a base currency instead of USD: household config; the amounts mean nothing without it.
+- Base currency and inflation country are household config. They define the unit of stored equivalents and the country used for inflation adjustment.
 - Pages, navigation, and the default page: household config; an agent authors them and every replica should show the same ones.
 - API keys, provider credentials and tokens, the database encryption key: host config; they are secrets.
 - Provider endpoints, load, backup, and compaction schedules, retention, and whether automatic work runs: host config; only the writing copy acts on them.
@@ -41,10 +41,10 @@ Examples:
 - A section is one named JSON document per database, registered in code with a default and a validator; `household_config` stores it with a revision.
 - Sections hold single household-wide values; they are not a store for many items.
 - Each production section publishes a typed API contract together with its consumer.
-- Discovery, reads, and guarded replacement are available through REST, CLI, and MCP; a replacement takes effect immediately.
+- Discovery and reads are available through REST, CLI and MCP. Writable sections support guarded replacement with immediate effect. Initialization writes the base currency and inflation country once, and both are read-only afterwards.
 - The generic replace handles only a section it can validate and commit by itself; a change that must be checked against, or applied together with, other stored data goes through an operation its feature owns.
 - A replacement quotes the revision it read; a stale revision fails. A replacement whose normalized bytes equal the stored bytes keeps the revision; any other advances it.
-- Before requests begin, runtime inserts the default of every registered section that has no row.
+- Before requests begin, runtime inserts missing registered defaults except for sections required at initialization. A new household receives those values together when setup succeeds. Initialization inputs from a command or environment never override stored choices.
 - A section's default has one meaning: the behavior Mina had before the section existed. Its format follows the section's current format.
 - After migrations, every stored value of a registered section is accepted by its current validator and means what it meant when written; a change that cannot keep that true ships a numbered migration.
 - A migration that changes a section's value or name advances its revision, preserves everything the earlier validator accepted, and never assumes the row exists.

@@ -241,18 +241,21 @@ test("overview recent activity opens transaction detail", async ({ page }) => {
   ).toHaveText(memo);
 });
 
-test("overview switches the household flow report to real dollars and back", async ({
+test("overview switches the household flow report to real amounts and back", async ({
   page,
 }) => {
   const caption =
-    "2026-04 dollars · CPI-U U.S. city average · CPI 2025-05 through 2026-04";
+    "2026-04 USD · CPI-U U.S. city average · CPI 2025-05 through 2026-04";
   await page.goto("/overview");
 
   const chart = page.getByTestId("entity-overview-chart");
   const topLine = page.getByTestId("entity-overview-top-line");
-  const dollars = chart.getByRole("group", { name: "Dollars" });
-  const nominal = dollars.getByRole("button", { exact: true, name: "Nominal" });
-  const real = dollars.getByRole("button", { exact: true, name: "Real" });
+  const adjustment = chart.getByRole("group", { name: "Inflation adjustment" });
+  const nominal = adjustment.getByRole("button", {
+    exact: true,
+    name: "Nominal",
+  });
+  const real = adjustment.getByRole("button", { exact: true, name: "Real" });
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
   await expect(chart).not.toContainText(caption);
 
@@ -275,12 +278,12 @@ test("overview switches the household flow report to real dollars and back", asy
   await expect(
     page
       .getByTestId("entity-overview-chart")
-      .getByRole("group", { name: "Dollars" })
+      .getByRole("group", { name: "Inflation adjustment" })
       .getByRole("button", { exact: true, name: "Real" }),
   ).toBeEnabled();
 });
 
-test("overview explains why real dollars are unavailable without an index", async ({
+test("overview explains why real amounts are unavailable without an index", async ({
   page,
 }) => {
   const section = await page.request.get(
@@ -298,7 +301,7 @@ test("overview explains why real dollars are unavailable without an index", asyn
 
   const real = page
     .getByTestId("entity-overview-chart")
-    .getByRole("group", { name: "Dollars" })
+    .getByRole("group", { name: "Inflation adjustment" })
     .getByRole("button", { exact: true, name: "Real" });
   const hint =
     "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.";

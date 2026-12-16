@@ -324,18 +324,18 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 	}
 	args = append(args, whereArgs...)
 
-	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
+	signedAmountBase := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"
-	barAmount := "-(" + signedAmountUSD + ")"
+	barAmount := "-(" + signedAmountBase + ")"
 	coreAmount := barAmount
 	switch query.Configuration.CoreMetric {
 	case dataaggregates.CoreMetricNetSpend:
 		barGroup = "'net'"
-		barAmount = signedAmountUSD
-		coreAmount = signedAmountUSD
+		barAmount = signedAmountBase
+		coreAmount = signedAmountBase
 	case dataaggregates.CoreMetricNetIncome:
 		barGroup = "'net'"
-		barAmount = "-(" + signedAmountUSD + ")"
+		barAmount = "-(" + signedAmountBase + ")"
 		coreAmount = barAmount
 	}
 	return `SELECT
@@ -463,9 +463,9 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 		raw    sql.Null[duckdb.Decimal]
 		target **values.Decimal
 	}{
-		{currentAmount, &top.CurrentMonthTotal.AmountUSD}, {averageAmount, &top.TrailingThreeMonthAverage.AmountUSD},
-		{momAmount, &top.MonthOverMonth.Current.AmountUSD}, {momBaseAmount, &top.MonthOverMonth.Baseline.AmountUSD},
-		{yoyAmount, &top.YearOverYear.Current.AmountUSD}, {yoyBaseAmount, &top.YearOverYear.Baseline.AmountUSD},
+		{currentAmount, &top.CurrentMonthTotal.AmountBase}, {averageAmount, &top.TrailingThreeMonthAverage.AmountBase},
+		{momAmount, &top.MonthOverMonth.Current.AmountBase}, {momBaseAmount, &top.MonthOverMonth.Baseline.AmountBase},
+		{yoyAmount, &top.YearOverYear.Current.AmountBase}, {yoyBaseAmount, &top.YearOverYear.Baseline.AmountBase},
 		{momPercent, &top.MonthOverMonth.ChangePercent}, {yoyPercent, &top.YearOverYear.ChangePercent},
 	}
 	for _, target := range decimalTargets {
@@ -664,7 +664,7 @@ func (s *DataAggregateStore) flowPeriods(ctx context.Context, tables aggregateTa
 			return nil, fmt.Errorf("scan flow-report period: %w", err)
 		}
 		var err error
-		if item.Trend.AmountUSD, err = flowAmount(trend); err != nil {
+		if item.Trend.AmountBase, err = flowAmount(trend); err != nil {
 			return nil, fmt.Errorf("scan flow-report period trend: %w", err)
 		}
 		item.Stacks = []dataaggregates.StackValue{}
@@ -722,7 +722,7 @@ func (s *DataAggregateStore) flowBarGroupTotals(ctx context.Context, tables aggr
 		if err != nil {
 			return nil, fmt.Errorf("scan flow-report bar-group amount: %w", err)
 		}
-		item.value.AmountUSD = parsed
+		item.value.AmountBase = parsed
 		result = append(result, item)
 	}
 	if err := closeRows(rows, "flow-report bar-group totals"); err != nil {
@@ -762,7 +762,7 @@ func (s *DataAggregateStore) flowStacks(ctx context.Context, tables aggregateTab
 		if err != nil {
 			return nil, fmt.Errorf("scan flow-report stack amount: %w", err)
 		}
-		item.value.AmountUSD = parsed
+		item.value.AmountBase = parsed
 		result = append(result, item)
 	}
 	if err := closeRows(rows, "flow-report stacks"); err != nil {

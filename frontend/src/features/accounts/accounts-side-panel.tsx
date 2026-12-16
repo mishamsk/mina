@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmountText } from "@/features/ledger";
+import { baseCurrency } from "@/store/household";
 
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
@@ -90,7 +91,7 @@ const hasMatchingDatalistOption = (input: HTMLInputElement): boolean => {
 };
 const blankForm = (): AccountFormState => ({
   accountType: "owned",
-  currency: "USD",
+  currency: baseCurrency(),
   currencyMode: "single",
   displayLabel: "",
   externalId: "",
@@ -105,7 +106,7 @@ const formFromAccount = (account: Account | undefined): AccountFormState =>
     ? {
         accountType:
           account.account_type === "system" ? "owned" : account.account_type,
-        currency: account.currency ?? "USD",
+        currency: account.currency ?? baseCurrency(),
         currencyMode: account.currency == null ? "multi" : "single",
         displayLabel: account.display_label_override ?? "",
         externalId: account.external_id ?? "",

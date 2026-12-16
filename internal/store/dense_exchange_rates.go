@@ -21,14 +21,15 @@ const (
 
 // DenseExchangeRateStore rebuilds and reads an app's runtime daily rates.
 type DenseExchangeRateStore struct {
-	db *AppDB
+	db   *AppDB
+	base func() string
 }
 
 var _ exchangeratecache.Repository = (*DenseExchangeRateStore)(nil)
 
 // NewDenseExchangeRateStore prepares dense daily exchange-rate persistence.
-func NewDenseExchangeRateStore(ctx context.Context, db *AppDB) (*DenseExchangeRateStore, error) {
-	store := &DenseExchangeRateStore{db: db}
+func NewDenseExchangeRateStore(ctx context.Context, db *AppDB, base func() string) (*DenseExchangeRateStore, error) {
+	store := &DenseExchangeRateStore{db: db, base: base}
 	if err := store.prepare(ctx); err != nil {
 		return nil, err
 	}
@@ -74,7 +75,7 @@ WITH source_rate AS MATERIALIZED (
 		rate
 	FROM `+s.db.accountingName("exchange_rate")+`
 	WHERE tombstoned_at IS NULL
-	  AND from_currency = 'USD'
+	  AND from_currency = ?
 ),
 currency_bounds AS (
 	SELECT to_currency, MIN(effective_date) AS first_date, MAX(effective_date) AS last_date
@@ -139,7 +140,7 @@ interpolation_division AS (
 	FROM scaled
 )
 SELECT
-	CAST('USD' AS TEXT) AS from_currency,
+	CAST(? AS TEXT) AS from_currency,
 	to_currency,
 	effective_date,
 	CAST(CASE
@@ -155,7 +156,7 @@ SELECT
 	END AS DECIMAL(18,8)) AS rate,
 	CAST(exact_rate IS NULL AS BOOLEAN) AS interpolated
 FROM interpolation_division
-WHERE exact_rate IS NOT NULL OR (prior_rate IS NOT NULL AND following_rate IS NOT NULL)`)
+WHERE exact_rate IS NOT NULL OR (prior_rate IS NOT NULL AND following_rate IS NOT NULL)`, s.base(), s.base())
 	if err != nil {
 		return fmt.Errorf("populate dense exchange-rate build table: %w", err)
 	}
@@ -197,8 +198,8 @@ func (s *DenseExchangeRateStore) List(
 	ctx context.Context,
 	opts exchangeratecache.ListOptions,
 ) (services.PaginatedList[exchangeratecache.DailyRate], error) {
-	filterQuery := "FROM " + s.db.runtimeName(denseExchangeRateTableName) + " WHERE 1 = 1"
-	args := []any{}
+	filterQuery := "FROM " + s.db.runtimeName(denseExchangeRateTableName) + " WHERE from_currency = ?"
+	args := []any{s.base()}
 	if opts.ToCurrency != nil {
 		filterQuery += " AND to_currency = ?"
 		args = append(args, *opts.ToCurrency)

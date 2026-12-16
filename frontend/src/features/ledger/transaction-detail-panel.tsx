@@ -46,10 +46,11 @@ import {
   type ShortcutGroup,
   unregisterShortcutGroup,
 } from "@/store";
+import { baseCurrency } from "@/store/household";
 import { formatInstantTimestamp, localCivilDate } from "@/utils/date";
 
 import { AccountDisplayLabel } from "./account-display-label";
-import { AmountText, UnavailableUsdAmountChip } from "./amount-text";
+import { AmountText, UnavailableBaseAmountChip } from "./amount-text";
 import { ClassBadge } from "./class-badge";
 import { ExpectedTransactionConfirmDialog } from "./expected-transaction-confirm-dialog";
 import {
@@ -203,10 +204,10 @@ export const TransactionLifecycleStrip = ({
 };
 
 const DetailAmountList = ({
-  showUSDDisplayAmounts,
+  showBaseDisplayAmounts,
   transaction,
 }: {
-  readonly showUSDDisplayAmounts: boolean;
+  readonly showBaseDisplayAmounts: boolean;
   readonly transaction: Transaction;
 }) => {
   const amounts = detailDisplayAmounts(transaction);
@@ -229,14 +230,14 @@ const DetailAmountList = ({
               positiveSign={positiveSign}
               transactionClass={transaction.transaction_class}
             />
-            {showUSDDisplayAmounts && amount.currency !== "USD" ? (
-              amount.amount_usd === null ? (
-                <UnavailableUsdAmountChip />
+            {showBaseDisplayAmounts && amount.currency !== baseCurrency() ? (
+              amount.amount_base === null ? (
+                <UnavailableBaseAmountChip />
               ) : (
                 <AmountText
                   amount={{
-                    amount: amount.amount_usd,
-                    currency: "USD",
+                    amount: amount.amount_base,
+                    currency: baseCurrency(),
                   }}
                   chip
                   positiveSign={positiveSign}
@@ -695,7 +696,7 @@ export const TransactionDetailContent = ({
   onFilterTag,
   recordTableVariant = "full",
   recurringDefinitionProvenance,
-  showUSDDisplayAmounts = false,
+  showBaseDisplayAmounts = false,
   transaction,
 }: {
   readonly maps: LookupMaps;
@@ -704,7 +705,7 @@ export const TransactionDetailContent = ({
   readonly onFilterTag?: (tagId: number) => void;
   readonly recordTableVariant?: "decluttered" | "full";
   readonly recurringDefinitionProvenance: RecurringDefinitionProvenanceView;
-  readonly showUSDDisplayAmounts?: boolean;
+  readonly showBaseDisplayAmounts?: boolean;
   readonly transaction: Transaction;
 }) => {
   const summaryMemo = lineMemo(transaction);
@@ -725,7 +726,7 @@ export const TransactionDetailContent = ({
           ) : null}
         </div>
         <DetailAmountList
-          showUSDDisplayAmounts={showUSDDisplayAmounts}
+          showBaseDisplayAmounts={showBaseDisplayAmounts}
           transaction={transaction}
         />
       </header>
@@ -1518,7 +1519,7 @@ export const TransactionDetailPanel = ({
             onFilterTag={onFilterTag}
             recordTableVariant="decluttered"
             recurringDefinitionProvenance={recurringDefinitionProvenance}
-            showUSDDisplayAmounts
+            showBaseDisplayAmounts
             transaction={transaction}
           />
         ) : null}

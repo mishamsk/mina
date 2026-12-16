@@ -56,7 +56,7 @@ export interface JournalRecordRowDraft {
   readonly pendingDateTime: string;
   readonly postedDateTime: string;
   readonly sourceAmount: string | undefined;
-  readonly sourceAmountUsd: string | null | undefined;
+  readonly sourceAmountBase: string | null | undefined;
   readonly sourceCurrency: string | undefined;
   readonly sourceExternalId: string | null | undefined;
   readonly sourceExternalSystem: string | null | undefined;

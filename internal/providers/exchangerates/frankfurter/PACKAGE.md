@@ -2,12 +2,12 @@
 
 ## Purpose
 
-- Implements `exchangerateloading` rate providers backed by Frankfurter v2 and its local USD-rate cache.
+- Implements `exchangerateloading` rate providers backed by Frankfurter v2 and its local rate cache.
 
 ## Implicit Contracts
 
-- Rates always use USD as the base; targeted requests reject `C::` currencies as unsupported pairs.
-- Cache population accepts NDJSON or `application/json` arrays in ascending date order. Each row requires a valid date, USD base, uppercase alphanumeric quote and positive rate.
+- Targeted requests and per-currency cache files use the household base; targeted requests reject `C::` currencies as unsupported pairs.
+- Cache population accepts NDJSON or `application/json` arrays in ascending date order. Each row requires a valid date, matching base, uppercase alphanumeric quote and positive rate.
 - The NDJSON cache retains provider-only quotes at their original precision. Only Mina currencies require rates that fit Mina's decimal limits.
 - A malformed or empty existing cache is replaced only by a successful full refetch; an HTTP failure or malformed downloaded row leaves the existing cache untouched.
 - Cache extension refetches and replaces the latest cached date so its complete quote set is retained.

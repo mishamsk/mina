@@ -211,7 +211,7 @@ func (s *Scenario) BalancedTransaction(refs TransactionRefs) models.Transaction 
 			{
 				AccountId:            refs.CheckingAccountID,
 				Amount:               "-12.34",
-				AmountUsd:            StringPtr("-12.34"),
+				AmountBase:           StringPtr("-12.34"),
 				Currency:             "USD",
 				MemberId:             &memberID,
 				Memo:                 &memo,
@@ -223,7 +223,7 @@ func (s *Scenario) BalancedTransaction(refs TransactionRefs) models.Transaction 
 			{
 				AccountId:            refs.MerchantAccountID,
 				Amount:               "12.34",
-				AmountUsd:            StringPtr("12.34"),
+				AmountBase:           StringPtr("12.34"),
 				CategoryId:           Int64Ptr(refs.CategoryID),
 				Currency:             "USD",
 				Settlement:           nil,

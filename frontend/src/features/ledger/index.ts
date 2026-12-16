@@ -1,5 +1,5 @@
 export { AccountDisplayLabel } from "./account-display-label";
-export { AmountText, ApproximateUsdAmount, MixedAmounts } from "./amount-text";
+export { AmountText, ApproximateBaseAmount, MixedAmounts } from "./amount-text";
 export { ClassBadge } from "./class-badge";
 export {
   EntityMultiPicker,

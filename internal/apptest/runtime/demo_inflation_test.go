@@ -56,9 +56,9 @@ func periodBarGroupSum(t *testing.T, report httpclient.HouseholdFlowDataset, lab
 		}
 		total := new(big.Rat)
 		for _, group := range period.BarGroupTotals {
-			parsed, ok := new(big.Rat).SetString(amountText(group.AmountUsd))
+			parsed, ok := new(big.Rat).SetString(amountText(group.AmountBase))
 			if !ok {
-				t.Fatalf("parse bar-group total %q", amountText(group.AmountUsd))
+				t.Fatalf("parse bar-group total %q", amountText(group.AmountBase))
 			}
 			total.Add(total, parsed)
 		}

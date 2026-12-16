@@ -83,6 +83,7 @@ import {
   invalidateTagsPage,
   openTransactionEntryLaunch,
 } from "@/store";
+import { baseCurrency } from "@/store/household";
 
 import { AmountText } from "./amount-text";
 import { ClassBadge } from "./class-badge";
@@ -344,7 +345,7 @@ const blankTabDraft = (): TransactionEntryTabDraft => ({
   chargeAmount: "",
   chargeCategoryId: undefined,
   chargeEnabled: false,
-  currency: "USD",
+  currency: baseCurrency(),
   date: "",
   destinationAccountId: undefined,
   fundingAccountId: undefined,
@@ -367,7 +368,7 @@ const blankRecordRowDraft = (): JournalRecordRowDraft => ({
   accountId: undefined,
   amount: "",
   categoryId: undefined,
-  currency: "USD",
+  currency: baseCurrency(),
   draftId: newJournalRecordDraftId(),
   memberId: undefined,
   memo: "",
@@ -378,7 +379,7 @@ const blankRecordRowDraft = (): JournalRecordRowDraft => ({
   source: "manual",
   sourceRecordId: undefined,
   sourceAmount: undefined,
-  sourceAmountUsd: undefined,
+  sourceAmountBase: undefined,
   sourceCurrency: undefined,
   sourceExternalId: undefined,
   sourceExternalSystem: undefined,
@@ -652,7 +653,7 @@ const advancedDraftFromTemplate = (
       accountId: record.account_id ?? undefined,
       amount: record.amount ?? "",
       categoryId: record.category_id ?? undefined,
-      currency: record.currency ?? "USD",
+      currency: record.currency ?? baseCurrency(),
       memberId: record.member_id ?? undefined,
       memo: record.memo ?? "",
       tagIds: [...record.tag_ids],
@@ -1080,7 +1081,7 @@ const recordRowDraftFromJournalRecord = (
   source: writableRecordSource(record),
   sourceRecordId: record.record_id,
   sourceAmount: record.amount,
-  sourceAmountUsd: record.amount_usd,
+  sourceAmountBase: record.amount_base,
   sourceCurrency: record.currency,
   sourceExternalId: record.external_id,
   sourceExternalSystem: record.external_system,
@@ -2002,10 +2003,10 @@ const externalMetadataFromDraftRow = (
     : {}),
 });
 
-const amountUsdFromDraftRow = (
+const amountBaseFromDraftRow = (
   row: JournalRecordRowDraft,
-): Pick<UpdateTransactionRequest["records"][number], "amount_usd"> => {
-  if (row.sourceAmountUsd === undefined || !row.sourceAmount) {
+): Pick<UpdateTransactionRequest["records"][number], "amount_base"> => {
+  if (row.sourceAmountBase === undefined || !row.sourceAmount) {
     return {};
   }
   if (
@@ -2019,21 +2020,21 @@ const amountUsdFromDraftRow = (
   ) {
     return {};
   }
-  return { amount_usd: row.sourceAmountUsd };
+  return { amount_base: row.sourceAmountBase };
 };
 
-const amountUsdFromJournalRecord = (
+const amountBaseFromJournalRecord = (
   record: JournalRecord,
   amount: string,
   currency: string,
-): Pick<UpdateTransactionRequest["records"][number], "amount_usd"> => {
+): Pick<UpdateTransactionRequest["records"][number], "amount_base"> => {
   if (signedAmountMantissa(amount) !== signedAmountMantissa(record.amount)) {
     return {};
   }
   if (normalizeCurrency(currency) !== normalizeCurrency(record.currency)) {
     return {};
   }
-  return { amount_usd: record.amount_usd };
+  return { amount_base: record.amount_base };
 };
 
 const updateRecordFromDraftRow = (
@@ -2057,7 +2058,7 @@ const updateRecordFromDraftRow = (
     amount,
     category_id: row.categoryId ?? null,
     currency,
-    ...amountUsdFromDraftRow(row),
+    ...amountBaseFromDraftRow(row),
     member_id: row.memberId ?? null,
     memo: row.memo.trim() ? row.memo.trim() : null,
     settlement: movementAccount
@@ -2123,11 +2124,11 @@ const advancedDraftRebasedOnWinner = (
         : record.sourceRecordId !== undefined
           ? undefined
           : record.sourceAmount,
-      sourceAmountUsd: winningRecord
-        ? winningRecord.amount_usd
+      sourceAmountBase: winningRecord
+        ? winningRecord.amount_base
         : record.sourceRecordId !== undefined
           ? undefined
-          : record.sourceAmountUsd,
+          : record.sourceAmountBase,
       sourceCurrency: winningRecord
         ? winningRecord.currency
         : record.sourceRecordId !== undefined
@@ -2180,7 +2181,7 @@ const updateRecordFromShorthandDraft = (
     amount,
     category_id: categoryId ?? null,
     currency: normalizedCurrency,
-    ...amountUsdFromJournalRecord(record, amount, normalizedCurrency),
+    ...amountBaseFromJournalRecord(record, amount, normalizedCurrency),
     member_id: preserveOriginalMember
       ? (record.member_id ?? null)
       : (draft.memberId ?? null),
@@ -2699,7 +2700,7 @@ const stickyNextAdvancedDraft = (
           ...blankRecordRowDraft(),
           accountId: row.accountId,
           categoryId: row.categoryId,
-          currency: normalizeCurrency(row.currency) || "USD",
+          currency: normalizeCurrency(row.currency) || baseCurrency(),
           settlement: resetPendingSettlement ? "posted" : row.settlement,
           reconciliationStatus: "unreconciled",
         }))
@@ -2717,7 +2718,7 @@ const accountValue = (
 const lookupCurrencies = (
   lookups: LedgerLookupsSnapshot | undefined,
 ): readonly string[] => {
-  const currencies = new Set<string>(["USD"]);
+  const currencies = new Set<string>([baseCurrency()]);
   for (const account of lookups?.accounts ?? []) {
     if (account.currency) {
       currencies.add(account.currency.toUpperCase());

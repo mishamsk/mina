@@ -212,7 +212,7 @@ func TestDerivedAccountingSemanticsWorkedExamples(t *testing.T) {
 			shapes: []expectedShape{{
 				shape: httpclient.TransactionShapeTypeExchange,
 				amounts: []httpclient.DisplayAmount{
-					{Currency: "USD", Amount: "-330.00000000", AmountUsd: apptest.StringPtr("-330.00000000")},
+					{Currency: "USD", Amount: "-330.00000000", AmountBase: apptest.StringPtr("-330.00000000")},
 					{Currency: "EUR", Amount: "300.00000000"},
 				},
 				effectiveRate: &httpclient.ExchangeEffectiveRate{
@@ -244,7 +244,7 @@ func TestDerivedAccountingSemanticsWorkedExamples(t *testing.T) {
 			shapes: []expectedShape{{
 				shape: httpclient.TransactionShapeTypeExchange,
 				amounts: []httpclient.DisplayAmount{
-					{Currency: "USD", Amount: "-330.00000000", AmountUsd: apptest.StringPtr("-330.00000000")},
+					{Currency: "USD", Amount: "-330.00000000", AmountBase: apptest.StringPtr("-330.00000000")},
 					{Currency: "EUR", Amount: "300.00000000"},
 				},
 				effectiveRate: &httpclient.ExchangeEffectiveRate{
@@ -276,7 +276,7 @@ func TestDerivedAccountingSemanticsWorkedExamples(t *testing.T) {
 			shapes: []expectedShape{{
 				shape: httpclient.TransactionShapeTypeExchange,
 				amounts: []httpclient.DisplayAmount{
-					{Currency: "USD", Amount: "-330.00000000", AmountUsd: apptest.StringPtr("-330.00000000")},
+					{Currency: "USD", Amount: "-330.00000000", AmountBase: apptest.StringPtr("-330.00000000")},
 					{Currency: "C::BTC", Amount: "300.00000000"},
 				},
 				effectiveRate: &httpclient.ExchangeEffectiveRate{
@@ -307,7 +307,7 @@ func TestDerivedAccountingSemanticsWorkedExamples(t *testing.T) {
 			shapes: []expectedShape{{
 				shape: httpclient.TransactionShapeTypeExchange,
 				amounts: []httpclient.DisplayAmount{
-					{Currency: "USD", Amount: "-330.00000000", AmountUsd: apptest.StringPtr("-330.00000000")},
+					{Currency: "USD", Amount: "-330.00000000", AmountBase: apptest.StringPtr("-330.00000000")},
 					{Currency: "CAD", Amount: "450.00000000"},
 				},
 				effectiveRate: &httpclient.ExchangeEffectiveRate{
@@ -462,13 +462,13 @@ func TestCurrencyCountDoesNotClassifyExchange(t *testing.T) {
 	assertDerivedTransaction(t, *response.JSON201, workedExample{
 		class: httpclient.TransactionClassSpend,
 		primaryAmounts: []httpclient.DisplayAmount{
-			{Currency: "USD", Amount: "-10.00000000", AmountUsd: apptest.StringPtr("-10.00000000")},
+			{Currency: "USD", Amount: "-10.00000000", AmountBase: apptest.StringPtr("-10.00000000")},
 			{Currency: "EUR", Amount: "-9.00000000"},
 		},
 		shapes: []expectedShape{{
 			shape: httpclient.TransactionShapeTypeSpend,
 			amounts: []httpclient.DisplayAmount{
-				{Currency: "USD", Amount: "-10.00000000", AmountUsd: apptest.StringPtr("-10.00000000")},
+				{Currency: "USD", Amount: "-10.00000000", AmountBase: apptest.StringPtr("-10.00000000")},
 				{Currency: "EUR", Amount: "-9.00000000"},
 			},
 		}},
@@ -481,7 +481,7 @@ func TestCurrencyCountDoesNotClassifyExchange(t *testing.T) {
 	})
 }
 
-func TestPersistedDisplayAmountUSDAggregationAndNullPropagation(t *testing.T) {
+func TestPersistedDisplayAmountBaseAggregationAndNullPropagation(t *testing.T) {
 	client := newSharedClient(t)
 	fixture := newSemanticFixture(t, client)
 
@@ -491,10 +491,10 @@ func TestPersistedDisplayAmountUSDAggregationAndNullPropagation(t *testing.T) {
 		semanticRecord(fixture.lisbon.AccountId, "34.00", "EUR", &fixture.travel.CategoryId),
 		semanticRecord(fixture.jordan.AccountId, "18.00", "EUR", nil),
 	}
-	completeRecords[0].AmountUsd = apptest.StringPtr("-79.20")
-	completeRecords[1].AmountUsd = apptest.StringPtr("22.00")
-	completeRecords[2].AmountUsd = apptest.StringPtr("37.40")
-	completeRecords[3].AmountUsd = apptest.StringPtr("19.80")
+	completeRecords[0].AmountBase = apptest.StringPtr("-79.20")
+	completeRecords[1].AmountBase = apptest.StringPtr("22.00")
+	completeRecords[2].AmountBase = apptest.StringPtr("37.40")
+	completeRecords[3].AmountBase = apptest.StringPtr("19.80")
 	complete, err := client.REST().CreateTransactionWithResponse(context.Background(), httpclient.CreateTransactionRequest{
 		InitiatedDate: apptest.Date("2024-07-10"),
 		Records:       completeRecords,
@@ -520,8 +520,8 @@ func TestPersistedDisplayAmountUSDAggregationAndNullPropagation(t *testing.T) {
 		semanticRecord(fixture.lisbon.AccountId, "40.00", "EUR", &fixture.travel.CategoryId),
 		semanticRecord(fixture.lisbon.AccountId, "20.00", "EUR", &fixture.travel.CategoryId),
 	}
-	partialRecords[0].AmountUsd = apptest.StringPtr("-66.00")
-	partialRecords[1].AmountUsd = apptest.StringPtr("44.00")
+	partialRecords[0].AmountBase = apptest.StringPtr("-66.00")
+	partialRecords[1].AmountBase = apptest.StringPtr("44.00")
 	partial, err := client.REST().CreateTransactionWithResponse(context.Background(), httpclient.CreateTransactionRequest{
 		InitiatedDate: apptest.Date("2024-07-11"),
 		Records:       partialRecords,
@@ -539,7 +539,7 @@ func TestPersistedDisplayAmountUSDAggregationAndNullPropagation(t *testing.T) {
 	})
 }
 
-func TestPersistedDisplayAmountUSDOverflowIsUnavailable(t *testing.T) {
+func TestPersistedDisplayAmountBaseOverflowIsUnavailable(t *testing.T) {
 	client := newSharedClient(t)
 	fixture := newSemanticFixture(t, client)
 	memo := "USD display aggregation overflow"
@@ -551,8 +551,8 @@ func TestPersistedDisplayAmountUSDOverflowIsUnavailable(t *testing.T) {
 	for index := range records {
 		records[index].Memo = &memo
 	}
-	records[1].AmountUsd = apptest.StringPtr("5080000000.00")
-	records[2].AmountUsd = apptest.StringPtr("5080000000.00")
+	records[1].AmountBase = apptest.StringPtr("5080000000.00")
+	records[2].AmountBase = apptest.StringPtr("5080000000.00")
 
 	created, err := client.REST().CreateTransactionWithResponse(context.Background(), httpclient.CreateTransactionRequest{
 		InitiatedDate: apptest.Date("2024-07-12"),
@@ -814,9 +814,9 @@ func TestClassifyTransactionDraft(t *testing.T) {
 
 func TestRecurringDefinitionDisplayAmountsHaveNoUSDValuation(t *testing.T) {
 	client := newSharedClient(t)
-	refs := createRecurringDefinitionRefs(t, client, "RecurringDisplayAmountUSD")
+	refs := createRecurringDefinitionRefs(t, client, "RecurringDisplayAmountBase")
 	created := createRecurringDefinition(t, client, recurringDefinitionRequest(
-		"RecurringDisplayAmountUSD:Monthly",
+		"RecurringDisplayAmountBase:Monthly",
 		refs,
 		"-12.00",
 		"12.00",
@@ -886,7 +886,7 @@ func TestExchangeShorthand(t *testing.T) {
 		shapes: []expectedShape{{
 			shape: httpclient.TransactionShapeTypeExchange,
 			amounts: []httpclient.DisplayAmount{
-				{Currency: "USD", Amount: "-110.00000000", AmountUsd: apptest.StringPtr("-110.00000000")},
+				{Currency: "USD", Amount: "-110.00000000", AmountBase: apptest.StringPtr("-110.00000000")},
 				{Currency: "EUR", Amount: "100.00000000"},
 			},
 			effectiveRate: &httpclient.ExchangeEffectiveRate{
@@ -1169,8 +1169,8 @@ func displayAmounts(currency string, amount string) []httpclient.DisplayAmount {
 	return displayAmountsWithUSD(currency, amount, amount)
 }
 
-func displayAmountsWithUSD(currency string, amount string, amountUSD string) []httpclient.DisplayAmount {
-	return []httpclient.DisplayAmount{{Currency: currency, Amount: amount, AmountUsd: apptest.StringPtr(amountUSD)}}
+func displayAmountsWithUSD(currency string, amount string, amountBase string) []httpclient.DisplayAmount {
+	return []httpclient.DisplayAmount{{Currency: currency, Amount: amount, AmountBase: apptest.StringPtr(amountBase)}}
 }
 
 func displayAmountsWithoutUSD(currency string, amount string) []httpclient.DisplayAmount {
@@ -1238,7 +1238,7 @@ func assertDisplayAmountsEqual(t *testing.T, label string, got, want []httpclien
 	for index := range want {
 		if got[index].Currency != want[index].Currency ||
 			got[index].Amount != want[index].Amount ||
-			!stringPointersEqual(got[index].AmountUsd, want[index].AmountUsd) {
+			!stringPointersEqual(got[index].AmountBase, want[index].AmountBase) {
 			t.Fatalf("%s[%d] = %+v, want %+v", label, index, got[index], want[index])
 		}
 	}

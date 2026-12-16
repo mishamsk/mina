@@ -61,7 +61,7 @@ wait startup_server
     {
       "account_id": 5,
       "amount": "-10.00000000",
-      "amount_usd": null,
+      "amount_base": null,
       "category_id": null,
       "currency": "EUR",
       "settlement": {
@@ -75,7 +75,7 @@ wait startup_server
     {
       "account_id": 6,
       "amount": "10.00000000",
-      "amount_usd": null,
+      "amount_base": null,
       "category_id": 7,
       "currency": "EUR",
       "settlement": null,

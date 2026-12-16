@@ -28,7 +28,7 @@ func ExistingTransactionRecord(recordID int64, record httpclient.CreateJournalRe
 	err := item.FromUpdateExistingJournalRecordRequest(httpclient.UpdateExistingJournalRecordRequest{
 		AccountId:            record.AccountId,
 		Amount:               record.Amount,
-		AmountUsd:            record.AmountUsd,
+		AmountBase:           record.AmountBase,
 		CategoryId:           record.CategoryId,
 		Currency:             record.Currency,
 		MemberId:             record.MemberId,

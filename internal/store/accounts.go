@@ -419,13 +419,13 @@ func scanAccount(scanner accountScanner) (accounts.Account, error) {
 func scanAccountBalance(scanner accountScanner) (accounts.AccountBalance, error) {
 	var balance accounts.AccountBalance
 	var current duckdb.Decimal
-	var currentUSD duckdb.Decimal
+	var currentBase duckdb.Decimal
 	var posted duckdb.Decimal
 	if err := scanner.Scan(
 		&balance.AccountID,
 		&balance.Currency,
 		&current,
-		&currentUSD,
+		&currentBase,
 		&posted,
 		&balance.UnconvertedCount,
 	); err != nil {
@@ -436,7 +436,7 @@ func scanAccountBalance(scanner accountScanner) (accounts.AccountBalance, error)
 	if err != nil {
 		return accounts.AccountBalance{}, fmt.Errorf("scan current balance decimal: %w", err)
 	}
-	currentBalanceUSD, err := decimalFromDuckDB(currentUSD)
+	currentBalanceBase, err := decimalFromDuckDB(currentBase)
 	if err != nil {
 		return accounts.AccountBalance{}, fmt.Errorf("scan current balance usd decimal: %w", err)
 	}
@@ -445,7 +445,7 @@ func scanAccountBalance(scanner accountScanner) (accounts.AccountBalance, error)
 		return accounts.AccountBalance{}, fmt.Errorf("scan posted balance decimal: %w", err)
 	}
 	balance.CurrentBalance = currentBalance
-	balance.CurrentBalanceUSD = currentBalanceUSD
+	balance.CurrentBalanceBase = currentBalanceBase
 	balance.PostedBalance = postedBalance
 
 	return balance, nil

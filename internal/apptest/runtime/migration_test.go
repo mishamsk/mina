@@ -78,7 +78,7 @@ func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t 
 		},
 	})
 	for _, record := range transactions.JSON200.Transactions[0].Records {
-		if record.Source != httpclient.Manual || record.ReconciliationStatus != httpclient.Unreconciled || record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2026-10-01T23:59:59Z")) || record.AmountUsd == nil || *record.AmountUsd != record.Amount {
+		if record.Source != httpclient.Manual || record.ReconciliationStatus != httpclient.Unreconciled || record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2026-10-01T23:59:59Z")) || record.AmountBase == nil || *record.AmountBase != record.Amount {
 			t.Fatalf("preserved journal record = %+v", record)
 		}
 	}
@@ -402,7 +402,7 @@ func TestMigrationV21AddsInflationObservationsWithoutChangingExistingAccountingD
 	}
 	for _, record := range transaction.Records {
 		want := map[int64]string{9: "-42.50000000", 10: "42.50000000"}[record.RecordId]
-		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+		if want == "" || record.Amount != want || record.AmountBase == nil || *record.AmountBase != want {
 			t.Fatalf("preserved journal record = %+v", record)
 		}
 	}

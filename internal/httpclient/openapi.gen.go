@@ -2010,8 +2010,8 @@ type AccountBalance struct {
 	// CurrentBalance JSON string, not a JSON number. Posted plus pending aggregate DECIMAL(18,8) balance in this currency; cancelled and expected records excluded. Responses use fixed-scale formatting with exactly 8 fractional digits.
 	CurrentBalance string `json:"current_balance"`
 
-	// CurrentBalanceUsd JSON string, not a JSON number. Approximate USD-equivalent DECIMAL(18,8) aggregate using stored journal-record amount_usd values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
-	CurrentBalanceUsd string `json:"current_balance_usd"`
+	// CurrentBalanceBase JSON string, not a JSON number. Approximate base-currency DECIMAL(18,8) aggregate using stored journal-record amount_base values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
+	CurrentBalanceBase string `json:"current_balance_base"`
 
 	// PostedBalance JSON string, not a JSON number. Posted-only aggregate DECIMAL(18,8) balance in this currency; cancelled and expected records excluded. Responses use fixed-scale formatting with exactly 8 fractional digits.
 	PostedBalance string `json:"posted_balance"`
@@ -2019,7 +2019,7 @@ type AccountBalance struct {
 	// RemainingCredit JSON string, not a JSON number. Present only when `credit_limit` is present; bank-facing remaining credit derived as the current credit limit plus the signed `current_balance`, without clamping or absolute-value conversion. May be negative when the account is over limit. Responses use fixed-scale formatting with exactly 8 fractional digits.
 	RemainingCredit *string `json:"remaining_credit,omitempty"`
 
-	// UnconvertedCount Count of active non-cancelled records contributing to this balance row that do not have amount_usd.
+	// UnconvertedCount Count of active non-cancelled records contributing to this balance row that do not have amount_base.
 	UnconvertedCount int64 `json:"unconverted_count"`
 }
 
@@ -2551,8 +2551,8 @@ type CreateJournalRecordRequest struct {
 	// Amount JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
 	Amount string `json:"amount"`
 
-	// AmountUsd JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsd *string `json:"amount_usd,omitempty"`
+	// AmountBase JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBase *string `json:"amount_base,omitempty"`
 
 	// CategoryId Category identifier for a flow record; omit or use null for every other account type.
 	CategoryId *int64 `json:"category_id,omitempty"`
@@ -2833,9 +2833,9 @@ type DisplayAmount struct {
 	// Amount JSON string, not a JSON number. Signed DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
 	Amount string `json:"amount"`
 
-	// AmountUsd JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_usd or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
-	AmountUsd *string `json:"amount_usd"`
-	Currency  string  `json:"currency"`
+	// AmountBase JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_base or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
+	AmountBase *string `json:"amount_base"`
+	Currency   string  `json:"currency"`
 }
 
 // EmptyWidgetConfig Exactly `{}`.
@@ -3023,8 +3023,8 @@ type HouseholdFlowBarGroup string
 
 // HouseholdFlowBarGroupTotal defines model for HouseholdFlowBarGroupTotal.
 type HouseholdFlowBarGroupTotal struct {
-	// AmountUsd JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
-	AmountUsd        *string               `json:"amount_usd"`
+	// AmountBase JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+	AmountBase       *string               `json:"amount_base"`
 	BarGroup         HouseholdFlowBarGroup `json:"bar_group"`
 	UnconvertedCount int64                 `json:"unconverted_count"`
 }
@@ -3080,7 +3080,7 @@ type HouseholdFlowDataset struct {
 	Configuration    HouseholdFlowConfiguration     `json:"configuration"`
 	ExcludedActivity HouseholdFlowExcludedActivity  `json:"excluded_activity"`
 
-	// Inflation Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
+	// Inflation Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are base currency of `base_period`: each record with a base currency value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
 	Inflation *HouseholdFlowInflationDisclosure `json:"inflation,omitempty"`
 	Periods   []HouseholdFlowPeriod             `json:"periods"`
 	TopLine   HouseholdFlowTopLine              `json:"top_line"`
@@ -3108,7 +3108,7 @@ type HouseholdFlowGrain string
 // HouseholdFlowInflationAdjustment defines model for HouseholdFlowInflationAdjustment.
 type HouseholdFlowInflationAdjustment string
 
-// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
+// HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are base currency of `base_period`: each record with a base currency value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
 type HouseholdFlowInflationDisclosure struct {
 	// Area Null when no area is chosen.
 	Area *string `json:"area"`
@@ -3134,10 +3134,10 @@ type HouseholdFlowInflationDisclosure struct {
 
 // HouseholdFlowMetricValue defines model for HouseholdFlowMetricValue.
 type HouseholdFlowMetricValue struct {
-	// AmountUsd JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
-	AmountUsd *string `json:"amount_usd"`
+	// AmountBase JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+	AmountBase *string `json:"amount_base"`
 
-	// UnconvertedCount Count of contributing economic records without USD conversion; transfer movement is excluded.
+	// UnconvertedCount Count of contributing economic records without base currency conversion; transfer movement is excluded.
 	UnconvertedCount int64 `json:"unconverted_count"`
 }
 
@@ -3163,8 +3163,8 @@ type HouseholdFlowScopeKind string
 
 // HouseholdFlowStackValue defines model for HouseholdFlowStackValue.
 type HouseholdFlowStackValue struct {
-	// AmountUsd JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
-	AmountUsd        string                `json:"amount_usd"`
+	// AmountBase JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
+	AmountBase       string                `json:"amount_base"`
 	BarGroup         HouseholdFlowBarGroup `json:"bar_group"`
 	SeriesId         string                `json:"series_id"`
 	UnconvertedCount int64                 `json:"unconverted_count"`
@@ -3311,8 +3311,8 @@ type JournalRecord struct {
 	// Amount JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
 	Amount string `json:"amount"`
 
-	// AmountUsd JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsd  *string   `json:"amount_usd"`
+	// AmountBase JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBase *string   `json:"amount_base"`
 	CategoryId *int64    `json:"category_id"`
 	CreatedAt  time.Time `json:"created_at"`
 
@@ -3902,10 +3902,10 @@ type TransactionListResponse struct {
 
 // TransactionMonthTotal defines model for TransactionMonthTotal.
 type TransactionMonthTotal struct {
-	// AmountUsd JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate for records with amount_usd available; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsd string `json:"amount_usd"`
+	// AmountBase JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate for records with amount_base available; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBase string `json:"amount_base"`
 
-	// UnconvertedCount Count of records contributing to this total that do not have amount_usd.
+	// UnconvertedCount Count of records contributing to this total that do not have amount_base.
 	UnconvertedCount int64 `json:"unconverted_count"`
 }
 
@@ -4118,8 +4118,8 @@ type UpdateExistingJournalRecordRequest struct {
 	// Amount JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
 	Amount string `json:"amount"`
 
-	// AmountUsd JSON string or null, not a JSON number. Omission or explicit null preserves the stored value when amount and currency are unchanged and otherwise applies initiated-date inference.
-	AmountUsd *string `json:"amount_usd,omitempty"`
+	// AmountBase JSON string or null, not a JSON number. Omission or explicit null preserves the stored value when amount and currency are unchanged and otherwise applies initiated-date inference.
+	AmountBase *string `json:"amount_base,omitempty"`
 
 	// CategoryId Category identifier for a flow record; omit or use null for every other account type.
 	CategoryId *int64 `json:"category_id,omitempty"`
@@ -4405,11 +4405,11 @@ type SearchAccountJournalRecordsParams struct {
 	// AmountMax JSON string, not a JSON number. Signed DECIMAL(18,8) maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
 	AmountMax *string `form:"amount_max,omitempty" json:"amount_max,omitempty"`
 
-	// AmountUsdMin JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsdMin *string `form:"amount_usd_min,omitempty" json:"amount_usd_min,omitempty"`
+	// AmountBaseMin JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBaseMin *string `form:"amount_base_min,omitempty" json:"amount_base_min,omitempty"`
 
-	// AmountUsdMax JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsdMax *string `form:"amount_usd_max,omitempty" json:"amount_usd_max,omitempty"`
+	// AmountBaseMax JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBaseMax *string `form:"amount_base_max,omitempty" json:"amount_base_max,omitempty"`
 
 	// InitiatedDateFrom Minimum transaction initiated date in YYYY-MM-DD format.
 	InitiatedDateFrom *openapi_types.Date `form:"initiated_date_from,omitempty" json:"initiated_date_from,omitempty"`
@@ -4566,7 +4566,7 @@ type GetCategoryGroupOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+	// InflationAdjustment `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
@@ -4619,7 +4619,7 @@ type GetCategoryOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+	// InflationAdjustment `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
@@ -4771,7 +4771,7 @@ type GetHouseholdFlowReportParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+	// InflationAdjustment `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
@@ -4819,11 +4819,11 @@ type SearchJournalRecordsParams struct {
 	// AmountMax JSON string, not a JSON number. Signed DECIMAL(18,8) maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
 	AmountMax *string `form:"amount_max,omitempty" json:"amount_max,omitempty"`
 
-	// AmountUsdMin JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsdMin *string `form:"amount_usd_min,omitempty" json:"amount_usd_min,omitempty"`
+	// AmountBaseMin JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBaseMin *string `form:"amount_base_min,omitempty" json:"amount_base_min,omitempty"`
 
-	// AmountUsdMax JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
-	AmountUsdMax *string `form:"amount_usd_max,omitempty" json:"amount_usd_max,omitempty"`
+	// AmountBaseMax JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+	AmountBaseMax *string `form:"amount_base_max,omitempty" json:"amount_base_max,omitempty"`
 
 	// InitiatedDateFrom Minimum transaction initiated date in YYYY-MM-DD format.
 	InitiatedDateFrom *openapi_types.Date `form:"initiated_date_from,omitempty" json:"initiated_date_from,omitempty"`
@@ -4981,7 +4981,7 @@ type GetTagGroupOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+	// InflationAdjustment `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
@@ -5034,7 +5034,7 @@ type GetTagOverviewParams struct {
 	// Trend Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.
 	Trend *HouseholdFlowTrend `form:"trend,omitempty" json:"trend,omitempty"`
 
-	// InflationAdjustment `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+	// InflationAdjustment `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
 	InflationAdjustment *HouseholdFlowInflationAdjustment `form:"inflation_adjustment,omitempty" json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.
@@ -5101,7 +5101,7 @@ type ListTransactionsParams struct {
 	// AnchorDate Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.
 	AnchorDate *openapi_types.Date `form:"anchor_date,omitempty" json:"anchor_date,omitempty"`
 
-	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_base`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_base uses the same candidate's complete stored base currency aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_base and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_base>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
 	// TransactionClass Filter by one or more server-derived transaction classes.
@@ -9290,9 +9290,9 @@ func NewSearchAccountJournalRecordsRequest(server string, accountId int64, param
 
 		}
 
-		if params.AmountUsdMin != nil {
+		if params.AmountBaseMin != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_usd_min", *params.AmountUsdMin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_base_min", *params.AmountBaseMin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -9302,9 +9302,9 @@ func NewSearchAccountJournalRecordsRequest(server string, accountId int64, param
 
 		}
 
-		if params.AmountUsdMax != nil {
+		if params.AmountBaseMax != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_usd_max", *params.AmountUsdMax, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_base_max", *params.AmountBaseMax, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12956,9 +12956,9 @@ func NewSearchJournalRecordsRequest(server string, params *SearchJournalRecordsP
 
 		}
 
-		if params.AmountUsdMin != nil {
+		if params.AmountBaseMin != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_usd_min", *params.AmountUsdMin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_base_min", *params.AmountBaseMin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12968,9 +12968,9 @@ func NewSearchJournalRecordsRequest(server string, params *SearchJournalRecordsP
 
 		}
 
-		if params.AmountUsdMax != nil {
+		if params.AmountBaseMax != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_usd_max", *params.AmountUsdMax, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "amount_base_max", *params.AmountBaseMax, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

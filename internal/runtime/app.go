@@ -300,6 +300,7 @@ func NewWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 }
 
 func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config, opts Options, authenticationService *authentication.Service) (*App, error) {
+	opts.baseCurrency = func() string { return "USD" }
 	operationRepo, err := store.NewOperationRunRepository(ctx, appDB)
 	if err != nil {
 		return nil, err
@@ -371,7 +372,7 @@ func newAppServices(
 	if err := services.HouseholdConfig.Initialize(ctx); err != nil {
 		return appServices{}, fmt.Errorf("initialize household config: %w", err)
 	}
-	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB)
+	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB, opts.baseCurrency)
 	if err != nil {
 		return appServices{}, err
 	}
@@ -418,12 +419,12 @@ func newAccountingServices(
 	operationRepo operationruns.Repository,
 	leases accountingLeases,
 ) (appServices, error) {
-	exchangeRateStore := store.NewExchangeRateStore(appDB)
+	exchangeRateStore := store.NewExchangeRateStore(appDB, opts.baseCurrency)
 	startupProvider, err := startupExchangeRateProvider(cfg, opts)
 	if err != nil {
 		return appServices{}, err
 	}
-	exchangeRates := exchangerates.NewService(exchangeRateStore, leases.exchangeRates)
+	exchangeRates := exchangerates.NewService(exchangeRateStore, leases.exchangeRates, opts.baseCurrency)
 	exchangeRateLoading := exchangerateloading.NewService(
 		exchangeRateStore,
 		exchangeRates,
@@ -627,7 +628,7 @@ func exchangeRateProvider(cfg appconfig.Config, opts Options) exchangerateloadin
 		return opts.Dependencies.ExchangeRateProviderFactory
 	}
 
-	return frankfurter.NewTargetedProvider(frankfurter.Options{
+	return frankfurter.NewTargetedProvider(frankfurter.Options{Base: opts.baseCurrency,
 		BaseURL: cfg.ExchangeRates.Frankfurter.BaseURL,
 		Clock:   opts.clock(),
 	})
@@ -651,12 +652,7 @@ func startupExchangeRateProvider(cfg appconfig.Config, opts Options) (exchangera
 	if exchangeRateStartupProvider(cfg) == "frankfurter_api" {
 		return exchangeRateProvider(cfg, opts), nil
 	}
-	path, err := frankfurter.CachePath(cfg.CacheDir)
-	if err != nil {
-		return nil, err
-	}
-
-	return frankfurter.NewFileProvider(frankfurter.FileOptions{Path: path}), nil
+	return frankfurter.NewFileProvider(frankfurter.FileOptions{CacheDir: cfg.CacheDir, Base: opts.baseCurrency}), nil
 }
 
 func demoDependencies(s appServices) demo.Services {
@@ -774,7 +770,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 
 	runner := background.NewRunner(services.Operations, opts.clock(), opts.Operations.ErrorLog)
 	startupInvocation := background.Invocation{
-		Run:     startupExchangeRateLoad(cfg, opts, services.StartupExchangeRateLoading, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountUSD),
+		Run:     startupExchangeRateLoad(cfg, opts, services.StartupExchangeRateLoading, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountBase),
 		Timeout: exchangeRateLoadTimeout,
 	}
 	if populatesFrankfurterCacheAtStartup(cfg, opts) {
@@ -784,7 +780,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		ID:  operationruns.ExchangeRateLoadingOperationID,
 		Key: string(operationruns.ExchangeRateLoadingOperationID),
 		Invocation: background.Invocation{
-			Run:     exchangeRateOperationRun(services.ExchangeRateLoading.Load, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountUSD),
+			Run:     exchangeRateOperationRun(services.ExchangeRateLoading.Load, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountBase),
 			Timeout: exchangeRateLoadTimeout,
 		},
 		StartupInvocation: &startupInvocation,
@@ -992,13 +988,13 @@ func classifyDatabaseBackupOperationError(err error) error {
 }
 
 func ensureFrankfurterCache(ctx context.Context, cfg appconfig.Config, opts Options) error {
-	path, err := frankfurter.CachePath(cfg.CacheDir)
+	path, err := frankfurter.CachePath(cfg.CacheDir, opts.baseCurrency())
 	if err != nil {
 		return err
 	}
 	from, to := frankfurter.DefaultHistoryWindow(opts.clock())
 
-	return frankfurter.PopulateCache(ctx, frankfurter.CacheOptions{
+	return frankfurter.PopulateCache(ctx, frankfurter.CacheOptions{Base: opts.baseCurrency(),
 		BaseURL:    cfg.ExchangeRates.Frankfurter.BaseURL,
 		Path:       path,
 		From:       from,

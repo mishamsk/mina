@@ -724,8 +724,8 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 			InitiatedDate: "2026-04-01",
 			PostedAt:      apptest.TimestampPtr("2026-04-01T12:00:00Z"),
 		})
-		assertRecordAmountUSDNil(t, transaction, transaction.Records[0].AccountId)
-		assertRecordAmountUSDNil(t, transaction, transaction.Records[1].AccountId)
+		assertRecordAmountBaseNil(t, transaction, transaction.Records[0].AccountId)
+		assertRecordAmountBaseNil(t, transaction, transaction.Records[1].AccountId)
 		createSourceExchangeRate(t, client, "EUR", "2026-04-01T00:00:00Z", "2.00000000")
 
 		started, err := client.REST().StartExchangeRateLoadingRunWithResponse(context.Background())
@@ -744,8 +744,8 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 		}
 		read, err := client.REST().GetTransactionWithResponse(context.Background(), transaction.TransactionId, nil)
 		requireClientResponse(t, "read transaction after provider failure", err, read.StatusCode(), http.StatusOK, read.Body)
-		assertRecordAmountUSD(t, *read.JSON200, transaction.Records[0].AccountId, "-5.00000000")
-		assertRecordAmountUSD(t, *read.JSON200, transaction.Records[1].AccountId, "5.00000000")
+		assertRecordAmountBase(t, *read.JSON200, transaction.Records[0].AccountId, "-5.00000000")
+		assertRecordAmountBase(t, *read.JSON200, transaction.Records[1].AccountId, "5.00000000")
 
 		created, err := client.REST().CreateExchangeRateWithResponse(context.Background(), httpclient.CreateExchangeRateRequest{
 			FromCurrency:  "USD",

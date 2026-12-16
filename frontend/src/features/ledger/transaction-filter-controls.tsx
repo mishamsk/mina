@@ -57,6 +57,7 @@ import {
   withTransactionFilterRows,
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
+import { baseCurrency } from "@/store/household";
 
 import { EntityMultiPicker, type EntityOption } from "./entity-picker";
 import {
@@ -78,7 +79,7 @@ import {
 
 type EntityDimension =
   "account" | "category" | "tag" | "member" | "recurring_definition";
-type RangeDimension = "amount" | "amountUsd" | "initiated";
+type RangeDimension = "amount" | "amountBase" | "initiated";
 type MembershipDimension =
   | EntityDimension
   | "class"
@@ -106,7 +107,7 @@ interface TransactionFilterControlsProps {
 
 interface DimensionDefinition {
   readonly field:
-    TransactionFilterMembershipField | "amount_usd" | "amount" | "initiated";
+    TransactionFilterMembershipField | "amount_base" | "amount" | "initiated";
   readonly id: TransactionFilterDimension;
   readonly label: string;
   readonly menuLabel?: string;
@@ -172,7 +173,13 @@ const dimensions: readonly DimensionDefinition[] = [
     modes: multiValueModes,
   },
   { field: "amount", id: "amount", label: "Amount" },
-  { field: "amount_usd", id: "amountUsd", label: "Amount USD" },
+  {
+    field: "amount_base",
+    id: "amountBase",
+    get label() {
+      return `Amount ${baseCurrency()}`;
+    },
+  },
   { field: "initiated", id: "initiated", label: "Initiated date" },
   {
     field: "recurring_definition",
@@ -190,7 +197,7 @@ const dimensionById = new Map(
 const dimensionForChip = (
   chip: TransactionFilterChip,
 ): TransactionFilterDimension =>
-  chip.field === "amount_usd" ? "amountUsd" : chip.field;
+  chip.field === "amount_base" ? "amountBase" : chip.field;
 
 const modeLabel = (mode: TransactionFilterMembershipMode): string =>
   mode === "any" ? "Any of" : mode === "all" ? "All of" : "None of";
@@ -1803,7 +1810,7 @@ export const TransactionFilterControls = ({
                 openEditor({
                   dimension: dimension.id,
                   ...(dimension.field === "amount" ||
-                  dimension.field === "amount_usd"
+                  dimension.field === "amount_base"
                     ? { chipIndex: rows[rowIndex]!.chips.length }
                     : {}),
                   mode:
@@ -1886,7 +1893,7 @@ export const TransactionFilterControls = ({
       );
     }
 
-    if (definition.field === "amount" || definition.field === "amount_usd") {
+    if (definition.field === "amount" || definition.field === "amount_base") {
       const chipIndex = activeEditor.chipIndex ?? rows[rowIndex]!.chips.length;
       const selected = rows[rowIndex]?.chips[chipIndex];
       return (
@@ -2261,7 +2268,7 @@ export const TransactionFilterControls = ({
                     return;
                   }
                   const currentEditKey = activeEditor?.dimension
-                    ? `${rowIndex}:${activeEditor.dimension}:${dimensionById.get(activeEditor.dimension)?.modes ? activeEditor.mode : activeEditor.dimension === "amount" || activeEditor.dimension === "amountUsd" ? `amount:${activeEditor.chipIndex}` : "range"}`
+                    ? `${rowIndex}:${activeEditor.dimension}:${dimensionById.get(activeEditor.dimension)?.modes ? activeEditor.mode : activeEditor.dimension === "amount" || activeEditor.dimension === "amountBase" ? `amount:${activeEditor.chipIndex}` : "range"}`
                     : undefined;
                   if (currentEditKey) {
                     restoreEditedChipAfterCloseRef.current = false;
@@ -2467,7 +2474,7 @@ export const TransactionFilterControls = ({
                 Remove row
               </Button>
             ) : null}
-            {(["amount", "amount_usd"] as const).map((field) => {
+            {(["amount", "amount_base"] as const).map((field) => {
               const conditions = row.chips.filter(
                 (chip): chip is AmountChip =>
                   chip.kind === "amount" && chip.field === field,

@@ -142,9 +142,9 @@ func requireEveryAmountNull(t *testing.T, label string, dataset httpclient.House
 	t.Helper()
 	top := dataset.TopLine
 	for _, amount := range []*string{
-		top.CurrentMonthTotal.AmountUsd, top.TrailingThreeMonthAverage.AmountUsd,
-		top.MonthOverMonth.Current.AmountUsd, top.MonthOverMonth.Baseline.AmountUsd, top.MonthOverMonth.ChangePercent,
-		top.YearOverYear.Current.AmountUsd, top.YearOverYear.Baseline.AmountUsd, top.YearOverYear.ChangePercent,
+		top.CurrentMonthTotal.AmountBase, top.TrailingThreeMonthAverage.AmountBase,
+		top.MonthOverMonth.Current.AmountBase, top.MonthOverMonth.Baseline.AmountBase, top.MonthOverMonth.ChangePercent,
+		top.YearOverYear.Current.AmountBase, top.YearOverYear.Baseline.AmountBase, top.YearOverYear.ChangePercent,
 	} {
 		if amount != nil {
 			t.Fatalf("%s top line = %+v, want every amount null", label, top)
@@ -152,8 +152,8 @@ func requireEveryAmountNull(t *testing.T, label string, dataset httpclient.House
 	}
 	for _, period := range dataset.Periods {
 		assertEmptyCPIPeriod(t, period, len(dataset.Configuration.BarGroups))
-		if period.Trend.AmountUsd != nil {
-			t.Fatalf("%s %s trend = %s, want null", label, period.Label, *period.Trend.AmountUsd)
+		if period.Trend.AmountBase != nil {
+			t.Fatalf("%s %s trend = %s, want null", label, period.Label, *period.Trend.AmountBase)
 		}
 	}
 }
@@ -175,7 +175,7 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, leaf, "2026-02", "10.00000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-05", "12.34000000")
 	assertPeriodBarGroupSum(t, leaf, "2026-07", "5.00000000")
-	if amountText(leaf.TopLine.YearOverYear.Baseline.AmountUsd) != "20.00000000" || amountText(leaf.TopLine.YearOverYear.Current.AmountUsd) != "5.00000000" {
+	if amountText(leaf.TopLine.YearOverYear.Baseline.AmountBase) != "20.00000000" || amountText(leaf.TopLine.YearOverYear.Current.AmountBase) != "5.00000000" {
 		t.Fatalf("year-over-year = %+v, want adjusted 2025-07 baseline", leaf.TopLine.YearOverYear)
 	}
 
@@ -184,12 +184,12 @@ func TestCPIAdjustedFlowReportsOnEveryEndpoint(t *testing.T) {
 	assertPeriodBarGroupSum(t, group, "2026-02", "10.00000000")
 	tag := getTagOverviewWithParams(t, f.client, summer, &httpclient.GetTagOverviewParams{InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tag, "2026-05", "2025-01", "2026-05")
-	if amountText(tag.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
+	if amountText(tag.TopLine.YearOverYear.Baseline.AmountBase) != "-20.00000000" {
 		t.Fatalf("tag year-over-year baseline = %+v", tag.TopLine.YearOverYear)
 	}
 	tagGroup := getTagGroupOverviewWithParams(t, f.client, &httpclient.GetTagGroupOverviewParams{Fqn: "Trips", InflationAdjustment: &cpi}).Dataset
 	requireDisclosure(t, tagGroup, "2026-05", "2025-01", "2026-05")
-	if amountText(tagGroup.TopLine.YearOverYear.Baseline.AmountUsd) != "-20.00000000" {
+	if amountText(tagGroup.TopLine.YearOverYear.Baseline.AmountBase) != "-20.00000000" {
 		t.Fatalf("tag group year-over-year baseline = %+v", tagGroup.TopLine.YearOverYear)
 	}
 	household := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi})
@@ -432,7 +432,7 @@ func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
 	}
 
 	before := getCategoryOverviewWithParams(t, f.client, early, cpiCategoryParams("")).Dataset
-	if before.Periods[0].Trend.AmountUsd != nil {
+	if before.Periods[0].Trend.AmountBase != nil {
 		t.Fatal("January average includes uncovered October in the lookback")
 	}
 	assertPeriodTrend(t, before, "2026-02", "null")
@@ -441,7 +441,7 @@ func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
 	assertEmptyCPIPeriod(t, after.Periods[11], 1)
 	assertPeriodTrend(t, after, "2026-12", "0.00000000")
 	assertEmptyCPIPeriod(t, defaultBase.Periods[11], 2)
-	if defaultBase.Periods[0].Trend.AmountUsd != nil || defaultBase.TopLine.CurrentMonthTotal.AmountUsd != nil {
+	if defaultBase.Periods[0].Trend.AmountBase != nil || defaultBase.TopLine.CurrentMonthTotal.AmountBase != nil {
 		t.Fatal("expected gaps in January trend and December total")
 	}
 	assertPeriodBarGroupSum(t, defaultBase, "2026-11", "-10.00000000")
@@ -456,8 +456,8 @@ func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
 	stale := getCategoryOverviewWithParams(t, f.client, covered, cpiCategoryParams("")).Dataset
 	assertPeriodBarGroupSum(t, stale, "2026-03", "10.06600660")
 	assertEmptyCPIPeriod(t, stale.Periods[11], 1)
-	if stale.TopLine.CurrentMonthTotal.AmountUsd != nil {
-		t.Fatalf("stale index current-month total = %s, want null", *stale.TopLine.CurrentMonthTotal.AmountUsd)
+	if stale.TopLine.CurrentMonthTotal.AmountBase != nil {
+		t.Fatalf("stale index current-month total = %s, want null", *stale.TopLine.CurrentMonthTotal.AmountBase)
 	}
 	edges := getCategoryOverviewWithParams(t, f.client, edge, cpiCategoryParams("")).Dataset
 	assertPeriodBarGroupSum(t, edges, "2026-11", "10.00000000")
@@ -475,13 +475,13 @@ func TestCPIAdjustedReportAnswersInEveryIndexState(t *testing.T) {
 			record(f.merchant, unconverted, "EUR", "4.00"),
 		},
 	}
-	converted.Records[0].AmountUsd = apptest.StringPtr("-4.40")
-	converted.Records[1].AmountUsd = apptest.StringPtr("4.40")
+	converted.Records[0].AmountBase = apptest.StringPtr("-4.40")
+	converted.Records[1].AmountBase = apptest.StringPtr("4.40")
 	replaced, err := f.client.ReplaceTransactionRetainingRecords(context.Background(), &foreign, converted)
 	requireNoTransportError(t, "give the record a USD value", err)
 	assertStatus(t, "give the record a USD value", replaced.StatusCode(), http.StatusOK, replaced.Body)
 	updated := getCategoryOverviewWithParams(t, f.client, unconverted, cpiCategoryParams("")).Dataset
-	if updated.TopLine.YearOverYear.Baseline.AmountUsd != nil || updated.TopLine.YearOverYear.ChangePercent != nil {
+	if updated.TopLine.YearOverYear.Baseline.AmountBase != nil || updated.TopLine.YearOverYear.ChangePercent != nil {
 		t.Fatal("a converted record in a month without CPI must leave the comparison unavailable")
 	}
 }
@@ -492,8 +492,8 @@ func assertEmptyCPIPeriod(t *testing.T, period httpclient.HouseholdFlowPeriod, g
 		t.Fatalf("expected empty stacks and %d totals in %+v", groups, period)
 	}
 	for _, total := range period.BarGroupTotals {
-		if total.AmountUsd != nil {
-			t.Fatalf("%s %s total = %s, want null", period.Label, total.BarGroup, amountText(total.AmountUsd))
+		if total.AmountBase != nil {
+			t.Fatalf("%s %s total = %s, want null", period.Label, total.BarGroup, amountText(total.AmountBase))
 		}
 	}
 }
@@ -518,7 +518,7 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 	assertEmptyCPIPeriod(t, monthly.Periods[1], 2)
 	assertPeriodBarGroupSum(t, monthly, "2025-07", "-100.00000000")
 	for _, period := range monthly.Periods[2:5] {
-		if period.Trend.AmountUsd != nil {
+		if period.Trend.AmountBase != nil {
 			t.Fatalf("%s average includes June", period.Label)
 		}
 	}
@@ -541,7 +541,7 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 		assertEmptyCPIPeriod(t, report.Periods[1], 2)
 		assertPeriodBarGroupSum(t, report, "2026", "-9.00000000")
 		for _, period := range report.Periods {
-			if period.Trend.AmountUsd != nil {
+			if period.Trend.AmountBase != nil {
 				t.Fatalf("%s rolling sum must be null from the empty 2024 onward", period.Label)
 			}
 		}
@@ -550,7 +550,7 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 	rollingAverage := httpclient.HouseholdFlowTrendRollingAverage
 	params.Trend, params.ExcludedContributorId = &rollingAverage, nil
 	for _, period := range getHouseholdFlowReportWithParams(t, f.client, params).Periods {
-		if period.Trend.AmountUsd != nil {
+		if period.Trend.AmountBase != nil {
 			t.Fatalf("%s rolling average reads years before the index", period.Label)
 		}
 	}
@@ -577,7 +577,7 @@ func TestCPIRollingSumKeepsValueWhenOnlyTheLookbackIsUncovered(t *testing.T) {
 		t.Fatalf("first visible period = %s, want 2025-09", report.Periods[0].Label)
 	}
 	for _, period := range report.Periods {
-		if period.Trend.AmountUsd == nil {
+		if period.Trend.AmountBase == nil {
 			t.Fatalf("%s rolling sum is null, but only the lookback lacks the index", period.Label)
 		}
 	}
@@ -598,7 +598,7 @@ func TestCPIUncoveredComparisonMonth(t *testing.T) {
 	top := report.TopLine
 	assertEntityOverviewMetric(t, "June", top.MonthOverMonth.Baseline, "8.00000000", 0)
 	assertEntityOverviewMetric(t, "August", top.CurrentMonthTotal, "null", 0)
-	if top.TrailingThreeMonthAverage.AmountUsd != nil || top.MonthOverMonth.Current.AmountUsd != nil || top.MonthOverMonth.ChangePercent != nil {
+	if top.TrailingThreeMonthAverage.AmountBase != nil || top.MonthOverMonth.Current.AmountBase != nil || top.MonthOverMonth.ChangePercent != nil {
 		t.Fatal("July must make the average and month-over-month comparison unavailable")
 	}
 	assertEmptyCPIPeriod(t, report.Periods[10], 1)

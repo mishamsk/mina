@@ -222,15 +222,15 @@ export type AccountBalance = {
      */
     remaining_credit?: string;
     /**
-     * JSON string, not a JSON number. Approximate USD-equivalent DECIMAL(18,8) aggregate using stored journal-record amount_usd values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
+     * JSON string, not a JSON number. Approximate base-currency DECIMAL(18,8) aggregate using stored journal-record amount_base values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
      */
-    current_balance_usd: string;
+    current_balance_base: string;
     /**
      * JSON string, not a JSON number. Posted-only aggregate DECIMAL(18,8) balance in this currency; cancelled and expected records excluded. Responses use fixed-scale formatting with exactly 8 fractional digits.
      */
     posted_balance: string;
     /**
-     * Count of active non-cancelled records contributing to this balance row that do not have amount_usd.
+     * Count of active non-cancelled records contributing to this balance row that do not have amount_base.
      */
     unconverted_count: number;
 };
@@ -491,7 +491,7 @@ export type CreateJournalRecordRequest = {
     /**
      * JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
      */
-    amount_usd?: string | null;
+    amount_base?: string | null;
     /**
      * Category identifier for a flow record; omit or use null for every other account type.
      */
@@ -544,7 +544,7 @@ export type UpdateExistingJournalRecordRequest = {
     /**
      * JSON string or null, not a JSON number. Omission or explicit null preserves the stored value when amount and currency are unchanged and otherwise applies initiated-date inference.
      */
-    amount_usd?: string | null;
+    amount_base?: string | null;
     /**
      * Category identifier for a flow record; omit or use null for every other account type.
      */
@@ -908,9 +908,9 @@ export type DisplayAmount = {
      */
     amount: string;
     /**
-     * JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_usd or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
+     * JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_base or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
      */
-    amount_usd: string | null;
+    amount_base: string | null;
 };
 
 export type TransactionClass = 'spend' | 'income' | 'refund' | 'clawback' | 'transfer' | 'currency_exchange' | 'adjustment' | 'mixed';
@@ -927,11 +927,11 @@ export type TransactionShapeType = 'spend' | 'refund' | 'income' | 'clawback' | 
 
 export type TransactionMonthTotal = {
     /**
-     * JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate for records with amount_usd available; responses use fixed-scale formatting with exactly 8 fractional digits.
+     * JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate for records with amount_base available; responses use fixed-scale formatting with exactly 8 fractional digits.
      */
-    amount_usd: string;
+    amount_base: string;
     /**
-     * Count of records contributing to this total that do not have amount_usd.
+     * Count of records contributing to this total that do not have amount_base.
      */
     unconverted_count: number;
 };
@@ -958,11 +958,11 @@ export type HouseholdFlowBarGroup = 'net' | 'inflow' | 'outflow';
 
 export type HouseholdFlowMetricValue = {
     /**
-     * JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+     * JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
      */
-    amount_usd: string | null;
+    amount_base: string | null;
     /**
-     * Count of contributing economic records without USD conversion; transfer movement is excluded.
+     * Count of contributing economic records without base currency conversion; transfer movement is excluded.
      */
     unconverted_count: number;
 };
@@ -1003,7 +1003,7 @@ export type AccountingHistoryRange = {
 export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
 
 /**
- * Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
+ * Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are base currency of `base_period`: each record with a base currency value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
  */
 export type HouseholdFlowInflationDisclosure = {
     /**
@@ -1069,7 +1069,7 @@ export type HouseholdFlowStackValue = {
     /**
      * JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
      */
-    amount_usd: string;
+    amount_base: string;
     unconverted_count: number;
 };
 
@@ -1078,7 +1078,7 @@ export type HouseholdFlowBarGroupTotal = {
     /**
      * JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
      */
-    amount_usd: string | null;
+    amount_base: string | null;
     unconverted_count: number;
 };
 
@@ -1896,7 +1896,7 @@ export type JournalRecord = {
     /**
      * JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
      */
-    amount_usd: string | null;
+    amount_base: string | null;
     /**
      * JSON string or null, not a JSON number. Present on account-record listings when requested; aggregate DECIMAL(18,8) balance after this record in the record currency, with pending and posted records included and cancelled and expected records excluded. Responses use fixed-scale formatting with exactly 8 fractional digits.
      */
@@ -2403,7 +2403,7 @@ export type HouseholdFlowExcludedContributorIds = Array<string>;
 export type HouseholdFlowTrend2 = HouseholdFlowTrend;
 
 /**
- * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+ * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
  */
 export type HouseholdFlowInflationAdjustment2 = HouseholdFlowInflationAdjustment;
 
@@ -3158,7 +3158,7 @@ export type GetHouseholdFlowReportData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+         * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4082,7 +4082,7 @@ export type GetCategoryGroupOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+         * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4325,7 +4325,7 @@ export type GetCategoryOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+         * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4646,7 +4646,7 @@ export type GetTagGroupOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+         * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -4889,7 +4889,7 @@ export type GetTagOverviewData = {
          */
         trend?: HouseholdFlowTrend;
         /**
-         * `none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
+         * `none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.
          */
         inflation_adjustment?: HouseholdFlowInflationAdjustment;
         /**
@@ -6939,7 +6939,7 @@ export type ListTransactionsData = {
          */
         anchor_date?: string;
         /**
-         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_base`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_base uses the same candidate's complete stored base currency aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_base and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_base>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
          */
         filter?: string;
         /**
@@ -7290,13 +7290,13 @@ export type SearchJournalRecordsData = {
          */
         amount_max?: string;
         /**
-         * JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+         * JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
          */
-        amount_usd_min?: string;
+        amount_base_min?: string;
         /**
-         * JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+         * JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
          */
-        amount_usd_max?: string;
+        amount_base_max?: string;
         /**
          * Minimum transaction initiated date in YYYY-MM-DD format.
          */
@@ -7409,13 +7409,13 @@ export type SearchAccountJournalRecordsData = {
          */
         amount_max?: string;
         /**
-         * JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+         * JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
          */
-        amount_usd_min?: string;
+        amount_base_min?: string;
         /**
-         * JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+         * JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
          */
-        amount_usd_max?: string;
+        amount_base_max?: string;
         /**
          * Minimum transaction initiated date in YYYY-MM-DD format.
          */

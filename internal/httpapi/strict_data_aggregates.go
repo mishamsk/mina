@@ -146,7 +146,7 @@ func flowDatasetAPIResponse(dataset dataaggregates.Dataset) openapi.HouseholdFlo
 		barGroupTotals := make([]openapi.HouseholdFlowBarGroupTotal, 0, len(period.BarGroupTotals))
 		for _, total := range period.BarGroupTotals {
 			barGroupTotals = append(barGroupTotals, openapi.HouseholdFlowBarGroupTotal{
-				BarGroup: openapi.HouseholdFlowBarGroup(total.BarGroup), AmountUsd: nullableDecimalString(total.AmountUSD),
+				BarGroup: openapi.HouseholdFlowBarGroup(total.BarGroup), AmountBase: nullableDecimalString(total.AmountBase),
 				UnconvertedCount: total.UnconvertedCount,
 			})
 		}
@@ -154,7 +154,7 @@ func flowDatasetAPIResponse(dataset dataaggregates.Dataset) openapi.HouseholdFlo
 		for _, stack := range period.Stacks {
 			stacks = append(stacks, openapi.HouseholdFlowStackValue{
 				SeriesId: stack.SeriesID, BarGroup: openapi.HouseholdFlowBarGroup(stack.BarGroup),
-				AmountUsd: stack.AmountUSD.String(), UnconvertedCount: stack.UnconvertedCount,
+				AmountBase: stack.AmountBase.String(), UnconvertedCount: stack.UnconvertedCount,
 			})
 		}
 		periods = append(periods, openapi.HouseholdFlowPeriod{
@@ -218,5 +218,5 @@ func flowComparisonAPIResponse(comparison dataaggregates.Comparison) openapi.Hou
 }
 
 func flowMetricAPIResponse(value dataaggregates.MetricValue) openapi.HouseholdFlowMetricValue {
-	return openapi.HouseholdFlowMetricValue{AmountUsd: nullableDecimalString(value.AmountUSD), UnconvertedCount: value.UnconvertedCount}
+	return openapi.HouseholdFlowMetricValue{AmountBase: nullableDecimalString(value.AmountBase), UnconvertedCount: value.UnconvertedCount}
 }

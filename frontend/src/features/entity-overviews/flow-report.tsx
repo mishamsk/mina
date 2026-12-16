@@ -53,6 +53,7 @@ import {
   formatDecimalAmount,
   transactionEntrySavedEvent,
 } from "@/features/ledger";
+import { baseCurrency } from "@/store/household";
 import { localYearMonth } from "@/utils/date";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
@@ -78,13 +79,13 @@ const seriesPalette = [
 const seriesColor = (index: number): string =>
   seriesPalette[index % seriesPalette.length] ?? "var(--muted-foreground)";
 
-const formatUSDAmount = (amount: string, positiveSign = false): string =>
-  `≈ ${formatDecimalAmount(amount, "USD", { positiveSign })}`;
+const formatBaseAmount = (amount: string, positiveSign = false): string =>
+  `≈ ${formatDecimalAmount(amount, baseCurrency(), { positiveSign })}`;
 
-const formatUSDAxisTick = (amount: string, positiveSign = false): string =>
-  `${formatUSDAmount(amount, positiveSign)} USD`;
+const formatBaseAxisTick = (amount: string, positiveSign = false): string =>
+  `${formatBaseAmount(amount, positiveSign)} ${baseCurrency()}`;
 
-const USDValue = ({
+const BaseValue = ({
   amount,
   positiveSign = false,
 }: {
@@ -95,8 +96,10 @@ const USDValue = ({
     "Unavailable"
   ) : (
     <>
-      {formatUSDAmount(amount, positiveSign)}{" "}
-      <span className="text-muted-foreground font-normal">USD</span>
+      {formatBaseAmount(amount, positiveSign)}{" "}
+      <span className="text-muted-foreground font-normal">
+        {baseCurrency()}
+      </span>
     </>
   );
 
@@ -155,13 +158,13 @@ const inflationCaption = ({
   last,
 }: HouseholdFlowInflationDisclosure): string => {
   if (source === null || area_label === null) {
-    return "Real dollars · no CPI geography chosen";
+    return `Real ${baseCurrency()} · no CPI geography chosen`;
   }
   const index = `${inflationSourceLabels[source]} ${area_label}`;
   if (first === null || last === null) {
-    return `Real dollars · ${index} · CPI index not loaded`;
+    return `Real ${baseCurrency()} · ${index} · CPI index not loaded`;
   }
-  return `${base_period} dollars · ${index} · CPI ${first} through ${last}`;
+  return `${base_period} ${baseCurrency()} · ${index} · CPI ${first} through ${last}`;
 };
 
 const UnconvertedDisclosure = ({
@@ -192,7 +195,7 @@ const ComparisonMetric = ({
     <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
       {comparison.change_percent === null
         ? "Unavailable"
-        : `${Number(comparison.change_percent) > 0 ? "+" : ""}${formatDecimalAmount(comparison.change_percent, "USD", { positiveSign: false })}%`}
+        : `${Number(comparison.change_percent) > 0 ? "+" : ""}${formatDecimalAmount(comparison.change_percent, baseCurrency(), { positiveSign: false })}%`}
     </dd>
     <p className="text-muted-foreground mt-1 text-xs">
       {monthLabel(comparison.current_month)} vs.{" "}
@@ -228,8 +231,8 @@ export const FlowReportTopLine = ({
           This month · {metricLabel(dataset)}
         </dt>
         <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
-          <USDValue
-            amount={dataset.top_line.current_month_total.amount_usd}
+          <BaseValue
+            amount={dataset.top_line.current_month_total.amount_base}
             positiveSign={dataset.configuration.core_metric === "net_flow"}
           />
         </dd>
@@ -243,8 +246,8 @@ export const FlowReportTopLine = ({
           3-month average
         </dt>
         <dd className="mt-1 font-mono text-xl font-semibold tabular-nums">
-          <USDValue
-            amount={dataset.top_line.trailing_three_month_average.amount_usd}
+          <BaseValue
+            amount={dataset.top_line.trailing_three_month_average.amount_base}
             positiveSign={dataset.configuration.core_metric === "net_flow"}
           />
         </dd>
@@ -288,23 +291,23 @@ const chartPresentation = (dataset: HouseholdFlowDataset) => {
       period: period.label,
       periodLabel: periodLabel(period.label, dataset.configuration.grain),
       overlay_trend:
-        period.trend.amount_usd === null
+        period.trend.amount_base === null
           ? null
-          : Number(period.trend.amount_usd),
-      overlay_trend_decimal: period.trend.amount_usd,
+          : Number(period.trend.amount_base),
+      overlay_trend_decimal: period.trend.amount_base,
       overlay_trend_unconverted: period.trend.unconverted_count,
     };
     for (const total of period.bar_group_totals) {
       const key = totalKey(total.bar_group);
-      row[key] = total.amount_usd;
+      row[key] = total.amount_base;
       row[`${key}_unconverted`] = total.unconverted_count;
     }
     for (const stack of period.stacks) {
       const index =
         seriesIndex.get(stack.series_id) ?? dataset.breakdown.length;
       const key = chartKey(index, stack.bar_group);
-      row[key] = Number(stack.amount_usd);
-      row[`${key}_decimal`] = stack.amount_usd;
+      row[key] = Number(stack.amount_base);
+      row[`${key}_decimal`] = stack.amount_base;
       row[`${key}_unconverted`] = stack.unconverted_count;
     }
     return row as ChartDatum;
@@ -322,7 +325,7 @@ const orderedSeriesIndexes = (
       if (stack.bar_group === barGroup) {
         totals.set(
           stack.series_id,
-          (totals.get(stack.series_id) ?? 0) + Number(stack.amount_usd),
+          (totals.get(stack.series_id) ?? 0) + Number(stack.amount_base),
         );
       }
     }
@@ -825,7 +828,7 @@ const InflationAdjustmentControl = ({
   const hint = realUnavailableHint(readiness);
   return (
     <div
-      aria-label="Dollars"
+      aria-label="Inflation adjustment"
       className="flex flex-wrap gap-1"
       data-testid="flow-inflation-select"
       role="group"
@@ -1002,7 +1005,7 @@ const FlowChart = ({
             tickLine={false}
             axisLine={false}
             tickFormatter={(value) =>
-              formatUSDAxisTick(String(value), signedValues)
+              formatBaseAxisTick(String(value), signedValues)
             }
             width="auto"
           />
@@ -1040,7 +1043,7 @@ const FlowChart = ({
                           >
                             <span>{trendLabel}</span>
                             <span className="shrink-0 text-right font-mono tabular-nums">
-                              <USDValue
+                              <BaseValue
                                 amount={tooltipAmount(
                                   item.payload?.overlay_trend_decimal,
                                 )}
@@ -1080,7 +1083,7 @@ const FlowChart = ({
                                       : `Total ${barGroupLabel(group).toLowerCase()}`}
                                   </span>
                                   <span className="shrink-0 text-right font-mono tabular-nums">
-                                    <USDValue
+                                    <BaseValue
                                       amount={tooltipAmount(
                                         item.payload?.[groupKey],
                                       )}
@@ -1104,7 +1107,7 @@ const FlowChart = ({
                             {chartConfig[key]?.label ?? String(name)}
                           </span>
                           <span className="shrink-0 text-right font-mono tabular-nums">
-                            <USDValue
+                            <BaseValue
                               amount={String(
                                 item.payload?.[`${key}_decimal`] ?? value,
                               )}

@@ -1621,7 +1621,7 @@ export const createExchangeTransaction = <ThrowOnError extends boolean = false>(
 /**
  * Get server-computed spend and income totals for a civil month.
  *
- * Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are USD equivalents; records without amount_usd are counted as unconverted for their total.
+ * Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are base currency equivalents; records without amount_base are counted as unconverted for their total.
  */
 export const getTransactionMonthTotals = <ThrowOnError extends boolean = false>(options: Options<GetTransactionMonthTotalsData, ThrowOnError>): RequestResult<GetTransactionMonthTotalsResponses, GetTransactionMonthTotalsErrors, ThrowOnError> => (options.client ?? client).get<GetTransactionMonthTotalsResponses, GetTransactionMonthTotalsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

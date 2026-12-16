@@ -54,11 +54,11 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 					continue
 				}
 				amount := candidate.Amount
-				if node.Field == FilterFieldAmountUSD {
-					if candidate.AmountUSD == nil {
+				if node.Field == FilterFieldAmountBase {
+					if candidate.AmountBase == nil {
 						continue
 					}
-					amount = *candidate.AmountUSD
+					amount = *candidate.AmountBase
 				}
 				amount = amount.Abs()
 				if node.Upper != nil {

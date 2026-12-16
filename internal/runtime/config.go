@@ -32,6 +32,7 @@ var bundledHTTPFSExtensionPath string
 
 // Options contains live process dependencies and controls supplied by composition.
 type Options struct {
+	baseCurrency func() string
 	// InitializationJSON looks up optional startup input only when household setup is required.
 	InitializationJSON func() (string, bool)
 	ExecutionProfile   ExecutionProfile
