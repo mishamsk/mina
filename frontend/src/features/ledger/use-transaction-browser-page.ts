@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -82,6 +83,7 @@ import {
 } from "./transaction-page-position";
 import { useTransactionDateJump } from "./use-transaction-date-jump";
 import { useTransactionDetail } from "./use-transaction-detail";
+import { TransactionPrefillPendingContext } from "./use-transaction-list-url";
 import {
   invalidateAccountRegistersForTransaction,
   publishTransactionConflictWinner,
@@ -118,6 +120,7 @@ export const useTransactionBrowserPage = ({
 }: UseTransactionBrowserPageOptions) => {
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
   const location = useLocation();
+  const pending = useContext(TransactionPrefillPendingContext);
   const navigationType = useNavigationType();
   const previousLocationKeyRef = useRef(location.key);
   const historyNavigationRef = useRef(false);
@@ -192,6 +195,8 @@ export const useTransactionBrowserPage = ({
     setDateJumpValue,
   } = useTransactionDateJump({
     anchorDate,
+    blocked: pending || Boolean(filterError) || editMode,
+    locationKey: location.key,
     page,
     pageSize,
     params: unanchoredParams,
@@ -216,7 +221,7 @@ export const useTransactionBrowserPage = ({
     lookups,
     page: pageResource,
     retryPage,
-  } = useTransactionsResource(params);
+  } = useTransactionsResource(params, pending);
   const displayedSnapshot = filterError
     ? undefined
     : pageResource.displayedSnapshot;
@@ -355,10 +360,45 @@ export const useTransactionBrowserPage = ({
     }
   }, [editMode, location.key, navigationType]);
 
+  // The server’s civil date determines whether an anchor includes projections.
+  const isHistoricalAnchor = useCallback(
+    (range: Awaited<ReturnType<typeof fetchAccountingHistoryRange>>) => {
+      if (!anchorDate) return false;
+      if (previousLocationKeyRef.current !== location.key) return;
+      if (!range.data) {
+        showNotice(apiErrorMessage(range.error), "warning");
+        return;
+      }
+      return anchorDate <= range.data.end_date;
+    },
+    [anchorDate, location.key, showNotice],
+  );
+
+  const anchoredPageReady = Boolean(anchorDate && pageResource.snapshot);
   useEffect(() => {
-    if (editMode && cancelDateJump()) {
+    if (!editMode || !anchoredPageReady || selectedTransactionId) return;
+    let active = true;
+    void fetchAccountingHistoryRange().then((range) => {
+      if (!active || !isHistoricalAnchor(range)) return;
+      const next = readLiveSearchParams();
+      next.delete("anchor_date");
+      next.set("page", String(displayedPage));
       editModeCleanupPendingRef.current = true;
-    }
+      setSearchParams(next, { replace: true });
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    anchoredPageReady,
+    displayedPage,
+    editMode,
+    isHistoricalAnchor,
+    selectedTransactionId,
+    setSearchParams,
+  ]);
+
+  useEffect(() => {
     if (editMode && selectedTransactionId && !historyNavigationRef.current) {
       editModeCleanupPendingRef.current = true;
       closeTransactionDetail();
@@ -369,7 +409,7 @@ export const useTransactionBrowserPage = ({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [editMode, cancelDateJump, closeTransactionDetail, selectedTransactionId]);
+  }, [editMode, closeTransactionDetail, selectedTransactionId]);
 
   const selectableTransactions = useMemo(
     () =>
@@ -1124,19 +1164,14 @@ export const useTransactionBrowserPage = ({
 
   const setPage = useCallback(
     async (nextPage: number) => {
-      // The server’s civil date determines whether an anchor includes projections.
-      const range = anchorDate
-        ? await fetchAccountingHistoryRange()
-        : undefined;
-      if (range && !range.data) {
-        showNotice(apiErrorMessage(range.error), "warning");
-        return;
-      }
+      const historical = anchorDate
+        ? isHistoricalAnchor(await fetchAccountingHistoryRange())
+        : false;
+      if (historical === undefined) return;
       clearTransactionSelection();
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
-        if (anchorDate && range?.data && anchorDate <= range.data.end_date)
-          next.delete("anchor_date");
+        if (historical) next.delete("anchor_date");
         next.set("page", String(nextPage));
         next.set("pageSize", String(pageSize));
         return next;
@@ -1145,9 +1180,9 @@ export const useTransactionBrowserPage = ({
     [
       anchorDate,
       clearTransactionSelection,
+      isHistoricalAnchor,
       pageSize,
       setSearchParams,
-      showNotice,
     ],
   );
 
@@ -1269,7 +1304,7 @@ export const useTransactionBrowserPage = ({
     deferRecurringProjection,
     dateJumpAnchor: displayedAnchor,
     dateJumpEnabled,
-    dateJumpLoading,
+    dateJumpLoading: pending || dateJumpLoading,
     dateJumpValue,
     deleteSelectedTransaction,
     deleteTransactionFromRow,

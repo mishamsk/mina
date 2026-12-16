@@ -132,7 +132,7 @@ export const EntityOverviewPage = ({
             {entityKindLabel} overview could not be loaded.
           </p>
           <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex flex-wrap gap-3">
             <Button type="button" onClick={retry}>
               <Reload aria-hidden="true" />
               Retry
