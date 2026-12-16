@@ -118,7 +118,7 @@ Store the navigation layout and the default-page policy as household config, one
 
 Add one widget kind: a query plus a display, either table (columns as returned) or trend (first column is the period, the others are series). The server runs the query read-only; the browser asks for a stored widget's data. Through CLI and MCP an agent can run a query to see its rows or its error before saving it. Queries read the accounting schema directly and may break when it changes.
 
-- Execution must be cancellable, bounded in runtime and result size, and limited in concurrency so that ordinary requests keep working while widgets run. This task's plan picks the read-only mechanism and verifies it on the embedded DuckDB engine through the Go driver.
+- Execution must be cancellable, bounded in runtime, and limited in concurrency so that ordinary requests keep working while widgets run. This task's plan picks the read-only mechanism and verifies it on the embedded DuckDB engine through the Go driver.
 
 Apply this wording:
 
