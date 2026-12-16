@@ -137,6 +137,7 @@ const HouseholdFlowWidget = ({
             reportKey={flow.reportKey}
             request={flow.query}
             load={flow.loadSelection}
+            staleExclusionReset={flow.staleExclusionReset}
           />
         </>
       ) : flow.errorMessage ? null : (

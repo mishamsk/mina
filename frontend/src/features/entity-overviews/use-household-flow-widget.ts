@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import type {
   HouseholdFlowDataset,
@@ -94,7 +94,11 @@ const commitFlowSelection = (
     // A refresh landed during the request, so the shown response is reread in place.
     if (sourceRefreshed) void loadHouseholdFlow(query);
   }
-  setHouseholdFlowWidgetSession(widgetKey, { config, controls });
+  setHouseholdFlowWidgetSession(widgetKey, {
+    config,
+    controls,
+    displayed: dataset,
+  });
 };
 
 /** Reads one request into its shared snapshot; each widget compares the result with what it last displayed. */
@@ -224,49 +228,45 @@ export const useHouseholdFlowWidget = (
     [config, widgetKey, requestKey],
   );
 
-  // Each widget compares a settled report with the one it last displayed. A newly opened widget has none, so its saved
-  // selection stands as on reload; otherwise a moved window or CPI disclosure clears its exclusions through a control
-  // request, which keeps the current chart until the cleared report arrives.
+  // Each widget compares a settled report with the one it last displayed or accepted. A newly opened widget has none,
+  // so its saved selection stands as on reload. When the window or CPI disclosure moved under its exclusions, the
+  // report controller requests the same selection with none excluded, like any control change; otherwise the report
+  // becomes the displayed one.
   const dataset = view.snapshot?.dataset;
   const controls = sameConfig ? session.controls : undefined;
   const displayed = sameConfig ? session.displayed : undefined;
-  const settled = !view.loading;
-  useEffect(() => {
-    if (!sameConfig || !dataset || !settled || displayed === dataset) {
-      return;
-    }
-    // Recording the report first keeps a rerender from repeating the reset.
-    setHouseholdFlowWidgetSession(widgetKey, {
-      config,
-      controls,
-      displayed: dataset,
-    });
-    if (
+  const changed =
+    sameConfig &&
+    dataset !== undefined &&
+    !view.loading &&
+    displayed !== dataset
+      ? dataset
+      : undefined;
+  const staleExclusionReset = useMemo(
+    () =>
+      changed &&
       displayed &&
-      dataset.configuration.excluded_contributor_ids.length > 0 &&
-      rankedUniverseChanged(displayed, dataset)
-    ) {
-      void loadSelection({
-        ...householdFlowSelectionFromDataset(
-          dataset,
-          householdFlowQueryFromKey(requestKey),
-        ),
-        excludedContributorIds: [],
-      }).then((result) => {
-        if (result.data) result.commit(result.data);
+      changed.configuration.excluded_contributor_ids.length > 0 &&
+      rankedUniverseChanged(displayed, changed)
+        ? {
+            ...householdFlowSelectionFromDataset(
+              changed,
+              householdFlowQueryFromKey(requestKey),
+            ),
+            excludedContributorIds: [],
+          }
+        : undefined,
+    [changed, displayed, requestKey],
+  );
+  useEffect(() => {
+    if (changed && !staleExclusionReset) {
+      setHouseholdFlowWidgetSession(widgetKey, {
+        config,
+        controls,
+        displayed: changed,
       });
     }
-  }, [
-    config,
-    controls,
-    dataset,
-    displayed,
-    loadSelection,
-    requestKey,
-    sameConfig,
-    settled,
-    widgetKey,
-  ]);
+  }, [changed, config, controls, staleExclusionReset, widgetKey]);
 
   const retry = () => loadHouseholdFlow(query);
 
@@ -288,5 +288,6 @@ export const useHouseholdFlowWidget = (
     loadSelection,
     retry,
     showNominal,
+    staleExclusionReset,
   };
 };

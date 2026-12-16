@@ -1207,6 +1207,7 @@ const FlowReportController = ({
   readiness,
   reportKey,
   request,
+  staleExclusionReset,
 }: {
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
@@ -1215,6 +1216,7 @@ const FlowReportController = ({
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
   readonly reportKey: string;
+  readonly staleExclusionReset?: HouseholdFlowSelection;
 }) => {
   const displayedSelection = householdFlowSelectionFromDataset(
     dataset,
@@ -1297,6 +1299,19 @@ const FlowReportController = ({
     },
     [dataset, load, reportKey],
   );
+
+  // Exclusions outlived their ranked window: clear them like any control change, so a newer selection wins and a
+  // failure shows its error and Retry.
+  useEffect(() => {
+    if (!staleExclusionReset || pending || errorMessage) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void requestReport(staleExclusionReset);
+    });
+    return () => {
+      active = false;
+    };
+  }, [errorMessage, pending, requestReport, staleExclusionReset]);
 
   // A stored exclusion may name a series the dataset does not return.
   const includedCount = dataset.breakdown.filter(
@@ -1404,6 +1419,7 @@ interface FlowReportVisualizationProps {
   readonly load: FlowReportLoader;
   readonly request?: HouseholdFlowReportQuery;
   readonly reportKey: string;
+  readonly staleExclusionReset?: HouseholdFlowSelection;
 }
 
 export const FlowReportVisualization = ({
@@ -1412,6 +1428,7 @@ export const FlowReportVisualization = ({
   load,
   reportKey,
   request,
+  staleExclusionReset,
 }: FlowReportVisualizationProps) => {
   const readiness = useInflationIndexReadiness();
   return (
@@ -1424,6 +1441,7 @@ export const FlowReportVisualization = ({
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
       reportKey={reportKey}
+      staleExclusionReset={staleExclusionReset}
     />
   );
 };
