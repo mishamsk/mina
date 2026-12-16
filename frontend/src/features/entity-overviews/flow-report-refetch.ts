@@ -23,6 +23,14 @@ const inflationDisclosureChanged = (
     ? previous !== next
     : disclosureFields.some((field) => previous[field] !== next[field]);
 
+/** Whether a later dataset starts a new ranked universe: its effective anchor period or inflation disclosure moved. */
+export const rankedUniverseChanged = (
+  previous: HouseholdFlowDataset,
+  next: HouseholdFlowDataset,
+): boolean =>
+  previous.configuration.anchor_period !== next.configuration.anchor_period ||
+  inflationDisclosureChanged(previous.inflation, next.inflation);
+
 /**
  * Fetches a flow report for a page that displays `displayed`. When the effective
  * anchor or inflation disclosure changes while contributors are excluded, the ranked universe changed, so the
@@ -46,9 +54,7 @@ export const fetchFlowReportForDisplayed = async <
   const dataset = datasetOf(result.data);
   if (
     dataset.configuration.excluded_contributor_ids.length === 0 ||
-    (displayed.configuration.anchor_period ===
-      dataset.configuration.anchor_period &&
-      !inflationDisclosureChanged(displayed.inflation, dataset.inflation))
+    !rankedUniverseChanged(displayed, dataset)
   ) {
     return result;
   }

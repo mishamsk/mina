@@ -59,6 +59,8 @@ export interface WidgetResource<TSnapshot> {
 export interface HouseholdFlowWidgetSession {
   readonly config: HouseholdFlowReportQuery;
   readonly controls: HouseholdFlowReportQuery | undefined;
+  /** The settled report the widget last displayed; a newly opened widget has none. */
+  readonly displayed?: HouseholdFlowDataset;
 }
 
 type WidgetResources = {

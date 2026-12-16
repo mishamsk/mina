@@ -29,7 +29,7 @@ import {
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
-import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
+import { rankedUniverseChanged } from "./flow-report-refetch";
 
 /** Normalized snapshot key: request fields sorted by name, omitted fields dropped. */
 const householdFlowRequestKey = (query: HouseholdFlowReportQuery): string =>
@@ -92,39 +92,18 @@ const commitFlowSelection = (
   ) {
     setWidgetResource("householdFlow", key, { dataset });
     // A refresh landed during the request, so the shown response is reread in place.
-    if (sourceRefreshed) void loadHouseholdFlow(query, dataset);
+    if (sourceRefreshed) void loadHouseholdFlow(query);
   }
   setHouseholdFlowWidgetSession(widgetKey, { config, controls });
 };
 
-/**
- * Reads one request. `previous` is the report its widgets already displayed; a read that moves the effective anchor or
- * CPI disclosure clears their exclusions. Without one, as for a newly opened widget, the request reads as on reload.
- */
+/** Reads one request into its shared snapshot; each widget compares the result with what it last displayed. */
 const loadHouseholdFlow = async (
   query: HouseholdFlowReportQuery,
-  previous: HouseholdFlowDataset | undefined,
 ): Promise<void> => {
-  const before = getWidgetsSnapshot().resources.householdFlow;
   const key = householdFlowRequestKey(query);
   const generation = setWidgetResourceLoading("householdFlow", key);
-  const result = await fetchFlowReportForDisplayed(
-    previous,
-    undefined,
-    (selection) =>
-      fetchHouseholdFlowReport(
-        selection
-          ? householdFlowWidgetQuery(
-              query,
-              householdFlowSelectionQuery(selection),
-            )
-          : query,
-      ),
-    (dataset) => dataset,
-  );
-  if (getWidgetResource("householdFlow", key).generation !== generation) {
-    return;
-  }
+  const result = await fetchHouseholdFlowReport(query);
   if (!result.data) {
     setWidgetResourceError(
       "householdFlow",
@@ -132,32 +111,6 @@ const loadHouseholdFlow = async (
       apiErrorMessage(result.error),
       generation,
     );
-    return;
-  }
-  // A changed anchor or CPI disclosure clears exclusions, moving the report to a new request key.
-  if (
-    previous &&
-    previous.configuration.excluded_contributor_ids.length > 0 &&
-    result.data.configuration.excluded_contributor_ids.length === 0
-  ) {
-    invalidateWidgetResource("householdFlow", key);
-    for (const [widgetKey, session] of Object.entries(
-      getWidgetsSnapshot().householdFlowSessions,
-    )) {
-      const current = householdFlowWidgetQuery(
-        session.config,
-        session.controls,
-      );
-      if (householdFlowRequestKey(current) === key) {
-        commitFlowSelection(
-          widgetKey,
-          session.config,
-          result.data,
-          query.anchor_date,
-          before,
-        );
-      }
-    }
     return;
   }
   setWidgetResource("householdFlow", key, { dataset: result.data }, generation);
@@ -207,13 +160,7 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
     if (!queries.has(key)) invalidateWidgetResource("householdFlow", key);
   }
   await Promise.all(
-    [...queries.values()].map((query) =>
-      loadHouseholdFlow(
-        query,
-        getWidgetResource("householdFlow", householdFlowRequestKey(query))
-          .snapshot?.dataset,
-      ),
-    ),
+    [...queries.values()].map((query) => loadHouseholdFlow(query)),
   );
 };
 
@@ -245,18 +192,12 @@ export const useHouseholdFlowWidget = (
     }
   }, [config, sameConfig, widgetKey]);
 
-  // A widget whose session displayed this report compares against it; a newly opened one reads as on reload.
   useEffect(() => {
     if (!widgetResourceNeedsLoad("householdFlow", requestKey)) {
       return;
     }
-    void loadHouseholdFlow(
-      householdFlowQueryFromKey(requestKey),
-      sameConfig
-        ? getWidgetResource("householdFlow", requestKey).snapshot?.dataset
-        : undefined,
-    );
-  }, [requestKey, month, sameConfig]);
+    void loadHouseholdFlow(householdFlowQueryFromKey(requestKey));
+  }, [requestKey, month]);
 
   const loadSelection = useCallback(
     async (selection: HouseholdFlowSelection) => {
@@ -283,7 +224,51 @@ export const useHouseholdFlowWidget = (
     [config, widgetKey, requestKey],
   );
 
-  const retry = () => loadHouseholdFlow(query, view.snapshot?.dataset);
+  // Each widget compares a settled report with the one it last displayed. A newly opened widget has none, so its saved
+  // selection stands as on reload; otherwise a moved window or CPI disclosure clears its exclusions through a control
+  // request, which keeps the current chart until the cleared report arrives.
+  const dataset = view.snapshot?.dataset;
+  const controls = sameConfig ? session.controls : undefined;
+  const displayed = sameConfig ? session.displayed : undefined;
+  const settled = !view.loading;
+  useEffect(() => {
+    if (!sameConfig || !dataset || !settled || displayed === dataset) {
+      return;
+    }
+    // Recording the report first keeps a rerender from repeating the reset.
+    setHouseholdFlowWidgetSession(widgetKey, {
+      config,
+      controls,
+      displayed: dataset,
+    });
+    if (
+      displayed &&
+      dataset.configuration.excluded_contributor_ids.length > 0 &&
+      rankedUniverseChanged(displayed, dataset)
+    ) {
+      void loadSelection({
+        ...householdFlowSelectionFromDataset(
+          dataset,
+          householdFlowQueryFromKey(requestKey),
+        ),
+        excludedContributorIds: [],
+      }).then((result) => {
+        if (result.data) result.commit(result.data);
+      });
+    }
+  }, [
+    config,
+    controls,
+    dataset,
+    displayed,
+    loadSelection,
+    requestKey,
+    sameConfig,
+    settled,
+    widgetKey,
+  ]);
+
+  const retry = () => loadHouseholdFlow(query);
 
   // Nominal stays available when a Real report fails before any dataset shows its toggle.
   const showNominal = () =>
