@@ -53,5 +53,5 @@ This document is the semantic ground truth for the household's CPI index choice.
 - Up to 6 months after the last published month, a month carries the `last` value forward. Before `first`, or more than 6 months after `last`, a month has no index.
 - Only USD households with inflation country US can use BLS CPI-U. Other combinations report `unmatched` and expose no usable series. The area choice remains editable and loading still stores observations.
 - For a matching household, readiness is `not_configured` when the section is `{}`; `no_data` when the chosen series has no stored observation; `stale` when the current server-local month is more than 6 calendar months after `last` (with `last` 2026-05, November is still `ready` and December is `stale`); otherwise `ready`. Readiness describes the index, not a report.
-- The retrieval time is the latest load time of any observation of the chosen series.
-- The index read lists the dense months, each marked `published`, `interpolated`, or `carried`, for an optional month range, with the BLS notice that BLS cannot vouch for the data after retrieval.
+- For a matching household, `retrieved_at` is the latest load time of any observation of the chosen series. It is null without coverage.
+- The index read lists the dense months, each marked `published`, `interpolated`, or `carried`, for an optional month range, with the BLS notice that BLS cannot vouch for the data after retrieval. For an unmatched household, both `retrieved_at` and `notice` are null.

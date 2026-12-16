@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -725,14 +724,11 @@ func (a *App) AccountingLocation() store.AccountingLocation {
 // ParseDemoOptions checks startup demo arguments and returns the optional anchor.
 func ParseDemoOptions(value string, maxMonths *int, setupJSON string) (*values.CivilDate, error) {
 	if setupJSON != "" {
-		// Check fixture compatibility before schema creation. REST still validates the full request.
-		input := struct {
-			BaseCurrency string `json:"base_currency"`
-		}{BaseCurrency: initialization.Defaults().BaseCurrency}
-		if err := json.Unmarshal([]byte(setupJSON), &input); err != nil {
-			return nil, errors.New("invalid demo initialization JSON")
+		codes, err := httpapi.ValidateInitialization(setupJSON)
+		if err != nil {
+			return nil, err
 		}
-		if err := demo.ValidateBaseCurrency(input.BaseCurrency); err != nil {
+		if err := demo.ValidateBaseCurrency(codes.BaseCurrency); err != nil {
 			return nil, err
 		}
 	}

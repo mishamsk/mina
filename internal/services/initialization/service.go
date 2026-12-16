@@ -114,6 +114,17 @@ func (s *Service) OnReady(fn func()) {
 	s.onReady = fn
 }
 
+// Validate checks both household choices without writing them.
+func (c Codes) Validate() error {
+	if !validCurrency(c.BaseCurrency) {
+		return services.InvalidRequest("base_currency must be an ISO 4217 currency code")
+	}
+	if !validCountry(c.InflationCountry) {
+		return services.InvalidRequest("inflation_country must be an ISO 3166-1 alpha-2 country code")
+	}
+	return nil
+}
+
 // Initialize commits both settings once.
 func (s *Service) Initialize(ctx context.Context, c Codes) error {
 	s.mu.Lock()
@@ -121,11 +132,8 @@ func (s *Service) Initialize(ctx context.Context, c Codes) error {
 	if s.BaseCurrency() != "" {
 		return services.Conflict("household is already initialized")
 	}
-	if !validCurrency(c.BaseCurrency) {
-		return services.InvalidRequest("base_currency must be an ISO 4217 currency code")
-	}
-	if !validCountry(c.InflationCountry) {
-		return services.InvalidRequest("inflation_country must be an ISO 3166-1 alpha-2 country code")
+	if err := c.Validate(); err != nil {
+		return err
 	}
 	if err := s.repo.InsertSetup(ctx, c); err != nil {
 		return err

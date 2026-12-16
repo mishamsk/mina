@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -16,18 +18,37 @@ func (s *strictServer) GetInitialization(context.Context, openapi.GetInitializat
 }
 
 func (s *strictServer) InitializeHousehold(ctx context.Context, req openapi.InitializeHouseholdRequestObject) (openapi.InitializeHouseholdResponseObject, error) {
-	c := initialization.Defaults()
-	if req.Body.BaseCurrency != nil {
-		c.BaseCurrency = *req.Body.BaseCurrency
-	}
-	if req.Body.InflationCountry != nil {
-		c.InflationCountry = *req.Body.InflationCountry
-	}
-	if err := s.deps.Initialization.Initialize(ctx, c); err != nil {
+	if err := s.deps.Initialization.Initialize(ctx, initializationCodes(*req.Body)); err != nil {
 		return nil, err
 	}
 	return openapi.InitializeHousehold200JSONResponse(s.initializationStatus()), nil
 }
+
+func initializationCodes(body openapi.InitializationRequest) initialization.Codes {
+	c := initialization.Defaults()
+	if body.BaseCurrency != nil {
+		c.BaseCurrency = *body.BaseCurrency
+	}
+	if body.InflationCountry != nil {
+		c.InflationCountry = *body.InflationCountry
+	}
+	return c
+}
+
+// ValidateInitialization checks startup input against the REST schema and setup
+// rules before a demo can create its database.
+func ValidateInitialization(input string) (initialization.Codes, error) {
+	var document any
+	var body openapi.InitializationRequest
+	if len(input) > maxAPIRequestBodyBytes || json.Unmarshal([]byte(input), &document) != nil ||
+		mustOpenAPIValidationSpec().Components.Schemas["InitializationRequest"].Value.VisitJSON(document) != nil ||
+		json.Unmarshal([]byte(input), &body) != nil {
+		return initialization.Codes{}, errors.New("invalid demo initialization JSON")
+	}
+	codes := initializationCodes(body)
+	return codes, codes.Validate()
+}
+
 func (s *strictServer) initializationStatus() openapi.InitializationStatus {
 	c := s.deps.Initialization.Status()
 	if c.BaseCurrency == "" {
