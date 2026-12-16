@@ -47,7 +47,9 @@ const followInflationIndexRun = async (runId: number): Promise<void> => {
  * terminal state for this browser session.
  */
 export const startInflationIndexLoad = async () => {
-  const result = await startInflationIndexLoadingRun();
+  const result = await startInflationIndexLoadingRun({
+    meta: { skipReportRefresh: true },
+  });
   if (result.data) {
     void followInflationIndexRun(result.data.operation_run_id);
   }

@@ -190,7 +190,8 @@ test("a saved report shows exact cells and labeled series", async ({
         kind: "sql",
         config: {
           display: "trend",
-          query: "SELECT DATE '2026-05-01', 1 AS Visits",
+          query:
+            "SELECT DATE '2020-05-01', 1 AS Visits UNION ALL SELECT DATE '2020-06-01', 2.75",
         },
       },
     ],
@@ -205,5 +206,12 @@ test("a saved report shows exact cells and labeled series", async ({
   const history = page.getByRole("region", { name: "History" });
   await expect(history.getByRole("application")).toBeVisible();
   await expect(history.getByText("Visits")).toBeVisible();
+  const chart = history.getByRole("application");
+  await chart.focus();
+  const tooltip = history.getByRole("status").filter({ hasText: "Visits" });
+  await expect(tooltip).toContainText("May 1, 2020");
+  await chart.press("ArrowRight");
+  await expect(tooltip).toContainText("Jun 1, 2020");
+  await expect(tooltip).toContainText("Visits · 2.75");
   await deletePage(page, id);
 });

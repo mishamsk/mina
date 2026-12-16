@@ -73,6 +73,16 @@ func refused(kind, name string) error {
 	return pages.QueryError("unsupported " + kind)
 }
 
+// DuckDB folds ASCII letters in identifiers and preserves non-ASCII characters.
+func reportName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, name)
+}
+
 // Walk every child, including expressions inside unused CTEs and table functions.
 // DuckDB's JSON stores WITH entries in declaration order.
 func checkTree(value any, scope map[string]bool, tableFunction bool) error {
@@ -95,10 +105,7 @@ func checkTree(value any, scope map[string]bool, tableFunction bool) error {
 					return err
 				}
 				name := entry["key"].(string)
-				if !simpleName.MatchString(name) {
-					return refused("CTE name", name)
-				}
-				scope[strings.ToLower(name)] = true
+				scope[reportName(name)] = true
 			}
 		}
 		kind, _ := n["type"].(string)
@@ -147,7 +154,7 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 	switch kind {
 	case "BASE_TABLE":
 		name := n["table_name"].(string)
-		if n["catalog_name"] != "" || n["schema_name"] != "" || n["at_clause"] != nil || !simpleName.MatchString(name) || !scope[strings.ToLower(name)] {
+		if n["catalog_name"] != "" || n["schema_name"] != "" || n["at_clause"] != nil || !scope[reportName(name)] {
 			return refused("source", name)
 		}
 	case "COLUMN_REF":

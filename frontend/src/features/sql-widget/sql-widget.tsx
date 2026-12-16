@@ -1,13 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
-import {
-  apiErrorMessage,
-  apiMutationCompletedEvent,
-  getSqlWidgetData,
-  type SqlWidgetConfig,
-  type SqlWidgetResult,
-} from "@/api";
+import { type SqlWidgetConfig, type SqlWidgetResult } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import {
   type ChartConfig,
@@ -15,16 +9,12 @@ import {
   ChartTooltip,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { inflationIndexLoadedEvent } from "@/features/entity-overviews";
+import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
-import {
-  setWidgetResource,
-  setWidgetResourceError,
-  setWidgetResourceLoading,
-  useWidgetResourceView,
-  widgetStateKey,
-} from "@/store";
+import { useWidgetResourceView, widgetStateKey } from "@/store";
 import { formatLocalCivilDate } from "@/utils/date";
+
+import { loadReport } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
@@ -35,42 +25,9 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
     errorMessage: error,
     loading,
   } = useWidgetResourceView("sql", key);
-  const [attempt, retry] = useState(0);
   useEffect(() => {
-    let active: AbortController | undefined;
-    const load = (event?: Event) => {
-      if (event instanceof CustomEvent && event.detail === "read-only") return;
-      active?.abort();
-      const generation = setWidgetResourceLoading("sql", key);
-      active = new AbortController();
-      const { signal } = active;
-      void getSqlWidgetData({
-        path: { page_id: pageId, widget_id: widgetId },
-        signal,
-      }).then((response) => {
-        if (signal.aborted) return;
-        if (response.data) {
-          setWidgetResource("sql", key, response.data, generation);
-        } else if (response.response?.status === 404) {
-          setWidgetResource("sql", key, null, generation);
-        } else
-          setWidgetResourceError(
-            "sql",
-            key,
-            apiErrorMessage(response.error),
-            generation,
-          );
-      });
-    };
-    load();
-    window.addEventListener(apiMutationCompletedEvent, load);
-    window.addEventListener(inflationIndexLoadedEvent, load);
-    return () => {
-      active?.abort();
-      window.removeEventListener(apiMutationCompletedEvent, load);
-      window.removeEventListener(inflationIndexLoadedEvent, load);
-    };
-  }, [key, pageId, widgetId, attempt]);
+    void loadReport(key);
+  }, [key]);
   const title =
     widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
   return (
@@ -83,7 +40,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
         <h2
           ref={heading}
           tabIndex={-1}
-          className="focus-visible:outline-ring font-heading text-base font-bold wrap-anywhere uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="font-heading text-base font-bold wrap-anywhere uppercase"
         >
           {title}
         </h2>
@@ -108,7 +65,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
           details={error}
           onRetry={() => {
             heading.current?.focus();
-            retry((n) => n + 1);
+            void loadReport(key);
           }}
         />
       )}
@@ -116,7 +73,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
         <div className="bg-card min-w-0 border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]">
           {result ? (
             <>
-              {result.rows.length === 0 ? (
+              {result.display === "trend" && result.rows.length === 0 ? (
                 <p className="p-4">No rows returned.</p>
               ) : result.display === "trend" ? (
                 <Trend {...result} />
@@ -161,62 +118,89 @@ const Table = ({
   title,
   columns,
   rows,
-}: SqlWidgetResult & { title: string }) => (
-  <div className="overflow-x-auto">
-    <table aria-label={title} className="w-full font-mono text-sm">
-      <thead className="bg-[var(--table-header)] text-xs uppercase @max-md:sr-only">
-        <tr>
-          {columns.map(({ name, type }, i) => (
-            <th scope="col" key={i} className={alignment(type) + " px-3 py-2"}>
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr
-            key={i}
-            className="even:bg-[var(--band)] @max-md:block @max-md:py-2"
-          >
-            {columns.map(({ name, type }, j) => {
-              const cell = row[j];
-              return (
-                <td
-                  key={j}
-                  className={
-                    alignment(type) +
-                    " px-3 py-2 wrap-anywhere whitespace-pre-wrap @max-md:flex @max-md:justify-between @max-md:gap-3 @max-md:py-1"
-                  }
-                >
-                  <span
-                    aria-hidden
-                    className="hidden text-left font-bold @max-md:inline"
-                  >
-                    {name}
-                  </span>
-                  <span
-                    className={numeric(type) ? "whitespace-nowrap" : undefined}
-                  >
-                    {cell == null
-                      ? "—"
-                      : numeric(type)
-                        ? numberText(cell)
-                        : type === "instant"
-                          ? new Date(cell).toLocaleString()
-                          : type === "date"
-                            ? formatLocalCivilDate(cell)
-                            : cell}
-                  </span>
-                </td>
-              );
-            })}
+}: SqlWidgetResult & { title: string }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const rowProps = useRovingRows({
+    containerRef,
+    rowSelector: "tbody tr",
+    onKeyDown: (_, _row, event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      containerRef.current?.scrollBy({
+        left: event.key === "ArrowLeft" ? -100 : 100,
+      });
+    },
+  });
+  return (
+    <div ref={containerRef} className="overflow-x-auto">
+      <table aria-label={title} className="w-full font-mono text-sm">
+        <thead
+          className={
+            "bg-[var(--table-header)] text-xs" +
+            (rows.length ? " @max-md:sr-only" : "")
+          }
+        >
+          <tr>
+            {columns.map(({ name, type }, i) => (
+              <th
+                scope="col"
+                key={i}
+                className={alignment(type) + " px-3 py-2"}
+              >
+                {name}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr
+              key={i}
+              {...rowProps(i)}
+              className="focus-visible:outline-ring even:bg-[var(--band)] focus-visible:outline-2 focus-visible:-outline-offset-2 @max-md:block @max-md:py-2"
+            >
+              {columns.map(({ name, type }, j) => {
+                const cell = row[j];
+                return (
+                  <td
+                    key={j}
+                    className={
+                      alignment(type) +
+                      " px-3 py-2 wrap-anywhere whitespace-pre-wrap @max-md:flex @max-md:justify-between @max-md:gap-3 @max-md:py-1"
+                    }
+                  >
+                    <span
+                      aria-hidden
+                      className="hidden text-left font-bold @max-md:inline"
+                    >
+                      {name}
+                    </span>
+                    <span
+                      className={
+                        numeric(type) ? "whitespace-nowrap" : undefined
+                      }
+                    >
+                      {cell == null
+                        ? "—"
+                        : numeric(type)
+                          ? numberText(cell)
+                          : type === "instant"
+                            ? new Date(cell).toLocaleString()
+                            : type === "date"
+                              ? formatLocalCivilDate(cell)
+                              : cell}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <p className="p-4">No rows returned.</p>}
+    </div>
+  );
+};
 
 const strokes = [undefined, "6 3", "2 3"];
 const Trend = ({ columns, rows }: SqlWidgetResult) => {
@@ -256,7 +240,18 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
           </li>
         ))}
       </ul>
-      <ChartContainer config={config} className="aspect-auto h-64 w-full">
+      <ChartContainer
+        onKeyDownCapture={(event) => {
+          // Recharts gives an active hover priority over keyboard navigation.
+          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            event.target.dispatchEvent(
+              new MouseEvent("mouseout", { bubbles: true }),
+            );
+          }
+        }}
+        config={config}
+        className="aspect-auto h-64 w-full"
+      >
         <LineChart
           data={points}
           accessibilityLayer
@@ -277,7 +272,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
               return (
                 <div
                   role="status"
-                  className="bg-[var(--border-ink)] p-2 font-mono text-xs text-[var(--frame-foreground)]"
+                  className="max-w-[75cqw] bg-[var(--border-ink)] p-2 font-mono text-xs wrap-anywhere whitespace-normal text-[var(--frame-foreground)]"
                 >
                   {points[Number(label)]?.period}
                   {series.map(({ name, key }, i) => (
