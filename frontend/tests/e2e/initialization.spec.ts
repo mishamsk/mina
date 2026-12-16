@@ -15,6 +15,30 @@ const signIn = async (
   await page.getByRole("button", { name: "Enter Mina" }).click();
 };
 
+test("a single click submits when an empty setup field loses focus on narrow screens", async ({
+  page,
+}) => {
+  const backend = await createTestBackend({ fresh: true });
+  try {
+    await page.goto(backend.baseURL);
+    const submit = page.getByRole("button", { name: "Initialize household" });
+    for (const [width, label, value] of [
+      [540, "Base currency", "USD"],
+      [360, "Inflation country", "US"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      const field = page.getByLabel(label);
+      await field.clear();
+      await submit.click();
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAccessibleDescription(label + " is required.");
+      await field.fill(value);
+    }
+  } finally {
+    await backend.cleanup();
+  }
+});
+
 test("setup survives reload and a different household at the same origin needs setup again", async ({
   page,
 }) => {

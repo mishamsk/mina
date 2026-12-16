@@ -8,6 +8,10 @@ import {
   submitInitialization,
 } from "@/store/authentication";
 
+const currencyRequired = "Base currency is required.";
+
+const countryRequired = "Inflation country is required.";
+
 export const SetupScreen = ({
   checkError,
 }: {
@@ -27,12 +31,8 @@ export const SetupScreen = ({
   const countryRejection = error?.startsWith("inflation_country ")
     ? error
     : undefined;
-  const currencyError = currencyMissing
-    ? "Base currency is required."
-    : currencyRejection;
-  const countryError = countryMissing
-    ? "Inflation country is required."
-    : countryRejection;
+  const currencyError = currencyMissing ? currencyRequired : currencyRejection;
+  const countryError = countryMissing ? countryRequired : countryRejection;
   useEffect(() => {
     if (currencyRejection || countryRejection)
       form.current
@@ -123,15 +123,14 @@ export const SetupScreen = ({
                       }}
                       readOnly={submitting}
                     />
-                    {currencyError ? (
-                      <span
-                        id="setup-currency-error"
-                        role="alert"
-                        className="text-destructive text-sm font-normal"
-                      >
-                        {currencyError}
-                      </span>
-                    ) : null}
+                    <span
+                      id="setup-currency-error"
+                      role="alert"
+                      aria-hidden={!currencyError}
+                      className="text-destructive text-sm font-normal aria-hidden:invisible"
+                    >
+                      {currencyError ?? currencyRequired}
+                    </span>
                   </div>
                   <div className="grid content-start gap-2 text-sm font-semibold">
                     <label htmlFor="setup-country">Inflation country</label>
@@ -153,15 +152,14 @@ export const SetupScreen = ({
                       }}
                       readOnly={submitting}
                     />
-                    {countryError ? (
-                      <span
-                        id="setup-country-error"
-                        role="alert"
-                        className="text-destructive text-sm font-normal"
-                      >
-                        {countryError}
-                      </span>
-                    ) : null}
+                    <span
+                      id="setup-country-error"
+                      role="alert"
+                      aria-hidden={!countryError}
+                      className="text-destructive text-sm font-normal aria-hidden:invisible"
+                    >
+                      {countryError ?? countryRequired}
+                    </span>
                   </div>
                 </div>
                 <Tooltip
