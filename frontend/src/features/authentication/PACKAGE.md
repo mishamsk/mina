@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - Read credentials from native form controls, clear the password immediately after dispatch, and never retain credentials in component state or browser storage.
-- Required-field validation focuses the first invalid field; a rejected login remains inline, clears the password, and returns focus to it.
+- Show missing values inline on blur without moving focus. Submit focuses the first missing field. A rejected login remains inline, clears the password, and returns focus to it.
 - Disable the form while a login request is pending so one submission owns its result.
 
 - Preserve text and selection during edits. Uppercase both codes on submission and keep the inputs read-only while it runs. Associate field-specific service errors with their inputs and focus the rejected field. Reserve the shared alert for general failures.

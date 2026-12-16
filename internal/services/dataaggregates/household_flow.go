@@ -70,7 +70,7 @@ const (
 	TrendRollingSum     Trend = "rolling_sum"
 )
 
-// InflationAdjustment identifies the dollar basis of report amounts.
+// InflationAdjustment identifies whether amounts in the household base currency are nominal or CPI-adjusted.
 type InflationAdjustment string
 
 const (

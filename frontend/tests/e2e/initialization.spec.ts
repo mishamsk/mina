@@ -28,6 +28,21 @@ test("setup survives reload and a different household at the same origin needs s
     const country = page.getByLabel("Inflation country");
     await expect(currency).toHaveValue("USD");
     await expect(country).toHaveValue("US");
+    await currency.clear();
+    await currency.press("Tab");
+    await expect(currency).toHaveAccessibleDescription(
+      "Base currency is required.",
+    );
+    await expect(country).toBeFocused();
+    await country.clear();
+    await country.press("Tab");
+    await expect(country).toHaveAccessibleDescription(
+      "Inflation country is required.",
+    );
+    await page
+      .getByRole("button", { name: "Initialize household" })
+      .press("Enter");
+    await expect(currency).toBeFocused();
     await currency.fill("EUR");
     await country.fill("D");
     await page

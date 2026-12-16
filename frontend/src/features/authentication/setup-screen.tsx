@@ -18,19 +18,29 @@ export const SetupScreen = ({
   const form = useRef<HTMLFormElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  const [currencyMissing, setCurrencyMissing] = useState(false);
+  const [countryMissing, setCountryMissing] = useState(false);
 
-  const currencyError = error?.startsWith("base_currency ") ? error : undefined;
-  const countryError = error?.startsWith("inflation_country ")
+  const currencyRejection = error?.startsWith("base_currency ")
     ? error
     : undefined;
+  const countryRejection = error?.startsWith("inflation_country ")
+    ? error
+    : undefined;
+  const currencyError = currencyMissing
+    ? "Base currency is required."
+    : currencyRejection;
+  const countryError = countryMissing
+    ? "Inflation country is required."
+    : countryRejection;
   useEffect(() => {
-    if (currencyError || countryError)
+    if (currencyRejection || countryRejection)
       form.current
         ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
         ?.focus();
-  }, [currencyError, countryError]);
+  }, [currencyRejection, countryRejection]);
   const generalError =
-    checkError ?? (currencyError || countryError ? undefined : error);
+    checkError ?? (currencyRejection || countryRejection ? undefined : error);
   return (
     <main className="text-foreground min-h-svh bg-[var(--ground)] px-5 py-10 sm:grid sm:place-items-center sm:px-8">
       <section
@@ -57,10 +67,23 @@ export const SetupScreen = ({
             ) : (
               <form
                 ref={form}
+                noValidate
                 className="grid gap-4"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (submitting) return;
+                  const missingCurrency = !currency.trim();
+                  const missingCountry = !country.trim();
+                  if (missingCurrency || missingCountry) {
+                    setCurrencyMissing(missingCurrency);
+                    setCountryMissing(missingCountry);
+                    const firstMissing = event.currentTarget.elements.namedItem(
+                      missingCurrency ? "setup-currency" : "setup-country",
+                    );
+                    if (firstMissing instanceof HTMLInputElement)
+                      firstMissing.focus();
+                    return;
+                  }
                   setSubmitting(true);
                   setError(undefined);
                   void submitInitialization(
@@ -91,9 +114,12 @@ export const SetupScreen = ({
                         currencyError ? "setup-currency-error" : undefined
                       }
                       value={currency}
+                      onBlur={() => setCurrencyMissing(!currency.trim())}
                       onChange={(event) => {
                         setCurrency(event.target.value);
-                        if (currencyError) setError(undefined);
+                        if (event.target.value.trim())
+                          setCurrencyMissing(false);
+                        if (currencyRejection) setError(undefined);
                       }}
                       readOnly={submitting}
                     />
@@ -119,9 +145,11 @@ export const SetupScreen = ({
                         countryError ? "setup-country-error" : undefined
                       }
                       value={country}
+                      onBlur={() => setCountryMissing(!country.trim())}
                       onChange={(event) => {
                         setCountry(event.target.value);
-                        if (countryError) setError(undefined);
+                        if (event.target.value.trim()) setCountryMissing(false);
+                        if (countryRejection) setError(undefined);
                       }}
                       readOnly={submitting}
                     />
