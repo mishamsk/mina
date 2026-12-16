@@ -10,7 +10,7 @@
 
 - Recurring-definition predicates coalesce absent provenance to false so boolean negation includes ordinary transactions.
 - `AppDB` owns the selected accounting location, optional file path, and an app-unique `memory` runtime schema. Runtime objects are never portable accounting state; transaction-scoped copies retain the accounting location, optional file path, and runtime schema, and `Close` drops the runtime schema before releasing resources.
-- Accounting names must be qualified through `AppDB`; it resolves and safely renders database and schema identifiers when opened.
+- Accounting names must be qualified through `AppDB`; it resolves the catalog spelling of existing schemas and safely renders database and schema identifiers when opened.
 - Database file-size reads stat the selected accounting path; in-memory databases return no size without error, while filesystem stat failures return an error.
 - Repository SQL must use `AppDB` query and transaction helpers. Active transaction-scoped handles route queries to that transaction, and nested `WithTx` calls reuse it.
 - Store transactions keep their physical connection until explicit commit or rollback; statements still honor caller cancellation. Connection-scoped operations cannot run inside a transaction and must not retain their callback queryer.

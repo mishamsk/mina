@@ -28,4 +28,4 @@
 
 ## Testing Notes
 
-- Produce and persist minimal immutable schema-version archives from state reachable through the source version's REST API by following the [migration-fixture workflow](testdata/migrations/README.md); omit schema-only placeholder tables without REST behavior because they cannot contain production data. Migration tests consume archives through `NewFromMigrationFixture` and assert only through REST.
+- Produce and persist minimal immutable schema-version archives from state reachable through the source version's REST API by following the [migration-fixture workflow](testdata/migrations/README.md); omit schema-only placeholder tables without REST behavior because they cannot contain production data. Migration tests consume archives through `NewFromMigrationFixture` or `NewFromEmptyMigrationFixture` and assert only through REST.

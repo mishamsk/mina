@@ -121,6 +121,18 @@ func openAppDB(
 		}
 	}
 
+	// DuckDB resolves identifiers case-insensitively, but catalog comparisons
+	// use the stored spelling. Resolve it before inspecting migration history.
+	var schema string
+	err = db.QueryRowContext(ctx, `SELECT schema_name FROM information_schema.schemata
+WHERE catalog_name = ? AND lower(schema_name) = lower(?)`, location.database, location.schema).Scan(&schema)
+	if err == nil && schema != location.schema {
+		appDB.location.schema = schema
+		appDB.location.schemaIdentifier = QuoteIdentifier(schema)
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, errors.Join(fmt.Errorf("resolve accounting schema: %w", err), appDB.Close())
+	}
+
 	return appDB, nil
 }
 

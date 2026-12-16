@@ -431,10 +431,7 @@ func newAccountingServices(
 	leases accountingLeases,
 ) (appServices, error) {
 	exchangeRateStore := store.NewExchangeRateStore(appDB, opts.setup.BaseCurrency)
-	startupProvider, err := startupExchangeRateProvider(cfg, opts)
-	if err != nil {
-		return appServices{}, err
-	}
+
 	exchangeRates := exchangerates.NewService(exchangeRateStore, leases.exchangeRates, opts.setup.BaseCurrency)
 	exchangeRateLoading := exchangerateloading.NewService(
 		exchangeRateStore,
@@ -445,7 +442,7 @@ func newAccountingServices(
 	startupExchangeRateLoading := exchangerateloading.NewService(
 		exchangeRateStore,
 		exchangeRates,
-		startupProvider,
+		startupExchangeRateProvider(cfg, opts),
 		opts.clock(),
 	)
 	currencyUsageChanged := func() {
@@ -655,17 +652,17 @@ func inflationProvider(cfg appconfig.Config, opts Options) inflationloading.Prov
 	})
 }
 
-func startupExchangeRateProvider(cfg appconfig.Config, opts Options) (exchangerateloading.RateProvider, error) {
+func startupExchangeRateProvider(cfg appconfig.Config, opts Options) exchangerateloading.RateProvider {
 	if opts.Dependencies.StartupExchangeRateProviderFactory != nil {
-		return opts.Dependencies.StartupExchangeRateProviderFactory, nil
+		return opts.Dependencies.StartupExchangeRateProviderFactory
 	}
 	if !opts.automaticOperationsEnabled() || !cfg.ExchangeRates.AutomaticLoadingEnabled {
-		return exchangeRateProvider(cfg, opts), nil
+		return exchangeRateProvider(cfg, opts)
 	}
 	if exchangeRateStartupProvider(cfg) == "frankfurter_api" {
-		return exchangeRateProvider(cfg, opts), nil
+		return exchangeRateProvider(cfg, opts)
 	}
-	return frankfurter.NewFileProvider(frankfurter.FileOptions{CacheDir: cfg.CacheDir, Base: opts.setup.BaseCurrency}), nil
+	return frankfurter.NewFileProvider(frankfurter.FileOptions{CacheDir: cfg.CacheDir, Base: opts.setup.BaseCurrency})
 }
 
 func demoDependencies(s appServices) demo.Services {

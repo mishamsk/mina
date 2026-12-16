@@ -2,43 +2,52 @@ package apptest
 
 import (
 	"compress/gzip"
-	"database/sql"
 	"embed"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"testing"
 
 	"github.com/mishamsk/mina/internal/runtime"
-	"github.com/pressly/goose/v3"
 )
 
 //go:embed testdata/migrations/*.duckdb.gz
 var migrationFixtures embed.FS
 
 // NewFromMigrationFixture creates an in-process client after upgrading and fully validating an archived database from schemaVersion.
-func NewFromMigrationFixture(t *testing.T, schemaVersion int) *Client {
+func NewFromMigrationFixture(t *testing.T, schemaVersion int, options ...Option) *Client {
+	t.Helper()
+	return newFromMigrationFixture(t, schemaVersion, "", options...)
+}
+
+// NewFromEmptyMigrationFixture upgrades an archived database with no household writes.
+func NewFromEmptyMigrationFixture(t *testing.T, schemaVersion int) *Client {
+	t.Helper()
+	return newFromMigrationFixture(t, schemaVersion, "-empty")
+}
+
+func newFromMigrationFixture(t *testing.T, schemaVersion int, suffix string, options ...Option) *Client {
 	t.Helper()
 	if schemaVersion < 1 {
 		t.Fatalf("migration fixture schema version must be positive, got %d", schemaVersion)
 	}
-	databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion)
+	databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion, suffix)
 	if err != nil {
 		t.Fatalf("extract migration fixture for schema version %d: %v", schemaVersion, err)
 	}
 
-	return New(t, func(opts *clientOptions) {
+	defaults := []Option{WithFreshHousehold(), func(opts *clientOptions) {
 		opts.config.DatabasePath = databasePath
 		opts.config.AccountingSchema = runtime.AttachedAccountingSchema
 		opts.config.StartupValidation = "full"
 		opts.runtimeOptions.ExecutionProfile = runtime.ExecutionProfileMigration
-	}, WithDuckDBTimeZone("America/New_York"))
+	}, WithDuckDBTimeZone("America/New_York")}
+	return New(t, append(defaults, options...)...)
 }
 
-func extractMigrationFixture(directory string, schemaVersion int) (string, error) {
-	fixtureName := fmt.Sprintf("v%05d.duckdb", schemaVersion)
+func extractMigrationFixture(directory string, schemaVersion int, suffix string) (string, error) {
+	fixtureName := fmt.Sprintf("v%05d%s.duckdb", schemaVersion, suffix)
 	archive, err := migrationFixtures.Open(filepath.Join("testdata", "migrations", fixtureName+".gz"))
 	if err != nil {
 		return "", err
@@ -69,29 +78,4 @@ func extractMigrationFixture(directory string, schemaVersion int) (string, error
 	}
 
 	return databasePath, nil
-}
-
-// NewFromEmptyV21 upgrades a test-owned database built from the historical SQL migrations without any application writes.
-func NewFromEmptyV21(t *testing.T) *Client {
-	t.Helper()
-	_, file, _, ok := goruntime.Caller(0)
-	if !ok {
-		t.Fatal("locate migration fixtures")
-	}
-	path := filepath.Join(t.TempDir(), "empty.duckdb")
-	db, err := sql.Open(duckDBDriverName, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider, err := goose.NewProvider(goose.DialectAuroraDSQL, db, os.DirFS(filepath.Join(filepath.Dir(file), "..", "store", "migrations")), goose.WithTableName("schema_version"), goose.WithDisableGlobalRegistry(true))
-	if err == nil {
-		_, err = provider.UpTo(t.Context(), 21)
-	}
-	if closeErr := db.Close(); closeErr != nil {
-		t.Fatal(closeErr)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return New(t, WithFreshHousehold(), WithDatabasePath(path), WithAccountingSchema(runtime.AttachedAccountingSchema), WithStartupValidation("full"))
 }

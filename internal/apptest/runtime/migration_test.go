@@ -450,7 +450,9 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 }
 
 func TestMigrationV22PreservesValuations(t *testing.T) {
-	client := apptest.NewFromMigrationFixture(t, 21)
+	client := apptest.NewFromMigrationFixture(t, 21, apptest.WithAccountingSchema("MAIN"))
+	setup, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR")})
+	requireClientResponse(t, "reject reassignment after upgrade", err, setup.StatusCode(), http.StatusConflict, setup.Body)
 	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-index", `{}`, 1)
@@ -476,7 +478,7 @@ func TestMigrationV22PreservesValuations(t *testing.T) {
 }
 
 func TestMigrationV22EmptyPredecessor(t *testing.T) {
-	client := apptest.NewFromEmptyV21(t)
+	client := apptest.NewFromEmptyMigrationFixture(t, 21)
 	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
 	res, err := client.REST().ListTransactionsWithResponse(t.Context(), nil)

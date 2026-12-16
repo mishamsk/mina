@@ -163,6 +163,7 @@ start_server() {
     local port="$2"
     local base_url="http://127.0.0.1:$port"
 
+    MINA_INIT_JSON='{}' \
     MINA_BACKUP_FILE_DIRECTORY="$backup_dir" \
         ./bin/mina serve --db "$db_path" --yes --host 127.0.0.1 --port "$port" --quiet > "$run_dir/server.stdout.log" 2> "$run_dir/server.stderr.log" &
     server_pid="$!"

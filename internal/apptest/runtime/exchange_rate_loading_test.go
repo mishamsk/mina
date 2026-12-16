@@ -807,7 +807,9 @@ func TestEuroHouseholdValuation(t *testing.T) {
 	native := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "EUR", InitiatedDate: "2026-04-02"})
 	assertRecordAmountBase(t, native, native.Records[0].AccountId, "-10.00000000")
 	override := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "GBP", InitiatedDate: "2026-04-02", AmountBase: "7.5"})
+	provider.Set("GBP", "2026-04-02", "0.80")
 	triggerAndWaitForExchangeRateLoad(t, client)
+	assertExchangeRateRateOnDate(t, client, "EUR", "GBP", "2026-04-02", "0.80000000")
 	assertRecordAmountBase(t, *getTransaction(t, client, override.TransactionId).JSON200, override.Records[0].AccountId, "-7.50000000")
 	refs := createRecurringDefinitionRefs(t, client, "EuroRecurring")
 	createRecurringDefinition(t, client, recurringDefinitionRequest("EuroRecurring:Rent", refs, "-125", "125", intervalRule(1, "MONTH"), "2026-04-03"))
@@ -817,6 +819,22 @@ func TestEuroHouseholdValuation(t *testing.T) {
 		t.Fatalf("expected transactions %+v", expected)
 	}
 	assertRecordAmountBase(t, expected[0], refs.CheckingAccountID, "-100.00000000")
+	assertUnmatchedNationalIndex(t, client, fake)
+}
+
+func TestUSDHouseholdWithDifferentInflationCountry(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithFakeBLS(fake), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-04T12:00:00Z"))))
+	res, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{InflationCountry: apptest.StringPtr("DE")})
+	requireClientResponse(t, "initialize USD/DE", err, res.StatusCode(), http.StatusOK, res.Body)
+	createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "USD", InitiatedDate: "2026-04-02"})
+	assertUnmatchedNationalIndex(t, client, fake)
+	nominal := getHouseholdFlowReportWithParams(t, client, nil)
+	assertEntityOverviewMetric(t, "nominal USD", nominal.TopLine.CurrentMonthTotal, "-10.00000000", 0)
+}
+
+func assertUnmatchedNationalIndex(t *testing.T, client *apptest.Client, fake *apptest.FakeBLS) {
+	t.Helper()
 	f := cpiReportFixture{client: client, fake: fake}
 	f.loadNationalIndex(t)
 	if index := client.InflationIndex("", ""); index.Readiness != httpclient.Unmatched || len(index.Months) != 0 {
