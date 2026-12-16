@@ -15,7 +15,7 @@ import {
 } from "@/api";
 
 import { cacheInitialization, readInitialization } from "../services/indexeddb";
-import { setHousehold } from "./household";
+import { hasHousehold, setHousehold } from "./household";
 import { createSelectors } from "./selectors";
 
 export type AuthenticationPhase =
@@ -108,6 +108,12 @@ const setInitialization = (initialized: boolean): void => {
 };
 
 export const checkInitialization = async (): Promise<void> => {
+  // A second session can belong to a different household at this origin.
+  // Never publish new units over snapshots from the previous session.
+  if (hasHousehold()) {
+    window.location.reload();
+    return;
+  }
   const generation = getAuthenticationGeneration();
   useAuthenticationStore.setState(
     {
@@ -127,13 +133,19 @@ export const checkInitialization = async (): Promise<void> => {
       false,
       "AuthenticationStore/restoreInitialization",
     );
-    void loadHouseholdSettings(generation);
+    void loadHouseholdSettings();
     return;
   }
   await readStatus(generation);
 };
 
-const loadHouseholdSettings = async (generation: number): Promise<void> => {
+export const loadHouseholdSettings = async (): Promise<void> => {
+  const generation = getAuthenticationGeneration();
+  useAuthenticationStore.setState(
+    { householdError: undefined },
+    false,
+    "AuthenticationStore/loadHousehold",
+  );
   const result = await listHouseholdConfig();
   if (generation !== getAuthenticationGeneration()) return;
   const currency = result.data?.sections.find(
@@ -304,11 +316,6 @@ export const logoutAuthentication = async (): Promise<string | undefined> => {
   if (result.error) {
     return apiErrorMessage(result.error, "Logout failed.");
   }
-  advanceAuthenticationGeneration();
-  try {
-    await hydrateAuthentication();
-  } catch {
-    setAuthenticationLost();
-  }
+  setAuthenticationLost();
   return undefined;
 };

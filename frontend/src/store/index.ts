@@ -45,6 +45,7 @@ export {
   type AuthenticationPhase,
   getAuthenticationSnapshot,
   hydrateAuthentication,
+  loadHouseholdSettings,
   loginAuthentication,
   logoutAuthentication,
   setAuthenticationLost,

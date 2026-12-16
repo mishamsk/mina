@@ -1,5 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { createTestBackend } from "@tests/e2e/backend-lifecycle";
+
+const spendTotal = (page: Page) =>
+  page
+    .getByTestId("overview-pulse-tile")
+    .filter({ hasText: "Spend" })
+    .getByTestId("approximate-base-amount");
+const signIn = async (
+  page: Page,
+  backend: Awaited<ReturnType<typeof createTestBackend>>,
+) => {
+  await page.getByLabel("Email").fill(backend.authentication!.email);
+  await page.getByLabel("Password").fill(backend.authentication!.password);
+  await page.getByRole("button", { name: "Enter Mina" }).click();
+};
 
 test("setup survives reload and a different household at the same origin needs setup again", async ({
   page,
@@ -9,9 +23,7 @@ test("setup survives reload and a different household at the same origin needs s
   try {
     await page.goto(url.href);
 
-    await page.getByLabel("Email").fill(first.authentication!.email);
-    await page.getByLabel("Password").fill(first.authentication!.password);
-    await page.getByRole("button", { name: "Enter Mina" }).click();
+    await signIn(page, first);
     const currency = page.getByLabel("Base currency");
     const country = page.getByLabel("Inflation country");
     await expect(currency).toHaveValue("USD");
@@ -19,7 +31,7 @@ test("setup survives reload and a different household at the same origin needs s
     await currency.fill("EUR");
     await country.fill("D");
     await country.press("Enter");
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(country).toHaveAccessibleDescription(/ISO 3166-1/);
     await expect(country).toBeFocused();
     await country.fill("DE");
     await page.getByRole("button", { name: "Initialize household" }).click();
@@ -58,11 +70,17 @@ test("setup survives reload and a different household at the same origin needs s
     ).toBeVisible();
     await page.goto(new URL("/transactions?entry=new:income", url).href);
     const editor = page.getByRole("dialog", { name: "Transaction editor" });
-    const currency = editor.getByLabel("Currency", { exact: true });
-    await expect(currency).toHaveValue("GBP");
+    const income = editor.getByRole("tabpanel", { name: "Income" });
+    await expect(income.getByLabel("Currency", { exact: true })).toHaveValue(
+      "GBP",
+    );
     await editor.getByRole("tab", { name: "Spend", exact: true }).click();
     await expect(editor.getByLabel("Memo")).toHaveValue("Saved EUR purchase");
-    await expect(currency).toHaveValue("EUR");
+    await expect(
+      editor
+        .getByRole("tabpanel", { name: "Spend" })
+        .getByLabel("Currency", { exact: true }),
+    ).toHaveValue("EUR");
   } finally {
     await next.cleanup();
   }
@@ -73,10 +91,7 @@ test("setup in an open tab discards the previous household's month totals", asyn
 }) => {
   const first = await createTestBackend();
   const url = new URL("/overview", first.baseURL);
-  const spend = page
-    .getByTestId("overview-pulse-tile")
-    .filter({ hasText: "Spend" })
-    .getByTestId("approximate-base-amount");
+  const spend = spendTotal(page);
   try {
     await page.clock.setFixedTime(new Date("2026-05-20T12:00:00Z"));
     await page.goto(url.href);
@@ -86,11 +101,46 @@ test("setup in an open tab discards the previous household's month totals", asyn
   }
   const next = await createTestBackend({ fresh: true, port: url.port });
   try {
-    await page.getByRole("link", { name: "Settings" }).click();
+    // An outstanding Overview read can already have opened setup.
+    await page
+      .getByRole("link", { name: "Settings" })
+      .or(page.getByLabel("Base currency"))
+      .click();
     await page.getByLabel("Base currency").fill("EUR");
     await page.getByRole("button", { name: "Initialize household" }).click();
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(spend).toHaveText("≈ 0.00 EUR");
+  } finally {
+    await next.cleanup();
+  }
+});
+
+test("signing back in at the same origin loads the new household's totals", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-05-20T12:00:00Z"));
+  const first = await createTestBackend({ authentication: true, fresh: true });
+  const url = new URL("/overview", first.baseURL);
+
+  const spend = spendTotal(page);
+  try {
+    await page.goto(url.href);
+    await signIn(page, first);
+    await page.getByLabel("Base currency").fill("EUR");
+    await page.getByRole("button", { name: "Initialize household" }).click();
+    await expect(spend).toHaveText("≈ 0.00 EUR");
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByLabel("Email")).toBeVisible();
+  } finally {
+    await first.cleanup();
+  }
+  const next = await createTestBackend({
+    authentication: true,
+    port: url.port,
+  });
+  try {
+    await signIn(page, next);
+    await expect(spend).toHaveText(/[1-9].*USD/);
   } finally {
     await next.cleanup();
   }

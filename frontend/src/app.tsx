@@ -55,7 +55,7 @@ export const App = () => {
         window.cancelAnimationFrame(retryFrame);
       }
     };
-  }, [authentication.phase, shellVisible]);
+  }, [authentication.phase, authentication.householdReady, shellVisible]);
 
   if (status === "failed") {
     return (

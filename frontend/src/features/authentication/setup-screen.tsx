@@ -18,6 +18,12 @@ export const SetupScreen = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
+  const currencyError = error?.startsWith("base_currency ") ? error : undefined;
+  const countryError = error?.startsWith("inflation_country ")
+    ? error
+    : undefined;
+  const generalError =
+    checkError ?? (currencyError || countryError ? undefined : error);
   return (
     <main className="text-foreground min-h-svh bg-[var(--ground)] px-5 py-10 sm:grid sm:place-items-center sm:px-8">
       <section
@@ -32,9 +38,9 @@ export const SetupScreen = ({
             Set up Mina
           </h1>
           <CardContent className="flex flex-col gap-4 py-5">
-            {checkError || error ? (
+            {generalError ? (
               <p className="text-destructive text-sm" role="alert">
-                {checkError ?? error}
+                {generalError}
               </p>
             ) : null}
             {checkError ? (
@@ -63,33 +69,63 @@ export const SetupScreen = ({
                   price index.
                 </p>
                 <div className="grid grid-cols-2 gap-4">
-                  <label className="grid gap-2 text-sm font-semibold">
-                    Base currency
+                  <div className="grid content-start gap-2 text-sm font-semibold">
+                    <label htmlFor="setup-currency">Base currency</label>
                     <input
+                      id="setup-currency"
                       className="bg-card h-10 w-full border-2 border-[var(--border-ink)] px-3 font-mono"
                       autoFocus
                       required
                       maxLength={3}
-                      value={currency}
-                      onChange={(event) =>
-                        setCurrency(event.target.value.toUpperCase())
+                      aria-invalid={Boolean(currencyError)}
+                      aria-describedby={
+                        currencyError ? "setup-currency-error" : undefined
                       }
+                      value={currency}
+                      onChange={(event) => {
+                        setCurrency(event.target.value.toUpperCase());
+                        if (currencyError) setError(undefined);
+                      }}
                       readOnly={submitting}
                     />
-                  </label>
-                  <label className="grid gap-2 text-sm font-semibold">
-                    Inflation country
+                    {currencyError ? (
+                      <span
+                        id="setup-currency-error"
+                        role="alert"
+                        className="text-destructive text-sm font-normal"
+                      >
+                        {currencyError}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid content-start gap-2 text-sm font-semibold">
+                    <label htmlFor="setup-country">Inflation country</label>
                     <input
+                      id="setup-country"
                       className="bg-card h-10 w-full border-2 border-[var(--border-ink)] px-3 font-mono"
                       required
                       maxLength={2}
-                      value={country}
-                      onChange={(event) =>
-                        setCountry(event.target.value.toUpperCase())
+                      aria-invalid={Boolean(countryError)}
+                      aria-describedby={
+                        countryError ? "setup-country-error" : undefined
                       }
+                      value={country}
+                      onChange={(event) => {
+                        setCountry(event.target.value.toUpperCase());
+                        if (countryError) setError(undefined);
+                      }}
                       readOnly={submitting}
                     />
-                  </label>
+                    {countryError ? (
+                      <span
+                        id="setup-country-error"
+                        role="alert"
+                        className="text-destructive text-sm font-normal"
+                      >
+                        {countryError}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
                 <Tooltip
                   label="Initializing household..."

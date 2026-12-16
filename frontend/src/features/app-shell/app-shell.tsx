@@ -88,6 +88,7 @@ import {
   closeTransactionEntryPanel,
   failTransactionEntryRoute,
   getCommandPaletteSnapshot,
+  loadHouseholdSettings,
   loadTransactionEntryRoute,
   logoutAuthentication,
   openCommandPalette,
@@ -101,6 +102,7 @@ import {
   upsertTransactionTemplate,
   useAuthenticationView,
   useCommandPaletteOpen,
+  useKeyboardShortcutsStore,
   useLastTransactionsPageSearch,
   usePreferencesView,
   useRecurringDefinitionEditorView,
@@ -641,12 +643,25 @@ export const AppShell = () => {
     entryModal.open || templateEditor.open,
   );
   const location = useLocation();
-  const needsHousehold =
-    !["/categories", "/members", "/tags", "/templates", "/status"].includes(
-      location.pathname,
-    ) ||
-    entryModal.open ||
-    Boolean(recurringDefinitionEditor.launch || templateEditor.launch);
+  const needsHousehold = ![
+    "/categories",
+    "/members",
+    "/tags",
+    "/templates",
+    "/status",
+  ].includes(location.pathname);
+  const helpOpen = useKeyboardShortcutsStore((state) => state.open);
+  // Delay the first editor mount under a higher overlay. Once mounted,
+  // opening help must leave the editor and its draft intact.
+  const [editorsReady, setEditorsReady] = useState(false);
+  if (
+    !editorsReady &&
+    authentication.householdReady &&
+    !helpOpen &&
+    !commandPaletteOpen
+  ) {
+    setEditorsReady(true);
+  }
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
@@ -1297,7 +1312,7 @@ export const AppShell = () => {
               {authentication.householdError ? (
                 <div role="alert">
                   {authentication.householdError}
-                  <Button onClick={() => window.location.reload()}>
+                  <Button onClick={() => void loadHouseholdSettings()}>
                     Retry
                   </Button>
                 </div>
@@ -1390,7 +1405,7 @@ export const AppShell = () => {
       </main>
       <CommandPalette />
       <KeyboardShortcutsDialog />
-      {authentication.householdReady && recurringDefinitionEditor.launch ? (
+      {editorsReady && recurringDefinitionEditor.launch ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
           definition={recurringDefinitionEditor.launch.definition}
@@ -1430,7 +1445,7 @@ export const AppShell = () => {
           }
         />
       ) : null}
-      {authentication.householdReady && templateEditor.launch ? (
+      {editorsReady && templateEditor.launch ? (
         <TemplateEditorModal
           key={templateEditor.launch.key}
           launch={templateEditor.launch}
@@ -1476,7 +1491,7 @@ export const AppShell = () => {
         lookups={lookups.snapshot}
         lookupsErrorMessage={lookups.errorMessage}
         notice={entrySaveNotice}
-        open={authentication.householdReady && entryModal.open}
+        open={editorsReady && entryModal.open}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
         returnFocusTo={entryModal.launch?.opener}
