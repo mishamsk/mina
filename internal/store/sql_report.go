@@ -48,7 +48,7 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 }
 
 var missingAlias = regexp.MustCompile(`Referenced table "([a-zA-Z_][a-zA-Z0-9_]*)" not found`)
-var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([\p{L}\p{N}_ .-]+)"`)
+var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([^"\p{Cc}]+)"`)
 
 func reportError(q string, err error) error {
 	var dbErr *duckdb.Error
