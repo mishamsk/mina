@@ -61,10 +61,10 @@ client.interceptors.request.use((request) => {
 client.interceptors.response.use((response, request, options) => {
   if (request.method !== "GET") {
     // Generated SDK calls pass meta through, but the interceptor type omits it.
-    const { meta } = options as { meta?: { readOnly?: boolean } };
+    const { meta } = options as { meta?: { skipReportRefresh?: boolean } };
     window.dispatchEvent(
       new CustomEvent(apiMutationCompletedEvent, {
-        detail: meta?.readOnly === true ? "read-only" : "write",
+        detail: meta?.skipReportRefresh === true ? "skip-reports" : "write",
       }),
     );
   }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math/big"
 	"regexp"
@@ -46,9 +47,20 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 	return scanReport(ctx, rows)
 }
 
+var missingAlias = regexp.MustCompile(`Referenced table "([a-zA-Z_][a-zA-Z0-9_]*)" not found`)
 var missingColumn = regexp.MustCompile(`(?:Referenced column |does not have a column named |Ambiguous reference to column name )"([a-zA-Z_][a-zA-Z0-9_]*)"`)
 
 func reportError(q string, err error) error {
+	var dbErr *duckdb.Error
+	if errors.As(err, &dbErr) {
+		switch dbErr.Type {
+		case duckdb.ErrorTypeIO, duckdb.ErrorTypeInternal, duckdb.ErrorTypeFatal, duckdb.ErrorTypeConnection, duckdb.ErrorTypeOutOfMemory:
+			return err
+		}
+	}
+	if match := missingAlias.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
+		return pages.QueryError("Check table alias " + match[1] + " in the query")
+	}
 	if match := missingColumn.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
 		return pages.QueryError("Check column " + match[1] + " in the accounting schema")
 	}

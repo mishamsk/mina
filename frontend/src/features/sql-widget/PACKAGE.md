@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Mount, Retry, browser writes (excluding draft classification) and successful inflation loads refresh the current pair. Superseded reads cannot replace a snapshot and failed refreshes leave it visible across visits. A missing widget clears the old result. Retry moves focus to the stable heading before the button unmounts.
+- Mount and Retry load the current pair. Browser writes and successful inflation loads refresh loaded reports across navigation until session teardown. Superseded reads cannot replace a snapshot and failed refreshes leave it visible across visits. A missing widget clears the old result and waits for remount. Retry moves focus to the stable heading before the button unmounts.
 - Only ordinal keys enter chart styles. Labels stay plain text, numeric cells and tooltips use exact locale formatting and only chart positions use approximate numbers.
 
 ## Boundaries

@@ -6,6 +6,7 @@ import { ErrorBoundary } from "./components/error-boundary";
 import { AppTooltipProvider } from "./components/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { LoginScreen } from "./features/authentication";
+import { watchSqlReports } from "./features/sql-widget";
 import { router } from "./pages/router";
 import { useAuthenticationView } from "./store/authentication";
 import { useBootstrapView } from "./store/bootstrap";
@@ -16,14 +17,17 @@ export const App = () => {
   const { errorMessage, status } = useBootstrapView();
   const authentication = useAuthenticationView();
 
+  const ready =
+    status === "ready" &&
+    (authentication.phase === "authenticated" ||
+      authentication.phase === "disabled");
+
   useEffect(() => {
-    if (
-      status !== "ready" ||
-      (authentication.phase !== "authenticated" &&
-        authentication.phase !== "disabled")
-    ) {
-      return;
-    }
+    if (ready) return watchSqlReports();
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready) return;
     let retryFrame: number | undefined;
     let attempts = 0;
     const focusPageHeading = () => {
@@ -53,7 +57,7 @@ export const App = () => {
         window.cancelAnimationFrame(retryFrame);
       }
     };
-  }, [authentication.phase, status]);
+  }, [ready]);
 
   if (status === "failed") {
     return (

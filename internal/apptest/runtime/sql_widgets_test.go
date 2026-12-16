@@ -59,6 +59,8 @@ func TestSQLPreview(t *testing.T) {
 		{"SELECT 1; /* done */", "table", 400, "final semicolon"},
 		{`SELECT economic_intent, created_at FROM category WHERE false`, "table", 200, `"instant"`},
 		{`SELECT trim(' hi '),extract(month FROM current_date), TIMESTAMPTZ '2026-05-01 00:00:00+00'`, "table", 200, "2026-05-01T00:00:00Z"},
+		{`WITH "résumé totals" AS (SELECT 1 AS total) SELECT total FROM "résumé totals"`, "table", 200, `[["1"]]`},
+		{"SELECT acct.fqn FROM account AS a", "table", 400, "acct"},
 		{"SELECT * FROM", "table", 400, "position"},
 		{"SELECT 1.0 / 2", "table", 400, "DECIMAL"},
 		{"SELECT 1", "trend", 400, "display"},

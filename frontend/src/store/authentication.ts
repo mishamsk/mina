@@ -146,7 +146,10 @@ export const logoutAuthentication = async (): Promise<string | undefined> => {
   const controller = new AbortController();
   pendingLogoutController?.abort();
   pendingLogoutController = controller;
-  const result = await logout({ signal: controller.signal });
+  const result = await logout({
+    meta: { skipReportRefresh: true },
+    signal: controller.signal,
+  });
   if (pendingLogoutController === controller) {
     pendingLogoutController = undefined;
   }
