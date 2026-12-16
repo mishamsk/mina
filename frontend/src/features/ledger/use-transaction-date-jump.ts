@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router";
 
 import type { TransactionPageParams } from "@/api";
@@ -36,6 +36,8 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 };
 
 interface UseTransactionDateJumpOptions {
+  readonly blocked: boolean;
+  readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
   readonly pageSize: number;
@@ -53,6 +55,8 @@ export interface TransactionDateJumpAnchor {
 
 export const useTransactionDateJump = ({
   anchorDate,
+  blocked,
+  locationKey,
   page,
   pageSize,
   params,
@@ -80,6 +84,13 @@ export const useTransactionDateJump = ({
     });
   }
 
+  useLayoutEffect(() => {
+    return () => {
+      activeDateJumpIdRef.current += 1;
+      setDateJumpLoading(false);
+    };
+  }, [blocked, locationKey]);
+
   const cancelDateJump = useCallback(() => {
     activeDateJumpIdRef.current += 1;
     setDateJumpLoading(false);
@@ -97,7 +108,7 @@ export const useTransactionDateJump = ({
 
   const jumpToDate = useCallback(
     async (anchorDate: string) => {
-      if (!isoDatePattern.test(anchorDate)) {
+      if (blocked || !isoDatePattern.test(anchorDate)) {
         return;
       }
 
@@ -159,6 +170,7 @@ export const useTransactionDateJump = ({
       }
     },
     [
+      blocked,
       page,
       pageSize,
       params.filters,

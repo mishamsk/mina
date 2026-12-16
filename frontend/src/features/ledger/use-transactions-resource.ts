@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useState,
-} from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
 import {
   apiErrorDetails,
@@ -46,8 +40,6 @@ import {
   useLedgerLookupsView,
   useTransactionPageView,
 } from "@/store";
-
-import { TransactionPrefillPendingContext } from "./use-transaction-list-url";
 
 interface LoadedTransactionPage {
   readonly offset: number;
@@ -139,8 +131,10 @@ interface BrowserPageParams extends TransactionPageParams {
   readonly filterError?: string;
 }
 
-export const useTransactionsResource = (params: BrowserPageParams) => {
-  const pending = useContext(TransactionPrefillPendingContext);
+export const useTransactionsResource = (
+  params: BrowserPageParams,
+  pending: boolean,
+) => {
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
   // Retain only this browser's last successful key while the next definition or page loads.
@@ -171,7 +165,7 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
     };
   }, [pageKey, usesRelativeTime]);
 
-  const loadPage = useEffectEvent((isActive: () => boolean) => {
+  const loadPage = useEffectEvent(() => {
     const requestParams = params;
     const snapshot = getTransactionsSnapshot();
     const key = transactionPageKey(requestParams);
@@ -192,28 +186,14 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
       setTransactionPageLoading(requestParams);
     }
 
+    let active = true;
     void fetchTransactionPage(requestParams)
       .then((result) => {
-        if (!isActive()) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
-          return;
-        }
         if (
+          !active ||
           getTransactionsSnapshot().pageGeneration !== pageGenerationAtLoadStart
-        ) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
+        )
           return;
-        }
 
         if (result.data) {
           if (pageAtLoadStart) {
@@ -260,17 +240,10 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
         const errorDetails =
           error instanceof Error ? error.message : apiErrorDetails(error);
         if (
-          !isActive() ||
+          !active ||
           getTransactionsSnapshot().pageGeneration !== pageGenerationAtLoadStart
-        ) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
+        )
           return;
-        }
         if (pageAtLoadStart) {
           const repeatedFailure = markTransactionPageStale(
             requestParams,
@@ -284,15 +257,17 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
           setTransactionPageError(requestParams, errorMessage);
         }
       });
+    return () => {
+      active = false;
+      if (!pageAtLoadStart) {
+        clearTransactionPageLoading(requestParams, pageGenerationAtLoadStart);
+      }
+    };
   });
 
   useEffect(() => {
     if (pending || params.filterError) return;
-    let active = true;
-    loadPage(() => active);
-    return () => {
-      active = false;
-    };
+    return loadPage();
   }, [
     pending,
     params.filterError,
