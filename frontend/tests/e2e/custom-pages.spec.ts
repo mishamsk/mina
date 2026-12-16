@@ -90,6 +90,13 @@ test("a custom page is linked after the reference pages and disappears when dele
   await expect(chart).toContainText("Yearly activity");
   await chart.getByRole("button", { name: "Month", exact: true }).click();
   await expect(chart).toContainText("May 26 · 12 mo");
+  const end = chart.getByRole("slider", { name: "Final visible period" });
+  await end.press("ArrowLeft");
+  await expect(chart.getByText(/^11-period window\b/)).toBeVisible();
+  await expect(end).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(chart.getByText(/^12-period window\b/)).toBeVisible();
+  await expect(chart).toContainText("May 26 · 12 mo");
   await page.getByRole("link", { name: "View all" }).click();
   await expect(page).toHaveURL(
     (url) =>

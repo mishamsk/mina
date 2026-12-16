@@ -2771,7 +2771,7 @@ const EntryRailRow = ({
       ) : null}
       <Tooltip
         label={displayTitleContext}
-        className="min-w-16 flex-1"
+        className="min-w-12 flex-1"
         focusable={false}
         triggerLabel={
           editable ? undefined : `Recent transaction ${displayTitleContext}`
@@ -2787,25 +2787,29 @@ const EntryRailRow = ({
           {transaction.display_title}
         </span>
       </Tooltip>
-      {amounts.length > 0 ? (
-        <span className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1">
-          {amounts.map((amount, index) => (
-            <AmountText
-              key={`${displayAmountKey(amount)}:${index}`}
-              amount={amount}
-              chip
-              positiveSign={
-                transaction.transaction_class !== "transfer" &&
-                transaction.transaction_class !== "currency_exchange"
-              }
-              tone="neutral"
-              wrap
-              className={status ? "text-muted-foreground text-xs" : "text-xs"}
-            />
-          ))}
+      {amounts.length > 0 || hasMoreParts ? (
+        <span className="ml-auto flex max-w-full min-w-0 items-center justify-end gap-1">
+          <span className="flex min-w-0 flex-wrap justify-end gap-1 empty:hidden">
+            {amounts.map((amount, index) => (
+              <AmountText
+                key={`${displayAmountKey(amount)}:${index}`}
+                amount={amount}
+                chip
+                positiveSign={
+                  transaction.transaction_class !== "transfer" &&
+                  transaction.transaction_class !== "currency_exchange"
+                }
+                tone="neutral"
+                wrap
+                className={status ? "text-muted-foreground text-xs" : "text-xs"}
+              />
+            ))}
+          </span>
+          {hasMoreParts ? (
+            <MorePartsIndicator transaction={transaction} />
+          ) : null}
         </span>
       ) : null}
-      {hasMoreParts ? <MorePartsIndicator transaction={transaction} /> : null}
     </>
   );
 

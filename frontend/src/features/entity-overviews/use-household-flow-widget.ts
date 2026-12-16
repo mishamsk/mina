@@ -51,31 +51,53 @@ export const householdFlowWidgetQuery = (
   return query;
 };
 
+type FlowResources = ReturnType<
+  typeof getWidgetsSnapshot
+>["resources"]["householdFlow"];
+
 const commitFlowSelection = (
   widgetKey: string,
   config: HouseholdFlowReportQuery,
   dataset: HouseholdFlowDataset,
-  anchorDate?: string,
+  anchorDate: string | undefined,
+  before: FlowResources,
+  sourceKey?: string,
 ) => {
   const controls = householdFlowSelectionQuery(
     householdFlowSelectionFromDataset(dataset, { anchor_date: anchorDate }),
   );
-  setWidgetResource(
-    "householdFlow",
-    householdFlowRequestKey(householdFlowWidgetQuery(config, controls)),
-    { dataset },
-  );
+  const query = householdFlowWidgetQuery(config, controls);
+  const key = householdFlowRequestKey(query);
+  const destination = getWidgetResource("householdFlow", key);
+  // Follow the chosen controls, but never publish old totals over a newer read.
+  // The accepted key may differ from the requested one after exclusions clear.
+  if (
+    !destination.loading &&
+    destination.generation === (before[key]?.generation ?? 0)
+  ) {
+    if (
+      sourceKey &&
+      getWidgetResource("householdFlow", sourceKey).generation !==
+        before[sourceKey]?.generation
+    ) {
+      void loadHouseholdFlow(query, dataset);
+    } else {
+      setWidgetResource("householdFlow", key, { dataset });
+    }
+  }
   setHouseholdFlowWidgetSession(widgetKey, { config, controls });
 };
 
 const loadHouseholdFlow = async (
   query: HouseholdFlowReportQuery,
+  basis?: HouseholdFlowDataset,
 ): Promise<void> => {
+  const before = getWidgetsSnapshot().resources.householdFlow;
   const key = householdFlowRequestKey(query);
   const generation = setWidgetResourceLoading("householdFlow", key);
-  const previous = getWidgetResource("householdFlow", key).snapshot;
+  const previous = basis ?? before[key]?.snapshot?.dataset;
   const result = await fetchFlowReportForDisplayed(
-    previous?.dataset,
+    previous,
     undefined,
     (selection) =>
       fetchHouseholdFlowReport(
@@ -103,7 +125,7 @@ const loadHouseholdFlow = async (
   // A changed anchor or CPI disclosure clears exclusions, moving the report to a new request key.
   if (
     previous &&
-    previous.dataset.configuration.excluded_contributor_ids.length > 0 &&
+    previous.configuration.excluded_contributor_ids.length > 0 &&
     result.data.configuration.excluded_contributor_ids.length === 0
   ) {
     invalidateHouseholdFlowRequest(key);
@@ -120,6 +142,7 @@ const loadHouseholdFlow = async (
           session.config,
           result.data,
           query.anchor_date,
+          before,
         );
       }
     }
@@ -144,7 +167,9 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
   for (const key of getLoadedWidgetResourceKeys("householdFlow")) {
     if (!queries.has(key)) invalidateHouseholdFlowRequest(key);
   }
-  await Promise.all([...queries.values()].map(loadHouseholdFlow));
+  await Promise.all(
+    [...queries.values()].map((query) => loadHouseholdFlow(query)),
+  );
 };
 
 /**
@@ -156,9 +181,10 @@ export const useHouseholdFlowWidget = (
   config: HouseholdFlowReportQuery,
 ) => {
   const session = useHouseholdFlowWidgetSession(widgetKey);
+  const configKey = householdFlowRequestKey(config);
   const sameConfig =
     session !== undefined &&
-    householdFlowRequestKey(session.config) === householdFlowRequestKey(config);
+    householdFlowRequestKey(session.config) === configKey;
   const query = householdFlowWidgetQuery(
     config,
     sameConfig ? session.controls : undefined,
@@ -182,23 +208,37 @@ export const useHouseholdFlowWidget = (
   }, [requestKey, month]);
 
   const loadSelection = useCallback(
-    (selection: HouseholdFlowSelection) =>
-      fetchHouseholdFlowReport(
+    async (selection: HouseholdFlowSelection) => {
+      const before = getWidgetsSnapshot().resources.householdFlow;
+      const result = await fetchHouseholdFlowReport(
         householdFlowWidgetQuery(
           config,
           householdFlowSelectionQuery(selection),
         ),
-      ),
-    [config],
-  );
-
-  const commitDataset = useCallback(
-    (dataset: HouseholdFlowDataset, selection: HouseholdFlowSelection) =>
-      commitFlowSelection(widgetKey, config, dataset, selection.anchorDate),
-    [config, widgetKey],
+      );
+      return {
+        ...result,
+        commit: (dataset: HouseholdFlowDataset) =>
+          commitFlowSelection(
+            widgetKey,
+            config,
+            dataset,
+            selection.anchorDate,
+            before,
+            requestKey,
+          ),
+      };
+    },
+    [config, widgetKey, requestKey],
   );
 
   const retry = () => loadHouseholdFlow(query);
 
-  return { ...view, query, commitDataset, loadSelection, retry };
+  return {
+    ...view,
+    query,
+    reportKey: JSON.stringify([widgetKey, configKey]),
+    loadSelection,
+    retry,
+  };
 };

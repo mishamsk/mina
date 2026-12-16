@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { HouseholdFlowEntityResponse, Transaction } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
@@ -34,14 +34,13 @@ import {
   useTransactionPreviewResource,
 } from "./use-transaction-preview-resource";
 
-const RecentSkeleton = () => (
+const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
   <Card aria-label="Loading recent activity">
-    <CardHeader>
-      <Skeleton className="h-5 w-40" />
-    </CardHeader>
-    <CardContent className="flex flex-col gap-2">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <Skeleton key={index} className="h-14" />
+    <CardContent>
+      {Array.from({ length: limit }, (_, index) => (
+        <div key={index} className="py-1">
+          <Skeleton className="h-14" />
+        </div>
       ))}
     </CardContent>
   </Card>
@@ -134,24 +133,26 @@ const RecentActivityLine = ({
               </Tooltip>
             ) : null}
           </span>
-          <span className="col-start-4 row-start-1 flex min-w-0 flex-wrap justify-end gap-1 @lg:col-auto @lg:row-auto @lg:max-w-56">
-            {amounts.map((amount, index) => (
-              <AmountText
-                key={`${amount.currency}:${amount.amount}:${index}`}
-                amount={amount}
-                chip
-                wrap
-                className={cn(
-                  "max-w-full min-w-0",
-                  amountDeemphasized && "text-muted-foreground bg-card",
-                )}
-                positiveSign={
-                  transaction.transaction_class !== "transfer" &&
-                  transaction.transaction_class !== "currency_exchange"
-                }
-                tone="neutral"
-              />
-            ))}
+          <span className="col-start-4 row-start-1 flex min-w-0 justify-end gap-1 @lg:col-auto @lg:row-auto @lg:max-w-56">
+            <span className="flex min-w-0 flex-wrap justify-end gap-1 empty:hidden">
+              {amounts.map((amount, index) => (
+                <AmountText
+                  key={`${amount.currency}:${amount.amount}:${index}`}
+                  amount={amount}
+                  chip
+                  wrap
+                  className={cn(
+                    "max-w-full min-w-0",
+                    amountDeemphasized && "text-muted-foreground bg-card",
+                  )}
+                  positiveSign={
+                    transaction.transaction_class !== "transfer" &&
+                    transaction.transaction_class !== "currency_exchange"
+                  }
+                  tone="neutral"
+                />
+              ))}
+            </span>
             {hasMoreParts ? (
               <MorePartsIndicator transaction={transaction} />
             ) : null}
@@ -165,10 +166,16 @@ const RecentActivityLine = ({
 /** The preview form lists the newest lines compactly, linking into Transactions. */
 const TransactionsPreview = ({
   config,
+  pageId,
+  widgetId,
 }: WidgetProps<TransactionsPreviewConfig>) => {
   const { filter, limit } = config;
   const titleId = useId();
-  const preview = useTransactionPreviewResource({ filter, limit });
+  const preview = useTransactionPreviewResource(
+    { filter, limit },
+    pageId,
+    widgetId,
+  );
   const snapshot = preview.snapshot;
   const accountsById = useMemo(
     () =>
@@ -247,7 +254,7 @@ const TransactionsPreview = ({
           </CardContent>
         </Card>
       ) : preview.errorMessage ? null : (
-        <RecentSkeleton />
+        <RecentSkeleton limit={limit} />
       )}
     </section>
   );

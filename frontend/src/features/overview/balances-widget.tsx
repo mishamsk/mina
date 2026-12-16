@@ -153,7 +153,7 @@ const BalanceRow = ({ row }: { readonly row: AccountBalanceRow }) => (
       {row.balances.map((balance) => (
         <div
           key={balance.currency}
-          className="flex min-w-0 flex-col items-end gap-1"
+          className="flex max-w-full min-w-0 flex-col items-end gap-1"
         >
           <p className="text-muted-foreground font-mono text-xs">
             {balance.currency}
@@ -175,6 +175,7 @@ const BalanceRow = ({ row }: { readonly row: AccountBalanceRow }) => (
               currency: balance.currency,
             }}
             chip
+            wrap
             positiveSign={false}
             tone="neutral"
           />

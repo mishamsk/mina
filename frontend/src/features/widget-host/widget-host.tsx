@@ -47,7 +47,7 @@ const WidgetNotices = ({
         <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 wrap-anywhere">
           Saved configuration <code className="font-mono">{notice.field}</code>:{" "}
-          {notice.message}
+          <span className="whitespace-pre-wrap">{notice.message}</span>
         </span>
       </li>
     ))}

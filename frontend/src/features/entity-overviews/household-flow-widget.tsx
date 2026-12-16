@@ -58,9 +58,12 @@ export const FlowReportWidget = (
             props.config,
             selection,
           );
-          return { data: result.data?.dataset, error: result.error };
+          return {
+            data: result.data?.dataset,
+            error: result.error,
+            commit: setFlowReportDataset,
+          };
         }}
-        onDatasetChange={setFlowReportDataset}
         reportKey={JSON.stringify([
           props.pageId,
           props.widgetId,
@@ -120,10 +123,9 @@ const HouseholdFlowWidget = ({
           <FlowReportTopLine dataset={dataset} />
           <FlowReportVisualization
             dataset={dataset}
-            reportKey={JSON.stringify([pageId, widgetId, config])}
+            reportKey={flow.reportKey}
             request={flow.query}
             load={flow.loadSelection}
-            onDatasetChange={flow.commitDataset}
           />
         </>
       ) : flow.errorMessage ? null : (

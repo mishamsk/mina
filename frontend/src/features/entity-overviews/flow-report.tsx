@@ -49,7 +49,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatDecimalAmount } from "@/features/ledger";
+import {
+  formatDecimalAmount,
+  transactionEntrySavedEvent,
+} from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import {
@@ -548,11 +551,13 @@ const BreakdownControl = ({
 };
 
 const FlowWindowControl = ({
+  acceptedAnchor,
   dataset,
   historyRange,
   onSelectionChange,
   selection,
 }: {
+  readonly acceptedAnchor?: string;
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
@@ -582,12 +587,21 @@ const FlowWindowControl = ({
     selectedStart,
     domainEnd - minimumSteps,
   );
-  const initialWindow: [number, number] = [
-    Math.max(domainStart, selectedStart) - domainStart,
-    Math.max(domainStart, selectedEnd) - domainStart,
+  // During a drag only the thumbs have a draft. Keyboard commits and released
+  // drags follow the outstanding selection until the server accepts or rejects it.
+  const [drag, setDrag] = useState<[number, number]>();
+  const endPeriod =
+    selection.grain === grain && selection.anchorDate
+      ? periodOrdinal(selection.anchorDate, grain)
+      : selectedEnd;
+  const startPeriod =
+    selection.grain === grain
+      ? endPeriod - selection.periodCount + 1
+      : selectedStart;
+  const windowValue: [number, number] = drag ?? [
+    startPeriod - domainStart,
+    endPeriod - domainStart,
   ];
-  const [windowValue, setWindowValue] =
-    useState<[number, number]>(initialWindow);
   const maximumSteps = grain === "month" ? 23 : undefined;
   const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
 
@@ -598,7 +612,7 @@ const FlowWindowControl = ({
       excludedContributorIds: [],
     });
 
-  const updateWindow = (nextValue: number[]): void => {
+  const boundedWindow = (nextValue: number[]): [number, number] => {
     const [rawStart = 0, rawEnd = minimumSteps] = nextValue;
     let start = rawStart;
     let end = rawEnd;
@@ -606,7 +620,7 @@ const FlowWindowControl = ({
       if (start !== windowValue[0]) start = end - maximumSteps;
       else end = start + maximumSteps;
     }
-    setWindowValue([start, end]);
+    return [start, end];
   };
 
   return (
@@ -668,18 +682,24 @@ const FlowWindowControl = ({
           max={domainMaximum}
           min={0}
           minStepsBetweenThumbs={minimumSteps}
-          onValueChange={updateWindow}
-          onValueCommit={([start = 0, end = minimumSteps]) =>
+          onPointerDownCapture={() => setDrag(windowValue)}
+          onPointerUpCapture={() => setDrag(undefined)}
+          onPointerCancel={() => setDrag(undefined)}
+          onValueChange={(values) =>
+            setDrag((current) => current && boundedWindow(values))
+          }
+          onValueCommit={(values) => {
+            const [start, end] = boundedWindow(values);
             updateStructure({
               anchorDate:
                 domainStart + end === selectedEnd
-                  ? selection.anchorDate
+                  ? acceptedAnchor
                   : anchorDateFromPeriod(
                       ordinalPeriod(domainStart + end, grain),
                     ),
               periodCount: end - start + 1,
-            })
-          }
+            });
+          }}
           step={1}
           value={windowValue}
         >
@@ -839,6 +859,7 @@ const InflationAdjustmentControl = ({
 };
 
 const FlowChart = ({
+  acceptedAnchor,
   dataset,
   historyRange,
   onRetryReadiness,
@@ -846,6 +867,7 @@ const FlowChart = ({
   readiness,
   selection,
 }: {
+  readonly acceptedAnchor?: string;
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
   readonly onRetryReadiness: () => void;
@@ -1128,7 +1150,7 @@ const FlowChart = ({
         </ComposedChart>
       </ChartContainer>
       <FlowWindowControl
-        key={`${dataset.configuration.grain}:${dataset.configuration.anchor_period}:${dataset.configuration.period_count}:${historyRange.start_date}:${historyRange.end_date}`}
+        acceptedAnchor={acceptedAnchor}
         dataset={dataset}
         historyRange={historyRange}
         onSelectionChange={onSelectionChange}
@@ -1154,6 +1176,7 @@ const FlowChart = ({
 
 interface FlowReportLoadResult {
   readonly data?: HouseholdFlowDataset;
+  readonly commit: (dataset: HouseholdFlowDataset) => void;
   readonly error?: unknown;
 }
 
@@ -1165,7 +1188,6 @@ const FlowReportController = ({
   categoriesUnavailable,
   dataset,
   load,
-  onDatasetChange,
   onRetryReadiness,
   readiness,
   request,
@@ -1174,10 +1196,6 @@ const FlowReportController = ({
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
   readonly request?: HouseholdFlowReportQuery;
-  readonly onDatasetChange: (
-    dataset: HouseholdFlowDataset,
-    selection: HouseholdFlowSelection,
-  ) => void;
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
 }) => {
@@ -1200,13 +1218,17 @@ const FlowReportController = ({
     useState<string>();
   const requestGeneration = useRef(0);
   const historyRangeGeneration = useRef(0);
-  const failedSelection = useRef<HouseholdFlowSelection | undefined>(undefined);
+  const failedSelection = useRef<
+    | { selection: HouseholdFlowSelection; basis: HouseholdFlowDataset }
+    | undefined
+  >(undefined);
 
   const requestHistoryRange = useCallback(async (): Promise<void> => {
     const generation = ++historyRangeGeneration.current;
     const result = await fetchAccountingHistoryRange();
     if (generation !== historyRangeGeneration.current) return;
     if (result.data) {
+      setHistoryRangeErrorMessage(undefined);
       setHistoryRange(result.data);
       return;
     }
@@ -1219,34 +1241,24 @@ const FlowReportController = ({
   }, []);
 
   useEffect(() => {
-    const generation = ++historyRangeGeneration.current;
-    void fetchAccountingHistoryRange().then((result) => {
-      if (generation !== historyRangeGeneration.current) return;
-      if (result.data) {
-        setHistoryRange(result.data);
-        return;
-      }
-      setHistoryRangeErrorMessage(
-        apiErrorMessage(
-          result.error,
-          "The full accounting history range could not be loaded.",
-        ),
-      );
-    });
+    const refresh = () => void requestHistoryRange();
+    refresh();
+    window.addEventListener(transactionEntrySavedEvent, refresh);
     return () => {
+      window.removeEventListener(transactionEntrySavedEvent, refresh);
       historyRangeGeneration.current += 1;
       requestGeneration.current += 1;
     };
-  }, []);
+  }, [requestHistoryRange]);
 
   const requestReport = useCallback(
-    async (next: HouseholdFlowSelection): Promise<void> => {
+    async (next: HouseholdFlowSelection, basis = dataset): Promise<void> => {
       const generation = ++requestGeneration.current;
       setPending(next);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
       const result = await fetchFlowReportForDisplayed(
-        dataset,
+        basis,
         next,
         load,
         (data) => data,
@@ -1254,8 +1266,7 @@ const FlowReportController = ({
       if (generation !== requestGeneration.current) return;
       setPending(undefined);
       if (!result.data) {
-        failedSelection.current = next;
-
+        failedSelection.current = { selection: next, basis };
         setErrorMessage(
           apiErrorMessage(
             result.error,
@@ -1264,9 +1275,9 @@ const FlowReportController = ({
         );
         return;
       }
-      onDatasetChange(result.data, next);
+      result.commit(result.data);
     },
-    [dataset, load, onDatasetChange],
+    [dataset, load],
   );
 
   // A stored exclusion may name a series the dataset does not return.
@@ -1302,7 +1313,10 @@ const FlowReportController = ({
             type="button"
             variant="outline"
             onClick={() =>
-              void requestReport(failedSelection.current ?? selection)
+              void requestReport(
+                failedSelection.current?.selection ?? selection,
+                failedSelection.current?.basis,
+              )
             }
           >
             <Reload aria-hidden="true" />
@@ -1328,6 +1342,7 @@ const FlowReportController = ({
           selection={selection}
         />
         <FlowChart
+          acceptedAnchor={displayedSelection.anchorDate}
           dataset={dataset}
           historyRange={historyRange}
           onRetryReadiness={onRetryReadiness}
@@ -1370,10 +1385,6 @@ interface FlowReportVisualizationProps {
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
   readonly request?: HouseholdFlowReportQuery;
-  readonly onDatasetChange: (
-    dataset: HouseholdFlowDataset,
-    selection: HouseholdFlowSelection,
-  ) => void;
   readonly reportKey: string;
 }
 
@@ -1381,7 +1392,6 @@ export const FlowReportVisualization = ({
   categoriesUnavailable = false,
   dataset,
   load,
-  onDatasetChange,
   reportKey,
   request,
 }: FlowReportVisualizationProps) => {
@@ -1393,7 +1403,6 @@ export const FlowReportVisualization = ({
       categoriesUnavailable={categoriesUnavailable}
       dataset={dataset}
       load={load}
-      onDatasetChange={onDatasetChange}
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
     />

@@ -178,9 +178,9 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "missing filter ID", body: widget("transactions", `{"form":"preview","limit":3,"filter":"account:#999"}`), fragment: "widgets[0].config.filter: account #999 is not active"},
 		{name: "unresolved filter name", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:\"Food:Groceries\""}`), fragment: `widgets[0].config.filter: category "Food:Groceries" is not active`},
 		{name: "unpopulated filter path", body: widget("transactions", `{"form":"preview","limit":3,"filter":"not tag:\"Trips:*\""}`), fragment: `widgets[0].config.filter: tag path "Trips" has no active tag at or under it`},
-		{name: "path and body IDs differ", id: "custom_review", body: valid, fragment: "id"},
-		{name: "unsupported built-in page", id: "accounts", body: `{"id":"accounts","title":"Accounts","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id"},
-		{name: "custom ID pattern", id: "Custom_X", body: `{"id":"Custom_X","title":"X","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id"},
+		{name: "path and body IDs differ", id: "custom_review", body: valid, fragment: "id:"},
+		{name: "unsupported built-in page", id: "accounts", body: `{"id":"accounts","title":"Accounts","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id:"},
+		{name: "custom ID pattern", id: "Custom_X", body: `{"id":"Custom_X","title":"X","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id:"},
 		{name: "blank title", body: `{"id":"overview","title":"  ","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "title"},
 		{name: "no widgets", body: `{"id":"overview","title":"Overview","widgets":[]}`, fragment: "widgets"},
 		{name: "duplicate widget IDs", body: `{"id":"overview","title":"Overview","widgets":[{"id":"w","kind":"balances","config":{}},{"id":"w","kind":"month_pulse","config":{}}]}`, fragment: "widgets[1].id"},
@@ -240,11 +240,10 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	}
 	client.Close()
 
-	_, err = apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
+	reopened, err := apptest.NewResult(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
 	if err != nil {
 		t.Fatalf("full startup validation with dangling page references = %v, want warnings only", err)
 	}
-	reopened := apptest.New(t, apptest.WithDatabasePath(database))
 	reopened.Scenario().CategoryWithIntent("Food:Snacks", httpclient.CategoryEconomicIntentExpense)
 	recovered := getPage(t, reopened, "custom_review", nil)
 	requireDefinition(t, "unchanged after path reuse", recovered.Definition, definition)

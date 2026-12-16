@@ -17,6 +17,7 @@ import {
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
+  usePageRecordView,
   useWidgetResourceView,
   widgetResourceNeedsLoad,
 } from "@/store";
@@ -122,10 +123,16 @@ export const retryTransactionPreview = (
 
 export const useTransactionPreviewResource = (
   params: TransactionPreviewParams,
+  pageId: string,
+  widgetId: string,
 ) => {
   const key = transactionPreviewKey(params);
   const view = useWidgetResourceView("transactionPreview", key);
   const month = localYearMonth();
+  const { record } = usePageRecordView(pageId);
+  const notices = JSON.stringify(
+    record?.notices.filter((notice) => notice.widget_id === widgetId) ?? [],
+  );
 
   useEffect(() => {
     const keyParams = JSON.parse(key) as TransactionPreviewParams;
@@ -136,7 +143,7 @@ export const useTransactionPreviewResource = (
       return;
     }
     void loadTransactionPreview(keyParams);
-  }, [key, month]);
+  }, [key, month, notices]);
 
   return view;
 };

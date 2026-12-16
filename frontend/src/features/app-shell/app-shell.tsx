@@ -506,7 +506,7 @@ const NavigationSections = ({
   readonly showLogout: boolean;
 }) => (
   <div className="flex min-h-0 flex-1 flex-col">
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3">
+    <div className="flex min-h-0 flex-1 scroll-py-1 flex-col gap-5 overflow-y-auto p-3">
       <div className="flex flex-col gap-2">
         <CommandPaletteButton
           collapsed={collapsed}
@@ -545,8 +545,14 @@ const NavigationSections = ({
 
       <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
     </div>
-    <div className="flex shrink-0 flex-col gap-3 p-3 pt-0">
-      <Separator />
+    <div
+      className={cn(
+        "flex shrink-0 flex-col gap-3 p-3 pt-0",
+        showLogout &&
+          "compact-shell:[@media(max-height:24rem)]:grid compact-shell:[@media(max-height:24rem)]:grid-cols-2 compact-shell:[@media(max-height:24rem)]:gap-1 compact-shell:[@media(max-height:24rem)]:pb-1",
+      )}
+    >
+      <Separator className="col-span-full" />
       <SidebarNav
         collapsed={collapsed}
         items={utilityNavItems}
