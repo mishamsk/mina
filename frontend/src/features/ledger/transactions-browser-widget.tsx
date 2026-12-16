@@ -371,7 +371,7 @@ export const TransactionsBrowserWidget = ({
           onDuplicateTransaction={duplicateTransaction}
           onEditTransaction={editTransaction}
           onNextPage={() => {
-            browser.setPage(browser.page + 1);
+            void browser.setPage(browser.page + 1);
           }}
           onOpenTransaction={(transaction, opener) => {
             browser.detail.openTransactionDetail(transaction, opener, {
@@ -380,7 +380,9 @@ export const TransactionsBrowserWidget = ({
           }}
           onPageSizeChange={browser.setPageSize}
           onPreviousPage={() => {
-            browser.setPage(Math.max(defaultTransactionPage, browser.page - 1));
+            void browser.setPage(
+              Math.max(defaultTransactionPage, browser.page - 1),
+            );
           }}
           onRetryRefresh={browser.retryPageLoad}
           onPostTransaction={browser.postTransaction}

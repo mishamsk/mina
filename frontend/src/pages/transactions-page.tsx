@@ -14,7 +14,7 @@ import {
 
 export const TransactionsPage = () => {
   const location = useLocation();
-  const page = useBrowserPageDefinition(
+  const { page } = useBrowserPageDefinition(
     "transactions",
     new URLSearchParams(location.search),
   );

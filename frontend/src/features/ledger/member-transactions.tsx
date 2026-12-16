@@ -362,12 +362,14 @@ export const MemberTransactions = ({
             );
           }}
           onNextPage={() => {
-            browser.setPage(browser.page + 1);
+            void browser.setPage(browser.page + 1);
           }}
           onOpenTransaction={browser.detail.openTransactionDetail}
           onPageSizeChange={browser.setPageSize}
           onPreviousPage={() => {
-            browser.setPage(Math.max(defaultTransactionPage, browser.page - 1));
+            void browser.setPage(
+              Math.max(defaultTransactionPage, browser.page - 1),
+            );
           }}
           onPostTransaction={browser.postTransaction}
           onRecoverTransactionAmountConflict={recoverTransactionAmountConflict}

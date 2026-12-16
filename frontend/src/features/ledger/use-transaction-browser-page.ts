@@ -21,6 +21,7 @@ import {
   deferRecurringDefinition,
   deleteTransactionById,
   dismissExpectedTransactionById,
+  fetchAccountingHistoryRange,
   fetchTransactionById,
   getRecurringDefinition,
   type RecurringDefinition,
@@ -79,10 +80,7 @@ import {
   transactionOffsetFromPage,
   transactionPageFromOffset,
 } from "./transaction-page-position";
-import {
-  todayLocalDate,
-  useTransactionDateJump,
-} from "./use-transaction-date-jump";
+import { useTransactionDateJump } from "./use-transaction-date-jump";
 import { useTransactionDetail } from "./use-transaction-detail";
 import {
   invalidateAccountRegistersForTransaction,
@@ -224,8 +222,8 @@ export const useTransactionBrowserPage = ({
     : pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
   const displayedPage =
-    anchorDate && displayedPageParams.anchorDate === anchorDate
-      ? transactionPageFromOffset(displayedPageParams.offset, pageSize)
+    anchorDate && displayedSnapshot?.params.anchorDate === anchorDate
+      ? transactionPageFromOffset(displayedSnapshot.offset, pageSize)
       : page;
   const displayedAnchor = useMemo(
     () =>
@@ -1125,19 +1123,32 @@ export const useTransactionBrowserPage = ({
   );
 
   const setPage = useCallback(
-    (nextPage: number) => {
+    async (nextPage: number) => {
+      // The server’s civil date determines whether an anchor includes projections.
+      const range = anchorDate
+        ? await fetchAccountingHistoryRange()
+        : undefined;
+      if (range && !range.data) {
+        showNotice(apiErrorMessage(range.error), "warning");
+        return;
+      }
       clearTransactionSelection();
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
-        // Only future anchors allow paging by offset through projected rows.
-        if (anchorDate && anchorDate <= todayLocalDate())
+        if (anchorDate && range?.data && anchorDate <= range.data.end_date)
           next.delete("anchor_date");
         next.set("page", String(nextPage));
         next.set("pageSize", String(pageSize));
         return next;
       });
     },
-    [anchorDate, clearTransactionSelection, pageSize, setSearchParams],
+    [
+      anchorDate,
+      clearTransactionSelection,
+      pageSize,
+      setSearchParams,
+      showNotice,
+    ],
   );
 
   const setPageSize = useCallback(
