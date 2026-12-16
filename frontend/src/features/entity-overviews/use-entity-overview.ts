@@ -23,22 +23,24 @@ export const EntityFlowContext = createContext<
   | {
       readonly request: EntityOverviewRequest;
       readonly report: HouseholdFlowEntityResponse;
-      readonly setFlowReportDataset: (dataset: HouseholdFlowDataset) => void;
+      /** The report query that produced the displayed dataset, so controls keep its anchor. */
+      readonly query: HouseholdFlowReportQuery;
+      readonly setFlowReportDataset: (
+        dataset: HouseholdFlowDataset,
+        query: HouseholdFlowReportQuery,
+      ) => void;
     }
   | undefined
 >(undefined);
 
-export const loadEntityReport = (
-  request: EntityOverviewRequest,
+/** The overview query for a configuration overlaid by chart selections. */
+export const entityReportQuery = (
   config: HouseholdFlowReportQuery,
   selection?: HouseholdFlowSelection,
-) =>
-  fetchEntityOverview(
-    request,
-    householdFlowWidgetQuery(
-      config,
-      selection && householdFlowSelectionQuery(selection),
-    ),
+): HouseholdFlowReportQuery =>
+  householdFlowWidgetQuery(
+    config,
+    selection && householdFlowSelectionQuery(selection),
   );
 
 const defaultConfig: HouseholdFlowReportQuery = {};
@@ -46,6 +48,7 @@ const defaultConfig: HouseholdFlowReportQuery = {};
 interface EntityOverviewState {
   readonly errorMessage?: string;
   readonly notFound?: boolean;
+  readonly query?: HouseholdFlowReportQuery;
   readonly report?: HouseholdFlowEntityResponse;
   readonly requestKey: string;
 }
@@ -58,14 +61,13 @@ export const useEntityOverview = (
   const [state, setState] = useState<EntityOverviewState>({ requestKey: "" });
   const reportRef = useRef<
     | {
+        readonly query: HouseholdFlowReportQuery;
         readonly report: HouseholdFlowEntityResponse;
         readonly requestKey: string;
       }
     | undefined
   >(undefined);
-  const requestKey = request
-    ? `${request.entityKind}:${request.scopeKind}:${"entityId" in request ? request.entityId : request.fqn}`
-    : "invalid";
+  const requestKey = JSON.stringify([request, config]);
   const entityKind = request?.entityKind;
   const scopeKind = request?.scopeKind;
   const entityId =
@@ -96,25 +98,32 @@ export const useEntityOverview = (
     }
 
     let active = true;
-    const previousReport =
+    const previous =
       reportRef.current?.requestKey === requestKey
-        ? reportRef.current.report
+        ? reportRef.current
         : undefined;
     const entityRequest = currentRequest;
+    let query = entityReportQuery(config);
     void fetchFlowReportForDisplayed(
-      previousReport?.dataset,
-      previousReport
-        ? householdFlowSelectionFromDataset(previousReport.dataset)
+      previous?.report.dataset,
+      previous
+        ? householdFlowSelectionFromDataset(
+            previous.report.dataset,
+            previous.query,
+          )
         : undefined,
-      (selection) => loadEntityReport(entityRequest, config, selection),
+      (selection) => {
+        query = entityReportQuery(config, selection);
+        return fetchEntityOverview(entityRequest, query);
+      },
       (report) => report.dataset,
     ).then((result) => {
       if (!active) {
         return;
       }
       if (result.data) {
-        reportRef.current = { report: result.data, requestKey };
-        setState({ report: result.data, requestKey });
+        reportRef.current = { query, report: result.data, requestKey };
+        setState({ query, report: result.data, requestKey });
       } else if (result.response?.status === 404) {
         setState({ notFound: true, requestKey });
       } else {
@@ -156,14 +165,14 @@ export const useEntityOverview = (
     Boolean(state.report) &&
     Boolean(state.errorMessage);
   const setFlowReportDataset = useCallback(
-    (dataset: HouseholdFlowDataset): void => {
+    (dataset: HouseholdFlowDataset, query: HouseholdFlowReportQuery): void => {
       setState((currentState) => {
         if (currentState.requestKey !== requestKey || !currentState.report) {
           return currentState;
         }
         const report = { ...currentState.report, dataset };
-        reportRef.current = { report, requestKey };
-        return { ...currentState, report };
+        reportRef.current = { query, report, requestKey };
+        return { ...currentState, query, report };
       });
       if (pageRefreshFailed) {
         setRetryToken((current) => current + 1);
@@ -177,6 +186,7 @@ export const useEntityOverview = (
     errorMessage: current?.errorMessage,
     loading: Boolean(request && !current),
     notFound: current?.notFound ?? false,
+    query: current?.query,
     report: current?.report,
     retry: refresh,
     setFlowReportDataset,

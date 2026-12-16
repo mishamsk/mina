@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
 import { MobileTableControls } from "@/components/mobile-table-controls";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -13,6 +14,7 @@ interface PageHeaderProps {
   readonly titleRef?: Ref<HTMLHeadingElement>;
   readonly titleTabIndex?: number;
   readonly toolbar?: ReactNode;
+  readonly toolbarLoading?: boolean;
 }
 
 export const PageHeader = ({
@@ -25,6 +27,7 @@ export const PageHeader = ({
   titleRef,
   titleTabIndex = -1,
   toolbar,
+  toolbarLoading,
 }: PageHeaderProps) => (
   <header className="flex flex-col gap-4 border-b-2 border-[var(--border-ink)] pb-5 text-[var(--frame-foreground)]">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -53,11 +56,17 @@ export const PageHeader = ({
     <div
       className={cn(
         "min-h-0",
-        toolbar &&
+        (toolbar || toolbarLoading) &&
           "roomy-shell:border-t-2 roomy-shell:border-[var(--border-ink)] roomy-shell:pt-4",
       )}
     >
       {toolbar ? <MobileTableControls>{toolbar}</MobileTableControls> : null}
+      {toolbarLoading ? (
+        <Skeleton
+          aria-hidden="true"
+          className="roomy-shell:block hidden h-10 max-w-xl"
+        />
+      ) : null}
     </div>
   </header>
 );

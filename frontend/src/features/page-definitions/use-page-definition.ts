@@ -92,9 +92,22 @@ export const currentStoredPageId = (): string | undefined => {
   return match?.route.path === "/overview" ? "overview" : match?.params.pageId;
 };
 
+/** Native routes whose saved configuration can name entities that inline creation restores. */
+const nativeNoticeRoutes = [
+  { path: "/transactions", pageId: "transactions" },
+  { path: "/members/:memberId", pageId: "member" },
+  { path: "/categories/group", pageId: "category_group" },
+  { path: "/categories/:categoryId", pageId: "category" },
+  { path: "/tags/group", pageId: "tag_group" },
+  { path: "/tags/:tagId", pageId: "tag" },
+];
+
+const currentNativePageId = (): string | undefined =>
+  matchRoutes(nativeNoticeRoutes, window.location.pathname)?.[0]?.route.pageId;
+
 /** Inline creation may restore a missing saved path while entry covers the page. */
 export const refreshPageNotices = () => {
-  const id = currentStoredPageId();
+  const id = currentStoredPageId() ?? currentNativePageId();
   if (
     id &&
     (pendingReads.has(id) ||

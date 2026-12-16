@@ -194,6 +194,10 @@ const transactionListParamNames = [
   "anchor_date",
 ] as const;
 
+/** Whether a location carries any Transactions browser list parameter, present-but-empty ones included. */
+export const hasTransactionListParams = (params: URLSearchParams): boolean =>
+  transactionListParamNames.some((name) => params.has(name));
+
 /**
  * Adds a full Transactions widget's configured list state to a URL that
  * carries none of the list parameters, present-but-empty ones included,
@@ -204,7 +208,7 @@ export const prefillTransactionListUrl = (
   params: URLSearchParams,
   config: TransactionsFullConfig,
 ): URLSearchParams => {
-  if (transactionListParamNames.some((name) => params.has(name))) {
+  if (hasTransactionListParams(params)) {
     return params;
   }
   const filters = normalizeTransactionFilters({

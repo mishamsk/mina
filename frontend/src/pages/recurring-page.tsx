@@ -4,6 +4,7 @@ import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -41,6 +42,7 @@ export const RecurringPage = () => {
             <div ref={setActionsSlot} className="contents" />
           ) : undefined
         }
+        toolbarLoading={page.status === "loading"}
         toolbar={
           offersHeaderSlots ? (
             <div ref={setToolbarSlot} className="contents" />
@@ -51,7 +53,10 @@ export const RecurringPage = () => {
       <PageHeaderSlotsContext
         value={offersHeaderSlots ? headerSlots : undefined}
       >
-        <StoredPageWidgets resource={page} />
+        <StoredPageWidgets
+          resource={page}
+          skeleton={<ReferenceDrilldownSkeleton />}
+        />
       </PageHeaderSlotsContext>
     </section>
   );

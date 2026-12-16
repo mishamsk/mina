@@ -37,10 +37,12 @@ const WidgetNotices = ({
 }: {
   readonly notices: readonly PageNotice[];
 }) => (
+  // A capped, scrollable list leaves room for the widget below on fixed-height pages.
   <ul
-    className="flex flex-col gap-1 border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm"
+    className="flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm sm:max-md:max-h-16"
     aria-label="Saved configuration warnings"
     data-testid="widget-notices"
+    tabIndex={0}
   >
     {notices.map((notice) => (
       <li key={`${notice.field}:${notice.message}`} className="flex gap-2">

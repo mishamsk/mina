@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
 import { PageHelp } from "@/components/page-help";
-import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader } from "@/features/app-shell";
 import { MemberScopeContext } from "@/features/ledger";
-import { usePageDefinition } from "@/features/page-definitions";
 import {
   ReferenceDrilldownError,
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import {
+  browserPageClassName,
+  StoredPageWidgets,
+  useBrowserPageDefinition,
+} from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -30,7 +32,8 @@ interface MemberLoadState {
 }
 
 export const MemberPage = () => {
-  const page = usePageDefinition("member");
+  const [searchParams] = useSearchParams();
+  const page = useBrowserPageDefinition("member", searchParams);
   const { memberId: memberIdParam } = useParams();
   const memberId = parsePositiveInteger(memberIdParam);
   const [retryToken, setRetryToken] = useState(0);
@@ -76,7 +79,10 @@ export const MemberPage = () => {
   const current = loadState.requestKey === requestKey ? loadState : undefined;
   const member = current?.member;
   return (
-    <section className={fixedPageClassName} aria-labelledby="member-title">
+    <section
+      className={browserPageClassName(page)}
+      aria-labelledby="member-title"
+    >
       <PageHeader
         title={member?.name ?? "Member"}
         titleId="member-title"
@@ -108,7 +114,10 @@ export const MemberPage = () => {
       ) : null}
       {member ? (
         <MemberScopeContext value={member.name}>
-          <StoredPageWidgets resource={page} />
+          <StoredPageWidgets
+            resource={page}
+            skeleton={<ReferenceDrilldownSkeleton />}
+          />
         </MemberScopeContext>
       ) : null}
     </section>

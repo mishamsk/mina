@@ -1649,7 +1649,7 @@ export type FlowReportWidgetConfig = {
      */
     named_series_count?: number;
     /**
-     * Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<child path>` on the Category group page.
+     * Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
      */
     excluded_contributor_id?: Array<string>;
     trend?: HouseholdFlowTrend;
