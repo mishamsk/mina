@@ -23,7 +23,6 @@ import {
   startRecurringCatchUpRun,
 } from "@/api";
 import { startInflationIndexLoad } from "@/features/inflation-index";
-import { useAuthenticationView } from "@/store";
 import { baseCurrency } from "@/store/household";
 
 export interface OperationStatusSummary {
@@ -76,11 +75,6 @@ const DefinitionField = ({
   </div>
 );
 
-const ExchangeRateWork = () => {
-  const { householdReady } = useAuthenticationView();
-  return householdReady ? `Rate load and ${baseCurrency()} backfill` : "—";
-};
-
 const ExchangeRateLoadingRunDetail = ({
   run,
 }: {
@@ -89,7 +83,10 @@ const ExchangeRateLoadingRunDetail = ({
   <DefinitionList>
     <DefinitionField label="Operation" value="Exchange-rate loading" />
     <DefinitionField label="Run ID" value={run.operation_run_id} />
-    <DefinitionField label="Work" value={<ExchangeRateWork />} />
+    <DefinitionField
+      label="Work"
+      value={`Rate load and ${baseCurrency()} backfill`}
+    />
     <DefinitionField
       label="Result"
       value={run.error ?? "No operation-specific message was recorded."}

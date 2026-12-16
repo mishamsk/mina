@@ -393,11 +393,7 @@ const transactionResultOptionLabel = (
     .join(", ");
 };
 
-export const CommandPalette = ({
-  canLaunchEditor,
-}: {
-  readonly canLaunchEditor: boolean;
-}) => {
+export const CommandPalette = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { open } = useCommandPaletteView();
@@ -742,9 +738,6 @@ export const CommandPalette = ({
       },
     );
 
-    const editorCommands = canLaunchEditor
-      ? [...entryCommands, ...templateCommands]
-      : [];
     const actionCommands: readonly CommandItem[] = [
       {
         action: openKeyboardShortcuts,
@@ -800,7 +793,12 @@ export const CommandPalette = ({
     ];
 
     if (!normalizedQuery) {
-      return [...pageCommands, ...editorCommands, ...actionCommands];
+      return [
+        ...pageCommands,
+        ...entryCommands,
+        ...templateCommands,
+        ...actionCommands,
+      ];
     }
 
     const accountCommands = (
@@ -926,12 +924,12 @@ export const CommandPalette = ({
 
     return [
       ...pageCommands,
-      ...editorCommands,
+      ...entryCommands,
+      ...templateCommands,
       ...entityCommands,
       ...actionCommands,
     ];
   }, [
-    canLaunchEditor,
     entityResultLimit,
     entitySearch,
     lastTransactionsPageSearch,

@@ -4674,6 +4674,16 @@ components:
           type: string
         email:
           type: string
+    HouseholdCodes:
+      type: object
+      description: Immutable household settings returned only after setup when authentication is disabled or the browser session is authenticated.
+      additionalProperties: false
+      required: [base_currency, inflation_country]
+      properties:
+        base_currency:
+          type: string
+        inflation_country:
+          type: string
     AuthenticationStatusResponse:
       type: object
       additionalProperties: false
@@ -4685,6 +4695,8 @@ components:
           type: boolean
         authenticated:
           type: boolean
+        household:
+          $ref: "#/components/schemas/HouseholdCodes"
         user:
           allOf:
             - $ref: "#/components/schemas/AuthenticationUser"

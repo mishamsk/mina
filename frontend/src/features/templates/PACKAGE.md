@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Editor actions wait for household settings and yield to an explicit transaction entry URL. Search, move and delete remain available. The management tree inherits shared roving row focus; leaf activation opens the editor with the row as its focus-recovery opener, while ancestor rows do not activate.
+- The management tree inherits shared roving row focus; leaf activation opens the editor with the row as its focus-recovery opener, while ancestor rows do not activate.
 
 - The management content flexes within the route’s fixed-page slot, reserving room for refresh banners; tree layout follows the [reference package contract](../reference/PACKAGE.md).
 - The management tree renders no state toggles, so it declares no indicator slots and inherits the shared fixed action-column width; this keeps trailing actions at the standard inset without content-dependent shifts under the [table](../../../../docs/webui-design.md#tables-and-filtering) and [theme](../../../../docs/webui-theme-arcade-cabinet.md#component-notes) rules.

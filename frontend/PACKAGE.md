@@ -8,9 +8,9 @@
 ## Implicit Contracts
 
 - The authenticated application mounts the shared browser data router inside the application error boundary and tooltip provider. The DOM RouterProvider enables synchronous navigation for [entry closure](src/features/app-shell/PACKAGE.md).
-- The router mounts only after authentication permits access and household setup is confirmed. Login and setup preserve the requested URL.
+- The router mounts only after authentication permits access and confirmed household codes are available in memory. Login and setup preserve the requested URL.
 - Authentication state is in memory only. A `401` from the current authentication generation returns the browser to login, while stale request results cannot overwrite a newer login or logout.
-- Global initial heading focus runs on shell entry and when household settings become ready and yields to a user or feature focus target.
+- Global initial heading focus runs on shell entry and yields to a user or feature focus target.
 - Global focus rings apply to native controls, editable content, keyboard-tab stops, and interactive ARIA roles; programmatic focus on passive headings and surfaces stays unstyled.
 - Frontend lint rejects handwritten `fetch`, `XMLHttpRequest`, and `sendBeacon` throughout `src`.
 - Outside `src/api`, frontend code imports generated REST runtime operations through configured API entry points; handwritten modules inside `src/api` import them through `generated-access`.

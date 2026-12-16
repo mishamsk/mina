@@ -44,7 +44,6 @@ interface TemplateTreeGroup {
 }
 
 interface TemplatesPageContentProps {
-  readonly canLaunchEditor: boolean;
   readonly onCreateTemplate: (opener: HTMLElement) => void;
   readonly onEditTemplate: (
     template: TransactionTemplate,
@@ -125,7 +124,6 @@ const TemplateEmptySprite = () => (
 );
 
 export const TemplatesPageContent = ({
-  canLaunchEditor,
   onCreateTemplate,
   onEditTemplate,
   onNotice,
@@ -296,7 +294,6 @@ export const TemplatesPageContent = ({
       {
         icon: <Play aria-hidden="true" />,
         label: "Use template",
-        disabled: !canLaunchEditor,
         onSelect: (opener) => {
           focusWithoutTooltip(opener, { preventScroll: true });
           openTransactionEntryTemplate(
@@ -308,7 +305,6 @@ export const TemplatesPageContent = ({
       {
         icon: <Pencil aria-hidden="true" />,
         label: "Edit template",
-        disabled: !canLaunchEditor,
         onSelect: (opener) => {
           onEditTemplate(row.leaf!, opener);
         },
@@ -316,7 +312,6 @@ export const TemplatesPageContent = ({
       {
         icon: <Repeat aria-hidden="true" />,
         label: "Create recurring",
-        disabled: !canLaunchEditor,
         onSelect: (opener) => {
           openNewRecurringDefinitionEditor(
             opener.closest<HTMLElement>("tr") ?? opener,
@@ -407,7 +402,6 @@ export const TemplatesPageContent = ({
           emptyAction={
             <Button
               type="button"
-              disabled={!canLaunchEditor}
               onClick={(event) => {
                 onCreateTemplate(event.currentTarget);
               }}
@@ -436,7 +430,7 @@ export const TemplatesPageContent = ({
           loadErrorTitle="Templates could not be loaded."
           onRetry={retryTemplates}
           onRowClick={
-            !canLaunchEditor || (normalizedSearch && !filteredRowsAreCurrent)
+            normalizedSearch && !filteredRowsAreCurrent
               ? undefined
               : (row, opener) => {
                   if (row.leaf) {

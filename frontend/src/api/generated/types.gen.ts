@@ -13,9 +13,18 @@ export type AuthenticationUser = {
     email: string;
 };
 
+/**
+ * Immutable household settings returned only after setup when authentication is disabled or the browser session is authenticated.
+ */
+export type HouseholdCodes = {
+    base_currency: string;
+    inflation_country: string;
+};
+
 export type AuthenticationStatusResponse = {
     enabled: boolean;
     authenticated: boolean;
+    household?: HouseholdCodes;
     user?: AuthenticationUser | null;
 };
 

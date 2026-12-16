@@ -16,6 +16,7 @@
 - Transaction-list transport passes the raw DSL expression and separate standing class/search inputs to the transactions service; it owns no filter parsing or reference resolution.
 - Generated binding, validation, and strict-handler errors all use the REST contract's stable JSON error envelope.
 - Requests are bounded at 16 MiB with a specific invalid-request error. One matched-route middleware captures request JSON as downstream handlers read it, finishes unread rejected bodies asynchronously, audits every non-`GET` OpenAPI operation after its outcome is determined, defaults missing surface attribution to `rest`, rejects unsupported supplied values, applies the startup-compiled static payload-field denylist, and hands persistence off with a short deadline so the determined response is never delayed.
+- Authentication status and successful login include the initialized household codes only when authentication is disabled or a valid browser session grants access.
 - External REST protection runs inside audit capture, derives public routes from OpenAPI security, accepts an API key or browser session, and requires a same-origin `Origin` for unsafe cookie-authenticated requests.
 - `NewWithOptions` returns trusted, unprotected dispatch. Runtime constructs the separately protected external tree and applies MCP API-key protection around its trusted in-process handler; do not expose the trusted tree directly.
 - The adapter receives only the state-read-only online authentication service; credential administration is not in its dependency graph.

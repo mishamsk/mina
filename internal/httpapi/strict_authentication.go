@@ -29,10 +29,10 @@ func (s *strictServer) Login(ctx context.Context, request openapi.LoginRequestOb
 	}
 	cookie := sessionCookie(session, now).String()
 	return openapi.Login200JSONResponse{
-		Body: openapi.AuthenticationStatusResponse{
+		Body: s.withHousehold(openapi.AuthenticationStatusResponse{
 			Enabled: true, Authenticated: true,
 			User: &openapi.AuthenticationUser{UserId: identity.UserID, Email: identity.Email},
-		},
+		}),
 		Headers: openapi.Login200ResponseHeaders{SetCookie: &cookie},
 	}, nil
 }
@@ -47,7 +47,18 @@ func (s *strictServer) GetAuthenticationStatus(ctx context.Context, _ openapi.Ge
 	if err != nil {
 		return nil, err
 	}
-	return openapi.GetAuthenticationStatus200JSONResponse(authenticationStatus(s.deps.Authentication, request, s.deps.clock().Now())), nil
+	status := authenticationStatus(s.deps.Authentication, request, s.deps.clock().Now())
+	return openapi.GetAuthenticationStatus200JSONResponse(s.withHousehold(status)), nil
+}
+
+func (s *strictServer) withHousehold(status openapi.AuthenticationStatusResponse) openapi.AuthenticationStatusResponse {
+	if status.Enabled && !status.Authenticated {
+		return status
+	}
+	if codes := s.deps.Initialization.Status(); codes.BaseCurrency != "" {
+		status.Household = &openapi.HouseholdCodes{BaseCurrency: codes.BaseCurrency, InflationCountry: codes.InflationCountry}
+	}
+	return status
 }
 
 func unauthenticatedResponse(message string) openapi.UnauthenticatedJSONResponse {

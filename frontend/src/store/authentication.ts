@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 
-import type { AuthenticationUser } from "@/api";
+import type { AuthenticationUser, HouseholdCodes } from "@/api";
 import {
   apiErrorMessage,
   configureAuthenticationLifecycle,
@@ -22,8 +22,6 @@ export type AuthenticationPhase =
   "unknown" | "disabled" | "unauthenticated" | "authenticated";
 
 interface AuthenticationState {
-  readonly householdReady: boolean;
-  readonly householdError: string | undefined;
   readonly initialized: boolean | undefined;
   readonly checkError: string | undefined;
   readonly phase: AuthenticationPhase;
@@ -31,8 +29,6 @@ interface AuthenticationState {
 }
 
 const initialAuthenticationState: AuthenticationState = {
-  householdReady: false,
-  householdError: undefined,
   initialized: undefined,
   checkError: undefined,
   phase: "unknown",
@@ -60,8 +56,6 @@ export const getAuthenticationSnapshot = () =>
 export const useAuthenticationView = () =>
   useAuthenticationStore(
     useShallow((state) => ({
-      householdReady: state.householdReady,
-      householdError: state.householdError,
       initialized: state.initialized,
       checkError: state.checkError,
       phase: state.phase,
@@ -96,8 +90,6 @@ const setInitialization = (initialized: boolean): void => {
   useAuthenticationStore.setState(
     {
       initialized,
-      householdReady: initialized,
-      householdError: undefined,
       checkError: undefined,
     },
     false,
@@ -107,7 +99,9 @@ const setInitialization = (initialized: boolean): void => {
   void cacheInitialization(initialized).catch(() => undefined);
 };
 
-export const checkInitialization = async (): Promise<void> => {
+export const checkInitialization = async (
+  household?: HouseholdCodes,
+): Promise<void> => {
   // A second session can belong to a different household at this origin.
   // Never publish new units over snapshots from the previous session.
   if (hasHousehold()) {
@@ -118,8 +112,6 @@ export const checkInitialization = async (): Promise<void> => {
   useAuthenticationStore.setState(
     {
       initialized: undefined,
-      householdReady: false,
-      householdError: undefined,
       checkError: undefined,
     },
     false,
@@ -127,26 +119,23 @@ export const checkInitialization = async (): Promise<void> => {
   );
   const cached = await readInitialization();
   if (generation !== getAuthenticationGeneration()) return;
-  if (cached) {
+  if (!cached) {
+    await readStatus(generation);
+    return;
+  }
+  if (household) {
+    setHousehold(household.base_currency, household.inflation_country);
     useAuthenticationStore.setState(
       { initialized: true },
       false,
       "AuthenticationStore/restoreInitialization",
     );
-    void loadHouseholdSettings();
     return;
   }
-  await readStatus(generation);
-};
 
-export const loadHouseholdSettings = async (): Promise<void> => {
-  const generation = getAuthenticationGeneration();
-  useAuthenticationStore.setState(
-    { householdError: undefined },
-    false,
-    "AuthenticationStore/loadHousehold",
-  );
-  const result = await listHouseholdConfig();
+  // A different schema at this origin may need setup. Let a protected read
+  // trigger initialization_required or supply choices completed meanwhile.
+  const result = await listHouseholdConfig({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) return;
   const currency = result.data?.sections.find(
     (r) => r.section === "base-currency",
@@ -156,24 +145,12 @@ export const loadHouseholdSettings = async (): Promise<void> => {
   )?.value.country;
   if (typeof currency === "string" && typeof country === "string") {
     setHousehold(currency, country);
-    useAuthenticationStore.setState(
-      { householdReady: true },
-      false,
-      "AuthenticationStore/householdLoaded",
-    );
+    setInitialization(true);
     return;
   }
-  useAuthenticationStore.setState(
-    {
-      householdError: apiErrorMessage(
-        result.error,
-        "Household settings could not be loaded.",
-      ),
-    },
-    false,
-    "AuthenticationStore/householdFailed",
-  );
+  checkFailed(result.error);
 };
+
 const checkFailed = (error: unknown): void => {
   useAuthenticationStore.setState(
     {
@@ -187,7 +164,7 @@ const checkFailed = (error: unknown): void => {
   );
 };
 const readStatus = async (generation: number): Promise<void> => {
-  const result = await getInitialization();
+  const result = await getInitialization({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) return;
   if (result.data?.initialized === false) {
     setInitialization(false);
@@ -223,7 +200,7 @@ export const submitInitialization = async (
 };
 export const hydrateAuthentication = async (): Promise<void> => {
   const generation = getAuthenticationGeneration();
-  const result = await getAuthenticationStatus();
+  const result = await getAuthenticationStatus({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) {
     return;
   }
@@ -255,9 +232,9 @@ export const hydrateAuthentication = async (): Promise<void> => {
   );
   if (
     (!result.data.enabled || result.data.authenticated) &&
-    !getAuthenticationSnapshot().householdReady
+    !getAuthenticationSnapshot().initialized
   ) {
-    await checkInitialization();
+    await checkInitialization(result.data.household);
   }
 };
 
@@ -271,7 +248,7 @@ export const loginAuthentication = async (
   advanceAuthenticationGeneration();
   pendingLogoutController?.abort();
   pendingLogoutController = undefined;
-  const result = await login({ body: { email, password } });
+  const result = await login({ cache: "no-store", body: { email, password } });
   if (result.error || !result.data?.authenticated) {
     try {
       await hydrateAuthentication();
@@ -297,7 +274,7 @@ export const loginAuthentication = async (
     false,
     "AuthenticationStore/loginSucceeded",
   );
-  await checkInitialization();
+  await checkInitialization(result.data.household);
   return { shellAvailable: true };
 };
 

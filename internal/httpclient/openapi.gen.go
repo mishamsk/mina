@@ -2136,9 +2136,12 @@ type AuditLogCompactionStatusResponseState string
 
 // AuthenticationStatusResponse defines model for AuthenticationStatusResponse.
 type AuthenticationStatusResponse struct {
-	Authenticated bool                `json:"authenticated"`
-	Enabled       bool                `json:"enabled"`
-	User          *AuthenticationUser `json:"user,omitempty"`
+	Authenticated bool `json:"authenticated"`
+	Enabled       bool `json:"enabled"`
+
+	// Household Immutable household settings returned only after setup when authentication is disabled or the browser session is authenticated.
+	Household *HouseholdCodes     `json:"household,omitempty"`
+	User      *AuthenticationUser `json:"user,omitempty"`
 }
 
 // AuthenticationUser defines model for AuthenticationUser.
@@ -2995,6 +2998,12 @@ type HealthResponse struct {
 
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
+
+// HouseholdCodes Immutable household settings returned only after setup when authentication is disabled or the browser session is authenticated.
+type HouseholdCodes struct {
+	BaseCurrency     string `json:"base_currency"`
+	InflationCountry string `json:"inflation_country"`
+}
 
 // HouseholdConfigListResponse defines model for HouseholdConfigListResponse.
 type HouseholdConfigListResponse struct {
