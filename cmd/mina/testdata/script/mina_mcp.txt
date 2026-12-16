@@ -30,6 +30,11 @@ stdout '^transport=stdio tool=accounts_delete read_only=false destructive=true i
 stdout '^transport=stdio tool=accounts_get '
 stdout '^transport=stdio tool=members_create '
 
+mcpcall stdio http://127.0.0.1:$PORT initialization_status '{}'
+stdout '"initialized":true'
+! mcpcall stdio http://127.0.0.1:$PORT initialization_initialize '{"body":{}}'
+stderr '"code":"conflict"'
+
 mcpcall stdio http://127.0.0.1:$PORT transactions_list '{"filter":"currency:USD and not lifecycle:expected","limit":5,"sort":"updated_at","sort_dir":"desc"}'
 stdout '"status":200'
 stdout '"transactions":\['
@@ -41,6 +46,11 @@ stdout '"total_count":[0-9]+'
 mcplist http http://127.0.0.1:$PORT/mcp
 stdout '^transport=http tool=transactions_list read_only=true destructive=false idempotent=true open_world=false$'
 stdout '^transport=http tool=accounts_delete read_only=false destructive=true idempotent=true open_world=false$'
+
+mcpcall http http://127.0.0.1:$PORT/mcp initialization_status '{}'
+stdout '"initialized":true'
+! mcpcall http http://127.0.0.1:$PORT/mcp initialization_initialize '{"body":{}}'
+stderr '"code":"conflict"'
 
 mcpcall http http://127.0.0.1:$PORT/mcp accounts_get '{"account_id":8}'
 stdout '"status":200'

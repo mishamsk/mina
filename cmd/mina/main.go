@@ -477,7 +477,8 @@ func serve(
 	defer closeAccessLog()
 
 	runtimeOpts := runtime.Options{
-		ExecutionProfile: runtime.ExecutionProfileLongRunning,
+		InitializationJSON: func() (string, bool) { return os.LookupEnv("MINA_INIT_JSON") },
+		ExecutionProfile:   runtime.ExecutionProfileLongRunning,
 		HTTP: runtime.HTTPConfig{
 			AccessLog:  accessLog,
 			ErrorLog:   stderr,

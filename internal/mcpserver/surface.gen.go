@@ -2258,6 +2258,20 @@ func Operations() []Operation {
 			Invoke: invokeGetInflationIndexLoadingStatus,
 		},
 		{
+			ID:          "getInitialization",
+			Method:      "GET",
+			Path:        "/api/initialization",
+			Summary:     "Check whether the selected household is initialized.",
+			Description: "",
+			MCP: MCPOperation{
+				Group: "initialization", Name: "status",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeGetInitialization,
+		},
+		{
 			ID:          "getMember",
 			Method:      "GET",
 			Path:        "/api/members/{member_id}",
@@ -2669,6 +2683,27 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeGetTransactionTemplate,
+		},
+		{
+			ID:          "initializeHousehold",
+			Method:      "POST",
+			Path:        "/api/initialization",
+			Summary:     "Initialize the selected household once.",
+			Description: "",
+			MCP: MCPOperation{
+				Group: "initialization", Name: "initialize",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Simple:   true,
+				},
+			},
+			Invoke: invokeInitializeHousehold,
 		},
 		{
 			ID:          "listAPIAuditEntries",
@@ -6927,6 +6962,20 @@ func invokeGetInflationIndexLoadingStatus(ctx context.Context, client httpclient
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetInitialization(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetInitializationWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetMember(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"member_id"}, []string{"include_tombstoned"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -7663,6 +7712,20 @@ func invokeGetTransactionTemplate(ctx context.Context, client httpclient.ClientW
 		}
 	}
 	response, err := client.GetTransactionTemplateWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeInitializeHousehold(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.InitializeHouseholdWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

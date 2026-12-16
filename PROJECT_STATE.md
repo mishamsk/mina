@@ -24,6 +24,7 @@
 
 ## REST and client surfaces
 
+- Protected household initialization status and submission are available through REST, local and remote CLI, and both MCP transports. Every schema reports initialized and rejects repeat setup.
 - The REST API is OpenAPI-defined, exposes the implemented accounting, reference, template, recurring, rates, operation, settings, demo, health, and authentication contracts, and serves its generated spec at `/api/openapi.json`. Applicable timestamped collections support stable ascending and descending updated-date ordering. Transport validation and stable machine-readable JSON errors are in place.
 - Every matched non-`GET` OpenAPI request is recorded best-effort in portable audit history with structured outcome metadata, caller-declared surface attribution, and eligible JSON payloads; login passwords are removed before persistence, bounded newest-first audit reads are available through REST, CLI, and MCP, and expired history can be compacted manually or monthly under ordinary retention settings.
 - Generated REST-backed CLI and MCP catalogs independently select exposure for every OpenAPI operation. Both expose the delivered accounting/reference, rate, template, recurring, journal-record, settings, background-operation, and health flows; browser authentication is REST/UI-only, demo seeding is CLI-only, and MCP deliberately omits per-rate-ID reads.

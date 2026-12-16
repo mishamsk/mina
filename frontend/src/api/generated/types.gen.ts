@@ -313,7 +313,7 @@ export type DailyExchangeRateListResponse = {
 };
 
 export type ApiError = {
-    code: 'invalid_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'method_not_allowed' | 'conflict' | 'precondition_failed' | 'precondition_required' | 'internal_error';
+    code: 'invalid_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'method_not_allowed' | 'conflict' | 'initialization_required' | 'precondition_failed' | 'precondition_required' | 'internal_error';
     message: string;
 };
 
@@ -1490,6 +1490,14 @@ export type BackgroundOperationRunListResponse = {
     total_count: number;
 };
 
+export type InitializationRequest = {
+    [key: string]: never;
+};
+
+export type InitializationStatus = {
+    initialized: boolean;
+};
+
 export type HealthResponse = {
     /**
      * Whether the selected accounting database is encrypted at rest.
@@ -2457,6 +2465,68 @@ export type SeedDemoResponses = {
 };
 
 export type SeedDemoResponse = SeedDemoResponses[keyof SeedDemoResponses];
+
+export type GetInitializationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/initialization';
+};
+
+export type GetInitializationErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+};
+
+export type GetInitializationError = GetInitializationErrors[keyof GetInitializationErrors];
+
+export type GetInitializationResponses = {
+    /**
+     * Current household initialization status.
+     */
+    200: InitializationStatus;
+};
+
+export type GetInitializationResponse = GetInitializationResponses[keyof GetInitializationResponses];
+
+export type InitializeHouseholdData = {
+    body: InitializationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/initialization';
+};
+
+export type InitializeHouseholdErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type InitializeHouseholdError = InitializeHouseholdErrors[keyof InitializeHouseholdErrors];
+
+export type InitializeHouseholdResponses = {
+    /**
+     * Household initialized.
+     */
+    200: InitializationStatus;
+};
+
+export type InitializeHouseholdResponse = InitializeHouseholdResponses[keyof InitializeHouseholdResponses];
 
 export type GetHealthData = {
     body?: never;

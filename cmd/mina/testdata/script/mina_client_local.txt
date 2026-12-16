@@ -8,6 +8,11 @@ stdout '"tag_id":5'
 ! stderr .
 exists local.db
 
+exec mina client --db $WORK/local.db initialization status
+stdout '"initialized":true'
+! exec mina client --db $WORK/local.db initialization initialize --json '{}'
+stderr '"code":"conflict"'
+
 # Consent and a JSON stdin body share one stream without losing buffered body bytes.
 stdin consent-and-body.txt
 exec mina client --db $WORK/piped.db tags create --json -
@@ -51,6 +56,7 @@ env MINA_DB=$WORK/local.db
 stderr 'invalid --server URL ""'
 
 # A database owned by mina serve directs local callers to remote mode.
+env MINA_INIT_JSON=invalid
 freeport
 exec mina serve --db $WORK/local.db --yes --host 127.0.0.1 --port $PORT --quiet &server&
 httpwait -timeout 10s '"status":"ok"' http://127.0.0.1:$PORT/api/health

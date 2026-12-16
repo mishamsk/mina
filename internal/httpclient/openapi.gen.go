@@ -51,15 +51,16 @@ func (e APIAuditClientSurface) Valid() bool {
 
 // Defines values for APIErrorCode.
 const (
-	APIErrorCodeConflict             APIErrorCode = "conflict"
-	APIErrorCodeForbidden            APIErrorCode = "forbidden"
-	APIErrorCodeInternalError        APIErrorCode = "internal_error"
-	APIErrorCodeInvalidRequest       APIErrorCode = "invalid_request"
-	APIErrorCodeMethodNotAllowed     APIErrorCode = "method_not_allowed"
-	APIErrorCodeNotFound             APIErrorCode = "not_found"
-	APIErrorCodePreconditionFailed   APIErrorCode = "precondition_failed"
-	APIErrorCodePreconditionRequired APIErrorCode = "precondition_required"
-	APIErrorCodeUnauthenticated      APIErrorCode = "unauthenticated"
+	APIErrorCodeConflict               APIErrorCode = "conflict"
+	APIErrorCodeForbidden              APIErrorCode = "forbidden"
+	APIErrorCodeInitializationRequired APIErrorCode = "initialization_required"
+	APIErrorCodeInternalError          APIErrorCode = "internal_error"
+	APIErrorCodeInvalidRequest         APIErrorCode = "invalid_request"
+	APIErrorCodeMethodNotAllowed       APIErrorCode = "method_not_allowed"
+	APIErrorCodeNotFound               APIErrorCode = "not_found"
+	APIErrorCodePreconditionFailed     APIErrorCode = "precondition_failed"
+	APIErrorCodePreconditionRequired   APIErrorCode = "precondition_required"
+	APIErrorCodeUnauthenticated        APIErrorCode = "unauthenticated"
 )
 
 // Valid indicates whether the value is a known member of the APIErrorCode enum.
@@ -68,6 +69,8 @@ func (e APIErrorCode) Valid() bool {
 	case APIErrorCodeConflict:
 		return true
 	case APIErrorCodeForbidden:
+		return true
+	case APIErrorCodeInitializationRequired:
 		return true
 	case APIErrorCodeInternalError:
 		return true
@@ -3293,6 +3296,14 @@ type InflationIndexResponse struct {
 	Series *string `json:"series"`
 }
 
+// InitializationRequest defines model for InitializationRequest.
+type InitializationRequest = map[string]interface{}
+
+// InitializationStatus defines model for InitializationStatus.
+type InitializationStatus struct {
+	Initialized bool `json:"initialized"`
+}
+
 // JournalRecord defines model for JournalRecord.
 type JournalRecord struct {
 	AccountId int64 `json:"account_id"`
@@ -5163,6 +5174,9 @@ type UpdateExchangeRateJSONRequestBody = UpdateExchangeRateRequest
 // ReplaceHouseholdConfigJSONRequestBody defines body for ReplaceHouseholdConfig for application/json ContentType.
 type ReplaceHouseholdConfigJSONRequestBody = HouseholdConfigReplaceRequest
 
+// InitializeHouseholdJSONRequestBody defines body for InitializeHousehold for application/json ContentType.
+type InitializeHouseholdJSONRequestBody = InitializationRequest
+
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = CreateMemberRequest
 
@@ -5817,6 +5831,14 @@ type ClientInterface interface {
 
 	// GetInflationIndex request
 	GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInitialization request
+	GetInitialization(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InitializeHouseholdWithBody request with any body
+	InitializeHouseholdWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	InitializeHousehold(ctx context.Context, body InitializeHouseholdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6993,6 +7015,42 @@ func (c *Client) ListInflationAreas(ctx context.Context, reqEditors ...RequestEd
 
 func (c *Client) GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInflationIndexRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInitialization(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInitializationRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) InitializeHouseholdWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInitializeHouseholdRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) InitializeHousehold(ctx context.Context, body InitializeHouseholdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInitializeHouseholdRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11903,6 +11961,73 @@ func NewGetInflationIndexRequest(server string, params *GetInflationIndexParams)
 	return req, nil
 }
 
+// NewGetInitializationRequest generates requests for GetInitialization
+func NewGetInitializationRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/initialization")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInitializeHouseholdRequest calls the generic InitializeHousehold builder with application/json body
+func NewInitializeHouseholdRequest(server string, body InitializeHouseholdJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInitializeHouseholdRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInitializeHouseholdRequestWithBody generates requests for InitializeHousehold with any type of body
+func NewInitializeHouseholdRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/initialization")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMembersRequest generates requests for ListMembers
 func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -16195,6 +16320,14 @@ type ClientWithResponsesInterface interface {
 	// GetInflationIndexWithResponse request
 	GetInflationIndexWithResponse(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*GetInflationIndexResponse, error)
 
+	// GetInitializationWithResponse request
+	GetInitializationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInitializationResponse, error)
+
+	// InitializeHouseholdWithBodyWithResponse request with any body
+	InitializeHouseholdWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InitializeHouseholdResponse, error)
+
+	InitializeHouseholdWithResponse(ctx context.Context, body InitializeHouseholdJSONRequestBody, reqEditors ...RequestEditorFn) (*InitializeHouseholdResponse, error)
+
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
 
@@ -18563,6 +18696,71 @@ func (r GetInflationIndexResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInflationIndexResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInitializationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InitializationStatus
+	JSON401      *Unauthenticated
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInitializationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInitializationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInitializationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InitializeHouseholdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InitializationStatus
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r InitializeHouseholdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InitializeHouseholdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InitializeHouseholdResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21446,6 +21644,32 @@ func (c *ClientWithResponses) GetInflationIndexWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetInflationIndexResponse(rsp)
+}
+
+// GetInitializationWithResponse request returning *GetInitializationResponse
+func (c *ClientWithResponses) GetInitializationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInitializationResponse, error) {
+	rsp, err := c.GetInitialization(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInitializationResponse(rsp)
+}
+
+// InitializeHouseholdWithBodyWithResponse request with arbitrary body returning *InitializeHouseholdResponse
+func (c *ClientWithResponses) InitializeHouseholdWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InitializeHouseholdResponse, error) {
+	rsp, err := c.InitializeHouseholdWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInitializeHouseholdResponse(rsp)
+}
+
+func (c *ClientWithResponses) InitializeHouseholdWithResponse(ctx context.Context, body InitializeHouseholdJSONRequestBody, reqEditors ...RequestEditorFn) (*InitializeHouseholdResponse, error) {
+	rsp, err := c.InitializeHousehold(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInitializeHouseholdResponse(rsp)
 }
 
 // ListMembersWithResponse request returning *ListMembersResponse
@@ -25299,6 +25523,93 @@ func ParseGetInflationIndexResponse(rsp *http.Response) (*GetInflationIndexRespo
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInitializationResponse parses an HTTP response from a GetInitializationWithResponse call
+func ParseGetInitializationResponse(rsp *http.Response) (*GetInitializationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInitializationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InitializationStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInitializeHouseholdResponse parses an HTTP response from a InitializeHouseholdWithResponse call
+func ParseInitializeHouseholdResponse(rsp *http.Response) (*InitializeHouseholdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InitializeHouseholdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InitializationStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

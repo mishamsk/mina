@@ -32,10 +32,11 @@ var bundledHTTPFSExtensionPath string
 
 // Options contains live process dependencies and controls supplied by composition.
 type Options struct {
-	ExecutionProfile ExecutionProfile
-	HTTP             HTTPConfig
-	Operations       OperationConfig
-	Dependencies     Dependencies
+	InitializationJSON func() (string, bool)
+	ExecutionProfile   ExecutionProfile
+	HTTP               HTTPConfig
+	Operations         OperationConfig
+	Dependencies       Dependencies
 }
 
 // ExecutionProfile selects the runtime lifecycle policy used by an app.
