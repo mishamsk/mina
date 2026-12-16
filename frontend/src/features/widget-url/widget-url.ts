@@ -1,5 +1,8 @@
 import { createContext, useContext, useMemo } from "react";
 
+/** The current visit still shows a cached definition while its defaults refresh. */
+export const WidgetDefaultsPendingContext = createContext(false);
+
 /** The page's `primary_widget`, supplied by the widget host to the widgets it renders. */
 export const PrimaryWidgetContext = createContext<string | undefined>(
   undefined,
@@ -13,7 +16,7 @@ export interface WidgetUrl {
     name: string,
     defaults: readonly string[],
   ) => readonly string[];
-  /** A copy of `params` with only the scoped parameter updated: removed when `values` equal `defaults`, otherwise holding every value. */
+  /** A copy of `params` with only the scoped parameter updated: removed when `values` equal known `defaults`, otherwise holding every value. */
   readonly write: (
     params: URLSearchParams,
     name: string,
@@ -29,7 +32,7 @@ const sameValues = (
   left.length === right.length &&
   left.every((value, index) => value === right[index]);
 
-const widgetUrl = (prefix: string): WidgetUrl => ({
+const widgetUrl = (prefix: string, pending = false): WidgetUrl => ({
   read: (params, name, defaults) => {
     const key = `${prefix}${name}`;
     return params.has(key) ? params.getAll(key) : defaults;
@@ -37,7 +40,8 @@ const widgetUrl = (prefix: string): WidgetUrl => ({
   write: (params, name, values, defaults) => {
     const key = `${prefix}${name}`;
     const next = new URLSearchParams(params);
-    if (sameValues(values, defaults)) {
+    // An actual search edit, including a clear, must survive a change of default.
+    if (!(pending && name === "q") && sameValues(values, defaults)) {
       next.delete(key);
     } else if (values.length === 1 && next.has(key)) {
       next.set(key, values[0] ?? "");
@@ -56,9 +60,10 @@ export const unprefixedUrl = widgetUrl("");
 
 /** Scopes URL parameter names to `name` for the page's primary widget and `<widgetId>.<name>` for every other widget. */
 export const useWidgetUrl = (widgetId: string): WidgetUrl => {
+  const pending = useContext(WidgetDefaultsPendingContext);
   const primaryWidget = useContext(PrimaryWidgetContext);
   return useMemo(
-    () => widgetUrl(widgetId === primaryWidget ? "" : `${widgetId}.`),
-    [primaryWidget, widgetId],
+    () => widgetUrl(widgetId === primaryWidget ? "" : `${widgetId}.`, pending),
+    [pending, primaryWidget, widgetId],
   );
 };

@@ -64,7 +64,7 @@ export const EntityOverviewPage = ({
     retry,
     showNominal,
     setFlowReportDataset,
-  } = useEntityOverview(definitionRequest, flowConfig);
+  } = useEntityOverview(definitionRequest, flowConfig, flow?.id);
 
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";

@@ -179,7 +179,7 @@ interface TransactionBrowserProps {
     opener?: HTMLElement,
   ) => void;
   readonly ready?: boolean;
-  readonly pagingReady?: boolean;
+  readonly pagingDisabledReason?: string;
   readonly onPageSizeChange: (pageSize: number) => void;
   readonly onPreviousPage: () => void;
   readonly onRetryRefresh?: () => void;
@@ -644,7 +644,7 @@ export const TransactionBrowser = ({
   onNextPage,
   onOpenTransaction,
   ready = true,
-  pagingReady = true,
+  pagingDisabledReason,
   onPageSizeChange,
   onPreviousPage,
   onRetryRefresh,
@@ -778,8 +778,12 @@ export const TransactionBrowser = ({
     label: ready
       ? "Resolve or discard the inline amount conflict before changing pagination."
       : transactionDefaultsLoadingLabel,
-    redispatchEscape: false,
+    redispatchEscape: !amountDraftRetained,
   };
+  const pageButtonTooltip =
+    paginationTooltip.disabled && pagingDisabledReason
+      ? { label: pagingDisabledReason, focusable: true }
+      : paginationTooltip;
   const visibleTransactions = useMemo(() => {
     const current = [...(transactions ?? [])];
     const currentIDs = new Set(
@@ -2653,7 +2657,7 @@ export const TransactionBrowser = ({
                       ? ""
                       : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
                   </span>
-                  <Tooltip {...paginationTooltip}>
+                  <Tooltip {...pageButtonTooltip}>
                     <Button
                       type="button"
                       variant="outline"
@@ -2661,7 +2665,7 @@ export const TransactionBrowser = ({
                       onClick={onPreviousPage}
                       disabled={
                         !ready ||
-                        !pagingReady ||
+                        Boolean(pagingDisabledReason) ||
                         amountDraftRetained ||
                         page <= 1
                       }
@@ -2669,7 +2673,7 @@ export const TransactionBrowser = ({
                       Previous
                     </Button>
                   </Tooltip>
-                  <Tooltip {...paginationTooltip}>
+                  <Tooltip {...pageButtonTooltip}>
                     <Button
                       type="button"
                       variant="outline"
@@ -2677,7 +2681,7 @@ export const TransactionBrowser = ({
                       onClick={onNextPage}
                       disabled={
                         !ready ||
-                        !pagingReady ||
+                        Boolean(pagingDisabledReason) ||
                         amountDraftRetained ||
                         !hasNextPage
                       }

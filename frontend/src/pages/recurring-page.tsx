@@ -8,7 +8,7 @@ import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import { browserPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 export const RecurringPage = () => {
-  const page = usePageDefinition("recurring");
+  const page = usePageDefinition("recurring", "recurring");
   const definition = page.status === "ready" ? page.definition : undefined;
   // Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
   const offersHeaderSlots = definition?.primary_widget !== undefined;

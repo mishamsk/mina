@@ -32,6 +32,7 @@ import {
 } from "./transaction-filter-controls";
 import {
   defaultTransactionPage,
+  pushTransactionList,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   writeTransactionFiltersToSearchParams,
@@ -178,19 +179,7 @@ export const MemberTransactions = ({
         search: normalizedSearch,
       });
       next.set("pageSize", String(browser.pageSize));
-      const activeSurfaceParam = current.has("entry")
-        ? "entry"
-        : current.has("transaction")
-          ? "transaction"
-          : undefined;
-      if (activeSurfaceParam) {
-        const background = new URLSearchParams(next);
-        background.delete(activeSurfaceParam);
-        // Keep these writes synchronous in the same tick so React never renders
-        // the overlay-less background state; never await between them.
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
+      pushTransactionList(next, setSearchParams);
     },
     [browser, setSearchParams],
   );
@@ -392,9 +381,10 @@ export const MemberTransactions = ({
             browser.updateTransactionsEditRecordState
           }
           page={browser.page}
-          pagingReady={browser.pagingReady}
+          pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
           pageSize={browser.pageSize}
+          onRetryRefresh={browser.retryPageLoad}
           refreshErrorMessage={browser.refreshErrorMessage}
           selectableTransactions={browser.selectableTransactions}
           selectedTransactionIds={browser.selectedTransactionIds}

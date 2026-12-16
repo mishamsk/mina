@@ -62,10 +62,11 @@ interface EntityOverviewState {
 export const useEntityOverview = (
   request: EntityOverviewRequest | undefined,
   config: HouseholdFlowReportQuery = defaultConfig,
+  widgetId?: string,
 ) => {
   const [reload, setReload] = useState<{ readonly nominalFor?: string }>({});
   const [state, setState] = useState<EntityOverviewState>();
-  const requestKey = JSON.stringify([request, config]);
+  const requestKey = JSON.stringify([request, widgetId, config]);
   if (state && state.requestKey !== requestKey) setState(undefined);
   const displayed = useEffectEvent(() => state);
   if (reload.nominalFor && reload.nominalFor !== requestKey) {

@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
+import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 
 import {
@@ -8,10 +9,8 @@ import {
   readLiveSearchParams,
 } from "./transaction-page-position";
 
-export const TransactionPrefillPendingContext = createContext(false);
-
 export const useTransactionListUrl = (config: TransactionsFullConfig) => {
-  const pending = useContext(TransactionPrefillPendingContext);
+  const pending = useContext(WidgetDefaultsPendingContext);
   const [locationSearchParams, setSearchParams] = useSearchParams();
   // Wait through the replacement so every list action starts from the same live URL.
   const prefilled = useMemo(

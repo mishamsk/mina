@@ -1,3 +1,5 @@
+import type { SetURLSearchParams } from "react-router";
+
 import type { TransactionClass } from "@/api";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
@@ -151,6 +153,24 @@ export const readTransactionFiltersFromSearchParams = (
 
 export const readLiveSearchParams = (): URLSearchParams =>
   new URLSearchParams(window.location.search);
+
+/** Back dismisses the top overlay onto the updated list. Keep both writes synchronous. */
+export const pushTransactionList = (
+  next: URLSearchParams,
+  setSearchParams: SetURLSearchParams,
+) => {
+  const overlay = next.has("entry")
+    ? "entry"
+    : next.has("transaction")
+      ? "transaction"
+      : undefined;
+  if (overlay) {
+    const background = new URLSearchParams(next);
+    background.delete(overlay);
+    setSearchParams(background, { replace: true });
+  }
+  setSearchParams(next);
+};
 
 export const writeTransactionFiltersToSearchParams = (
   searchParams: URLSearchParams,
