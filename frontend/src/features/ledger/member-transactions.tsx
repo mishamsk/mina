@@ -392,6 +392,7 @@ export const MemberTransactions = ({
             browser.updateTransactionsEditRecordState
           }
           page={browser.page}
+          pagingReady={browser.pagingReady}
           pageStale={browser.pageStale}
           pageSize={browser.pageSize}
           refreshErrorMessage={browser.refreshErrorMessage}
