@@ -11,10 +11,10 @@ Give people and agents one way to check and initialize the selected accounting s
 
 ## Success Criteria
 
-- [ ] The [OpenAPI contract](../../api/openapi.yaml) and [surface declarations](../../api/client-surfaces.yaml) agree with the generated clients. Regenerate with `just openapi` and `just frontend-openapi`.
-- [ ] Describe the available setup operations in `README.md` and `PROJECT_STATE.md`. Update affected package contracts with `write-package-docs` and run `just prose-fmt`.
-- [ ] For application commits, `just pre-commit` and `just test` pass during development and before commit. Run `just test-integration` and `just test-frontend-e2e` before commits affecting their respective boundaries per `AGENTS.md`.
-- [ ] The PR owner records the PR on the issue and leaves it open. At the PR owner's request after convergence, move this plan to `docs/plans/completed/` in a docs-only commit.
+- [x] The [OpenAPI contract](../../../api/openapi.yaml) and [surface declarations](../../../api/client-surfaces.yaml) agree with the generated clients. Regenerate with `just openapi` and `just frontend-openapi`.
+- [x] Describe the available setup operations in `README.md` and `PROJECT_STATE.md`. Update affected package contracts with `write-package-docs` and run `just prose-fmt`.
+- [x] For application commits, `just pre-commit` and `just test` pass during development and before commit. Run `just test-integration` and `just test-frontend-e2e` before commits affecting their respective boundaries per `AGENTS.md`.
+- [x] The PR owner records the PR on the issue and leaves it open. At the PR owner's request after convergence, move this plan to `docs/plans/completed/` in a docs-only commit.
 
 ## Tasks
 
@@ -26,15 +26,15 @@ Give people and agents one way to check and initialize the selected accounting s
 - After authentication, apply one service decision to external and in-process REST application operations. When setup is required, return a stable machine-readable error before dispatch. CLI commands fail with the error on stderr and MCP tools report it as a tool error. Include `client health status` and `health_status`, while raw `GET /api/health` stays public for Docker liveness.
 - Preserve authentication, initialization status and submission, API discovery, MCP handshake and tool discovery, local administration and process startup.
 
-- [ ] REST app tests prove protection, initialized status and repeat initialization conflict. Process smoke tests cover JSON and environment wiring, MCP exposure and ordinary initialized use.
-- [ ] Commit as `feat(init): expose household setup and gate application operations`.
+- [x] REST app tests prove protection, initialized status and repeat initialization conflict. Process smoke tests cover JSON and environment wiring, MCP exposure and ordinary initialized use.
+- [x] Commit as `feat(init): expose household setup and gate application operations`.
 
 ### Task 2. Check initialization before opening the browser shell
 
 Once authenticated or when authentication is disabled, check protected status before mounting the shell. Show the approved setup screen only when required, submit through the generated client and enter the requested location on success. A protected `401` still returns the browser to login.
 
-- [ ] Existing browser journeys still reach the shell directly or after login, including reload and session loss. Defer evidence for the unreachable setup state to the base-currency PR.
-- [ ] Commit as `feat(ui): check household initialization before opening the shell`.
+- [x] Existing browser journeys still reach the shell directly or after login, including reload and session loss. Defer evidence for the unreachable setup state to the base-currency PR.
+- [x] Commit as `feat(ui): check household initialization before opening the shell`.
 
 ## Handoff to PR 2
 
