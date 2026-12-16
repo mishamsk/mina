@@ -44,6 +44,11 @@ func buildMCPInputSchema(operation codegen.OperationDefinition) ([]byte, error) 
 		if err != nil {
 			return nil, fmt.Errorf("request body: %w", err)
 		}
+		if operation.SpecOperationId == pageWriteOperationID {
+			if err := openWidgetConfigs(body); err != nil {
+				return nil, fmt.Errorf("request body: %w", err)
+			}
+		}
 		properties["body"] = body
 		if operation.BodyRequired {
 			required = append(required, "body")
@@ -64,6 +69,38 @@ func buildMCPInputSchema(operation codegen.OperationDefinition) ([]byte, error) 
 		return nil, fmt.Errorf("marshal schema: %w", err)
 	}
 	return encoded, nil
+}
+
+// pageWriteOperationID names the page write whose widget configurations stay open in MCP.
+const pageWriteOperationID = "putPage"
+
+// openWidgetConfigs drops `additionalProperties: false` from each widget configuration of the page write body,
+// including configuration alternatives, so the SDK forwards an unknown key and REST's page decoder names the indexed
+// field. Every named property, type, enum, required field and kind or form alternative stays advertised; REST stays
+// closed. An unexpected shape fails generation rather than silently closing the configurations again.
+func openWidgetConfigs(body map[string]any) error {
+	properties, _ := body["properties"].(map[string]any)
+	widgets, _ := properties["widgets"].(map[string]any)
+	items, _ := widgets["items"].(map[string]any)
+	kinds, _ := items["oneOf"].([]any)
+	if len(kinds) == 0 {
+		return errors.New("page widgets are not kind alternatives")
+	}
+	for index, kind := range kinds {
+		kindProperties, _ := kind.(map[string]any)["properties"].(map[string]any)
+		config, ok := kindProperties["config"].(map[string]any)
+		if !ok {
+			return fmt.Errorf("widget alternative %d has no config object", index)
+		}
+		delete(config, "additionalProperties")
+		forms, _ := config["oneOf"].([]any)
+		for _, form := range forms {
+			if alternative, ok := form.(map[string]any); ok {
+				delete(alternative, "additionalProperties")
+			}
+		}
+	}
+	return nil
 }
 
 func addMCPParameterSchema(properties map[string]any, parameter codegen.ParameterDefinition) error {

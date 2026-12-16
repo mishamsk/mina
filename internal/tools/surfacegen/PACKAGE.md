@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - Generated surfaces preserve supported path, query, and header parameters; required conditional-write headers remain explicit caller inputs.
+- The `putPage` MCP input leaves each widget configuration, including its form alternatives, open to unknown keys so they reach REST, whose page decoder names the indexed field; every named property and constraint stays advertised.
 
 ## Boundaries
 
