@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { NavigationType, useLocation, useNavigationType } from "react-router";
 
 import { useListSearchShortcuts } from "@/features/app-shell";
+
+import { hasTransactionListParams } from "./transaction-page-position";
 
 interface TransactionSearchInputProps {
   readonly ready: boolean;
@@ -16,17 +19,25 @@ export const TransactionSearchInput = ({
   value,
 }: TransactionSearchInputProps) => {
   useListSearchShortcuts();
+  const location = useLocation();
+  const navigation = useNavigationType();
   const [draftState, setDraftState] = useState<{
     draft?: string;
     value: string;
     ready: boolean;
   }>({ value, ready });
   if (draftState.value !== value || draftState.ready !== ready) {
-    // Only input from this prefill survives its URL replacement.
+    // A bare visit can finish in place or replace its URL with defaults.
+    // Back or Forward to an explicit list abandons that pending input.
+    const completedPrefill =
+      ready &&
+      !draftState.ready &&
+      (navigation === NavigationType.Replace ||
+        !hasTransactionListParams(new URLSearchParams(location.search)));
     setDraftState({
       value,
       ready,
-      draft: ready && !draftState.ready ? draftState.draft : undefined,
+      draft: completedPrefill ? draftState.draft : undefined,
     });
   }
   const draft = draftState.draft ?? value;

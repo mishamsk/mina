@@ -39,6 +39,7 @@ import { useOutsidePointerClose } from "@/hooks/use-outside-pointer-close";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
+  getCommandPaletteSnapshot,
   type LedgerLookupsSnapshot,
   openNewRecurringDefinitionEditor,
   openNewTemplateEditor,
@@ -1018,6 +1019,7 @@ export const TransactionDetailPanel = ({
     }
     const focusSource = document.activeElement;
     const frame = window.requestAnimationFrame(() => {
+      if (getCommandPaletteSnapshot().open) return;
       if (
         document.activeElement instanceof HTMLElement &&
         document.activeElement !== document.body &&
@@ -1093,7 +1095,7 @@ export const TransactionDetailPanel = ({
 
   useEffect(() => {
     return () => {
-      if (restoreFocusOnCloseRef.current) {
+      if (restoreFocusOnCloseRef.current && !getCommandPaletteSnapshot().open) {
         onRestoreFocus();
       }
     };

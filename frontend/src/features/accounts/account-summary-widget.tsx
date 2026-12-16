@@ -10,7 +10,7 @@ import { AccountGroupSummary } from "./account-group-summary";
 import { AccountHeader } from "./account-header";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
-const AccountHeaderSkeleton = () => (
+export const AccountHeaderSkeleton = () => (
   <div
     className="bg-card border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)]"
     aria-hidden="true"

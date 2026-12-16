@@ -123,10 +123,10 @@ export const useTransactionBrowserPage = ({
   const listKey = transactionListKey(searchParams);
   // An event can reach the old toolbar before the router commits a new location.
   const canChangeList = useCallback(
-    () =>
+    (expectedKey = listKey) =>
       ready &&
       location.pathname === window.location.pathname &&
-      listKey === transactionListKey(readLiveSearchParams()),
+      expectedKey === transactionListKey(readLiveSearchParams()),
     [ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
@@ -347,6 +347,16 @@ export const useTransactionBrowserPage = ({
     [anchorDate, location.key, showNotice],
   );
 
+  const editPageParams = useCallback(
+    (params: URLSearchParams) => {
+      const next = new URLSearchParams(params);
+      next.delete("anchor_date");
+      next.set("page", String(displayedPage));
+      return next;
+    },
+    [displayedPage],
+  );
+
   const projectedEditAnchor = useRef<string | undefined>(undefined);
   const anchoredPageReady = Boolean(anchorDate && pageResource.snapshot);
   useEffect(() => {
@@ -362,15 +372,14 @@ export const useTransactionBrowserPage = ({
       return;
     let active = true;
     void fetchAccountingHistoryRange().then((range) => {
-      if (!active) return;
+      if (!active || !canChangeList()) return;
       const historical = isHistoricalAnchor(range);
       if (historical === false) projectedEditAnchor.current = anchorDate;
       if (!historical) return;
-      const next = readLiveSearchParams();
-      next.delete("anchor_date");
-      next.set("page", String(displayedPage));
       editModeCleanupPendingRef.current = true;
-      setSearchParams(next, { replace: true });
+      setSearchParams(editPageParams(readLiveSearchParams()), {
+        replace: true,
+      });
     });
     return () => {
       active = false;
@@ -378,7 +387,8 @@ export const useTransactionBrowserPage = ({
   }, [
     anchorDate,
     anchoredPageReady,
-    displayedPage,
+    canChangeList,
+    editPageParams,
     editMode,
     isHistoricalAnchor,
     selectedTransactionId,
@@ -1033,24 +1043,36 @@ export const useTransactionBrowserPage = ({
 
   const setPage = useCallback(
     async (nextPage: number) => {
-      if (!canChangeList()) return;
-      const historical = anchorDate
-        ? isHistoricalAnchor(await fetchAccountingHistoryRange())
-        : false;
-      if (historical === undefined) return;
-      clearTransactionSelection();
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
+      // Edit can replace a historical anchor before the click or during the range read.
+      const range =
+        anchorDate && canChangeList()
+          ? await fetchAccountingHistoryRange()
+          : undefined;
+      const next = readLiveSearchParams();
+      if (!canChangeList()) {
+        if (
+          !editMode ||
+          !anchorDate ||
+          !canChangeList(transactionListKey(editPageParams(searchParams)))
+        )
+          return;
+      } else if (range) {
+        const historical = isHistoricalAnchor(range);
+        if (historical === undefined) return;
         if (historical) next.delete("anchor_date");
-        next.set("page", String(nextPage));
-        next.set("pageSize", String(pageSize));
-        return next;
-      });
+      }
+      clearTransactionSelection();
+      next.set("page", String(nextPage));
+      next.set("pageSize", String(pageSize));
+      setSearchParams(next);
     },
     [
       anchorDate,
       canChangeList,
       clearTransactionSelection,
+      editMode,
+      editPageParams,
+      searchParams,
       isHistoricalAnchor,
       pageSize,
       setSearchParams,

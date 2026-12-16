@@ -6,6 +6,7 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Toast, toastDurationMs } from "@/components/toast";
 import {
   AccountDetailContext,
+  AccountHeaderSkeleton,
   AccountPageError,
   type ToggleNotice,
   useAccountHeaderResource,
@@ -88,7 +89,12 @@ const AccountPageContent = ({
         >
           <StoredPageWidgets
             resource={page}
-            skeleton={<ReferenceDrilldownSkeleton />}
+            skeleton={
+              <>
+                <AccountHeaderSkeleton />
+                <ReferenceDrilldownSkeleton />
+              </>
+            }
           />
         </PageHeaderSlotsContext>
       </AccountDetailContext>
