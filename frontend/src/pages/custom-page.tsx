@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
 
 import { PageHelp } from "@/components/page-help";
@@ -17,6 +18,11 @@ export const CustomPage = () => {
 };
 
 const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+  }, []);
   const page = usePageDefinition(pageId);
   const title =
     page.status === "ready"
@@ -39,6 +45,7 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
             changes made through the API, CLI or MCP.
           </PageHelp>
         }
+        titleRef={heading}
         titleId="custom-page-title"
         titleTabIndex={-1}
         eyebrow="Custom page"

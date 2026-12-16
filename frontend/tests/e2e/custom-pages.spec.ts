@@ -182,3 +182,21 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     (await result.boundingBox())!.y,
   );
 });
+
+test("keyboard navigation orders folded page names by ID and focuses the chosen page", async ({
+  page,
+}) => {
+  const widgets = [{ id: "funds", kind: "balances", config: {} }];
+  await putPage(page, { id: "custom_b", title: "STRASSE", widgets });
+  await putPage(page, { id: "custom_a", title: "Straße", widgets });
+  await page.goto("/overview");
+  await page.getByRole("button", { name: "Command palette" }).click();
+  await page.getByRole("combobox", { name: "Command search" }).fill("stra");
+  await expect(
+    page.getByRole("option", { name: /^(Straße|STRASSE)$/ }),
+  ).toHaveText(["Straße", "STRASSE"]);
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Straße" }),
+  ).toBeFocused();
+});

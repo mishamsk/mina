@@ -111,7 +111,7 @@ Store the navigation layout and the default-page policy as household config, one
 
 - [x] An agent reorders the sidebar, adds a separator, puts a custom page first, and hides Templates and the featured-balances strip; deleting the document restores Mina's navigation.
 - [x] An agent sets the default page to a custom page, then to the last open location; opening Mina lands accordingly.
-- [x] A navigation entry or default page whose page no longer exists falls back to Mina's default instead of breaking the shell.
+- [x] A deleted page leaves an inline error in its navigation slot. A missing named landing opens Overview, or Transactions if Overview is hidden. A missing last location opens Overview.
 - [x] `docs/webui-design.md` describes the fixed navigation and featured-balances strip as Mina's default configuration.
 
 ### Task 8: The SQL widget shows a query as a table or a trend

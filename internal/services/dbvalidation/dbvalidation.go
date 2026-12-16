@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
@@ -88,7 +89,12 @@ type TransactionReader interface {
 
 // HouseholdConfigValidator checks registered feature payloads without owning their semantics.
 type HouseholdConfigValidator interface {
-	ValidationFindings(context.Context) ([]Finding, error)
+	ValidatedSnapshot(context.Context) ([]householdconfig.Record, []error, error)
+}
+
+// ShellValidator checks references against the validated household snapshot.
+type ShellValidator interface {
+	ValidationFindings(context.Context, []householdconfig.Record) ([]Finding, error)
 }
 
 // PageValidator checks stored page definitions and the entities they reference.
@@ -196,11 +202,12 @@ type Service struct {
 	repo            Repository
 	transactions    TransactionReader
 	householdConfig HouseholdConfigValidator
-	pages, shell    PageValidator
+	pages           PageValidator
+	shell           ShellValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator, pageValidator, shellValidator PageValidator) *Service {
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator, pageValidator PageValidator, shellValidator ShellValidator) *Service {
 	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator, pages: pageValidator, shell: shellValidator}
 }
 
@@ -315,11 +322,13 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		sortFindings(report.Findings)
 		return report, nil
 	}
-	configFindings, err := s.householdConfig.ValidationFindings(ctx)
+	sections, problems, err := s.householdConfig.ValidatedSnapshot(ctx)
 	if err != nil {
 		return Report{}, err
 	}
-	report.Findings = append(report.Findings, configFindings...)
+	for _, problem := range problems {
+		report.Findings = append(report.Findings, Finding{Severity: SeverityError, Layer: "invariant", Message: problem.Error()})
+	}
 	pageFindings, err := s.pages.ValidationFindings(ctx)
 	if err != nil {
 		return Report{}, err
@@ -329,7 +338,7 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		sortFindings(report.Findings)
 		return report, nil
 	}
-	shellFindings, err := s.shell.ValidationFindings(ctx)
+	shellFindings, err := s.shell.ValidationFindings(ctx, sections)
 	if err != nil {
 		return Report{}, err
 	}

@@ -93,3 +93,15 @@ test("compact navigation uses configured names and the palette includes omitted 
   await page.getByRole("option", { name: /Members/ }).click();
   await expect(page).toHaveURL(/\/members$/);
 });
+
+test("last follows Back to a filtered document", async ({ page }) => {
+  await chooseLanding(page, "last");
+  await page.goto("/accounts?type=party&nonzero=false");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Accounts/i);
+  await page.goto("/members");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Members/i);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Accounts/i);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/accounts\?type=party&nonzero=false$/);
+});

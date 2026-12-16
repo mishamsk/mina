@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { matchPath, Navigate, useLocation } from "react-router";
+import { Navigate, useLocation, useMatches } from "react-router";
 
 import type { ShellResponse } from "@/api";
 import { accountListParamNames, registerParamNames } from "@/features/accounts";
@@ -61,23 +61,32 @@ const selected = (params: URLSearchParams, route: string, scope?: string) => {
 };
 
 export const RememberVisit = () => {
-  const { pathname, search } = useLocation();
+  const { search } = useLocation();
+  const match = useMatches().at(-1);
   useLayoutEffect(() => {
-    const match = matchPath("/:route/:scope?", pathname);
-    if (!match) return;
-    const route = match.params.route?.toLowerCase();
+    if (!match || "*" in match.params) return;
+    const [, section, segment] = match.pathname.split("/");
+    const route = section?.toLowerCase();
     if (!route) return;
+    const scope =
+      Object.values(match.params)[0] ??
+      (segment ? segment.toLowerCase() : undefined);
     const params = new URLSearchParams(search);
-    const scope = match.params.scope;
     const prefix = scope === "group" ? params.get("prefix")?.trim() : undefined;
     if (!validScope(route, scope, prefix)) return;
-    void writeVisit({
+    const visit = {
       route,
       scope,
       prefix,
       params: selected(params, route, scope),
-    });
-  }, [pathname, search]);
+    };
+    void writeVisit(visit);
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) void writeVisit(visit);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [match, search]);
   return null;
 };
 
