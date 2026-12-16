@@ -5,7 +5,11 @@ import { useSearchParams } from "react-router";
 import type { Member } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { ReferenceToolbar, ReferenceWidgetFrame } from "@/features/reference";
+import {
+  referenceKeys,
+  ReferenceToolbar,
+  ReferenceWidgetFrame,
+} from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
@@ -29,10 +33,12 @@ export const MemberListWidget = ({
   const searchInputId = useId();
   const widgetUrl = useWidgetUrl(widgetId);
   const defaultSearch = config.q?.trim() ?? "";
-  const search = widgetUrl.read(searchParams, "q", [defaultSearch])[0] ?? "";
+  const search =
+    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
+    "";
   const defaultIncludeHidden = config.include_hidden ?? false;
   const includeHidden =
-    widgetUrl.read(searchParams, "hidden", [
+    widgetUrl.read(searchParams, referenceKeys.hidden, [
       String(defaultIncludeHidden),
     ])[0] === "true";
   const membersPage = useMembersResource({ includeHidden, q: search });

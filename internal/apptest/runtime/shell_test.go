@@ -30,6 +30,7 @@ func TestShellChoices(t *testing.T) {
 		}
 	}
 	for body, field := range map[string]string{
+		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[]}}`: "value.order must include Transactions",
 		`{}`:                                   "expected_revision",
 		`{"expected_revision":1,"value":null}`: "value",
 		`{"expected_revision":1,"value":{"use_default":true}}`: "value",

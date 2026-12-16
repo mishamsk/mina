@@ -196,7 +196,8 @@ func load[T any](setting *Setting[T], record householdconfig.Record) error {
 	return nil
 }
 
-func (s *Service) read(ctx context.Context) (State, error) {
+// Get resolves notices without changing saved choices.
+func (s *Service) Get(ctx context.Context) (State, error) {
 	catalog, err := s.pages.List(ctx)
 	if err != nil {
 		return State{}, err
@@ -260,16 +261,8 @@ func (st State) visibility() error {
 	return nil
 }
 
-// Get resolves notices without changing saved choices.
-func (s *Service) Get(ctx context.Context) (State, error) { return s.read(ctx) }
-
 // SetNavigation replaces the complete layout or resets it when nil.
 func (s *Service) SetNavigation(ctx context.Context, rev int64, v *Navigation) (int64, error) {
-	if v != nil {
-		if err := v.check(); err != nil {
-			return 0, services.InvalidRequest(err.Error())
-		}
-	}
 	return s.write(ctx, navigation, rev, v, nil)
 }
 
@@ -280,7 +273,7 @@ func (s *Service) SetDefaultPage(ctx context.Context, rev int64, v *DefaultPage)
 func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigation, d *DefaultPage) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st, err := s.read(ctx)
+	st, err := s.Get(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -319,7 +312,7 @@ func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigatio
 
 // ValidationFindings checks references after document validation, including before initialization.
 func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
-	st, err := s.read(ctx)
+	st, err := s.Get(ctx)
 	if err != nil {
 		return nil, err
 	}

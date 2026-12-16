@@ -40,7 +40,7 @@ func (s *strictServer) GetShell(ctx context.Context, _ openapi.GetShellRequestOb
 }
 func (s *strictServer) ReplaceNavigation(ctx context.Context, r openapi.ReplaceNavigationRequestObject) (openapi.ReplaceNavigationResponseObject, error) {
 	v := r.Body.Value
-	input := shell.Navigation{Hidden: v.Hidden, ShowFeaturedBalances: v.ShowFeaturedBalances}
+	input := shell.Navigation{Order: make([]shell.Item, 0, len(v.Order)), Hidden: v.Hidden, ShowFeaturedBalances: v.ShowFeaturedBalances}
 	for _, item := range v.Order {
 		input.Order = append(input.Order, shell.Item{Kind: string(item.Kind), PageID: item.PageId, Label: item.Label})
 	}
