@@ -649,23 +649,7 @@ export const AppShell = () => {
     "/templates",
     "/status",
   ].includes(location.pathname);
-  // Wait only for the initial handoff. Opening a dialog later must never
-  // unmount an editor or discard its live draft.
-  const [editorsReady, setEditorsReady] = useState(false);
-  useEffect(() => {
-    if (!authentication.householdReady) return;
-    const observer = new MutationObserver(resume);
-    function resume() {
-      if (hasActiveOverlay()) return;
-      observer.disconnect();
-      setEditorsReady(true);
-    }
-    observer.observe(document.body, { childList: true, subtree: true });
-    resume();
-    return () => observer.disconnect();
-  }, [authentication.householdReady]);
-  const editorVisible =
-    editorsReady && (entryModal.open || templateEditor.open);
+  const editorVisible = entryModal.open || templateEditor.open;
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
@@ -709,6 +693,7 @@ export const AppShell = () => {
   }, [definitionOriginPathname, location.pathname]);
   const [searchParams, setSearchParams] = useSearchParams();
   const entryParam = searchParams.get("entry");
+  const canLaunchEditor = authentication.householdReady && !entryParam;
   const previousEntryParamRef = useRef(entryParam);
   const closingEntryRef = useRef(false);
   const openingEntryUrlRef = useRef(false);
@@ -952,77 +937,93 @@ export const AppShell = () => {
 
     const routeAlreadyOpen =
       entryModal.requestedEntry === entryParam && entryModal.open;
-    if (routeAlreadyOpen) {
+    if (routeAlreadyOpen || !authentication.householdReady) {
       return;
     }
 
-    if (entryParam === "new") {
-      openTransactionEntryRoute(
-        entryParam,
-        undefined,
-        captureTransactionEntryLaunchContext(),
-      );
-      return;
-    }
-    if (entryParam.startsWith("new:")) {
-      const initialTab = createEntryTypes[entryParam.slice(4)];
-      if (initialTab) {
+    const launch = () => {
+      if (entryParam === "new") {
         openTransactionEntryRoute(
           entryParam,
-          initialTab,
+          undefined,
           captureTransactionEntryLaunchContext(),
         );
         return;
       }
-    }
+      if (entryParam.startsWith("new:")) {
+        const initialTab = createEntryTypes[entryParam.slice(4)];
+        if (initialTab) {
+          openTransactionEntryRoute(
+            entryParam,
+            initialTab,
+            captureTransactionEntryLaunchContext(),
+          );
+          return;
+        }
+      }
 
-    const match = savedEntryPattern.exec(entryParam);
-    if (!match) {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete("entry");
-          return next;
+      const match = savedEntryPattern.exec(entryParam);
+      if (!match) {
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.delete("entry");
+            return next;
+          },
+          { replace: true },
+        );
+        return;
+      }
+
+      const type = match[1] as "duplicate" | "edit" | "split";
+      const transactionId = Number(match[2]);
+      loadTransactionEntryRoute(
+        entryParam,
+        () => {
+          void fetchTransactionById(transactionId).then((result) => {
+            if (
+              result.data &&
+              !result.data.tombstoned_at &&
+              (type !== "edit" || result.data.lifecycle_status === "active") &&
+              (type !== "split" || canSplitTransaction(result.data))
+            ) {
+              resolveTransactionEntryRoute(entryParam, {
+                transaction: result.data,
+                type,
+              });
+              return;
+            }
+            failTransactionEntryRoute(
+              entryParam,
+              apiErrorMessage(
+                result.error,
+                type === "split"
+                  ? `Transaction #${transactionId} is unavailable for Split.`
+                  : type === "edit"
+                    ? `Transaction #${transactionId} is unavailable for Edit.`
+                    : `Transaction #${transactionId} could not be found.`,
+              ),
+            );
+          });
         },
-        { replace: true },
+        captureTransactionEntryLaunchContext(),
       );
+    };
+    // Only the URL can defer an editor. Leave the stores closed until the
+    // active overlay releases focus, and cancel if navigation changes.
+    if (!hasActiveOverlay()) {
+      launch();
       return;
     }
-
-    const type = match[1] as "duplicate" | "edit" | "split";
-    const transactionId = Number(match[2]);
-    loadTransactionEntryRoute(
-      entryParam,
-      () => {
-        void fetchTransactionById(transactionId).then((result) => {
-          if (
-            result.data &&
-            !result.data.tombstoned_at &&
-            (type !== "edit" || result.data.lifecycle_status === "active") &&
-            (type !== "split" || canSplitTransaction(result.data))
-          ) {
-            resolveTransactionEntryRoute(entryParam, {
-              transaction: result.data,
-              type,
-            });
-            return;
-          }
-          failTransactionEntryRoute(
-            entryParam,
-            apiErrorMessage(
-              result.error,
-              type === "split"
-                ? `Transaction #${transactionId} is unavailable for Split.`
-                : type === "edit"
-                  ? `Transaction #${transactionId} is unavailable for Edit.`
-                  : `Transaction #${transactionId} could not be found.`,
-            ),
-          );
-        });
-      },
-      captureTransactionEntryLaunchContext(),
-    );
+    const observer = new MutationObserver(() => {
+      if (hasActiveOverlay()) return;
+      observer.disconnect();
+      launch();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [
+    authentication.householdReady,
     entryModal.open,
     entryModal.requestedEntry,
     entryParam,
@@ -1132,6 +1133,7 @@ export const AppShell = () => {
   }, []);
 
   useEffect(() => {
+    if (!canLaunchEditor) return;
     const tabs: Readonly<Record<string, TransactionEntryType>> = {
       s: "spend",
       i: "income",
@@ -1203,7 +1205,7 @@ export const AppShell = () => {
       window.removeEventListener("visibilitychange", cancel);
       cancel();
     };
-  }, []);
+  }, [canLaunchEditor]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1404,9 +1406,9 @@ export const AppShell = () => {
           </MobileTableEditPanelProvider>
         </MobileTableControlsProvider>
       </main>
-      <CommandPalette />
+      <CommandPalette canLaunchEditor={canLaunchEditor} />
       <KeyboardShortcutsDialog />
-      {editorsReady && recurringDefinitionEditor.launch ? (
+      {recurringDefinitionEditor.launch ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
           definition={recurringDefinitionEditor.launch.definition}
@@ -1446,7 +1448,7 @@ export const AppShell = () => {
           }
         />
       ) : null}
-      {editorsReady && templateEditor.launch ? (
+      {templateEditor.launch ? (
         <TemplateEditorModal
           key={templateEditor.launch.key}
           launch={templateEditor.launch}
@@ -1492,7 +1494,7 @@ export const AppShell = () => {
         lookups={lookups.snapshot}
         lookupsErrorMessage={lookups.errorMessage}
         notice={entrySaveNotice}
-        open={editorsReady && entryModal.open}
+        open={entryModal.open}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
         returnFocusTo={entryModal.launch?.opener}

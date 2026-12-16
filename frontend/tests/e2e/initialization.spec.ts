@@ -30,7 +30,9 @@ test("setup survives reload and a different household at the same origin needs s
     await expect(country).toHaveValue("US");
     await currency.fill("EUR");
     await country.fill("D");
-    await country.press("Enter");
+    await page
+      .getByRole("button", { name: "Initialize household" })
+      .press("Enter");
     await expect(country).toHaveAccessibleDescription(/ISO 3166-1/);
     await expect(country).toBeFocused();
     await country.fill("DE");

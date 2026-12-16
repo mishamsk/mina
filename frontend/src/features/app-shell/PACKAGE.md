@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Keep navigation and unrelated lists available while household settings load. Mount amount views and editors only with confirmed household codes. Pending editors leave independent routes and compact navigation available and wait for active overlays to close.
+- Keep navigation and unrelated lists available while household settings load. Wait for confirmed household codes before mounting amount views or enabling manual editor launches. Only an explicit entry URL can wait for settings or an active overlay to close. Until launch, editor stores stay closed and compact navigation remains available.
 
 - Keyboard help renders Global before mounted page/overlay groups, stacks above entry/template modals and below confirmations, initially focuses the catalog without a ring or tooltip, scrolls it with arrow/page keys and Home/End from any dialog focus target, and restores the captured opener if still visible, otherwise the active transaction dialog or route heading.
 - Palette and help-close shortcut hints open only on pointer hover; palette hints disclose overlay/editor suppression, while keyboard focus in the collapsed rail still reveals the palette's name alone.

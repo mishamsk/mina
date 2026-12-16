@@ -20,6 +20,7 @@ import {
   openEditTemplateEditor,
   openNewTemplateEditor,
   restructureTransactionTemplates,
+  useAuthenticationView,
   useTemplateEditorView,
 } from "@/store";
 
@@ -48,6 +49,8 @@ export const TemplateListWidget = ({
   const [notice, setNotice] = useState<Notice>();
   const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const templateEditor = useTemplateEditorView();
+  const canLaunchEditor =
+    useAuthenticationView().householdReady && !searchParams.get("entry");
 
   const showNotice = (message: string) => {
     setNotice((current) => ({
@@ -114,6 +117,7 @@ export const TemplateListWidget = ({
       action={
         <Button
           type="button"
+          disabled={!canLaunchEditor}
           data-template-editor-restore-target
           onClick={(event) => {
             openNewTemplateEditor(event.currentTarget);
@@ -138,6 +142,7 @@ export const TemplateListWidget = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
+          canLaunchEditor={canLaunchEditor}
           searchInputId={searchInputId}
           onCreateTemplate={openNewTemplateEditor}
           onEditTemplate={(template, opener) => {

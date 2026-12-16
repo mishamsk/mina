@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ export const SetupScreen = ({
 }) => {
   const [currency, setCurrency] = useState("USD");
   const [country, setCountry] = useState("US");
+  const form = useRef<HTMLFormElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -22,6 +23,12 @@ export const SetupScreen = ({
   const countryError = error?.startsWith("inflation_country ")
     ? error
     : undefined;
+  useEffect(() => {
+    if (currencyError || countryError)
+      form.current
+        ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+        ?.focus();
+  }, [currencyError, countryError]);
   const generalError =
     checkError ?? (currencyError || countryError ? undefined : error);
   return (
@@ -49,6 +56,7 @@ export const SetupScreen = ({
               </Button>
             ) : (
               <form
+                ref={form}
                 className="grid gap-4"
                 onSubmit={(event) => {
                   event.preventDefault();
