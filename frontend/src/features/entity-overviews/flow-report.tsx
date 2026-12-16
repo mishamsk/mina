@@ -591,7 +591,8 @@ const FlowWindowControl = ({
   // During a drag only the thumbs have a draft. It is cleared in the bubbling
   // pointer-up handler that runs just before Radix commits, so the commit still
   // sees the dragged values. Released drags and keyboard commits then follow the
-  // outstanding selection until the server accepts or rejects it.
+  // outstanding selection until the server accepts or rejects it. The draft holds
+  // period ordinals, so history bounds arriving mid-drag keep its calendar dates.
   const [drag, setDrag] = useState<[number, number]>();
   const endPeriod =
     selection.grain === grain && selection.anchorDate
@@ -605,7 +606,13 @@ const FlowWindowControl = ({
     startPeriod - domainStart,
     endPeriod - domainStart,
   ];
-  const windowValue = drag ?? selectedWindow;
+  const windowValue: [number, number] = drag
+    ? [drag[0] - domainStart, drag[1] - domainStart]
+    : selectedWindow;
+  const draftPeriods = ([start, end]: [number, number]): [number, number] => [
+    domainStart + start,
+    domainStart + end,
+  ];
   const maximumSteps = grain === "month" ? 23 : undefined;
   const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
 
@@ -686,11 +693,11 @@ const FlowWindowControl = ({
           max={domainMaximum}
           min={0}
           minStepsBetweenThumbs={minimumSteps}
-          onPointerDownCapture={() => setDrag(windowValue)}
+          onPointerDownCapture={() => setDrag(draftPeriods(windowValue))}
           onPointerUp={() => setDrag(undefined)}
           onPointerCancel={() => setDrag(undefined)}
           onValueChange={(values) =>
-            setDrag((current) => current && boundedWindow(values))
+            setDrag((current) => current && draftPeriods(boundedWindow(values)))
           }
           onValueCommit={(values) => {
             const [start, end] = boundedWindow(values);
@@ -1303,7 +1310,15 @@ const FlowReportController = ({
   // Exclusions outlived their ranked window: clear them like any control change, so a newer selection wins and a
   // failure shows its error and Retry.
   useEffect(() => {
-    if (!staleExclusionReset || pending || errorMessage) return;
+    // Only this reset's own failure waits for Retry; an unrelated failed control does not block it.
+    if (
+      !staleExclusionReset ||
+      pending ||
+      (errorMessage &&
+        failedSelection.current?.selection === staleExclusionReset)
+    ) {
+      return;
+    }
     let active = true;
     queueMicrotask(() => {
       if (active) void requestReport(staleExclusionReset);
