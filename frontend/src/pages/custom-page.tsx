@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { Navigate, useParams } from "react-router";
+import { Navigate, useParams, useSearchParams } from "react-router";
 
 import { PageHelp } from "@/components/page-help";
 import { PageHeader } from "@/features/app-shell";
@@ -18,9 +18,11 @@ export const CustomPage = () => {
 };
 
 const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
+  const [params] = useSearchParams();
+  const initialEntry = useRef(params.get("entry"));
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    if (document.activeElement === document.body)
+    if (!initialEntry.current && document.activeElement === document.body)
       heading.current?.focus({ preventScroll: true });
   }, []);
   const page = usePageDefinition(pageId);

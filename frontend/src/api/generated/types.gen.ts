@@ -2898,6 +2898,10 @@ export type DeleteNavigationErrors = {
      */
     401: ErrorResponse;
     /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
      * The route does not support the requested method.
      */
     405: ErrorResponse;
@@ -2934,6 +2938,10 @@ export type ReplaceNavigationErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
     /**
      * The route does not support the requested method.
      */
@@ -2974,6 +2982,10 @@ export type DeleteDefaultPageErrors = {
      */
     401: ErrorResponse;
     /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
      * The route does not support the requested method.
      */
     405: ErrorResponse;
@@ -3010,6 +3022,10 @@ export type ReplaceDefaultPageErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
     /**
      * The route does not support the requested method.
      */

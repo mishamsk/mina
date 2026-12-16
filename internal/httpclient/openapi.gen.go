@@ -20039,6 +20039,7 @@ type DeleteDefaultPageResponse struct {
 	JSON200      *ShellRevision
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
 	JSON412      *PreconditionFailed
 }
@@ -20073,6 +20074,7 @@ type ReplaceDefaultPageResponse struct {
 	JSON200      *ShellRevision
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
 	JSON412      *PreconditionFailed
 }
@@ -20107,6 +20109,7 @@ type DeleteNavigationResponse struct {
 	JSON200      *ShellRevision
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
 	JSON412      *PreconditionFailed
 }
@@ -20141,6 +20144,7 @@ type ReplaceNavigationResponse struct {
 	JSON200      *ShellRevision
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
 	JSON412      *PreconditionFailed
 }
@@ -27527,6 +27531,13 @@ func ParseDeleteDefaultPageResponse(rsp *http.Response) (*DeleteDefaultPageRespo
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -27580,6 +27591,13 @@ func ParseReplaceDefaultPageResponse(rsp *http.Response) (*ReplaceDefaultPageRes
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed
@@ -27635,6 +27653,13 @@ func ParseDeleteNavigationResponse(rsp *http.Response) (*DeleteNavigationRespons
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -27688,6 +27713,13 @@ func ParseReplaceNavigationResponse(rsp *http.Response) (*ReplaceNavigationRespo
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed

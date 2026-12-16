@@ -196,11 +196,9 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
 		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil {
-			switch opts.MatchedRoute.Route.Operation.OperationID {
-			case "replaceNavigation", "replaceDefaultPage":
-				return schemaFieldError(schemaErr, "body")
-			case "putPage":
-				return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+			switch operation := opts.MatchedRoute.Route.Operation.OperationID; operation {
+			case "replaceNavigation", "replaceDefaultPage", "putPage":
+				return bodySchemaErrorMessage(r, schemaErr, operation, clock)
 			}
 		}
 		if requestErr.RequestBody != nil {
@@ -263,16 +261,18 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 	_, _ = w.body.WriteTo(dst)
 }
 
-// pageDefinitionErrorMessage names the indexed field of a page definition the schema rejected. Errors inside a widget
-// union say only that no branch matched, so the pages decoder reports those from the restored request body.
-func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time) string {
+func bodySchemaErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, operation string, clock Clock) string {
 	// Schema validation can fail on the first value before the binding guard runs.
 	data, err := io.ReadAll(r.Body)
 	if err != nil || !json.Valid(data) {
 		return "invalid JSON request body"
 	}
+	if operation != "putPage" {
+		return schemaFieldError(schemaErr, "body")
+	}
+	// Only the pages decoder can identify a field inside a rejected widget union.
 	if schemaErr.SchemaField == "oneOf" {
-		if _, err := pages.Decode(data, now); err != nil {
+		if _, err := pages.Decode(data, clock.Now()); err != nil {
 			return err.Error()
 		}
 	}
