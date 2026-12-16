@@ -11,6 +11,7 @@ export interface PageRecordView {
   readonly errorMessage: string | undefined;
   readonly missing: boolean;
   readonly record: PageRecord | undefined;
+  readonly visit?: symbol;
 }
 
 interface PagesState {
@@ -52,10 +53,14 @@ const setPageRecordView = (
     `PagesStore/${action}`,
   );
 
-export const setPageRecord = (pageId: string, record: PageRecord): void =>
+export const setPageRecord = (
+  pageId: string,
+  record: PageRecord,
+  visit: symbol,
+): void =>
   setPageRecordView(
     pageId,
-    { errorMessage: undefined, missing: false, record },
+    { errorMessage: undefined, missing: false, record, visit },
     "setPageRecord",
   );
 

@@ -780,10 +780,16 @@ export const TransactionBrowser = ({
       : transactionDefaultsLoadingLabel,
     redispatchEscape: !amountDraftRetained,
   };
-  const pageButtonTooltip =
-    paginationTooltip.disabled && pagingDisabledReason
-      ? { label: pagingDisabledReason, focusable: true }
-      : paginationTooltip;
+  const pagingPending = !ready || Boolean(pagingDisabledReason);
+  const pageButtonTooltip = {
+    ...paginationTooltip,
+    asChild: !amountDraftRetained,
+    disabled: !pagingPending && !amountDraftRetained,
+    label:
+      paginationTooltip.disabled && pagingDisabledReason
+        ? pagingDisabledReason
+        : paginationTooltip.label,
+  };
   const visibleTransactions = useMemo(() => {
     const current = [...(transactions ?? [])];
     const currentIDs = new Set(
@@ -2662,12 +2668,10 @@ export const TransactionBrowser = ({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={onPreviousPage}
+                      onClick={pagingPending ? undefined : onPreviousPage}
+                      aria-disabled={pagingPending || undefined}
                       disabled={
-                        !ready ||
-                        Boolean(pagingDisabledReason) ||
-                        amountDraftRetained ||
-                        page <= 1
+                        amountDraftRetained || (!pagingPending && page <= 1)
                       }
                     >
                       Previous
@@ -2678,12 +2682,10 @@ export const TransactionBrowser = ({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={onNextPage}
+                      onClick={pagingPending ? undefined : onNextPage}
+                      aria-disabled={pagingPending || undefined}
                       disabled={
-                        !ready ||
-                        Boolean(pagingDisabledReason) ||
-                        amountDraftRetained ||
-                        !hasNextPage
+                        amountDraftRetained || (!pagingPending && !hasNextPage)
                       }
                     >
                       Next
