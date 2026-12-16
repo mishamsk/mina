@@ -24,7 +24,7 @@ func TestSQLWidget(t *testing.T) {
 	const definition = `{"id":"custom_report","title":"Review","widgets":[{"id":"food","kind":"sql","config":{"query":%q,"display":"trend"}},{"id":"balances","kind":"balances","config":{}},{"id":"broken","kind":"sql","config":{"query":"SELECT missing_field FROM category","display":"table"}}]}`
 	saved := fmt.Sprintf(definition, query)
 	putPage(t, c, "custom_report", saved)
-	for _, unsafe := range []string{"SELECT 1; -- note", "SELECT 1;;", "DELETE FROM category", "SELECT 1; SELECT 2", "select * from main.account", "with bad as (select * from page) select 1", "select * from read_csv('file')", "select nextval('x')", "select * from x", "select ?", "select * from range(current_setting('threads'))"} {
+	for _, unsafe := range []string{"SELECT 1e400", "SELECT 1; -- note", "SELECT 1;;", "DELETE FROM category", "SELECT 1; SELECT 2", "select * from main.account", "with bad as (select * from page) select 1", "select * from read_csv('file')", "select nextval('x')", "select * from x", "select ?", "select * from range(current_setting('threads'))"} {
 		r, err := c.REST().PutPageWithBodyWithResponse(ctx, "custom_report", "application/json", strings.NewReader(fmt.Sprintf(definition, unsafe)))
 		requireClientResponse(t, unsafe, err, r.StatusCode(), 400, r.Body)
 		if !strings.Contains(string(r.Body), "widgets[0].config.query") {
@@ -66,6 +66,7 @@ func TestSQLPreview(t *testing.T) {
 		{"SELECT CAST(date_trunc('quarter', DATE '2026-05-31') - INTERVAL 1 QUARTER AS DATE)", "table", 200, "2026-01-01"},
 		{"SELECT fqn FROM category WHERE fqn ILIKE 'travel!_%' ESCAPE '!'", "table", 200, "fqn"},
 		{"SELECT * FROM", "table", 400, "position"},
+		{"SELECT 1 WHERE 1e999 > 0", "table", 400, "query"},
 		{"SELECT 1.0 / 2", "table", 400, "DECIMAL"},
 		{"SELECT 1", "trend", 400, "display"},
 		{"SELECT current_date, 1 FROM range(2)", "trend", 400, "increasing"},
