@@ -240,6 +240,9 @@ export const hydrateAuthentication = async (): Promise<void> => {
   }
   useAuthenticationStore.setState(
     {
+      ...(result.data.enabled && !result.data.authenticated
+        ? initialAuthenticationState
+        : {}),
       phase: !result.data.enabled
         ? "disabled"
         : result.data.authenticated
@@ -252,7 +255,7 @@ export const hydrateAuthentication = async (): Promise<void> => {
   );
   if (
     (!result.data.enabled || result.data.authenticated) &&
-    !getAuthenticationSnapshot().initialized
+    !getAuthenticationSnapshot().householdReady
   ) {
     await checkInitialization();
   }
@@ -316,6 +319,13 @@ export const logoutAuthentication = async (): Promise<string | undefined> => {
   if (result.error) {
     return apiErrorMessage(result.error, "Logout failed.");
   }
-  setAuthenticationLost();
+  advanceAuthenticationGeneration();
+  const logoutGeneration = getAuthenticationGeneration();
+  try {
+    await hydrateAuthentication();
+  } catch {
+    if (logoutGeneration === getAuthenticationGeneration())
+      setAuthenticationLost();
+  }
   return undefined;
 };

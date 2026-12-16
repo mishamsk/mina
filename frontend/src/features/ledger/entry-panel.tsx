@@ -336,17 +336,19 @@ const blankSpendMerchantDraft = (): SpendMerchantDraft => ({
   draftId: newJournalRecordDraftId(),
 });
 
-const blankTabDraft = (): TransactionEntryTabDraft => ({
+const blankTabDraft = (
+  currency = baseCurrency(),
+): TransactionEntryTabDraft => ({
   amount: "",
   boughtAccountId: undefined,
   boughtAmount: "",
-  boughtCurrency: baseCurrency() === "EUR" ? "USD" : "EUR",
+  boughtCurrency: currency === "EUR" ? "USD" : "EUR",
   categoryId: undefined,
   chargeAccountId: undefined,
   chargeAmount: "",
   chargeCategoryId: undefined,
   chargeEnabled: false,
-  currency: baseCurrency(),
+  currency,
   date: "",
   destinationAccountId: undefined,
   fundingAccountId: undefined,
@@ -360,16 +362,20 @@ const blankTabDraft = (): TransactionEntryTabDraft => ({
   tagIds: [],
 });
 
-const blankSpendTabDraft = (): TransactionEntryTabDraft => ({
-  ...blankTabDraft(),
+const blankSpendTabDraft = (
+  currency = baseCurrency(),
+): TransactionEntryTabDraft => ({
+  ...blankTabDraft(currency),
   spendMerchants: [blankSpendMerchantDraft()],
 });
 
-const blankRecordRowDraft = (): JournalRecordRowDraft => ({
+const blankRecordRowDraft = (
+  currency = baseCurrency(),
+): JournalRecordRowDraft => ({
   accountId: undefined,
   amount: "",
   categoryId: undefined,
-  currency: baseCurrency(),
+  currency,
   draftId: newJournalRecordDraftId(),
   memberId: undefined,
   memo: "",
@@ -389,9 +395,11 @@ const blankRecordRowDraft = (): JournalRecordRowDraft => ({
   tagIds: [],
 });
 
-const blankAdvancedDraft = (): AdvancedTransactionEntryDraft => ({
+const blankAdvancedDraft = (
+  currency = baseCurrency(),
+): AdvancedTransactionEntryDraft => ({
   date: "",
-  records: [blankRecordRowDraft(), blankRecordRowDraft()],
+  records: [blankRecordRowDraft(currency), blankRecordRowDraft(currency)],
 });
 
 const amountWithSign = (
@@ -625,15 +633,15 @@ const advancedDraftFromShorthandReplacement = (
   };
 };
 
-const defaultDraft = (): TransactionEntryDraft => ({
+const defaultDraft = (currency = baseCurrency()): TransactionEntryDraft => ({
   activeTab: "spend",
-  advanced: blankAdvancedDraft(),
+  advanced: blankAdvancedDraft(currency),
   tabs: {
-    income: blankTabDraft(),
-    refund: blankTabDraft(),
-    spend: blankSpendTabDraft(),
-    transfer: blankTabDraft(),
-    exchange: blankTabDraft(),
+    income: blankTabDraft(currency),
+    refund: blankTabDraft(currency),
+    spend: blankSpendTabDraft(currency),
+    transfer: blankTabDraft(currency),
+    exchange: blankTabDraft(currency),
   },
 });
 
@@ -890,7 +898,7 @@ const migrateStoredDraft = (
   }
 
   if ("tabs" in storedDraft && "activeTab" in storedDraft) {
-    return {
+    const migrated: TransactionEntryDraft = {
       activeTab: entryTypes.includes(storedDraft.activeTab)
         ? storedDraft.activeTab
         : "spend",
@@ -912,6 +920,22 @@ const migrateStoredDraft = (
         exchange: migrateStoredTabDraft(storedDraft.tabs.exchange, "exchange"),
       },
     };
+    // Full USD-era drafts included every tab and the old journal source fields.
+    // A sparse draft can contain an explicit USD-only edit, so leave it alone.
+    const row = storedDraft.advanced?.records[0];
+    if (
+      row &&
+      !("sourceAmountBase" in row) &&
+      entryTypes.every((tab) => tab === "advanced" || storedDraft.tabs[tab])
+    ) {
+      const entered = savedEntry(migrated, defaultDraft("USD"));
+      return {
+        activeTab: migrated.activeTab,
+        advanced: entered.advanced ?? nextDraft.advanced,
+        tabs: { ...nextDraft.tabs, ...entered.tabs },
+      };
+    }
+    return migrated;
   }
 
   return {
@@ -1216,9 +1240,12 @@ const draftUserInput = (draft: TransactionEntryDraft) => ({
 });
 
 // Only entered data should carry currencies across households at this origin.
-const savedEntry = (draft: TransactionEntryDraft): SavedEntry => {
+const savedEntry = (
+  draft: TransactionEntryDraft,
+  baseline = defaultDraft(),
+): SavedEntry => {
   const input = draftUserInput(draft);
-  const blank = draftUserInput(defaultDraft());
+  const blank = draftUserInput(baseline);
   const tabs: SavedEntry["tabs"] = {};
   for (const tab of entryTypes) {
     if (

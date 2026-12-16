@@ -102,7 +102,6 @@ import {
   upsertTransactionTemplate,
   useAuthenticationView,
   useCommandPaletteOpen,
-  useKeyboardShortcutsStore,
   useLastTransactionsPageSearch,
   usePreferencesView,
   useRecurringDefinitionEditorView,
@@ -650,18 +649,23 @@ export const AppShell = () => {
     "/templates",
     "/status",
   ].includes(location.pathname);
-  const helpOpen = useKeyboardShortcutsStore((state) => state.open);
-  // Delay the first editor mount under a higher overlay. Once mounted,
-  // opening help must leave the editor and its draft intact.
+  // Wait only for the initial handoff. Opening a dialog later must never
+  // unmount an editor or discard its live draft.
   const [editorsReady, setEditorsReady] = useState(false);
-  if (
-    !editorsReady &&
-    authentication.householdReady &&
-    !helpOpen &&
-    !commandPaletteOpen
-  ) {
-    setEditorsReady(true);
-  }
+  useEffect(() => {
+    if (!authentication.householdReady) return;
+    const observer = new MutationObserver(resume);
+    function resume() {
+      if (hasActiveOverlay()) return;
+      observer.disconnect();
+      setEditorsReady(true);
+    }
+    observer.observe(document.body, { childList: true, subtree: true });
+    resume();
+    return () => observer.disconnect();
+  }, [authentication.householdReady]);
+  const editorVisible =
+    editorsReady && (entryModal.open || templateEditor.open);
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
@@ -1326,10 +1330,7 @@ export const AppShell = () => {
             <div
               className={cn(
                 "roomy-shell:hidden fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col gap-2 border-t-2 border-[var(--border-ink)] bg-[var(--frame)] px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-                (commandPaletteOpen ||
-                  entryModal.open ||
-                  templateEditor.open) &&
-                  "hidden",
+                (commandPaletteOpen || editorVisible) && "hidden",
               )}
               data-mobile-app-toolbar
             >
@@ -1570,7 +1571,7 @@ export const AppShell = () => {
           });
         }}
       />
-      {!entryModal.open && !templateEditor.open ? (
+      {!editorVisible ? (
         <Toast
           key={entrySaveNotice?.id ?? "empty"}
           className={
@@ -1589,7 +1590,7 @@ export const AppShell = () => {
           }}
         />
       ) : null}
-      {!entryModal.open && !templateEditor.open ? (
+      {!editorVisible ? (
         <Toast
           containerClassName="compact-shell:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] bottom-16 z-[80]"
           className="text-destructive"

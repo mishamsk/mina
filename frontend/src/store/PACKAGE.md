@@ -12,7 +12,7 @@
 - Shortcut groups and help launches stay transient; closing help retains the launch opener for close-time focus restoration.
 
 - Bootstrap installs protected-request invalidation before loading authentication, then settles UI persistence before the app shell replaces its splash state; failure becomes bootstrap state rather than preventing the shell from mounting.
-- Authentication generation rejects late status and logout completions so an older request cannot restore a superseded session state.
+- Successful logout checks whether authentication remains enabled before leaving the shell. Authentication generation rejects late status and logout completions so an older request cannot restore a superseded session state.
 - Preference writes update memory first; an IndexedDB failure leaves that value active and records the persistence error.
 - A background transaction-page refresh replaces its snapshot only when it still matches the snapshot captured at refresh start and clears only the page error captured with that snapshot; other loaded pages remain stale until their owner refetches them.
 - Recurring-definition invalidation replaces loaded page identities and marks them stale without discarding their transaction snapshots; inline snapshot updates preserve that staleness until the owning resource refreshes.

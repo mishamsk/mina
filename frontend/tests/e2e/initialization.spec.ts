@@ -44,7 +44,9 @@ test("setup survives reload and a different household at the same origin needs s
       ["Inflation country", "DE"],
     ] as const) {
       const term = page.getByText(label, { exact: true });
-      await expect(term.locator("+ dd")).toHaveText(value);
+      const detail = term.locator("+ dd");
+      await expect(detail).toBeVisible();
+      await expect(detail).toHaveText(value);
       await expect(page.getByLabel(label)).toHaveCount(0);
     }
 
@@ -141,6 +143,33 @@ test("signing back in at the same origin loads the new household's totals", asyn
   try {
     await signIn(page, next);
     await expect(spend).toHaveText(/[1-9].*USD/);
+  } finally {
+    await next.cleanup();
+  }
+});
+
+test("logging out after authentication is disabled returns focus to the shell", async ({
+  page,
+}) => {
+  const first = await createTestBackend({ authentication: true });
+  const url = new URL("/settings", first.baseURL);
+  const logout = page.getByRole("button", { name: "Log out" });
+  try {
+    await page.goto(url.href);
+    await signIn(page, first);
+    await expect(
+      page.getByRole("heading", { name: "Household", exact: true }),
+    ).toBeVisible();
+  } finally {
+    await first.cleanup();
+  }
+  const next = await createTestBackend({ port: url.port });
+  try {
+    await logout.click();
+    await expect(logout).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Settings", exact: true }),
+    ).toBeFocused();
   } finally {
     await next.cleanup();
   }
