@@ -91,7 +91,14 @@ operations:
       description: Read a page's current definition, its source and notices for saved references that no longer resolve. Pass view=default to read Mina's built-in definition of an overridden page. To change a page, edit structuredContent.body.definition and pass it as body to pages_put.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   previewSQLWidget:
-    cli: {state: exposed, name: preview-sql}
+    cli:
+      state: exposed
+      name: preview-sql
+      description: |-
+        Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.
+        Preview the widget with mina client pages preview-sql --json @config.json.
+        Run mina client pages get <page_id> and edit the returned definition object.
+        Save that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.
     mcp:
       state: exposed
       name: preview_sql
