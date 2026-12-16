@@ -3243,7 +3243,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/pages/sql/preview",
 			Summary:     "Preview a read-only SQL widget before saving.",
-			Description: "Inspect mina db schema, GET /api/accounting-schema or schema_get (includes unsupported tables). Preview, edit the latest pages_get definition and replace the whole page with pages_put.",
+			Description: "Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.\nPreview the widget with mina client pages preview-sql --json @config.json.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
 			CLI:         CLIOperation{Area: "pages", Name: "preview-sql"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
