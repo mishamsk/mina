@@ -129,7 +129,11 @@ export const deleteTransactionEntryDraft = async (): Promise<void> => {
 
 export const readInitialization = async (): Promise<boolean> => {
   const database = await openMinaUiDb();
-  return (await database.get("ui_preferences", "initialized")) === true;
+  try {
+    return (await database.get("ui_preferences", "initialized")) === true;
+  } catch {
+    return false;
+  }
 };
 
 export const cacheInitialization = async (

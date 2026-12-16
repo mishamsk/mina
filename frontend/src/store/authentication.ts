@@ -98,7 +98,7 @@ export const checkInitialization = async (): Promise<void> => {
     false,
     "AuthenticationStore/checkInitialization",
   );
-  const cached = await readInitialization().catch(() => false);
+  const cached = await readInitialization();
   if (generation !== getAuthenticationGeneration()) return;
   if (cached) {
     useAuthenticationStore.setState(
@@ -110,7 +110,7 @@ export const checkInitialization = async (): Promise<void> => {
   }
   const result = await getInitialization();
   if (generation !== getAuthenticationGeneration()) return;
-  if (result.data) {
+  if (typeof result.data?.initialized === "boolean") {
     setInitialization(result.data.initialized);
   } else {
     useAuthenticationStore.setState(
