@@ -54,34 +54,36 @@ const WidgetNotices = ({
   </ul>
 );
 
+/** On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never remounts it. */
 const HostedWidget = ({
   notices,
   pageId,
   widget,
 }: {
-  readonly notices: readonly PageNotice[];
+  readonly notices: readonly PageNotice[] | undefined;
   readonly pageId: string;
   readonly widget: PageWidget;
 }) => {
   const Widget = widgetRegistry[widget.kind] as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
-  const widgetNotices = notices.filter(
-    (notice) => notice.widget_id === widget.id,
-  );
   const rendered = (
     <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />
   );
-  return widgetNotices.length > 0 ? (
+  if (!notices) return rendered;
+  const widgetNotices = notices.filter(
+    (notice) => notice.widget_id === widget.id,
+  );
+  return (
     <div
       className="flex min-w-0 flex-col gap-3"
-      data-testid="widget-with-notices"
+      data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
     >
-      <WidgetNotices notices={widgetNotices} />
+      {widgetNotices.length > 0 ? (
+        <WidgetNotices notices={widgetNotices} />
+      ) : null}
       {rendered}
     </div>
-  ) : (
-    rendered
   );
 };
 
@@ -90,7 +92,7 @@ const WidgetRows = ({
   notices,
 }: {
   readonly definition: PageDefinition;
-  readonly notices: readonly PageNotice[];
+  readonly notices: readonly PageNotice[] | undefined;
 }) =>
   widgetRows(definition.widgets).map((row) => {
     const [first] = row;
@@ -132,7 +134,7 @@ const WidgetRows = ({
 /** Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices above it, and tells them which widget is primary. */
 export const WidgetHost = ({
   definition,
-  notices = [],
+  notices,
 }: {
   readonly definition: PageDefinition;
   readonly notices?: readonly PageNotice[];

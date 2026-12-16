@@ -97,6 +97,7 @@ export {
   useMembersStore,
 } from "./members";
 export {
+  getLoadedPageWidgets,
   getPagesSnapshot,
   type PageRecordView,
   setPageRecord,

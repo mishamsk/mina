@@ -2,7 +2,9 @@ import { useEffect } from "react";
 
 import { apiErrorMessage, fetchTransactionMonthTotalsByMonth } from "@/api";
 import {
+  getLoadedPageWidgets,
   getLoadedWidgetResourceKeys,
+  invalidateWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -31,11 +33,16 @@ const loadMonthPulse = async (month: string): Promise<void> => {
   );
 };
 
-/** Mutation refresh fan-out: reloads loaded months and never bootstraps one. */
+/** Mutation refresh fan-out: reloads loaded months and never bootstraps one; with no loaded page showing the pulse they retire. */
 export const refreshMonthPulses = async (): Promise<void> => {
-  await Promise.all(
-    getLoadedWidgetResourceKeys("monthPulse").map(loadMonthPulse),
-  );
+  const loaded = getLoadedWidgetResourceKeys("monthPulse");
+  if (
+    !getLoadedPageWidgets().some(({ widget }) => widget.kind === "month_pulse")
+  ) {
+    for (const key of loaded) invalidateWidgetResource("monthPulse", key);
+    return;
+  }
+  await Promise.all(loaded.map(loadMonthPulse));
 };
 
 export const retryMonthPulse = (month: string): Promise<void> =>

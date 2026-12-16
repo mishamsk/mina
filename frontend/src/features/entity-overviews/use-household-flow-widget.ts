@@ -13,8 +13,8 @@ import {
 } from "@/api";
 import {
   clearHouseholdFlowWidgetSessions,
+  getLoadedPageWidgets,
   getLoadedWidgetResourceKeys,
-  getPagesSnapshot,
   getWidgetResource,
   getWidgetsSnapshot,
   invalidateWidgetResource,
@@ -66,45 +66,48 @@ const commitFlowSelection = (
   before: FlowResources,
   sourceKey?: string,
 ) => {
+  const session = getWidgetsSnapshot().householdFlowSessions[widgetKey];
+  // A response for a replaced definition leaves the replacement's session alone.
+  if (
+    session &&
+    householdFlowRequestKey(session.config) !== householdFlowRequestKey(config)
+  ) {
+    return;
+  }
   const controls = householdFlowSelectionQuery(
     householdFlowSelectionFromDataset(dataset, { anchor_date: anchorDate }),
   );
   const query = householdFlowWidgetQuery(config, controls);
   const key = householdFlowRequestKey(query);
   const destination = getWidgetResource("householdFlow", key);
+  const sourceRefreshed =
+    sourceKey !== undefined &&
+    getWidgetResource("householdFlow", sourceKey).generation !==
+      before[sourceKey]?.generation;
   // Follow the chosen controls, but never publish old totals over a newer read.
   // The accepted key may differ from the requested one after exclusions clear.
   if (
     !destination.loading &&
     destination.generation === (before[key]?.generation ?? 0)
   ) {
-    if (
-      sourceKey &&
-      getWidgetResource("householdFlow", sourceKey).generation !==
-        before[sourceKey]?.generation
-    ) {
-      void loadHouseholdFlow(query, dataset);
-    } else {
-      setWidgetResource("householdFlow", key, { dataset });
-    }
+    setWidgetResource("householdFlow", key, { dataset });
+    // A refresh landed during the request, so the shown response is reread in place.
+    if (sourceRefreshed) void loadHouseholdFlow(query, dataset);
   }
   setHouseholdFlowWidgetSession(widgetKey, { config, controls });
 };
 
+/**
+ * Reads one request. `previous` is the report its widgets already displayed; a read that moves the effective anchor or
+ * CPI disclosure clears their exclusions. Without one, as for a newly opened widget, the request reads as on reload.
+ */
 const loadHouseholdFlow = async (
   query: HouseholdFlowReportQuery,
-  basis?: HouseholdFlowDataset,
+  previous: HouseholdFlowDataset | undefined,
 ): Promise<void> => {
   const before = getWidgetsSnapshot().resources.householdFlow;
   const key = householdFlowRequestKey(query);
   const generation = setWidgetResourceLoading("householdFlow", key);
-  // Like a reload, a snapshot from an earlier month is no basis for clearing saved exclusions.
-  const cached = before[key];
-  const previous =
-    basis ??
-    (cached?.loadedMonth === localYearMonth()
-      ? cached.snapshot?.dataset
-      : undefined);
   const result = await fetchFlowReportForDisplayed(
     previous,
     undefined,
@@ -163,17 +166,15 @@ const loadHouseholdFlow = async (
 /** Configuration key of every household flow widget in a loaded page definition, by widget state key. */
 const loadedFlowWidgetConfigKeys = (): ReadonlyMap<string, string> =>
   new Map(
-    Object.entries(getPagesSnapshot().records).flatMap(([pageId, view]) =>
-      (view.record?.definition.widgets ?? []).flatMap((widget) =>
-        widget.kind === "flow_report"
-          ? [
-              [
-                widgetStateKey(pageId, widget.id),
-                householdFlowRequestKey(widget.config),
-              ] as const,
-            ]
-          : [],
-      ),
+    getLoadedPageWidgets().flatMap(({ pageId, widget }) =>
+      widget.kind === "flow_report"
+        ? [
+            [
+              widgetStateKey(pageId, widget.id),
+              householdFlowRequestKey(widget.config),
+            ] as const,
+          ]
+        : [],
     ),
   );
 
@@ -206,7 +207,13 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
     if (!queries.has(key)) invalidateWidgetResource("householdFlow", key);
   }
   await Promise.all(
-    [...queries.values()].map((query) => loadHouseholdFlow(query)),
+    [...queries.values()].map((query) =>
+      loadHouseholdFlow(
+        query,
+        getWidgetResource("householdFlow", householdFlowRequestKey(query))
+          .snapshot?.dataset,
+      ),
+    ),
   );
 };
 
@@ -238,12 +245,18 @@ export const useHouseholdFlowWidget = (
     }
   }, [config, sameConfig, widgetKey]);
 
+  // A widget whose session displayed this report compares against it; a newly opened one reads as on reload.
   useEffect(() => {
     if (!widgetResourceNeedsLoad("householdFlow", requestKey)) {
       return;
     }
-    void loadHouseholdFlow(householdFlowQueryFromKey(requestKey));
-  }, [requestKey, month]);
+    void loadHouseholdFlow(
+      householdFlowQueryFromKey(requestKey),
+      sameConfig
+        ? getWidgetResource("householdFlow", requestKey).snapshot?.dataset
+        : undefined,
+    );
+  }, [requestKey, month, sameConfig]);
 
   const loadSelection = useCallback(
     async (selection: HouseholdFlowSelection) => {
@@ -270,7 +283,7 @@ export const useHouseholdFlowWidget = (
     [config, widgetKey, requestKey],
   );
 
-  const retry = () => loadHouseholdFlow(query);
+  const retry = () => loadHouseholdFlow(query, view.snapshot?.dataset);
 
   // Nominal stays available when a Real report fails before any dataset shows its toggle.
   const showNominal = () =>

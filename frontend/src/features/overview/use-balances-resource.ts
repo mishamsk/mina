@@ -9,7 +9,9 @@ import {
 } from "@/api";
 import type { BalanceRow } from "@/store";
 import {
+  getLoadedPageWidgets,
   getLoadedWidgetResourceKeys,
+  invalidateWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -91,9 +93,16 @@ const loadBalances = async (key: string): Promise<void> => {
 
 export const retryBalances = (): Promise<void> => loadBalances(balancesKey);
 
-/** Mutation refresh fan-out: reloads loaded balances and never bootstraps them. */
+/** Mutation refresh fan-out: reloads loaded balances and never bootstraps them; with no loaded page showing balances they retire. */
 export const refreshBalances = async (): Promise<void> => {
-  await Promise.all(getLoadedWidgetResourceKeys("balances").map(loadBalances));
+  const loaded = getLoadedWidgetResourceKeys("balances");
+  if (
+    !getLoadedPageWidgets().some(({ widget }) => widget.kind === "balances")
+  ) {
+    for (const key of loaded) invalidateWidgetResource("balances", key);
+    return;
+  }
+  await Promise.all(loaded.map(loadBalances));
 };
 
 export const useBalancesResource = () => {

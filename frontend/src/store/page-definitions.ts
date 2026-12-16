@@ -72,3 +72,15 @@ export const setPageRecordMissing = (pageId: string): void =>
     { errorMessage: undefined, missing: true, record: undefined },
     "setPageRecordMissing",
   );
+
+/** Every widget in a loaded page definition with its page id; mutation refreshes retire snapshots that none of them uses. */
+export const getLoadedPageWidgets = (): readonly {
+  readonly pageId: string;
+  readonly widget: PageRecord["definition"]["widgets"][number];
+}[] =>
+  Object.entries(pagesStore.getState().records).flatMap(([pageId, view]) =>
+    (view.record?.definition.widgets ?? []).map((widget) => ({
+      pageId,
+      widget,
+    })),
+  );
