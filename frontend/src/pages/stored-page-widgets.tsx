@@ -1,6 +1,11 @@
 import { ArrowLeft } from "pixelarticons/react";
-import type { ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import { type ReactNode, useState } from "react";
+import {
+  Link,
+  NavigationType,
+  useLocation,
+  useNavigationType,
+} from "react-router";
 
 import { ErrorState } from "@/components/error-state";
 import { fixedPageClassName } from "@/components/reference-table-frame";
@@ -27,7 +32,16 @@ export const useBrowserPageDefinition = (
   params: URLSearchParams,
 ) => {
   const location = useLocation();
-  const visit = hasTransactionListParams(params) ? undefined : location;
+  // Opening or dismissing detail and entry stays within the same bare visit.
+  const bare = !hasTransactionListParams(params);
+  const [visit, setVisit] = useState(bare ? location : undefined);
+  const navigation = useNavigationType();
+  const reselected =
+    navigation === NavigationType.Push &&
+    !location.search &&
+    location !== visit;
+  if (bare !== Boolean(visit) || reselected)
+    setVisit(bare ? location : undefined);
   const page = usePageDefinition(pageId, visit?.key);
   return { page, visit };
 };

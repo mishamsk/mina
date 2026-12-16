@@ -92,6 +92,12 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "widgets[0].kind",
 		},
 		{
+			name:     "wrong primary list",
+			id:       "accounts",
+			body:     `{"id":"accounts","title":"Accounts","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","config":{}}]}`,
+			fragment: "widgets[0]: is not allowed",
+		},
+		{
 			name:     "second editor",
 			id:       "accounts",
 			body:     `{"id":"accounts","title":"Accounts","primary_widget":"list","widgets":[{"id":"list","kind":"account_list","config":{}},{"id":"browser","kind":"transactions","config":{"form":"full"}}]}`,

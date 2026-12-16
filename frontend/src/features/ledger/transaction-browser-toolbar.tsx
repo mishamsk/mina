@@ -11,7 +11,13 @@ import {
   Coins,
   Filter,
 } from "pixelarticons/react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   focusWithoutTooltip,
@@ -35,6 +41,7 @@ import {
 } from "@/models/transaction-sorting";
 
 import { transactionClassLabel } from "./format";
+import { transactionDefaultsLoadingLabel } from "./transaction-page-position";
 import { TransactionSearchInput } from "./transaction-search-input";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
@@ -118,8 +125,17 @@ export const TransactionBrowserToolbar = ({
       ? "All classes"
       : filters.classes.map(transactionClassLabel).join(", ");
   const dateJumpEnabled = dateSortEnabled && !filterError;
+  const pendingProps = ready
+    ? {}
+    : {
+        "aria-disabled": true,
+        onClickCapture: (event: MouseEvent<HTMLButtonElement>) => {
+          event.preventDefault();
+          event.stopPropagation();
+        },
+      };
   const dateJumpDisabledReason = !ready
-    ? "Loading transaction defaults"
+    ? transactionDefaultsLoadingLabel
     : (filterError ??
       (!dateSortEnabled
         ? "Date jumping requires Date sorting with newest first"
@@ -402,11 +418,16 @@ export const TransactionBrowserToolbar = ({
               Class
             </label>
             <Popover modal>
-              <AppTooltip label={classFilterLabel} asChild>
+              <AppTooltip
+                label={
+                  ready ? classFilterLabel : transactionDefaultsLoadingLabel
+                }
+                asChild
+              >
                 <PopoverTrigger asChild>
                   <Button
                     ref={classTriggerRef}
-                    disabled={!ready}
+                    {...pendingProps}
                     id={`${idPrefix}-class`}
                     type="button"
                     variant="outline"
@@ -475,12 +496,14 @@ export const TransactionBrowserToolbar = ({
               <AppTooltip
                 asChild
                 disabled={sortPopoverOpen}
-                label="Sort transactions"
+                label={
+                  ready ? "Sort transactions" : transactionDefaultsLoadingLabel
+                }
               >
                 <PopoverTrigger asChild>
                   <Button
                     ref={sortTriggerRef}
-                    disabled={!ready}
+                    {...pendingProps}
                     type="button"
                     variant="outline"
                     size="icon-lg"
@@ -622,27 +645,39 @@ export const TransactionBrowserToolbar = ({
                 )}
               </Button>
             </AppTooltip>
-            <Button
-              ref={editModeButtonRef}
-              disabled={!ready}
-              type="button"
-              variant="outline"
-              size="lg"
-              aria-pressed="false"
-              onClick={() => onSetEditMode(true)}
-            >
-              <Check aria-hidden="true" />
-              Edit mode
-            </Button>
             <AppTooltip
               asChild
-              label={showFilterBar ? "Close filters" : "Open filters"}
+              disabled={ready}
+              label={transactionDefaultsLoadingLabel}
+            >
+              <Button
+                ref={editModeButtonRef}
+                {...pendingProps}
+                type="button"
+                variant="outline"
+                size="lg"
+                aria-pressed="false"
+                onClick={() => onSetEditMode(true)}
+              >
+                <Check aria-hidden="true" />
+                Edit mode
+              </Button>
+            </AppTooltip>
+            <AppTooltip
+              asChild
+              label={
+                !ready
+                  ? transactionDefaultsLoadingLabel
+                  : showFilterBar
+                    ? "Close filters"
+                    : "Open filters"
+              }
             >
               <Button
                 type="button"
                 variant="outline"
                 size="icon-lg"
-                disabled={!ready}
+                {...pendingProps}
                 aria-label={showFilterBar ? "Close filters" : "Open filters"}
                 onClick={() => {
                   if (showFilterBar) {

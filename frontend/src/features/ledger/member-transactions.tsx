@@ -72,14 +72,6 @@ export const MemberTransactions = ({
       ? "This filter could not be applied to the member’s transactions."
       : undefined;
   const navigate = useNavigate();
-  const readScopedFiltersFromSearchParams = useCallback(
-    (current: URLSearchParams) =>
-      withMemberScope(
-        memberName,
-        readTransactionFiltersFromSearchParams(current),
-      ),
-    [memberName],
-  );
   const pageFilters = useMemo(
     () => withoutMemberScope(urlFilters),
     [urlFilters],
@@ -95,7 +87,6 @@ export const MemberTransactions = ({
     memberScope: JSON.stringify([member.member_id, member.name]),
     filterError,
     filters,
-    readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
     searchParams,
     setSearchParams,
   });
@@ -295,7 +286,7 @@ export const MemberTransactions = ({
           onSortDirectionChange={browser.setSortDirection}
           onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
           onTransactionClassesChange={setTransactionClassFilters}
-          selectableCount={browser.selectableTransactionCount}
+          selectableCount={browser.selectableTransactions.size}
           selectedCount={browser.selectedTransactionIds.size}
           sort={browser.sort}
           sortDirection={browser.sortDirection}
@@ -404,6 +395,7 @@ export const MemberTransactions = ({
           pageStale={browser.pageStale}
           pageSize={browser.pageSize}
           refreshErrorMessage={browser.refreshErrorMessage}
+          selectableTransactions={browser.selectableTransactions}
           selectedTransactionIds={browser.selectedTransactionIds}
           selectedTransactions={browser.selectedTransactions}
           totalCount={browser.totalCount}

@@ -112,7 +112,10 @@ import {
   type EditDockUpdate,
   TransactionEditDock,
 } from "./transaction-edit-dock";
-import { transactionPageSizeOptions } from "./transaction-page-position";
+import {
+  transactionDefaultsLoadingLabel,
+  transactionPageSizeOptions,
+} from "./transaction-page-position";
 import { TransactionPostDialog } from "./transaction-post-dialog";
 import {
   focusTransactionRowFallback,
@@ -222,6 +225,7 @@ interface TransactionBrowserProps {
   readonly pageStale?: boolean;
   readonly pageSize: number;
   readonly refreshErrorMessage: string | undefined;
+  readonly selectableTransactions: ReadonlyMap<number, Transaction>;
   readonly selectedTransactionIds: ReadonlySet<number>;
   readonly selectedTransactions: readonly Transaction[];
   readonly totalCount: number | undefined;
@@ -657,6 +661,7 @@ export const TransactionBrowser = ({
   pageStale = false,
   pageSize,
   refreshErrorMessage,
+  selectableTransactions,
   selectedTransactionIds,
   selectedTransactions,
   totalCount,
@@ -765,6 +770,14 @@ export const TransactionBrowser = ({
 
   const maps = useMemo(() => buildLookupMaps(lookups), [lookups]);
   const amountDraftRetained = amountEditorRecords.size > 0;
+  const paginationTooltip = {
+    disabled: ready && !amountDraftRetained,
+    focusable: amountDraftRetained,
+    label: ready
+      ? "Resolve or discard the inline amount conflict before changing pagination."
+      : transactionDefaultsLoadingLabel,
+    redispatchEscape: false,
+  };
   const visibleTransactions = useMemo(() => {
     const current = [...(transactions ?? [])];
     const currentIDs = new Set(
@@ -824,13 +837,6 @@ export const TransactionBrowser = ({
   ]);
 
   const today = localTodayISODate();
-  const selectableTransactions = useMemo(
-    () =>
-      visibleTransactions.filter(
-        (transaction) => transaction.lifecycle_status === "active",
-      ),
-    [visibleTransactions],
-  );
   const selectedCount = selectedTransactionIds.size;
   const [selectedRowFocusIndex, setSelectedRowFocusIndex] = useState(-1);
   const currentSelectedRowIndex = visibleTransactions.findIndex((transaction) =>
@@ -913,10 +919,8 @@ export const TransactionBrowser = ({
     ),
   );
   const allSelectableTransactionsSelected =
-    selectableTransactions.length > 0 &&
-    selectableTransactions.every((transaction) =>
-      selectedTransactionIds.has(transaction.transaction_id),
-    );
+    selectableTransactions.size > 0 &&
+    selectedCount === selectableTransactions.size;
   const headerSelectionState = allSelectableTransactionsSelected
     ? true
     : selectedCount > 0
@@ -944,7 +948,6 @@ export const TransactionBrowser = ({
       const end = Math.max(anchorIndex, targetIndex);
       return visibleTransactions
         .slice(start, end + 1)
-        .filter((transaction) => transaction.lifecycle_status === "active")
         .map((transaction) => transaction.transaction_id);
     },
     [visibleTransactions],
@@ -1003,7 +1006,7 @@ export const TransactionBrowser = ({
       const transaction = visibleTransactions[index];
       if (!transaction) return;
       if (!editMode) onOpenTransaction(transaction, row);
-      else if (transaction.lifecycle_status === "active") {
+      else if (selectableTransactions.has(transaction.transaction_id)) {
         if (event.key === " " && event.shiftKey)
           selectRowRange(transaction.transaction_id);
         else toggleRowSelection(transaction.transaction_id);
@@ -1024,10 +1027,11 @@ export const TransactionBrowser = ({
       const next = visibleTransactions[index];
       if (
         selectionAnchorIdRef.current === null &&
-        previous?.lifecycle_status === "active"
+        previous &&
+        selectableTransactions.has(previous.transaction_id)
       )
         selectionAnchorIdRef.current = previous.transaction_id;
-      if (next?.lifecycle_status === "active")
+      if (next && selectableTransactions.has(next.transaction_id))
         selectRowRange(next.transaction_id);
     },
   });
@@ -1057,11 +1061,7 @@ export const TransactionBrowser = ({
         (rootRef.current?.contains(activeElement) || editControlsFocused)
       ) {
         event.preventDefault();
-        onSelectRange(
-          selectableTransactions.map(
-            (transaction) => transaction.transaction_id,
-          ),
-        );
+        onSelectRange(Array.from(selectableTransactions.keys()));
         return;
       }
       if (event.key === "Escape" && !event.defaultPrevented) {
@@ -1721,7 +1721,7 @@ export const TransactionBrowser = ({
                 <tr className="font-heading text-foreground border-b-2 border-[var(--border-ink)] text-left text-xs font-semibold uppercase">
                   {editMode ? (
                     <th className="transactions-selection-column px-3 py-2">
-                      {selectableTransactions.length > 0 ? (
+                      {selectableTransactions.size > 0 ? (
                         <Checkbox
                           aria-label="Select page transactions"
                           checked={headerSelectionState}
@@ -1806,7 +1806,9 @@ export const TransactionBrowser = ({
                   const lifecycleBusyAction = lifecycleActionsBusy.get(
                     transaction.transaction_id,
                   );
-                  const selectable = transaction.lifecycle_status === "active";
+                  const selectable = selectableTransactions.has(
+                    transaction.transaction_id,
+                  );
                   const selected = selectedTransactionIds.has(
                     transaction.transaction_id,
                   );
@@ -2593,12 +2595,7 @@ export const TransactionBrowser = ({
                   >
                     Rows
                   </label>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
+                  <Tooltip {...paginationTooltip}>
                     <Select
                       disabled={amountDraftRetained}
                       value={String(pageSize)}
@@ -2608,6 +2605,21 @@ export const TransactionBrowser = ({
                     >
                       <SelectTrigger
                         aria-disabled={!ready || undefined}
+                        className="aria-disabled:border-muted-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0"
+                        onPointerDown={(event) => {
+                          if (!ready) event.preventDefault();
+                        }}
+                        onClick={(event) => {
+                          if (!ready) event.preventDefault();
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            !ready &&
+                            event.key !== "Tab" &&
+                            event.key !== "Escape"
+                          )
+                            event.preventDefault();
+                        }}
                         id="transactions-page-size"
                         size="compact"
                       >
@@ -2639,12 +2651,7 @@ export const TransactionBrowser = ({
                       ? ""
                       : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
                   </span>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
+                  <Tooltip {...paginationTooltip}>
                     <Button
                       type="button"
                       variant="outline"
@@ -2655,12 +2662,7 @@ export const TransactionBrowser = ({
                       Previous
                     </Button>
                   </Tooltip>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
+                  <Tooltip {...paginationTooltip}>
                     <Button
                       type="button"
                       variant="outline"

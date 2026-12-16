@@ -76,7 +76,8 @@ export const AccountsToolbar = ({
     };
   }, []);
 
-  const writeSearch = (nextSearch: string) => {
+  const setSearch = (nextSearch: string) => {
+    setSearchInputDraft(nextSearch);
     const normalizedSearch = nextSearch.trim();
     if (normalizedSearch === requestedSearchRef.current) {
       return;
@@ -85,16 +86,6 @@ export const AccountsToolbar = ({
     setSearchParams((current) =>
       writeAccountListSearch(current, widgetUrl, config, normalizedSearch),
     );
-  };
-
-  const setSearch = (nextSearch: string) => {
-    setSearchInputDraft(nextSearch);
-    writeSearch(nextSearch);
-  };
-
-  const commitSearch = (nextSearch: string) => {
-    setSearchInputDraft(undefined);
-    writeSearch(nextSearch);
   };
 
   const toggleTypeFilter = useCallback(
@@ -170,11 +161,8 @@ export const AccountsToolbar = ({
             className="bg-card text-foreground placeholder:text-muted-foreground h-9 w-full border-2 border-[var(--border-ink)] px-8 font-mono text-sm shadow-[var(--shadow-pixel)]"
             placeholder="Full account path"
             value={searchInputValue}
-            onFocus={(event) => {
-              setSearchInputDraft(event.currentTarget.value);
-            }}
-            onBlur={(event) => {
-              commitSearch(event.currentTarget.value);
+            onBlur={() => {
+              setSearchInputDraft(undefined);
             }}
             onChange={(event) => {
               setSearch(event.target.value);

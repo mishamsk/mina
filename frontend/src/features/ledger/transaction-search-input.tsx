@@ -22,11 +22,11 @@ export const TransactionSearchInput = ({
     ready: boolean;
   }>({ value, ready });
   if (draftState.value !== value || draftState.ready !== ready) {
-    // A keystroke can arrive after navigation but before the bare route renders.
+    // Only input from this prefill survives its URL replacement.
     setDraftState({
       value,
       ready,
-      draft: ready && draftState.ready ? undefined : draftState.draft,
+      draft: ready && !draftState.ready ? draftState.draft : undefined,
     });
   }
   const draft = draftState.draft ?? value;

@@ -195,6 +195,11 @@ const transactionListParamNames = [
   "anchor_date",
 ] as const;
 
+export const transactionListKey = (params: URLSearchParams): string =>
+  JSON.stringify(transactionListParamNames.map((name) => params.getAll(name)));
+
+export const transactionDefaultsLoadingLabel = "Loading transaction defaults";
+
 /** Whether a location carries any Transactions browser list parameter, present-but-empty ones included. */
 export const hasTransactionListParams = (params: URLSearchParams): boolean =>
   transactionListParamNames.some((name) => params.has(name));
