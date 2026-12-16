@@ -90,12 +90,26 @@ operations:
       name: get
       description: Read a page's current definition, its source and notices for saved references that no longer resolve. Pass view=default to read Mina's built-in definition of an overridden page. To change a page, edit structuredContent.body.definition and pass it as body to pages_put.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  previewSQLWidget:
+    cli: {state: exposed, name: preview-sql}
+    mcp:
+      state: exposed
+      name: preview_sql
+      description: Preview body after checking schema_get (includes unsupported tables). Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  getSQLWidgetData:
+    cli: {state: exposed, name: sql-data}
+    mcp:
+      state: exposed
+      name: sql_data
+      description: Run the current saved SQL widget by page_id and widget_id. Select needed columns and filter or aggregate rows.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   putPage:
     cli: {state: exposed, name: put}
     mcp:
       state: exposed
       name: put
-      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take flow_report, balances, month_pulse and transactions previews ({"form":"preview","limit":1-8,"filter"?}). Detail pages such as category_group require their URL scope ({"source":"url","entity_kind":"category","scope_kind":"group"}) and {"source":"shell"} on every widget, as pages_get returns them. Rejections name the field; the last write wins.
+      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse and transactions previews ({"form":"preview","limit":1-8,"filter"?}). Detail pages such as category_group require their URL scope ({"source":"url","entity_kind":"category","scope_kind":"group"}) and {"source":"shell"} on every widget, as pages_get returns them. Rejections name the field; the last write wins.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   deletePage:
     cli: {state: exposed, name: delete}

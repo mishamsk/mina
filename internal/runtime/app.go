@@ -120,6 +120,9 @@ func newApp(
 		}
 	}
 
+	if opts.ExecutionProfile == ExecutionProfileLongRunning {
+		openRequest.MaxOpenConns = 3
+	}
 	appDB, err := openAppDB(ctx, openRequest)
 	if err != nil {
 		return nil, err

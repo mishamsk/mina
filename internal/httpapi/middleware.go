@@ -108,9 +108,15 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 				return
 			}
 
+			if route.Operation.OperationID == "getSQLWidgetData" {
+				w.Header().Set("Cache-Control", "no-store")
+				if r.URL.RawQuery != "" || r.ContentLength != 0 {
+					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "expected page and widget IDs only")
+					return
+				}
+			}
 			// Both kin-openapi and the generated binder decode only the first JSON value.
-			// A whole-page replacement must consume exactly one complete document.
-			if route.Operation.OperationID == "putPage" {
+			if route.Operation.OperationID == "putPage" || route.Operation.OperationID == "previewSQLWidget" {
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !json.Valid(body) {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")
@@ -191,7 +197,7 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
 		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil &&
-			opts.MatchedRoute.Route.Operation.OperationID == "putPage" {
+			(opts.MatchedRoute.Route.Operation.OperationID == "putPage" || opts.MatchedRoute.Route.Operation.OperationID == "previewSQLWidget") {
 			return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
 		}
 		if requestErr.RequestBody != nil {

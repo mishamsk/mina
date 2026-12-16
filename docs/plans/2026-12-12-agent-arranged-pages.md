@@ -28,7 +28,7 @@ Mina's screens become pages of widgets. Mina ships the widgets and a default def
 - [ ] Every routed screen except Status and Settings renders from a page definition, and a database with no stored pages looks and behaves as it did before this plan.
 - [ ] Using only CLI or MCP, an agent can read any page including Mina's default, override a built-in page, create and delete a custom page, arrange navigation and set the default page.
 - [ ] The motivating case works end to end: Overview holds only a flow report of ten named series over six months for a category subset, Accounts opens on owned and party accounts with non-zero balances, and deleting both stored pages restores Mina's.
-- [ ] A SQL widget shows a query as a table or a trend, and a broken query shows its error in place.
+- [x] A SQL widget shows a query as a table or a trend, and a broken query shows its error in place.
 - [ ] The governing documents carry the approved wording.
 - [ ] Each task's pull requests pass `just pre-commit` and `just test`, plus `just test-integration` and `just test-frontend-e2e` where `AGENTS.md` requires them.
 - [ ] When the last task's pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
@@ -129,10 +129,10 @@ Apply this wording:
 
 Evidence:
 
-- [ ] An agent builds a page with a category table that reclassifies categories in SQL and a monthly trend with a forecast line computed from history.
-- [ ] A query that writes is refused. A broken query shows its error in the widget while the rest of the page loads, and the agent repairs it through CLI or MCP.
-- [ ] A slow query is cancelled at its bound and other screens stay responsive while it runs.
-- [ ] `PROJECT_STATE.md` records the SQL widget.
+- [x] An agent builds a page with a category table that reclassifies categories in SQL and a monthly trend with a forecast line computed from history.
+- [x] A query that writes is refused. A broken query shows its error in the widget while the rest of the page loads, and the agent repairs it through CLI or MCP.
+- [x] A slow query is cancelled at its bound and other screens stay responsive while it runs.
+- [x] `PROJECT_STATE.md` records the SQL widget.
 
 ### Task 9: The flow-report widget covers a category subset
 
