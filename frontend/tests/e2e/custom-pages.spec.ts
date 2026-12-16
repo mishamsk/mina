@@ -180,7 +180,10 @@ test("a saved report shows exact cells and labeled series", async ({
       {
         id: "totals",
         kind: "sql",
-        config: { display: "table", query: "SELECT 19.75 AS amount" },
+        config: {
+          display: "table",
+          query: "SELECT 1234567890.12345678 AS amount, 19.75 AS price",
+        },
       },
       {
         id: "history",
@@ -193,9 +196,14 @@ test("a saved report shows exact cells and labeled series", async ({
     ],
   });
   await page.goto("/pages/" + id);
-  await expect(page.getByRole("cell", { name: "19.75000000" })).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "History" }).getByText("Visits"),
+    page.getByRole("cell", { name: "19.75", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "1,234,567,890.12345678" }),
+  ).toBeVisible();
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history.getByRole("application")).toBeVisible();
+  await expect(history.getByText("Visits")).toBeVisible();
   await deletePage(page, id);
 });

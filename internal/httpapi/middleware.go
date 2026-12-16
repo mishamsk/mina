@@ -110,7 +110,7 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 
 			if route.Operation.OperationID == "getSQLWidgetData" {
 				w.Header().Set("Cache-Control", "no-store")
-				if r.URL.RawQuery != "" || r.ContentLength != 0 {
+				if r.ContentLength != 0 {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "expected page and widget IDs only")
 					return
 				}
@@ -196,9 +196,13 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	var requestErr *openapi3filter.RequestError
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
-		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil &&
-			(opts.MatchedRoute.Route.Operation.OperationID == "putPage" || opts.MatchedRoute.Route.Operation.OperationID == "previewSQLWidget") {
-			return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil {
+			switch opts.MatchedRoute.Route.Operation.OperationID {
+			case "putPage":
+				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "page definition")
+			case "previewSQLWidget":
+				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "SQL widget config")
+			}
 		}
 		if requestErr.RequestBody != nil {
 			return "invalid JSON request body"
@@ -260,9 +264,9 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 	_, _ = w.body.WriteTo(dst)
 }
 
-// pageDefinitionErrorMessage names the indexed field of a page definition the schema rejected. Errors inside a widget
+// pageBodyErrorMessage names the field of a page or preview the schema rejected. Errors inside a widget
 // union say only that no branch matched, so the pages decoder reports those from the restored request body.
-func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time) string {
+func pageBodyErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time, field string) string {
 	// Schema validation can fail on the first value before the binding guard runs.
 	data, err := io.ReadAll(r.Body)
 	if err != nil || !json.Valid(data) {
@@ -273,7 +277,6 @@ func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError
 			return err.Error()
 		}
 	}
-	field := "page definition"
 	for index, segment := range schemaErr.JSONPointer() {
 		switch {
 		case index == 0:

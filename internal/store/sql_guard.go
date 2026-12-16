@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -44,20 +45,23 @@ func parseReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) 
 
 // CheckSQL checks syntax and source permissions without binding to live data.
 func (s *PageStore) CheckSQL(ctx context.Context, q string) error {
-	_, err := checkedReport(ctx, s.db.query(), q)
+	_, err := s.checkedReport(ctx, s.db.query(), q)
 	return err
 }
 
-func checkedReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) {
+func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string) (string, error) {
 	tree, err := parseReport(ctx, db, q)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	scope := map[string]bool{}
 	for _, name := range reportTables {
 		scope[name] = true
 	}
-	return tree, checkTree(tree, scope, false)
+	if err := checkTree(tree, scope, false); err != nil {
+		return "", err
+	}
+	return s.wrapReport(ctx, db, q, tree)
 }
 
 var simpleName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
@@ -188,6 +192,11 @@ func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inn
 	final := prefix + strings.TrimSuffix(strings.TrimSpace(q), ";") + suffix
 	actual, err := parseReport(ctx, db, final)
 	if err != nil {
+		// Only the original parse has positions in the authored text.
+		var issue pages.QueryError
+		if errors.As(err, &issue) {
+			return "", pages.QueryError("expected one SELECT with at most one final semicolon followed only by whitespace")
+		}
 		return "", err
 	}
 	clearOffsets(expected)

@@ -102,23 +102,33 @@ func (s *Service) PreviewSQL(ctx context.Context, c SQLConfig) (SQLResult, error
 	return s.run(ctx, c)
 }
 
+func requestError(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return invalid("query", "request timed out")
+	}
+	return ctx.Err()
+}
+
 func (s *Service) run(ctx context.Context, c SQLConfig) (SQLResult, error) {
 	select {
 	case s.slot <- struct{}{}:
 		defer func() { <-s.slot }()
 	case <-ctx.Done():
-		return SQLResult{}, ctx.Err()
+		return SQLResult{}, requestError(ctx)
 	}
 	deadline := s.clock.Now().Add(2 * time.Second)
-	run, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
 	go func() {
 		if s.clock.WaitUntil(run, deadline) {
-			cancel(context.DeadlineExceeded)
+			cancel()
 		}
 	}()
 	result, err := s.repo.RunSQL(run, c.Query)
-	if errors.Is(context.Cause(run), context.DeadlineExceeded) {
+	if ctx.Err() != nil {
+		return SQLResult{}, requestError(ctx)
+	}
+	if run.Err() != nil {
 		return SQLResult{}, invalid("query", "execution exceeded two seconds")
 	}
 	if err != nil {

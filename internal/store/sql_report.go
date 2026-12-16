@@ -34,11 +34,7 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY"); err != nil {
 		return result, err
 	}
-	inner, err := checkedReport(ctx, conn, q)
-	if err != nil {
-		return result, err
-	}
-	final, err := s.wrapReport(ctx, conn, q, inner)
+	final, err := s.checkedReport(ctx, conn, q)
 	if err != nil {
 		return result, err
 	}

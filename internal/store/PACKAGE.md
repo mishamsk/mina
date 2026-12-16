@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- SQL widgets parse authored and wrapped text as bound data before preparation. A report pins a live connection through explicit read-only rollback and discards it on uncertain cleanup.
+- SQL widget saves and runs parse authored and wrapped text as bound data. Only runs prepare the checked statement. A report pins a live connection through explicit read-only rollback and discards it on uncertain cleanup.
 - Recurring-definition predicates coalesce absent provenance to false so boolean negation includes ordinary transactions.
 - `AppDB` owns the selected accounting location, optional file path, and an app-unique `memory` runtime schema. Runtime objects are never portable accounting state; transaction-scoped copies retain the accounting location, optional file path, and runtime schema, and `Close` drops the runtime schema before releasing resources.
 - Accounting names must be qualified through `AppDB`; it resolves and safely renders database and schema identifiers when opened.
