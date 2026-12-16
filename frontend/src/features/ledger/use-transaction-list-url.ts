@@ -13,21 +13,22 @@ export const TransactionPrefillPendingContext = createContext(false);
 export const useTransactionListUrl = (config: TransactionsFullConfig) => {
   const pending = useContext(TransactionPrefillPendingContext);
   const [locationSearchParams, setSearchParams] = useSearchParams();
-  // Reads the prefilled location in this render so the first request already uses the configured values.
-  const searchParams = useMemo(
+  // Wait through the replacement so every list action starts from the same live URL.
+  const prefilled = useMemo(
     () =>
       pending
         ? locationSearchParams
         : prefillTransactionListUrl(locationSearchParams, config),
     [config, locationSearchParams, pending],
   );
+  const ready = !pending && prefilled === locationSearchParams;
   useEffect(() => {
-    if (pending) return;
-    const current = readLiveSearchParams();
-    const prefilled = prefillTransactionListUrl(current, config);
-    if (prefilled !== current) {
+    if (
+      prefilled !== locationSearchParams &&
+      readLiveSearchParams().toString() === locationSearchParams.toString()
+    ) {
       setSearchParams(prefilled, { replace: true });
     }
-  }, [config, locationSearchParams, pending, setSearchParams]);
-  return [searchParams, setSearchParams] as const;
+  }, [locationSearchParams, prefilled, setSearchParams]);
+  return { searchParams: locationSearchParams, setSearchParams, ready };
 };

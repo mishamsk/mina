@@ -70,10 +70,10 @@ export const ReferenceToolbar = ({
       ? (searchInputDraft.value ?? search)
       : search;
 
-  const setSearch = (value: string, focused: boolean) => {
+  const setSearch = (value: string) => {
     setSearchInputDraft({
       resetVersion: searchDraftResetVersion,
-      value: focused ? value : undefined,
+      value,
     });
     setSearchParams(
       widgetUrl.write(
@@ -122,17 +122,14 @@ export const ReferenceToolbar = ({
             className="bg-card text-foreground placeholder:text-muted-foreground h-9 w-full border-2 border-[var(--border-ink)] px-8 font-mono text-sm shadow-[var(--shadow-pixel)]"
             placeholder={searchPlaceholder}
             value={searchInputValue}
-            onFocus={(event) => {
+            onBlur={() => {
               setSearchInputDraft({
                 resetVersion: searchDraftResetVersion,
-                value: event.currentTarget.value,
+                value: undefined,
               });
             }}
-            onBlur={(event) => {
-              setSearch(event.currentTarget.value, false);
-            }}
             onChange={(event) => {
-              setSearch(event.target.value, true);
+              setSearch(event.target.value);
             }}
           />
         </div>

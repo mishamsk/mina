@@ -6,6 +6,7 @@ import {
   getCategory,
   getTag,
   type JournalRecord,
+  type Member,
   type Transaction,
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
@@ -54,12 +55,14 @@ const withoutMemberScope = (filters: TransactionFilters): TransactionFilters =>
 
 export const MemberTransactions = ({
   config,
-  memberName,
+  member,
 }: {
   readonly config: TransactionsFullConfig;
-  readonly memberName: string;
+  readonly member: Member;
 }) => {
-  const [searchParams, setSearchParams] = useTransactionListUrl(config);
+  const memberName = member.name;
+  const { searchParams, setSearchParams, ready } =
+    useTransactionListUrl(config);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -81,12 +84,15 @@ export const MemberTransactions = ({
     () => withoutMemberScope(urlFilters),
     [urlFilters],
   );
-  const filterRowsEditable = transactionFilterRows(pageFilters) !== undefined;
+  const filterRowsEditable =
+    ready && transactionFilterRows(pageFilters) !== undefined;
   const filters = useMemo(
     () => withMemberScope(memberName, pageFilters),
     [memberName, pageFilters],
   );
   const browser = useTransactionBrowserPage({
+    ready,
+    memberScope: JSON.stringify([member.member_id, member.name]),
     filterError,
     filters,
     readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
@@ -101,6 +107,7 @@ export const MemberTransactions = ({
 
   const addEntityFilter = useCallback(
     async (kind: "category" | "member" | "tag", id: number) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       if (kind === "member") {
         const current = readLiveSearchParams();
@@ -199,6 +206,7 @@ export const MemberTransactions = ({
 
   const setTransactionFilters = useCallback(
     (nextFilters: TransactionFilters) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       const current = readLiveSearchParams();
       const next = writeTransactionFiltersToSearchParams(current, nextFilters);
@@ -255,6 +263,7 @@ export const MemberTransactions = ({
     <div className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-6">
       <MobileTableControls>
         <TransactionBrowserToolbar
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           amountSavePending={browser.pendingAmountSave}
           editMode={browser.editMode}
@@ -298,6 +307,7 @@ export const MemberTransactions = ({
         tabIndex={-1}
       >
         <TransactionBrowser
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           editMode={browser.editMode}
           dateJumpAnchor={browser.dateJumpAnchor}

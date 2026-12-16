@@ -1,4 +1,10 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { SetURLSearchParams } from "react-router";
 
 import type { TransactionPageParams } from "@/api";
@@ -37,6 +43,7 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 
 interface UseTransactionDateJumpOptions {
   readonly blocked: boolean;
+  readonly canChangeList: () => boolean;
   readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
@@ -56,6 +63,7 @@ export interface TransactionDateJumpAnchor {
 export const useTransactionDateJump = ({
   anchorDate,
   blocked,
+  canChangeList,
   locationKey,
   page,
   pageSize,
@@ -65,14 +73,22 @@ export const useTransactionDateJump = ({
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
   const [dateJumpLoading, setDateJumpLoading] = useState(false);
-  const [renderedAnchorDate, setRenderedAnchorDate] = useState(anchorDate);
+  const [renderedLocation, setRenderedLocation] = useState(locationKey);
   const [dateJumpAnchor, setDateJumpAnchor] = useState<
     TransactionDateJumpAnchor | undefined
   >(() => (anchorDate ? { date: anchorDate, page } : undefined));
   const activeDateJumpIdRef = useRef(0);
 
-  if (renderedAnchorDate !== anchorDate) {
-    setRenderedAnchorDate(anchorDate);
+  const restoreFocus = useRef<HTMLButtonElement | undefined>(undefined);
+  useEffect(() => {
+    if (!dateJumpLoading) {
+      restoreFocus.current?.focus();
+      restoreFocus.current = undefined;
+    }
+  }, [dateJumpLoading]);
+
+  if (renderedLocation !== locationKey) {
+    setRenderedLocation(locationKey);
     setDateJumpValue(anchorDate ?? "");
     setDateJumpAnchor((current) => {
       if (!anchorDate) {
@@ -107,8 +123,8 @@ export const useTransactionDateJump = ({
   }, [setSearchParams]);
 
   const jumpToDate = useCallback(
-    async (anchorDate: string) => {
-      if (blocked || !isoDatePattern.test(anchorDate)) {
+    async (anchorDate: string, trigger?: HTMLButtonElement) => {
+      if (blocked || !canChangeList() || !isoDatePattern.test(anchorDate)) {
         return;
       }
 
@@ -119,26 +135,22 @@ export const useTransactionDateJump = ({
       const startingFilterSignature = transactionFilterSignature(
         params.filters,
       );
+      let applied = false;
       setDateJumpLoading(true);
       try {
         const result = await jumpToTransactionDatePage(
           {
+            ...params,
             anchorDate,
-            filters: params.filters,
-            includeExpectedByDefault: params.includeExpectedByDefault,
-            limit: pageSize,
             offset: 0,
-            sort: params.sort,
-            sortDirection: params.sortDirection,
           },
-          () => activeDateJumpIdRef.current === jumpId,
+          () => activeDateJumpIdRef.current === jumpId && canChangeList(),
         );
         if (!result) {
           return;
         }
 
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
-        let applied = false;
         setSearchParams((current) => {
           const currentPage = readTransactionPageFromSearchParams(current);
           const currentFilterSignature = transactionFilterSignature(
@@ -165,37 +177,39 @@ export const useTransactionDateJump = ({
         }
       } finally {
         if (activeDateJumpIdRef.current === jumpId) {
+          if (applied || canChangeList()) restoreFocus.current = trigger;
           setDateJumpLoading(false);
         }
       }
     },
     [
       blocked,
+      canChangeList,
       page,
       pageSize,
-      params.filters,
-      params.includeExpectedByDefault,
-      params.sort,
-      params.sortDirection,
+      params,
       readFiltersFromSearchParams,
       setSearchParams,
     ],
   );
 
   const jumpToAdjacentDate = useCallback(
-    (days: -1 | 1) => {
+    (days: -1 | 1, trigger: HTMLButtonElement) => {
       const nextDate = shiftLocalDate(dateJumpValue || todayLocalDate(), days);
       setDateJumpValue(nextDate);
-      void jumpToDate(nextDate);
+      void jumpToDate(nextDate, trigger);
     },
     [dateJumpValue, jumpToDate],
   );
 
-  const jumpToToday = useCallback(() => {
-    const today = todayLocalDate();
-    setDateJumpValue(today);
-    void jumpToDate(today);
-  }, [jumpToDate]);
+  const jumpToToday = useCallback(
+    (trigger: HTMLButtonElement) => {
+      const today = todayLocalDate();
+      setDateJumpValue(today);
+      void jumpToDate(today, trigger);
+    },
+    [jumpToDate],
+  );
 
   return {
     cancelDateJump,

@@ -54,15 +54,18 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 export const TransactionsBrowserWidget = ({
   config,
 }: WidgetProps<TransactionsFullConfig>) => {
-  const [searchParams, setSearchParams] = useTransactionListUrl(config);
+  const { searchParams, setSearchParams, ready } =
+    useTransactionListUrl(config);
   // A slot still null waits for its first commit.
   const headerSlots = useContext(PageHeaderSlotsContext);
   const filters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
   );
-  const filterRowsEditable = transactionFilterRows(filters) !== undefined;
+  const filterRowsEditable =
+    ready && transactionFilterRows(filters) !== undefined;
   const browser = useTransactionBrowserPage({
+    ready,
     filters,
     searchParams,
     setSearchParams,
@@ -161,6 +164,7 @@ export const TransactionsBrowserWidget = ({
 
   const setTransactionFilters = useCallback(
     (nextFilters: TransactionFilters) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       setSearchParams(
         writeTransactionFiltersToSearchParams(
@@ -196,6 +200,7 @@ export const TransactionsBrowserWidget = ({
   }, [cancelEntityFilterRequests, setTransactionFilters]);
   const addEntityFilter = useCallback(
     async (kind: "category" | "member" | "tag", id: number) => {
+      if (!browser.canChangeList()) return;
       const controller = beginEntityFilterRequest();
       let error: unknown;
       let value: string | undefined;
@@ -272,6 +277,7 @@ export const TransactionsBrowserWidget = ({
   );
   const toolbar = (
     <TransactionBrowserToolbar
+      ready={ready}
       amountDisplayMode={browser.amountDisplayMode}
       amountSavePending={browser.pendingAmountSave}
       editMode={browser.editMode}
@@ -311,6 +317,7 @@ export const TransactionsBrowserWidget = ({
     <div className="grid min-h-0 min-w-0 flex-1 gap-6">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <TransactionBrowser
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           confirmingProjectionDefinitionId={
             browser.confirmingProjectionDefinitionId

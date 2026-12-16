@@ -175,6 +175,7 @@ interface TransactionBrowserProps {
     transaction: Transaction,
     opener?: HTMLElement,
   ) => void;
+  readonly ready?: boolean;
   readonly onPageSizeChange: (pageSize: number) => void;
   readonly onPreviousPage: () => void;
   readonly onRetryRefresh?: () => void;
@@ -637,6 +638,7 @@ export const TransactionBrowser = ({
   onEditTransaction,
   onNextPage,
   onOpenTransaction,
+  ready = true,
   onPageSizeChange,
   onPreviousPage,
   onRetryRefresh,
@@ -2601,10 +2603,14 @@ export const TransactionBrowser = ({
                       disabled={amountDraftRetained}
                       value={String(pageSize)}
                       onValueChange={(value) => {
-                        onPageSizeChange(Number(value));
+                        if (ready) onPageSizeChange(Number(value));
                       }}
                     >
-                      <SelectTrigger id="transactions-page-size" size="compact">
+                      <SelectTrigger
+                        aria-disabled={!ready || undefined}
+                        id="transactions-page-size"
+                        size="compact"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -2644,7 +2650,7 @@ export const TransactionBrowser = ({
                       variant="outline"
                       size="sm"
                       onClick={onPreviousPage}
-                      disabled={amountDraftRetained || page <= 1}
+                      disabled={!ready || amountDraftRetained || page <= 1}
                     >
                       Previous
                     </Button>
@@ -2660,7 +2666,7 @@ export const TransactionBrowser = ({
                       variant="outline"
                       size="sm"
                       onClick={onNextPage}
-                      disabled={amountDraftRetained || !hasNextPage}
+                      disabled={!ready || amountDraftRetained || !hasNextPage}
                     >
                       Next
                     </Button>

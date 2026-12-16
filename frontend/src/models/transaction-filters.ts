@@ -448,6 +448,9 @@ type FilterToken =
   | { readonly kind: "word"; readonly text: string };
 
 // Match the transaction DSL lexer. Other spaces can be part of an unquoted name.
+const trimFilterBoundary = (text: string) =>
+  text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+
 const filterWhitespace = /[ \t\n\r]/;
 
 const tokenizeFilterExpression = (
@@ -486,9 +489,7 @@ const tokenizeFilterExpression = (
     if (!":=><".includes(text[position] ?? "")) {
       if (fieldEnd === start) return undefined;
       const word = text.slice(start, fieldEnd);
-      const keyword = word
-        .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "")
-        .toLowerCase();
+      const keyword = trimFilterBoundary(word).toLowerCase();
       if (keyword === "and" || keyword === "or" || keyword === "not") {
         tokens.push({ kind: keyword });
       } else {
@@ -562,18 +563,18 @@ const splitFilterTerm = (
     }
     if (character === ":" || character === "=") {
       return {
-        field: text.slice(0, index).trim(),
+        field: trimFilterBoundary(text.slice(0, index)),
         operator: character,
-        rawValue: text.slice(index + 1).trim(),
+        rawValue: trimFilterBoundary(text.slice(index + 1)),
       };
     }
     if (character === ">" || character === "<") {
       const inclusive = text[index + 1] === "=";
       return {
-        field: text.slice(0, index).trim(),
+        field: trimFilterBoundary(text.slice(0, index)),
         operator:
           `${character}${inclusive ? "=" : ""}` as TransactionFilterOperator,
-        rawValue: text.slice(index + (inclusive ? 2 : 1)).trim(),
+        rawValue: trimFilterBoundary(text.slice(index + (inclusive ? 2 : 1))),
       };
     }
   }
@@ -716,7 +717,7 @@ export const normalizeTransactionFilters = (
 ): TransactionFilters => {
   const hasSource = typeof filters.filterText === "string";
   const source = filters.filterText;
-  const parseSource = source?.trim();
+  const parseSource = source && trimFilterBoundary(source);
   const expression =
     filters.expression ??
     (parseSource ? parseTransactionFilterExpression(parseSource) : undefined);

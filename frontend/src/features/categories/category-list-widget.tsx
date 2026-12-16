@@ -165,7 +165,12 @@ export const CategoryListWidget = ({
       : createCategoryButtonRef.current;
     if (target) {
       window.requestAnimationFrame(() => {
-        target.focus({ preventScroll: true });
+        if (
+          document.activeElement === document.body ||
+          document.activeElement === document.documentElement
+        ) {
+          target.focus({ preventScroll: true });
+        }
       });
     }
   };
