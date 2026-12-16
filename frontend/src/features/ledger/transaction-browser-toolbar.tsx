@@ -39,6 +39,7 @@ import { TransactionSearchInput } from "./transaction-search-input";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
 interface TransactionBrowserToolbarProps {
+  readonly ready: boolean;
   readonly amountDisplayMode: TransactionAmountDisplayMode;
   readonly amountSavePending: boolean;
   readonly editMode: boolean;
@@ -73,6 +74,7 @@ interface TransactionBrowserToolbarProps {
 }
 
 export const TransactionBrowserToolbar = ({
+  ready,
   amountDisplayMode,
   amountSavePending,
   editMode,
@@ -116,13 +118,14 @@ export const TransactionBrowserToolbar = ({
       ? "All classes"
       : filters.classes.map(transactionClassLabel).join(", ");
   const dateJumpEnabled = dateSortEnabled && !filterError;
-  const dateJumpDisabledReason =
-    filterError ??
-    (!dateSortEnabled
-      ? "Date jumping requires Date sorting with newest first"
-      : dateJumpLoading
-        ? "A date jump is in progress"
-        : null);
+  const dateJumpDisabledReason = !ready
+    ? "Loading transaction defaults"
+    : (filterError ??
+      (!dateSortEnabled
+        ? "Date jumping requires Date sorting with newest first"
+        : dateJumpLoading
+          ? "A date jump is in progress"
+          : null));
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
@@ -269,6 +272,7 @@ export const TransactionBrowserToolbar = ({
               Search
             </label>
             <TransactionSearchInput
+              ready={ready}
               id={`${idPrefix}-search`}
               onSearchChange={onSearchChange}
               value={filters.search ?? ""}
@@ -298,7 +302,9 @@ export const TransactionBrowserToolbar = ({
                   size="icon-lg"
                   aria-label="Previous day"
                   disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={!ready || undefined}
                   onClick={(event) => {
+                    if (!ready) return;
                     onDateJumpPrevious(event.currentTarget);
                   }}
                 >
@@ -322,12 +328,12 @@ export const TransactionBrowserToolbar = ({
                   value={dateJumpValue}
                   aria-busy={dateJumpLoading}
                   disabled={!dateJumpEnabled}
-                  readOnly={dateJumpLoading}
+                  readOnly={!ready || dateJumpLoading}
                   onChange={(event) => {
                     onDateJumpValueChange(event.target.value);
                   }}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter" || dateJumpLoading) {
+                    if (event.key !== "Enter" || !ready || dateJumpLoading) {
                       return;
                     }
                     event.preventDefault();
@@ -351,7 +357,9 @@ export const TransactionBrowserToolbar = ({
                   size="icon-lg"
                   aria-label="Next day"
                   disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={!ready || undefined}
                   onClick={(event) => {
+                    if (!ready) return;
                     onDateJumpNext(event.currentTarget);
                   }}
                 >
@@ -374,7 +382,9 @@ export const TransactionBrowserToolbar = ({
                   size="lg"
                   aria-label="Today"
                   disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={!ready || undefined}
                   onClick={(event) => {
+                    if (!ready) return;
                     onDateJumpToday(event.currentTarget);
                   }}
                 >
@@ -396,6 +406,7 @@ export const TransactionBrowserToolbar = ({
                 <PopoverTrigger asChild>
                   <Button
                     ref={classTriggerRef}
+                    disabled={!ready}
                     id={`${idPrefix}-class`}
                     type="button"
                     variant="outline"
@@ -469,6 +480,7 @@ export const TransactionBrowserToolbar = ({
                 <PopoverTrigger asChild>
                   <Button
                     ref={sortTriggerRef}
+                    disabled={!ready}
                     type="button"
                     variant="outline"
                     size="icon-lg"
@@ -612,6 +624,7 @@ export const TransactionBrowserToolbar = ({
             </AppTooltip>
             <Button
               ref={editModeButtonRef}
+              disabled={!ready}
               type="button"
               variant="outline"
               size="lg"
@@ -629,6 +642,7 @@ export const TransactionBrowserToolbar = ({
                 type="button"
                 variant="outline"
                 size="icon-lg"
+                disabled={!ready}
                 aria-label={showFilterBar ? "Close filters" : "Open filters"}
                 onClick={() => {
                   if (showFilterBar) {
@@ -654,6 +668,7 @@ export const TransactionBrowserToolbar = ({
       )}
       {showFilterBar ? (
         <div
+          inert={!ready}
           data-testid="transaction-browser-filter-bar"
           className="bg-card text-foreground max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
         >

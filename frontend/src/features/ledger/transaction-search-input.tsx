@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useListSearchShortcuts } from "@/features/app-shell";
 
 interface TransactionSearchInputProps {
+  readonly ready: boolean;
   readonly id: string;
   readonly onSearchChange: (value: string) => void;
   readonly value: string;
@@ -10,15 +11,25 @@ interface TransactionSearchInputProps {
 
 export const TransactionSearchInput = ({
   id,
+  ready,
   onSearchChange,
   value,
 }: TransactionSearchInputProps) => {
   useListSearchShortcuts();
-  const [draftState, setDraftState] = useState({ draft: value, value });
-  if (draftState.value !== value) {
-    setDraftState({ draft: value, value });
+  const [draftState, setDraftState] = useState<{
+    draft?: string;
+    value: string;
+    ready: boolean;
+  }>({ value, ready });
+  if (draftState.value !== value || draftState.ready !== ready) {
+    // A keystroke can arrive after navigation but before the bare route renders.
+    setDraftState({
+      value,
+      ready,
+      draft: ready && draftState.ready ? undefined : draftState.draft,
+    });
   }
-  const draft = draftState.draft;
+  const draft = draftState.draft ?? value;
   const pendingSearchRef = useRef<string | null>(null);
   const routePathnameRef = useRef(window.location.pathname);
   const flushPendingSearch = useEffectEvent(() => {
@@ -32,7 +43,7 @@ export const TransactionSearchInput = ({
 
   useEffect(() => {
     const normalizedSearch = draft.trim();
-    if (normalizedSearch === value) {
+    if (!ready || normalizedSearch === value) {
       pendingSearchRef.current = null;
       return;
     }
@@ -46,7 +57,7 @@ export const TransactionSearchInput = ({
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [draft, onSearchChange, value]);
+  }, [draft, onSearchChange, ready, value]);
 
   useEffect(() => () => flushPendingSearch(), []);
 
@@ -60,7 +71,7 @@ export const TransactionSearchInput = ({
       placeholder="Memo or counterparty"
       value={draft}
       onChange={(event) => {
-        setDraftState({ draft: event.target.value, value });
+        setDraftState({ draft: event.target.value, value, ready });
       }}
     />
   );

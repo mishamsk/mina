@@ -139,10 +139,7 @@ export const useTransactionsResource = (
   const requestKey = transactionPageRequestKey(params);
   // Retain only this browser's last successful key while the next definition or page loads.
   const [displayedKey, setDisplayedKey] = useState<string>();
-  const page = useTransactionPageView(
-    pending ? undefined : params,
-    displayedKey,
-  );
+  const page = useTransactionPageView(params, displayedKey, pending);
   if (page.snapshot && !params.filterError && displayedKey !== pageKey) {
     setDisplayedKey(pageKey);
   }
@@ -214,7 +211,6 @@ export const useTransactionsResource = (
               result.data.offset,
               result.data.total_count,
               result.data.transactions,
-              requestParams,
               snapshot.pageErrors,
             );
           }
@@ -332,7 +328,6 @@ export const refreshTransactionPage = async (
       result.data.offset,
       result.data.total_count,
       result.data.transactions,
-      params,
       snapshotAtRequestStart.pageErrors,
     );
     return result.data.transactions;
@@ -636,14 +631,14 @@ export const jumpToTransactionDatePage = async (
   params: TransactionPageParams & { readonly anchorDate: string },
   isActive: () => boolean = () => true,
 ): Promise<LoadedTransactionPage | undefined> => {
-  setTransactionPageLoading(params);
-
   const snapshotAtRequestStart = getTransactionsSnapshot();
   const result = await fetchTransactionPage(params);
-  if (!isActive()) {
-    clearTransactionPageLoading(params);
+  if (
+    !isActive() ||
+    snapshotAtRequestStart.pageGeneration !==
+      getTransactionsSnapshot().pageGeneration
+  )
     return undefined;
-  }
 
   if (result.data) {
     const loadedPage = {
@@ -657,16 +652,16 @@ export const jumpToTransactionDatePage = async (
       loadedPage.offset,
       loadedPage.totalCount,
       loadedPage.transactions,
-      params,
       snapshotAtRequestStart.pageErrors,
+      false,
     );
     return loadedPage;
   }
 
-  clearTransactionPageLoading(params);
   setTransactionPageError(
     { ...params, anchorDate: undefined },
     apiErrorMessage(result.error),
+    false,
   );
   return undefined;
 };

@@ -23,6 +23,7 @@ import type {
 import { createSelectors } from "./selectors";
 
 export interface TransactionsPageParams {
+  readonly memberScope?: string;
   readonly anchorDate?: string;
   readonly filters?: Partial<TransactionFilters>;
   readonly includeExpectedByDefault?: boolean;
@@ -107,6 +108,7 @@ export const useTransactionsStore = createSelectors(transactionsStore);
 export const transactionPageKey = (params: TransactionsPageParams): string => {
   const filterSignature = transactionFilterSignature(params.filters);
   return JSON.stringify([
+    params.memberScope,
     params.limit,
     params.offset,
     params.sort,
@@ -122,20 +124,25 @@ export const transactionPageRequestKey = (
 ): string => transactionPageKey(params);
 
 export const useTransactionPageView = (
-  params: TransactionsPageParams | undefined,
+  params: TransactionsPageParams,
   displayedKey: string | undefined,
+  pending: boolean,
 ) => {
-  const key = params && transactionPageKey(params);
+  const key = pending ? undefined : transactionPageKey(params);
   return useTransactionsStore(
     useShallow((state) => {
       const snapshot = key ? state.pages[key] : undefined;
+      const retained = displayedKey ? state.pages[displayedKey] : undefined;
       return {
         displayedSnapshot:
-          snapshot ?? (displayedKey ? state.pages[displayedKey] : undefined),
+          snapshot ??
+          (retained?.params.memberScope === params.memberScope
+            ? retained
+            : undefined),
         errorMessage: key ? state.pageErrors[key]?.message : undefined,
         generation: state.pageGeneration,
         loading:
-          !params || state.loadingPageKey === transactionPageRequestKey(params),
+          pending || state.loadingPageKey === transactionPageRequestKey(params),
         refreshFailed: Boolean(key && state.refreshFailedPageKeys[key]),
         snapshot,
         stale: Boolean(key && state.stalePageKeys[key]),
@@ -219,15 +226,16 @@ export const setTransactionPage = (
   offset: number,
   totalCount: number | undefined,
   transactions: readonly Transaction[],
-  loadingParams: TransactionsPageParams,
   pageErrorsAtRequestStart: TransactionsState["pageErrors"],
+  ownsLoading = true,
 ): void => {
   const key = transactionPageKey({
     ...params,
     filters: normalizeTransactionFilters(params.filters),
   });
-  const sourceKey = transactionPageKey(loadingParams);
-  const loadingKey = transactionPageRequestKey(loadingParams);
+  const loadingKey = ownsLoading
+    ? transactionPageRequestKey(params)
+    : undefined;
   useTransactionsStore.setState(
     (state) => {
       const pageErrors = { ...state.pageErrors };
@@ -235,9 +243,6 @@ export const setTransactionPage = (
       const stalePageKeys = { ...state.stalePageKeys };
       if (pageErrors[key] === pageErrorsAtRequestStart[key]) {
         delete pageErrors[key];
-      }
-      if (pageErrors[sourceKey] === pageErrorsAtRequestStart[sourceKey]) {
-        delete pageErrors[sourceKey];
       }
       delete refreshFailedPageKeys[key];
       delete stalePageKeys[key];
@@ -431,9 +436,12 @@ export const markOtherTransactionPagesStale = (
 export const setTransactionPageError = (
   params: TransactionsPageParams,
   errorMessage: string,
+  ownsLoading = true,
 ): void => {
   const pageKey = transactionPageKey(params);
-  const requestKey = transactionPageRequestKey(params);
+  const requestKey = ownsLoading
+    ? transactionPageRequestKey(params)
+    : undefined;
   useTransactionsStore.setState(
     (state) => ({
       pageErrors: {

@@ -107,7 +107,7 @@ const MemberDetail = ({
         />
       ) : null}
       {member ? (
-        <MemberScopeContext value={member.name}>
+        <MemberScopeContext value={member}>
           <StoredPageWidgets
             resource={
               page.status === "ready" && !memberReady

@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -83,7 +82,6 @@ import {
 } from "./transaction-page-position";
 import { useTransactionDateJump } from "./use-transaction-date-jump";
 import { useTransactionDetail } from "./use-transaction-detail";
-import { TransactionPrefillPendingContext } from "./use-transaction-list-url";
 import {
   invalidateAccountRegistersForTransaction,
   publishTransactionConflictWinner,
@@ -102,6 +100,8 @@ interface Notice {
 export type TransactionAmountDisplayMode = "native" | "usd";
 
 interface UseTransactionBrowserPageOptions {
+  readonly ready: boolean;
+  readonly memberScope?: string;
   readonly filterError?: string;
   readonly filters: TransactionFilters;
   readonly readFiltersFromSearchParams?: (
@@ -112,6 +112,8 @@ interface UseTransactionBrowserPageOptions {
 }
 
 export const useTransactionBrowserPage = ({
+  ready,
+  memberScope,
   filterError,
   filters,
   readFiltersFromSearchParams,
@@ -120,7 +122,14 @@ export const useTransactionBrowserPage = ({
 }: UseTransactionBrowserPageOptions) => {
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
   const location = useLocation();
-  const pending = useContext(TransactionPrefillPendingContext);
+  // An event can reach the old toolbar before the router commits a new location.
+  const canChangeList = useCallback(
+    () =>
+      ready &&
+      location.pathname === window.location.pathname &&
+      location.search === window.location.search,
+    [ready, location.pathname, location.search],
+  );
   const navigationType = useNavigationType();
   const previousLocationKeyRef = useRef(location.key);
   const historyNavigationRef = useRef(false);
@@ -161,7 +170,6 @@ export const useTransactionBrowserPage = ({
       return next;
     });
   }, []);
-  const dateJumpFocusRestoreRef = useRef<HTMLButtonElement | null>(null);
   const pendingProjectionConfirmationIds = useSyncExternalStore(
     subscribePendingPostedRecurringDefinitionConfirmations,
     getPendingPostedRecurringDefinitionConfirmationIds,
@@ -176,13 +184,14 @@ export const useTransactionBrowserPage = ({
   const unanchoredParams: TransactionPageParams = useMemo(
     () => ({
       filters,
+      memberScope,
       includeExpectedByDefault: true,
       limit: pageSize,
       offset: transactionOffsetFromPage(page, pageSize),
       sort,
       sortDirection,
     }),
-    [filters, page, pageSize, sort, sortDirection],
+    [filters, memberScope, page, pageSize, sort, sortDirection],
   );
   const {
     cancelDateJump,
@@ -195,7 +204,8 @@ export const useTransactionBrowserPage = ({
     setDateJumpValue,
   } = useTransactionDateJump({
     anchorDate,
-    blocked: pending || Boolean(filterError) || editMode,
+    blocked: !ready || Boolean(filterError) || editMode,
+    canChangeList,
     locationKey: location.key,
     page,
     pageSize,
@@ -221,7 +231,7 @@ export const useTransactionBrowserPage = ({
     lookups,
     page: pageResource,
     retryPage,
-  } = useTransactionsResource(params, pending);
+  } = useTransactionsResource(params, !ready);
   const displayedSnapshot = filterError
     ? undefined
     : pageResource.displayedSnapshot;
@@ -315,15 +325,6 @@ export const useTransactionBrowserPage = ({
     );
   };
 
-  useEffect(() => {
-    if (dateJumpLoading || !dateJumpFocusRestoreRef.current) {
-      return;
-    }
-
-    dateJumpFocusRestoreRef.current.focus();
-    dateJumpFocusRestoreRef.current = null;
-  }, [dateJumpLoading]);
-
   const detail = useTransactionDetail({
     lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
     searchParams,
@@ -332,12 +333,10 @@ export const useTransactionBrowserPage = ({
   });
   const { closeTransactionDetail, selectedTransactionId } = detail;
 
-  useEffect(() => {
-    setTransactionEditModeAvailable(true);
-    return () => {
-      setTransactionEditModeAvailable(false);
-    };
-  }, []);
+  useLayoutEffect(() => {
+    setTransactionEditModeAvailable(ready || editMode);
+  }, [ready, editMode]);
+  useLayoutEffect(() => () => setTransactionEditModeAvailable(false), []);
 
   useLayoutEffect(() => {
     const locationChanged = previousLocationKeyRef.current !== location.key;
@@ -374,12 +373,25 @@ export const useTransactionBrowserPage = ({
     [anchorDate, location.key, showNotice],
   );
 
+  const projectedEditAnchor = useRef<string | undefined>(undefined);
   const anchoredPageReady = Boolean(anchorDate && pageResource.snapshot);
   useEffect(() => {
-    if (!editMode || !anchoredPageReady || selectedTransactionId) return;
+    if (!editMode || !anchorDate) {
+      projectedEditAnchor.current = undefined;
+      return;
+    }
+    if (
+      projectedEditAnchor.current === anchorDate ||
+      !anchoredPageReady ||
+      selectedTransactionId
+    )
+      return;
     let active = true;
     void fetchAccountingHistoryRange().then((range) => {
-      if (!active || !isHistoricalAnchor(range)) return;
+      if (!active) return;
+      const historical = isHistoricalAnchor(range);
+      if (historical === false) projectedEditAnchor.current = anchorDate;
+      if (!historical) return;
       const next = readLiveSearchParams();
       next.delete("anchor_date");
       next.set("page", String(displayedPage));
@@ -390,6 +402,7 @@ export const useTransactionBrowserPage = ({
       active = false;
     };
   }, [
+    anchorDate,
     anchoredPageReady,
     displayedPage,
     editMode,
@@ -1164,6 +1177,7 @@ export const useTransactionBrowserPage = ({
 
   const setPage = useCallback(
     async (nextPage: number) => {
+      if (!canChangeList()) return;
       const historical = anchorDate
         ? isHistoricalAnchor(await fetchAccountingHistoryRange())
         : false;
@@ -1179,6 +1193,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       anchorDate,
+      canChangeList,
       clearTransactionSelection,
       isHistoricalAnchor,
       pageSize,
@@ -1188,6 +1203,7 @@ export const useTransactionBrowserPage = ({
 
   const setPageSize = useCallback(
     (nextPageSize: number) => {
+      if (!canChangeList()) return;
       cancelDateJump();
       clearTransactionSelection();
       setSearchParams((current) => {
@@ -1198,12 +1214,12 @@ export const useTransactionBrowserPage = ({
         return next;
       });
     },
-    [cancelDateJump, clearTransactionSelection, setSearchParams],
+    [cancelDateJump, canChangeList, clearTransactionSelection, setSearchParams],
   );
 
   const setSort = useCallback(
     (nextSort: TransactionSort) => {
-      if (nextSort === sort) {
+      if (!canChangeList() || nextSort === sort) {
         return;
       }
       cancelDateJump();
@@ -1224,6 +1240,7 @@ export const useTransactionBrowserPage = ({
     [
       cancelDateJump,
       clearTransactionSelection,
+      canChangeList,
       setSearchParams,
       sort,
       sortDirection,
@@ -1232,7 +1249,7 @@ export const useTransactionBrowserPage = ({
 
   const setSortDirection = useCallback(
     (nextSortDirection: TransactionSortDirection) => {
-      if (nextSortDirection === sortDirection) {
+      if (!canChangeList() || nextSortDirection === sortDirection) {
         return;
       }
       cancelDateJump();
@@ -1253,34 +1270,11 @@ export const useTransactionBrowserPage = ({
     [
       cancelDateJump,
       clearTransactionSelection,
+      canChangeList,
       setSearchParams,
       sort,
       sortDirection,
     ],
-  );
-
-  const jumpToPreviousDate = useCallback(
-    (trigger: HTMLButtonElement) => {
-      dateJumpFocusRestoreRef.current = trigger;
-      jumpToAdjacentDate(-1);
-    },
-    [jumpToAdjacentDate],
-  );
-
-  const jumpToNextDate = useCallback(
-    (trigger: HTMLButtonElement) => {
-      dateJumpFocusRestoreRef.current = trigger;
-      jumpToAdjacentDate(1);
-    },
-    [jumpToAdjacentDate],
-  );
-
-  const jumpToCurrentDate = useCallback(
-    (trigger: HTMLButtonElement) => {
-      dateJumpFocusRestoreRef.current = trigger;
-      jumpToToday();
-    },
-    [jumpToToday],
   );
 
   const changeDateJumpValue = useCallback(
@@ -1294,6 +1288,7 @@ export const useTransactionBrowserPage = ({
   return {
     amountDisplayMode,
     editMode,
+    canChangeList,
     cancelDateJump,
     changeDateJumpValue,
     changeTransactionLifecycle,
@@ -1304,7 +1299,7 @@ export const useTransactionBrowserPage = ({
     deferRecurringProjection,
     dateJumpAnchor: displayedAnchor,
     dateJumpEnabled,
-    dateJumpLoading: pending || dateJumpLoading,
+    dateJumpLoading,
     dateJumpValue,
     deleteSelectedTransaction,
     deleteTransactionFromRow,
@@ -1313,9 +1308,11 @@ export const useTransactionBrowserPage = ({
     detail,
     dismissNotice,
     errorMessage,
-    jumpToNextDate,
-    jumpToCurrentDate,
-    jumpToPreviousDate,
+    jumpToNextDate: (trigger: HTMLButtonElement) =>
+      jumpToAdjacentDate(1, trigger),
+    jumpToCurrentDate: jumpToToday,
+    jumpToPreviousDate: (trigger: HTMLButtonElement) =>
+      jumpToAdjacentDate(-1, trigger),
     loading,
     lookups,
     notice,
@@ -1336,7 +1333,9 @@ export const useTransactionBrowserPage = ({
     setPageSize,
     setSort,
     setSortDirection,
-    setEditMode: setTransactionEditModeEnabled,
+    setEditMode: (enabled: boolean) => {
+      if (!enabled || canChangeList()) setTransactionEditModeEnabled(enabled);
+    },
     showNotice,
     sort,
     sortDirection,
