@@ -3351,7 +3351,7 @@ func Operations() []Operation {
 			ID:          "replaceHouseholdConfig",
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
-			Summary:     "Replace a complete section value only at its observed revision.",
+			Summary:     "Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.",
 			Description: "",
 			CLI:         CLIOperation{Area: "household-config", Name: "replace"},
 			Input: InputDescriptor{

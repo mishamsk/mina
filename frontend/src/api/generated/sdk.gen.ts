@@ -126,7 +126,7 @@ export const getHouseholdConfig = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Replace a complete section value only at its observed revision.
+ * Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.
  */
 export const replaceHouseholdConfig = <ThrowOnError extends boolean = false>(options: Options<ReplaceHouseholdConfigData, ThrowOnError>): RequestResult<ReplaceHouseholdConfigResponses, ReplaceHouseholdConfigErrors, ThrowOnError> => (options.client ?? client).put<ReplaceHouseholdConfigResponses, ReplaceHouseholdConfigErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

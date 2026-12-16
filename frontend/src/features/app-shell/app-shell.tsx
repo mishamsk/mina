@@ -464,7 +464,7 @@ const HouseholdNavigation = ({
               </p>
             ) : (
               <div key={index} className="py-2">
-                <Separator />
+                <Separator className="bg-[var(--frame-muted)]" />
                 {item.label && <span className="sr-only">{item.label}</span>}
               </div>
             );
