@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { type SetURLSearchParams, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import {
   apiErrorMessage,
@@ -10,7 +10,6 @@ import {
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { Button } from "@/components/ui/button";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
@@ -65,50 +64,10 @@ export const MemberTransactions = ({
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
   );
-  // Never mount an editable list if the expression cannot be scoped to this member.
-  if (urlFilters.filterText !== undefined && !urlFilters.expression) {
-    return (
-      <div role="alert" className="bg-card border-destructive border-2 p-4">
-        <p>This filter could not be applied to the member’s transactions.</p>
-        <Button
-          className="mt-4"
-          variant="outline"
-          type="button"
-          onClick={() =>
-            setSearchParams(
-              writeTransactionFiltersToSearchParams(searchParams, {
-                classes: urlFilters.classes,
-                search: urlFilters.search,
-              }),
-            )
-          }
-        >
-          Clear filter
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <MemberBrowser
-      memberName={memberName}
-      searchParams={searchParams}
-      setSearchParams={setSearchParams}
-      urlFilters={urlFilters}
-    />
-  );
-};
-
-const MemberBrowser = ({
-  memberName,
-  searchParams,
-  setSearchParams,
-  urlFilters,
-}: {
-  readonly memberName: string;
-  readonly searchParams: URLSearchParams;
-  readonly setSearchParams: SetURLSearchParams;
-  readonly urlFilters: TransactionFilters;
-}) => {
+  const filterError =
+    urlFilters.filterText !== undefined && !urlFilters.expression
+      ? "This filter could not be applied to the member’s transactions."
+      : undefined;
   const navigate = useNavigate();
   const readScopedFiltersFromSearchParams = useCallback(
     (current: URLSearchParams) =>
@@ -128,6 +87,7 @@ const MemberBrowser = ({
     [memberName, pageFilters],
   );
   const browser = useTransactionBrowserPage({
+    filterError,
     filters,
     readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
     searchParams,
@@ -299,6 +259,7 @@ const MemberBrowser = ({
           amountSavePending={browser.pendingAmountSave}
           editMode={browser.editMode}
           dateJumpEnabled={browser.dateJumpEnabled}
+          filterError={filterError}
           dateJumpLoading={browser.dateJumpLoading}
           dateJumpValue={browser.dateJumpValue}
           onDateJumpToday={browser.jumpToCurrentDate}
@@ -341,6 +302,7 @@ const MemberBrowser = ({
           editMode={browser.editMode}
           dateJumpAnchor={browser.dateJumpAnchor}
           errorMessage={browser.errorMessage}
+          filterError={filterError}
           hasNextPage={
             browser.transactions
               ? browser.totalCount === undefined

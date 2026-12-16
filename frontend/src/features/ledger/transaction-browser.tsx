@@ -130,6 +130,7 @@ interface TransactionBrowserProps {
     readonly page: number;
   };
   readonly errorMessage: string | undefined;
+  readonly filterError?: string;
   readonly hasNextPage: boolean;
   readonly loading: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
@@ -616,6 +617,7 @@ export const TransactionBrowser = ({
   editMode,
   dateJumpAnchor,
   errorMessage,
+  filterError,
   hasNextPage,
   loading,
   lookups,
@@ -1554,6 +1556,14 @@ export const TransactionBrowser = ({
       />
     </MobileTableEditPanel>
   ) : null;
+
+  if (filterError) {
+    return (
+      <div className="border-destructive bg-card border-2 p-4" role="alert">
+        {filterError}
+      </div>
+    );
+  }
 
   if (loading && !transactions) {
     return (

@@ -140,7 +140,11 @@ const loadLedgerLookups = async (
   );
 };
 
-export const useTransactionsResource = (params: TransactionPageParams) => {
+interface BrowserPageParams extends TransactionPageParams {
+  readonly filterError?: string;
+}
+
+export const useTransactionsResource = (params: BrowserPageParams) => {
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
   const page = useTransactionPageView(params);
@@ -281,12 +285,14 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
   });
 
   useEffect(() => {
+    if (params.filterError) return;
     let active = true;
     loadPage(() => active);
     return () => {
       active = false;
     };
   }, [
+    params.filterError,
     page.generation,
     page.refreshFailed,
     page.snapshot,
@@ -476,7 +482,7 @@ export const invalidateAccountRegistersForTransaction = (
 };
 
 export const refreshTransactionPageAfterSave = async (
-  params: TransactionPageParams,
+  params: BrowserPageParams,
   transactionId: number,
   transaction?: Transaction,
   previousTransactions: readonly Transaction[] = [],
@@ -489,6 +495,12 @@ export const refreshTransactionPageAfterSave = async (
   invalidateReferencePagesAfterTransactionMutation();
   if (transaction) {
     invalidateAccountRegistersForTransaction(transaction, previousTransactions);
+  }
+
+  if (params.filterError) {
+    invalidateTransactionPages();
+    await Promise.all([refreshFeaturedBalances(), refreshOverview()]);
+    return false;
   }
 
   if (options.pageRefreshMode === "blocking-preserving") {

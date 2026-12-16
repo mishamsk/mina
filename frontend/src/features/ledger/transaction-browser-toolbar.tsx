@@ -47,6 +47,7 @@ interface TransactionBrowserToolbarProps {
   readonly dateJumpValue: string;
   readonly extraControls?: ReactNode;
   readonly filterControls: ReactNode;
+  readonly filterError?: string;
   readonly hasActiveFilterChips: boolean;
   readonly filters: TransactionFilters;
   readonly idPrefix: string;
@@ -76,7 +77,8 @@ export const TransactionBrowserToolbar = ({
   amountSavePending,
   editMode,
   dateJumpLoading,
-  dateJumpEnabled,
+  dateJumpEnabled: dateSortEnabled,
+  filterError,
   dateJumpValue,
   extraControls,
   filterControls,
@@ -113,11 +115,14 @@ export const TransactionBrowserToolbar = ({
     filters.classes.length === 0
       ? "All classes"
       : filters.classes.map(transactionClassLabel).join(", ");
-  const dateJumpDisabledReason = !dateJumpEnabled
-    ? "Date jumping requires Date sorting with newest first"
-    : dateJumpLoading
-      ? "A date jump is in progress"
-      : null;
+  const dateJumpEnabled = dateSortEnabled && !filterError;
+  const dateJumpDisabledReason =
+    filterError ??
+    (!dateSortEnabled
+      ? "Date jumping requires Date sorting with newest first"
+      : dateJumpLoading
+        ? "A date jump is in progress"
+        : null);
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
