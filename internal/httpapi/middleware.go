@@ -200,13 +200,9 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
 		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil {
-			switch opts.MatchedRoute.Route.Operation.OperationID {
-			case "putPage":
-				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "page definition")
-			case "previewSQLWidget":
-				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "SQL widget config")
-			case "replaceNavigation", "replaceDefaultPage":
-				return schemaFieldError(schemaErr, "body")
+			switch operation := opts.MatchedRoute.Route.Operation.OperationID; operation {
+			case "replaceNavigation", "replaceDefaultPage", "putPage", "previewSQLWidget":
+				return bodySchemaErrorMessage(r, schemaErr, operation, clock)
 			}
 		}
 		if requestErr.RequestBody != nil {
@@ -269,16 +265,22 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 	_, _ = w.body.WriteTo(dst)
 }
 
-// pageBodyErrorMessage names the field of a page or preview the schema rejected. Errors inside a widget
-// union say only that no branch matched, so the pages decoder reports those from the restored request body.
-func pageBodyErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time, field string) string {
+func bodySchemaErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, operation string, clock Clock) string {
 	// Schema validation can fail on the first value before the binding guard runs.
 	data, err := io.ReadAll(r.Body)
 	if err != nil || !json.Valid(data) {
 		return "invalid JSON request body"
 	}
+	field := "page definition"
+	switch operation {
+	case "previewSQLWidget":
+		field = "SQL widget config"
+	case "replaceNavigation", "replaceDefaultPage":
+		return schemaFieldError(schemaErr, "body")
+	}
+	// Only the pages decoder can identify a field inside a rejected widget union.
 	if schemaErr.SchemaField == "oneOf" {
-		if _, err := pages.Decode(data, now); err != nil {
+		if _, err := pages.Decode(data, clock.Now()); err != nil {
 			return err.Error()
 		}
 	}

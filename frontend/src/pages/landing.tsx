@@ -68,9 +68,13 @@ export const RememberVisit = () => {
     const [, section, segment] = match.pathname.split("/");
     const route = section?.toLowerCase();
     if (!route) return;
+    const id = Object.values(match.params)[0];
     const scope =
-      Object.values(match.params)[0] ??
-      (segment ? segment.toLowerCase() : undefined);
+      id === undefined
+        ? segment?.toLowerCase() || undefined
+        : scopes.includes(route)
+          ? String(Number(id))
+          : id;
     const params = new URLSearchParams(search);
     const prefix = scope === "group" ? params.get("prefix")?.trim() : undefined;
     if (!validScope(route, scope, prefix)) return;
@@ -105,12 +109,15 @@ const restore = (visit: Visit | undefined, shell: ShellResponse) => {
   const query = new URLSearchParams(
     selected(new URLSearchParams(params), route, scope),
   );
-  if (scope === "group" && prefix) query.set("prefix", prefix);
+  // Match group links exactly so reselecting the command preserves history.
+  const search = [
+    scope === "group" && prefix ? "prefix=" + encodeURIComponent(prefix) : "",
+    query.toString(),
+  ]
+    .filter(Boolean)
+    .join("&");
   return (
-    "/" +
-    route +
-    (scope ? "/" + scope : "") +
-    (query.size ? "?" + query.toString() : "")
+    "/" + route + (scope ? "/" + scope : "") + (search ? "?" + search : "")
   );
 };
 const LastVisit = ({ shell }: { shell: ShellResponse }) => {

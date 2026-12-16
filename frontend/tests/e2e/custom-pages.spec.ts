@@ -128,10 +128,15 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
   await deletePage(page, "custom_e2e_review");
   await page.reload();
   await expect(page.getByText("This page no longer exists.")).toBeVisible();
-  await expect(page.getByText("Missing page: custom_e2e_review")).toBeVisible();
+  const navigation = page.getByRole("navigation").filter({
+    has: page.getByRole("link", { name: "Remaining page" }),
+  });
   await expect(
-    page.getByRole("link", { name: "Remaining page" }),
+    navigation.getByText("Missing page: custom_e2e_review"),
   ).toBeVisible();
+  await expect(navigation).toHaveText(
+    /Missing page: custom_e2e_review\s*Remaining page\s*Transactions/i,
+  );
   await expect(page.getByRole("link", { name: "E2E Review" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Overview" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -234,9 +239,9 @@ test("keyboard navigation orders folded page names by ID and focuses the chosen 
   page,
 }) => {
   const widgets = [{ id: "funds", kind: "balances", config: {} }];
-  await putPage(page, { id: "custom_b", title: "STRASSE", widgets });
+  await putPage(page, { id: "overview", title: "STRASSE", widgets });
   await putPage(page, { id: "custom_a", title: "Straße", widgets });
-  await page.goto("/overview");
+  await page.goto("/members");
   await page.getByRole("button", { name: "Command palette" }).click();
   await page.getByRole("combobox", { name: "Command search" }).fill("stra");
   await expect(
@@ -245,5 +250,44 @@ test("keyboard navigation orders folded page names by ID and focuses the chosen 
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { level: 1, name: "Straße" }),
+  ).toBeFocused();
+});
+
+test("Tab selects the full page title that Enter opens", async ({ page }) => {
+  const title =
+    "Annual household cash flow and spending review for the year ending in May";
+  for (const suffix of ["actual", "planned"]) {
+    await putPage(page, {
+      id: "custom_" + suffix,
+      title: title + " — " + suffix,
+      widgets: [{ id: "funds", kind: "balances", config: {} }],
+    });
+  }
+  await page.goto("/overview");
+  await page.getByRole("button", { name: "Command palette" }).click();
+  await page.getByRole("combobox", { name: "Command search" }).fill("annual");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const planned = page.getByRole("option", { name: /planned/ });
+  await expect(planned).toBeFocused();
+  await expect(planned).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tooltip")).toHaveText(title + " — planned");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/pages\/custom_planned$/);
+});
+
+test("direct custom page entry closes onto navigation", async ({ page }) => {
+  await putPage(page, {
+    id: "custom_review",
+    title: "Review",
+    widgets: [{ id: "funds", kind: "balances", config: {} }],
+  });
+  await page.goto("/pages/custom_review?entry=new");
+  await expect(
+    page.getByRole("dialog", { name: "Transaction editor" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("link", { name: "Transactions", exact: true }),
   ).toBeFocused();
 });

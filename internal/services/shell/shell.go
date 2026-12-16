@@ -291,6 +291,13 @@ func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigatio
 	if err != nil {
 		return 0, err
 	}
+	current := st.Navigation.Revision
+	if key == landing {
+		current = st.DefaultPage.Revision
+	}
+	if rev != current {
+		return 0, services.PreconditionFailed("household config revision has changed")
+	}
 	raw := json.RawMessage(marker)
 	var notices []Notice
 	if key == navigation {

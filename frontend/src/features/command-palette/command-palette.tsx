@@ -233,6 +233,7 @@ const PageCommandTitle = ({
       asChild
       disabled={!isOverflowing}
       forceOpen={active && isOverflowing}
+      persistentForceOpen
     >
       <span ref={ref} className="block truncate">
         {title}
@@ -1703,6 +1704,12 @@ export const CommandPalette = () => {
                                 <button
                                   key={command.id}
                                   id={commandOptionId(command.id)}
+                                  onFocus={() =>
+                                    setSearchState({
+                                      activeIndex: index,
+                                      query,
+                                    })
+                                  }
                                   type="button"
                                   role="option"
                                   aria-selected={active}

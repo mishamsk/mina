@@ -32,6 +32,7 @@ func TestShellChoices(t *testing.T) {
 	}
 	for body, field := range map[string]string{
 		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[]}}`: "value.order must include Transactions",
+		`{} {}`:                                "invalid JSON request body",
 		`{}`:                                   "expected_revision",
 		`{"expected_revision":1,"value":null}`: "value",
 		`{"expected_revision":1,"value":{"use_default":true}}`: "value",
@@ -64,18 +65,28 @@ func TestShellChoices(t *testing.T) {
 		r, err := api.DeleteDefaultPageWithResponse(ctx, &httpclient.DeleteDefaultPageParams{ExpectedRevision: rev})
 		requireClientResponse(t, "reset landing", err, r.StatusCode(), status, r.Body)
 	}
+	reset(1, 412)
 	reset(2, 400)
 	const review = `{"id":"custom_review","title":"Review","widgets":[{"id":"funds","kind":"balances","config":{}}]}`
 	putPage(t, c, "custom_review", review)
 	land(2, "custom_review", 200)
 	layout.Order = append(layout.Order, httpclient.NavigationItem{Kind: "page", PageId: new("custom_review")})
 	nav(2, 200)
-	deleted, err := api.DeletePageWithResponse(ctx, "custom_review")
-	requireClientResponse(t, "remove page", err, deleted.StatusCode(), 204, deleted.Body)
+	removeReview := func() {
+		deleted, err := api.DeletePageWithResponse(ctx, "custom_review")
+		requireClientResponse(t, "remove page", err, deleted.StatusCode(), 204, deleted.Body)
+	}
+	removeReview()
 	broken := read()
 	if len(broken.Navigation.Notices) != 1 || len(broken.DefaultPage.Notices) != 1 || broken.DefaultPage.Effective.Target != "transactions" || broken.Navigation.Revision != 3 {
 		t.Fatal(broken)
 	}
+	putPage(t, c, "custom_review", review)
+	restored := read()
+	if len(restored.Navigation.Notices) != 0 || restored.Navigation.Revision != 3 || !reflect.DeepEqual(restored.Navigation.Effective, layout) {
+		t.Fatal(restored)
+	}
+	removeReview()
 	cleared, err := api.DeleteNavigationWithResponse(ctx, &httpclient.DeleteNavigationParams{ExpectedRevision: 3})
 	requireClientResponse(t, "restore links", err, cleared.StatusCode(), 200, cleared.Body)
 	if state := read(); state.Navigation.Value != nil || state.DefaultPage.Effective.Target != "overview" || state.DefaultPage.Value.Target != "custom_review" {
@@ -96,16 +107,22 @@ func TestShellChoices(t *testing.T) {
 	if state := read(); !reflect.DeepEqual(state.Navigation, before) || state.DefaultPage.Revision != 4 || state.DefaultPage.Value != nil {
 		t.Fatal(state)
 	}
-	entries := listAPIAuditEntries(t, c, &httpclient.ListAPIAuditEntriesParams{OperationId: new("replaceNavigation")})
-	counts := map[int]int{}
-	for _, entry := range entries.Entries {
-		counts[entry.ResponseStatus]++
-		accepted := entry.ResponseStatus == 200
-		if entry.RequestJsonPresent != accepted || entry.ResponseJsonPresent != accepted {
-			t.Fatal(entry)
+	for operation, want := range map[string]map[int]int{
+		"replaceNavigation":  {200: 4, 400: 8, 412: 1},
+		"replaceDefaultPage": {200: 2, 400: 1},
+		"deleteDefaultPage":  {200: 2, 400: 1, 412: 1},
+	} {
+		entries := listAPIAuditEntries(t, c, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
+		counts := map[int]int{}
+		for _, entry := range entries.Entries {
+			counts[entry.ResponseStatus]++
+			accepted := entry.ResponseStatus == 200
+			if entry.RequestJsonPresent != (accepted && operation != "deleteDefaultPage") || entry.ResponseJsonPresent != accepted {
+				t.Fatal(operation, entry)
+			}
 		}
-	}
-	if !reflect.DeepEqual(counts, map[int]int{200: 4, 400: 7, 412: 1}) {
-		t.Fatalf("navigation audit counts = %v", counts)
+		if !reflect.DeepEqual(counts, want) {
+			t.Fatalf("%s audit counts = %v, want %v", operation, counts, want)
+		}
 	}
 }

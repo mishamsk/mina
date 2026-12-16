@@ -105,3 +105,45 @@ test("last follows Back to a filtered document", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/accounts\?type=party&nonzero=false$/);
 });
+
+test("last restores a canonical register and reselecting a restored group preserves Back", async ({
+  page,
+}) => {
+  await chooseLanding(page, "last");
+  const account = await page.request.post("/api/accounts", {
+    data: {
+      account_type: "owned",
+      currency: "USD",
+      fqn: "Joint household:Wallet",
+      is_hidden: false,
+    },
+  });
+  expect(account.ok(), await account.text()).toBe(true);
+  const { account_id } = (await account.json()) as { account_id: number };
+  await page.goto(`/accounts/00${account_id}?page=2`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Wallet");
+  await page.goto("/");
+  await expect(page).toHaveURL(`/accounts/${account_id}?page=2`);
+  const opener = page.getByRole("button", { name: "Command palette" });
+  const selectGroup = async () => {
+    await opener.press("Enter");
+    await page
+      .getByRole("combobox", { name: "Command search" })
+      .fill("Joint household");
+    await page
+      .getByRole("option", { name: /Account group Joint household/ })
+      .click();
+  };
+  await selectGroup();
+  const group = "/accounts/group?prefix=Joint%20household";
+  await expect(page).toHaveURL(group);
+  await expect(page.getByTestId("account-group-subtotals")).toBeVisible();
+  await page.goto("/");
+  await expect(page).toHaveURL(group);
+  await selectGroup();
+  await expect(opener).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(group);
+  await page.goBack();
+  await expect(page).toHaveURL(`/accounts/${account_id}?page=2`);
+});
