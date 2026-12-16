@@ -449,15 +449,20 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 	}
 }
 
-func TestMigrationV22PreservesValuations(t *testing.T) {
-	client := apptest.NewFromMigrationFixture(t, 21, apptest.WithAccountingSchema("MAIN"))
+func TestMigrationV23PreservesValuationsAndPages(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 22, apptest.WithAccountingSchema("MAIN"))
 	setup, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR")})
 	requireClientResponse(t, "reject reassignment after upgrade", err, setup.StatusCode(), http.StatusConflict, setup.Body)
 	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-index", `{}`, 1)
+	page := getPage(t, client, "custom_review", nil)
+	if page.Source != httpclient.PageSourceCustom || len(page.Notices) != 0 {
+		t.Fatalf("upgraded page %+v", page)
+	}
+	requireDefinition(t, "upgraded custom page", page.Definition, `{"id":"custom_review","title":"Review","widgets":[{"id":"recent","kind":"transactions","config":{"form":"preview","limit":3,"filter":"category:\"Food:*\"  and initiated>=2025-01-01"}}]}`)
 	assertExchangeRateRateOnDate(t, client, "USD", "EUR", "2025-01-01", "0.80000000")
-	for id, stamp := range map[int64]string{9: "2026-12-16T03:14:47.963145Z", 12: "2026-12-16T03:14:48.042315Z"} {
+	for id, stamp := range map[int64]string{9: "2026-12-16T05:40:16.571711Z", 12: "2026-12-16T05:40:19.049796Z"} {
 		res, err := client.REST().GetTransactionWithResponse(t.Context(), id, nil)
 		requireClientResponse(t, "read upgraded transaction", err, res.StatusCode(), http.StatusOK, res.Body)
 		tx := *res.JSON200
@@ -477,8 +482,8 @@ func TestMigrationV22PreservesValuations(t *testing.T) {
 	}
 }
 
-func TestMigrationV22EmptyPredecessor(t *testing.T) {
-	client := apptest.NewFromMigrationFixture(t, 21, apptest.WithEmptyMigrationFixture())
+func TestMigrationV23EmptyPredecessor(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 22, apptest.WithEmptyMigrationFixture())
 	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
 	res, err := client.REST().ListTransactionsWithResponse(t.Context(), nil)

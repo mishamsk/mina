@@ -20,7 +20,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "cc957520143af68c82bebea187be919f226c13a24d57b4683c5b97e9c3b8df6b"
+const PinnedMigrationContentHash = "7c553b90590c6356dda91f5134766088c9273194c0679aaba5a1bdebed0bbfa0"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +

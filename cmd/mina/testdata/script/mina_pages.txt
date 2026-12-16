@@ -1,6 +1,7 @@
 # Stored pages survive reopening a file database, and offline validation reports dangling page references by field.
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+exec mina client --db $WORK/pages.duckdb --yes initialization initialize --json '{}'
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food:Groceries","economic_intent":"expense"}'
 exec mina client --db $WORK/pages.duckdb --yes pages put custom_review --json @review.json
 stdout '"source":"custom"'

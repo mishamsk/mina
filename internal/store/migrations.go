@@ -106,12 +106,12 @@ func newMigrationProvider(appDB *AppDB, previous int64) (*goose.Provider, error)
 	}
 
 	// Goose applies the DDL and predecessor defaults in the same migration transaction.
-	const setupFile = "00022_household_base_currency.sql"
+	const setupFile = "00023_household_base_currency.sql"
 	ddl, err := fs.ReadFile(migrations, setupFile)
 	if err != nil {
 		return nil, err
 	}
-	setup := goose.NewGoMigration(22, &goose.GoFunc{RunTx: func(ctx context.Context, tx *sql.Tx) error {
+	setup := goose.NewGoMigration(23, &goose.GoFunc{RunTx: func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, string(ddl)); err != nil {
 			return err
 		}

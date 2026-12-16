@@ -1,6 +1,6 @@
 -- +goose Up
 -- Rebuild the indexed table because DuckDB can abort at commit after DROP INDEX and RENAME COLUMN.
-CREATE TABLE journal_record_v22 (
+CREATE TABLE journal_record_v23 (
 	record_id INTEGER PRIMARY KEY DEFAULT nextval('primary_key_gen_seq'),
 	transaction_id INTEGER NOT NULL,
 	account_id INTEGER NOT NULL,
@@ -22,7 +22,7 @@ CREATE TABLE journal_record_v22 (
 	tombstoned_at TIMESTAMP WITH TIME ZONE
 );
 
-INSERT INTO journal_record_v22
+INSERT INTO journal_record_v23
 SELECT
 	record_id, transaction_id, account_id, member_id, currency, amount, amount_usd,
 	category_id, tag_ids, memo, pending_date,
@@ -32,7 +32,7 @@ SELECT
 FROM journal_record;
 
 DROP TABLE journal_record;
-ALTER TABLE journal_record_v22 RENAME TO journal_record;
+ALTER TABLE journal_record_v23 RENAME TO journal_record;
 
 COMMENT ON COLUMN journal_record.currency IS 'ISO 4217 code or C::-prefixed crypto ticker; must match account.currency when that account is single-currency.';
 COMMENT ON COLUMN journal_record.amount IS 'Signed debit or credit amount in the record currency.';
