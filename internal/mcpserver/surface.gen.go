@@ -2689,7 +2689,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/initialization",
 			Summary:     "Permanently set the base currency and inflation country.",
-			Description: "Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.",
+			Description: "The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.",
 			MCP: MCPOperation{
 				Group: "initialization", Name: "initialize",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,

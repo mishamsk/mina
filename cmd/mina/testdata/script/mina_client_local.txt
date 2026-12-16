@@ -2,6 +2,10 @@
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=
+exec mina client initialization initialize --help
+stdout 'base currency.*USD'
+stdout 'inflation country.*US'
+stdout 'Both choices are permanent'
 exec mina client --db $WORK/local.db --yes initialization status
 stdout '"initialized":false'
 ! exec mina client --db $WORK/local.db health status

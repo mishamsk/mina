@@ -65,7 +65,7 @@ paths:
       operationId: initializeHousehold
       tags: [initialization]
       summary: Permanently set the base currency and inflation country.
-      description: Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.
+      description: The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.
       requestBody:
         required: true
         content:

@@ -47,7 +47,7 @@ export const getInitialization = <ThrowOnError extends boolean = false>(options?
 /**
  * Permanently set the base currency and inflation country.
  *
- * Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.
+ * The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.
  */
 export const initializeHousehold = <ThrowOnError extends boolean = false>(options: Options<InitializeHouseholdData, ThrowOnError>): RequestResult<InitializeHouseholdResponses, InitializeHouseholdErrors, ThrowOnError> => (options.client ?? client).post<InitializeHouseholdResponses, InitializeHouseholdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
