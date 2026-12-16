@@ -75,7 +75,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
               {result.display === "trend" && result.rows.length === 0 ? (
                 <p className="p-4">No rows returned.</p>
               ) : result.display === "trend" ? (
-                <Trend {...result} />
+                <Trend {...result} title={title} />
               ) : (
                 <Table {...result} title={title} />
               )}
@@ -240,7 +240,11 @@ const Table = ({
 };
 
 const strokes = [undefined, "6 3", "2 3"];
-const Trend = ({ columns, rows }: SqlWidgetResult) => {
+const Trend = ({
+  title,
+  columns,
+  rows,
+}: SqlWidgetResult & { title: string }) => {
   const config: ChartConfig = {};
   const series = columns.slice(1).map(({ name }, i) => {
     const key = "s" + String(i);
@@ -290,6 +294,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
         className="aspect-auto h-64 w-full"
       >
         <LineChart
+          aria-label={title}
           data={points}
           accessibilityLayer
           margin={{ right: 16, top: 8 }}
