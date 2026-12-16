@@ -190,6 +190,7 @@ export const ReportPreview = ({
         page={1}
         pageSize={limit}
         refreshErrorMessage={lookups.errorMessage}
+        selectableTransactions={new Map()}
         selectedTransactionIds={new Set()}
         selectedTransactions={selectedTransactions}
         totalCount={transactions.length}

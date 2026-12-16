@@ -77,6 +77,7 @@ import {
   readLiveSearchParams,
   readTransactionAnchorDateFromSearchParams,
   readTransactionPageFromSearchParams,
+  transactionListKey,
   transactionOffsetFromPage,
   transactionPageFromOffset,
 } from "./transaction-page-position";
@@ -104,9 +105,6 @@ interface UseTransactionBrowserPageOptions {
   readonly memberScope?: string;
   readonly filterError?: string;
   readonly filters: TransactionFilters;
-  readonly readFiltersFromSearchParams?: (
-    searchParams: URLSearchParams,
-  ) => TransactionFilters;
   readonly searchParams: URLSearchParams;
   readonly setSearchParams: SetURLSearchParams;
 }
@@ -116,19 +114,20 @@ export const useTransactionBrowserPage = ({
   memberScope,
   filterError,
   filters,
-  readFiltersFromSearchParams,
+
   searchParams,
   setSearchParams,
 }: UseTransactionBrowserPageOptions) => {
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
   const location = useLocation();
+  const listKey = transactionListKey(searchParams);
   // An event can reach the old toolbar before the router commits a new location.
   const canChangeList = useCallback(
     () =>
       ready &&
       location.pathname === window.location.pathname &&
-      location.search === window.location.search,
-    [ready, location.pathname, location.search],
+      listKey === transactionListKey(readLiveSearchParams()),
+    [ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
   const previousLocationKeyRef = useRef(location.key);
@@ -137,35 +136,18 @@ export const useTransactionBrowserPage = ({
   const [notice, setNotice] = useState<Notice | undefined>();
   const [amountDisplayMode, setAmountDisplayMode] =
     useState<TransactionAmountDisplayMode>("native");
-  const [selectedTransactionsById, setSelectedTransactionsById] = useState<
-    ReadonlyMap<number, Transaction>
-  >(() => new Map());
-  const selectedTransactionIds = useMemo(
-    () => new Set(selectedTransactionsById.keys()),
-    [selectedTransactionsById],
-  );
+  const [selectedTransactionIds, setSelectedTransactionIds] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
   const clearTransactionSelection = useCallback(() => {
-    setSelectedTransactionsById(new Map());
+    setSelectedTransactionIds(new Set());
   }, []);
-  const updateSelectedTransactionSnapshot = useCallback(
-    (transaction: Transaction) => {
-      setSelectedTransactionsById((current) => {
-        if (!current.has(transaction.transaction_id)) {
-          return current;
-        }
-        const next = new Map(current);
-        next.set(transaction.transaction_id, transaction);
-        return next;
-      });
-    },
-    [],
-  );
   const removeSelectedTransaction = useCallback((transactionId: number) => {
-    setSelectedTransactionsById((current) => {
+    setSelectedTransactionIds((current) => {
       if (!current.has(transactionId)) {
         return current;
       }
-      const next = new Map(current);
+      const next = new Set(current);
       next.delete(transactionId);
       return next;
     });
@@ -206,11 +188,11 @@ export const useTransactionBrowserPage = ({
     anchorDate,
     blocked: !ready || Boolean(filterError) || editMode,
     canChangeList,
-    locationKey: location.key,
+    locationKey: listKey,
     page,
     pageSize,
     params: unanchoredParams,
-    readFiltersFromSearchParams,
+
     setSearchParams,
   });
   const dateJumpEnabled = sort === "initiated_date" && sortDirection === "desc";
@@ -232,9 +214,11 @@ export const useTransactionBrowserPage = ({
     page: pageResource,
     retryPage,
   } = useTransactionsResource(params, !ready);
-  const displayedSnapshot = filterError
-    ? undefined
-    : pageResource.displayedSnapshot;
+  const errorMessage =
+    lookups.errorMessage ??
+    (pageResource.snapshot ? undefined : pageResource.errorMessage);
+  const displayedSnapshot =
+    filterError || errorMessage ? undefined : pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
   const displayedPage =
     anchorDate && displayedSnapshot?.params.anchorDate === anchorDate
@@ -249,57 +233,47 @@ export const useTransactionBrowserPage = ({
   );
   const transactions = displayedSnapshot?.transactions;
   const totalCount = displayedSnapshot?.totalCount;
-  const displayedPageKey = transactionPageKey(displayedPageParams);
-  const displayedPageKeyRef = useRef(displayedPageKey);
-  useLayoutEffect(() => {
-    const previousPageKey = displayedPageKeyRef.current;
-    displayedPageKeyRef.current = displayedPageKey;
-    if (previousPageKey !== displayedPageKey) {
-      clearTransactionSelection();
-    }
-  }, [clearTransactionSelection, displayedPageKey]);
-  useLayoutEffect(() => {
-    if (!transactions) {
-      return;
-    }
-    const refreshedById = new Map(
-      transactions.map((transaction) => [
-        transaction.transaction_id,
-        transaction,
-      ]),
-    );
-    const frame = window.requestAnimationFrame(() => {
-      setSelectedTransactionsById((current) => {
-        const refreshed = new Map<number, Transaction>();
-        let changed = false;
-        for (const [transactionId, transaction] of current) {
-          const next = refreshedById.get(transactionId);
-          if (!next) {
-            changed = true;
-            continue;
-          }
-          refreshed.set(transactionId, next);
-          changed = changed || next !== transaction;
-        }
-        return changed ? refreshed : current;
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [transactions]);
-  const selectedTransactions = useMemo(
-    () => Array.from(selectedTransactionsById.values()),
-    [selectedTransactionsById],
+  // Historical anchor cleanup changes the cache key but not the effective page.
+  const selectionPage =
+    editMode && displayedSnapshot
+      ? transactionPageKey({
+          ...displayedSnapshot.params,
+          anchorDate: undefined,
+          offset: displayedSnapshot.offset,
+        })
+      : undefined;
+  const [previousSelectionPage, setPreviousSelectionPage] =
+    useState(selectionPage);
+  const selectableTransactions = useMemo(
+    () =>
+      new Map(
+        (transactions ?? [])
+          .filter((row) => row.lifecycle_status === "active")
+          .map((row) => [row.transaction_id, row]),
+      ),
+    [transactions],
   );
+  const selectedTransactions = useMemo(
+    () =>
+      Array.from(selectedTransactionIds).flatMap((id) => {
+        const row = selectableTransactions.get(id);
+        return row ? [row] : [];
+      }),
+    [selectedTransactionIds, selectableTransactions],
+  );
+  if (selectionPage !== previousSelectionPage) {
+    setPreviousSelectionPage(selectionPage);
+    if (selectedTransactionIds.size) setSelectedTransactionIds(new Set());
+  } else if (selectedTransactions.length !== selectedTransactionIds.size) {
+    setSelectedTransactionIds(
+      new Set(selectedTransactions.map((row) => row.transaction_id)),
+    );
+  }
   const loading =
     pageResource.loading ||
     dateJumpLoading ||
     lookups.loading ||
     (Boolean(transactions) && !lookups.snapshot);
-  const errorMessage =
-    lookups.errorMessage ??
-    (pageResource.snapshot ? undefined : pageResource.errorMessage);
   const refreshErrorMessage = pageResource.snapshot
     ? pageResource.errorMessage
     : undefined;
@@ -416,86 +390,40 @@ export const useTransactionBrowserPage = ({
       editModeCleanupPendingRef.current = true;
       closeTransactionDetail();
     }
-    const frame = window.requestAnimationFrame(() => {
-      setSelectedTransactionsById(new Map());
-    });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
   }, [editMode, closeTransactionDetail, selectedTransactionId]);
 
-  const selectableTransactions = useMemo(
-    () =>
-      (transactions ?? []).filter(
-        (transaction) => transaction.lifecycle_status === "active",
-      ),
-    [transactions],
-  );
-
   const toggleTransactionSelection = useCallback(
-    (transactionId: number) => {
-      setSelectedTransactionsById((current) => {
-        const next = new Map(current);
-        if (next.has(transactionId)) {
-          next.delete(transactionId);
-        } else {
-          const transaction = transactions?.find(
-            (candidate) => candidate.transaction_id === transactionId,
-          );
-          if (transaction) {
-            next.set(transactionId, transaction);
-          }
-        }
+    (id: number) => {
+      if (!selectableTransactions.has(id)) return;
+      setSelectedTransactionIds((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
         return next;
       });
     },
-    [transactions],
+    [selectableTransactions],
   );
-
   const selectPageTransactions = useCallback(() => {
-    setSelectedTransactionsById(
-      new Map(
-        selectableTransactions.map((transaction) => [
-          transaction.transaction_id,
-          transaction,
-        ]),
-      ),
-    );
+    setSelectedTransactionIds(new Set(selectableTransactions.keys()));
   }, [selectableTransactions]);
-
   const selectTransactionRange = useCallback(
-    (transactionIds: readonly number[]) => {
-      setSelectedTransactionsById(() => {
-        const next = new Map<number, Transaction>();
-        for (const transactionId of transactionIds) {
-          const transaction = transactions?.find(
-            (candidate) => candidate.transaction_id === transactionId,
-          );
-          if (transaction) {
-            next.set(transactionId, transaction);
-          }
-        }
-        return next;
-      });
+    (ids: readonly number[]) => {
+      setSelectedTransactionIds(
+        new Set(ids.filter((id) => selectableTransactions.has(id))),
+      );
     },
-    [transactions],
+    [selectableTransactions],
   );
-
   const togglePageTransactionSelection = useCallback(() => {
-    setSelectedTransactionsById((current) =>
-      selectableTransactions.length > 0 &&
-      selectableTransactions.every((transaction) =>
-        current.has(transaction.transaction_id),
-      )
-        ? new Map()
-        : new Map(
-            selectableTransactions.map((transaction) => [
-              transaction.transaction_id,
-              transaction,
-            ]),
-          ),
-    );
-  }, [selectableTransactions]);
+    if (selectedTransactionIds.size === selectableTransactions.size)
+      clearTransactionSelection();
+    else selectPageTransactions();
+  }, [
+    clearTransactionSelection,
+    selectPageTransactions,
+    selectableTransactions,
+    selectedTransactionIds,
+  ]);
 
   const deleteTransactionFromRow = useCallback(
     async (transaction: Transaction) => {
@@ -863,7 +791,6 @@ export const useTransactionBrowserPage = ({
               transaction,
             );
             if (published) {
-              updateSelectedTransactionSnapshot(refreshed.data);
               await detail.refreshSelectedTransactionDetail(
                 transaction.transaction_id,
                 refreshed.data,
@@ -880,7 +807,6 @@ export const useTransactionBrowserPage = ({
         throw new Error(apiErrorMessage(result.error));
       }
 
-      updateSelectedTransactionSnapshot(result.data);
       const rowRemainsVisible = await refreshTransactionPageAfterSave(
         displayedPageParams,
         transaction.transaction_id,
@@ -904,12 +830,7 @@ export const useTransactionBrowserPage = ({
       );
       return rowRemainsVisible;
     },
-    [
-      detail,
-      displayedPageParams,
-      removeSelectedTransaction,
-      updateSelectedTransactionSnapshot,
-    ],
+    [detail, displayedPageParams, removeSelectedTransaction],
   );
 
   const discardTransactionAmountConflict = useCallback(
@@ -953,12 +874,11 @@ export const useTransactionBrowserPage = ({
           const replacedTransactionIds = new Set(
             transactions.map((transaction) => transaction.transaction_id),
           );
-          setSelectedTransactionsById(
+          setSelectedTransactionIds(
             (current) =>
-              new Map(
+              new Set(
                 Array.from(current).filter(
-                  ([transactionId]) =>
-                    !replacedTransactionIds.has(transactionId),
+                  (id) => !replacedTransactionIds.has(id),
                 ),
               ),
           );
@@ -970,28 +890,6 @@ export const useTransactionBrowserPage = ({
         const visibleTransactions = pageRefresh.transactions ?? [];
         const visibleIds = new Set(
           visibleTransactions.map((transaction) => transaction.transaction_id),
-        );
-        const updatedById = new Map(
-          visibleTransactions.map((transaction) => [
-            transaction.transaction_id,
-            transaction,
-          ]),
-        );
-        setSelectedTransactionsById(
-          (current) =>
-            new Map(
-              Array.from(current).flatMap(([transactionId, transaction]) => {
-                if (!visibleIds.has(transactionId)) {
-                  return [];
-                }
-                return [
-                  [
-                    transactionId,
-                    updatedById.get(transactionId) ?? transaction,
-                  ],
-                ];
-              }),
-            ),
         );
         const noLongerVisibleCount = transactions.filter(
           (transaction) => !visibleIds.has(transaction.transaction_id),
@@ -1053,28 +951,7 @@ export const useTransactionBrowserPage = ({
         noLongerVisibleCount = qualifyingTransactions.filter(
           (transaction) => !visibleIds.has(transaction.transaction_id),
         ).length;
-        const updatedById = new Map(
-          visibleTransactions.map((transaction) => [
-            transaction.transaction_id,
-            transaction,
-          ]),
-        );
-        setSelectedTransactionsById(
-          (current) =>
-            new Map(
-              Array.from(current).flatMap(([transactionId, transaction]) => {
-                if (!visibleIds.has(transactionId)) {
-                  return [];
-                }
-                return [
-                  [
-                    transactionId,
-                    updatedById.get(transactionId) ?? transaction,
-                  ],
-                ];
-              }),
-            ),
-        );
+        if (!pageRefresh.refreshed) setSelectedTransactionIds(new Set());
       }
 
       showNotice(
@@ -1146,28 +1023,7 @@ export const useTransactionBrowserPage = ({
         displayedPageParams,
         updatedTransactions,
       );
-      const visibleTransactions = pageRefresh.transactions ?? [];
-      const visibleIds = new Set(
-        visibleTransactions.map((transaction) => transaction.transaction_id),
-      );
-      const updatedById = new Map(
-        visibleTransactions.map((transaction) => [
-          transaction.transaction_id,
-          transaction,
-        ]),
-      );
-      setSelectedTransactionsById((current) => {
-        return new Map(
-          Array.from(current).flatMap(([transactionId, transaction]) => {
-            if (!visibleIds.has(transactionId)) {
-              return [];
-            }
-            return [
-              [transactionId, updatedById.get(transactionId) ?? transaction],
-            ];
-          }),
-        );
-      });
+      if (!pageRefresh.refreshed) setSelectedTransactionIds(new Set());
       showNotice(
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
@@ -1328,7 +1184,7 @@ export const useTransactionBrowserPage = ({
     selectTransactionRange,
     selectedTransactionIds,
     selectedTransactions,
-    selectableTransactionCount: selectableTransactions.length,
+    selectableTransactions,
     setPage,
     setPageSize,
     setSort,
@@ -1343,7 +1199,6 @@ export const useTransactionBrowserPage = ({
     toggleAmountDisplayMode,
     togglePageTransactionSelection,
     toggleTransactionSelection,
-    updateSelectedTransactionSnapshot,
     transactions,
     discardTransactionAmountConflict,
     updateTransactionAmount,

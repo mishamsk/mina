@@ -8,14 +8,11 @@ import {
 import type { SetURLSearchParams } from "react-router";
 
 import type { TransactionPageParams } from "@/api";
-import type { TransactionFilters } from "@/models/transaction-filters";
-import { transactionFilterSignature } from "@/models/transaction-filters";
 
 import {
   defaultTransactionPage,
   hasTransactionListParams,
-  readTransactionFiltersFromSearchParams,
-  readTransactionPageFromSearchParams,
+  readLiveSearchParams,
   transactionPageFromOffset,
 } from "./transaction-page-position";
 import { jumpToTransactionDatePage } from "./use-transactions-resource";
@@ -49,9 +46,6 @@ interface UseTransactionDateJumpOptions {
   readonly page: number;
   readonly pageSize: number;
   readonly params: TransactionPageParams;
-  readonly readFiltersFromSearchParams?: (
-    searchParams: URLSearchParams,
-  ) => TransactionFilters;
   readonly setSearchParams: SetURLSearchParams;
 }
 
@@ -68,7 +62,6 @@ export const useTransactionDateJump = ({
   page,
   pageSize,
   params,
-  readFiltersFromSearchParams = readTransactionFiltersFromSearchParams,
   setSearchParams,
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
@@ -130,11 +123,6 @@ export const useTransactionDateJump = ({
 
       const jumpId = activeDateJumpIdRef.current + 1;
       activeDateJumpIdRef.current = jumpId;
-      const startingPage = page;
-      const startingPageSize = pageSize;
-      const startingFilterSignature = transactionFilterSignature(
-        params.filters,
-      );
       let applied = false;
       setDateJumpLoading(true);
       try {
@@ -151,30 +139,13 @@ export const useTransactionDateJump = ({
         }
 
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
-        setSearchParams((current) => {
-          const currentPage = readTransactionPageFromSearchParams(current);
-          const currentFilterSignature = transactionFilterSignature(
-            readFiltersFromSearchParams(current),
-          );
-          if (
-            activeDateJumpIdRef.current !== jumpId ||
-            currentPage.page !== startingPage ||
-            currentPage.pageSize !== startingPageSize ||
-            currentFilterSignature !== startingFilterSignature
-          ) {
-            return current;
-          }
-
-          const next = new URLSearchParams(current);
-          next.set("page", String(landedPage));
-          next.set("pageSize", String(pageSize));
-          next.set("anchor_date", anchorDate);
-          applied = true;
-          return next;
-        });
-        if (applied) {
-          setDateJumpAnchor({ date: anchorDate, page: landedPage });
-        }
+        const next = readLiveSearchParams();
+        next.set("page", String(landedPage));
+        next.set("pageSize", String(pageSize));
+        next.set("anchor_date", anchorDate);
+        setSearchParams(next);
+        applied = true;
+        setDateJumpAnchor({ date: anchorDate, page: landedPage });
       } finally {
         if (activeDateJumpIdRef.current === jumpId) {
           if (applied || canChangeList()) restoreFocus.current = trigger;
@@ -182,15 +153,7 @@ export const useTransactionDateJump = ({
         }
       }
     },
-    [
-      blocked,
-      canChangeList,
-      page,
-      pageSize,
-      params,
-      readFiltersFromSearchParams,
-      setSearchParams,
-    ],
+    [blocked, canChangeList, pageSize, params, setSearchParams],
   );
 
   const jumpToAdjacentDate = useCallback(
