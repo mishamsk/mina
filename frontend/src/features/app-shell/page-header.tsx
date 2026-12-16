@@ -64,7 +64,7 @@ export const PageHeader = ({
       {toolbarLoading ? (
         <Skeleton
           aria-hidden="true"
-          className="roomy-shell:block hidden h-10 max-w-xl"
+          className="roomy-shell:block hidden h-14 max-w-xl"
         />
       ) : null}
     </div>

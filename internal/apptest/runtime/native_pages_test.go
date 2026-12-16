@@ -33,7 +33,8 @@ func TestBuiltinPagesRoundTripAsFrozenOverrides(t *testing.T) {
 
 	for _, id := range builtinPageCatalog {
 		original := getPage(t, client, id, nil)
-		stored := putPage(t, client, id, string(original.Definition))
+		putPage(t, client, id, string(original.Definition))
+		stored := getPage(t, client, id, nil)
 		if stored.Source != httpclient.PageSourceOverride {
 			t.Fatalf("stored %s source = %s", id, stored.Source)
 		}

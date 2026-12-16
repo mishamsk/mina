@@ -61,8 +61,8 @@ export const AccountGroupPage = () => {
         help={
           <PageHelp label="Group help">
             Group registers show records for every account under this FQN
-            prefix, including balance and flow accounts, with account subtotals
-            above the combined register.
+            prefix, including balance and flow accounts. Subtotals show each
+            account separately.
           </PageHelp>
         }
       />

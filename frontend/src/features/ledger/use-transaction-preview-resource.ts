@@ -116,8 +116,10 @@ export const pagePreviewParams = (
  */
 export const refreshTransactionPreviews = async (): Promise<void> => {
   const previewed = new Set(
-    Object.values(getPagesSnapshot().records).flatMap((view) =>
-      pagePreviewParams(view.record?.definition).map(transactionPreviewKey),
+    Object.values(getPagesSnapshot().records).flatMap(({ record }) =>
+      record?.source === "custom" || record?.definition.id === "overview"
+        ? pagePreviewParams(record.definition).map(transactionPreviewKey)
+        : [],
     ),
   );
   const loaded = getLoadedWidgetResourceKeys("transactionPreview");
