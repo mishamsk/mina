@@ -64,7 +64,8 @@ paths:
     post:
       operationId: initializeHousehold
       tags: [initialization]
-      summary: Initialize the selected household once.
+      summary: Permanently set the base currency and inflation country.
+      description: The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.
       requestBody:
         required: true
         content:
@@ -3446,7 +3447,7 @@ paths:
             pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
             format: date
         - name: filter
-          description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND."
+          description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_base`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_base uses the same candidate's complete stored base currency aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_base and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_base>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND."
           in: query
           required: false
           schema:
@@ -3560,7 +3561,7 @@ paths:
       tags:
         - transactions
       summary: Get server-computed spend and income totals for a civil month.
-      description: Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are USD equivalents; records without amount_usd are counted as unconverted for their total.
+      description: Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are base currency equivalents; records without amount_base are counted as unconverted for their total.
       parameters:
         - name: month
           description: "Civil month to aggregate in YYYY-MM format."
@@ -3765,18 +3766,18 @@ paths:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
             maxLength: 20
-        - name: amount_usd_min
+        - name: amount_base_min
           in: query
           required: false
-          description: JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
           schema:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
             maxLength: 20
-        - name: amount_usd_max
+        - name: amount_base_max
           in: query
           required: false
-          description: JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
           schema:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
@@ -3951,18 +3952,18 @@ paths:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
             maxLength: 20
-        - name: amount_usd_min
+        - name: amount_base_min
           in: query
           required: false
-          description: JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
           schema:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
             maxLength: 20
-        - name: amount_usd_max
+        - name: amount_base_max
           in: query
           required: false
-          description: JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.
           schema:
             type: string
             pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
@@ -4558,7 +4559,7 @@ components:
       name: inflation_adjustment
       in: query
       required: false
-      description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null."
+      description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null."
       schema:
         $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
     HouseholdFlowInflationBasePeriod:
@@ -4673,6 +4674,16 @@ components:
           type: string
         email:
           type: string
+    HouseholdCodes:
+      type: object
+      description: Immutable household settings returned only after setup when authentication is disabled or the browser session is authenticated.
+      additionalProperties: false
+      required: [base_currency, inflation_country]
+      properties:
+        base_currency:
+          type: string
+        inflation_country:
+          type: string
     AuthenticationStatusResponse:
       type: object
       additionalProperties: false
@@ -4684,6 +4695,8 @@ components:
           type: boolean
         authenticated:
           type: boolean
+        household:
+          $ref: "#/components/schemas/HouseholdCodes"
         user:
           allOf:
             - $ref: "#/components/schemas/AuthenticationUser"
@@ -5027,7 +5040,7 @@ components:
         - account_id
         - currency
         - current_balance
-        - current_balance_usd
+        - current_balance_base
         - posted_balance
         - unconverted_count
       properties:
@@ -5052,9 +5065,9 @@ components:
           description: JSON string, not a JSON number. Present only when `credit_limit` is present; bank-facing remaining credit derived as the current credit limit plus the signed `current_balance`, without clamping or absolute-value conversion. May be negative when the account is over limit. Responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
-        current_balance_usd:
+        current_balance_base:
           type: string
-          description: JSON string, not a JSON number. Approximate USD-equivalent DECIMAL(18,8) aggregate using stored journal-record amount_usd values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. Approximate base-currency DECIMAL(18,8) aggregate using stored journal-record amount_base values only; no query-time exchange-rate conversion is performed. Partial when unconverted_count is greater than zero. Responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
         posted_balance:
@@ -5066,7 +5079,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Count of active non-cancelled records contributing to this balance row that do not have amount_usd.
+          description: Count of active non-cancelled records contributing to this balance row that do not have amount_base.
     AccountBalanceListResponse:
       type: object
       additionalProperties: false
@@ -5501,7 +5514,7 @@ components:
           description: JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
           description: JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.
@@ -5577,7 +5590,7 @@ components:
           description: JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
           description: JSON string or null, not a JSON number. Omission or explicit null preserves the stored value when amount and currency are unchanged and otherwise applies initiated-date inference.
@@ -6174,7 +6187,7 @@ components:
       required:
         - currency
         - amount
-        - amount_usd
+        - amount_base
       properties:
         currency:
           type: string
@@ -6184,10 +6197,10 @@ components:
           description: JSON string, not a JSON number. Signed DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
-          description: JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_usd or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
+          description: JSON string or null, not a JSON number. Signed DECIMAL(18,8) derived from the same stored journal-record values and sign transformation as amount; null when any contributing record has no stored amount_base or the aggregate exceeds the supported decimal range. Dry-run and date-free recurring-definition amounts are always null.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
     TransactionClass:
@@ -6227,19 +6240,19 @@ components:
       type: object
       additionalProperties: false
       required:
-        - amount_usd
+        - amount_base
         - unconverted_count
       properties:
-        amount_usd:
+        amount_base:
           type: string
-          description: JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate for records with amount_usd available; responses use fixed-scale formatting with exactly 8 fractional digits.
+          description: JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate for records with amount_base available; responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
         unconverted_count:
           type: integer
           format: int64
           minimum: 0
-          description: Count of records contributing to this total that do not have amount_usd.
+          description: Count of records contributing to this total that do not have amount_base.
     TransactionMonthTotalsResponse:
       type: object
       additionalProperties: false
@@ -6286,19 +6299,19 @@ components:
     HouseholdFlowMetricValue:
       type: object
       additionalProperties: false
-      required: [amount_usd, unconverted_count]
+      required: [amount_base, unconverted_count]
       properties:
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
-          description: JSON string, not a JSON number. USD-equivalent DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
+          description: JSON string, not a JSON number. base-currency DECIMAL(18,8) aggregate over converted contributions; fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
         unconverted_count:
           type: integer
           format: int64
           minimum: 0
-          description: Count of contributing economic records without USD conversion; transfer movement is excluded.
+          description: Count of contributing economic records without base currency conversion; transfer movement is excluded.
     HouseholdFlowComparison:
       type: object
       additionalProperties: false
@@ -6385,7 +6398,7 @@ components:
     HouseholdFlowInflationDisclosure:
       type: object
       additionalProperties: false
-      description: "Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are USD of `base_period`: each record with a USD value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars."
+      description: "Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are base currency of `base_period`: each record with a base currency value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars."
       required: [source, area, area_label, base_period, first, last, retrieved_at]
       properties:
         source:
@@ -6395,15 +6408,15 @@ components:
             - bls-cpi-u
             - null
           x-go-type: string
-          description: The index source; null when no area is chosen.
+          description: The index source, null when unmatched or unconfigured.
         area:
           type: string
           nullable: true
-          description: Null when no area is chosen.
+          description: Null when unmatched or unconfigured.
         area_label:
           type: string
           nullable: true
-          description: Null when no area is chosen.
+          description: Null when unmatched or unconfigured.
         base_period:
           type: string
           nullable: true
@@ -6413,17 +6426,17 @@ components:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
         last:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
         retrieved_at:
           type: string
           nullable: true
           format: date-time
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
     HouseholdFlowConfiguration:
       type: object
       additionalProperties: false
@@ -6497,14 +6510,14 @@ components:
     HouseholdFlowStackValue:
       type: object
       additionalProperties: false
-      required: [series_id, bar_group, amount_usd, unconverted_count]
+      required: [series_id, bar_group, amount_base, unconverted_count]
       properties:
         series_id:
           type: string
           minLength: 1
         bar_group:
           $ref: "#/components/schemas/HouseholdFlowBarGroup"
-        amount_usd:
+        amount_base:
           type: string
           description: JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
@@ -6516,11 +6529,11 @@ components:
     HouseholdFlowBarGroupTotal:
       type: object
       additionalProperties: false
-      required: [bar_group, amount_usd, unconverted_count]
+      required: [bar_group, amount_base, unconverted_count]
       properties:
         bar_group:
           $ref: "#/components/schemas/HouseholdFlowBarGroup"
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
           description: JSON string, not a JSON number. Signed DECIMAL(18,8); fixed-scale with eight fractional digits. Null only for adjusted values that cover a month without a CPI value.
@@ -7423,6 +7436,13 @@ components:
     InitializationRequest:
       type: object
       additionalProperties: false
+      properties:
+        base_currency:
+          type: string
+          description: ISO 4217 currency code, default USD.
+        inflation_country:
+          type: string
+          description: ISO 3166-1 alpha-2 country code, default US.
     InitializationStatus:
       type: object
       additionalProperties: false
@@ -7430,6 +7450,10 @@ components:
       properties:
         initialized:
           type: boolean
+        base_currency:
+          type: string
+        inflation_country:
+          type: string
     HealthResponse:
       type: object
       additionalProperties: false
@@ -7801,6 +7825,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PageNotice"
+    BaseCurrencyChoice:
+      type: object
+      description: Read-only value of the base-currency section.
+      additionalProperties: false
+      required: [currency]
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+    InflationCountryChoice:
+      type: object
+      description: Read-only value of the inflation-country section.
+      additionalProperties: false
+      required: [country]
+      properties:
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
     InflationIndexChoice:
       type: object
       additionalProperties: false
@@ -7816,8 +7858,9 @@ components:
           description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
     InflationIndexReadiness:
       type: string
-      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise."
+      description: "`unmatched`: no index matches the household currency and country. The remaining states apply only to matching households. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise."
       enum:
+        - unmatched
         - not_configured
         - no_data
         - stale
@@ -7868,30 +7911,30 @@ components:
           allOf:
             - $ref: "#/components/schemas/InflationArea"
           nullable: true
-          description: The chosen catalog area; null when no index is chosen.
+          description: The matching catalog area, null when unmatched or unconfigured.
         series:
           type: string
           nullable: true
-          description: Provider series id of the chosen area, such as `CUURS49BSA0`.
+          description: Provider series id of the matching area, such as `CUURS49BSA0`, null when unmatched or unconfigured.
         first:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+          description: Start of the latest unbroken run of published months, null when unmatched or without coverage. Walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
         last:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Latest published month of the chosen series.
+          description: Latest published month of the chosen series, null when unmatched or without coverage.
         retrieved_at:
           type: string
           format: date-time
           nullable: true
-          description: Latest time any observation of the chosen series was loaded.
+          description: Latest time any observation of the chosen series was loaded, null when unmatched or without coverage.
         notice:
           type: string
           nullable: true
-          description: Source notice to show with values derived from the index; null when no index is chosen.
+          description: Source notice to show with values derived from the index, null when unmatched or unconfigured.
         months:
           type: array
           description: Dense months with an index inside the requested range, oldest first; months without an index are not listed.
@@ -8079,7 +8122,7 @@ components:
         - account_id
         - currency
         - amount
-        - amount_usd
+        - amount_base
         - pending_date
         - category_id
         - record_role
@@ -8128,7 +8171,7 @@ components:
           description: JSON string, not a JSON number. Signed non-zero DECIMAL(18,8); responses use fixed-scale formatting with exactly 8 fractional digits.
           pattern: ^-?[0-9]{1,10}(\.[0-9]{1,8})?$
           maxLength: 20
-        amount_usd:
+        amount_base:
           type: string
           nullable: true
           description: JSON string or null, not a JSON number. Signed non-zero DECIMAL(18,8) when present; responses use fixed-scale formatting with exactly 8 fractional digits.

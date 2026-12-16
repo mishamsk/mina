@@ -53,13 +53,14 @@ import (
 
 // App owns one opened accounting state, app services, and composed HTTP handler.
 type App struct {
-	appDB             *store.AppDB
-	services          appServices
-	handler           http.Handler
-	background        *background.Runner
-	executionProfile  ExecutionProfile
-	operationsMu      sync.Mutex
-	operationsStarted bool
+	appDB               *store.AppDB
+	services            appServices
+	handler             http.Handler
+	background          *background.Runner
+	executionProfile    ExecutionProfile
+	operationsMu        sync.Mutex
+	operationsRequested bool
+	operationsStarted   bool
 }
 
 // AccountingSchemaDDL returns the embedded current target accounting DDL for offline process commands.
@@ -300,6 +301,11 @@ func NewWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 }
 
 func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config, opts Options, authenticationService *authentication.Service) (*App, error) {
+	setup, err := initialization.NewService(ctx, store.NewHouseholdConfigStore(appDB))
+	if err != nil {
+		return nil, err
+	}
+	opts.setup = setup
 	operationRepo, err := store.NewOperationRunRepository(ctx, appDB)
 	if err != nil {
 		return nil, err
@@ -308,6 +314,7 @@ func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 	if err != nil {
 		return nil, err
 	}
+	services.Initialization = setup
 	backgroundRunner, err := newAppBackgroundRunner(cfg, opts, services)
 	if err != nil {
 		return nil, err
@@ -316,9 +323,11 @@ func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 	externalRESTHandler := httpapi.NewProtectedWithOptions(services.Dependencies, httpapi.Options{ErrorLog: opts.HTTP.ErrorLog, Timeout: opts.HTTP.Timeout})
 	var mcpHandler http.Handler
 	if opts.ExecutionProfile == ExecutionProfileLongRunning {
-		if opts.InitializationJSON != nil && !initialization.Initialized() {
-			if input, ok := opts.InitializationJSON(); ok {
+		if opts.InitializationJSON != nil && setup.BaseCurrency() == "" {
+			if input, ok := opts.InitializationJSON(); ok && input != "" {
 				if err := httpapi.SubmitInitialization(ctx, trustedRESTHandler, input); err != nil {
+					backgroundRunner.Close()
+					services.APIAudit.WaitForPendingRecords()
 					return nil, err
 				}
 			}
@@ -343,7 +352,10 @@ func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 		background:       backgroundRunner,
 		executionProfile: opts.ExecutionProfile,
 	}
-	backgroundRunner.Submit("dense exchange-rate cache rebuild", services.ExchangeRateCache.Rebuild)
+	setup.OnReady(func() {
+		backgroundRunner.Submit("dense exchange-rate cache rebuild", services.ExchangeRateCache.Rebuild)
+		app.startOperations(false)
+	})
 	if opts.automaticOperationsEnabled() && !opts.Operations.DeferStart {
 		app.StartOperations()
 	}
@@ -371,7 +383,7 @@ func newAppServices(
 	if err := services.HouseholdConfig.Initialize(ctx); err != nil {
 		return appServices{}, fmt.Errorf("initialize household config: %w", err)
 	}
-	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB)
+	denseExchangeRateStore, err := store.NewDenseExchangeRateStore(ctx, appDB, opts.setup.BaseCurrency)
 	if err != nil {
 		return appServices{}, err
 	}
@@ -418,12 +430,9 @@ func newAccountingServices(
 	operationRepo operationruns.Repository,
 	leases accountingLeases,
 ) (appServices, error) {
-	exchangeRateStore := store.NewExchangeRateStore(appDB)
-	startupProvider, err := startupExchangeRateProvider(cfg, opts)
-	if err != nil {
-		return appServices{}, err
-	}
-	exchangeRates := exchangerates.NewService(exchangeRateStore, leases.exchangeRates)
+	exchangeRateStore := store.NewExchangeRateStore(appDB, opts.setup.BaseCurrency)
+
+	exchangeRates := exchangerates.NewService(exchangeRateStore, leases.exchangeRates, opts.setup.BaseCurrency)
 	exchangeRateLoading := exchangerateloading.NewService(
 		exchangeRateStore,
 		exchangeRates,
@@ -433,7 +442,7 @@ func newAccountingServices(
 	startupExchangeRateLoading := exchangerateloading.NewService(
 		exchangeRateStore,
 		exchangeRates,
-		startupProvider,
+		startupExchangeRateProvider(cfg, opts),
 		opts.clock(),
 	)
 	currencyUsageChanged := func() {
@@ -498,7 +507,7 @@ func newAccountingServices(
 	if err != nil {
 		return appServices{}, err
 	}
-	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock(), inflationSnapshot(appDB, opts))
+	inflationService := inflation.NewService(opts.setup.Status, householdConfig, store.NewInflationIndexStore(appDB), opts.clock(), inflationSnapshot(appDB, opts))
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
 		flowReportSnapshot(appDB, opts),
@@ -592,11 +601,12 @@ func transactionInflationService(tx *store.AppDB, opts Options) (*inflation.Serv
 	if err != nil {
 		return nil, err
 	}
-	return inflation.NewService(householdConfig, store.NewInflationIndexStore(tx), opts.clock(), nil), nil
+	return inflation.NewService(opts.setup.Status, householdConfig, store.NewInflationIndexStore(tx), opts.clock(), nil), nil
 }
 
 func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {
-	definitions := append([]householdconfig.Definition{inflation.SectionDefinition()}, extra...)
+	definitions := append(initialization.Definitions(), inflation.SectionDefinition())
+	definitions = append(definitions, extra...)
 	return householdconfig.NewService(store.NewHouseholdConfigStore(appDB), definitions)
 }
 
@@ -628,6 +638,7 @@ func exchangeRateProvider(cfg appconfig.Config, opts Options) exchangerateloadin
 	}
 
 	return frankfurter.NewTargetedProvider(frankfurter.Options{
+		Base:    opts.setup.BaseCurrency,
 		BaseURL: cfg.ExchangeRates.Frankfurter.BaseURL,
 		Clock:   opts.clock(),
 	})
@@ -641,22 +652,17 @@ func inflationProvider(cfg appconfig.Config, opts Options) inflationloading.Prov
 	})
 }
 
-func startupExchangeRateProvider(cfg appconfig.Config, opts Options) (exchangerateloading.RateProvider, error) {
+func startupExchangeRateProvider(cfg appconfig.Config, opts Options) exchangerateloading.RateProvider {
 	if opts.Dependencies.StartupExchangeRateProviderFactory != nil {
-		return opts.Dependencies.StartupExchangeRateProviderFactory, nil
+		return opts.Dependencies.StartupExchangeRateProviderFactory
 	}
 	if !opts.automaticOperationsEnabled() || !cfg.ExchangeRates.AutomaticLoadingEnabled {
-		return exchangeRateProvider(cfg, opts), nil
+		return exchangeRateProvider(cfg, opts)
 	}
 	if exchangeRateStartupProvider(cfg) == "frankfurter_api" {
-		return exchangeRateProvider(cfg, opts), nil
+		return exchangeRateProvider(cfg, opts)
 	}
-	path, err := frankfurter.CachePath(cfg.CacheDir)
-	if err != nil {
-		return nil, err
-	}
-
-	return frankfurter.NewFileProvider(frankfurter.FileOptions{Path: path}), nil
+	return frankfurter.NewFileProvider(frankfurter.FileOptions{CacheDir: cfg.CacheDir, Base: opts.setup.BaseCurrency})
 }
 
 func demoDependencies(s appServices) demo.Services {
@@ -677,7 +683,8 @@ func demoDependencies(s appServices) demo.Services {
 
 func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) *demo.Service {
 	return demo.NewService(demo.Dependencies{
-		Clock: opts.clock(),
+		BaseCurrency: opts.setup.BaseCurrency,
+		Clock:        opts.clock(),
 		Atomic: func(ctx context.Context, fn func(context.Context, demo.Services) error) error {
 			return lease.Combine(ctx, []lease.Func{
 				mainServices.Leases.references.WithExclusiveLease,
@@ -714,8 +721,20 @@ func (a *App) AccountingLocation() store.AccountingLocation {
 	return a.appDB.Location()
 }
 
-// ParseDemoAnchorDate validates an optional startup demo anchor.
-func ParseDemoAnchorDate(value string) (*values.CivilDate, error) {
+// ParseDemoOptions checks startup demo arguments and returns the optional anchor.
+func ParseDemoOptions(value string, maxMonths *int, setupJSON string) (*values.CivilDate, error) {
+	if setupJSON != "" {
+		codes, err := httpapi.ValidateInitialization(setupJSON)
+		if err != nil {
+			return nil, err
+		}
+		if err := demo.ValidateBaseCurrency(codes.BaseCurrency); err != nil {
+			return nil, err
+		}
+	}
+	if err := demo.ValidateMaxMonths(maxMonths); err != nil {
+		return nil, err
+	}
 	if value == "" {
 		return nil, nil
 	}
@@ -732,6 +751,11 @@ func ParseDemoAnchorDate(value string) (*values.CivilDate, error) {
 // SeedDemo seeds deterministic demo data for startup demo mode.
 // Nil values use the current local civil date and default history window.
 func (a *App) SeedDemo(ctx context.Context, anchorDate *values.CivilDate, maxMonths *int) (demo.Summary, error) {
+	if a.services.Initialization.BaseCurrency() == "" {
+		if err := a.services.Initialization.Initialize(ctx, initialization.Defaults()); err != nil {
+			return demo.Summary{}, err
+		}
+	}
 	return a.services.Demo.Seed(ctx, anchorDate, maxMonths)
 }
 
@@ -740,9 +764,14 @@ func (a *App) StartOperations() {
 	if a == nil || a.background == nil || a.executionProfile != ExecutionProfileLongRunning {
 		return
 	}
+	a.startOperations(true)
+}
+
+func (a *App) startOperations(requested bool) {
 	a.operationsMu.Lock()
 	defer a.operationsMu.Unlock()
-	if a.operationsStarted {
+	a.operationsRequested = a.operationsRequested || requested
+	if !a.operationsRequested || a.services.Initialization.BaseCurrency() == "" || a.operationsStarted {
 		return
 	}
 	a.operationsStarted = true
@@ -774,7 +803,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 
 	runner := background.NewRunner(services.Operations, opts.clock(), opts.Operations.ErrorLog)
 	startupInvocation := background.Invocation{
-		Run:     startupExchangeRateLoad(cfg, opts, services.StartupExchangeRateLoading, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountUSD),
+		Run:     startupExchangeRateLoad(cfg, opts, services.StartupExchangeRateLoading, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountBase),
 		Timeout: exchangeRateLoadTimeout,
 	}
 	if populatesFrankfurterCacheAtStartup(cfg, opts) {
@@ -784,7 +813,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		ID:  operationruns.ExchangeRateLoadingOperationID,
 		Key: string(operationruns.ExchangeRateLoadingOperationID),
 		Invocation: background.Invocation{
-			Run:     exchangeRateOperationRun(services.ExchangeRateLoading.Load, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountUSD),
+			Run:     exchangeRateOperationRun(services.ExchangeRateLoading.Load, services.ExchangeRateCache.Rebuild, services.Transactions.BackfillMissingAmountBase),
 			Timeout: exchangeRateLoadTimeout,
 		},
 		StartupInvocation: &startupInvocation,
@@ -992,13 +1021,14 @@ func classifyDatabaseBackupOperationError(err error) error {
 }
 
 func ensureFrankfurterCache(ctx context.Context, cfg appconfig.Config, opts Options) error {
-	path, err := frankfurter.CachePath(cfg.CacheDir)
+	path, err := frankfurter.CachePath(cfg.CacheDir, opts.setup.BaseCurrency())
 	if err != nil {
 		return err
 	}
 	from, to := frankfurter.DefaultHistoryWindow(opts.clock())
 
 	return frankfurter.PopulateCache(ctx, frankfurter.CacheOptions{
+		Base:       opts.setup.BaseCurrency(),
 		BaseURL:    cfg.ExchangeRates.Frankfurter.BaseURL,
 		Path:       path,
 		From:       from,

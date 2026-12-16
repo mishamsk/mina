@@ -22,7 +22,7 @@ const (
 	FilterFieldSettlement          FilterField = "settlement"
 	FilterFieldShape               FilterField = "shape"
 	FilterFieldAmount              FilterField = "amount"
-	FilterFieldAmountUSD           FilterField = "amount_usd"
+	FilterFieldAmountBase          FilterField = "amount_base"
 	FilterFieldInitiated           FilterField = "initiated"
 	FilterFieldPending             FilterField = "pending"
 	FilterFieldPosted              FilterField = "posted"
@@ -146,11 +146,11 @@ var membershipFilterFields = map[FilterField]bool{
 }
 
 var comparisonFilterFields = map[FilterField]bool{
-	FilterFieldAmount:    true,
-	FilterFieldAmountUSD: true,
-	FilterFieldInitiated: true,
-	FilterFieldPending:   true,
-	FilterFieldPosted:    true,
+	FilterFieldAmount:     true,
+	FilterFieldAmountBase: true,
+	FilterFieldInitiated:  true,
+	FilterFieldPending:    true,
+	FilterFieldPosted:     true,
 }
 
 // FilterReferenceFQN resolves the active FQN for a category or tag ID while

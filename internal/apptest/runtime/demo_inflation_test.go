@@ -11,6 +11,18 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 )
 
+func TestSeedDemoRequiresUSD(t *testing.T) {
+	client := apptest.New(t, apptest.WithFreshHousehold())
+	initializeEuro(t, client)
+	seed, err := client.REST().SeedDemoWithResponse(t.Context(), nil)
+	requireClientResponse(t, "reject EUR demo", err, seed.StatusCode(), http.StatusConflict, seed.Body)
+	list, err := client.REST().ListTransactionsWithResponse(t.Context(), nil)
+	requireClientResponse(t, "empty EUR household", err, list.StatusCode(), http.StatusOK, list.Body)
+	if list.JSON200.TotalCount != 0 {
+		t.Fatalf("transactions after rejected demo: %s", list.Body)
+	}
+}
+
 func TestSeedDemoReadsInRealDollarsOffline(t *testing.T) {
 	fake := apptest.NewFakeBLS()
 	clock := apptest.NewFakeClock(time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC))
@@ -56,9 +68,9 @@ func periodBarGroupSum(t *testing.T, report httpclient.HouseholdFlowDataset, lab
 		}
 		total := new(big.Rat)
 		for _, group := range period.BarGroupTotals {
-			parsed, ok := new(big.Rat).SetString(amountText(group.AmountUsd))
+			parsed, ok := new(big.Rat).SetString(amountText(group.AmountBase))
 			if !ok {
-				t.Fatalf("parse bar-group total %q", amountText(group.AmountUsd))
+				t.Fatalf("parse bar-group total %q", amountText(group.AmountBase))
 			}
 			total.Add(total, parsed)
 		}

@@ -67,6 +67,7 @@ import type {
 import {
   deleteTransactionEntryDraft,
   readTransactionEntryDraft,
+  type SavedEntry,
   writeTransactionEntryDraft,
 } from "@/services/indexeddb";
 import {
@@ -83,6 +84,7 @@ import {
   invalidateTagsPage,
   openTransactionEntryLaunch,
 } from "@/store";
+import { baseCurrency } from "@/store/household";
 
 import { AmountText } from "./amount-text";
 import { ClassBadge } from "./class-badge";
@@ -334,17 +336,19 @@ const blankSpendMerchantDraft = (): SpendMerchantDraft => ({
   draftId: newJournalRecordDraftId(),
 });
 
-const blankTabDraft = (): TransactionEntryTabDraft => ({
+const blankTabDraft = (
+  currency = baseCurrency(),
+): TransactionEntryTabDraft => ({
   amount: "",
   boughtAccountId: undefined,
   boughtAmount: "",
-  boughtCurrency: "EUR",
+  boughtCurrency: currency === "EUR" ? "USD" : "EUR",
   categoryId: undefined,
   chargeAccountId: undefined,
   chargeAmount: "",
   chargeCategoryId: undefined,
   chargeEnabled: false,
-  currency: "USD",
+  currency,
   date: "",
   destinationAccountId: undefined,
   fundingAccountId: undefined,
@@ -358,16 +362,20 @@ const blankTabDraft = (): TransactionEntryTabDraft => ({
   tagIds: [],
 });
 
-const blankSpendTabDraft = (): TransactionEntryTabDraft => ({
-  ...blankTabDraft(),
+const blankSpendTabDraft = (
+  currency = baseCurrency(),
+): TransactionEntryTabDraft => ({
+  ...blankTabDraft(currency),
   spendMerchants: [blankSpendMerchantDraft()],
 });
 
-const blankRecordRowDraft = (): JournalRecordRowDraft => ({
+const blankRecordRowDraft = (
+  currency = baseCurrency(),
+): JournalRecordRowDraft => ({
   accountId: undefined,
   amount: "",
   categoryId: undefined,
-  currency: "USD",
+  currency,
   draftId: newJournalRecordDraftId(),
   memberId: undefined,
   memo: "",
@@ -378,7 +386,7 @@ const blankRecordRowDraft = (): JournalRecordRowDraft => ({
   source: "manual",
   sourceRecordId: undefined,
   sourceAmount: undefined,
-  sourceAmountUsd: undefined,
+  sourceAmountBase: undefined,
   sourceCurrency: undefined,
   sourceExternalId: undefined,
   sourceExternalSystem: undefined,
@@ -387,9 +395,11 @@ const blankRecordRowDraft = (): JournalRecordRowDraft => ({
   tagIds: [],
 });
 
-const blankAdvancedDraft = (): AdvancedTransactionEntryDraft => ({
+const blankAdvancedDraft = (
+  currency = baseCurrency(),
+): AdvancedTransactionEntryDraft => ({
   date: "",
-  records: [blankRecordRowDraft(), blankRecordRowDraft()],
+  records: [blankRecordRowDraft(currency), blankRecordRowDraft(currency)],
 });
 
 const amountWithSign = (
@@ -623,15 +633,15 @@ const advancedDraftFromShorthandReplacement = (
   };
 };
 
-const defaultDraft = (): TransactionEntryDraft => ({
+const defaultDraft = (currency = baseCurrency()): TransactionEntryDraft => ({
   activeTab: "spend",
-  advanced: blankAdvancedDraft(),
+  advanced: blankAdvancedDraft(currency),
   tabs: {
-    income: blankTabDraft(),
-    refund: blankTabDraft(),
-    spend: blankSpendTabDraft(),
-    transfer: blankTabDraft(),
-    exchange: blankTabDraft(),
+    income: blankTabDraft(currency),
+    refund: blankTabDraft(currency),
+    spend: blankSpendTabDraft(currency),
+    transfer: blankTabDraft(currency),
+    exchange: blankTabDraft(currency),
   },
 });
 
@@ -652,7 +662,7 @@ const advancedDraftFromTemplate = (
       accountId: record.account_id ?? undefined,
       amount: record.amount ?? "",
       categoryId: record.category_id ?? undefined,
-      currency: record.currency ?? "USD",
+      currency: record.currency ?? baseCurrency(),
       memberId: record.member_id ?? undefined,
       memo: record.memo ?? "",
       tagIds: [...record.tag_ids],
@@ -880,7 +890,7 @@ const migrateStoredTabDraft = (
 };
 
 const migrateStoredDraft = (
-  storedDraft: TransactionEntryDraft | TransactionEntryTabDraft | undefined,
+  storedDraft: SavedEntry | TransactionEntryTabDraft | undefined,
 ): TransactionEntryDraft => {
   const nextDraft = defaultDraft();
   if (!storedDraft) {
@@ -888,7 +898,7 @@ const migrateStoredDraft = (
   }
 
   if ("tabs" in storedDraft && "activeTab" in storedDraft) {
-    return {
+    const migrated: TransactionEntryDraft = {
       activeTab: entryTypes.includes(storedDraft.activeTab)
         ? storedDraft.activeTab
         : "spend",
@@ -902,14 +912,30 @@ const migrateStoredDraft = (
         transfer: {
           ...migrateStoredTabDraft(storedDraft.tabs.transfer, "transfer"),
           chargeEnabled:
-            storedDraft.tabs.transfer.chargeEnabled ||
-            storedDraft.tabs.transfer.chargeAccountId !== undefined ||
-            Boolean(storedDraft.tabs.transfer.chargeAmount?.trim()) ||
-            storedDraft.tabs.transfer.chargeCategoryId !== undefined,
+            storedDraft.tabs.transfer?.chargeEnabled ||
+            storedDraft.tabs.transfer?.chargeAccountId !== undefined ||
+            Boolean(storedDraft.tabs.transfer?.chargeAmount?.trim()) ||
+            storedDraft.tabs.transfer?.chargeCategoryId !== undefined,
         },
         exchange: migrateStoredTabDraft(storedDraft.tabs.exchange, "exchange"),
       },
     };
+    // Full USD-era drafts included every tab and the old journal source fields.
+    // A sparse draft can contain an explicit USD-only edit, so leave it alone.
+    const row = storedDraft.advanced?.records[0];
+    if (
+      row &&
+      !("sourceAmountBase" in row) &&
+      entryTypes.every((tab) => tab === "advanced" || storedDraft.tabs[tab])
+    ) {
+      const entered = savedEntry(migrated, defaultDraft("USD"));
+      return {
+        activeTab: migrated.activeTab,
+        advanced: entered.advanced ?? nextDraft.advanced,
+        tabs: { ...nextDraft.tabs, ...entered.tabs },
+      };
+    }
+    return migrated;
   }
 
   return {
@@ -1080,7 +1106,7 @@ const recordRowDraftFromJournalRecord = (
   source: writableRecordSource(record),
   sourceRecordId: record.record_id,
   sourceAmount: record.amount,
-  sourceAmountUsd: record.amount_usd,
+  sourceAmountBase: record.amount_base,
   sourceCurrency: record.currency,
   sourceExternalId: record.external_id,
   sourceExternalSystem: record.external_system,
@@ -1212,6 +1238,31 @@ const draftUserInput = (draft: TransactionEntryDraft) => ({
     exchange: tabDraftUserInput(draft.tabs.exchange),
   },
 });
+
+// Only entered data should carry currencies across households at this origin.
+const savedEntry = (
+  draft: TransactionEntryDraft,
+  baseline = defaultDraft(),
+): SavedEntry => {
+  const input = draftUserInput(draft);
+  const blank = draftUserInput(baseline);
+  const tabs: SavedEntry["tabs"] = {};
+  for (const tab of entryTypes) {
+    if (
+      tab !== "advanced" &&
+      JSON.stringify(input.tabs[tab]) !== JSON.stringify(blank.tabs[tab])
+    ) {
+      tabs[tab] = draft.tabs[tab];
+    }
+  }
+  return {
+    activeTab: draft.activeTab,
+    tabs,
+    ...(JSON.stringify(input.advanced) === JSON.stringify(blank.advanced)
+      ? {}
+      : { advanced: draft.advanced }),
+  };
+};
 
 const draftHasUserInput = (
   draft: TransactionEntryDraft,
@@ -2002,10 +2053,10 @@ const externalMetadataFromDraftRow = (
     : {}),
 });
 
-const amountUsdFromDraftRow = (
+const amountBaseFromDraftRow = (
   row: JournalRecordRowDraft,
-): Pick<UpdateTransactionRequest["records"][number], "amount_usd"> => {
-  if (row.sourceAmountUsd === undefined || !row.sourceAmount) {
+): Pick<UpdateTransactionRequest["records"][number], "amount_base"> => {
+  if (row.sourceAmountBase === undefined || !row.sourceAmount) {
     return {};
   }
   if (
@@ -2019,21 +2070,21 @@ const amountUsdFromDraftRow = (
   ) {
     return {};
   }
-  return { amount_usd: row.sourceAmountUsd };
+  return { amount_base: row.sourceAmountBase };
 };
 
-const amountUsdFromJournalRecord = (
+const amountBaseFromJournalRecord = (
   record: JournalRecord,
   amount: string,
   currency: string,
-): Pick<UpdateTransactionRequest["records"][number], "amount_usd"> => {
+): Pick<UpdateTransactionRequest["records"][number], "amount_base"> => {
   if (signedAmountMantissa(amount) !== signedAmountMantissa(record.amount)) {
     return {};
   }
   if (normalizeCurrency(currency) !== normalizeCurrency(record.currency)) {
     return {};
   }
-  return { amount_usd: record.amount_usd };
+  return { amount_base: record.amount_base };
 };
 
 const updateRecordFromDraftRow = (
@@ -2057,7 +2108,7 @@ const updateRecordFromDraftRow = (
     amount,
     category_id: row.categoryId ?? null,
     currency,
-    ...amountUsdFromDraftRow(row),
+    ...amountBaseFromDraftRow(row),
     member_id: row.memberId ?? null,
     memo: row.memo.trim() ? row.memo.trim() : null,
     settlement: movementAccount
@@ -2123,11 +2174,11 @@ const advancedDraftRebasedOnWinner = (
         : record.sourceRecordId !== undefined
           ? undefined
           : record.sourceAmount,
-      sourceAmountUsd: winningRecord
-        ? winningRecord.amount_usd
+      sourceAmountBase: winningRecord
+        ? winningRecord.amount_base
         : record.sourceRecordId !== undefined
           ? undefined
-          : record.sourceAmountUsd,
+          : record.sourceAmountBase,
       sourceCurrency: winningRecord
         ? winningRecord.currency
         : record.sourceRecordId !== undefined
@@ -2180,7 +2231,7 @@ const updateRecordFromShorthandDraft = (
     amount,
     category_id: categoryId ?? null,
     currency: normalizedCurrency,
-    ...amountUsdFromJournalRecord(record, amount, normalizedCurrency),
+    ...amountBaseFromJournalRecord(record, amount, normalizedCurrency),
     member_id: preserveOriginalMember
       ? (record.member_id ?? null)
       : (draft.memberId ?? null),
@@ -2699,7 +2750,7 @@ const stickyNextAdvancedDraft = (
           ...blankRecordRowDraft(),
           accountId: row.accountId,
           categoryId: row.categoryId,
-          currency: normalizeCurrency(row.currency) || "USD",
+          currency: normalizeCurrency(row.currency) || baseCurrency(),
           settlement: resetPendingSettlement ? "posted" : row.settlement,
           reconciliationStatus: "unreconciled",
         }))
@@ -2717,7 +2768,7 @@ const accountValue = (
 const lookupCurrencies = (
   lookups: LedgerLookupsSnapshot | undefined,
 ): readonly string[] => {
-  const currencies = new Set<string>(["USD"]);
+  const currencies = new Set<string>([baseCurrency()]);
   for (const account of lookups?.accounts ?? []) {
     if (account.currency) {
       currencies.add(account.currency.toUpperCase());
@@ -3392,7 +3443,7 @@ export const EntryPanel = ({
       setSaveDraftError(undefined);
       try {
         if (keep) {
-          await writeTransactionEntryDraft(draftForStorage(draft));
+          await writeTransactionEntryDraft(savedEntry(draftForStorage(draft)));
         } else {
           await deleteTransactionEntryDraft();
         }

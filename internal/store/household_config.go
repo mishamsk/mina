@@ -10,6 +10,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/initialization"
 )
 
 // HouseholdConfigStore persists household config section documents in the accounting schema.
@@ -113,4 +114,11 @@ WHERE section = ?`, string(value), section)
 		return householdconfig.Record{}, fmt.Errorf("replace household config %q: %w", section, err)
 	}
 	return updated, nil
+}
+
+// InsertSetup creates both immutable sections in one statement.
+func (s *HouseholdConfigStore) InsertSetup(ctx context.Context, c initialization.Codes) error {
+	_, err := s.db.query().ExecContext(ctx, `INSERT INTO `+s.db.accountingName("household_config")+`(section,value,revision) VALUES
+('base-currency',json_object('currency',?),1),('inflation-country',json_object('country',?),1)`, c.BaseCurrency, c.InflationCountry)
+	return err
 }

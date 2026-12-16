@@ -230,7 +230,7 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			Currency:      "EUR",
 			InitiatedDate: "2026-04-01",
 			PostedAt:      apptest.TimestampPtr("2026-04-01T12:00:00Z"),
-			AmountUSD:     "10.00000000",
+			AmountBase:    "10.00000000",
 		})
 		client.Scenario().ExchangeRate("USD", "EUR", "2026-04-01T00:00:00Z")
 
@@ -249,7 +249,7 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			Currency:      "CHF",
 			InitiatedDate: "2026-01-15",
 			PostedAt:      apptest.TimestampPtr("2026-01-15T12:00:00Z"),
-			AmountUSD:     "10.00000000",
+			AmountBase:    "10.00000000",
 		})
 
 		triggerAndWaitForExchangeRateLoad(t, client)
@@ -258,7 +258,7 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		assertExchangeRateRateOnDate(t, client, "USD", "CHF", "2026-04-10", "0.94000000")
 	})
 
-	t.Run("backfills null amount_usd after load runs", func(t *testing.T) {
+	t.Run("backfills null amount_base after load runs", func(t *testing.T) {
 		provider := apptest.NewFakeExchangeRateProvider()
 		provider.Set("EUR", "2026-04-01", "1.00000000")
 		provider.Set("EUR", "2026-04-11", "1.20000000")
@@ -292,8 +292,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 				},
 			})
 			requireClientResponse(t, "create backfill transaction", err, response.StatusCode(), http.StatusCreated, response.Body)
-			assertRecordAmountUSDNil(t, *response.JSON201, cash.AccountId)
-			assertRecordAmountUSDNil(t, *response.JSON201, counterparty.AccountId)
+			assertRecordAmountBaseNil(t, *response.JSON201, cash.AccountId)
+			assertRecordAmountBaseNil(t, *response.JSON201, counterparty.AccountId)
 
 			return *response.JSON201
 		}
@@ -319,24 +319,24 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		if !exact.UpdatedAt.Before(exactAfterBackfill.UpdatedAt) {
 			t.Fatalf("backfilled transaction updated_at = %s, want after %s", exactAfterBackfill.UpdatedAt, exact.UpdatedAt)
 		}
-		assertRecordAmountUSD(t, exactAfterBackfill, cash.AccountId, "-10.00000000")
-		assertRecordAmountUSD(t, exactAfterBackfill, counterparty.AccountId, "10.00000000")
-		assertRecordAmountUSD(t, readTransaction(exactAgain.TransactionId), cash.AccountId, "-20.00000000")
-		assertRecordAmountUSD(t, readTransaction(exactAgain.TransactionId), counterparty.AccountId, "20.00000000")
-		assertRecordAmountUSD(t, readTransaction(large.TransactionId), cash.AccountId, "-1234567890.12345678")
-		assertRecordAmountUSD(t, readTransaction(large.TransactionId), counterparty.AccountId, "1234567890.12345678")
-		assertRecordAmountUSD(t, readTransaction(largest.TransactionId), cash.AccountId, "-9999999999.99999999")
-		assertRecordAmountUSD(t, readTransaction(largest.TransactionId), counterparty.AccountId, "9999999999.99999999")
-		assertRecordAmountUSD(t, readTransaction(interior.TransactionId), cash.AccountId, "-10.00000000")
-		assertRecordAmountUSD(t, readTransaction(interior.TransactionId), counterparty.AccountId, "10.00000000")
-		assertRecordAmountUSDNil(t, readTransaction(outside.TransactionId), cash.AccountId)
-		assertRecordAmountUSDNil(t, readTransaction(outside.TransactionId), counterparty.AccountId)
+		assertRecordAmountBase(t, exactAfterBackfill, cash.AccountId, "-10.00000000")
+		assertRecordAmountBase(t, exactAfterBackfill, counterparty.AccountId, "10.00000000")
+		assertRecordAmountBase(t, readTransaction(exactAgain.TransactionId), cash.AccountId, "-20.00000000")
+		assertRecordAmountBase(t, readTransaction(exactAgain.TransactionId), counterparty.AccountId, "20.00000000")
+		assertRecordAmountBase(t, readTransaction(large.TransactionId), cash.AccountId, "-1234567890.12345678")
+		assertRecordAmountBase(t, readTransaction(large.TransactionId), counterparty.AccountId, "1234567890.12345678")
+		assertRecordAmountBase(t, readTransaction(largest.TransactionId), cash.AccountId, "-9999999999.99999999")
+		assertRecordAmountBase(t, readTransaction(largest.TransactionId), counterparty.AccountId, "9999999999.99999999")
+		assertRecordAmountBase(t, readTransaction(interior.TransactionId), cash.AccountId, "-10.00000000")
+		assertRecordAmountBase(t, readTransaction(interior.TransactionId), counterparty.AccountId, "10.00000000")
+		assertRecordAmountBaseNil(t, readTransaction(outside.TransactionId), cash.AccountId)
+		assertRecordAmountBaseNil(t, readTransaction(outside.TransactionId), counterparty.AccountId)
 
 		provider.Set("EUR", "2026-04-12", "1.20000000")
 		triggerAndWaitForExchangeRateLoad(t, client)
 
-		assertRecordAmountUSD(t, readTransaction(outside.TransactionId), cash.AccountId, "-10.00000000")
-		assertRecordAmountUSD(t, readTransaction(outside.TransactionId), counterparty.AccountId, "10.00000000")
+		assertRecordAmountBase(t, readTransaction(outside.TransactionId), cash.AccountId, "-10.00000000")
+		assertRecordAmountBase(t, readTransaction(outside.TransactionId), counterparty.AccountId, "10.00000000")
 	})
 
 	t.Run("leaves unrepresentable cache-backed conversion unresolved", func(t *testing.T) {
@@ -369,15 +369,15 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			},
 		})
 		requireClientResponse(t, "create overflow backfill transaction", err, response.StatusCode(), http.StatusCreated, response.Body)
-		assertRecordAmountUSDNil(t, *response.JSON201, cash.AccountId)
-		assertRecordAmountUSDNil(t, *response.JSON201, counterparty.AccountId)
+		assertRecordAmountBaseNil(t, *response.JSON201, cash.AccountId)
+		assertRecordAmountBaseNil(t, *response.JSON201, counterparty.AccountId)
 
 		triggerAndWaitForExchangeRateLoad(t, client)
 
 		read, err := client.REST().GetTransactionWithResponse(context.Background(), response.JSON201.TransactionId, nil)
 		requireClientResponse(t, "get overflow backfill transaction", err, read.StatusCode(), http.StatusOK, read.Body)
-		assertRecordAmountUSDNil(t, *read.JSON200, cash.AccountId)
-		assertRecordAmountUSDNil(t, *read.JSON200, counterparty.AccountId)
+		assertRecordAmountBaseNil(t, *read.JSON200, cash.AccountId)
+		assertRecordAmountBaseNil(t, *read.JSON200, counterparty.AccountId)
 	})
 
 	t.Run("rounds cache-backed conversions half-even and leaves rounded zero unresolved", func(t *testing.T) {
@@ -400,13 +400,13 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 
 		halfEvenRead, err := client.REST().GetTransactionWithResponse(context.Background(), halfEven.TransactionId, nil)
 		requireClientResponse(t, "get half-even backfill transaction", err, halfEvenRead.StatusCode(), http.StatusOK, halfEvenRead.Body)
-		assertRecordAmountUSD(t, *halfEvenRead.JSON200, halfEven.Records[0].AccountId, "-0.00000002")
-		assertRecordAmountUSD(t, *halfEvenRead.JSON200, halfEven.Records[1].AccountId, "0.00000002")
+		assertRecordAmountBase(t, *halfEvenRead.JSON200, halfEven.Records[0].AccountId, "-0.00000002")
+		assertRecordAmountBase(t, *halfEvenRead.JSON200, halfEven.Records[1].AccountId, "0.00000002")
 
 		roundedZeroRead, err := client.REST().GetTransactionWithResponse(context.Background(), roundedZero.TransactionId, nil)
 		requireClientResponse(t, "get rounded-zero backfill transaction", err, roundedZeroRead.StatusCode(), http.StatusOK, roundedZeroRead.Body)
-		assertRecordAmountUSDNil(t, *roundedZeroRead.JSON200, roundedZero.Records[0].AccountId)
-		assertRecordAmountUSDNil(t, *roundedZeroRead.JSON200, roundedZero.Records[1].AccountId)
+		assertRecordAmountBaseNil(t, *roundedZeroRead.JSON200, roundedZero.Records[0].AccountId)
+		assertRecordAmountBaseNil(t, *roundedZeroRead.JSON200, roundedZero.Records[1].AccountId)
 	})
 
 	t.Run("loads prior bracket for first unresolved provider-gap date", func(t *testing.T) {
@@ -440,8 +440,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			},
 		})
 		requireClientResponse(t, "create weekend backfill transaction", err, response.StatusCode(), http.StatusCreated, response.Body)
-		assertRecordAmountUSDNil(t, *response.JSON201, cash.AccountId)
-		assertRecordAmountUSDNil(t, *response.JSON201, counterparty.AccountId)
+		assertRecordAmountBaseNil(t, *response.JSON201, cash.AccountId)
+		assertRecordAmountBaseNil(t, *response.JSON201, counterparty.AccountId)
 
 		triggerAndWaitForExchangeRateLoad(t, client)
 
@@ -449,8 +449,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		requireClientResponse(t, "get weekend backfill transaction", err, read.StatusCode(), http.StatusOK, read.Body)
 		assertExchangeRateDateExists(t, client, "USD", "EUR", "2026-04-03")
 		assertExchangeRateDateExists(t, client, "USD", "EUR", "2026-04-06")
-		assertRecordAmountUSD(t, *read.JSON200, cash.AccountId, "-10.00000000")
-		assertRecordAmountUSD(t, *read.JSON200, counterparty.AccountId, "10.00000000")
+		assertRecordAmountBase(t, *read.JSON200, cash.AccountId, "-10.00000000")
+		assertRecordAmountBase(t, *read.JSON200, counterparty.AccountId, "10.00000000")
 	})
 
 	t.Run("backdated unresolved record pulls window back and resolves", func(t *testing.T) {
@@ -465,8 +465,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			PostedAt:      apptest.TimestampPtr("2026-03-15T12:00:00Z"),
 		})
 		client.Scenario().ExchangeRate("USD", "NOK", "2026-04-10T00:00:00Z")
-		assertRecordAmountUSDNil(t, created, created.Records[0].AccountId)
-		assertRecordAmountUSDNil(t, created, created.Records[1].AccountId)
+		assertRecordAmountBaseNil(t, created, created.Records[0].AccountId)
+		assertRecordAmountBaseNil(t, created, created.Records[1].AccountId)
 
 		triggerAndWaitForExchangeRateLoad(t, client)
 
@@ -474,8 +474,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		requireClientResponse(t, "get backdated unresolved transaction", err, read.StatusCode(), http.StatusOK, read.Body)
 		assertExchangeRateDateExists(t, client, "USD", "NOK", "2026-03-14")
 		assertExchangeRateDateExists(t, client, "USD", "NOK", "2026-03-16")
-		assertRecordAmountUSD(t, *read.JSON200, created.Records[0].AccountId, "-1.00000000")
-		assertRecordAmountUSD(t, *read.JSON200, created.Records[1].AccountId, "1.00000000")
+		assertRecordAmountBase(t, *read.JSON200, created.Records[0].AccountId, "-1.00000000")
+		assertRecordAmountBase(t, *read.JSON200, created.Records[1].AccountId, "1.00000000")
 	})
 
 	t.Run("posted date wins over initiated date", func(t *testing.T) {
@@ -494,8 +494,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		assertExchangeRateDateMissing(t, client, "USD", "EUR", "2026-03-31")
 		read, err := client.REST().GetTransactionWithResponse(context.Background(), created.TransactionId, nil)
 		requireClientResponse(t, "get posted-date backfill transaction", err, read.StatusCode(), http.StatusOK, read.Body)
-		assertRecordAmountUSD(t, *read.JSON200, created.Records[0].AccountId, "-10.00000000")
-		assertRecordAmountUSDNil(t, *read.JSON200, created.Records[1].AccountId)
+		assertRecordAmountBase(t, *read.JSON200, created.Records[0].AccountId, "-10.00000000")
+		assertRecordAmountBaseNil(t, *read.JSON200, created.Records[1].AccountId)
 	})
 
 	t.Run("recurring actual date aligns default posted date", func(t *testing.T) {
@@ -529,7 +529,7 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			t.Fatalf("recurring actual-date materialization = %+v, want one direct transaction", materialized)
 		}
 		transactionID := materialized[0].TransactionId
-		assertRecordAmountUSDNil(t, *getTransaction(t, client, transactionID).JSON200, refs.CheckingAccountID)
+		assertRecordAmountBaseNil(t, *getTransaction(t, client, transactionID).JSON200, refs.CheckingAccountID)
 
 		actualDate := apptest.Date("2026-08-10")
 		confirmed, err := client.REST().ConfirmExpectedTransactionWithResponse(
@@ -538,12 +538,12 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 			expectedConfirmRequest(*apptest.PostedSettlement(), &actualDate),
 		)
 		requireClientResponse(t, "confirm unresolved expected transaction", err, confirmed.StatusCode(), http.StatusOK, confirmed.Body)
-		assertRecordAmountUSDNil(t, *getTransaction(t, client, transactionID).JSON200, refs.CheckingAccountID)
+		assertRecordAmountBaseNil(t, *getTransaction(t, client, transactionID).JSON200, refs.CheckingAccountID)
 
 		triggerAndWaitForExchangeRateLoad(t, client)
 
 		read := getTransaction(t, client, transactionID)
-		assertRecordAmountUSD(t, *read.JSON200, refs.CheckingAccountID, "-5.00000000")
+		assertRecordAmountBase(t, *read.JSON200, refs.CheckingAccountID, "-5.00000000")
 	})
 
 	t.Run("recurring actual date immediately revalues expected records", func(t *testing.T) {
@@ -561,15 +561,15 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		if len(materialized) != 1 {
 			t.Fatalf("recurring actual-date materialization = %+v, want one transaction", materialized)
 		}
-		assertRecordAmountUSDNil(t, materialized[0], refs.CheckingAccountID)
+		assertRecordAmountBaseNil(t, materialized[0], refs.CheckingAccountID)
 
 		rate, err := client.REST().CreateExchangeRateWithResponse(context.Background(), httpclient.CreateExchangeRateRequest{FromCurrency: "USD", ToCurrency: "EUR", Rate: "2.00000000", EffectiveDate: apptest.Timestamp("2026-08-10T00:00:00Z")})
 		requireClientResponse(t, "create actual-date exchange rate", err, rate.StatusCode(), http.StatusCreated, rate.Body)
 		actualDate := apptest.Date("2026-08-10")
 		confirmed, err := client.REST().ConfirmExpectedTransactionWithResponse(context.Background(), materialized[0].TransactionId, expectedConfirmRequest(*apptest.PostedSettlement(), &actualDate))
 		requireClientResponse(t, "confirm expected transaction on valued actual date", err, confirmed.StatusCode(), http.StatusOK, confirmed.Body)
-		assertRecordAmountUSD(t, *confirmed.JSON200, refs.CheckingAccountID, "-5.00000000")
-		assertRecordAmountUSD(t, *getTransaction(t, client, materialized[0].TransactionId).JSON200, refs.CheckingAccountID, "-5.00000000")
+		assertRecordAmountBase(t, *confirmed.JSON200, refs.CheckingAccountID, "-5.00000000")
+		assertRecordAmountBase(t, *getTransaction(t, client, materialized[0].TransactionId).JSON200, refs.CheckingAccountID, "-5.00000000")
 	})
 
 	t.Run("null posted date uses initiated date", func(t *testing.T) {
@@ -586,8 +586,8 @@ func TestExchangeRateLoadingExpectedBehavior(t *testing.T) {
 		assertExchangeRateDateExists(t, client, "USD", "EUR", "2026-03-31")
 		read, err := client.REST().GetTransactionWithResponse(context.Background(), created.TransactionId, nil)
 		requireClientResponse(t, "get initiated-date backfill transaction", err, read.StatusCode(), http.StatusOK, read.Body)
-		assertRecordAmountUSD(t, *read.JSON200, created.Records[0].AccountId, "-10.00000000")
-		assertRecordAmountUSD(t, *read.JSON200, created.Records[1].AccountId, "10.00000000")
+		assertRecordAmountBase(t, *read.JSON200, created.Records[0].AccountId, "-10.00000000")
+		assertRecordAmountBase(t, *read.JSON200, created.Records[1].AccountId, "10.00000000")
 	})
 
 	t.Run("loads later rates without removing existing active rates", func(t *testing.T) {
@@ -632,7 +632,7 @@ type foreignCurrencyTransaction struct {
 	InitiatedDate string
 	PostedAt      *time.Time
 	Amount        string
-	AmountUSD     string
+	AmountBase    string
 }
 
 func createForeignCurrencyTransaction(t *testing.T, client *apptest.Client, fixture foreignCurrencyTransaction) httpclient.Transaction {
@@ -647,11 +647,11 @@ func createForeignCurrencyTransaction(t *testing.T, client *apptest.Client, fixt
 	if amount == "" {
 		amount = "10.00000000"
 	}
-	var sourceAmountUSD *string
-	var counterpartyAmountUSD *string
-	if fixture.AmountUSD != "" {
-		sourceAmountUSD = apptest.StringPtr("-" + fixture.AmountUSD)
-		counterpartyAmountUSD = apptest.StringPtr(fixture.AmountUSD)
+	var sourceAmountBase *string
+	var counterpartyAmountBase *string
+	if fixture.AmountBase != "" {
+		sourceAmountBase = apptest.StringPtr("-" + fixture.AmountBase)
+		counterpartyAmountBase = apptest.StringPtr(fixture.AmountBase)
 	}
 	response, err := client.REST().CreateTransactionWithResponse(context.Background(), httpclient.CreateTransactionRequest{
 		InitiatedDate: apptest.Date(fixture.InitiatedDate),
@@ -659,7 +659,7 @@ func createForeignCurrencyTransaction(t *testing.T, client *apptest.Client, fixt
 			{
 				AccountId:            checking.AccountId,
 				Amount:               "-" + amount,
-				AmountUsd:            sourceAmountUSD,
+				AmountBase:           sourceAmountBase,
 				Currency:             fixture.Currency,
 				Settlement:           &httpclient.SettlementIntent{Status: httpclient.SettlementStatusPosted, PendingDate: &pendingAt, PostedDate: fixture.PostedAt},
 				ReconciliationStatus: httpclient.Reconciled,
@@ -668,7 +668,7 @@ func createForeignCurrencyTransaction(t *testing.T, client *apptest.Client, fixt
 			{
 				AccountId:            counterparty.AccountId,
 				Amount:               amount,
-				AmountUsd:            counterpartyAmountUSD,
+				AmountBase:           counterpartyAmountBase,
 				CategoryId:           apptest.Int64Ptr(category.CategoryId),
 				Currency:             fixture.Currency,
 				ReconciliationStatus: httpclient.Reconciled,
@@ -765,5 +765,89 @@ func assertExchangeRateDateMissing(t *testing.T, client *apptest.Client, fromCur
 	requireClientResponse(t, "list exchange rates by date", err, response.StatusCode(), http.StatusOK, response.Body)
 	if len(response.JSON200.ExchangeRates) != 0 {
 		t.Fatalf("found %s/%s exchange rate for %s: %+v", fromCurrency, toCurrency, date, response.JSON200.ExchangeRates)
+	}
+}
+
+func TestEuroHouseholdValuation(t *testing.T) {
+	provider := apptest.NewFakeExchangeRateProvider()
+	provider.Set("USD", "2026-04-01", "1.25")
+	provider.Set("USD", "2026-04-02", "1.20")
+	provider.Set("USD", "2026-04-04", "1.30")
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-04T12:00:00Z"))), apptest.WithExchangeRateProviderFactory(provider), apptest.WithFakeBLS(fake))
+	setup, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR")})
+	requireClientResponse(t, "initialize EUR/US", err, setup.StatusCode(), http.StatusOK, setup.Body)
+	tx := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "USD", Amount: "120", InitiatedDate: "2026-04-01", PostedAt: apptest.TimestampPtr("2026-04-02T12:00:00Z")})
+	account := tx.Records[0].AccountId
+	assertRecordAmountBaseNil(t, tx, account)
+	triggerAndWaitForExchangeRateLoad(t, client)
+	assertExchangeRateRateOnDate(t, client, "EUR", "USD", "2026-04-02", "1.20000000")
+	assertRecordAmountBase(t, *getTransaction(t, client, tx.TransactionId).JSON200, account, "-100.00000000")
+	rest := client.REST()
+	ctx := t.Context()
+	balances, err := rest.ListAccountBalancesWithResponse(ctx, nil)
+	requireClientResponse(t, "balances", err, balances.StatusCode(), 200, balances.Body)
+	found := false
+	for _, b := range balances.JSON200.Balances {
+		if b.AccountId == account && b.CurrentBalanceBase == "-100.00000000" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("balances %s", balances.Body)
+	}
+	totals, err := rest.GetTransactionMonthTotalsWithResponse(ctx, &httpclient.GetTransactionMonthTotalsParams{Month: "2026-04"})
+	requireClientResponse(t, "totals", err, totals.StatusCode(), 200, totals.Body)
+	// The flow record has no posted timestamp and uses the April 1 rate of 1.25.
+	assertMonthTotal(t, "EUR", totals.JSON200.Spend, "96.00000000", 0)
+	filtered, err := rest.ListTransactionsWithResponse(ctx, &httpclient.ListTransactionsParams{Filter: apptest.StringPtr("amount_base=96")})
+	requireClientResponse(t, "base filter", err, filtered.StatusCode(), 200, filtered.Body)
+	assertTransactionIDs(t, filtered.JSON200.Transactions, []int64{tx.TransactionId})
+	bad, err := rest.ListTransactionsWithResponse(ctx, &httpclient.ListTransactionsParams{Filter: apptest.StringPtr("amount_usd=96")})
+	requireClientResponse(t, "obsolete filter", err, bad.StatusCode(), 400, bad.Body)
+	native := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "EUR", InitiatedDate: "2026-04-02"})
+	assertRecordAmountBase(t, native, native.Records[0].AccountId, "-10.00000000")
+	override := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "GBP", InitiatedDate: "2026-04-02", AmountBase: "7.5"})
+	provider.Set("GBP", "2026-04-02", "0.80")
+	triggerAndWaitForExchangeRateLoad(t, client)
+	assertExchangeRateRateOnDate(t, client, "EUR", "GBP", "2026-04-02", "0.80000000")
+	assertRecordAmountBase(t, *getTransaction(t, client, override.TransactionId).JSON200, override.Records[0].AccountId, "-7.50000000")
+	refs := createRecurringDefinitionRefs(t, client, "EuroRecurring")
+	createRecurringDefinition(t, client, recurringDefinitionRequest("EuroRecurring:Rent", refs, "-125", "125", intervalRule(1, "MONTH"), "2026-04-03"))
+	runRecurringCatchUp(t, client)
+	expected := listExpectedTransactions(t, client, nil)
+	if len(expected) != 1 {
+		t.Fatalf("expected transactions %+v", expected)
+	}
+	assertRecordAmountBase(t, expected[0], refs.CheckingAccountID, "-100.00000000")
+	assertUnmatchedNationalIndex(t, client, fake)
+}
+
+func TestUSDHouseholdWithDifferentInflationCountry(t *testing.T) {
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithFakeBLS(fake), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-04T12:00:00Z"))))
+	res, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{InflationCountry: apptest.StringPtr("DE")})
+	requireClientResponse(t, "initialize USD/DE", err, res.StatusCode(), http.StatusOK, res.Body)
+	createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "USD", InitiatedDate: "2026-04-02"})
+	assertUnmatchedNationalIndex(t, client, fake)
+	nominal := getHouseholdFlowReportWithParams(t, client, nil)
+	assertEntityOverviewMetric(t, "nominal USD", nominal.TopLine.CurrentMonthTotal, "-10.00000000", 0)
+}
+
+func assertUnmatchedNationalIndex(t *testing.T, client *apptest.Client, fake *apptest.FakeBLS) {
+	t.Helper()
+	f := cpiReportFixture{client: client, fake: fake}
+	f.loadNationalIndex(t)
+	if index := client.InflationIndex("", ""); index.Readiness != httpclient.Unmatched || len(index.Months) != 0 {
+		t.Fatalf("unmatched CPI %+v", index)
+	}
+	cpi := httpclient.Cpi
+	adjusted := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, InflationBasePeriod: apptest.StringPtr("2026-04")})
+	requireEveryAmountNull(t, "unmatched", adjusted)
+	if adjusted.Inflation == nil || adjusted.Inflation.BasePeriod == nil || *adjusted.Inflation.BasePeriod != "2026-04" {
+		t.Errorf("unmatched disclosure %+v", adjusted.Inflation)
+	}
+	if report := getHouseholdFlowReportWithParams(t, client, nil); report.TopLine.CurrentMonthTotal.AmountBase == nil {
+		t.Fatal("missing nominal total")
 	}
 }

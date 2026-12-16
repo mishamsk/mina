@@ -24,8 +24,6 @@ const filterParamNames = [
   "account",
   "amountMax",
   "amountMin",
-  "amountUsdMax",
-  "amountUsdMin",
   "category",
   "categoryPrefix",
   "class",

@@ -460,7 +460,11 @@ func serve(
 	demoMaxMonths *int,
 	assumeYes bool,
 ) error {
-	demoAnchor, err := runtime.ParseDemoAnchorDate(demoAnchorDate)
+	var demoSetup string
+	if seedDemo {
+		demoSetup = os.Getenv("MINA_INIT_JSON")
+	}
+	demoAnchor, err := runtime.ParseDemoOptions(demoAnchorDate, demoMaxMonths, demoSetup)
 	if err != nil {
 		return err
 	}

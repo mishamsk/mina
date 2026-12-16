@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   AccountDisplayLabel,
   AmountText,
-  ApproximateUsdAmount,
+  ApproximateBaseAmount,
   sumDecimalStrings,
 } from "@/features/ledger";
 import type { BalanceRow as BalanceSnapshotRow } from "@/store";
@@ -20,7 +20,7 @@ interface BalanceGroup {
   readonly accountType: "owned" | "party";
   readonly root: string;
   readonly rows: readonly AccountBalanceRow[];
-  readonly subtotalUsd: string;
+  readonly subtotalBase: string;
   readonly unconvertedCount: number;
 }
 
@@ -72,8 +72,8 @@ const groupedBalances = (
         accountType: accountType as "owned" | "party",
         root,
         rows,
-        subtotalUsd: sumDecimalStrings(
-          groupRows.map((row) => row.balance.current_balance_usd),
+        subtotalBase: sumDecimalStrings(
+          groupRows.map((row) => row.balance.current_balance_base),
         ),
         unconvertedCount: groupRows.reduce(
           (count, row) => count + row.balance.unconverted_count,
@@ -84,7 +84,7 @@ const groupedBalances = (
     .filter(
       (group) =>
         group.rows.length > 0 ||
-        !isZeroAmount(group.subtotalUsd) ||
+        !isZeroAmount(group.subtotalBase) ||
         group.unconvertedCount > 0,
     );
 };
@@ -229,15 +229,15 @@ const BalanceGroups = ({
               </p>
             </div>
             <div className="justify-self-end text-right">
-              <ApproximateUsdAmount
-                amountUsd={group.subtotalUsd}
+              <ApproximateBaseAmount
+                amountBase={group.subtotalBase}
                 className="font-semibold"
               />
               {group.accountType === "party" ? (
                 <p className="text-muted-foreground text-xs">
                   {group.unconvertedCount > 0
                     ? "Direction unavailable"
-                    : partyBalanceLabel(group.subtotalUsd)}
+                    : partyBalanceLabel(group.subtotalBase)}
                 </p>
               ) : null}
               <div>

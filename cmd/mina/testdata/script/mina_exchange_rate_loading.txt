@@ -1,3 +1,4 @@
+env MINA_INIT_JSON='{"base_currency":"EUR"}'
 # Manual loading works through a real listener while automatic loading is disabled.
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 frankfurter FRANKFURTER_URL
@@ -7,7 +8,7 @@ exec mina serve --config-file exchange-rate-loading.toml --db $WORK/rates.db --y
 httpget http://127.0.0.1:$PORT/api/health
 stdout '"status":"ok"'
 
-httpget -method POST -status 201 -body account_eur.json http://127.0.0.1:$PORT/api/accounts
+httpget -method POST -status 201 -body account_usd.json http://127.0.0.1:$PORT/api/accounts
 stdout '"account_id":5'
 httpget -method POST -status 201 -body account_counterparty.json http://127.0.0.1:$PORT/api/accounts
 stdout '"account_id":6'
@@ -22,14 +23,15 @@ httpwait -timeout 10s '"last_success":true' http://127.0.0.1:$PORT/api/backgroun
 stdout '"last_success":true'
 stdout '"completed_run_revision":1'
 
-httpget 'http://127.0.0.1:'$PORT'/api/exchange-rates?from_currency=USD&to_currency=EUR&effective_date=2024-04-02T00:00:00Z'
+httpget 'http://127.0.0.1:'$PORT'/api/exchange-rates?from_currency=EUR&to_currency=USD&effective_date=2024-04-02T00:00:00Z'
 stdout '"exchange_rates":\['
-stdout '"from_currency":"USD"'
-stdout '"to_currency":"EUR"'
+stdout '"from_currency":"EUR"'
+stdout '"to_currency":"USD"'
 stdout '"effective_date":"2024-04-02T00:00:00Z"'
 kill -INT server
 wait server
 
+env MINA_INIT_JSON='{}'
 # Automatic startup loading runs after serve binds its listener.
 mkdir $WORK/cache/mina
 mkdir $WORK/home
@@ -45,14 +47,14 @@ stdout '"completed_run_revision":1'
 kill -INT startup_server
 wait startup_server
 
--- account_eur.json --
-{"fqn":"checking:EUR","account_type":"owned","currency":"EUR"}
+-- account_usd.json --
+{"fqn":"checking:USD","account_type":"owned","currency":"USD"}
 
 -- account_counterparty.json --
-{"fqn":"counterparty:EUR","account_type":"flow"}
+{"fqn":"counterparty:USD","account_type":"flow"}
 
 -- category.json --
-{"fqn":"Spending:EUR","economic_intent":"expense"}
+{"fqn":"Spending:USD","economic_intent":"expense"}
 
 -- transaction.json --
 {
@@ -61,9 +63,9 @@ wait startup_server
     {
       "account_id": 5,
       "amount": "-10.00000000",
-      "amount_usd": null,
+      "amount_base": null,
       "category_id": null,
-      "currency": "EUR",
+      "currency": "USD",
       "settlement": {
         "status": "posted",
         "pending_date": "2024-04-02T12:00:00Z",
@@ -75,9 +77,9 @@ wait startup_server
     {
       "account_id": 6,
       "amount": "10.00000000",
-      "amount_usd": null,
+      "amount_base": null,
       "category_id": 7,
-      "currency": "EUR",
+      "currency": "USD",
       "settlement": null,
       "reconciliation_status": "reconciled",
       "source": "manual"

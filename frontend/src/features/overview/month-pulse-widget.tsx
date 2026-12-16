@@ -1,7 +1,7 @@
 import { ErrorState } from "@/components/error-state";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApproximateUsdAmount } from "@/features/ledger";
+import { ApproximateBaseAmount } from "@/features/ledger";
 import { localYearMonth } from "@/utils/date";
 
 import { UnconvertedNote } from "./unconverted-note";
@@ -35,11 +35,11 @@ const PulseSkeleton = () => (
 );
 
 const PulseTile = ({
-  amountUsd,
+  amountBase,
   label,
   unconvertedCount,
 }: {
-  readonly amountUsd: string;
+  readonly amountBase: string;
   readonly label: string;
   readonly unconvertedCount: number;
 }) => (
@@ -48,8 +48,8 @@ const PulseTile = ({
       <p className="text-muted-foreground text-sm">{label}</p>
     </CardHeader>
     <CardContent>
-      <ApproximateUsdAmount
-        amountUsd={amountUsd}
+      <ApproximateBaseAmount
+        amountBase={amountBase}
         className="text-xl font-bold"
       />
       <div className="mt-1">
@@ -81,12 +81,12 @@ export const MonthPulseWidget = () => {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
           <PulseTile
             label="Spend"
-            amountUsd={snapshot.monthTotals.spend.amount_usd}
+            amountBase={snapshot.monthTotals.spend.amount_base}
             unconvertedCount={snapshot.monthTotals.spend.unconverted_count}
           />
           <PulseTile
             label="Income"
-            amountUsd={snapshot.monthTotals.income.amount_usd}
+            amountBase={snapshot.monthTotals.income.amount_base}
             unconvertedCount={snapshot.monthTotals.income.unconverted_count}
           />
         </div>

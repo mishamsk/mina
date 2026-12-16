@@ -427,8 +427,8 @@ func TestTransactionRecordFieldsBoundary(t *testing.T) {
 	if record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2024-03-11T00:00:00Z")) {
 		t.Fatalf("posted_date = %v, want 2024-03-11T00:00:00Z", record.PostedDate)
 	}
-	if record.Amount != "-12.34000000" || record.AmountUsd == nil || *record.AmountUsd != "-12.34000000" {
-		t.Fatalf("amounts = %q/%v, want -12.34000000/-12.34000000", record.Amount, record.AmountUsd)
+	if record.Amount != "-12.34000000" || record.AmountBase == nil || *record.AmountBase != "-12.34000000" {
+		t.Fatalf("amounts = %q/%v, want -12.34000000/-12.34000000", record.Amount, record.AmountBase)
 	}
 	assertInt64s(t, record.TagIds, []int64{refs.TagId})
 	if record.CreatedAt.IsZero() || record.UpdatedAt.IsZero() {
@@ -464,8 +464,8 @@ func TestTransactionRecordFieldsBoundary(t *testing.T) {
 	if readRecord.PostedDate == nil || !readRecord.PostedDate.Equal(apptest.Timestamp("2024-03-11T00:00:00Z")) {
 		t.Fatalf("read posted_date = %v, want 2024-03-11T00:00:00Z", readRecord.PostedDate)
 	}
-	if readRecord.Amount != "-12.34000000" || readRecord.AmountUsd == nil || *readRecord.AmountUsd != "-12.34000000" {
-		t.Fatalf("read amounts = %q/%v, want -12.34000000/-12.34000000", readRecord.Amount, readRecord.AmountUsd)
+	if readRecord.Amount != "-12.34000000" || readRecord.AmountBase == nil || *readRecord.AmountBase != "-12.34000000" {
+		t.Fatalf("read amounts = %q/%v, want -12.34000000/-12.34000000", readRecord.Amount, readRecord.AmountBase)
 	}
 	assertInt64s(t, readRecord.TagIds, []int64{refs.TagId})
 	if readRecord.CreatedAt != record.CreatedAt || readRecord.UpdatedAt != record.UpdatedAt {
@@ -822,7 +822,7 @@ func TestTransactionTimestampsNormalizeOffsetInputBoundary(t *testing.T) {
 				MemberId:             &refs.MemberId,
 				Currency:             "USD",
 				Amount:               "-12.34",
-				AmountUsd:            apptest.StringPtr("-12.34"),
+				AmountBase:           apptest.StringPtr("-12.34"),
 				TagIds:               apptest.Int64SlicePtr(refs.TagId),
 				Memo:                 &memo,
 				Settlement:           &httpclient.SettlementIntent{Status: httpclient.SettlementStatusPosted, PendingDate: &pendingDate, PostedDate: &postedDate},
@@ -833,7 +833,7 @@ func TestTransactionTimestampsNormalizeOffsetInputBoundary(t *testing.T) {
 				AccountId:            refs.MerchantAccountId,
 				Currency:             "USD",
 				Amount:               "12.34",
-				AmountUsd:            apptest.StringPtr("12.34"),
+				AmountBase:           apptest.StringPtr("12.34"),
 				CategoryId:           apptest.Int64Ptr(refs.CategoryId),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
@@ -895,15 +895,15 @@ func TestTransactionTimestampsNormalizeOffsetInputBoundary(t *testing.T) {
 	assertBodyContains(t, "search", search.Body, wantPostedJSON)
 }
 
-func TestTransactionAllowsNullAndUnbalancedAmountUSD(t *testing.T) {
+func TestTransactionAllowsNullAndUnbalancedAmountBase(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createTransactionRefs(t, client)
 	client.SetAccountCurrency(refs.CheckingAccountId, nil)
 	req := balancedTransactionRequest(refs)
 	req.Records[0].Currency = "C::ETHEREUM-LONG-TOKEN"
 	req.Records[1].Currency = "C::ETHEREUM-LONG-TOKEN"
-	req.Records[0].AmountUsd = nil
-	req.Records[1].AmountUsd = apptest.StringPtr("11.00")
+	req.Records[0].AmountBase = nil
+	req.Records[1].AmountBase = apptest.StringPtr("11.00")
 
 	created, err := client.REST().CreateTransactionWithResponse(context.Background(), req)
 	if err != nil {
@@ -912,11 +912,11 @@ func TestTransactionAllowsNullAndUnbalancedAmountUSD(t *testing.T) {
 	if created.StatusCode() != http.StatusCreated {
 		t.Fatalf("create status = %d, want %d; body %s", created.StatusCode(), http.StatusCreated, created.Body)
 	}
-	if created.JSON201.Records[0].AmountUsd != nil {
-		t.Fatalf("first amount_usd = %v, want nil", created.JSON201.Records[0].AmountUsd)
+	if created.JSON201.Records[0].AmountBase != nil {
+		t.Fatalf("first amount_base = %v, want nil", created.JSON201.Records[0].AmountBase)
 	}
-	if created.JSON201.Records[1].AmountUsd == nil || *created.JSON201.Records[1].AmountUsd != "11.00000000" {
-		t.Fatalf("second amount_usd = %v, want 11.00000000", created.JSON201.Records[1].AmountUsd)
+	if created.JSON201.Records[1].AmountBase == nil || *created.JSON201.Records[1].AmountBase != "11.00000000" {
+		t.Fatalf("second amount_base = %v, want 11.00000000", created.JSON201.Records[1].AmountBase)
 	}
 
 	list, err := client.REST().ListTransactionsWithResponse(context.Background(), nil)
@@ -931,13 +931,13 @@ func TestTransactionAllowsNullAndUnbalancedAmountUSD(t *testing.T) {
 	}
 }
 
-func TestTransactionCreateInfersMissingAmountUSD(t *testing.T) {
+func TestTransactionCreateInfersMissingAmountBase(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createTransactionRefs(t, client)
 
 	usdRequest := balancedTransactionRequest(refs)
-	usdRequest.Records[0].AmountUsd = nil
-	usdRequest.Records[1].AmountUsd = nil
+	usdRequest.Records[0].AmountBase = nil
+	usdRequest.Records[1].AmountBase = nil
 	usd, err := client.REST().CreateTransactionWithResponse(context.Background(), usdRequest)
 	if err != nil {
 		t.Fatalf("USD create request: %v", err)
@@ -945,8 +945,8 @@ func TestTransactionCreateInfersMissingAmountUSD(t *testing.T) {
 	if usd.StatusCode() != http.StatusCreated {
 		t.Fatalf("USD create status = %d, want %d; body %s", usd.StatusCode(), http.StatusCreated, usd.Body)
 	}
-	assertRecordAmountUSD(t, *usd.JSON201, refs.CheckingAccountId, "-12.34000000")
-	assertRecordAmountUSD(t, *usd.JSON201, refs.MerchantAccountId, "12.34000000")
+	assertRecordAmountBase(t, *usd.JSON201, refs.CheckingAccountId, "-12.34000000")
+	assertRecordAmountBase(t, *usd.JSON201, refs.MerchantAccountId, "12.34000000")
 
 	createExchangeRate(t, client, "USD", "EUR", "1.10000000", "2024-03-10T00:00:00Z")
 	eurCash := client.Scenario().AccountWithCurrency("cash:Transaction:EUR", "EUR")
@@ -979,23 +979,23 @@ func TestTransactionCreateInfersMissingAmountUSD(t *testing.T) {
 	if eur.StatusCode() != http.StatusCreated {
 		t.Fatalf("EUR create status = %d, want %d; body %s", eur.StatusCode(), http.StatusCreated, eur.Body)
 	}
-	assertRecordAmountUSD(t, *eur.JSON201, eurCash.AccountId, "-10.00000000")
-	assertRecordAmountUSD(t, *eur.JSON201, eurMerchant.AccountId, "10.00000000")
+	assertRecordAmountBase(t, *eur.JSON201, eurCash.AccountId, "-10.00000000")
+	assertRecordAmountBase(t, *eur.JSON201, eurMerchant.AccountId, "10.00000000")
 
 	explicitRequest := eurRequest
-	explicitRequest.Records[0].AmountUsd = apptest.StringPtr("-99.00")
+	explicitRequest.Records[0].AmountBase = apptest.StringPtr("-99.00")
 	explicit, err := client.REST().CreateTransactionWithResponse(context.Background(), explicitRequest)
 	if err != nil {
-		t.Fatalf("explicit amount_usd create request: %v", err)
+		t.Fatalf("explicit amount_base create request: %v", err)
 	}
 	if explicit.StatusCode() != http.StatusCreated {
-		t.Fatalf("explicit amount_usd create status = %d, want %d; body %s", explicit.StatusCode(), http.StatusCreated, explicit.Body)
+		t.Fatalf("explicit amount_base create status = %d, want %d; body %s", explicit.StatusCode(), http.StatusCreated, explicit.Body)
 	}
-	assertRecordAmountUSD(t, *explicit.JSON201, eurCash.AccountId, "-99.00000000")
-	assertRecordAmountUSD(t, *explicit.JSON201, eurMerchant.AccountId, "10.00000000")
+	assertRecordAmountBase(t, *explicit.JSON201, eurCash.AccountId, "-99.00000000")
+	assertRecordAmountBase(t, *explicit.JSON201, eurMerchant.AccountId, "10.00000000")
 }
 
-func TestTransactionLeavesUnrepresentableInferredAmountUSDNull(t *testing.T) {
+func TestTransactionLeavesUnrepresentableInferredAmountBaseNull(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createTransactionRefs(t, client)
 	currency := "C::TINY-RATE"
@@ -1032,8 +1032,8 @@ func TestTransactionLeavesUnrepresentableInferredAmountUSDNull(t *testing.T) {
 	if created.StatusCode() != http.StatusCreated {
 		t.Fatalf("create status = %d, want %d; body %s", created.StatusCode(), http.StatusCreated, created.Body)
 	}
-	assertRecordAmountUSDNil(t, *created.JSON201, cash.AccountId)
-	assertRecordAmountUSDNil(t, *created.JSON201, counterparty.AccountId)
+	assertRecordAmountBaseNil(t, *created.JSON201, cash.AccountId)
+	assertRecordAmountBaseNil(t, *created.JSON201, counterparty.AccountId)
 }
 
 func TestTransactionAcceptsCurrencyExchangeBalancedPerCurrency(t *testing.T) {
@@ -1050,7 +1050,7 @@ func TestTransactionAcceptsCurrencyExchangeBalancedPerCurrency(t *testing.T) {
 				AccountId:            refs.CheckingAccountId,
 				Currency:             "USD",
 				Amount:               "-110.00",
-				AmountUsd:            apptest.StringPtr("-110.00"),
+				AmountBase:           apptest.StringPtr("-110.00"),
 				Settlement:           apptest.PostedSettlement(),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
@@ -1059,7 +1059,7 @@ func TestTransactionAcceptsCurrencyExchangeBalancedPerCurrency(t *testing.T) {
 				AccountId:            provider.AccountId,
 				Currency:             "USD",
 				Amount:               "110.00",
-				AmountUsd:            apptest.StringPtr("110.00"),
+				AmountBase:           apptest.StringPtr("110.00"),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
 			},
@@ -1067,7 +1067,7 @@ func TestTransactionAcceptsCurrencyExchangeBalancedPerCurrency(t *testing.T) {
 				AccountId:            provider.AccountId,
 				Currency:             "EUR",
 				Amount:               "-100.00",
-				AmountUsd:            apptest.StringPtr("-110.00"),
+				AmountBase:           apptest.StringPtr("-110.00"),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
 			},
@@ -1075,7 +1075,7 @@ func TestTransactionAcceptsCurrencyExchangeBalancedPerCurrency(t *testing.T) {
 				AccountId:            cashEUR.AccountId,
 				Currency:             "EUR",
 				Amount:               "100.00",
-				AmountUsd:            nil,
+				AmountBase:           nil,
 				Settlement:           apptest.PostedSettlement(),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
@@ -1563,7 +1563,7 @@ func balancedTransactionRequest(refs transactionRefs) httpclient.CreateTransacti
 				MemberId:             &refs.MemberId,
 				Currency:             "USD",
 				Amount:               "-12.34",
-				AmountUsd:            apptest.StringPtr("-12.34"),
+				AmountBase:           apptest.StringPtr("-12.34"),
 				TagIds:               apptest.Int64SlicePtr(refs.TagId),
 				Memo:                 &memo,
 				Settlement:           &httpclient.SettlementIntent{Status: httpclient.SettlementStatusPosted, PendingDate: &pendingDate, PostedDate: &postedDate},
@@ -1574,7 +1574,7 @@ func balancedTransactionRequest(refs transactionRefs) httpclient.CreateTransacti
 				AccountId:            refs.MerchantAccountId,
 				Currency:             "USD",
 				Amount:               "12.34",
-				AmountUsd:            apptest.StringPtr("12.34"),
+				AmountBase:           apptest.StringPtr("12.34"),
 				CategoryId:           apptest.Int64Ptr(refs.CategoryId),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,

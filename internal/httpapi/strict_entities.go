@@ -688,14 +688,14 @@ func accountBalanceAPIResponse(balance accounts.AccountBalance, currentLimits ma
 	}
 
 	return openapi.AccountBalance{
-		AccountId:         balance.AccountID,
-		Currency:          balance.Currency,
-		CreditLimit:       creditLimit,
-		CurrentBalance:    balance.CurrentBalance.String(),
-		CurrentBalanceUsd: balance.CurrentBalanceUSD.String(),
-		PostedBalance:     balance.PostedBalance.String(),
-		RemainingCredit:   remainingCredit,
-		UnconvertedCount:  balance.UnconvertedCount,
+		AccountId:          balance.AccountID,
+		Currency:           balance.Currency,
+		CreditLimit:        creditLimit,
+		CurrentBalance:     balance.CurrentBalance.String(),
+		CurrentBalanceBase: balance.CurrentBalanceBase.String(),
+		PostedBalance:      balance.PostedBalance.String(),
+		RemainingCredit:    remainingCredit,
+		UnconvertedCount:   balance.UnconvertedCount,
 	}, nil
 }
 

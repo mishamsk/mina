@@ -640,7 +640,7 @@ func TestAccountTypeChangeBoundary(t *testing.T) {
 		t.Fatalf("list changed account balances status = %d, want %d; body %s", balances.StatusCode(), http.StatusOK, balances.Body)
 	}
 	assertAccountBalances(t, balances.JSON200.Balances, []wantAccountBalance{{
-		accountID: empty.JSON201.AccountId, currency: "USD", current: "0.00000000", currentUSD: "0.00000000", posted: "0.00000000", unconvertedCount: 0,
+		accountID: empty.JSON201.AccountId, currency: "USD", current: "0.00000000", currentBase: "0.00000000", posted: "0.00000000", unconvertedCount: 0,
 	}})
 
 	funding := scenario.AccountWithCurrency("accounts:TypeChange:Funding", "USD")
@@ -870,14 +870,14 @@ func TestAccountBalancesBoundary(t *testing.T) {
 		t.Fatalf("hidden balance account status = %d, want %d; body %s", hidden.StatusCode(), http.StatusCreated, hidden.Body)
 	}
 
-	createBalanceTransactionWithAmountUSD(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-100.00", "100.00", "-110.00", "110.00", balanceStatePosted)
-	createBalanceTransactionWithAmountUSD(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-25.00", "25.00", "-27.50", "27.50", balanceStatePending)
+	createBalanceTransactionWithAmountBase(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-100.00", "100.00", "-110.00", "110.00", balanceStatePosted)
+	createBalanceTransactionWithAmountBase(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-25.00", "25.00", "-27.50", "27.50", balanceStatePending)
 	createBalanceTransaction(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-10.00", "10.00", balanceStatePosted)
 	createBalanceTransaction(t, client, checking.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-5.00", "5.00", balanceStateCancelled)
-	createBalanceTransactionWithAmountUSD(t, client, travel.AccountId, merchant.AccountId, incomeCategory.CategoryId, "USD", "2.00", "-2.00", "2.50", "-2.50", balanceStatePosted)
-	createBalanceTransactionWithAmountUSD(t, client, travel.AccountId, merchant.AccountId, incomeCategory.CategoryId, "EUR", "3.00", "-3.00", "3.30", "-3.30", balanceStatePosted)
+	createBalanceTransactionWithAmountBase(t, client, travel.AccountId, merchant.AccountId, incomeCategory.CategoryId, "USD", "2.00", "-2.00", "2.50", "-2.50", balanceStatePosted)
+	createBalanceTransactionWithAmountBase(t, client, travel.AccountId, merchant.AccountId, incomeCategory.CategoryId, "EUR", "3.00", "-3.00", "3.30", "-3.30", balanceStatePosted)
 	createBalanceTransaction(t, client, savings.AccountId, merchant.AccountId, expenseCategory.CategoryId, "EUR", "-7.00", "7.00", balanceStateCancelled)
-	createBalanceTransactionWithAmountUSD(t, client, hidden.JSON201.AccountId, merchant.AccountId, expenseCategory.CategoryId, "USD", "-9.00", "9.00", "-9.00", "9.00", balanceStatePosted)
+	createBalanceTransactionWithAmountBase(t, client, hidden.JSON201.AccountId, merchant.AccountId, expenseCategory.CategoryId, "USD", "-9.00", "9.00", "-9.00", "9.00", balanceStatePosted)
 	createTransaction(t, client, classificationRequest(
 		semanticRecord(savings.AccountId, "-4.00", "USD", nil),
 		semanticRecord(party.AccountId, "4.00", "USD", nil),
@@ -899,11 +899,11 @@ func TestAccountBalancesBoundary(t *testing.T) {
 		t.Fatalf("list account balances status = %d, want %d; body %s", balances.StatusCode(), http.StatusOK, balances.Body)
 	}
 	assertAccountBalances(t, balances.JSON200.Balances, []wantAccountBalance{
-		{accountID: checking.AccountId, currency: "EUR", current: "-135.00000000", currentUSD: "-137.50000000", posted: "-110.00000000", unconvertedCount: 1},
-		{accountID: savings.AccountId, currency: "USD", current: "-4.00000000", currentUSD: "-4.00000000", posted: "-4.00000000", unconvertedCount: 0},
-		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentUSD: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
-		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentUSD: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
-		{accountID: party.AccountId, currency: "USD", current: "4.00000000", currentUSD: "4.00000000", posted: "4.00000000", unconvertedCount: 0},
+		{accountID: checking.AccountId, currency: "EUR", current: "-135.00000000", currentBase: "-137.50000000", posted: "-110.00000000", unconvertedCount: 1},
+		{accountID: savings.AccountId, currency: "USD", current: "-4.00000000", currentBase: "-4.00000000", posted: "-4.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentBase: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentBase: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
+		{accountID: party.AccountId, currency: "USD", current: "4.00000000", currentBase: "4.00000000", posted: "4.00000000", unconvertedCount: 0},
 	})
 
 	includeHidden, err := client.REST().ListAccountBalancesWithResponse(context.Background(), &httpclient.ListAccountBalancesParams{IncludeHidden: &hiddenValue})
@@ -914,12 +914,12 @@ func TestAccountBalancesBoundary(t *testing.T) {
 		t.Fatalf("include hidden account balances status = %d, want %d; body %s", includeHidden.StatusCode(), http.StatusOK, includeHidden.Body)
 	}
 	assertAccountBalances(t, includeHidden.JSON200.Balances, []wantAccountBalance{
-		{accountID: checking.AccountId, currency: "EUR", current: "-135.00000000", currentUSD: "-137.50000000", posted: "-110.00000000", unconvertedCount: 1},
-		{accountID: savings.AccountId, currency: "USD", current: "-4.00000000", currentUSD: "-4.00000000", posted: "-4.00000000", unconvertedCount: 0},
-		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentUSD: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
-		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentUSD: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
-		{accountID: party.AccountId, currency: "USD", current: "4.00000000", currentUSD: "4.00000000", posted: "4.00000000", unconvertedCount: 0},
-		{accountID: hidden.JSON201.AccountId, currency: "USD", current: "-9.00000000", currentUSD: "-9.00000000", posted: "-9.00000000", unconvertedCount: 0},
+		{accountID: checking.AccountId, currency: "EUR", current: "-135.00000000", currentBase: "-137.50000000", posted: "-110.00000000", unconvertedCount: 1},
+		{accountID: savings.AccountId, currency: "USD", current: "-4.00000000", currentBase: "-4.00000000", posted: "-4.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentBase: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentBase: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
+		{accountID: party.AccountId, currency: "USD", current: "4.00000000", currentBase: "4.00000000", posted: "4.00000000", unconvertedCount: 0},
+		{accountID: hidden.JSON201.AccountId, currency: "USD", current: "-9.00000000", currentBase: "-9.00000000", posted: "-9.00000000", unconvertedCount: 0},
 	})
 
 	hiddenAccountIDs := []int64{hidden.JSON201.AccountId}
@@ -934,7 +934,7 @@ func TestAccountBalancesBoundary(t *testing.T) {
 		t.Fatalf("filtered hidden account balances status = %d, want %d; body %s", filteredHidden.StatusCode(), http.StatusOK, filteredHidden.Body)
 	}
 	assertAccountBalances(t, filteredHidden.JSON200.Balances, []wantAccountBalance{
-		{accountID: hidden.JSON201.AccountId, currency: "USD", current: "-9.00000000", currentUSD: "-9.00000000", posted: "-9.00000000", unconvertedCount: 0},
+		{accountID: hidden.JSON201.AccountId, currency: "USD", current: "-9.00000000", currentBase: "-9.00000000", posted: "-9.00000000", unconvertedCount: 0},
 	})
 
 	accountIDs := []int64{travel.AccountId, merchant.AccountId}
@@ -946,8 +946,8 @@ func TestAccountBalancesBoundary(t *testing.T) {
 		t.Fatalf("filtered account balances status = %d, want %d; body %s", filtered.StatusCode(), http.StatusOK, filtered.Body)
 	}
 	assertAccountBalances(t, filtered.JSON200.Balances, []wantAccountBalance{
-		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentUSD: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
-		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentUSD: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "EUR", current: "3.00000000", currentBase: "3.30000000", posted: "3.00000000", unconvertedCount: 0},
+		{accountID: travel.AccountId, currency: "USD", current: "2.00000000", currentBase: "2.50000000", posted: "2.00000000", unconvertedCount: 0},
 	})
 
 	emptyAccountIDs := []int64{merchant.AccountId}
@@ -1042,10 +1042,10 @@ func TestAccountBalancesIncludeCurrentCreditLimits(t *testing.T) {
 		t.Fatalf("list account balances with credit limits status = %d, want %d; body %s", balances.StatusCode(), http.StatusOK, balances.Body)
 	}
 	assertAccountBalances(t, balances.JSON200.Balances, []wantAccountBalance{
-		{accountID: card.AccountId, currency: "USD", current: "-1500.00000000", creditLimit: ptrTo("7000.00000000"), remainingCredit: ptrTo("5500.00000000"), currentUSD: "-1500.00000000", posted: "-1000.00000000", unconvertedCount: 0},
-		{accountID: backupCard.AccountId, currency: "USD", current: "-3500.00000000", creditLimit: ptrTo("3000.00000000"), remainingCredit: ptrTo("-500.00000000"), currentUSD: "-3500.00000000", posted: "-3500.00000000", unconvertedCount: 0},
-		{accountID: positiveCard.AccountId, currency: "USD", current: "200.00000000", creditLimit: ptrTo("1000.00000000"), remainingCredit: ptrTo("1200.00000000"), currentUSD: "200.00000000", posted: "200.00000000", unconvertedCount: 0},
-		{accountID: noHistory.AccountId, currency: "USD", current: "0.00000000", currentUSD: "0.00000000", posted: "0.00000000", unconvertedCount: 0},
+		{accountID: card.AccountId, currency: "USD", current: "-1500.00000000", creditLimit: ptrTo("7000.00000000"), remainingCredit: ptrTo("5500.00000000"), currentBase: "-1500.00000000", posted: "-1000.00000000", unconvertedCount: 0},
+		{accountID: backupCard.AccountId, currency: "USD", current: "-3500.00000000", creditLimit: ptrTo("3000.00000000"), remainingCredit: ptrTo("-500.00000000"), currentBase: "-3500.00000000", posted: "-3500.00000000", unconvertedCount: 0},
+		{accountID: positiveCard.AccountId, currency: "USD", current: "200.00000000", creditLimit: ptrTo("1000.00000000"), remainingCredit: ptrTo("1200.00000000"), currentBase: "200.00000000", posted: "200.00000000", unconvertedCount: 0},
+		{accountID: noHistory.AccountId, currency: "USD", current: "0.00000000", currentBase: "0.00000000", posted: "0.00000000", unconvertedCount: 0},
 	})
 }
 
@@ -1069,7 +1069,7 @@ func TestAccountBalancesUseLocalCivilDateForCurrentCreditLimits(t *testing.T) {
 		t.Fatalf("list account balances with local-date credit limit status = %d, want %d; body %s", balances.StatusCode(), http.StatusOK, balances.Body)
 	}
 	assertAccountBalances(t, balances.JSON200.Balances, []wantAccountBalance{
-		{accountID: card.AccountId, currency: "USD", current: "0.00000000", creditLimit: ptrTo("4000.00000000"), remainingCredit: ptrTo("4000.00000000"), currentUSD: "0.00000000", posted: "0.00000000", unconvertedCount: 0},
+		{accountID: card.AccountId, currency: "USD", current: "0.00000000", creditLimit: ptrTo("4000.00000000"), remainingCredit: ptrTo("4000.00000000"), currentBase: "0.00000000", posted: "0.00000000", unconvertedCount: 0},
 	})
 }
 
@@ -1546,7 +1546,7 @@ func createBalanceTransaction(
 ) *httpclient.CreateTransactionResponse {
 	t.Helper()
 
-	return createBalanceTransactionWithOptionalAmountUSD(
+	return createBalanceTransactionWithOptionalAmountBase(
 		t,
 		client,
 		balanceAccountID,
@@ -1561,7 +1561,7 @@ func createBalanceTransaction(
 	)
 }
 
-func createBalanceTransactionWithAmountUSD(
+func createBalanceTransactionWithAmountBase(
 	t *testing.T,
 	client *apptest.Client,
 	balanceAccountID int64,
@@ -1570,13 +1570,13 @@ func createBalanceTransactionWithAmountUSD(
 	currency string,
 	balanceAmount string,
 	counterAmount string,
-	balanceAmountUSD string,
-	counterAmountUSD string,
+	balanceAmountBase string,
+	counterAmountBase string,
 	state balanceTransactionState,
 ) *httpclient.CreateTransactionResponse {
 	t.Helper()
 
-	return createBalanceTransactionWithOptionalAmountUSD(
+	return createBalanceTransactionWithOptionalAmountBase(
 		t,
 		client,
 		balanceAccountID,
@@ -1585,13 +1585,13 @@ func createBalanceTransactionWithAmountUSD(
 		currency,
 		balanceAmount,
 		counterAmount,
-		&balanceAmountUSD,
-		&counterAmountUSD,
+		&balanceAmountBase,
+		&counterAmountBase,
 		state,
 	)
 }
 
-func createBalanceTransactionWithOptionalAmountUSD(
+func createBalanceTransactionWithOptionalAmountBase(
 	t *testing.T,
 	client *apptest.Client,
 	balanceAccountID int64,
@@ -1600,8 +1600,8 @@ func createBalanceTransactionWithOptionalAmountUSD(
 	currency string,
 	balanceAmount string,
 	counterAmount string,
-	balanceAmountUSD *string,
-	counterAmountUSD *string,
+	balanceAmountBase *string,
+	counterAmountBase *string,
 	state balanceTransactionState,
 ) *httpclient.CreateTransactionResponse {
 	t.Helper()
@@ -1618,7 +1618,7 @@ func createBalanceTransactionWithOptionalAmountUSD(
 				AccountId:            balanceAccountID,
 				Currency:             currency,
 				Amount:               balanceAmount,
-				AmountUsd:            balanceAmountUSD,
+				AmountBase:           balanceAmountBase,
 				Settlement:           settlement,
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
@@ -1627,7 +1627,7 @@ func createBalanceTransactionWithOptionalAmountUSD(
 				AccountId:            counterAccountID,
 				Currency:             currency,
 				Amount:               counterAmount,
-				AmountUsd:            counterAmountUSD,
+				AmountBase:           counterAmountBase,
 				CategoryId:           apptest.Int64Ptr(categoryID),
 				ReconciliationStatus: httpclient.Reconciled,
 				Source:               httpclient.WritableSourceManual,
@@ -1694,7 +1694,7 @@ type wantAccountBalance struct {
 	current          string
 	creditLimit      *string
 	remainingCredit  *string
-	currentUSD       string
+	currentBase      string
 	posted           string
 	unconvertedCount int64
 }
@@ -1711,7 +1711,7 @@ func assertAccountBalances(t *testing.T, balances []httpclient.AccountBalance, w
 			balance.CurrentBalance != want[index].current ||
 			!equalOptionalString(balance.CreditLimit, want[index].creditLimit) ||
 			!equalOptionalString(balance.RemainingCredit, want[index].remainingCredit) ||
-			balance.CurrentBalanceUsd != want[index].currentUSD ||
+			balance.CurrentBalanceBase != want[index].currentBase ||
 			balance.PostedBalance != want[index].posted ||
 			balance.UnconvertedCount != want[index].unconvertedCount {
 			t.Fatalf("account balance at %d = %+v, want %+v; balances = %+v", index, balance, want[index], balances)

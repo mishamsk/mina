@@ -45,7 +45,9 @@ export const getInitialization = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * Initialize the selected household once.
+ * Permanently set the base currency and inflation country.
+ *
+ * The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.
  */
 export const initializeHousehold = <ThrowOnError extends boolean = false>(options: Options<InitializeHouseholdData, ThrowOnError>): RequestResult<InitializeHouseholdResponses, InitializeHouseholdErrors, ThrowOnError> => (options.client ?? client).post<InitializeHouseholdResponses, InitializeHouseholdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -1621,7 +1623,7 @@ export const createExchangeTransaction = <ThrowOnError extends boolean = false>(
 /**
  * Get server-computed spend and income totals for a civil month.
  *
- * Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are USD equivalents; records without amount_usd are counted as unconverted for their total.
+ * Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are base currency equivalents; records without amount_base are counted as unconverted for their total.
  */
 export const getTransactionMonthTotals = <ThrowOnError extends boolean = false>(options: Options<GetTransactionMonthTotalsData, ThrowOnError>): RequestResult<GetTransactionMonthTotalsResponses, GetTransactionMonthTotalsErrors, ThrowOnError> => (options.client ?? client).get<GetTransactionMonthTotalsResponses, GetTransactionMonthTotalsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

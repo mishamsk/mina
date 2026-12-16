@@ -18,7 +18,7 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	ctx := context.Background()
 	listed, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "discover household config", err, listed.StatusCode(), http.StatusOK, listed.Body)
-	if len(listed.JSON200.Sections) != 3 || listed.JSON200.Sections[0].Section != "exchange-rate-source" || listed.JSON200.Sections[1].Section != apptest.InflationIndexSection || listed.JSON200.Sections[2].Section != "reporting-policy" {
+	if len(listed.JSON200.Sections) != 5 || listed.JSON200.Sections[1].Section != "exchange-rate-source" || listed.JSON200.Sections[3].Section != apptest.InflationIndexSection || listed.JSON200.Sections[4].Section != "reporting-policy" {
 		t.Fatalf("discovered sections = %+v", listed.JSON200.Sections)
 	}
 	for _, record := range listed.JSON200.Sections {
@@ -67,7 +67,7 @@ func TestHouseholdConfigDiscoveryReplacementAndValidation(t *testing.T) {
 	}
 	current, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "read effective configuration", err, current.StatusCode(), http.StatusOK, current.Body)
-	if string(current.JSON200.Sections[0].Value) != `{"mode":"manual"}` || string(current.JSON200.Sections[2].Value) != exact {
+	if string(current.JSON200.Sections[1].Value) != `{"mode":"manual"}` || string(current.JSON200.Sections[4].Value) != exact {
 		t.Fatalf("effective configuration = %+v", current.JSON200.Sections)
 	}
 }
@@ -118,7 +118,8 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "household.duckdb")
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	client := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
+	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithDatabasePath(database), apptest.WithBackupFileDirectory(backupDir), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 7}))
+	initializeEuro(t, client)
 	replaced, err := client.REST().ReplaceHouseholdConfigWithResponse(ctx, "reporting-policy", httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(`{"threshold":13}`)})
 	requireClientResponse(t, "store household config", err, replaced.StatusCode(), http.StatusOK, replaced.Body)
 	started, err := client.REST().StartDatabaseBackupRunWithResponse(ctx)
@@ -130,7 +131,7 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	withoutDefinitions := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
 	hidden, err := withoutDefinitions.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "read without registered feature", err, hidden.StatusCode(), http.StatusOK, hidden.Body)
-	if len(hidden.JSON200.Sections) != 1 || hidden.JSON200.Sections[0].Section != apptest.InflationIndexSection {
+	if len(hidden.JSON200.Sections) != 3 || hidden.JSON200.Sections[2].Section != apptest.InflationIndexSection {
 		t.Fatalf("unregistered persisted sections leaked into discovery: %+v", hidden.JSON200.Sections)
 	}
 	hiddenRead, err := withoutDefinitions.REST().GetHouseholdConfigWithResponse(ctx, "reporting-policy")
@@ -140,6 +141,8 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	withoutDefinitions.Close()
 	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 99}))
 	reopened.AssertHouseholdConfigValue("reporting-policy", `{"threshold":13}`, 2)
+	reopened.AssertHouseholdConfigValue("base-currency", `{"currency":"EUR"}`, 1)
+	reopened.AssertHouseholdConfigValue("inflation-country", `{"country":"DE"}`, 1)
 	reopened.Close()
 	files := providerBackupFiles(t, backupDir)
 	if len(files) != 1 {
@@ -147,6 +150,8 @@ func TestHouseholdConfigPersistsAcrossReopenAndBackup(t *testing.T) {
 	}
 	restored := apptest.New(t, apptest.WithDatabasePath(filepath.Join(backupDir, files[0])), apptest.WithHouseholdConfigFixture(apptest.HouseholdConfigFixture{ReportingDefault: 99}))
 	restored.AssertHouseholdConfigValue("reporting-policy", `{"threshold":13}`, 2)
+	restored.AssertHouseholdConfigValue("base-currency", `{"currency":"EUR"}`, 1)
+	restored.AssertHouseholdConfigValue("inflation-country", `{"country":"DE"}`, 1)
 }
 
 func TestHouseholdConfigFullValidationAcceptsWhatTheCurrentValidatorAccepts(t *testing.T) {
@@ -246,4 +251,65 @@ func TestHouseholdConfigIsolatedAcrossDatabasesWithSameHostSettings(t *testing.T
 	requireClientResponse(t, "change first database", err, response.StatusCode(), http.StatusOK, response.Body)
 	first.AssertHouseholdConfigValue("reporting-policy", `{"threshold":21}`, 2)
 	second.AssertHouseholdConfigValue("reporting-policy", `{"threshold":7}`, 1)
+}
+
+func initializeEuro(t *testing.T, client *apptest.Client) {
+	t.Helper()
+	res, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR"), InflationCountry: apptest.StringPtr("DE")})
+	requireClientResponse(t, "initialize EUR", err, res.StatusCode(), 200, res.Body)
+}
+
+func TestConcurrentHouseholdSetup(t *testing.T) {
+	client := apptest.New(t, apptest.WithFreshHousehold())
+	rest := client.REST()
+	ctx := t.Context()
+	trailing, err := rest.InitializeHouseholdWithBodyWithResponse(ctx, "application/json", strings.NewReader(`{} {"base_currency":"EUR"}`))
+	requireClientResponse(t, "trailing setup document", err, trailing.StatusCode(), 400, trailing.Body)
+	for _, codes := range [][2]string{{"C::BTC", "US"}, {"usd", "US"}, {"EUR", "ZZ"}, {"EUR", "de"}, {"EUR", "UK"}} {
+		res, err := rest.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{BaseCurrency: &codes[0], InflationCountry: &codes[1]})
+		requireClientResponse(t, "invalid codes", err, res.StatusCode(), 400, res.Body)
+	}
+	status, err := rest.GetInitializationWithResponse(ctx)
+	if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
+		t.Fatalf("partial setup %+v %v", status, err)
+	}
+	attempt := func(currency, country string) func(httpclient.RequestEditorFn) int {
+		return func(editor httpclient.RequestEditorFn) int {
+			res, err := rest.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{BaseCurrency: &currency, InflationCountry: &country}, editor)
+			if err != nil {
+				return 0
+			}
+			return res.StatusCode()
+		}
+	}
+	outcomes := apptest.RunConcurrentRequests(t, attempt("EUR", "DE"), attempt("GBP", "GB"))
+	if outcomes[0] == 200 && outcomes[1] == 409 {
+		client.AssertHouseholdConfigValue("base-currency", `{"currency":"EUR"}`, 1)
+		client.AssertHouseholdConfigValue("inflation-country", `{"country":"DE"}`, 1)
+	} else if outcomes[1] == 200 && outcomes[0] == 409 {
+		client.AssertHouseholdConfigValue("base-currency", `{"currency":"GBP"}`, 1)
+		client.AssertHouseholdConfigValue("inflation-country", `{"country":"GB"}`, 1)
+	} else {
+		t.Fatalf("setup outcomes %v", outcomes)
+	}
+	for section, value := range map[string]string{"base-currency": `{"currency":"USD"}`, "inflation-country": `{"country":"US"}`} {
+		res, err := rest.ReplaceHouseholdConfigWithResponse(ctx, section, httpclient.HouseholdConfigReplaceRequest{ExpectedRevision: 1, Value: json.RawMessage(value)})
+		requireClientResponse(t, "locked "+section, err, res.StatusCode(), 400, res.Body)
+	}
+	client.ChooseInflationArea("0000")
+}
+
+func TestFreshSchemaInExistingFile(t *testing.T) {
+	db := apptest.WithDatabasePath(filepath.Join(t.TempDir(), "households.duckdb"))
+	apptest.New(t, db, apptest.WithAccountingSchema("Épargne")).Close()
+	for range 2 {
+		client := apptest.New(t, db, apptest.WithAccountingSchema("épargne"), apptest.WithFreshHousehold(), apptest.WithStartupValidation("full"))
+		status, err := client.REST().GetInitializationWithResponse(t.Context())
+		if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
+			t.Fatalf("fresh status %+v %v", status, err)
+		}
+		client.Close()
+	}
+	upper := apptest.New(t, db, apptest.WithAccountingSchema("ÉPARGNE"), apptest.WithFreshHousehold())
+	upper.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 }

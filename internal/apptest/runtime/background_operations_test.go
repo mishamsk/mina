@@ -724,8 +724,8 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 			InitiatedDate: "2026-04-01",
 			PostedAt:      apptest.TimestampPtr("2026-04-01T12:00:00Z"),
 		})
-		assertRecordAmountUSDNil(t, transaction, transaction.Records[0].AccountId)
-		assertRecordAmountUSDNil(t, transaction, transaction.Records[1].AccountId)
+		assertRecordAmountBaseNil(t, transaction, transaction.Records[0].AccountId)
+		assertRecordAmountBaseNil(t, transaction, transaction.Records[1].AccountId)
 		createSourceExchangeRate(t, client, "EUR", "2026-04-01T00:00:00Z", "2.00000000")
 
 		started, err := client.REST().StartExchangeRateLoadingRunWithResponse(context.Background())
@@ -744,8 +744,8 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 		}
 		read, err := client.REST().GetTransactionWithResponse(context.Background(), transaction.TransactionId, nil)
 		requireClientResponse(t, "read transaction after provider failure", err, read.StatusCode(), http.StatusOK, read.Body)
-		assertRecordAmountUSD(t, *read.JSON200, transaction.Records[0].AccountId, "-5.00000000")
-		assertRecordAmountUSD(t, *read.JSON200, transaction.Records[1].AccountId, "5.00000000")
+		assertRecordAmountBase(t, *read.JSON200, transaction.Records[0].AccountId, "-5.00000000")
+		assertRecordAmountBase(t, *read.JSON200, transaction.Records[1].AccountId, "5.00000000")
 
 		created, err := client.REST().CreateExchangeRateWithResponse(context.Background(), httpclient.CreateExchangeRateRequest{
 			FromCurrency:  "USD",
@@ -938,4 +938,36 @@ func requireClientResponse(t *testing.T, label string, err error, got int, want 
 	if got != want {
 		t.Fatalf("%s status = %d, want %d; body %s", label, got, want, body)
 	}
+}
+
+func TestEuroFrankfurterCache(t *testing.T) {
+	schema := apptest.WithAccountingSchema(apptest.AccountingSchemaName(t, "euro_cache"))
+	dir := t.TempDir()
+	usd := frankfurterCacheRow("2026-04-02", "EUR", "0.93")
+	writeFrankfurterCache(t, dir, usd)
+	clock := apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-02T12:00:00Z")))
+	feed := `{"date":"2026-04-02","base":"EUR","quote":"USD","rate":1.2}` + "\n"
+	options := []apptest.Option{schema, clock, apptest.WithCacheDir(dir), apptest.WithOperationsEnabled(true), apptest.WithExchangeRateLoading(true), apptest.WithFrankfurterCacheHTTPClient(cacheHTTPClient(func(req *http.Request) io.ReadCloser {
+		if req.URL.Query().Get("base") != "EUR" {
+			t.Errorf("request %s", req.URL)
+		}
+		return io.NopCloser(strings.NewReader(feed))
+	}))}
+	setup := newSharedClient(t, append(options, apptest.WithFreshHousehold())...)
+	initializeEuro(t, setup)
+	if status := setup.PollExchangeRateLoadingStatusRevision(1); status.LastSuccess == nil || !*status.LastSuccess {
+		t.Fatalf("interactive EUR startup %+v", status)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "frankfurter-eur-rates.ndjson")); err != nil || string(data) != feed {
+		t.Fatalf("interactive EUR cache %q: %v", data, err)
+	}
+	createForeignCurrencyTransaction(t, setup, foreignCurrencyTransaction{Currency: "USD", InitiatedDate: "2026-04-02"})
+	setup.Close()
+	client := newSharedClient(t, options...)
+	status := client.PollExchangeRateLoadingStatusRevision(1)
+	if status.LastSuccess == nil || !*status.LastSuccess {
+		t.Fatalf("EUR load %+v", status)
+	}
+	assertFrankfurterCache(t, dir, usd)
+	assertExchangeRateRateOnDate(t, client, "EUR", "USD", "2026-04-02", "1.20000000")
 }

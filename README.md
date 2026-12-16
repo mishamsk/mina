@@ -86,7 +86,9 @@ The browser UI is Mina's primary human interface. The same running server also e
 - A generated REST-backed CLI through `mina client --server URL`.
 - Local one-shot CLI access through `mina client --db PATH` when no server owns that database.
 
-Check household setup with `GET /api/initialization`, `mina client --server URL initialization status` or `initialization_status`. Submit setup with `POST /api/initialization`, `mina client --server URL initialization initialize --json '{}'` or `initialization_initialize` with `{"body":{}}`. Every household is already initialized, so submission returns HTTP 409. `mina serve` ignores `MINA_INIT_JSON` unless setup is required.
+Check household setup with `GET /api/initialization`, `mina client --server URL initialization status` or `initialization_status`. Submit setup with `POST /api/initialization`, `mina client --server URL initialization initialize --json '{}'` or `initialization_initialize` with `{"body":{}}`. A new household needs setup before application calls. The web form and `{}` default to USD and US. Both choices are permanent. Foreign amounts can require manual conversion, and Real requires a matching price index.
+
+For unattended setup, pass `MINA_INIT_JSON='{"base_currency":"EUR","inflation_country":"DE"}'` to `mina serve`. Empty input leaves interactive setup available. Initialized households ignore startup input and reject repeat submissions with HTTP 409. Read both codes in Settings or through household config.
 
 When `auth_file` is configured, authenticated REST accepts a browser cookie or API key. The remote CLI and stdio MCP read `MINA_API_KEY`; Streamable HTTP MCP clients send the same secret as bearer authentication. When `auth_file` is omitted, REST and Streamable HTTP MCP accept unauthenticated requests:
 

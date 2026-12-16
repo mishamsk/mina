@@ -499,6 +499,10 @@ func testscriptFrankfurter(ts *testscript.TestScript, neg bool, args []string) {
 		from := r.URL.Query().Get("from")
 		rows := frankfurterRowsForRange(from, r.URL.Query().Get("to"))
 		if !strings.Contains(r.Header.Get("Accept"), "application/x-ndjson") {
+			if r.URL.Query().Get("base") != "EUR" || r.URL.Query().Get("quotes") != "USD" {
+				http.Error(w, "expected targeted EUR/USD request", http.StatusBadRequest)
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, frankfurterJSON(rows))
 			return
@@ -641,7 +645,7 @@ func frankfurterRowsForRange(from string, to string) []frankfurterTestRow {
 func frankfurterJSON(rows []frankfurterTestRow) string {
 	parts := make([]string, 0, len(rows))
 	for _, row := range rows {
-		parts = append(parts, frankfurterJSONObject(row))
+		parts = append(parts, frankfurterJSONObject(row, "EUR", "USD"))
 	}
 
 	return "[" + strings.Join(parts, ",") + "]"
@@ -650,15 +654,15 @@ func frankfurterJSON(rows []frankfurterTestRow) string {
 func frankfurterNDJSON(rows []frankfurterTestRow) string {
 	var builder strings.Builder
 	for _, row := range rows {
-		builder.WriteString(frankfurterJSONObject(row))
+		builder.WriteString(frankfurterJSONObject(row, "USD", "EUR"))
 		builder.WriteByte('\n')
 	}
 
 	return builder.String()
 }
 
-func frankfurterJSONObject(row frankfurterTestRow) string {
-	return `{"date":"` + row.date + `","base":"USD","quote":"EUR","rate":` + row.rate + `}`
+func frankfurterJSONObject(row frankfurterTestRow, base, quote string) string {
+	return `{"date":"` + row.date + `","base":"` + base + `","quote":"` + quote + `","rate":` + row.rate + `}`
 }
 
 func testscriptHTTPGet(ts *testscript.TestScript, neg bool, args []string) {

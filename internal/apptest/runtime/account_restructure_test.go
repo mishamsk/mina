@@ -84,7 +84,7 @@ func TestAccountRestructureLeavesTombstonedFQNsAndKeepsReferencesReachable(t *te
 	checking := createAccountForRestructure(t, client, "restructure:Register:Old", httpclient.WritableAccountTypeOwned, false, &currency)
 	merchant := createAccountForRestructure(t, client, "restructure:Register:Merchant", httpclient.WritableAccountTypeFlow, false, nil)
 	category := client.Scenario().Category("Restructure:Register")
-	transaction := createBalanceTransactionWithAmountUSD(t, client, checking.AccountId, merchant.AccountId, category.CategoryId, "USD", "-12.34", "12.34", "-12.34", "12.34", balanceStatePosted)
+	transaction := createBalanceTransactionWithAmountBase(t, client, checking.AccountId, merchant.AccountId, category.CategoryId, "USD", "-12.34", "12.34", "-12.34", "12.34", balanceStatePosted)
 
 	restructureAccounts(t, client, "restructure:Register:Old", "restructure:Register:New")
 	assertAccountFQN(t, client, checking.AccountId, "restructure:Register:New")
@@ -111,7 +111,7 @@ func TestAccountRestructureLeavesTombstonedFQNsAndKeepsReferencesReachable(t *te
 		t.Fatalf("list restructured account balances status = %d, want %d; body %s", balances.StatusCode(), http.StatusOK, balances.Body)
 	}
 	assertAccountBalances(t, balances.JSON200.Balances, []wantAccountBalance{
-		{accountID: checking.AccountId, currency: "USD", current: "-12.34000000", currentUSD: "-12.34000000", posted: "-12.34000000", unconvertedCount: 0},
+		{accountID: checking.AccountId, currency: "USD", current: "-12.34000000", currentBase: "-12.34000000", posted: "-12.34000000", unconvertedCount: 0},
 	})
 }
 

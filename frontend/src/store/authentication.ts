@@ -2,18 +2,20 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 
-import type { AuthenticationUser } from "@/api";
+import type { AuthenticationUser, HouseholdCodes } from "@/api";
 import {
   apiErrorMessage,
   configureAuthenticationLifecycle,
   getAuthenticationStatus,
   getInitialization,
   initializeHousehold,
+  listHouseholdConfig,
   login,
   logout,
 } from "@/api";
 
 import { cacheInitialization, readInitialization } from "../services/indexeddb";
+import { hasHousehold, household, setHousehold } from "./household";
 import { createSelectors } from "./selectors";
 
 export type AuthenticationPhase =
@@ -77,13 +79,19 @@ export const initializeAuthenticationLifecycle = (): void => {
   configureAuthenticationLifecycle({
     getGeneration: getAuthenticationGeneration,
     onInvalid: setAuthenticationLost,
-    onInitializationRequired: () => setInitialization(false),
+    onInitializationRequired: () => {
+      advanceAuthenticationGeneration();
+      setInitialization(false);
+    },
   });
 };
 
 const setInitialization = (initialized: boolean): void => {
   useAuthenticationStore.setState(
-    { initialized, checkError: undefined },
+    {
+      initialized,
+      checkError: undefined,
+    },
     false,
     "AuthenticationStore/setInitialization",
   );
@@ -91,16 +99,32 @@ const setInitialization = (initialized: boolean): void => {
   void cacheInitialization(initialized).catch(() => undefined);
 };
 
-export const checkInitialization = async (): Promise<void> => {
+export const checkInitialization = async (
+  codes?: HouseholdCodes,
+): Promise<void> => {
+  // A second session can belong to a different household at this origin.
+  // Never publish new units over snapshots from the previous session.
+  if (hasHousehold()) {
+    window.location.reload();
+    return;
+  }
   const generation = getAuthenticationGeneration();
   useAuthenticationStore.setState(
-    { initialized: undefined, checkError: undefined },
+    {
+      initialized: undefined,
+      checkError: undefined,
+    },
     false,
     "AuthenticationStore/checkInitialization",
   );
   const cached = await readInitialization();
   if (generation !== getAuthenticationGeneration()) return;
-  if (cached) {
+  if (!cached) {
+    await readStatus(generation);
+    return;
+  }
+  if (codes) {
+    setHousehold(codes.base_currency, codes.inflation_country);
     useAuthenticationStore.setState(
       { initialized: true },
       false,
@@ -108,38 +132,75 @@ export const checkInitialization = async (): Promise<void> => {
     );
     return;
   }
-  const result = await getInitialization();
+
+  // A different schema at this origin may need setup. Let a protected read
+  // trigger initialization_required or supply choices completed meanwhile.
+  const result = await listHouseholdConfig({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) return;
-  if (typeof result.data?.initialized === "boolean") {
-    setInitialization(result.data.initialized);
-  } else {
-    useAuthenticationStore.setState(
-      {
-        checkError: apiErrorMessage(
-          result.error,
-          "Household setup could not be checked.",
-        ),
-      },
-      false,
-      "AuthenticationStore/checkFailed",
-    );
+  const currency = result.data?.sections.find(
+    (r) => r.section === "base-currency",
+  )?.value.currency;
+  const country = result.data?.sections.find(
+    (r) => r.section === "inflation-country",
+  )?.value.country;
+  if (typeof currency === "string" && typeof country === "string") {
+    setHousehold(currency, country);
+    setInitialization(true);
+    return;
   }
+  checkFailed(result.error);
 };
 
-export const submitInitialization = async (): Promise<string | undefined> => {
-  const generation = getAuthenticationGeneration();
-  const result = await initializeHousehold({ body: {} });
+const checkFailed = (error: unknown): void => {
+  useAuthenticationStore.setState(
+    {
+      checkError: apiErrorMessage(
+        error,
+        "Household setup could not be checked.",
+      ),
+    },
+    false,
+    "AuthenticationStore/checkFailed",
+  );
+};
+const readStatus = async (generation: number): Promise<void> => {
+  const result = await getInitialization({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) return;
-  if (result.data?.initialized || result.error?.error?.code === "conflict") {
+  if (result.data?.initialized === false) {
+    setInitialization(false);
+    return;
+  }
+  if (result.data?.base_currency && result.data.inflation_country) {
+    setHousehold(result.data.base_currency, result.data.inflation_country);
     setInitialization(true);
+    return;
+  }
+  checkFailed(result.error);
+};
+export const submitInitialization = async (
+  currency: string,
+  country: string,
+): Promise<string | undefined> => {
+  const generation = getAuthenticationGeneration();
+  const result = await initializeHousehold({
+    body: { base_currency: currency, inflation_country: country },
+  });
+  if (generation !== getAuthenticationGeneration()) return;
+  if (result.data?.base_currency && result.data.inflation_country) {
+    // Rebuild all in-memory resources before showing the new household's units.
+    await cacheInitialization(true).catch(() => undefined);
+    window.location.reload();
+    return;
+  }
+  if (result.error?.error?.code === "conflict") {
+    window.location.reload();
     return;
   }
   return apiErrorMessage(result.error, "Household setup failed.");
 };
-
 export const hydrateAuthentication = async (): Promise<void> => {
   const generation = getAuthenticationGeneration();
-  const result = await getAuthenticationStatus();
+  const result = await getAuthenticationStatus({ cache: "no-store" });
   if (generation !== getAuthenticationGeneration()) {
     return;
   }
@@ -156,6 +217,9 @@ export const hydrateAuthentication = async (): Promise<void> => {
   }
   useAuthenticationStore.setState(
     {
+      ...(result.data.enabled && !result.data.authenticated
+        ? initialAuthenticationState
+        : {}),
       phase: !result.data.enabled
         ? "disabled"
         : result.data.authenticated
@@ -166,11 +230,19 @@ export const hydrateAuthentication = async (): Promise<void> => {
     false,
     "AuthenticationStore/hydrate",
   );
-  if (
-    (!result.data.enabled || result.data.authenticated) &&
-    !getAuthenticationSnapshot().initialized
-  ) {
-    await checkInitialization();
+  if (!result.data.enabled || result.data.authenticated) {
+    const current = getAuthenticationSnapshot().initialized
+      ? household()
+      : undefined;
+    const codes = result.data.household;
+    if (
+      !current ||
+      !codes ||
+      current.currency !== codes.base_currency ||
+      current.country !== codes.inflation_country
+    ) {
+      await checkInitialization(codes);
+    }
   }
 };
 
@@ -184,7 +256,7 @@ export const loginAuthentication = async (
   advanceAuthenticationGeneration();
   pendingLogoutController?.abort();
   pendingLogoutController = undefined;
-  const result = await login({ body: { email, password } });
+  const result = await login({ cache: "no-store", body: { email, password } });
   if (result.error || !result.data?.authenticated) {
     try {
       await hydrateAuthentication();
@@ -210,7 +282,7 @@ export const loginAuthentication = async (
     false,
     "AuthenticationStore/loginSucceeded",
   );
-  await checkInitialization();
+  await checkInitialization(result.data.household);
   return { shellAvailable: true };
 };
 
@@ -233,10 +305,12 @@ export const logoutAuthentication = async (): Promise<string | undefined> => {
     return apiErrorMessage(result.error, "Logout failed.");
   }
   advanceAuthenticationGeneration();
+  const logoutGeneration = getAuthenticationGeneration();
   try {
     await hydrateAuthentication();
   } catch {
-    setAuthenticationLost();
+    if (logoutGeneration === getAuthenticationGeneration())
+      setAuthenticationLost();
   }
   return undefined;
 };

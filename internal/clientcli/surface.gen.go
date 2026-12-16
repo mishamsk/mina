@@ -1687,7 +1687,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
+						Description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -1768,7 +1768,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
+						Description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -1982,7 +1982,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
+						Description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -2265,7 +2265,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
+						Description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -2346,7 +2346,7 @@ func Operations() []Operation {
 					{
 						Name:        "inflation_adjustment",
 						Type:        "string",
-						Description: "`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
+						Description: "`none` (default) reports nominal base currency. `cpi` reports base currency of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.",
 						Required:    false,
 						Enum:        []string{"none", "cpi"},
 					},
@@ -2392,7 +2392,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/transactions/month-totals",
 			Summary:     "Get server-computed spend and income totals for a civil month.",
-			Description: "Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are USD equivalents; records without amount_usd are counted as unconverted for their total.",
+			Description: "Aggregates records from active transactions by initiated_date for the requested YYYY-MM month. Expected and cancelled transactions are excluded. Expense-role records increase spend, refund-role records net against spend, income-role records increase income, and clawback-role records net against income. Balance, adjustment, and exchange roles are excluded. Totals are base currency equivalents; records without amount_base are counted as unconverted for their total.",
 			CLI:         CLIOperation{Area: "transactions", Name: "month-totals"},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -2429,15 +2429,29 @@ func Operations() []Operation {
 			ID:          "initializeHousehold",
 			Method:      "POST",
 			Path:        "/api/initialization",
-			Summary:     "Initialize the selected household once.",
-			Description: "",
+			Summary:     "Permanently set the base currency and inflation country.",
+			Description: "The household base currency defaults to USD and the inflation country defaults to US. Both choices are permanent. Foreign amounts may need manual conversion. Real amounts require a matching price index.",
 			CLI:         CLIOperation{Area: "initialization", Name: "initialize"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
 					Present:  true,
 					Required: true,
 					Type:     "object",
-					Simple:   true,
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "base_currency",
+							Type:        "string",
+							Description: "ISO 4217 currency code, default USD.",
+							Required:    false,
+						},
+						{
+							Name:        "inflation_country",
+							Type:        "string",
+							Description: "ISO 3166-1 alpha-2 country code, default US.",
+							Required:    false,
+						},
+					},
+					Simple: true,
 				},
 			},
 			Invoke: invokeInitializeHousehold,
@@ -3199,7 +3213,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
+						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_base`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_base uses the same candidate's complete stored base currency aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_base and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_base>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
 						Required:    false,
 					},
 					{
@@ -3729,15 +3743,15 @@ func Operations() []Operation {
 						Required:    false,
 					},
 					{
-						Name:        "amount_usd_min",
+						Name:        "amount_base_min",
 						Type:        "string",
-						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
+						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
 						Required:    false,
 					},
 					{
-						Name:        "amount_usd_max",
+						Name:        "amount_base_max",
 						Type:        "string",
-						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
+						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
 						Required:    false,
 					},
 					{
@@ -4022,15 +4036,15 @@ func Operations() []Operation {
 						Required:    false,
 					},
 					{
-						Name:        "amount_usd_min",
+						Name:        "amount_base_min",
 						Type:        "string",
-						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) USD minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
+						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) base currency minimum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
 						Required:    false,
 					},
 					{
-						Name:        "amount_usd_max",
+						Name:        "amount_base_max",
 						Type:        "string",
-						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) USD maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
+						Description: "JSON string, not a JSON number. Signed DECIMAL(18,8) base currency maximum filter; use at most 10 integer digits and 8 fractional digits; responses use fixed-scale formatting with exactly 8 fractional digits.",
 						Required:    false,
 					},
 					{
@@ -9589,7 +9603,7 @@ func invokeResumeRecurringDefinition(ctx context.Context, client httpclient.Clie
 }
 
 func invokeSearchAccountJournalRecords(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"account_id"}, []string{"amount_max", "amount_min", "amount_usd_max", "amount_usd_min", "category_id", "include_running_balance", "initiated_date_from", "initiated_date_to", "lifecycle_status", "limit", "member_id", "memo_contains", "offset", "pending_date_from", "pending_date_to", "posted_date_from", "posted_date_to", "reconciliation_status", "settlement", "sort", "sort_dir", "tag_id"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"account_id"}, []string{"amount_base_max", "amount_base_min", "amount_max", "amount_min", "category_id", "include_running_balance", "initiated_date_from", "initiated_date_to", "lifecycle_status", "limit", "member_id", "memo_contains", "offset", "pending_date_from", "pending_date_to", "posted_date_from", "posted_date_to", "reconciliation_status", "settlement", "sort", "sort_dir", "tag_id"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 int64
@@ -9762,12 +9776,12 @@ func invokeSearchAccountJournalRecords(ctx context.Context, client httpclient.Cl
 		}
 		params.AmountMax = &queryValue7
 	}
-	queryValues8, querySupplied8 := input.Query["amount_usd_min"]
+	queryValues8, querySupplied8 := input.Query["amount_base_min"]
 	if querySupplied8 {
 		if len(queryValues8) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_min",
+				Name:     "amount_base_min",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
 			}
 		}
@@ -9775,19 +9789,19 @@ func invokeSearchAccountJournalRecords(ctx context.Context, client httpclient.Cl
 		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_min",
+				Name:     "amount_base_min",
 				Value:    queryValues8[0],
 				Err:      err,
 			}
 		}
-		params.AmountUsdMin = &queryValue8
+		params.AmountBaseMin = &queryValue8
 	}
-	queryValues9, querySupplied9 := input.Query["amount_usd_max"]
+	queryValues9, querySupplied9 := input.Query["amount_base_max"]
 	if querySupplied9 {
 		if len(queryValues9) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_max",
+				Name:     "amount_base_max",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
 			}
 		}
@@ -9795,12 +9809,12 @@ func invokeSearchAccountJournalRecords(ctx context.Context, client httpclient.Cl
 		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_max",
+				Name:     "amount_base_max",
 				Value:    queryValues9[0],
 				Err:      err,
 			}
 		}
-		params.AmountUsdMax = &queryValue9
+		params.AmountBaseMax = &queryValue9
 	}
 	queryValues10, querySupplied10 := input.Query["initiated_date_from"]
 	if querySupplied10 {
@@ -10417,7 +10431,7 @@ func invokeSearchCategories(ctx context.Context, client httpclient.ClientWithRes
 }
 
 func invokeSearchJournalRecords(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"account_fqn_prefix", "account_id", "amount_max", "amount_min", "amount_usd_max", "amount_usd_min", "category_id", "initiated_date_from", "initiated_date_to", "lifecycle_status", "limit", "member_id", "memo_contains", "offset", "pending_date_from", "pending_date_to", "posted_date_from", "posted_date_to", "reconciliation_status", "record_role", "settlement", "sort", "sort_dir", "tag_id"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"account_fqn_prefix", "account_id", "amount_base_max", "amount_base_min", "amount_max", "amount_min", "category_id", "initiated_date_from", "initiated_date_to", "lifecycle_status", "limit", "member_id", "memo_contains", "offset", "pending_date_from", "pending_date_to", "posted_date_from", "posted_date_to", "reconciliation_status", "record_role", "settlement", "sort", "sort_dir", "tag_id"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.SearchJournalRecordsParams{}
@@ -10641,12 +10655,12 @@ func invokeSearchJournalRecords(ctx context.Context, client httpclient.ClientWit
 		}
 		params.AmountMax = &queryValue10
 	}
-	queryValues11, querySupplied11 := input.Query["amount_usd_min"]
+	queryValues11, querySupplied11 := input.Query["amount_base_min"]
 	if querySupplied11 {
 		if len(queryValues11) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_min",
+				Name:     "amount_base_min",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues11)),
 			}
 		}
@@ -10654,19 +10668,19 @@ func invokeSearchJournalRecords(ctx context.Context, client httpclient.ClientWit
 		if err := parseInvocationValue(queryValues11[0], true, &queryValue11); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_min",
+				Name:     "amount_base_min",
 				Value:    queryValues11[0],
 				Err:      err,
 			}
 		}
-		params.AmountUsdMin = &queryValue11
+		params.AmountBaseMin = &queryValue11
 	}
-	queryValues12, querySupplied12 := input.Query["amount_usd_max"]
+	queryValues12, querySupplied12 := input.Query["amount_base_max"]
 	if querySupplied12 {
 		if len(queryValues12) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_max",
+				Name:     "amount_base_max",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues12)),
 			}
 		}
@@ -10674,12 +10688,12 @@ func invokeSearchJournalRecords(ctx context.Context, client httpclient.ClientWit
 		if err := parseInvocationValue(queryValues12[0], true, &queryValue12); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "amount_usd_max",
+				Name:     "amount_base_max",
 				Value:    queryValues12[0],
 				Err:      err,
 			}
 		}
-		params.AmountUsdMax = &queryValue12
+		params.AmountBaseMax = &queryValue12
 	}
 	queryValues13, querySupplied13 := input.Query["initiated_date_from"]
 	if querySupplied13 {

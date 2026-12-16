@@ -22,6 +22,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/health"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/inflation"
+	"github.com/mishamsk/mina/internal/services/initialization"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -37,6 +38,7 @@ const maxAPIRequestBodyBytes = 16 << 20
 
 // Dependencies are router inputs owned by higher-level composition.
 type Dependencies struct {
+	Initialization    *initialization.Service
 	AccountingSchema  *accountingschema.Service
 	HouseholdConfig   *householdconfig.Service
 	Inflation         *inflation.Service
@@ -116,7 +118,7 @@ func newHandler(deps Dependencies, opts Options, protect func(http.Handler) http
 	router.Get("/api/openapi.json", openAPIJSONHandler)
 
 	router.Group(func(api chi.Router) {
-		api.Use(requireInitialization)
+		api.Use(func(next http.Handler) http.Handler { return requireInitialization(deps.Initialization, next) })
 		api.Use(openAPIRequestValidationMiddleware(spec, deps.clock()))
 
 		strict := openapi.NewStrictHandlerWithOptions(

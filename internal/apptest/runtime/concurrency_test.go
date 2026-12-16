@@ -190,7 +190,7 @@ func TestConcurrentAPIAuditRecordingAndListing(t *testing.T) {
 		t.Error(err)
 	}
 
-	entries := listAPIAuditEntries(t, client, nil)
+	entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: apptest.StringPtr("createTag")})
 	if entries.TotalCount != workers*requestsPerWorker {
 		t.Fatalf("audit entry count = %d, want %d", entries.TotalCount, workers*requestsPerWorker)
 	}
@@ -717,11 +717,11 @@ func TestConcurrentBulkMutationsOfOneTransactionAvoidInternalErrors(t *testing.T
 	for range 20 {
 		request.Records = append(request.Records,
 			httpclient.CreateJournalRecordRequest{
-				AccountId: refs.CheckingAccountId, Currency: "USD", Amount: "-1.00000000", AmountUsd: apptest.StringPtr("-1.00000000"),
+				AccountId: refs.CheckingAccountId, Currency: "USD", Amount: "-1.00000000", AmountBase: apptest.StringPtr("-1.00000000"),
 				Settlement: &httpclient.SettlementIntent{Status: httpclient.SettlementStatusPending}, ReconciliationStatus: httpclient.Unreconciled, Source: httpclient.WritableSourceManual,
 			},
 			httpclient.CreateJournalRecordRequest{
-				AccountId: refs.MerchantAccountId, Currency: "USD", Amount: "1.00000000", AmountUsd: apptest.StringPtr("1.00000000"), CategoryId: &refs.CategoryId,
+				AccountId: refs.MerchantAccountId, Currency: "USD", Amount: "1.00000000", AmountBase: apptest.StringPtr("1.00000000"), CategoryId: &refs.CategoryId,
 				ReconciliationStatus: httpclient.Unreconciled, Source: httpclient.WritableSourceManual,
 			},
 		)

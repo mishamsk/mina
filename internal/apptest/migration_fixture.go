@@ -16,26 +16,31 @@ import (
 var migrationFixtures embed.FS
 
 // NewFromMigrationFixture creates an in-process client after upgrading and fully validating an archived database from schemaVersion.
-func NewFromMigrationFixture(t *testing.T, schemaVersion int) *Client {
+func NewFromMigrationFixture(t *testing.T, schemaVersion int, options ...Option) *Client {
 	t.Helper()
 	if schemaVersion < 1 {
 		t.Fatalf("migration fixture schema version must be positive, got %d", schemaVersion)
 	}
-	databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion)
-	if err != nil {
-		t.Fatalf("extract migration fixture for schema version %d: %v", schemaVersion, err)
-	}
-
-	return New(t, func(opts *clientOptions) {
+	defaults := []Option{WithFreshHousehold(), WithAccountingSchema(runtime.AttachedAccountingSchema), WithDuckDBTimeZone("America/New_York")}
+	options = append(defaults, options...)
+	return New(t, append(options, func(opts *clientOptions) {
+		databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion, opts.migrationFixtureSuffix)
+		if err != nil {
+			t.Fatalf("extract migration fixture for schema version %d: %v", schemaVersion, err)
+		}
 		opts.config.DatabasePath = databasePath
-		opts.config.AccountingSchema = runtime.AttachedAccountingSchema
 		opts.config.StartupValidation = "full"
 		opts.runtimeOptions.ExecutionProfile = runtime.ExecutionProfileMigration
-	}, WithDuckDBTimeZone("America/New_York"))
+	})...)
 }
 
-func extractMigrationFixture(directory string, schemaVersion int) (string, error) {
-	fixtureName := fmt.Sprintf("v%05d.duckdb", schemaVersion)
+// WithEmptyMigrationFixture selects the archived predecessor without household writes.
+func WithEmptyMigrationFixture() Option {
+	return func(opts *clientOptions) { opts.migrationFixtureSuffix = "-empty" }
+}
+
+func extractMigrationFixture(directory string, schemaVersion int, suffix string) (string, error) {
+	fixtureName := fmt.Sprintf("v%05d%s.duckdb", schemaVersion, suffix)
 	archive, err := migrationFixtures.Open(filepath.Join("testdata", "migrations", fixtureName+".gz"))
 	if err != nil {
 		return "", err

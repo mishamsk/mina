@@ -484,10 +484,10 @@ func recordSearchOptionsFromParams(params openapi.SearchJournalRecordsParams) (t
 	if opts.AmountMax, err = optionalDecimalField("amount_max", params.AmountMax); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
-	if opts.AmountUSDMin, err = optionalDecimalField("amount_usd_min", params.AmountUsdMin); err != nil {
+	if opts.AmountBaseMin, err = optionalDecimalField("amount_base_min", params.AmountBaseMin); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
-	if opts.AmountUSDMax, err = optionalDecimalField("amount_usd_max", params.AmountUsdMax); err != nil {
+	if opts.AmountBaseMax, err = optionalDecimalField("amount_base_max", params.AmountBaseMax); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
 	setRecordSearchStatuses(&opts, params.LifecycleStatus, params.Settlement, params.ReconciliationStatus)
@@ -523,10 +523,10 @@ func recordSearchOptionsFromAccountParams(params openapi.SearchAccountJournalRec
 	if opts.AmountMax, err = optionalDecimalField("amount_max", params.AmountMax); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
-	if opts.AmountUSDMin, err = optionalDecimalField("amount_usd_min", params.AmountUsdMin); err != nil {
+	if opts.AmountBaseMin, err = optionalDecimalField("amount_base_min", params.AmountBaseMin); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
-	if opts.AmountUSDMax, err = optionalDecimalField("amount_usd_max", params.AmountUsdMax); err != nil {
+	if opts.AmountBaseMax, err = optionalDecimalField("amount_base_max", params.AmountBaseMax); err != nil {
 		return transactions.RecordSearchOptions{}, err
 	}
 	setRecordSearchStatuses(&opts, params.LifecycleStatus, params.Settlement, params.ReconciliationStatus)
@@ -600,7 +600,7 @@ func journalRecordAPIInputs(records []openapi.CreateJournalRecordRequest) ([]tra
 		if err != nil {
 			return nil, err
 		}
-		amountUSDValue, err := optionalDecimalField(recordField(index, "amount_usd"), record.AmountUsd)
+		amountBaseValue, err := optionalDecimalField(recordField(index, "amount_base"), record.AmountBase)
 		if err != nil {
 			return nil, err
 		}
@@ -609,7 +609,7 @@ func journalRecordAPIInputs(records []openapi.CreateJournalRecordRequest) ([]tra
 			MemberID:             record.MemberId,
 			Currency:             record.Currency,
 			Amount:               amount,
-			AmountUSD:            amountUSDValue,
+			AmountBase:           amountBaseValue,
 			CategoryID:           record.CategoryId,
 			TagIDs:               cloneOptionalInt64Slice(record.TagIds),
 			Memo:                 record.Memo,
@@ -647,7 +647,7 @@ func updateJournalRecordAPIInputs(records []openapi.UpdateTransactionRequest_Rec
 		if err != nil {
 			return nil, err
 		}
-		amountUSD, err := optionalDecimalField(recordField(index, "amount_usd"), existing.AmountUsd)
+		amountBase, err := optionalDecimalField(recordField(index, "amount_base"), existing.AmountBase)
 		if err != nil {
 			return nil, err
 		}
@@ -658,7 +658,7 @@ func updateJournalRecordAPIInputs(records []openapi.UpdateTransactionRequest_Rec
 				MemberID:             existing.MemberId,
 				Currency:             existing.Currency,
 				Amount:               amount,
-				AmountUSD:            amountUSD,
+				AmountBase:           amountBase,
 				CategoryID:           existing.CategoryId,
 				TagIDs:               cloneOptionalInt64Slice(existing.TagIds),
 				Memo:                 existing.Memo,
@@ -711,13 +711,13 @@ func transactionMonthTotalsAPIResponse(totals transactions.MonthActivityTotals) 
 
 func transactionMonthTotalAPIResponse(total transactions.MonthActivityTotal) openapi.TransactionMonthTotal {
 	return openapi.TransactionMonthTotal{
-		AmountUsd:        total.AmountUSD.String(),
+		AmountBase:       total.AmountBase.String(),
 		UnconvertedCount: total.UnconvertedCount,
 	}
 }
 
 func journalRecordAPIResponse(record transactions.JournalRecord) openapi.JournalRecord {
-	amountUSD := nullableDecimalString(record.AmountUSD)
+	amountBase := nullableDecimalString(record.AmountBase)
 
 	return openapi.JournalRecord{
 		RecordId:                record.ID,
@@ -729,7 +729,7 @@ func journalRecordAPIResponse(record transactions.JournalRecord) openapi.Journal
 		MemberId:                record.MemberID,
 		Currency:                record.Currency,
 		Amount:                  record.Amount.String(),
-		AmountUsd:               amountUSD,
+		AmountBase:              amountBase,
 		RunningBalance:          nullableDecimalString(record.RunningBalance),
 		CategoryId:              record.CategoryID,
 		RecordRole:              openapi.RecordRole(record.Role),
@@ -796,9 +796,9 @@ func bulkAccountReplaceAPIResponse(response transactions.BulkAccountReplaceRespo
 
 func displayAmountAPIResponse(amount transactions.DisplayAmount) openapi.DisplayAmount {
 	return openapi.DisplayAmount{
-		Currency:  amount.Currency,
-		Amount:    amount.Amount.String(),
-		AmountUsd: nullableDecimalString(amount.AmountUSD),
+		Currency:   amount.Currency,
+		Amount:     amount.Amount.String(),
+		AmountBase: nullableDecimalString(amount.AmountBase),
 	}
 }
 

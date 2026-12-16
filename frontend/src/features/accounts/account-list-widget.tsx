@@ -21,6 +21,7 @@ import type {
   AccountListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { baseCurrency } from "@/store/household";
 
 import { readAccountListFilters } from "./account-list-filters";
 import { AccountsSidePanel } from "./accounts-side-panel";
@@ -94,7 +95,7 @@ export const AccountListWidget = ({
         ...(accountsPage.snapshot?.balances.map(
           (balance) => balance.currency,
         ) ?? []),
-        "USD",
+        baseCurrency(),
       ]),
     ],
     [accountsPage.snapshot],

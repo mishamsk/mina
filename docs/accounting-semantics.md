@@ -90,12 +90,12 @@ A journal record combines:
 - an account and its account type,
 - signed amount and currency,
 - an optional category and its economic intent,
-- optional USD value,
+- optional base-currency value,
 - member, tags, memo, lifecycle-independent event dates, source, and external identifiers.
 
 **Category rule:** a record has a category if and only if it is a `flow` record. Records violating this are invalid. The rule has no exceptions and does not depend on anything outside the record itself.
 
-Transactions must balance to zero by currency across active records. USD values are stored on records when supplied. Any missing USD value is inferred at the transaction's `initiated_date` for every record; pending and posted event dates do not change valuation.
+Transactions must balance to zero by currency across active records. Supplied signed base amounts take precedence. New or changed amount and currency pairs use the initiated date for inference. During generic transaction replacement, retained records with unchanged amount and currency keep their stored equivalent, including null. Backfill fills gaps using the UTC posted day when available, otherwise the initiated date.
 
 Record sign follows the journal convention: positive amounts debit an account and negative amounts credit an account. For `owned` and `party` accounts, the resulting balance is interpreted directly as household state.
 
@@ -124,7 +124,7 @@ Cancellation is idempotent and valid only for an active transaction whose settle
 
 ## Currencies and Exchanges
 
-Native record amounts are authoritative. Each record holds one amount in one currency, each transaction balances independently in every currency, and mixed-currency amounts are never added together as if they were one balance. Optional USD values support comparable historical reports; they do not replace native amounts or create revaluation entries.
+Native record amounts are authoritative. Each record holds one amount in one currency, each transaction balances independently in every currency, and mixed-currency amounts are never added together as if they were one balance. Optional base-currency values support comparable historical reports; they do not replace native amounts or create revaluation entries.
 
 **An exchange is a transaction containing `system:exchange` records, and nothing else is.** Currency count classifies nothing: a transaction may mix currencies freely, so grouping a EUR purchase and a USD charge under one transaction is ordinary spending, not an exchange. Conversely an exchange may contain nothing but the conversion — the exclusivity rules are under [Transaction Shapes](#exchanges-are-exclusive).
 
@@ -217,7 +217,7 @@ The `transfer` movement shape never makes a transaction `mixed`. A restaurant bi
 | `transfer` | Neutral primary amount. Moved amount shown separately. |
 | `mixed` | Shape amounts, with no synthetic total. |
 
-Every persisted display amount also carries a nullable USD equivalent derived from exactly the records contributing to its native amount and with the same sign transformation. Mina sums stored journal-record `amount_usd` values only; if any contributor is missing that stored value or the final aggregate is outside the supported decimal range, the display amount's `amount_usd` is null rather than partial or out of range. Dry-run classification and date-free recurring-definition amounts have no stored valuation and therefore expose no USD equivalent.
+Every persisted display amount also carries a nullable base equivalent derived from exactly the records contributing to its native amount and with the same sign transformation. Mina sums stored journal-record `amount_base` values only; if any contributor is missing that stored value or the final aggregate is outside the supported decimal range, the display amount's `amount_base` is null rather than partial or out of range. Dry-run classification and date-free recurring-definition amounts have no stored valuation and therefore expose no base equivalent.
 
 Transaction titles use effective account display labels for directional, adjustment, and dominant-counterparty summaries. This presentation choice does not participate in record roles, shapes, classes, or amounts.
 

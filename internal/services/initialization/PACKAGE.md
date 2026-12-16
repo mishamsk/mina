@@ -6,7 +6,8 @@
 
 ## Implicit Contracts
 
-- Every schema is ready without stored initialization state. Startup and request dispatch share this decision.
+- Setup and demo validation accept assigned ISO 3166-1 alpha-2 codes only. Some reserved codes still have region and numeric identifiers in `x/text`.
+- The base-currency section establishes readiness. A partial pair is invalid. Publish both immutable codes after the atomic insert and notify runtime once.
 
 ## Boundaries
 

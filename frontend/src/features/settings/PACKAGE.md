@@ -2,12 +2,12 @@
 
 ## Purpose
 
-- Owns the read-only viewer for the server's startup settings snapshot.
+- Owns the read-only viewer for household choices and the server's startup settings snapshot.
 
 ## Implicit Contracts
 
 - Treat setting keys, groups, labels, help, ordering, values, and sources as server-owned metadata; dispatch value presentation only on generated `SettingControlKind`.
-- Fetch on entry and explicit retry only; keep the failure state in place until retry rather than caching or persisting the snapshot.
+- Read immutable household codes from memory. Fetch process settings on entry and explicit retry only; keep the failure state in place until retry rather than caching or persisting the snapshot.
 - On retry, restore focus to the first loaded group or Retry after the result, unless the command palette currently owns focus.
 
 ## Boundaries

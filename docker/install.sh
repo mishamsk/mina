@@ -282,7 +282,7 @@ chmod 0600 "$deployment_dir/.env"
 compose restart mina >/dev/null || die 'Mina could not restart after API-key creation'
 wait_for_health || die 'Mina did not become healthy after API-key creation'
 curl -fsS -H "Authorization: Bearer $api_key" \
-    "http://127.0.0.1:$host_port/api/accounts?limit=1" >/dev/null || \
+    "http://127.0.0.1:$host_port/api/initialization" >/dev/null || \
     die 'the generated API key could not access the authenticated Mina API'
 
 rm "$deployment_dir/.mina-installing"

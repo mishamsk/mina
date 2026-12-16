@@ -212,7 +212,7 @@ func TestDictionaryDeleteAllowsTombstonedTransactionRecordsUnderActiveTransactio
 			{
 				AccountId:            replacementRefs.CheckingAccountID,
 				Amount:               "-20.00",
-				AmountUsd:            apptest.StringPtr("-20.00"),
+				AmountBase:           apptest.StringPtr("-20.00"),
 				Currency:             "USD",
 				MemberId:             &replacementRefs.MemberID,
 				Settlement:           apptest.PostedSettlement(),
@@ -223,7 +223,7 @@ func TestDictionaryDeleteAllowsTombstonedTransactionRecordsUnderActiveTransactio
 			{
 				AccountId:            replacementRefs.MerchantAccountID,
 				Amount:               "20.00",
-				AmountUsd:            apptest.StringPtr("20.00"),
+				AmountBase:           apptest.StringPtr("20.00"),
 				CategoryId:           apptest.Int64Ptr(replacementRefs.CategoryID),
 				Currency:             "USD",
 				ReconciliationStatus: httpclient.Reconciled,

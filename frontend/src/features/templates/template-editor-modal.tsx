@@ -31,6 +31,7 @@ import {
   useResolvedEntityOptions,
 } from "@/features/ledger";
 import type { LedgerLookupsSnapshot, TemplateEditorLaunch } from "@/store";
+import { baseCurrency } from "@/store/household";
 
 interface TemplateRecordDraft {
   readonly accountId: number | undefined;
@@ -880,7 +881,7 @@ export const TemplateEditorModal = ({
                               <input
                                 id={`template-records-${index}-currency`}
                                 className="bg-card h-9 border-2 border-[var(--border-ink)] px-2 font-mono font-normal shadow-[var(--shadow-pixel)]"
-                                placeholder="USD"
+                                placeholder={baseCurrency()}
                                 disabled={saving}
                                 value={record.currency}
                                 onChange={(event) =>

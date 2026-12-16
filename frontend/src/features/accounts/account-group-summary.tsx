@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   AccountDisplayLabel,
   AmountText,
-  ApproximateUsdAmount,
+  ApproximateBaseAmount,
   FqnPath,
   sumDecimalStrings,
 } from "@/features/ledger";
@@ -94,8 +94,8 @@ const GroupSubtotals = ({
       balance,
     })),
   );
-  const subtotalUsd = sumDecimalStrings(
-    rows.map((row) => row.balance.current_balance_usd),
+  const subtotalBase = sumDecimalStrings(
+    rows.map((row) => row.balance.current_balance_base),
   );
   const unconvertedCount = rows.reduce(
     (count, row) => count + row.balance.unconverted_count,
@@ -116,8 +116,8 @@ const GroupSubtotals = ({
           </p>
         </div>
         <div className="justify-self-end text-right">
-          <ApproximateUsdAmount
-            amountUsd={subtotalUsd}
+          <ApproximateBaseAmount
+            amountBase={subtotalBase}
             className="font-semibold"
           />
           <div>

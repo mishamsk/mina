@@ -52,6 +52,7 @@ import {
   type ShortcutGroup,
   unregisterShortcutGroup,
 } from "@/store";
+import { baseCurrency } from "@/store/household";
 import { localTodayISODate } from "@/utils/date";
 
 type ScheduleKind = "day_of_month" | "interval" | "last_day_of_month";
@@ -111,7 +112,7 @@ const newRecord = (): DefinitionRecordDraft => ({
   accountId: undefined,
   amount: "",
   categoryId: undefined,
-  currency: "USD",
+  currency: baseCurrency(),
   id: nextDraftRecordId++,
   memberId: undefined,
   memo: "",

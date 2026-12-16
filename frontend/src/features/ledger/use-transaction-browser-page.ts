@@ -95,7 +95,7 @@ interface Notice {
   readonly message: string;
 }
 
-export type TransactionAmountDisplayMode = "native" | "usd";
+export type TransactionAmountDisplayMode = "native" | "base";
 
 interface UseTransactionBrowserPageOptions {
   readonly filters: TransactionFilters;
@@ -288,7 +288,7 @@ export const useTransactionBrowserPage = ({
 
   const toggleAmountDisplayMode = () => {
     setAmountDisplayMode((current) =>
-      current === "native" ? "usd" : "native",
+      current === "native" ? "base" : "native",
     );
   };
 

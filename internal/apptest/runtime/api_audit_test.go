@@ -17,6 +17,7 @@ import (
 func TestAPIAuditCapturesMatchedMutationsAndExcludesReads(t *testing.T) {
 	clock := apptest.NewFakeClock(time.Date(2026, 8, 13, 12, 0, 0, 0, time.UTC))
 	client := newSharedClient(t, apptest.WithClock(clock))
+	clock.Advance(time.Second)
 
 	created, err := client.REST().CreateTagWithResponse(context.Background(), httpclient.CreateTagRequest{Fqn: "Audit:Captured"})
 	requireNoTransportError(t, "create audited tag", err)
@@ -25,8 +26,8 @@ func TestAPIAuditCapturesMatchedMutationsAndExcludesReads(t *testing.T) {
 	}
 
 	entries := listAPIAuditEntries(t, client, nil)
-	if entries.TotalCount != 1 || len(entries.Entries) != 1 {
-		t.Fatalf("audit entries after mutation = %+v, want one", entries)
+	if entries.TotalCount != 2 || len(entries.Entries) != 2 || entries.Entries[1].OperationId != "initializeHousehold" {
+		t.Fatalf("audit entries after mutation = %+v, want setup and tag", entries)
 	}
 	entry := entries.Entries[0]
 	if entry.OperationId != "createTag" || entry.Method != http.MethodPost || entry.RequestUri != "/api/tags" || entry.ResponseStatus != http.StatusCreated || entry.ClientSurface != httpclient.Rest {
@@ -44,8 +45,8 @@ func TestAPIAuditCapturesMatchedMutationsAndExcludesReads(t *testing.T) {
 		t.Fatalf("read tag status = %d, want %d; body %s", read.StatusCode(), http.StatusOK, read.Body)
 	}
 	entries = listAPIAuditEntries(t, client, nil)
-	if entries.TotalCount != 1 {
-		t.Fatalf("audit count after GET = %d, want 1", entries.TotalCount)
+	if entries.TotalCount != 2 {
+		t.Fatalf("audit count after GET = %d, want 2", entries.TotalCount)
 	}
 
 	unmatched, err := client.REST().CreateTagWithResponse(
@@ -61,8 +62,8 @@ func TestAPIAuditCapturesMatchedMutationsAndExcludesReads(t *testing.T) {
 		t.Fatalf("unmatched mutation status = %d, want %d; body %s", unmatched.StatusCode(), http.StatusNotFound, unmatched.Body)
 	}
 	entries = listAPIAuditEntries(t, client, nil)
-	if entries.TotalCount != 1 {
-		t.Fatalf("audit count after unmatched mutation = %d, want 1", entries.TotalCount)
+	if entries.TotalCount != 2 {
+		t.Fatalf("audit count after unmatched mutation = %d, want 2", entries.TotalCount)
 	}
 
 	invalid, err := client.REST().CreateTagWithResponse(context.Background(), httpclient.CreateTagRequest{Fqn: ""})
@@ -310,7 +311,7 @@ func TestAPIAuditValidatesSurfaceAndSupportsPagingAndFilters(t *testing.T) {
 
 	method := http.MethodPost
 	page = listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{Method: &method, Limit: &limit})
-	if page.TotalCount != 4 || len(page.Entries) != 1 || page.Entries[0].ClientSurface != httpclient.Rest || page.Entries[0].ResponseStatus != http.StatusBadRequest {
+	if page.TotalCount != 5 || len(page.Entries) != 1 || page.Entries[0].ClientSurface != httpclient.Rest || page.Entries[0].ResponseStatus != http.StatusBadRequest {
 		t.Fatalf("newest filtered page = %+v", page)
 	}
 	assertAuditJSONField(t, page.Entries[0].RequestJson, "fqn", "Surface:Invalid")

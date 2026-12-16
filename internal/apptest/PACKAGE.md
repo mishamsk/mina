@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Ordinary clients complete setup through REST. `WithFreshHousehold` leaves it to the test, and migration clients never submit setup.
 - Migration fixture clients upgrade an extracted archived database under a deterministic non-UTC DuckDB timezone and complete full database validation before exposing REST behavior.
 - New clients inject a canonical fake clock unless the caller supplies an explicit clock; client time controls are the app-test source of current time and deadline progression.
 - `FakeClock` deadline waits block without real-time polling, wake when fake time reaches their deadline, and release on runtime cancellation.

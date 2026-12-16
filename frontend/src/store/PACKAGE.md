@@ -6,13 +6,14 @@
 
 ## Implicit Contracts
 
-- After access is granted, restore confirmed setup or check it through REST. A current-generation initialization-required error clears the confirmation and gates the shell again.
+- After access is granted, restore confirmed setup or check it through REST. A cached start uses the household codes from authentication status or login before mounting the shell. Only a cached confirmation without codes needs a protected config read to recover from stale browser state. A current-generation initialization-required error invalidates outstanding authentication checks, clears confirmation and gates the shell again. Setup completion and signing in again after a household has loaded reload the requested location to discard previous household snapshots.
+- After switching between already initialized databases at the same origin, reload every open Mina tab before viewing or entering amounts. This is especially important when authentication is disabled. An open tab can still use the previous household’s currency for amount labels and new entries.
 - Generic transaction-entry launches carry no tab; ledger selects the saved draft tab or Spend. Entry tabs belong to saved drafts, not UI preferences.
 
 - Shortcut groups and help launches stay transient; closing help retains the launch opener for close-time focus restoration.
 
 - Bootstrap installs protected-request invalidation before loading authentication, then settles UI persistence before the app shell replaces its splash state; failure becomes bootstrap state rather than preventing the shell from mounting.
-- Authentication generation rejects late status and logout completions so an older request cannot restore a superseded session state.
+- After logout, disabled authentication keeps the shell only when both household codes still match. Changed or missing codes trigger a clean bootstrap. Authentication generation rejects late status and logout completions so an older request cannot restore a superseded session state.
 - Preference writes update memory first; an IndexedDB failure leaves that value active and records the persistence error.
 - A background transaction-page refresh replaces its snapshot only when it still matches the snapshot captured at refresh start and clears only the page error captured with that snapshot; other loaded pages remain stale until their owner refetches them.
 - Recurring-definition invalidation replaces loaded page identities and marks them stale without discarding their transaction snapshots; inline snapshot updates preserve that staleness until the owning resource refreshes.

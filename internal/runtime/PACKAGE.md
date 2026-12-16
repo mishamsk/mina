@@ -6,18 +6,18 @@
 
 ## Implicit Contracts
 
-- Long-running startup requests setup input only for an uninitialized household and submits it through trusted REST before automatic operations start.
+- Demo startup checks setup input against the REST schema, household rules and fixture currency before schema creation. Long-running startup requests setup input only for an uninitialized household and submits it through trusted REST before automatic operations start.
 - An `App` owns its `AppDB` and background runner; `Close` cancels and joins runner work and bounded pending audit inserts before closing the database.
 - One app-local read/write lease gives reference and reusable-definition mutations exclusive access and reference-dependent writes shared access; exchange-rate and recurring-state writers have separate app-local exclusive leases.
 - Lock order is the reference lease, then an owner-specific writer lease, then the database transaction; the generic lease combinator preserves that order and propagates exact lease ownership through context.
 - Demo seeding holds every app lease through its single `AppDB` commit and main-cache invalidation; transaction-scoped services reuse those leases and safely re-enter them through the propagated context.
 - Long-running apps alone load online authentication, expose embedded MCP at `/mcp`, and can start automatic operations. One-shot apps skip startup validation and automatic operations; migration apps validate after migration without authentication or operations.
 - Embedded MCP dispatches to the trusted REST handler, then receives MCP-specific API-key protection; it must not be built from the root composed handler.
-- Every app submits the initial dense exchange-rate cache rebuild as unrecorded, best-effort runner work. Exchange-rate loads rebuild that cache and backfill missing transaction `amount_usd` after every non-canceled attempt.
+- Once setup and startup permit it, each app submits the initial dense exchange-rate cache rebuild as unrecorded, best-effort runner work. Exchange-rate loads rebuild that cache and backfill missing transaction `amount_base` after every non-canceled attempt.
 - Built-in Frankfurter-file startup gives the initial cache read 15 minutes and retains the ordinary two-minute allowance to load safe progress afterward; API-only, injected, manual, and scheduled loads keep the ordinary short deadline.
 - Runtime resolves the accounting location, encryption key, and connection limit before delegating database open, migration, and read-only inspection mechanics to `store`.
 - Runtime composes the data-aggregate service's Household, Category, and Tag flow reports from the DuckDB repository, Category/Tag readers, transaction classifier, and runtime clock; each report runs in one transaction that also binds the household config and inflation index readers it uses.
-- Runtime registers the production household config definitions, currently `inflation-index`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
+- Runtime inserts missing writable defaults after migration. Automatic operations wait for both startup and committed household setup.
 - Runtime connects recurring's reference resolver and read-only transaction projector after both services are constructed.
 - Runtime connects the account service's bulk-search seam to transaction-owned common-source and affected-currency facts after both services are constructed.
 - Runtime composes portable API audit persistence into trusted and externally protected REST trees so protection rejections are captured; audit insert failures do not change the determined REST outcome.

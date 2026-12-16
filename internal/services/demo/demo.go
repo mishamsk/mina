@@ -24,8 +24,9 @@ import (
 
 // Dependencies are root demo seeding service dependencies.
 type Dependencies struct {
-	Atomic func(context.Context, func(context.Context, Services) error) error
-	Clock  Clock
+	BaseCurrency func() string
+	Atomic       func(context.Context, func(context.Context, Services) error) error
+	Clock        Clock
 }
 
 // Clock provides the runtime-owned current time for the default seed anchor.
@@ -78,19 +79,38 @@ func NewService(deps Dependencies) *Service {
 	return &Service{deps: deps}
 }
 
+// ValidateMaxMonths checks the optional history window before startup creates a database.
+func ValidateMaxMonths(months *int) error {
+	if months != nil && *months < 1 {
+		return services.InvalidRequest("demo max months must be at least 1")
+	}
+	return nil
+}
+
+// ValidateBaseCurrency checks the unit required by the fixed fixture valuations.
+func ValidateBaseCurrency(currency string) error {
+	if currency != "USD" {
+		return services.Conflict("demo data requires a USD household")
+	}
+	return nil
+}
+
 // Seed creates deterministic demo data ending at anchorDate and bounded by maxMonths.
 // Nil values use the current local civil date and DefaultMaxMonths.
 func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMonths *int) (Summary, error) {
+	if err := ValidateBaseCurrency(s.deps.BaseCurrency()); err != nil {
+		return Summary{}, err
+	}
 	if anchorDate == nil {
 		defaultAnchor := values.LocalCivilDateFromTime(s.deps.Clock.Now())
 		anchorDate = &defaultAnchor
 	}
+	if err := ValidateMaxMonths(maxMonths); err != nil {
+		return Summary{}, err
+	}
 	resolvedMaxMonths := DefaultMaxMonths
 	if maxMonths != nil {
 		resolvedMaxMonths = *maxMonths
-	}
-	if resolvedMaxMonths < 1 {
-		return Summary{}, services.InvalidRequest("demo max months must be at least 1")
 	}
 	if err := ValidateAnchorDate(*anchorDate); err != nil {
 		return Summary{}, err
@@ -987,7 +1007,7 @@ func (b *seedBuilder) rec(
 	memberName string,
 	currency string,
 	amountCents int,
-	amountUSDCents int,
+	amountBaseCents int,
 	categoryFQN string,
 	tagFQNs []string,
 	memo string,
@@ -1016,7 +1036,7 @@ func (b *seedBuilder) rec(
 		MemberID:             memberID,
 		Currency:             currency,
 		Amount:               money(amountCents),
-		AmountUSD:            decimalPtr(money(amountUSDCents)),
+		AmountBase:           decimalPtr(money(amountBaseCents)),
 		CategoryID:           categoryID,
 		TagIDs:               tagIDs,
 		Memo:                 strPtr(memo),

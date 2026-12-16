@@ -57,8 +57,8 @@ func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t 
 	ctx := context.Background()
 	configuration, err := client.REST().ListHouseholdConfigWithResponse(ctx)
 	requireClientResponse(t, "list configuration after migration", err, configuration.StatusCode(), http.StatusOK, configuration.Body)
-	if len(configuration.JSON200.Sections) != 1 || configuration.JSON200.Sections[0].Section != apptest.InflationIndexSection ||
-		string(configuration.JSON200.Sections[0].Value) != `{}` || configuration.JSON200.Sections[0].Revision != 1 {
+	if len(configuration.JSON200.Sections) != 3 || configuration.JSON200.Sections[2].Section != apptest.InflationIndexSection ||
+		string(configuration.JSON200.Sections[2].Value) != `{}` || configuration.JSON200.Sections[2].Revision != 1 {
 		t.Fatalf("migrated configuration sections = %+v, want only the registered defaults", configuration.JSON200.Sections)
 	}
 	transactions, err := client.REST().ListTransactionsWithResponse(ctx, nil)
@@ -78,7 +78,7 @@ func TestMigrationV20AddsHouseholdConfigWithoutChangingExistingAccountingData(t 
 		},
 	})
 	for _, record := range transactions.JSON200.Transactions[0].Records {
-		if record.Source != httpclient.Manual || record.ReconciliationStatus != httpclient.Unreconciled || record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2026-10-01T23:59:59Z")) || record.AmountUsd == nil || *record.AmountUsd != record.Amount {
+		if record.Source != httpclient.Manual || record.ReconciliationStatus != httpclient.Unreconciled || record.PostedDate == nil || !record.PostedDate.Equal(apptest.Timestamp("2026-10-01T23:59:59Z")) || record.AmountBase == nil || *record.AmountBase != record.Amount {
 			t.Fatalf("preserved journal record = %+v", record)
 		}
 	}
@@ -402,7 +402,7 @@ func TestMigrationV21AddsInflationObservationsWithoutChangingExistingAccountingD
 	}
 	for _, record := range transaction.Records {
 		want := map[int64]string{9: "-42.50000000", 10: "42.50000000"}[record.RecordId]
-		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+		if want == "" || record.Amount != want || record.AmountBase == nil || *record.AmountBase != want {
 			t.Fatalf("preserved journal record = %+v", record)
 		}
 	}
@@ -438,7 +438,7 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 	}
 	for _, record := range transaction.Records {
 		want := map[int64]string{6: "-42.50000000", 8: "42.50000000"}[record.AccountId]
-		if want == "" || record.Amount != want || record.AmountUsd == nil || *record.AmountUsd != want {
+		if want == "" || record.Amount != want || record.AmountBase == nil || *record.AmountBase != want {
 			t.Fatalf("preserved journal record = %+v", record)
 		}
 	}
@@ -446,5 +446,49 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 	requireClientResponse(t, "read preserved category", err, category.StatusCode(), http.StatusOK, category.Body)
 	if category.JSON200.Fqn != "Food:Groceries" {
 		t.Fatalf("preserved category = %+v", category.JSON200)
+	}
+}
+
+func TestMigrationV23PreservesValuationsAndPages(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 22, apptest.WithAccountingSchema("MAIN"))
+	setup, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR")})
+	requireClientResponse(t, "reject reassignment after upgrade", err, setup.StatusCode(), http.StatusConflict, setup.Body)
+	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
+	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
+	client.AssertHouseholdConfigValue("inflation-index", `{}`, 1)
+	page := getPage(t, client, "custom_review", nil)
+	if page.Source != httpclient.PageSourceCustom || len(page.Notices) != 0 {
+		t.Fatalf("upgraded page %+v", page)
+	}
+	requireDefinition(t, "upgraded custom page", page.Definition, `{"id":"custom_review","title":"Review","widgets":[{"id":"recent","kind":"transactions","config":{"form":"preview","limit":3,"filter":"category:\"Food:*\"  and initiated>=2025-01-01"}}]}`)
+	assertExchangeRateRateOnDate(t, client, "USD", "EUR", "2025-01-01", "0.80000000")
+	for id, stamp := range map[int64]string{9: "2026-12-16T05:40:16.571711Z", 12: "2026-12-16T05:40:19.049796Z"} {
+		res, err := client.REST().GetTransactionWithResponse(t.Context(), id, nil)
+		requireClientResponse(t, "read upgraded transaction", err, res.StatusCode(), http.StatusOK, res.Body)
+		tx := *res.JSON200
+		if tx.InitiatedDate.String() != "2025-01-01" || !tx.UpdatedAt.Equal(apptest.Timestamp(stamp)) || len(tx.Records) != 2 {
+			t.Fatalf("upgraded transaction %+v", tx)
+		}
+		for i, r := range tx.Records {
+			if r.RecordId != id+1+int64(i) || r.Amount != []string{"-8.00000000", "8.00000000"}[i] || !r.UpdatedAt.Equal(tx.UpdatedAt) {
+				t.Fatalf("record %+v", r)
+			}
+			if id == 9 {
+				assertRecordAmountBase(t, tx, r.AccountId, []string{"-11.12345678", "10.00000000"}[i])
+			} else {
+				assertRecordAmountBaseNil(t, tx, r.AccountId)
+			}
+		}
+	}
+}
+
+func TestMigrationV23EmptyPredecessor(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 22, apptest.WithEmptyMigrationFixture())
+	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
+	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
+	res, err := client.REST().ListTransactionsWithResponse(t.Context(), nil)
+	requireClientResponse(t, "empty upgrade", err, res.StatusCode(), http.StatusOK, res.Body)
+	if res.JSON200.TotalCount != 0 {
+		t.Fatalf("transactions after empty upgrade %s", res.Body)
 	}
 }

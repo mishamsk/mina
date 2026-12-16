@@ -191,10 +191,10 @@ func (s *TransactionStore) MonthTotals(ctx context.Context, monthRange transacti
 			ELSE NULL
 		END AS total_kind,
 		CASE
-			WHEN c.economic_intent = CAST('INCOME' AS `+s.db.accountingName("category_economic_intent")+`) THEN -jr.amount_usd
-			ELSE jr.amount_usd
-		END AS signed_amount_usd,
-		jr.amount_usd
+			WHEN c.economic_intent = CAST('INCOME' AS `+s.db.accountingName("category_economic_intent")+`) THEN -jr.amount_base
+			ELSE jr.amount_base
+		END AS signed_amount_base,
+		jr.amount_base
 	FROM `+s.db.accountingName("journal_record")+` jr
 	JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 	JOIN `+s.db.accountingName("category")+` c ON c.category_id = jr.category_id
@@ -208,15 +208,15 @@ func (s *TransactionStore) MonthTotals(ctx context.Context, monthRange transacti
 )
 SELECT
 	COALESCE(CAST(SUM(CASE
-		WHEN total_kind = 'spend' AND amount_usd IS NOT NULL THEN signed_amount_usd
+		WHEN total_kind = 'spend' AND amount_base IS NOT NULL THEN signed_amount_base
 		ELSE CAST(0 AS DECIMAL(18,8))
-	END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS spend_amount_usd,
-	COALESCE(CAST(SUM(CASE WHEN total_kind = 'spend' AND amount_usd IS NULL THEN 1 ELSE 0 END) AS BIGINT), 0) AS spend_unconverted_count,
+	END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS spend_amount_base,
+	COALESCE(CAST(SUM(CASE WHEN total_kind = 'spend' AND amount_base IS NULL THEN 1 ELSE 0 END) AS BIGINT), 0) AS spend_unconverted_count,
 	COALESCE(CAST(SUM(CASE
-		WHEN total_kind = 'income' AND amount_usd IS NOT NULL THEN signed_amount_usd
+		WHEN total_kind = 'income' AND amount_base IS NOT NULL THEN signed_amount_base
 		ELSE CAST(0 AS DECIMAL(18,8))
-	END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS income_amount_usd,
-	COALESCE(CAST(SUM(CASE WHEN total_kind = 'income' AND amount_usd IS NULL THEN 1 ELSE 0 END) AS BIGINT), 0) AS income_unconverted_count
+	END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS income_amount_base,
+	COALESCE(CAST(SUM(CASE WHEN total_kind = 'income' AND amount_base IS NULL THEN 1 ELSE 0 END) AS BIGINT), 0) AS income_unconverted_count
 FROM classified_records
 WHERE total_kind IS NOT NULL`,
 		civilDateArg(monthRange.Start),
@@ -239,14 +239,14 @@ WHERE total_kind IS NOT NULL`,
 	if err != nil {
 		return transactions.MonthActivityTotals{}, fmt.Errorf("scan month income total: %w", err)
 	}
-	totals.Spend.AmountUSD = parsedSpend
-	totals.Income.AmountUSD = parsedIncome
+	totals.Spend.AmountBase = parsedSpend
+	totals.Income.AmountBase = parsedIncome
 
 	return totals, nil
 }
 
-// BackfillMissingAmountUSD fills every currently resolvable active record in one update.
-func (s *TransactionStore) BackfillMissingAmountUSD(ctx context.Context) error {
+// BackfillMissingAmountBase fills every currently resolvable active record in one update.
+func (s *TransactionStore) BackfillMissingAmountBase(ctx context.Context, base string) error {
 	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `WITH candidate AS (
 	SELECT
@@ -259,12 +259,12 @@ func (s *TransactionStore) BackfillMissingAmountUSD(ctx context.Context) error {
 	JOIN `+s.db.accountingName("transaction")+` AS t
 	  ON t.transaction_id = jr.transaction_id
 	LEFT JOIN `+s.db.runtimeName(denseExchangeRateTableName)+` AS dense
-	  ON dense.from_currency = 'USD'
+	  ON dense.from_currency = ?
 	 AND dense.to_currency = jr.currency
 	 AND dense.effective_date = COALESCE(CAST(jr.posted_date AT TIME ZONE 'UTC' AS DATE), t.initiated_date)
 	WHERE jr.tombstoned_at IS NULL
 	  AND t.tombstoned_at IS NULL
-	  AND jr.amount_usd IS NULL
+	  AND jr.amount_base IS NULL
 ),
 division AS (
 	SELECT
@@ -282,7 +282,7 @@ resolved AS (
 		record_id,
 		currency,
 		CASE
-			WHEN currency = 'USD' THEN amount
+			WHEN currency = ? THEN amount
 			ELSE TRY_CAST((
 				quotient + CASE
 					WHEN abs(remainder) * 2 > division_denominator OR (
@@ -291,32 +291,32 @@ resolved AS (
 					ELSE 0
 				END
 			) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8))
-		END AS amount_usd
+		END AS amount_base
 	FROM division
 ),
 nonzero AS (
-	SELECT record_id, amount_usd
+	SELECT record_id, amount_base
 	FROM resolved
-	WHERE amount_usd IS NOT NULL
-	  AND (currency = 'USD' OR amount_usd <> CAST(0 AS DECIMAL(18,8)))
+	WHERE amount_base IS NOT NULL
+	  AND (currency = ? OR amount_base <> CAST(0 AS DECIMAL(18,8)))
 )
 UPDATE `+s.db.accountingName("journal_record")+` AS target
-SET amount_usd = nonzero.amount_usd,
+SET amount_base = nonzero.amount_base,
     updated_at = CURRENT_TIMESTAMP
 FROM nonzero
 WHERE target.record_id = nonzero.record_id
   AND target.tombstoned_at IS NULL
-  AND target.amount_usd IS NULL
-RETURNING transaction_id`)
+  AND target.amount_base IS NULL
+RETURNING transaction_id`, base, base, base)
 		if err != nil {
-			return fmt.Errorf("backfill missing amount_usd from dense rates: %w", err)
+			return fmt.Errorf("backfill missing amount_base from dense rates: %w", err)
 		}
 		transactionIDs := []int64{}
 		seenTransactionIDs := map[int64]struct{}{}
 		for rows.Next() {
 			var transactionID int64
 			if err := rows.Scan(&transactionID); err != nil {
-				return fmt.Errorf("scan amount_usd backfill transaction: %w", err)
+				return fmt.Errorf("scan amount_base backfill transaction: %w", err)
 			}
 			if _, ok := seenTransactionIDs[transactionID]; ok {
 				continue
@@ -326,10 +326,10 @@ RETURNING transaction_id`)
 		}
 		if err := rows.Err(); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("iterate amount_usd backfill transactions: %w", err)
+			return fmt.Errorf("iterate amount_base backfill transactions: %w", err)
 		}
 		if err := rows.Close(); err != nil {
-			return fmt.Errorf("close amount_usd backfill transactions: %w", err)
+			return fmt.Errorf("close amount_base backfill transactions: %w", err)
 		}
 
 		return touchTransactionsByIDs(ctx, tx, s.db, transactionIDs)
@@ -577,8 +577,8 @@ func (s *TransactionStore) transactionFilterExpressionSQL(expression transaction
 // transaction predicates. Group before comparing, retaining native currencies.
 func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.FilterDecimalTerm, args *[]any) string {
 	column := "candidate.amount"
-	if term.Field == transactions.FilterFieldAmountUSD {
-		column = "candidate.amount_usd"
+	if term.Field == transactions.FilterFieldAmountBase {
+		column = "candidate.amount_base"
 	}
 	condition := "abs(" + column + ") " + filterComparisonSQL(term.Op) + " ?"
 	*args = append(*args, term.Value.LibraryDecimal())
@@ -592,7 +592,7 @@ func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.F
 	}
 	return `EXISTS (
 		WITH classified AS (
-			SELECT jr.transaction_id, jr.currency, jr.amount, jr.amount_usd, a.account_type,
+			SELECT jr.transaction_id, jr.currency, jr.amount, jr.amount_base, a.account_type,
 				` + s.recordRoleExpression() + ` AS role
 			FROM ` + s.db.accountingName("journal_record") + ` jr
 			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
@@ -617,7 +617,7 @@ func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.F
 		)
 		SELECT 1 FROM (
 			SELECT shape, currency, CAST(sum(amount) AS DECIMAL(18,8)) AS amount,
-				CASE WHEN count(amount_usd) = count(*) THEN TRY_CAST(sum(amount_usd) AS DECIMAL(18,8)) END AS amount_usd
+				CASE WHEN count(amount_base) = count(*) THEN TRY_CAST(sum(amount_base) AS DECIMAL(18,8)) END AS amount_base
 			FROM contributions WHERE shape IS NOT NULL GROUP BY shape, currency
 		) candidate WHERE ` + condition + `
 	)`
@@ -1144,13 +1144,13 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 		whereQuery += " AND jr.amount <= ?"
 		args = append(args, opts.AmountMax.LibraryDecimal())
 	}
-	if opts.AmountUSDMin != nil {
-		whereQuery += " AND jr.amount_usd >= ?"
-		args = append(args, opts.AmountUSDMin.LibraryDecimal())
+	if opts.AmountBaseMin != nil {
+		whereQuery += " AND jr.amount_base >= ?"
+		args = append(args, opts.AmountBaseMin.LibraryDecimal())
 	}
-	if opts.AmountUSDMax != nil {
-		whereQuery += " AND jr.amount_usd <= ?"
-		args = append(args, opts.AmountUSDMax.LibraryDecimal())
+	if opts.AmountBaseMax != nil {
+		whereQuery += " AND jr.amount_base <= ?"
+		args = append(args, opts.AmountBaseMax.LibraryDecimal())
 	}
 	if opts.InitiatedDateFrom != nil {
 		whereQuery += " AND tx.initiated_date >= ?"
@@ -1186,7 +1186,7 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 		return services.PaginatedList[transactions.JournalRecord]{}, err
 	}
 
-	query := `SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
+	query := `SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_base, jr.category_id,
 	` + runningBalanceSelect + `, jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
 	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent
 ` + fromQuery + "\n" + runningBalanceJoin + "\n" + whereQuery
@@ -1701,7 +1701,7 @@ func journalRecordMatchesPersist(record transactions.JournalRecord, desired tran
 		optionalEqual(record.MemberID, desired.MemberID) &&
 		record.Currency == desired.Currency &&
 		record.Amount.Cmp(desired.Amount) == 0 &&
-		optionalDecimalEqual(record.AmountUSD, desired.AmountUSD) &&
+		optionalDecimalEqual(record.AmountBase, desired.AmountBase) &&
 		optionalEqual(record.CategoryID, desired.CategoryID) &&
 		equalInt64Sets(record.TagIDs, desired.TagIDs) &&
 		optionalEqual(record.Memo, desired.Memo) &&
@@ -1757,7 +1757,7 @@ func updateJournalRecords(ctx context.Context, tx *sql.Tx, db *AppDB, updates []
 			update.input.MemberID,
 			update.input.Currency,
 			update.input.Amount.LibraryDecimal(),
-			nullableDecimalArg(update.input.AmountUSD),
+			nullableDecimalArg(update.input.AmountBase),
 			update.input.CategoryID,
 		)
 		args = append(args, tagListArgs...)
@@ -1774,7 +1774,7 @@ SET account_id = input.account_id,
     member_id = input.member_id,
     currency = input.currency,
     amount = input.amount,
-    amount_usd = input.amount_usd,
+    amount_base = input.amount_base,
     category_id = input.category_id,
     tag_ids = input.tag_ids,
     memo = input.memo,
@@ -1783,7 +1783,7 @@ SET account_id = input.account_id,
     reconciliation_status = CAST(input.reconciliation_status AS `+db.accountingName("reconciliation_status")+`),
     updated_at = CURRENT_TIMESTAMP
 FROM (VALUES `+strings.Join(rows, ", ")+`) AS input(
-	record_id, account_id, member_id, currency, amount, amount_usd, category_id, tag_ids, memo,
+	record_id, account_id, member_id, currency, amount, amount_base, category_id, tag_ids, memo,
 	pending_date, posted_date, reconciliation_status
 )
 WHERE target.record_id = input.record_id AND target.tombstoned_at IS NULL`, args...); err != nil {
@@ -1846,7 +1846,7 @@ func insertJournalRecords(ctx context.Context, tx *sql.Tx, db *AppDB, transactio
 			record.MemberID,
 			record.Currency,
 			record.Amount.LibraryDecimal(),
-			nullableDecimalArg(record.AmountUSD),
+			nullableDecimalArg(record.AmountBase),
 			record.CategoryID,
 		)
 		args = append(args, tagListArgs...)
@@ -1864,7 +1864,7 @@ func insertJournalRecords(ctx context.Context, tx *sql.Tx, db *AppDB, transactio
 	if _, err := tx.ExecContext(
 		ctx,
 		`INSERT INTO `+db.accountingName("journal_record")+` (
-	transaction_id, account_id, member_id, currency, amount, amount_usd, category_id, tag_ids, memo,
+	transaction_id, account_id, member_id, currency, amount, amount_base, category_id, tag_ids, memo,
 	pending_date, posted_date, reconciliation_status, source, external_id, external_system
 )
 VALUES `+strings.Join(rows, ", "),
@@ -1884,7 +1884,7 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 	var record transactions.JournalRecord
 	var memberID sql.NullInt64
 	var amount duckdb.Decimal
-	var amountUSD sql.Null[duckdb.Decimal]
+	var amountBase sql.Null[duckdb.Decimal]
 	var runningBalance sql.Null[duckdb.Decimal]
 	var tagIDs []any
 	var memo sql.NullString
@@ -1910,7 +1910,7 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 		&memberID,
 		&record.Currency,
 		&amount,
-		&amountUSD,
+		&amountBase,
 		&record.CategoryID,
 		&runningBalance,
 		&tagIDs,
@@ -1938,12 +1938,12 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 		return transactions.JournalRecord{}, fmt.Errorf("scan journal record amount: %w", err)
 	}
 	record.Amount = parsedAmount
-	if amountUSD.Valid {
-		parsedAmountUSD, err := decimalFromDuckDB(amountUSD.V)
+	if amountBase.Valid {
+		parsedAmountBase, err := decimalFromDuckDB(amountBase.V)
 		if err != nil {
-			return transactions.JournalRecord{}, fmt.Errorf("scan journal record amount_usd: %w", err)
+			return transactions.JournalRecord{}, fmt.Errorf("scan journal record amount_base: %w", err)
 		}
-		record.AmountUSD = &parsedAmountUSD
+		record.AmountBase = &parsedAmountBase
 	}
 	if runningBalance.Valid {
 		parsedRunningBalance, err := decimalFromDuckDB(runningBalance.V)
@@ -2010,7 +2010,7 @@ func recordsByTransactionIDs(ctx context.Context, queryer rowsQuerier, db *AppDB
 	}
 	rows, err := queryer.QueryContext(
 		ctx,
-		`SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
+		`SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_base, jr.category_id,
 	CAST(NULL AS DECIMAL(18,8)) AS running_balance,
 	jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
 	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent

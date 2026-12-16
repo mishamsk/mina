@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import type { DisplayAmount, TransactionClass } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { cn } from "@/lib/utils";
+import { baseCurrency } from "@/store/household";
 import { currencyDisplayMarker } from "@/utils/currency";
 
 import { formatDecimalAmount } from "./format";
@@ -19,8 +20,8 @@ interface AmountTextProps {
   readonly overflowTooltip?: boolean;
 }
 
-interface ApproximateUsdAmountProps {
-  readonly amountUsd: string;
+interface ApproximateBaseAmountProps {
+  readonly amountBase: string;
   readonly className?: string;
 }
 
@@ -98,13 +99,13 @@ export const AmountText = ({
   );
 };
 
-export const UnavailableUsdAmountChip = () => (
+export const UnavailableBaseAmountChip = () => (
   <span
     className="bg-card text-muted-foreground inline-flex h-7 max-w-full items-center justify-end overflow-visible border border-[var(--border-ink)] px-2 font-mono font-medium whitespace-nowrap tabular-nums shadow-[var(--shadow-chip)]"
-    data-testid="usd-amount-unavailable-chip"
+    data-testid="base-amount-unavailable-chip"
   >
     <span aria-hidden="true">N/A</span>
-    <span className="sr-only">USD amount unavailable</span>
+    <span className="sr-only">{baseCurrency()} amount unavailable</span>
   </span>
 );
 
@@ -232,17 +233,17 @@ export const MixedAmounts = ({
   );
 };
 
-export const ApproximateUsdAmount = ({
-  amountUsd,
+export const ApproximateBaseAmount = ({
+  amountBase,
   className,
-}: ApproximateUsdAmountProps) => {
-  const formattedAmount = formatDecimalAmount(amountUsd, "USD", {
+}: ApproximateBaseAmountProps) => {
+  const formattedAmount = formatDecimalAmount(amountBase, baseCurrency(), {
     positiveSign: false,
   });
 
   return (
     <span
-      data-testid="approximate-usd-amount"
+      data-testid="approximate-base-amount"
       className={cn(
         "inline-flex max-w-full items-baseline justify-end gap-1 font-mono tabular-nums",
         className,
@@ -252,7 +253,7 @@ export const ApproximateUsdAmount = ({
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {formattedAmount}
       </span>
-      <span className="text-muted-foreground"> USD</span>
+      <span className="text-muted-foreground"> {baseCurrency()}</span>
     </span>
   );
 };

@@ -86,7 +86,7 @@ operations:
     mcp:
       state: exposed
       name: replace
-      description: Replace a complete household config value after reading its current revision; stale revisions fail.
+      description: Replace a writable household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   listPages:
     cli: {state: exposed, name: list}
@@ -128,7 +128,7 @@ operations:
     mcp:
       state: exposed
       name: get_index
-      description: Read the household's chosen CPI index, its readiness (not_configured, no_data, stale, ready), coverage first..last, retrieval time, and the dense monthly series for an optional YYYY-MM range. Use before requesting CPI-adjusted reports.
+      description: Read the household's chosen CPI index, its readiness (unmatched, not_configured, no_data, stale, ready), coverage first..last, retrieval time, and the dense monthly series for an optional YYYY-MM range. Use before requesting CPI-adjusted reports.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   getAccountingHistoryRange:
     cli: {state: exposed, name: accounting-history-range}
@@ -635,7 +635,7 @@ operations:
     mcp:
       state: exposed
       name: list_daily
-      description: Get daily USD exchange rates for historical conversion and rate questions. Results include exact source-date values and bounded interpolated dates; filter by destination currency and inclusive dates, and keep pages bounded with limit (1-500) and offset.
+      description: Get daily household base exchange rates for historical conversion and rate questions. Results include exact source-date values and bounded interpolated dates; filter by destination currency and inclusive dates, and keep pages bounded with limit (1-500) and offset.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   createExchangeRate:
     cli: {state: exposed, name: create}

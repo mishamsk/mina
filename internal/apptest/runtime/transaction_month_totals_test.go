@@ -184,11 +184,11 @@ func deleteTransaction(t *testing.T, client *apptest.Client, transactionID int64
 	}
 }
 
-func assertMonthTotal(t *testing.T, label string, got httpclient.TransactionMonthTotal, wantAmountUSD string, wantUnconverted int64) {
+func assertMonthTotal(t *testing.T, label string, got httpclient.TransactionMonthTotal, wantAmountBase string, wantUnconverted int64) {
 	t.Helper()
 
-	if got.AmountUsd != wantAmountUSD {
-		t.Fatalf("%s amount_usd = %q, want %q", label, got.AmountUsd, wantAmountUSD)
+	if got.AmountBase != wantAmountBase {
+		t.Fatalf("%s amount_base = %q, want %q", label, got.AmountBase, wantAmountBase)
 	}
 	if got.UnconvertedCount != wantUnconverted {
 		t.Fatalf("%s unconverted_count = %d, want %d", label, got.UnconvertedCount, wantUnconverted)

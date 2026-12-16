@@ -10,7 +10,6 @@ import (
 	"github.com/mishamsk/mina/internal/x/refcache"
 )
 
-const usdCurrency = "USD"
 const priorInterpolationBracketLookback = 7 * 24 * time.Hour
 
 var errProviderRequired = errors.New("exchange-rate loading provider is not configured")
@@ -32,19 +31,19 @@ var (
 	ErrMalformedProviderResponse = errors.New("exchange-rate provider response malformed")
 )
 
-// NeededCurrency is one non-USD currency requiring rates.
+// NeededCurrency is one foreign currency requiring rates.
 type NeededCurrency struct {
 	Currency string
 }
 
-// ProviderRate is one provider-returned daily USD conversion rate.
+// ProviderRate is one provider-returned daily base currency conversion rate.
 type ProviderRate struct {
 	Currency      string
 	EffectiveDate values.CivilDate
 	Rate          values.Decimal
 }
 
-// RateProvider loads daily USD rates from an exchange-rate provider boundary.
+// RateProvider loads daily base currency rates from an exchange-rate provider boundary.
 type RateProvider interface {
 	SettledThroughDate(context.Context, string) (values.CivilDate, bool, error)
 	Rates(context.Context, string, values.CivilDate, values.CivilDate) ([]ProviderRate, error)
@@ -53,13 +52,13 @@ type RateProvider interface {
 // Repository provides loader planning and persistence.
 type Repository interface {
 	NeededCurrencies(context.Context) ([]NeededCurrency, error)
-	LatestActiveUSDRateDates(context.Context, []string) (map[string]values.CivilDate, error)
-	EarliestMissingActiveUSDRateDates(context.Context, []string) (map[string]values.CivilDate, error)
+	LatestActiveBaseRateDates(context.Context, []string) (map[string]values.CivilDate, error)
+	EarliestMissingActiveBaseRateDates(context.Context, []string) (map[string]values.CivilDate, error)
 }
 
-// RateWriter persists loaded active USD rates.
+// RateWriter persists loaded active base currency rates.
 type RateWriter interface {
-	UpsertActiveUSDRates(context.Context, []exchangerates.UpsertRate) error
+	UpsertActiveBaseRates(context.Context, []exchangerates.UpsertRate) error
 }
 
 // Clock returns the current process time.
@@ -94,11 +93,11 @@ func (s *Service) Load(ctx context.Context) error {
 		return err
 	}
 	currencies := neededCurrencyCodes(needed)
-	latest, err := s.repo.LatestActiveUSDRateDates(ctx, currencies)
+	latest, err := s.repo.LatestActiveBaseRateDates(ctx, currencies)
 	if err != nil {
 		return err
 	}
-	missing, err := s.repo.EarliestMissingActiveUSDRateDates(ctx, currencies)
+	missing, err := s.repo.EarliestMissingActiveBaseRateDates(ctx, currencies)
 	if err != nil {
 		return err
 	}
@@ -141,7 +140,7 @@ func (s *Service) Load(ctx context.Context) error {
 		return firstErr
 	}
 
-	if err := s.rateWriter.UpsertActiveUSDRates(ctx, upserts); err != nil {
+	if err := s.rateWriter.UpsertActiveBaseRates(ctx, upserts); err != nil {
 		return err
 	}
 
@@ -196,9 +195,6 @@ func (s *Service) window(
 func neededCurrencyCodes(needed []NeededCurrency) []string {
 	currencies := make([]string, 0, len(needed))
 	for _, need := range needed {
-		if need.Currency == usdCurrency {
-			continue
-		}
 		currencies = append(currencies, need.Currency)
 	}
 

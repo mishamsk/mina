@@ -106,7 +106,7 @@ func TestTransactionDirectionalTitleUsesExplicitAndFallbackDisplayLabels(t *test
 	assertTransactionDisplayTitle(t, "cleared display-label spend", *reread.JSON200, "wallet:Everyday → Amazon:flow")
 }
 
-func TestShorthandTransactionCreateOptionalFieldsAmountUSDAndReadShapes(t *testing.T) {
+func TestShorthandTransactionCreateOptionalFieldsAmountBaseAndReadShapes(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createShorthandRefs(client)
 	memo := "Manual coffee"
@@ -153,8 +153,8 @@ func TestShorthandTransactionCreateOptionalFieldsAmountUSDAndReadShapes(t *testi
 			t.Fatalf("source = %q, want %q", record.Source, httpclient.Manual)
 		}
 	}
-	assertRecordAmountUSD(t, created, refs.checkingAccountID, "-7.89000000")
-	assertRecordAmountUSD(t, created, refs.merchantAccountID, "7.89000000")
+	assertRecordAmountBase(t, created, refs.checkingAccountID, "-7.89000000")
+	assertRecordAmountBase(t, created, refs.merchantAccountID, "7.89000000")
 
 	read, err := client.REST().GetTransactionWithResponse(context.Background(), created.TransactionId, nil)
 	if err != nil {
@@ -196,11 +196,11 @@ func TestShorthandTransactionCreateOptionalFieldsAmountUSDAndReadShapes(t *testi
 		Currency:              "EUR",
 		Amount:                "3.21",
 	})
-	assertRecordAmountUSD(t, eur, refs.euroCashAccountID, "-2.91818182")
-	assertRecordAmountUSD(t, eur, refs.euroMerchantAccountID, "2.91818182")
+	assertRecordAmountBase(t, eur, refs.euroCashAccountID, "-2.91818182")
+	assertRecordAmountBase(t, eur, refs.euroMerchantAccountID, "2.91818182")
 }
 
-func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T) {
+func TestShorthandTransactionInfersNonUSDAmountBaseFromExchangeRates(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createShorthandRefs(client)
 
@@ -215,8 +215,8 @@ func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T
 		Currency:              "EUR",
 		Amount:                "11.00",
 	})
-	assertRecordAmountUSD(t, exact, refs.euroCashAccountID, "-10.00000000")
-	assertRecordAmountUSD(t, exact, refs.euroMerchantAccountID, "10.00000000")
+	assertRecordAmountBase(t, exact, refs.euroCashAccountID, "-10.00000000")
+	assertRecordAmountBase(t, exact, refs.euroMerchantAccountID, "10.00000000")
 
 	interpolated := createSpendTransaction(t, client, httpclient.CreateSpendTransactionRequest{
 		InitiatedDate:         apptest.Date("2024-04-06"),
@@ -226,8 +226,8 @@ func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T
 		Currency:              "EUR",
 		Amount:                "11.50",
 	})
-	assertRecordAmountUSD(t, interpolated, refs.euroCashAccountID, "-10.00000000")
-	assertRecordAmountUSD(t, interpolated, refs.euroMerchantAccountID, "10.00000000")
+	assertRecordAmountBase(t, interpolated, refs.euroCashAccountID, "-10.00000000")
+	assertRecordAmountBase(t, interpolated, refs.euroMerchantAccountID, "10.00000000")
 
 	beforeEarliest := createSpendTransaction(t, client, httpclient.CreateSpendTransactionRequest{
 		InitiatedDate:         apptest.Date("2024-03-31"),
@@ -237,8 +237,8 @@ func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T
 		Currency:              "EUR",
 		Amount:                "5.00",
 	})
-	assertRecordAmountUSDNil(t, beforeEarliest, refs.euroCashAccountID)
-	assertRecordAmountUSDNil(t, beforeEarliest, refs.euroMerchantAccountID)
+	assertRecordAmountBaseNil(t, beforeEarliest, refs.euroCashAccountID)
+	assertRecordAmountBaseNil(t, beforeEarliest, refs.euroMerchantAccountID)
 
 	afterLatest := createSpendTransaction(t, client, httpclient.CreateSpendTransactionRequest{
 		InitiatedDate:         apptest.Date("2024-04-12"),
@@ -248,8 +248,8 @@ func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T
 		Currency:              "EUR",
 		Amount:                "5.00",
 	})
-	assertRecordAmountUSDNil(t, afterLatest, refs.euroCashAccountID)
-	assertRecordAmountUSDNil(t, afterLatest, refs.euroMerchantAccountID)
+	assertRecordAmountBaseNil(t, afterLatest, refs.euroCashAccountID)
+	assertRecordAmountBaseNil(t, afterLatest, refs.euroMerchantAccountID)
 
 	cryptoCash := client.Scenario().AccountWithCurrency("crypto:Shorthand:BTC", "C::BTC")
 	cryptoMerchant := client.Scenario().Account("merchant:Shorthand:Crypto")
@@ -261,11 +261,11 @@ func TestShorthandTransactionInfersNonUSDAmountUSDFromExchangeRates(t *testing.T
 		Currency:              "C::BTC",
 		Amount:                "1.00",
 	})
-	assertRecordAmountUSDNil(t, crypto, cryptoCash.AccountId)
-	assertRecordAmountUSDNil(t, crypto, cryptoMerchant.AccountId)
+	assertRecordAmountBaseNil(t, crypto, cryptoCash.AccountId)
+	assertRecordAmountBaseNil(t, crypto, cryptoMerchant.AccountId)
 }
 
-func TestShorthandTransactionUsesInitiatedDateForAmountUSDInference(t *testing.T) {
+func TestShorthandTransactionUsesInitiatedDateForAmountBaseInference(t *testing.T) {
 	client := newSharedClient(t)
 	refs := createShorthandRefs(client)
 	postedDate := apptest.Timestamp("2024-04-02T15:00:00Z")
@@ -282,8 +282,8 @@ func TestShorthandTransactionUsesInitiatedDateForAmountUSDInference(t *testing.T
 		Amount:                "10.00",
 		Settlement:            &httpclient.SettlementIntent{Status: httpclient.SettlementStatusPosted, PostedDate: &postedDate},
 	})
-	assertRecordAmountUSD(t, created, refs.euroCashAccountID, "-10.00000000")
-	assertRecordAmountUSD(t, created, refs.euroMerchantAccountID, "10.00000000")
+	assertRecordAmountBase(t, created, refs.euroCashAccountID, "-10.00000000")
+	assertRecordAmountBase(t, created, refs.euroMerchantAccountID, "10.00000000")
 }
 
 func TestShorthandTransactionValidationErrors(t *testing.T) {
@@ -423,7 +423,7 @@ func TestShorthandTransactionValidationErrors(t *testing.T) {
 		"category_id":             refs.expenseCategoryID,
 		"currency":                "USD",
 		"amount":                  "1.00",
-		"amount_usd":              "1.00",
+		"amount_base":             "1.00",
 	}))
 	if err != nil {
 		t.Fatalf("excluded field request: %v", err)
@@ -667,21 +667,21 @@ func assertRecordAmount(t *testing.T, transaction httpclient.Transaction, accoun
 	}
 }
 
-func assertRecordAmountUSD(t *testing.T, transaction httpclient.Transaction, accountID int64, want string) {
+func assertRecordAmountBase(t *testing.T, transaction httpclient.Transaction, accountID int64, want string) {
 	t.Helper()
 
 	record := transactionRecordByAccount(t, transaction, accountID)
-	if record.AmountUsd == nil || *record.AmountUsd != want {
-		t.Fatalf("record amount_usd for account %d = %v, want %q; records %+v", accountID, record.AmountUsd, want, transaction.Records)
+	if record.AmountBase == nil || *record.AmountBase != want {
+		t.Fatalf("record amount_base for account %d = %v, want %q; records %+v", accountID, record.AmountBase, want, transaction.Records)
 	}
 }
 
-func assertRecordAmountUSDNil(t *testing.T, transaction httpclient.Transaction, accountID int64) {
+func assertRecordAmountBaseNil(t *testing.T, transaction httpclient.Transaction, accountID int64) {
 	t.Helper()
 
 	record := transactionRecordByAccount(t, transaction, accountID)
-	if record.AmountUsd != nil {
-		t.Fatalf("record amount_usd for account %d = %v, want nil; records %+v", accountID, record.AmountUsd, transaction.Records)
+	if record.AmountBase != nil {
+		t.Fatalf("record amount_base for account %d = %v, want nil; records %+v", accountID, record.AmountBase, transaction.Records)
 	}
 }
 

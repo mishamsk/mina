@@ -69,9 +69,10 @@ import {
   unregisterShortcutGroup,
   useTransactionEditModeStore,
 } from "@/store";
+import { baseCurrency } from "@/store/household";
 import { localTodayISODate } from "@/utils/date";
 
-import { AmountText, UnavailableUsdAmountChip } from "./amount-text";
+import { AmountText, UnavailableBaseAmountChip } from "./amount-text";
 import {
   type EditModeSkipSummary,
   summarizeEditModeSkips,
@@ -2128,14 +2129,14 @@ export const TransactionBrowser = ({
                                 <Fragment
                                   key={`${displayAmountKey(amount)}:${index}`}
                                 >
-                                  {!editMode && amountDisplayMode === "usd" ? (
-                                    amount.amount_usd === null ? (
-                                      <UnavailableUsdAmountChip />
+                                  {!editMode && amountDisplayMode === "base" ? (
+                                    amount.amount_base === null ? (
+                                      <UnavailableBaseAmountChip />
                                     ) : (
                                       <AmountText
                                         amount={{
-                                          amount: amount.amount_usd,
-                                          currency: "USD",
+                                          amount: amount.amount_base,
+                                          currency: baseCurrency(),
                                         }}
                                         chip
                                         overflowTooltip

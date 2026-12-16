@@ -166,7 +166,7 @@ FROM seed_transaction_rows
 ORDER BY i;
 
 INSERT INTO journal_record (
-  transaction_id, account_id, member_id, currency, amount, amount_usd, category_id, tag_ids,
+  transaction_id, account_id, member_id, currency, amount, amount_base, category_id, tag_ids,
   memo, pending_date, posted_date, reconciliation_status, source
 )
 SELECT

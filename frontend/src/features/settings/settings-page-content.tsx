@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/features/app-shell";
 import { useCommandPaletteOpen } from "@/store";
+import { household } from "@/store/household";
 
 const SettingsSkeletonRow = () => (
   <div className="grid gap-3 border-t border-[var(--hairline)] pt-4 first:border-t-0 first:pt-0 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)]">
@@ -289,16 +290,35 @@ export const SettingsPageContent = () => {
         titleId="settings-title"
         titleRef={pageTitleRef}
         titleTabIndex={-1}
-        eyebrow="Process configuration"
+        eyebrow="Household and process configuration"
         help={
           <PageHelp label="Settings help">
-            Mina loads configuration once at startup. This page reports the
-            active values and their sources without changing the running process
-            or its config file.
+            Household codes are permanent. Mina loads process configuration once
+            at startup. This page reports the active values and their sources
+            without changing the running process or its config file.
           </PageHelp>
         }
       />
 
+      <Card className="shrink-0">
+        <CardHeader>
+          <h2 className="font-heading text-base font-semibold uppercase">
+            Household
+          </h2>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt>Base currency</dt>
+              <dd className="font-mono font-bold">{household().currency}</dd>
+            </div>
+            <div>
+              <dt>Inflation country</dt>
+              <dd className="font-mono font-bold">{household().country}</dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
       {loading ? <SettingsSkeleton /> : null}
 
       {errorDetails ? (

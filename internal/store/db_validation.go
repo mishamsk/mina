@@ -20,7 +20,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "cc957520143af68c82bebea187be919f226c13a24d57b4683c5b97e9c3b8df6b"
+const PinnedMigrationContentHash = "7c553b90590c6356dda91f5134766088c9273194c0679aaba5a1bdebed0bbfa0"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -202,7 +202,7 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.expectedTransactionRecurringDefinitionFindings,
 		s.nonPositiveExchangeRateFindings,
 		s.zeroAmountFindings,
-		s.zeroAmountUSDFindings,
+		s.zeroAmountBaseFindings,
 		s.tagIDValueFindings,
 		s.negativeCreditLimitFindings,
 		s.unpairedExternalIdentifierFindings,
@@ -697,13 +697,13 @@ func (s *DBValidationStore) zeroAmountFindings(ctx context.Context) ([]dbvalidat
 	return findings, nil
 }
 
-func (s *DBValidationStore) zeroAmountUSDFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+func (s *DBValidationStore) zeroAmountBaseFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	return s.existsFinding(ctx, `SELECT EXISTS (
 	SELECT 1
 	FROM `+s.db.accountingName("journal_record")+`
 	WHERE tombstoned_at IS NULL
-	  AND amount_usd = 0
-)`, dbvalidation.SeverityWarning, "journal_record.amount_usd is zero")
+	  AND amount_base = 0
+)`, dbvalidation.SeverityWarning, "journal_record.amount_base is zero")
 }
 
 func (s *DBValidationStore) tagIDValueFindings(ctx context.Context) ([]dbvalidation.Finding, error) {

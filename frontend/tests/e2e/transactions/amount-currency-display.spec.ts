@@ -20,7 +20,7 @@ const createValuedEurTransaction = async (page: Page): Promise<string> => {
         {
           account_id: fundingAccount.account_id,
           amount: "-30.00",
-          amount_usd: "-33.00",
+          amount_base: "-33.00",
           category_id: null,
           currency: "EUR",
           memo,
@@ -31,7 +31,7 @@ const createValuedEurTransaction = async (page: Page): Promise<string> => {
         {
           account_id: merchantAccount.account_id,
           amount: "30.00",
-          amount_usd: "33.00",
+          amount_base: "33.00",
           category_id: category.category_id,
           currency: "EUR",
           memo,

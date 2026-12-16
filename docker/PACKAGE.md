@@ -28,7 +28,7 @@
 - `install.sh` is noninteractive and defaults to the current directory, `admin@local`, localhost port `8080`, and `ghcr.io/mishamsk/mina:main`; its flags may change those values.
 - It resolves one source commit, downloads that commit's Compose artifacts, creates private config and backup directories, and generates independent administrator-password and database-encryption secrets.
 - The target must be absent or empty and have no Compose containers, network, or named volumes for its deterministic project name. There is no update or overwrite mode.
-- After health succeeds, the installer creates an automation API key through Mina, stores it privately in `.env`, restarts Mina, and verifies authenticated API access. On failure it removes only resources and files it created, so the same fresh install can be retried.
+- After health succeeds, the installer creates an automation API key through Mina, stores it privately in `.env`, restarts Mina, and verifies the key through protected initialization status before setup. On failure it removes only resources and files it created, so the same fresh install can be retried.
 
 ## Image and Compose Contract
 

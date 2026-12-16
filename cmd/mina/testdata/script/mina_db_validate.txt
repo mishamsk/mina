@@ -216,7 +216,7 @@ stderr 'error: invariant: exchange_rate.rate must be positive'
 duckdbclone $WORK/demo.db $WORK/inv_zero_amount.db
 duckdbexec $WORK/inv_zero_amount.db inv_zero_amount.sql
 exec mina db validate --db $WORK/inv_zero_amount.db --schema demo
-stdout 'warning: invariant: journal_record.amount_usd is zero'
+stdout 'warning: invariant: journal_record.amount_base is zero'
 stdout 'warning: invariant: transaction_template_record.amount is zero'
 
 duckdbclone $WORK/demo.db $WORK/inv_invalid_currency.db

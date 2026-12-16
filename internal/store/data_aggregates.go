@@ -209,8 +209,8 @@ base AS (
 SELECT
 	nominal.initiated_date, nominal.contributor_key, nominal.contributor_fqn, nominal.contributor_label_override,
 	nominal.contributor_category_id, nominal.bar_group,
-	` + adjusted("bar_amount_usd") + ` AS bar_amount_usd,
-	` + adjusted("core_amount_usd") + ` AS core_amount_usd,
+	` + adjusted("bar_amount_base") + ` AS bar_amount_base,
+	` + adjusted("core_amount_base") + ` AS core_amount_base,
 	nominal.unconverted_count,
 	empty_periods.period_start IS NOT NULL AS empty_period
 FROM ` + tables.nominalComponents + ` nominal
@@ -230,9 +230,9 @@ SELECT
 	ANY_VALUE(contributor_fqn) AS contributor_fqn,
 	ANY_VALUE(contributor_label_override) AS contributor_label_override,
 	ANY_VALUE(contributor_category_id) AS contributor_category_id,
-	CAST(SUM(CASE WHEN empty_period THEN 0 ELSE ABS(COALESCE(bar_amount_usd, 0)) END) AS DECIMAL(18,8)) AS magnitude,
+	CAST(SUM(CASE WHEN empty_period THEN 0 ELSE ABS(COALESCE(bar_amount_base, 0)) END) AS DECIMAL(18,8)) AS magnitude,
 	CAST(SUM(unconverted_count) AS BIGINT) AS unconverted_count,
-	ROW_NUMBER() OVER (ORDER BY SUM(CASE WHEN empty_period THEN 0 ELSE ABS(COALESCE(bar_amount_usd, 0)) END) DESC, contributor_key ASC) AS contributor_rank
+	ROW_NUMBER() OVER (ORDER BY SUM(CASE WHEN empty_period THEN 0 ELSE ABS(COALESCE(bar_amount_base, 0)) END) DESC, contributor_key ASC) AS contributor_rank
 FROM ` + tables.economicComponents + `
 WHERE contributor_key IS NOT NULL
   AND initiated_date >= CAST(? AS DATE)
@@ -324,18 +324,18 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 	}
 	args = append(args, whereArgs...)
 
-	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
+	signedAmountBase := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_base) ELSE ABS(jr.amount_base) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"
-	barAmount := "-(" + signedAmountUSD + ")"
+	barAmount := "-(" + signedAmountBase + ")"
 	coreAmount := barAmount
 	switch query.Configuration.CoreMetric {
 	case dataaggregates.CoreMetricNetSpend:
 		barGroup = "'net'"
-		barAmount = signedAmountUSD
-		coreAmount = signedAmountUSD
+		barAmount = signedAmountBase
+		coreAmount = signedAmountBase
 	case dataaggregates.CoreMetricNetIncome:
 		barGroup = "'net'"
-		barAmount = "-(" + signedAmountUSD + ")"
+		barAmount = "-(" + signedAmountBase + ")"
 		coreAmount = barAmount
 	}
 	return `SELECT
@@ -346,9 +346,9 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		` + contributorCategoryID + ` AS contributor_category_id,
 		false AS empty_period,
 		` + barGroup + ` AS bar_group,
-		CAST(` + barAmount + ` AS DECIMAL(18,8)) AS bar_amount_usd,
-		CAST(` + coreAmount + ` AS DECIMAL(18,8)) AS core_amount_usd,
-		CAST(CASE WHEN jr.amount_usd IS NULL THEN 1 ELSE 0 END AS BIGINT) AS unconverted_count
+		CAST(` + barAmount + ` AS DECIMAL(18,8)) AS bar_amount_base,
+		CAST(` + coreAmount + ` AS DECIMAL(18,8)) AS core_amount_base,
+		CAST(CASE WHEN jr.amount_base IS NULL THEN 1 ELSE 0 END AS BIGINT) AS unconverted_count
 	FROM ` + matchedTransactions + ` matched
 	JOIN ` + recordTable + ` jr ON jr.transaction_id = matched.transaction_id
 	JOIN ` + accountTable + ` a ON a.account_id = jr.account_id
@@ -364,18 +364,18 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 	FROM generate_series(CAST(? AS DATE) - INTERVAL 13 MONTH, CAST(? AS DATE), INTERVAL 1 MONTH) months(month_start)
 ), month_core AS (
 	SELECT CAST(date_trunc('month', initiated_date) AS DATE) AS month_start,
-		CAST(COALESCE(SUM(core_amount_usd), 0) AS DECIMAL(18,8)) AS amount_usd,
+		CAST(COALESCE(SUM(core_amount_base), 0) AS DECIMAL(18,8)) AS amount_base,
 		CAST(SUM(unconverted_count) AS BIGINT) AS unconverted_count
 	FROM ` + tables.economicComponents + ` GROUP BY 1
 ), month_values AS (
 	SELECT spine.month_start,
-		CASE WHEN gaps.month_start IS NULL THEN COALESCE(core.amount_usd, CAST(0 AS DECIMAL(18,8))) END AS amount_usd,
+		CASE WHEN gaps.month_start IS NULL THEN COALESCE(core.amount_base, CAST(0 AS DECIMAL(18,8))) END AS amount_base,
 		COALESCE(core.unconverted_count, 0) AS unconverted_count
 	FROM month_spine spine LEFT JOIN month_core core USING (month_start)
 	LEFT JOIN ` + tables.uncoveredMonths + ` gaps USING (month_start)
 ), month_windows AS (
 	SELECT *,
-		CASE WHEN COUNT(amount_usd) OVER prior_three = 3 THEN SUM(CAST(amount_usd * 100000000::HUGEINT AS HUGEINT)) OVER prior_three END AS trailing_numerator,
+		CASE WHEN COUNT(amount_base) OVER prior_three = 3 THEN SUM(CAST(amount_base * 100000000::HUGEINT AS HUGEINT)) OVER prior_three END AS trailing_numerator,
 		CAST(SUM(unconverted_count) OVER prior_three AS BIGINT) AS trailing_unconverted_count
 	FROM month_values
 	WINDOW prior_three AS (ORDER BY month_start ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING)
@@ -388,7 +388,7 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 				) THEN sign(trailing_numerator)
 				ELSE 0
 			END
-		) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8)) AS trailing_amount_usd
+		) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8)) AS trailing_amount_base
 	FROM month_windows
 ), excluded AS (
 	SELECT
@@ -400,11 +400,11 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 	WHERE matched.initiated_date >= CAST(? AS DATE) - INTERVAL 11 MONTH
 )
 	SELECT
-		strftime(current.month_start, '%Y-%m'), current.amount_usd, current.unconverted_count,
+		strftime(current.month_start, '%Y-%m'), current.amount_base, current.unconverted_count,
 		strftime(current.month_start - INTERVAL 3 MONTH, '%Y-%m'), strftime(current.month_start - INTERVAL 1 MONTH, '%Y-%m'),
-		current.trailing_amount_usd, current.trailing_unconverted_count,
-		strftime(mom.month_start, '%Y-%m'), mom.amount_usd, mom.unconverted_count,
-		strftime(mom_base.month_start, '%Y-%m'), mom_base.amount_usd, mom_base.unconverted_count,
+		current.trailing_amount_base, current.trailing_unconverted_count,
+		strftime(mom.month_start, '%Y-%m'), mom.amount_base, mom.unconverted_count,
+		strftime(mom_base.month_start, '%Y-%m'), mom_base.amount_base, mom_base.unconverted_count,
 		CASE WHEN mom_percentage.denominator = 0 THEN NULL ELSE CAST((
 			mom_percentage.numerator // mom_percentage.denominator + CASE
 				WHEN abs(mom_percentage.numerator % mom_percentage.denominator) * 2 > mom_percentage.denominator OR (
@@ -414,8 +414,8 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 				ELSE 0
 			END
 		) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8)) END,
-		strftime(mom.month_start, '%Y-%m'), mom.amount_usd, mom.unconverted_count,
-		strftime(yoy_base.month_start, '%Y-%m'), yoy_base.amount_usd, yoy_base.unconverted_count,
+		strftime(mom.month_start, '%Y-%m'), mom.amount_base, mom.unconverted_count,
+		strftime(yoy_base.month_start, '%Y-%m'), yoy_base.amount_base, yoy_base.unconverted_count,
 		CASE WHEN yoy_percentage.denominator = 0 THEN NULL ELSE CAST((
 			yoy_percentage.numerator // yoy_percentage.denominator + CASE
 				WHEN abs(yoy_percentage.numerator % yoy_percentage.denominator) * 2 > yoy_percentage.denominator OR (
@@ -432,13 +432,13 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 	JOIN months yoy_base ON yoy_base.month_start = current.month_start - INTERVAL 13 MONTH
 	CROSS JOIN LATERAL (
 		SELECT
-			(CAST(mom.amount_usd * 100000000::HUGEINT AS HUGEINT) - CAST(mom_base.amount_usd * 100000000::HUGEINT AS HUGEINT)) * 10000000000::HUGEINT AS numerator,
-			abs(CAST(mom_base.amount_usd * 100000000::HUGEINT AS HUGEINT)) AS denominator
+			(CAST(mom.amount_base * 100000000::HUGEINT AS HUGEINT) - CAST(mom_base.amount_base * 100000000::HUGEINT AS HUGEINT)) * 10000000000::HUGEINT AS numerator,
+			abs(CAST(mom_base.amount_base * 100000000::HUGEINT AS HUGEINT)) AS denominator
 	) mom_percentage
 	CROSS JOIN LATERAL (
 		SELECT
-			(CAST(mom.amount_usd * 100000000::HUGEINT AS HUGEINT) - CAST(yoy_base.amount_usd * 100000000::HUGEINT AS HUGEINT)) * 10000000000::HUGEINT AS numerator,
-			abs(CAST(yoy_base.amount_usd * 100000000::HUGEINT AS HUGEINT)) AS denominator
+			(CAST(mom.amount_base * 100000000::HUGEINT AS HUGEINT) - CAST(yoy_base.amount_base * 100000000::HUGEINT AS HUGEINT)) * 10000000000::HUGEINT AS numerator,
+			abs(CAST(yoy_base.amount_base * 100000000::HUGEINT AS HUGEINT)) AS denominator
 	) yoy_percentage
 	CROSS JOIN excluded
 	WHERE current.month_start = CAST(? AS DATE)`
@@ -463,9 +463,9 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 		raw    sql.Null[duckdb.Decimal]
 		target **values.Decimal
 	}{
-		{currentAmount, &top.CurrentMonthTotal.AmountUSD}, {averageAmount, &top.TrailingThreeMonthAverage.AmountUSD},
-		{momAmount, &top.MonthOverMonth.Current.AmountUSD}, {momBaseAmount, &top.MonthOverMonth.Baseline.AmountUSD},
-		{yoyAmount, &top.YearOverYear.Current.AmountUSD}, {yoyBaseAmount, &top.YearOverYear.Baseline.AmountUSD},
+		{currentAmount, &top.CurrentMonthTotal.AmountBase}, {averageAmount, &top.TrailingThreeMonthAverage.AmountBase},
+		{momAmount, &top.MonthOverMonth.Current.AmountBase}, {momBaseAmount, &top.MonthOverMonth.Baseline.AmountBase},
+		{yoyAmount, &top.YearOverYear.Current.AmountBase}, {yoyBaseAmount, &top.YearOverYear.Baseline.AmountBase},
 		{momPercent, &top.MonthOverMonth.ChangePercent}, {yoyPercent, &top.YearOverYear.ChangePercent},
 	}
 	for _, target := range decimalTargets {
@@ -581,7 +581,7 @@ func retainedContributorsCTE(tables aggregateTables, query dataaggregates.Query,
 	SELECT
 		CAST(date_trunc('` + unit + `', economic.initiated_date) AS DATE) AS period_start,
 		CASE WHEN ranked.contributor_rank <= ? THEN economic.contributor_key ELSE 'other' END AS series_id,
-		economic.empty_period, economic.bar_group, economic.bar_amount_usd, economic.core_amount_usd, economic.unconverted_count
+		economic.empty_period, economic.bar_group, economic.bar_amount_base, economic.core_amount_base, economic.unconverted_count
 	FROM ` + tables.economicComponents + ` economic
 	LEFT JOIN ` + tables.rankedContributors + ` ranked USING (contributor_key)
 	WHERE economic.initiated_date >= CAST(? AS DATE)
@@ -618,21 +618,21 @@ func (s *DataAggregateStore) flowPeriods(ctx context.Context, tables aggregateTa
 		FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 ` + strings.ToUpper(unit) + `) periods(period_start)
 	), period_core AS (
 		SELECT period_start,
-			CAST(COALESCE(SUM(core_amount_usd) FILTER (WHERE NOT empty_period), 0) AS DECIMAL(18,8)) AS amount_usd,
+			CAST(COALESCE(SUM(core_amount_base) FILTER (WHERE NOT empty_period), 0) AS DECIMAL(18,8)) AS amount_base,
 			CAST(SUM(unconverted_count) AS BIGINT) AS unconverted_count
 		FROM retained_contributors GROUP BY period_start
 	), period_values AS (
 		SELECT spine.period_start, gaps.period_start IS NOT NULL AS empty_period,
-			COALESCE(core.amount_usd, CAST(0 AS DECIMAL(18,8))) AS amount_usd,
+			COALESCE(core.amount_base, CAST(0 AS DECIMAL(18,8))) AS amount_base,
 			COALESCE(core.unconverted_count, 0) AS unconverted_count
 		FROM period_spine spine LEFT JOIN period_core core USING (period_start)
 		LEFT JOIN empty_periods gaps USING (period_start)
 	), period_windows AS (
-		SELECT period_start, amount_usd, unconverted_count,
-			CASE WHEN NOT bool_or(empty_period) OVER prior_three THEN SUM(CAST(amount_usd * 100000000::HUGEINT AS HUGEINT)) OVER prior_three END AS rolling_average_numerator,
+		SELECT period_start, amount_base, unconverted_count,
+			CASE WHEN NOT bool_or(empty_period) OVER prior_three THEN SUM(CAST(amount_base * 100000000::HUGEINT AS HUGEINT)) OVER prior_three END AS rolling_average_numerator,
 			CAST(SUM(unconverted_count) OVER prior_three AS BIGINT) AS rolling_average_unconverted,
 			CASE WHEN NOT bool_or(empty_period AND period_start >= CAST(? AS DATE)) OVER (ORDER BY period_start) THEN
-				CAST(SUM(CASE WHEN period_start >= CAST(? AS DATE) THEN amount_usd ELSE CAST(0 AS DECIMAL(18,8)) END) OVER (ORDER BY period_start) AS DECIMAL(18,8)) END AS rolling_sum_amount,
+				CAST(SUM(CASE WHEN period_start >= CAST(? AS DATE) THEN amount_base ELSE CAST(0 AS DECIMAL(18,8)) END) OVER (ORDER BY period_start) AS DECIMAL(18,8)) END AS rolling_sum_amount,
 			CAST(SUM(CASE WHEN period_start >= CAST(? AS DATE) THEN unconverted_count ELSE 0 END) OVER (ORDER BY period_start) AS BIGINT) AS rolling_sum_unconverted
 		FROM period_values
 		WINDOW prior_three AS (ORDER BY period_start ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING)
@@ -664,7 +664,7 @@ func (s *DataAggregateStore) flowPeriods(ctx context.Context, tables aggregateTa
 			return nil, fmt.Errorf("scan flow-report period: %w", err)
 		}
 		var err error
-		if item.Trend.AmountUSD, err = flowAmount(trend); err != nil {
+		if item.Trend.AmountBase, err = flowAmount(trend); err != nil {
 			return nil, fmt.Errorf("scan flow-report period trend: %w", err)
 		}
 		item.Stacks = []dataaggregates.StackValue{}
@@ -698,7 +698,7 @@ func (s *DataAggregateStore) flowBarGroupTotals(ctx context.Context, tables aggr
 		FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 ` + strings.ToUpper(unit) + `) periods(period_start)
 	)
 	SELECT strftime(spine.period_start, '` + labelFormat + `'), configured.bar_group,
-		CASE WHEN gaps.period_start IS NULL THEN CAST(COALESCE(SUM(retained.bar_amount_usd), 0) AS DECIMAL(18,8)) END,
+		CASE WHEN gaps.period_start IS NULL THEN CAST(COALESCE(SUM(retained.bar_amount_base), 0) AS DECIMAL(18,8)) END,
 		CAST(COALESCE(SUM(retained.unconverted_count), 0) AS BIGINT)
 	FROM period_spine spine CROSS JOIN configured_groups configured
 	LEFT JOIN empty_periods gaps USING (period_start)
@@ -722,7 +722,7 @@ func (s *DataAggregateStore) flowBarGroupTotals(ctx context.Context, tables aggr
 		if err != nil {
 			return nil, fmt.Errorf("scan flow-report bar-group amount: %w", err)
 		}
-		item.value.AmountUSD = parsed
+		item.value.AmountBase = parsed
 		result = append(result, item)
 	}
 	if err := closeRows(rows, "flow-report bar-group totals"); err != nil {
@@ -741,7 +741,7 @@ func (s *DataAggregateStore) flowStacks(ctx context.Context, tables aggregateTab
 	retained, args := retainedContributorsCTE(tables, query, query.VisibleStart)
 	statement := `WITH ` + retained + `
 	SELECT strftime(period_start, '` + labelFormat + `'), series_id, bar_group,
-		CAST(COALESCE(SUM(bar_amount_usd), 0) AS DECIMAL(18,8)), CAST(SUM(unconverted_count) AS BIGINT)
+		CAST(COALESCE(SUM(bar_amount_base), 0) AS DECIMAL(18,8)), CAST(SUM(unconverted_count) AS BIGINT)
 	FROM retained_contributors WHERE NOT empty_period
 	GROUP BY period_start, series_id, bar_group ORDER BY period_start, bar_group, series_id`
 	rows, err := s.db.query().QueryContext(ctx, statement, args...)
@@ -762,7 +762,7 @@ func (s *DataAggregateStore) flowStacks(ctx context.Context, tables aggregateTab
 		if err != nil {
 			return nil, fmt.Errorf("scan flow-report stack amount: %w", err)
 		}
-		item.value.AmountUSD = parsed
+		item.value.AmountBase = parsed
 		result = append(result, item)
 	}
 	if err := closeRows(rows, "flow-report stacks"); err != nil {

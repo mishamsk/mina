@@ -451,8 +451,8 @@ WHERE transaction_id = ? AND recurring_definition_id IS NOT NULL AND lifecycle_s
 			return services.ErrConflict
 		}
 		for _, valuation := range valuations {
-			result, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+` SET amount_usd = ?
-WHERE record_id = ? AND transaction_id = ? AND tombstoned_at IS NULL`, nullableDecimalArg(valuation.AmountUSD), valuation.ID, id)
+			result, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+` SET amount_base = ?
+WHERE record_id = ? AND transaction_id = ? AND tombstoned_at IS NULL`, nullableDecimalArg(valuation.AmountBase), valuation.ID, id)
 			if err != nil {
 				return fmt.Errorf("revalue expected recurring transaction record: %w", err)
 			}

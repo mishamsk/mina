@@ -118,7 +118,7 @@ type JournalRecord struct {
 	MemberID                    *int64
 	Currency                    string
 	Amount                      values.Decimal
-	AmountUSD                   *values.Decimal
+	AmountBase                  *values.Decimal
 	RunningBalance              *values.Decimal
 	CategoryID                  *int64
 	EconomicIntent              categories.CategoryEconomicIntent
@@ -163,7 +163,7 @@ type JournalRecordInput struct {
 	MemberID             *int64
 	Currency             string
 	Amount               values.Decimal
-	AmountUSD            *values.Decimal
+	AmountBase           *values.Decimal
 	CategoryID           *int64
 	TagIDs               []int64
 	Memo                 *string
@@ -197,7 +197,7 @@ type PersistJournalRecordInput struct {
 	MemberID             *int64
 	Currency             string
 	Amount               values.Decimal
-	AmountUSD            *values.Decimal
+	AmountBase           *values.Decimal
 	CategoryID           *int64
 	TagIDs               []int64
 	Memo                 *string
@@ -231,8 +231,8 @@ type RecordSearchOptions struct {
 	ReconciliationStatus  *ReconciliationStatus
 	AmountMin             *values.Decimal
 	AmountMax             *values.Decimal
-	AmountUSDMin          *values.Decimal
-	AmountUSDMax          *values.Decimal
+	AmountBaseMin         *values.Decimal
+	AmountBaseMax         *values.Decimal
 	InitiatedDateFrom     *values.CivilDate
 	InitiatedDateTo       *values.CivilDate
 	PendingDateFrom       *time.Time
@@ -282,9 +282,9 @@ type MonthActivityTotals struct {
 	Income MonthActivityTotal
 }
 
-// MonthActivityTotal is one USD-equivalent aggregate plus unresolved conversion count.
+// MonthActivityTotal is one base currency-equivalent aggregate plus unresolved conversion count.
 type MonthActivityTotal struct {
-	AmountUSD        values.Decimal
+	AmountBase       values.Decimal
 	UnconvertedCount int64
 }
 
@@ -349,11 +349,11 @@ const (
 	TransactionShapeTransfer   TransactionShapeType = "transfer"
 )
 
-// DisplayAmount is a signed native display amount with its stored-value USD equivalent when complete.
+// DisplayAmount is a signed native display amount with its stored-value base currency equivalent when complete.
 type DisplayAmount struct {
-	Currency  string
-	Amount    values.Decimal
-	AmountUSD *values.Decimal
+	Currency   string
+	Amount     values.Decimal
+	AmountBase *values.Decimal
 }
 
 // ExchangeEffectiveRate is the derived rate encoded by the sold and bought exchange legs.
@@ -382,7 +382,7 @@ type Classification struct {
 type SemanticRecord struct {
 	Currency       string
 	Amount         values.Decimal
-	AmountUSD      *values.Decimal
+	AmountBase     *values.Decimal
 	AccountFQN     string
 	AccountType    accounts.AccountType
 	CategoryID     *int64
@@ -412,7 +412,7 @@ type Repository interface {
 	BulkReplaceAccount(context.Context, []BulkAccountReplaceTarget, int64, int64) (int, error)
 	BulkSetSettlement(context.Context, []int64, []*time.Time, []*time.Time) (int, error)
 	BulkSetReconciliation(context.Context, []int64, ReconciliationStatus) (int, error)
-	BackfillMissingAmountUSD(context.Context) error
+	BackfillMissingAmountBase(context.Context, string) error
 }
 
 // AccountReferenceValidator resolves active account references for transaction validation.
@@ -442,9 +442,10 @@ type MemberReferenceValidator interface {
 	ActiveReferenceByName(context.Context, string, members.ReferenceOptions) (members.Reference, error)
 }
 
-// AmountUSDDeriver derives signed USD amounts for generated journal records.
-type AmountUSDDeriver interface {
-	SignedAmountUSD(context.Context, string, values.Decimal, values.CivilDate) (*values.Decimal, error)
+// AmountBaseDeriver derives signed base currency amounts for generated journal records.
+type AmountBaseDeriver interface {
+	BaseCurrency() string
+	SignedAmountBase(context.Context, string, values.Decimal, values.CivilDate) (*values.Decimal, error)
 }
 
 // ReferenceCoordinator coordinates reference-dependent transaction writes with reference mutations.
@@ -465,7 +466,7 @@ type Service struct {
 	categories           CategoryReferenceValidator
 	tags                 TagReferenceValidator
 	members              MemberReferenceValidator
-	amountUSDDeriver     AmountUSDDeriver
+	amountBaseDeriver    AmountBaseDeriver
 	refs                 ReferenceCoordinator
 	clock                Clock
 	currencyUsageChanged func()
@@ -489,7 +490,7 @@ func NewService(
 	categories CategoryReferenceValidator,
 	tags TagReferenceValidator,
 	members MemberReferenceValidator,
-	amountUSDDeriver AmountUSDDeriver,
+	amountBaseDeriver AmountBaseDeriver,
 	refs ReferenceCoordinator,
 	clock Clock,
 	currencyUsageChanged func(),
@@ -500,7 +501,7 @@ func NewService(
 		categories:           categories,
 		tags:                 tags,
 		members:              members,
-		amountUSDDeriver:     amountUSDDeriver,
+		amountBaseDeriver:    amountBaseDeriver,
 		refs:                 refs,
 		clock:                clock,
 		currencyUsageChanged: currencyUsageChanged,
@@ -590,7 +591,7 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (Transaction, e
 	if err := validateCreateSettlementDefaults(input.Records, defaultSettlementDate); err != nil {
 		return Transaction{}, err
 	}
-	if err := s.inferMissingAmountUSD(ctx, &input); err != nil {
+	if err := s.inferMissingAmountBase(ctx, &input); err != nil {
 		return Transaction{}, err
 	}
 
@@ -670,7 +671,7 @@ func (s *Service) Replace(ctx context.Context, id int64, input UpdateInput) (Tra
 		if err := validateTransactionInput(desired, true); err != nil {
 			return err
 		}
-		if err := s.inferReplacementMissingAmountUSD(ctx, &desired, currentByID, recordIDs); err != nil {
+		if err := s.inferReplacementMissingAmountBase(ctx, &desired, currentByID, recordIDs); err != nil {
 			return err
 		}
 		persistInput, err := s.preparePersistInput(ctx, desired, LifecycleStatusActive, s.clock.Now().UTC())
@@ -756,8 +757,8 @@ func desiredReplacement(currentByID map[int64]JournalRecord, input UpdateInput) 
 			record.Source = currentRecord.Source
 			record.ExternalID = currentRecord.ExternalID
 			record.ExternalSystem = currentRecord.ExternalSystem
-			if record.AmountUSD == nil && amountAndCurrencyUnchanged(record, currentRecord) {
-				record.AmountUSD = currentRecord.AmountUSD
+			if record.AmountBase == nil && amountAndCurrencyUnchanged(record, currentRecord) {
+				record.AmountBase = currentRecord.AmountBase
 			}
 		}
 		desired.Records = append(desired.Records, record)
@@ -773,15 +774,15 @@ func (s *Service) notifyCurrencyUsageChanged() {
 	}
 }
 
-func (s *Service) inferMissingAmountUSD(ctx context.Context, input *CreateInput) error {
-	if s.amountUSDDeriver == nil {
-		return errors.New("transactions: amount USD deriver is not configured")
+func (s *Service) inferMissingAmountBase(ctx context.Context, input *CreateInput) error {
+	if s.amountBaseDeriver == nil {
+		return errors.New("transactions: amount base currency deriver is not configured")
 	}
 	for index := range input.Records {
-		if input.Records[index].AmountUSD != nil {
+		if input.Records[index].AmountBase != nil {
 			continue
 		}
-		amountUSD, err := s.amountUSDDeriver.SignedAmountUSD(
+		amountBase, err := s.amountBaseDeriver.SignedAmountBase(
 			ctx,
 			input.Records[index].Currency,
 			input.Records[index].Amount,
@@ -790,15 +791,15 @@ func (s *Service) inferMissingAmountUSD(ctx context.Context, input *CreateInput)
 		if err != nil {
 			return err
 		}
-		input.Records[index].AmountUSD = amountUSD
+		input.Records[index].AmountBase = amountBase
 	}
 
 	return nil
 }
 
-func (s *Service) inferReplacementMissingAmountUSD(ctx context.Context, input *CreateInput, currentByID map[int64]JournalRecord, recordIDs []*int64) error {
+func (s *Service) inferReplacementMissingAmountBase(ctx context.Context, input *CreateInput, currentByID map[int64]JournalRecord, recordIDs []*int64) error {
 	for index := range input.Records {
-		if input.Records[index].AmountUSD != nil {
+		if input.Records[index].AmountBase != nil {
 			continue
 		}
 		if recordIDs[index] != nil {
@@ -807,7 +808,7 @@ func (s *Service) inferReplacementMissingAmountUSD(ctx context.Context, input *C
 				continue
 			}
 		}
-		amountUSD, err := s.amountUSDDeriver.SignedAmountUSD(
+		amountBase, err := s.amountBaseDeriver.SignedAmountBase(
 			ctx,
 			input.Records[index].Currency,
 			input.Records[index].Amount,
@@ -816,7 +817,7 @@ func (s *Service) inferReplacementMissingAmountUSD(ctx context.Context, input *C
 		if err != nil {
 			return err
 		}
-		input.Records[index].AmountUSD = amountUSD
+		input.Records[index].AmountBase = amountBase
 	}
 
 	return nil
@@ -834,9 +835,9 @@ func amountAndCurrencyUnchanged(input JournalRecordInput, current JournalRecord)
 	return input.Currency == current.Currency && input.Amount.Cmp(current.Amount) == 0
 }
 
-// BackfillMissingAmountUSD fills unresolved journal records when amount USD can be derived.
-func (s *Service) BackfillMissingAmountUSD(ctx context.Context) error {
-	return s.repo.BackfillMissingAmountUSD(ctx)
+// BackfillMissingAmountBase fills unresolved journal records when amount base currency can be derived.
+func (s *Service) BackfillMissingAmountBase(ctx context.Context) error {
+	return s.repo.BackfillMissingAmountBase(ctx, s.amountBaseDeriver.BaseCurrency())
 }
 
 // Get returns a transaction with nested journal records by ID.
@@ -1722,7 +1723,7 @@ func (s *Service) preparePersistInput(
 			MemberID:             record.MemberID,
 			Currency:             record.Currency,
 			Amount:               record.Amount,
-			AmountUSD:            record.AmountUSD,
+			AmountBase:           record.AmountBase,
 			CategoryID:           record.CategoryID,
 			TagIDs:               append([]int64{}, record.TagIDs...),
 			Memo:                 record.Memo,
@@ -2215,8 +2216,8 @@ func validateJournalRecord(index int, record JournalRecordInput, allowRecurringS
 	if record.Amount.IsZero() {
 		return services.InvalidRequest(indexedField(index, "amount") + " must be non-zero")
 	}
-	if record.AmountUSD != nil && record.AmountUSD.IsZero() {
-		return services.InvalidRequest(indexedField(index, "amount_usd") + " must be non-zero")
+	if record.AmountBase != nil && record.AmountBase.IsZero() {
+		return services.InvalidRequest(indexedField(index, "amount_base") + " must be non-zero")
 	}
 
 	seenTags := map[int64]struct{}{}

@@ -180,10 +180,10 @@ type ExpectedConfirmation struct {
 	Records       []ExpectedConfirmationRecord
 }
 
-// ExpectedRecordValuation carries one actual-date USD valuation into atomic confirmation.
+// ExpectedRecordValuation carries one actual-date base currency valuation into atomic confirmation.
 type ExpectedRecordValuation struct {
-	ID        int64
-	AmountUSD *values.Decimal
+	ID         int64
+	AmountBase *values.Decimal
 }
 
 // ExpectedTransactionInput contains one catch-up slot and generated record shape.
@@ -244,9 +244,9 @@ type TemplateReader interface {
 	Get(context.Context, int64) (transactiontemplates.Template, error)
 }
 
-// AmountUSDDeriver derives signed USD amounts for generated journal records.
-type AmountUSDDeriver interface {
-	SignedAmountUSD(context.Context, string, values.Decimal, values.CivilDate) (*values.Decimal, error)
+// AmountBaseDeriver derives signed base currency amounts for generated journal records.
+type AmountBaseDeriver interface {
+	SignedAmountBase(context.Context, string, values.Decimal, values.CivilDate) (*values.Decimal, error)
 }
 
 // ReferenceCoordinator coordinates definition mutations with dependent writes.
@@ -269,7 +269,7 @@ type Service struct {
 	tags                 TagReferenceValidator
 	members              MemberReferenceValidator
 	templates            TemplateReader
-	amountUSD            AmountUSDDeriver
+	amountBase           AmountBaseDeriver
 	refs                 ReferenceCoordinator
 	state                StateCoordinator
 	clock                transactions.Clock
@@ -284,7 +284,7 @@ func NewService(
 	tags TagReferenceValidator,
 	members MemberReferenceValidator,
 	templates TemplateReader,
-	amountUSD AmountUSDDeriver,
+	amountBase AmountBaseDeriver,
 	refs ReferenceCoordinator,
 	state StateCoordinator,
 	clock transactions.Clock,
@@ -297,7 +297,7 @@ func NewService(
 		tags:                 tags,
 		members:              members,
 		templates:            templates,
-		amountUSD:            amountUSD,
+		amountBase:           amountBase,
 		refs:                 refs,
 		state:                state,
 		clock:                clock,
@@ -706,11 +706,11 @@ func (s *Service) ConfirmExpected(ctx context.Context, id int64, input ConfirmEx
 		if input.ActualDate != nil {
 			valuations = make([]ExpectedRecordValuation, 0, len(confirmation.Records))
 			for _, record := range confirmation.Records {
-				amountUSD, err := s.amountUSD.SignedAmountUSD(ctx, record.Currency, record.Amount, actualDate)
+				amountBase, err := s.amountBase.SignedAmountBase(ctx, record.Currency, record.Amount, actualDate)
 				if err != nil {
 					return err
 				}
-				valuations = append(valuations, ExpectedRecordValuation{ID: record.ID, AmountUSD: amountUSD})
+				valuations = append(valuations, ExpectedRecordValuation{ID: record.ID, AmountBase: amountBase})
 			}
 		}
 		confirmed, err = s.repo.ConfirmExpectedTransaction(ctx, id, actualDate, valuations, pendingDate, postedDate, now)
@@ -1087,7 +1087,7 @@ func (s *Service) confirmedJournalRecords(ctx context.Context, definition Defini
 func (s *Service) generatedJournalRecordsFromValidatedDefinition(ctx context.Context, definition Definition, scheduledDate values.CivilDate, accountRefs map[int64]accounts.Reference, pendingDate *time.Time, postedDate *time.Time) ([]transactions.PersistJournalRecordInput, error) {
 	records := make([]transactions.PersistJournalRecordInput, 0, len(definition.Records))
 	for _, record := range definition.Records {
-		amountUSD, err := s.amountUSD.SignedAmountUSD(ctx, record.Currency, record.Amount, scheduledDate)
+		amountBase, err := s.amountBase.SignedAmountBase(ctx, record.Currency, record.Amount, scheduledDate)
 		if err != nil {
 			return nil, err
 		}
@@ -1103,7 +1103,7 @@ func (s *Service) generatedJournalRecordsFromValidatedDefinition(ctx context.Con
 			MemberID:             record.MemberID,
 			Currency:             record.Currency,
 			Amount:               record.Amount,
-			AmountUSD:            amountUSD,
+			AmountBase:           amountBase,
 			CategoryID:           record.CategoryID,
 			TagIDs:               slices.Clone(record.TagIDs),
 			Memo:                 record.Memo,

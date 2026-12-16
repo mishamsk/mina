@@ -16,7 +16,16 @@ import (
 
 func TestAuthenticationStartupIsOptionalAndFailsClosed(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
-		client := newSharedClient(t)
+		client := newSharedClient(t, apptest.WithFreshHousehold())
+		status, err := client.REST().GetAuthenticationStatusWithResponse(t.Context())
+		if err != nil || status.JSON200 == nil || status.JSON200.Household != nil {
+			t.Fatalf("uninitialized authentication status = %+v, error %v", status.JSON200, err)
+		}
+		initializeEuro(t, client)
+		status, err = client.REST().GetAuthenticationStatusWithResponse(t.Context())
+		if err != nil || status.JSON200 == nil || status.JSON200.Enabled || status.JSON200.Household == nil || *status.JSON200.Household != (httpclient.HouseholdCodes{BaseCurrency: "EUR", InflationCountry: "DE"}) {
+			t.Fatalf("disabled authentication status = %s, error %v", status.Body, err)
+		}
 		client.Close()
 	})
 
@@ -79,7 +88,7 @@ func TestAuthenticationStartupIsOptionalAndFailsClosed(t *testing.T) {
 
 func TestHouseholdInitialization(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
-	client := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))
+	client := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path), apptest.WithFreshHousehold())
 	rest := client.REST()
 	ctx := t.Context()
 	body := httpclient.InitializationRequest{}
@@ -93,9 +102,23 @@ func TestHouseholdInitialization(t *testing.T) {
 	assertAuthenticationError(t, err, setup.StatusCode(), setup.Body, http.StatusForbidden, "forbidden")
 
 	key := httpclient.BearerTokenEditor(fixture.APIKey)
+	for _, country := range []string{"SU", "AN", "CS", "NT", "YU"} {
+		rejected, err := rest.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{InflationCountry: &country}, key)
+		requireClientResponse(t, "reserved country "+country, err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
+	}
 	status, err = rest.GetInitializationWithResponse(ctx, key)
-	if err != nil || status.JSON200 == nil || !status.JSON200.Initialized {
+	if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
 		t.Fatalf("initialization status = %+v, error %v", status, err)
+	}
+	blocked, err := rest.ListAccountsWithResponse(ctx, nil, key)
+	requireRequestError(t, "blocked read", blocked.StatusCode(), blocked.Body, 409, "initialization_required")
+	requireNoTransportError(t, "blocked read", err)
+	write, err := rest.CreateTagWithResponse(ctx, httpclient.CreateTagRequest{Fqn: "Blocked"}, key)
+	requireNoTransportError(t, "blocked write", err)
+	requireRequestError(t, "blocked write", write.StatusCode(), write.Body, 409, "initialization_required")
+	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, key)
+	if err != nil || setup.JSON200 == nil || !setup.JSON200.Initialized || *setup.JSON200.BaseCurrency != "USD" || *setup.JSON200.InflationCountry != "US" {
+		t.Fatalf("default setup %+v %v", setup, err)
 	}
 	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, key)
 	if err != nil || setup.JSON409 == nil || setup.JSON409.Error.Code != httpclient.APIErrorCodeConflict {
@@ -114,7 +137,7 @@ func TestAuthenticationProtectsRESTAndManagesBrowserSessions(t *testing.T) {
 		t.Fatalf("public health = status %d, error %v", health.StatusCode(), err)
 	}
 	status, err := client.REST().GetAuthenticationStatusWithResponse(context.Background())
-	if err != nil || status.StatusCode() != http.StatusOK || !status.JSON200.Enabled || status.JSON200.Authenticated {
+	if err != nil || status.StatusCode() != http.StatusOK || !status.JSON200.Enabled || status.JSON200.Authenticated || status.JSON200.Household != nil {
 		t.Fatalf("public auth status = %+v, status %d, error %v", status.JSON200, status.StatusCode(), err)
 	}
 
@@ -132,7 +155,12 @@ func TestAuthenticationProtectsRESTAndManagesBrowserSessions(t *testing.T) {
 	if err != nil || failedLogin.StatusCode() != http.StatusUnauthorized || failedLogin.JSON401 == nil || failedLogin.JSON401.Error.Code != httpclient.APIErrorCodeUnauthenticated {
 		t.Fatalf("failed login = status %d, error %v, body %s", failedLogin.StatusCode(), err, failedLogin.Body)
 	}
-	cookie := loginCookie(t, client, fixture.Email, fixture.Password)
+	wantCodes := httpclient.HouseholdCodes{BaseCurrency: "USD", InflationCountry: "US"}
+	login, err := client.REST().LoginWithResponse(t.Context(), httpclient.LoginRequest{Email: fixture.Email, Password: &fixture.Password})
+	if err != nil || login.JSON200 == nil || !login.JSON200.Authenticated || login.JSON200.Household == nil || *login.JSON200.Household != wantCodes {
+		t.Fatalf("login = %s, error %v", login.Body, err)
+	}
+	cookie := responseCookie(t, login.HTTPResponse)
 	if !cookie.HttpOnly || cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.MaxAge != 180*24*60*60 {
 		t.Fatalf("session cookie attributes = %+v", cookie)
 	}
@@ -141,7 +169,7 @@ func TestAuthenticationProtectsRESTAndManagesBrowserSessions(t *testing.T) {
 		t.Fatalf("session expiry = %s, want %s", cookie.Expires, wantExpiry)
 	}
 	status, err = client.REST().GetAuthenticationStatusWithResponse(context.Background(), cookieEditor(cookie))
-	if err != nil || status.StatusCode() != http.StatusOK || !status.JSON200.Authenticated || status.JSON200.User == nil || status.JSON200.User.Email != fixture.Email {
+	if err != nil || status.StatusCode() != http.StatusOK || !status.JSON200.Authenticated || status.JSON200.User == nil || status.JSON200.User.Email != fixture.Email || status.JSON200.Household == nil || *status.JSON200.Household != wantCodes {
 		t.Fatalf("authenticated status = %+v, status %d, error %v", status.JSON200, status.StatusCode(), err)
 	}
 
@@ -168,13 +196,13 @@ func TestAuthenticationProtectsRESTAndManagesBrowserSessions(t *testing.T) {
 		t.Fatalf("cleared session cookie = %+v", cleared)
 	}
 	status, err = client.REST().GetAuthenticationStatusWithResponse(context.Background(), cookieEditor(cleared))
-	if err != nil || status.StatusCode() != http.StatusOK || status.JSON200.Authenticated {
+	if err != nil || status.StatusCode() != http.StatusOK || status.JSON200.Authenticated || status.JSON200.Household != nil {
 		t.Fatalf("logged-out status = %+v, status %d, error %v", status.JSON200, status.StatusCode(), err)
 	}
 
 	clock.Advance(180*24*time.Hour + time.Second)
 	status, err = client.REST().GetAuthenticationStatusWithResponse(context.Background(), cookieEditor(cookie))
-	if err != nil || status.JSON200.Authenticated {
+	if err != nil || status.JSON200.Authenticated || status.JSON200.Household != nil {
 		t.Fatalf("expired status = %+v, error %v", status.JSON200, err)
 	}
 	protected, err = client.REST().GetSettingsWithResponse(context.Background(), cookieEditor(cookie))

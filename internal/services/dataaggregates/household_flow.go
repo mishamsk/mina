@@ -70,13 +70,13 @@ const (
 	TrendRollingSum     Trend = "rolling_sum"
 )
 
-// InflationAdjustment identifies the dollar basis of report amounts.
+// InflationAdjustment identifies whether amounts in the household base currency are nominal or CPI-adjusted.
 type InflationAdjustment string
 
 const (
-	// InflationAdjustmentNone reports nominal USD.
+	// InflationAdjustmentNone reports nominal base currency.
 	InflationAdjustmentNone InflationAdjustment = "none"
-	// InflationAdjustmentCPI reports USD of the base month by the household's chosen CPI index.
+	// InflationAdjustmentCPI reports base currency of the base month by the household's chosen CPI index.
 	InflationAdjustmentCPI InflationAdjustment = "cpi"
 )
 
@@ -135,9 +135,9 @@ type AccountingHistoryRange struct {
 	EndDate   values.CivilDate
 }
 
-// MetricValue is one USD-equivalent aggregate and its conversion disclosure. Missing CPI makes the amount nil.
+// MetricValue is one base currency-equivalent aggregate and its conversion disclosure. Missing CPI makes the amount nil.
 type MetricValue struct {
-	AmountUSD        *values.Decimal
+	AmountBase       *values.Decimal
 	UnconvertedCount int64
 }
 
@@ -176,14 +176,14 @@ type BreakdownSeries struct {
 type StackValue struct {
 	SeriesID         string
 	BarGroup         BarGroup
-	AmountUSD        values.Decimal
+	AmountBase       values.Decimal
 	UnconvertedCount int64
 }
 
 // BarGroupTotal is one filtered total across every retained contributor. Empty periods have nil amounts.
 type BarGroupTotal struct {
 	BarGroup         BarGroup
-	AmountUSD        *values.Decimal
+	AmountBase       *values.Decimal
 	UnconvertedCount int64
 }
 
@@ -202,7 +202,7 @@ type ExcludedActivity struct {
 	ExchangeTransactionCount   int64
 }
 
-// InflationDisclosure states the index behind a CPI-adjusted dataset; amounts are USD of BaseMonth.
+// InflationDisclosure states the index behind a CPI-adjusted dataset; amounts are base currency of BaseMonth.
 // The index has a value from First through six months after Last. Source, Area, and AreaLabel are nil when no area is
 // chosen; First, Last, and RetrievedAt are nil when nothing is loaded; BaseMonth is nil when neither the request nor
 // the index names one.

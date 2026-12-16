@@ -8,7 +8,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// DailyRate is one committed dense daily USD exchange rate.
+// DailyRate is one committed dense daily base currency exchange rate.
 type DailyRate struct {
 	FromCurrency  string
 	ToCurrency    string

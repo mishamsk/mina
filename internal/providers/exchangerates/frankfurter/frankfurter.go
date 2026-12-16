@@ -21,10 +21,8 @@ import (
 )
 
 const (
-	baseCurrency          = "USD"
 	cryptoPrefix          = "C::"
 	DefaultHistoryYears   = 10
-	DefaultCacheFileName  = "frankfurter-usd-rates.ndjson"
 	defaultRequestTimeout = 10 * time.Second
 	ndjsonContentType     = "application/x-ndjson"
 	jsonContentType       = "application/json"
@@ -39,6 +37,7 @@ type Clock interface {
 
 // Options controls Frankfurter API providers.
 type Options struct {
+	Base       func() string
 	BaseURL    string
 	HTTPClient *http.Client
 	Clock      Clock
@@ -46,11 +45,13 @@ type Options struct {
 
 // FileOptions controls the Frankfurter NDJSON file provider.
 type FileOptions struct {
-	Path string
+	CacheDir string
+	Base     func() string
 }
 
 // CacheOptions controls one Frankfurter NDJSON cache population attempt.
 type CacheOptions struct {
+	Base       string
 	BaseURL    string
 	Path       string
 	From       values.CivilDate
@@ -60,6 +61,7 @@ type CacheOptions struct {
 
 // TargetedProvider loads requested Frankfurter rates from the API.
 type TargetedProvider struct {
+	base       func() string
 	baseURL    string
 	httpClient *http.Client
 	clock      Clock
@@ -68,6 +70,7 @@ type TargetedProvider struct {
 // NewTargetedProvider creates a Frankfurter targeted API provider.
 func NewTargetedProvider(opts Options) *TargetedProvider {
 	return &TargetedProvider{
+		base:       opts.Base,
 		baseURL:    strings.TrimRight(opts.BaseURL, "/"),
 		httpClient: httpClient(opts.HTTPClient),
 		clock:      opts.Clock,
@@ -79,7 +82,7 @@ func (p *TargetedProvider) SettledThroughDate(_ context.Context, _ string) (valu
 	return values.CivilDateFromTime(p.now().UTC()), true, nil
 }
 
-// Rates fetches daily USD fiat rates from Frankfurter.
+// Rates fetches daily base-currency fiat rates from Frankfurter.
 func (p *TargetedProvider) Rates(
 	ctx context.Context,
 	currency string,
@@ -89,7 +92,7 @@ func (p *TargetedProvider) Rates(
 	if strings.HasPrefix(currency, cryptoPrefix) {
 		return nil, fmt.Errorf("%w: %s", loading.ErrUnsupportedPair, currency)
 	}
-	endpoint, err := ratesURL(p.baseURL, start, end, currency)
+	endpoint, err := ratesURL(p.base(), p.baseURL, start, end, currency)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +102,7 @@ func (p *TargetedProvider) Rates(
 		return nil, err
 	}
 
-	return providerRates(rows, currency)
+	return providerRates(p.base(), rows, currency)
 }
 
 func (p *TargetedProvider) now() time.Time {
@@ -112,27 +115,28 @@ func (p *TargetedProvider) now() time.Time {
 
 // FileProvider loads requested Frankfurter rates from an NDJSON cache file.
 type FileProvider struct {
-	path string
+	opts FileOptions
 }
 
 // NewFileProvider creates a Frankfurter NDJSON file provider.
 func NewFileProvider(opts FileOptions) *FileProvider {
-	return &FileProvider{path: opts.Path}
+	return &FileProvider{opts: opts}
 }
 
 // SettledThroughDate returns the final row date in the cache.
 func (p *FileProvider) SettledThroughDate(ctx context.Context, _ string) (values.CivilDate, bool, error) {
-	if p.path == "" {
+	path, err := CachePath(p.opts.CacheDir, p.opts.Base())
+	if err != nil {
 		return values.CivilDate{}, false, loading.ErrInvalidProviderConfig
 	}
-	file, err := os.Open(p.path)
+	file, err := os.Open(path)
 	if err != nil {
 		return values.CivilDate{}, false, fmt.Errorf("%w: open Frankfurter cache: %v", loading.ErrProviderUnavailable, err)
 	}
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(ctx, file)
+	tail, err := inspectCacheTail(ctx, p.opts.Base(), file)
 	if err != nil {
 		return values.CivilDate{}, false, err
 	}
@@ -143,7 +147,7 @@ func (p *FileProvider) SettledThroughDate(ctx context.Context, _ string) (values
 	return tail.latest, true, nil
 }
 
-// Rates loads daily USD fiat rates from the NDJSON cache file.
+// Rates loads daily base-currency fiat rates from the NDJSON cache file.
 func (p *FileProvider) Rates(
 	ctx context.Context,
 	currency string,
@@ -152,7 +156,7 @@ func (p *FileProvider) Rates(
 ) ([]loading.ProviderRate, error) {
 	rows := []rateRow{}
 	err := p.scan(ctx, func(row rateRow) error {
-		if row.Base != baseCurrency || row.Quote != currency {
+		if row.Base != p.opts.Base() || row.Quote != currency {
 			return nil
 		}
 		date, err := values.ParseCivilDate(row.Date)
@@ -170,14 +174,15 @@ func (p *FileProvider) Rates(
 		return nil, err
 	}
 
-	return providerRates(rows, currency)
+	return providerRates(p.opts.Base(), rows, currency)
 }
 
 func (p *FileProvider) scan(ctx context.Context, fn func(rateRow) error) error {
-	if p.path == "" {
+	path, err := CachePath(p.opts.CacheDir, p.opts.Base())
+	if err != nil {
 		return loading.ErrInvalidProviderConfig
 	}
-	file, err := os.Open(p.path)
+	file, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("%w: open Frankfurter cache: %v", loading.ErrProviderUnavailable, err)
 	}
@@ -211,12 +216,12 @@ func (p *FileProvider) scan(ctx context.Context, fn func(rateRow) error) error {
 }
 
 // CachePath returns the Frankfurter cache file path under Mina's app cache directory.
-func CachePath(cacheDir string) (string, error) {
+func CachePath(cacheDir, base string) (string, error) {
 	if cacheDir == "" {
 		return "", fmt.Errorf("%w: Frankfurter cache directory is required", loading.ErrInvalidProviderConfig)
 	}
 
-	return filepath.Join(cacheDir, DefaultCacheFileName), nil
+	return filepath.Join(cacheDir, "frankfurter-"+strings.ToLower(base)+"-rates.ndjson"), nil
 }
 
 // DefaultHistoryWindow returns the default Frankfurter cache history window.
@@ -253,7 +258,7 @@ func PopulateCache(ctx context.Context, opts CacheOptions) error {
 		if !result.hasRows {
 			return err
 		}
-		installed, installErr := installFetchedCache(opts.Path, plan, result)
+		installed, installErr := installFetchedCache(opts.Base, opts.Path, plan, result)
 		if installErr != nil {
 			return fmt.Errorf("%w; install partial Frankfurter cache: %v", err, installErr)
 		}
@@ -266,7 +271,7 @@ func PopulateCache(ctx context.Context, opts CacheOptions) error {
 	if plan.replaceExisting && !result.hasRows {
 		return nil
 	}
-	if _, err := installFetchedCache(opts.Path, plan, result); err != nil {
+	if _, err := installFetchedCache(opts.Base, opts.Path, plan, result); err != nil {
 		return err
 	}
 
@@ -305,7 +310,7 @@ func planCachePopulation(ctx context.Context, opts CacheOptions) (cachePopulatio
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(ctx, file)
+	tail, err := inspectCacheTail(ctx, opts.Base, file)
 	if err != nil {
 		if errors.Is(err, loading.ErrMalformedProviderResponse) {
 			tmpPath, tmpErr := seedCacheTemp(opts.Path, file, 0)
@@ -388,7 +393,7 @@ type cacheFetchResult struct {
 }
 
 func fetchCacheRowsToTemp(ctx context.Context, opts CacheOptions, from values.CivilDate, tempPath string) (cacheFetchResult, error) {
-	endpoint, err := ratesURL(strings.TrimRight(opts.BaseURL, "/"), from, opts.To, "")
+	endpoint, err := ratesURL(opts.Base, strings.TrimRight(opts.BaseURL, "/"), from, opts.To, "")
 	if err != nil {
 		return cacheFetchResult{}, err
 	}
@@ -479,7 +484,7 @@ func fetchCacheRowsToTemp(ctx context.Context, opts CacheOptions, from values.Ci
 
 		return nil
 	}
-	if err := readCacheResponse(ctx, contentType, response.Body, consume); err != nil {
+	if err := readCacheResponse(ctx, opts.Base, contentType, response.Body, consume); err != nil {
 		var readErr cacheReadError
 		if !errors.As(err, &readErr) {
 			return cacheFetchResult{}, err
@@ -505,9 +510,9 @@ func fetchCacheRowsToTemp(ctx context.Context, opts CacheOptions, from values.Ci
 	return result, nil
 }
 
-func readCacheResponse(ctx context.Context, contentType string, reader io.Reader, consume func(rateRow) error) error {
+func readCacheResponse(ctx context.Context, baseCurrency string, contentType string, reader io.Reader, consume func(rateRow) error) error {
 	if contentType == jsonContentType {
-		return readJSONCacheResponse(ctx, reader, consume)
+		return readJSONCacheResponse(ctx, baseCurrency, reader, consume)
 	}
 
 	buffered := bufio.NewReaderSize(reader, cacheIOBufferSize)
@@ -520,7 +525,7 @@ func readCacheResponse(ctx context.Context, contentType string, reader io.Reader
 			return newCacheReadError(ctx, "read Frankfurter cache response", err)
 		}
 		if len(line) > 0 {
-			row, rowErr := decodeRateRowLine(line)
+			row, rowErr := decodeRateRowLine(baseCurrency, line)
 			if rowErr != nil {
 				return rowErr
 			}
@@ -536,7 +541,7 @@ func readCacheResponse(ctx context.Context, contentType string, reader io.Reader
 	}
 }
 
-func readJSONCacheResponse(ctx context.Context, reader io.Reader, consume func(rateRow) error) error {
+func readJSONCacheResponse(ctx context.Context, baseCurrency string, reader io.Reader, consume func(rateRow) error) error {
 	decoder := json.NewDecoder(reader)
 	decoder.UseNumber()
 	start, err := decoder.Token()
@@ -554,7 +559,7 @@ func readJSONCacheResponse(ctx context.Context, reader io.Reader, consume func(r
 		if err := decoder.Decode(&row); err != nil {
 			return mapCacheJSONError(ctx, "decode Frankfurter cache row", err)
 		}
-		if err := validateRateRow(row); err != nil {
+		if err := validateRateRow(baseCurrency, row); err != nil {
 			return err
 		}
 		if err := consume(row); err != nil {
@@ -618,7 +623,7 @@ func (e cacheReadError) Unwrap() error {
 	return e.err
 }
 
-func decodeRateRowLine(line []byte) (rateRow, error) {
+func decodeRateRowLine(baseCurrency string, line []byte) (rateRow, error) {
 	line = bytes.TrimRight(line, "\r\n")
 	if len(line) == 0 {
 		return rateRow{}, nil
@@ -632,14 +637,14 @@ func decodeRateRowLine(line []byte) (rateRow, error) {
 	if decoder.Decode(&struct{}{}) != io.EOF {
 		return rateRow{}, fmt.Errorf("%w: decode Frankfurter cache row: trailing data", loading.ErrMalformedProviderResponse)
 	}
-	if err := validateRateRow(row); err != nil {
+	if err := validateRateRow(baseCurrency, row); err != nil {
 		return rateRow{}, err
 	}
 
 	return row, nil
 }
 
-func validateRateRow(row rateRow) error {
+func validateRateRow(baseCurrency string, row rateRow) error {
 	if row.Base != baseCurrency {
 		return fmt.Errorf("%w: Frankfurter cache row base %q is not %s", loading.ErrMalformedProviderResponse, row.Base, baseCurrency)
 	}
@@ -684,9 +689,9 @@ func validFrankfurterQuoteCode(code string) bool {
 	return true
 }
 
-func installFetchedCache(path string, plan cachePopulationPlan, result cacheFetchResult) (bool, error) {
+func installFetchedCache(baseCurrency string, path string, plan cachePopulationPlan, result cacheFetchResult) (bool, error) {
 	if plan.replaceExisting {
-		ok, err := shouldReplaceCacheFile(path, result.latest)
+		ok, err := shouldReplaceCacheFile(baseCurrency, path, result.latest)
 		if err != nil {
 			return false, fmt.Errorf("%w: inspect Frankfurter cache before install: %v", loading.ErrProviderUnavailable, err)
 		}
@@ -707,11 +712,11 @@ func installFetchedCache(path string, plan cachePopulationPlan, result cacheFetc
 	return installed, nil
 }
 
-func shouldReplaceCacheFile(path string, incomingLatest values.CivilDate) (bool, error) {
+func shouldReplaceCacheFile(baseCurrency string, path string, incomingLatest values.CivilDate) (bool, error) {
 	if incomingLatest.Time().IsZero() {
 		return false, nil
 	}
-	currentLatest, exists, err := latestCacheFileDate(context.Background(), path)
+	currentLatest, exists, err := latestCacheFileDate(context.Background(), baseCurrency, path)
 	if err != nil {
 		if errors.Is(err, loading.ErrMalformedProviderResponse) {
 			return true, nil
@@ -726,7 +731,7 @@ func shouldReplaceCacheFile(path string, incomingLatest values.CivilDate) (bool,
 	return currentLatest.Time().Before(incomingLatest.Time()), nil
 }
 
-func latestCacheFileDate(ctx context.Context, path string) (values.CivilDate, bool, error) {
+func latestCacheFileDate(ctx context.Context, baseCurrency string, path string) (values.CivilDate, bool, error) {
 	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return values.CivilDate{}, false, nil
@@ -737,7 +742,7 @@ func latestCacheFileDate(ctx context.Context, path string) (values.CivilDate, bo
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(ctx, file)
+	tail, err := inspectCacheTail(ctx, baseCurrency, file)
 	if err != nil {
 		return values.CivilDate{}, true, err
 	}
@@ -750,7 +755,7 @@ type cacheTail struct {
 	latestBlockStart int64
 }
 
-func inspectCacheTail(ctx context.Context, file *os.File) (cacheTail, error) {
+func inspectCacheTail(ctx context.Context, baseCurrency string, file *os.File) (cacheTail, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return cacheTail{}, fmt.Errorf("%w: stat Frankfurter cache: %v", loading.ErrProviderUnavailable, err)
@@ -769,7 +774,7 @@ func inspectCacheTail(ctx context.Context, file *os.File) (cacheTail, error) {
 			return cacheTail{}, err
 		}
 		before = start
-		row, err := decodeRateRowLine(line)
+		row, err := decodeRateRowLine(baseCurrency, line)
 		if err != nil {
 			return cacheTail{}, err
 		}
@@ -871,7 +876,7 @@ type rateRow struct {
 	Rate  json.Number `json:"rate"`
 }
 
-func providerRates(rows []rateRow, currency string) ([]loading.ProviderRate, error) {
+func providerRates(baseCurrency string, rows []rateRow, currency string) ([]loading.ProviderRate, error) {
 	result := make([]loading.ProviderRate, 0, len(rows))
 	for _, row := range rows {
 		if row.Base != baseCurrency || row.Quote != currency {
@@ -895,7 +900,7 @@ func providerRates(rows []rateRow, currency string) ([]loading.ProviderRate, err
 	return result, nil
 }
 
-func ratesURL(baseURL string, start values.CivilDate, end values.CivilDate, quote string) (string, error) {
+func ratesURL(baseCurrency string, baseURL string, start values.CivilDate, end values.CivilDate, quote string) (string, error) {
 	endpoint, err := url.Parse(baseURL + "/rates")
 	if err != nil {
 		return "", fmt.Errorf("%w: parse Frankfurter URL: %v", loading.ErrInvalidProviderConfig, err)

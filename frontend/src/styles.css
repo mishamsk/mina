@@ -575,7 +575,7 @@
       .transactions-amount-column
       :is(
         [data-testid="amount-chip"],
-        [data-testid="usd-amount-unavailable-chip"]
+        [data-testid="base-amount-unavailable-chip"]
       ) {
       padding-right: 0 !important;
       padding-left: 0 !important;

@@ -25,17 +25,17 @@ func TestTransactionSemanticAmountFilters(t *testing.T) {
 		semanticRecord(f.restaurant.AccountId, "1", "EUR", &f.expense.CategoryId),
 	}
 	for i := range usdOverflow {
-		usdOverflow[i].AmountUsd = apptest.StringPtr("6000000000")
+		usdOverflow[i].AmountBase = apptest.StringPtr("6000000000")
 	}
 	converted := []httpclient.CreateJournalRecordRequest{
 		semanticRecord(f.cashEUR.AccountId, "-19.5", "EUR", nil), semanticRecord(f.restaurant.AccountId, "19.5", "EUR", &f.expense.CategoryId),
 	}
-	converted[0].AmountUsd = apptest.StringPtr("-25")
-	converted[1].AmountUsd = apptest.StringPtr("25")
+	converted[0].AmountBase = apptest.StringPtr("-25")
+	converted[1].AmountBase = apptest.StringPtr("25")
 	partial := []httpclient.CreateJournalRecordRequest{
 		semanticRecord(f.cashEUR.AccountId, "-19.5", "EUR", nil), semanticRecord(f.restaurant.AccountId, "9.75", "EUR", &f.expense.CategoryId), semanticRecord(f.restaurant.AccountId, "9.75", "EUR", &f.expense.CategoryId),
 	}
-	partial[1].AmountUsd = apptest.StringPtr("9.75")
+	partial[1].AmountBase = apptest.StringPtr("9.75")
 
 	examples := []struct {
 		name    string
@@ -44,46 +44,46 @@ func TestTransactionSemanticAmountFilters(t *testing.T) {
 	}{
 		{"income", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "19.50", "USD", nil), semanticRecord(f.employer.AccountId, "-19.50", "USD", &f.salary.CategoryId),
-		}, []string{"amount=19..20", "amount=19..20USD", "amount_usd=19..20", "amount>19 and amount<20", "amount>=19.5", "amount<=19.5", "amount=19.5..19.5", "not amount=20"}, []string{"amount=18", "amount=100", "amount>19.5", "amount<19.5", "not amount=19..20"}},
+		}, []string{"amount=19..20", "amount=19..20USD", "amount_base=19..20", "amount>19 and amount<20", "amount>=19.5", "amount<=19.5", "amount=19.5..19.5", "not amount=20"}, []string{"amount=18", "amount=100", "amount>19.5", "amount<19.5", "not amount=19..20"}},
 		{"income outside low", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "18", "USD", nil), semanticRecord(f.employer.AccountId, "-18", "USD", &f.salary.CategoryId),
 		}, []string{"amount=18"}, []string{"amount=19..20"}},
 		{"income outside high", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "100", "USD", nil), semanticRecord(f.employer.AccountId, "-100", "USD", &f.salary.CategoryId),
 		}, []string{"amount=100"}, []string{"amount=19..20"}},
-		{"converted currency", converted, []string{"currency:EUR and amount=19..20", "currency:EUR and amount_usd=25", "amount_usd=25..25"}, []string{"amount_usd=19..20", "currency:USD and amount_usd=25"}},
-		{"partial USD", partial, []string{"amount=19..20", "not amount_usd>=0"}, []string{"amount_usd>=0", "amount_usd=9.75"}},
+		{"converted currency", converted, []string{"currency:EUR and amount=19..20", "currency:EUR and amount_base=25", "amount_base=25..25"}, []string{"amount_base=19..20", "currency:USD and amount_base=25"}},
+		{"partial USD", partial, []string{"amount=19..20", "not amount_base>=0"}, []string{"amount_base>=0", "amount_base=9.75"}},
 
-		{"split spend", split, []string{"amount=100", "amount=100USD", "amount_usd=100", `category:"Food:Groceries" and amount=100USD`, "role:balance and amount=100USD"}, []string{"amount=10", "amount=10USD", "amount=19..20", "amount=100EUR"}},
+		{"split spend", split, []string{"amount=100", "amount=100USD", "amount_base=100", `category:"Food:Groceries" and amount=100USD`, "role:balance and amount=100USD"}, []string{"amount=10", "amount=10USD", "amount=19..20", "amount=100EUR"}},
 		{"spend and lending", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-72", "USD", nil), semanticRecord(f.restaurant.AccountId, "54", "USD", &f.expense.CategoryId), semanticRecord(f.jordan.AccountId, "18", "USD", nil),
-		}, []string{"amount=54", "amount=18", "amount_usd=18", "shape:spend and amount=18"}, []string{"amount=72"}},
+		}, []string{"amount=54", "amount=18", "amount_base=18", "shape:spend and amount=18"}, []string{"amount=72"}},
 		{"independent bounds", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-110", "USD", nil), semanticRecord(f.restaurant.AccountId, "100", "USD", &f.expense.CategoryId), semanticRecord(f.jordan.AccountId, "10", "USD", nil),
-		}, []string{"amount>19 and amount<20", "(amount>=19 and amount<=20)", "amount_usd>19 and amount_usd<20", "not amount=19..20"}, []string{"amount=19..20", "amount_usd=19..20", "amount=110"}},
+		}, []string{"amount>19 and amount<20", "(amount>=19 and amount<=20)", "amount_base>19 and amount_base<20", "not amount=19..20"}, []string{"amount=19..20", "amount_base=19..20", "amount=110"}},
 		{"spend and refund", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-80", "USD", nil), semanticRecord(f.restaurant.AccountId, "100", "USD", &f.expense.CategoryId), semanticRecord(f.supermarket.AccountId, "-20", "USD", &f.groceries.CategoryId),
-		}, []string{"amount=100", "amount=20", "amount_usd=20"}, []string{"amount=80", "amount=120"}},
+		}, []string{"amount=100", "amount=20", "amount_base=20"}, []string{"amount=80", "amount=120"}},
 		{"exchange", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-100", "USD", nil), semanticRecordWithoutSettlement(f.exchange.AccountId, "100", "USD", nil), semanticRecord(f.cashEUR.AccountId, "19.5", "EUR", nil), semanticRecordWithoutSettlement(f.exchange.AccountId, "-19.5", "EUR", nil),
-		}, []string{"amount=100", "amount=19..20", "amount=100USD", "amount=19..20EUR", "amount=19.5eur", "amount>19EUR and amount<20EUR", "currency:USD and amount=19..20", "currency:EUR and amount_usd=100", "currency:USD and currency:EUR and amount=19..20EUR", "(amount=19..20EUR or amount=100USD)", "not amount=19..20USD", "not currency:GBP and amount=19..20EUR"}, []string{"amount=19..20USD", "amount=100EUR", "amount=19..20GBP", "currency:USD and not amount=19..20", "currency:EUR and not amount=19..20EUR", "not currency:EUR and amount=100USD"}},
+		}, []string{"amount=100", "amount=19..20", "amount=100USD", "amount=19..20EUR", "amount=19.5eur", "amount>19EUR and amount<20EUR", "currency:USD and amount=19..20", "currency:EUR and amount_base=100", "currency:USD and currency:EUR and amount=19..20EUR", "(amount=19..20EUR or amount=100USD)", "not amount=19..20USD", "not currency:GBP and amount=19..20EUR"}, []string{"amount=19..20USD", "amount=100EUR", "amount=19..20GBP", "currency:USD and not amount=19..20", "currency:EUR and not amount=19..20EUR", "not currency:EUR and amount=100USD"}},
 		{"party transfer net zero", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.jordan.AccountId, "10", "USD", nil), semanticRecord(f.employerBalance.AccountId, "-10", "USD", nil),
-		}, []string{"amount=0", "amount_usd=0", "amount=0..0"}, []string{"amount=10"}},
+		}, []string{"amount=0", "amount_base=0", "amount=0..0"}, []string{"amount=10"}},
 		{"owned transfer", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-100", "USD", nil), semanticRecord(f.savings.AccountId, "100", "USD", nil),
-		}, []string{"amount=100", "amount=100USD", "amount_usd=100"}, []string{"amount=0", "amount=200"}},
+		}, []string{"amount=100", "amount=100USD", "amount_base=100"}, []string{"amount=0", "amount=200"}},
 		{"adjustment", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "19.5", "USD", nil), semanticRecordWithoutSettlement(f.correction.AccountId, "-19.5", "USD", nil),
-		}, []string{"amount=19..20", "amount_usd=19..20"}, []string{"amount=18"}},
+		}, []string{"amount=19..20", "amount_base=19..20"}, []string{"amount=18"}},
 		{"missing USD", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.cashEUR.AccountId, "-19.5", "EUR", nil), semanticRecord(f.restaurant.AccountId, "19.5", "EUR", &f.expense.CategoryId),
-		}, []string{"amount=19..20", "amount=19..20EUR", "not amount_usd=0..100", "not amount_usd>=0"}, []string{"amount_usd>=0", "amount_usd=0..100"}},
+		}, []string{"amount=19..20", "amount=19..20EUR", "not amount_base=0..100", "not amount_base>=0"}, []string{"amount_base>=0", "amount_base=0..100"}},
 		{"crypto suffix", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.jordan.AccountId, "-0.1", "C::BTC", nil), semanticRecord(f.restaurant.AccountId, "0.1", "C::BTC", &f.expense.CategoryId),
 		}, []string{`amount="0.1C::BTC"`, `amount="0.09..0.11C::BTC"`, `amount="0.1c::BTC"`, `not amount="0.1C::ETH"`}, []string{"amount=0.1USD", `amount="0.1C::btc"`}},
 
-		{"USD overflow", usdOverflow, []string{"amount=2", "not amount_usd>=0", "not amount_usd=0..9999999999"}, []string{"amount_usd>=0", "amount_usd=6000000000"}},
+		{"USD overflow", usdOverflow, []string{"amount=2", "not amount_base>=0", "not amount_base=0..9999999999"}, []string{"amount_base>=0", "amount_base=6000000000"}},
 		{"decimal precision", []httpclient.CreateJournalRecordRequest{
 			semanticRecord(f.checking.AccountId, "-19.00000001", "USD", nil), semanticRecord(f.restaurant.AccountId, "19.00000001", "USD", &f.expense.CategoryId),
 		}, []string{"amount=19.00000001..19.00000002", "amount=19.00000001..19.00000002USD", "amount>19"}, []string{"amount=19", "amount=19..19.00000000"}},
@@ -112,7 +112,7 @@ func TestTransactionSemanticAmountFilters(t *testing.T) {
 
 func TestTransactionAmountFilterValidation(t *testing.T) {
 	client := newSharedClient(t)
-	for _, expression := range []string{"amount=-1", "amount=-0", "amount_usd>-1", "amount=..20", "amount=19..", "amount=19...20", "amount=19..20..21", "amount=20..19", "amount=-1..20", "amount=19..-20", "amount=19..abc", "amount>19..20", "amount=10000000000", "amount=0.000000001", "amount_usd=0..10000000000", "initiated=19..20", "amount=50US", "amount=50USDX", "amount=50ZZZ", "amount=19USD..20USD", "amount=19..20USD..21", "amount_usd=50USD", `amount="50 USD"`, `amount="50C::"`, "amount=-1USD", "amount=20..19USD", "amount=10000000000USD", "amount=0.000000001EUR"} {
+	for _, expression := range []string{"amount=-1", "amount=-0", "amount_base>-1", "amount=..20", "amount=19..", "amount=19...20", "amount=19..20..21", "amount=20..19", "amount=-1..20", "amount=19..-20", "amount=19..abc", "amount>19..20", "amount=10000000000", "amount=0.000000001", "amount_base=0..10000000000", "initiated=19..20", "amount=50US", "amount=50USDX", "amount=50ZZZ", "amount=19USD..20USD", "amount=19..20USD..21", "amount_base=50USD", `amount="50 USD"`, `amount="50C::"`, "amount=-1USD", "amount=20..19USD", "amount=10000000000USD", "amount=0.000000001EUR"} {
 		t.Run(expression, func(t *testing.T) {
 			response, err := client.REST().ListTransactionsWithResponse(context.Background(), &httpclient.ListTransactionsParams{Filter: &expression})
 			requireNoTransportError(t, "invalid amount filter", err)
@@ -184,9 +184,9 @@ func TestTransactionAmountFilterProjectionPagination(t *testing.T) {
 	}{
 		{"amount=19..20", 4}, {"amount=19..20USD", 4}, {"amount=9.75", 0}, {"amount=20.5", 0}, {"amount=1", 4}, {"amount>19 and amount<20", 4},
 		{"currency:USD and (amount=19..20) and initiated>=-1d", 4},
-		{"amount=19..20 and amount_usd=19..20", 2},
-		{"amount=19..20 and not amount_usd=19..20", 2},
-		{"amount=19..20 and not amount_usd>=0", 2},
+		{"amount=19..20 and amount_base=19..20", 2},
+		{"amount=19..20 and not amount_base=19..20", 2},
+		{"amount=19..20 and not amount_base>=0", 2},
 	} {
 		t.Run(example.expression, func(t *testing.T) {
 			response, err := client.REST().ListTransactionsWithResponse(context.Background(), &httpclient.ListTransactionsParams{Filter: &example.expression, AnchorDate: &through, Offset: ptrTo(0), Limit: ptrTo(1)})
