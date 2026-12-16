@@ -129,6 +129,22 @@ const reportDate = (value: string) => {
   return formatter.format(new Date(value));
 };
 
+const instantWithEra = new Intl.DateTimeFormat(undefined, {
+  era: "short",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  second: "numeric",
+});
+const reportInstant = (value: string) => {
+  const date = new Date(value);
+  return date.getFullYear() <= 0
+    ? instantWithEra.format(date)
+    : date.toLocaleString();
+};
+
 const numeric = (type: string) => type === "integer" || type === "decimal";
 const alignment = (type: string) =>
   numeric(type) ? "text-right" : "text-left";
@@ -206,7 +222,7 @@ const Table = ({
                         : numeric(type)
                           ? numberText(cell)
                           : type === "instant"
-                            ? new Date(cell).toLocaleString()
+                            ? reportInstant(cell)
                             : type === "date"
                               ? reportDate(cell)
                               : cell}
