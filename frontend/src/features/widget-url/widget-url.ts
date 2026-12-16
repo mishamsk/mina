@@ -40,8 +40,8 @@ const widgetUrl = (prefix: string, pending = false): WidgetUrl => ({
   write: (params, name, values, defaults) => {
     const key = `${prefix}${name}`;
     const next = new URLSearchParams(params);
-    // An actual search edit, including a clear, must survive a change of default.
-    if (!(pending && name === "q") && sameValues(values, defaults)) {
+    // An explicit edit, including a clear, must survive a change of default.
+    if (!pending && sameValues(values, defaults)) {
       next.delete(key);
     } else if (values.length === 1 && next.has(key)) {
       next.set(key, values[0] ?? "");

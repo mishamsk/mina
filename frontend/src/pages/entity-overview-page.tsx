@@ -1,8 +1,7 @@
 import { Reload } from "pixelarticons/react";
-import { useMemo } from "react";
 import { Link } from "react-router";
 
-import type { EntityOverviewRequest, HouseholdFlowReportQuery } from "@/api";
+import type { EntityOverviewRequest } from "@/api";
 import { PageHelp } from "@/components/page-help";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,16 +43,6 @@ export const EntityOverviewPage = ({
     page.status === "ready"
       ? page.definition.widgets.find((widget) => widget.kind === "flow_report")
       : undefined;
-  // Each definition read yields a new object; the shared overview read follows the configuration's content.
-  const flowConfigKey =
-    flow?.kind === "flow_report" ? JSON.stringify(flow.config) : undefined;
-  const flowConfig = useMemo(
-    () =>
-      flowConfigKey === undefined
-        ? undefined
-        : (JSON.parse(flowConfigKey) as HouseholdFlowReportQuery),
-    [flowConfigKey],
-  );
   const definitionRequest = page.status === "ready" ? request : undefined;
   const {
     errorMessage,
@@ -64,7 +53,7 @@ export const EntityOverviewPage = ({
     retry,
     showNominal,
     setFlowReportDataset,
-  } = useEntityOverview(definitionRequest, flowConfig, flow?.id);
+  } = useEntityOverview(definitionRequest, flow?.config, flow?.id);
 
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
