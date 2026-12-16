@@ -1164,7 +1164,9 @@ const FlowChart = ({
           />
         </ComposedChart>
       </ChartContainer>
+      {/* A change of displayed grain remounts the window control, discarding a drag draft counted in the other grain. */}
       <FlowWindowControl
+        key={dataset.configuration.grain}
         acceptedAnchor={acceptedAnchor}
         dataset={dataset}
         historyRange={historyRange}
