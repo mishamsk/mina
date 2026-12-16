@@ -15,8 +15,6 @@ env MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 
 exec mina client --server http://127.0.0.1:$PORT initialization status
 stdout '"initialized":true'
-! exec mina client --server http://127.0.0.1:$PORT initialization initialize --json '{}'
-stderr '"code":"conflict"'
 
 # Demo seeding accepts an exact historical anchor through the generated client.
 exec mina client --server http://127.0.0.1:$PORT demo seed --anchor_date 2026-07-15

@@ -15,22 +15,18 @@ type TransactionEntryDraftStorageValue =
   StoredTransactionEntryDraft | TransactionEntryDraft;
 
 interface MinaUiDb extends DBSchema {
-  readonly household: {
-    readonly key: "initialized";
-    readonly value: true;
-  };
   readonly transaction_entry_draft: {
     readonly key: "transaction-entry";
     readonly value: TransactionEntryDraftStorageValue;
   };
   readonly ui_preferences: {
-    readonly key: "preferences";
-    readonly value: UiPreferences;
+    readonly key: "preferences" | "initialized";
+    readonly value: UiPreferences | true;
   };
 }
 
 const databaseName = "mina-ui-state";
-const databaseVersion = 4;
+const databaseVersion = 3;
 const legacySpendEntryKey = "spend-entry";
 const legacySpendEntryStoreName = "spend_entry_draft";
 const preferencesKey = "preferences";
@@ -78,9 +74,6 @@ const migrateTransactionEntryDraftStore = (
 const openMinaUiDb = (): Promise<IDBPDatabase<MinaUiDb>> => {
   databasePromise ??= openDB<MinaUiDb>(databaseName, databaseVersion, {
     upgrade(database, oldVersion, _newVersion, transaction) {
-      if (oldVersion < 4) {
-        database.createObjectStore("household");
-      }
       if (oldVersion < 1) {
         database.createObjectStore("ui_preferences");
       }
@@ -104,7 +97,8 @@ export const readUiPreferences = async (): Promise<
   UiPreferences | undefined
 > => {
   const database = await openMinaUiDb();
-  return database.get("ui_preferences", preferencesKey);
+  const preferences = await database.get("ui_preferences", preferencesKey);
+  return preferences === true ? undefined : preferences;
 };
 
 export const writeUiPreferences = async (
@@ -135,7 +129,7 @@ export const deleteTransactionEntryDraft = async (): Promise<void> => {
 
 export const readInitialization = async (): Promise<boolean> => {
   const database = await openMinaUiDb();
-  return (await database.get("household", "initialized")) === true;
+  return (await database.get("ui_preferences", "initialized")) === true;
 };
 
 export const cacheInitialization = async (
@@ -143,8 +137,8 @@ export const cacheInitialization = async (
 ): Promise<void> => {
   const database = await openMinaUiDb();
   if (initialized) {
-    await database.put("household", true, "initialized");
+    await database.put("ui_preferences", true, "initialized");
   } else {
-    await database.delete("household", "initialized");
+    await database.delete("ui_preferences", "initialized");
   }
 };

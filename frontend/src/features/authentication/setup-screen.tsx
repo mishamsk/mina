@@ -36,7 +36,9 @@ export const SetupScreen = ({
               </p>
             ) : null}
             {checkError ? (
-              <Button onClick={() => void checkInitialization()}>Retry</Button>
+              <Button autoFocus onClick={() => void checkInitialization()}>
+                Retry
+              </Button>
             ) : (
               <form
                 onSubmit={(event) => {
@@ -57,6 +59,7 @@ export const SetupScreen = ({
                   className="w-full"
                 >
                   <Button
+                    autoFocus
                     type="submit"
                     disabled={submitting}
                     className="h-10 w-full"

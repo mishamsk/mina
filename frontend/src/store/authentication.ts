@@ -166,7 +166,10 @@ export const hydrateAuthentication = async (): Promise<void> => {
     false,
     "AuthenticationStore/hydrate",
   );
-  if (!result.data.enabled || result.data.authenticated) {
+  if (
+    (!result.data.enabled || result.data.authenticated) &&
+    !getAuthenticationSnapshot().initialized
+  ) {
     await checkInitialization();
   }
 };

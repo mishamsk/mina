@@ -16,13 +16,14 @@ export const App = () => {
   const { errorMessage, status } = useBootstrapView();
   const authentication = useAuthenticationView();
 
+  const shellVisible =
+    status === "ready" &&
+    authentication.initialized &&
+    (authentication.phase === "authenticated" ||
+      authentication.phase === "disabled");
+
   useEffect(() => {
-    if (
-      status !== "ready" ||
-      !authentication.initialized ||
-      (authentication.phase !== "authenticated" &&
-        authentication.phase !== "disabled")
-    ) {
+    if (!shellVisible) {
       return;
     }
     let retryFrame: number | undefined;
@@ -54,7 +55,7 @@ export const App = () => {
         window.cancelAnimationFrame(retryFrame);
       }
     };
-  }, [authentication.phase, authentication.initialized, status]);
+  }, [shellVisible]);
 
   if (status === "failed") {
     return (
@@ -92,7 +93,7 @@ export const App = () => {
         ) : authentication.checkError ||
           authentication.initialized === false ? (
           <SetupScreen checkError={authentication.checkError} />
-        ) : !authentication.initialized ? (
+        ) : !shellVisible ? (
           <BootstrapSplash />
         ) : (
           <RouterProvider router={router} />
