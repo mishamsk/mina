@@ -55,9 +55,10 @@ const commitFlowSelection = (
   widgetKey: string,
   config: HouseholdFlowReportQuery,
   dataset: HouseholdFlowDataset,
+  anchorDate?: string,
 ) => {
   const controls = householdFlowSelectionQuery(
-    householdFlowSelectionFromDataset(dataset),
+    householdFlowSelectionFromDataset(dataset, { anchor_date: anchorDate }),
   );
   setWidgetResource(
     "householdFlow",
@@ -99,7 +100,7 @@ const loadHouseholdFlow = async (
     );
     return;
   }
-  // A changed CPI disclosure clears exclusions, moving the report to a new request key.
+  // A changed anchor or CPI disclosure clears exclusions, moving the report to a new request key.
   if (
     previous &&
     previous.dataset.configuration.excluded_contributor_ids.length > 0 &&
@@ -114,7 +115,12 @@ const loadHouseholdFlow = async (
         session.controls,
       );
       if (householdFlowRequestKey(current) === key) {
-        commitFlowSelection(widgetKey, session.config, result.data);
+        commitFlowSelection(
+          widgetKey,
+          session.config,
+          result.data,
+          query.anchor_date,
+        );
       }
     }
     return;
@@ -187,12 +193,12 @@ export const useHouseholdFlowWidget = (
   );
 
   const commitDataset = useCallback(
-    (dataset: HouseholdFlowDataset) =>
-      commitFlowSelection(widgetKey, config, dataset),
+    (dataset: HouseholdFlowDataset, selection: HouseholdFlowSelection) =>
+      commitFlowSelection(widgetKey, config, dataset, selection.anchorDate),
     [config, widgetKey],
   );
 
   const retry = () => loadHouseholdFlow(query);
 
-  return { ...view, commitDataset, loadSelection, retry };
+  return { ...view, query, commitDataset, loadSelection, retry };
 };

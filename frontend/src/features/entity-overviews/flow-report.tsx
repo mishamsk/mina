@@ -25,6 +25,7 @@ import type {
   HouseholdFlowDataset,
   HouseholdFlowInflationDisclosure,
   HouseholdFlowMetricValue,
+  HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
 import {
@@ -393,7 +394,7 @@ const BreakdownControl = ({
         >
           Contributors
         </h2>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <Button
             type="button"
             size="xs"
@@ -516,7 +517,7 @@ const BreakdownControl = ({
         </div>
         <div
           aria-label="Breakdown"
-          className="flex gap-1"
+          className="flex flex-wrap gap-1"
           data-testid="flow-breakdown-select"
           role="group"
         >
@@ -588,7 +589,7 @@ const FlowWindowControl = ({
   const [windowValue, setWindowValue] =
     useState<[number, number]>(initialWindow);
   const maximumSteps = grain === "month" ? 23 : undefined;
-  const domainMaximum = domainEnd - domainStart;
+  const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
 
   const updateStructure = (changes: Partial<HouseholdFlowSelection>): void =>
     onSelectionChange({
@@ -670,9 +671,12 @@ const FlowWindowControl = ({
           onValueChange={updateWindow}
           onValueCommit={([start = 0, end = minimumSteps]) =>
             updateStructure({
-              anchorDate: anchorDateFromPeriod(
-                ordinalPeriod(domainStart + end, grain),
-              ),
+              anchorDate:
+                domainStart + end === selectedEnd
+                  ? selection.anchorDate
+                  : anchorDateFromPeriod(
+                      ordinalPeriod(domainStart + end, grain),
+                    ),
               periodCount: end - start + 1,
             })
           }
@@ -787,7 +791,7 @@ const InflationAdjustmentControl = ({
   return (
     <div
       aria-label="Dollars"
-      className="flex gap-1"
+      className="flex flex-wrap gap-1"
       data-testid="flow-inflation-select"
       role="group"
     >
@@ -1164,19 +1168,25 @@ const FlowReportController = ({
   onDatasetChange,
   onRetryReadiness,
   readiness,
+  request,
 }: {
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
+  readonly request?: HouseholdFlowReportQuery;
+  readonly onDatasetChange: (
+    dataset: HouseholdFlowDataset,
+    selection: HouseholdFlowSelection,
+  ) => void;
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
 }) => {
-  const [displayedDataset, setDisplayedDataset] = useState(dataset);
-  const [selection, setSelection] = useState(() =>
-    householdFlowSelectionFromDataset(dataset),
+  const displayedSelection = householdFlowSelectionFromDataset(
+    dataset,
+    request,
   );
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<HouseholdFlowSelection>();
+  const selection = pending ?? displayedSelection;
   const [errorMessage, setErrorMessage] = useState<string>();
   const [historyRange, setHistoryRange] = useState<AccountingHistoryRange>(
     () => ({
@@ -1225,27 +1235,27 @@ const FlowReportController = ({
     });
     return () => {
       historyRangeGeneration.current += 1;
+      requestGeneration.current += 1;
     };
   }, []);
 
   const requestReport = useCallback(
     async (next: HouseholdFlowSelection): Promise<void> => {
       const generation = ++requestGeneration.current;
-      setSelection(next);
-      setLoading(true);
+      setPending(next);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
       const result = await fetchFlowReportForDisplayed(
-        displayedDataset,
+        dataset,
         next,
         load,
         (data) => data,
       );
       if (generation !== requestGeneration.current) return;
-      setLoading(false);
+      setPending(undefined);
       if (!result.data) {
         failedSelection.current = next;
-        setSelection(householdFlowSelectionFromDataset(displayedDataset));
+
         setErrorMessage(
           apiErrorMessage(
             result.error,
@@ -1254,22 +1264,19 @@ const FlowReportController = ({
         );
         return;
       }
-      setDisplayedDataset(result.data);
-      setSelection(householdFlowSelectionFromDataset(result.data));
-      onDatasetChange?.(result.data);
+      onDatasetChange(result.data, next);
     },
-    [displayedDataset, load, onDatasetChange],
+    [dataset, load, onDatasetChange],
   );
 
   // A stored exclusion may name a series the dataset does not return.
-  const includedCount = displayedDataset.breakdown.filter(
+  const includedCount = dataset.breakdown.filter(
     (series) =>
-      !displayedDataset.configuration.excluded_contributor_ids.includes(
+      !dataset.configuration.excluded_contributor_ids.includes(
         series.series_id,
       ),
   ).length;
-  const displayedSelection =
-    householdFlowSelectionFromDataset(displayedDataset);
+
   const contributorActionsDisabled =
     selection.breakdown !== displayedSelection.breakdown ||
     selection.grain !== displayedSelection.grain ||
@@ -1303,7 +1310,7 @@ const FlowReportController = ({
           </Button>
         </div>
       ) : null}
-      {loading ? (
+      {pending ? (
         <span className="sr-only" role="status">
           Updating report…
         </span>
@@ -1311,7 +1318,7 @@ const FlowReportController = ({
       <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
         <BreakdownControl
           categoriesUnavailable={categoriesUnavailable}
-          dataset={displayedDataset}
+          dataset={dataset}
           disabled={contributorActionsDisabled}
           excludedContributorIds={selection.excludedContributorIds}
           onExcludedChange={(excludedContributorIds) =>
@@ -1321,7 +1328,7 @@ const FlowReportController = ({
           selection={selection}
         />
         <FlowChart
-          dataset={displayedDataset}
+          dataset={dataset}
           historyRange={historyRange}
           onRetryReadiness={onRetryReadiness}
           onSelectionChange={(next) => void requestReport(next)}
@@ -1346,13 +1353,13 @@ const FlowReportController = ({
         </div>
       ) : null}
       <div className="flex items-center gap-2 text-xs text-[var(--frame-muted)]">
-        {includedCount === displayedDataset.breakdown.length ? (
+        {includedCount === dataset.breakdown.length ? (
           <Eye aria-hidden="true" />
         ) : (
           <EyeOff aria-hidden="true" />
         )}
-        {includedCount} of {displayedDataset.breakdown.length} contributors
-        included · chart totals and trend reflect these filters.
+        {includedCount} of {dataset.breakdown.length} contributors included ·
+        chart totals and trend reflect these filters.
       </div>
     </div>
   );
@@ -1362,8 +1369,12 @@ interface FlowReportVisualizationProps {
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
-  readonly reportKey?: string;
+  readonly request?: HouseholdFlowReportQuery;
+  readonly onDatasetChange: (
+    dataset: HouseholdFlowDataset,
+    selection: HouseholdFlowSelection,
+  ) => void;
+  readonly reportKey: string;
 }
 
 export const FlowReportVisualization = ({
@@ -1371,23 +1382,14 @@ export const FlowReportVisualization = ({
   dataset,
   load,
   onDatasetChange,
-  reportKey = "household",
+  reportKey,
+  request,
 }: FlowReportVisualizationProps) => {
   const readiness = useInflationIndexReadiness();
-  const [controllerState, setControllerState] = useState(() => ({
-    dataset,
-    generation: 0,
-  }));
-  if (controllerState.dataset !== dataset) {
-    setControllerState({
-      dataset,
-      generation: controllerState.generation + 1,
-    });
-  }
-
   return (
     <FlowReportController
-      key={`${reportKey}:${controllerState.generation}`}
+      key={reportKey}
+      request={request}
       categoriesUnavailable={categoriesUnavailable}
       dataset={dataset}
       load={load}

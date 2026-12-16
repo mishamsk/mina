@@ -737,7 +737,9 @@ export const AppShell = () => {
         const focusTarget = compactNavigationIsVisible
           ? mobileNavigationButtonRef.current
           : visibleRoomyNavigationTarget();
-        focusWithoutTooltip(focusTarget, { preventScroll: true });
+        focusWithoutTooltip(focusTarget, {
+          preventScroll: compactNavigationIsVisible,
+        });
         lastNavigationFocusSurfaceRef.current = destinationSurface;
       });
     };

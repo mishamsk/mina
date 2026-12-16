@@ -15,6 +15,7 @@ interface AmountTextProps {
   readonly tone?: "class-aware" | "neutral";
   readonly transactionClass?: TransactionClass;
   readonly truncate?: boolean;
+  readonly wrap?: boolean;
   readonly overflowTooltip?: boolean;
 }
 
@@ -44,6 +45,7 @@ export const AmountText = ({
   tone = "class-aware",
   transactionClass,
   truncate = false,
+  wrap = false,
 }: AmountTextProps) => {
   const formattedAmount = formatDecimalAmount(amount.amount, amount.currency, {
     positiveSign,
@@ -55,7 +57,12 @@ export const AmountText = ({
       <span className={cn(truncate && "min-w-0 truncate")}>
         {formattedAmount}
       </span>
-      <span className="text-muted-foreground shrink-0 whitespace-pre">
+      <span
+        className={cn(
+          "text-muted-foreground",
+          !wrap && "shrink-0 whitespace-pre",
+        )}
+      >
         {` ${marker}`}
       </span>
     </>
@@ -70,6 +77,8 @@ export const AmountText = ({
           ? "bg-card inline-flex h-7 max-w-full items-center justify-end overflow-visible border border-[var(--border-ink)] px-2 text-right font-medium whitespace-nowrap shadow-[var(--shadow-chip)]"
           : "inline-flex max-w-full text-right whitespace-nowrap",
         chip && truncate && "min-w-0 overflow-hidden",
+        wrap &&
+          "block h-auto min-h-7 content-center wrap-anywhere whitespace-normal",
         tone === "neutral"
           ? "text-foreground"
           : amountClassName(transactionClass),

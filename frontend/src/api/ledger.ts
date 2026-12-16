@@ -392,12 +392,13 @@ export interface HouseholdFlowSelection {
   readonly inflationAdjustment: HouseholdFlowInflationAdjustment;
   readonly namedSeriesCount: number;
   readonly periodCount: number;
-  readonly anchorDate: string;
+  readonly anchorDate?: string;
   readonly trend: HouseholdFlowTrend;
 }
 
 export const householdFlowSelectionFromDataset = (
   dataset: HouseholdFlowDataset,
+  request?: HouseholdFlowReportQuery,
 ): HouseholdFlowSelection => ({
   breakdown: dataset.configuration.breakdown_dimension,
   excludedContributorIds: dataset.configuration.excluded_contributor_ids,
@@ -405,8 +406,9 @@ export const householdFlowSelectionFromDataset = (
   inflationAdjustment: dataset.configuration.inflation_adjustment,
   namedSeriesCount: dataset.configuration.named_series_count,
   periodCount: dataset.configuration.period_count,
-  anchorDate:
-    dataset.configuration.anchor_period.length === 4
+  anchorDate: request
+    ? request.anchor_date
+    : dataset.configuration.anchor_period.length === 4
       ? `${dataset.configuration.anchor_period}-01-01`
       : `${dataset.configuration.anchor_period}-01`,
   trend: dataset.configuration.trend,
@@ -426,7 +428,7 @@ export const householdFlowSelectionQuery = (
   grain: selection.grain,
   inflation_adjustment: selection.inflationAdjustment,
   named_series_count: selection.namedSeriesCount,
-  anchor_date: selection.anchorDate,
+  ...(selection.anchorDate && { anchor_date: selection.anchorDate }),
   period_count: selection.periodCount,
   trend: selection.trend,
 });

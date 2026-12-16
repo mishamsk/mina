@@ -87,7 +87,7 @@ Structure and navigation only; how any of it looks is owned by the theme specifi
 
 A launcher-style command palette (VS Code / Spotlight pattern) is available everywhere via a global shortcut. It serves:
 
-- Navigation: jump to any page and any entity page by typed name — accounts, groups, categories, tags, members, templates.
+- Navigation: jump to built-in pages and find entities by typed name — accounts, groups, categories, tags, members, templates.
 - Account and account-group results open their register with Enter or Transactions filtered to the exact account ID or descendant group scope with Cmd/Ctrl+Enter. A ribbon below the palette frame shows both actions for the active account result in a constant order regardless of held modifiers and describes the combobox for assistive technology. Row selection follows keyboard navigation only; clicking activates the clicked result. Rows keep a fixed height per surface: transaction titles and memos wrap to two lines each, while account paths stay truncated even when active.
 - Entity discovery groups hidden-inclusive ranked results as Accounts, Categories, Tags, and Members; each group preserves backend order, while one viewport-derived shared row limit truncates groups in that surface order.
 - Entry: "new spend / income / refund / transfer / exchange / advanced entry" commands; typing a template name uses backend-ranked template discovery and starts a prefilled entry by stable template ID. Both open the transaction editor modal in place — no navigation.
@@ -265,7 +265,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 
 ### Custom pages
 
-- Agents store custom pages at `/pages/:pageId` from the same widgets as Overview; each page shows its definition title and its widgets in order, with adjacent narrow and wide widgets sharing a row on wide screens and stacking below.
+- Agents save custom pages with `PUT /api/pages/{page_id}` using the same widgets as Overview. Open them from navigation at `/pages/:pageId`. Each page shows its saved title and widgets in order. Adjacent narrow and wide widgets share available rows on wide screens and stack below.
 - A compact transaction preview with a fixed filter shows `Newest <limit> matching <filter>`, says `No transactions match this filter.` when empty instead of `No activity yet.`, and its View all opens Transactions with that filter.
 - A deleted page reads `This page no longer exists.` with a Back to Overview link.
 - A widget whose saved configuration names an entity or path that no longer resolves still loads and shows a warning above its usual result or error naming the saved field.

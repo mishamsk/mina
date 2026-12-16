@@ -12,7 +12,6 @@ import type {
   TransactionsWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
-import { localTodayISODate } from "@/utils/date";
 
 import { AmountText } from "./amount-text";
 import {
@@ -25,7 +24,7 @@ import {
   transactionClassLabel,
   transactionHasMoreParts,
 } from "./format";
-import { ClassIcon, OverdueMarker, StatusIcon } from "./line-icons";
+import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
 import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import { ReportPreview } from "./report-preview";
@@ -57,6 +56,9 @@ const recentActivityTooltipLabel = (
   [
     `Class ${transactionClassLabel(transaction.transaction_class)}`,
     displayStatus ? `Status ${displayStatusLabel(displayStatus)}` : undefined,
+    isOverdue(displayStatus, transaction.initiated_date)
+      ? "Overdue expected transaction"
+      : undefined,
     `Description ${transaction.display_title}`,
     accountFqnContext,
     memo ? `Memo ${memo}` : undefined,
@@ -80,9 +82,6 @@ const RecentActivityLine = ({
   const amounts = lineDisplayAmounts(transaction);
   const hasMoreParts = transactionHasMoreParts(transaction);
   const amountDeemphasized = displayStatus !== undefined;
-  const overdue =
-    displayStatus === "expected" &&
-    transaction.initiated_date < localTodayISODate();
   const lineInactive = displayStatus === "cancelled";
 
   return (
@@ -100,7 +99,7 @@ const RecentActivityLine = ({
           to={`/transactions?transaction=${transaction.transaction_id}`}
           data-testid="overview-recent-activity-link"
           className={cn(
-            "grid min-h-16 grid-cols-[1.75rem_4rem_1fr] items-center gap-2 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0 @lg:grid-cols-[1.75rem_4rem_1.75rem_minmax(0,1fr)_auto] @lg:gap-3",
+            "grid min-h-16 grid-cols-[1.5rem_3rem_3.25rem_minmax(0,1fr)] items-center gap-x-1 gap-y-2 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0 @lg:grid-cols-[1.75rem_4rem_3.25rem_minmax(0,1fr)_auto] @lg:gap-3",
             "hover:bg-muted focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
             lineInactive && "text-muted-foreground line-through",
           )}
@@ -115,14 +114,16 @@ const RecentActivityLine = ({
               {dateParts.year}
             </span>
           </span>
-          <span className="flex flex-wrap items-center gap-1 @lg:flex-col">
+          <span className="flex items-center gap-1">
             {displayStatus ? (
-              <StatusIcon focusable={false} status={displayStatus} />
+              <RecentStatus
+                date={transaction.initiated_date}
+                status={displayStatus}
+              />
             ) : null}
-            {overdue ? <OverdueMarker focusable={false} /> : null}
           </span>
-          <span className="col-span-full min-w-0 @lg:col-auto">
-            <span className="block font-mono text-sm font-semibold wrap-anywhere @lg:truncate">
+          <span className="col-span-full row-start-2 flex min-w-0 items-baseline gap-2 @lg:col-auto @lg:row-auto @lg:block">
+            <span className="block truncate font-mono text-sm font-semibold">
               {transaction.display_title}
             </span>
             {memo ? (
@@ -133,12 +134,13 @@ const RecentActivityLine = ({
               </Tooltip>
             ) : null}
           </span>
-          <span className="col-span-full flex min-w-0 flex-wrap justify-end gap-1 @lg:col-auto @lg:max-w-56">
+          <span className="col-start-4 row-start-1 flex min-w-0 flex-wrap justify-end gap-1 @lg:col-auto @lg:row-auto @lg:max-w-56">
             {amounts.map((amount, index) => (
               <AmountText
                 key={`${amount.currency}:${amount.amount}:${index}`}
                 amount={amount}
                 chip
+                wrap
                 className={cn(
                   "max-w-full min-w-0",
                   amountDeemphasized && "text-muted-foreground bg-card",

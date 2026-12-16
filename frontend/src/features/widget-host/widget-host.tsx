@@ -1,5 +1,5 @@
 import { WarningDiamond } from "pixelarticons/react";
-import type { ComponentType, CSSProperties } from "react";
+import type { ComponentType } from "react";
 
 import type { PageNotice } from "@/api";
 import { PrimaryWidgetContext } from "@/features/widget-url";
@@ -7,15 +7,9 @@ import type {
   PageDefinition,
   PageWidget,
   WidgetProps,
-  WidgetWidth,
 } from "@/models/page-definition";
 
 import { widgetRegistry } from "./widget-registry";
-
-const rowShares: Readonly<Record<Exclude<WidgetWidth, "full">, number>> = {
-  narrow: 2,
-  wide: 3,
-};
 
 /** Splits widgets into rows: a `full` widget alone, adjacent other widgets together. */
 const widgetRows = (
@@ -113,25 +107,23 @@ const WidgetRows = ({
     return (
       <div
         key={row.map((widget) => widget.id).join(" ")}
-        className="grid gap-6 xl:grid-cols-[var(--widget-row-columns)]"
-        style={
-          {
-            "--widget-row-columns": row
-              .map(
-                (widget) =>
-                  `minmax(0,${rowShares[widget.width === "narrow" ? "narrow" : "wide"]}fr)`,
-              )
-              .join(" "),
-          } as CSSProperties
-        }
+        className="flex flex-col gap-6 xl:flex-row xl:flex-wrap"
       >
         {row.map((widget) => (
-          <HostedWidget
+          <div
             key={widget.id}
-            notices={notices}
-            pageId={definition.id}
-            widget={widget}
-          />
+            className={
+              widget.width === "narrow"
+                ? "min-w-0 xl:flex-[2_1_18rem]"
+                : "min-w-0 xl:flex-[3_1_27rem]"
+            }
+          >
+            <HostedWidget
+              notices={notices}
+              pageId={definition.id}
+              widget={widget}
+            />
+          </div>
         ))}
       </div>
     );

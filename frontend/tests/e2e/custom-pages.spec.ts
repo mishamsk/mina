@@ -35,7 +35,7 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
   await expect(
     page.getByRole("heading", { name: "Household net flow" }),
   ).toBeVisible();
-  await expect(page.getByText("6-period window")).toBeVisible();
+  await expect(page.getByText(/^6-period window\b/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Balances" })).toHaveCount(0);
 
   await deletePage(page, "overview");
@@ -58,7 +58,7 @@ test("a custom page is linked after the reference pages and disappears when dele
         id: "flow",
         kind: "flow_report",
         width: "wide",
-        config: { anchor_date: "2026-05-31" },
+        config: { anchor_date: "2026-05-31", grain: "year" },
       },
       {
         id: "food",
@@ -86,10 +86,18 @@ test("a custom page is linked after the reference pages and disappears when dele
   await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
     3,
   );
-  await expect(page.getByRole("link", { name: "View all" })).toHaveAttribute(
-    "href",
-    `/transactions?${new URLSearchParams({ filter }).toString()}`,
+  const chart = page.getByTestId("entity-overview-chart");
+  await expect(chart).toContainText("Yearly activity");
+  await chart.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(chart).toContainText("May 26 · 12 mo");
+  await page.getByRole("link", { name: "View all" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      url.searchParams.get("filter") === filter,
   );
+  await page.goBack();
+  await expect(page).toHaveURL(/\/pages\/custom_e2e_review$/);
 
   await putPage(page, {
     id: "custom_remaining",
@@ -125,12 +133,18 @@ test("a widget warns in place when its saved path no longer resolves", async ({
       },
     ],
   });
+  await page.goto("/pages/custom_e2e_food");
+  await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
+    3,
+  );
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/overview$/);
   const moved = await page.request.post("/api/categories/restructure", {
     data: { from_fqn: "Food", to_fqn: "E2E Meals" },
   });
   expect(moved.ok(), await moved.text()).toBe(true);
 
-  await page.goto("/pages/custom_e2e_food");
+  await page.getByRole("link", { name: "E2E Food" }).click();
   const preview = page
     .getByTestId("widget-with-notices")
     .filter({ has: page.getByRole("heading", { name: "Recent activity" }) });
@@ -140,6 +154,7 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     'category path "Food" has no active category at or under it',
   );
   await expect(page.getByRole("heading", { name: "Balances" })).toBeVisible();
+  await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
   const result = preview.getByText("No transactions match this filter.");
   await expect(result).toBeVisible();
   expect((await warning.boundingBox())!.y).toBeLessThan(

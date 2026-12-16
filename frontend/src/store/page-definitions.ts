@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 
-import type { PageRecord, PageSummary } from "@/api";
+import type { PageRecord } from "@/api";
 
 import { createSelectors } from "./selectors";
 
@@ -15,16 +15,12 @@ export interface PageRecordView {
 
 interface PagesState {
   readonly records: Readonly<Record<string, PageRecordView>>;
-  readonly summaries: readonly PageSummary[] | undefined;
-  readonly summariesErrorMessage: string | undefined;
 }
 
 const pagesStore = create<PagesState>()(
   devtools(
     () => ({
       records: {},
-      summaries: undefined,
-      summariesErrorMessage: undefined,
     }),
     { name: "PagesStore" },
   ),
@@ -43,14 +39,6 @@ export const getPagesSnapshot = (): PagesState => pagesStore.getState();
 export const usePageRecordView = (pageId: string): PageRecordView =>
   usePagesStore(
     useShallow((state) => state.records[pageId] ?? emptyPageRecordView),
-  );
-
-export const usePageSummariesView = () =>
-  usePagesStore(
-    useShallow((state) => ({
-      errorMessage: state.summariesErrorMessage,
-      summaries: state.summaries,
-    })),
   );
 
 const setPageRecordView = (
@@ -83,18 +71,4 @@ export const setPageRecordMissing = (pageId: string): void =>
     pageId,
     { errorMessage: undefined, missing: true, record: undefined },
     "setPageRecordMissing",
-  );
-
-export const setPageSummaries = (summaries: readonly PageSummary[]): void =>
-  pagesStore.setState(
-    { summaries, summariesErrorMessage: undefined },
-    false,
-    "PagesStore/setPageSummaries",
-  );
-
-export const setPageSummariesError = (message: string): void =>
-  pagesStore.setState(
-    { summaries: undefined, summariesErrorMessage: message },
-    false,
-    "PagesStore/setPageSummariesError",
   );

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { matchRoutes } from "react-router";
 
 import {
   apiErrorMessage,
@@ -7,15 +8,14 @@ import {
   type PageDefinition,
   type PageNotice,
   type PageRecord,
+  type PageSummary,
 } from "@/api";
 import {
+  getPagesSnapshot,
   setPageRecord,
   setPageRecordError,
   setPageRecordMissing,
-  setPageSummaries,
-  setPageSummariesError,
   usePageRecordView,
-  usePageSummariesView,
 } from "@/store";
 
 /** One page's definition read: loading, failed with Retry, deleted, or ready with its reference notices. */
@@ -83,22 +83,46 @@ export const usePageDefinition = (pageId: string): PageResource => {
   return { status: "loading" };
 };
 
-const loadPageSummaries = async (): Promise<void> => {
-  const result = await listPages();
-  if (result.data) {
-    setPageSummaries(result.data.pages);
-  } else {
-    setPageSummariesError(apiErrorMessage(result.error));
-  }
+/** Match the same decoded params, casing and trailing slashes as the page router. */
+export const currentStoredPageId = (): string | undefined => {
+  const match = matchRoutes(
+    [{ path: "/overview" }, { path: "/pages/:pageId" }],
+    window.location.pathname,
+  )?.[0];
+  return match?.route.path === "/overview" ? "overview" : match?.params.pageId;
+};
+
+/** Inline creation may restore a missing saved path while entry covers the page. */
+export const refreshPageNotices = () => {
+  const id = currentStoredPageId();
+  if (
+    id &&
+    (pendingReads.has(id) ||
+      getPagesSnapshot().records[id]?.record?.notices.length)
+  )
+    void loadPageDefinition(id);
 };
 
 /** Discovers pages for navigation once per mount; built-in links never wait on it. */
 export const usePageSummaries = () => {
-  const view = usePageSummariesView();
-
+  const [view, setView] = useState<{
+    summaries?: readonly PageSummary[];
+    errorMessage?: string;
+  }>({});
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    void loadPageSummaries();
-  }, []);
-
-  return { ...view, retry: () => void loadPageSummaries() };
+    let active = true;
+    void listPages().then((result) => {
+      if (active)
+        setView(
+          result.data
+            ? { summaries: result.data.pages }
+            : { errorMessage: apiErrorMessage(result.error) },
+        );
+    });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  return { ...view, retry: () => retry((value) => value + 1) };
 };

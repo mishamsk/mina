@@ -7,7 +7,6 @@ import {
   fetchTransactionPage,
 } from "@/api";
 import type { TransactionsPreviewConfig } from "@/models/page-definition";
-import { transactionFilterUsesRelativeTime } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
@@ -130,10 +129,10 @@ export const useTransactionPreviewResource = (
 
   useEffect(() => {
     const keyParams = JSON.parse(key) as TransactionPreviewParams;
-    const revalidate = transactionFilterUsesRelativeTime({
-      filterText: keyParams.filter,
-    });
-    if (!revalidate && !widgetResourceNeedsLoad("transactionPreview", key)) {
+    if (
+      keyParams.filter === undefined &&
+      !widgetResourceNeedsLoad("transactionPreview", key)
+    ) {
       return;
     }
     void loadTransactionPreview(keyParams);

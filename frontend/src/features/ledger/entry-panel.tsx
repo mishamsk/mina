@@ -54,6 +54,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { refreshPageNotices } from "@/features/page-definitions";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import type {
   AdvancedTransactionEntryDraft,
@@ -117,13 +118,14 @@ import {
   displayAmountKey,
   formatInitiatedDate,
   lineDisplayAmounts,
+  lineStatus,
   type LookupMaps,
   recordRoleLabel,
   transactionAccountFqnContext,
   transactionHasMoreParts,
   transactionTitleAccountFqnContext,
 } from "./format";
-import { ClassIcon } from "./line-icons";
+import { ClassIcon, RecentStatus } from "./line-icons";
 import {
   MorePartsIndicator,
   moreTransactionPartsLabel,
@@ -2748,6 +2750,7 @@ const EntryRailRow = ({
   readonly transaction: Transaction;
 }) => {
   const amounts = lineDisplayAmounts(transaction);
+  const status = lineStatus(transaction);
   const hasMoreParts = transactionHasMoreParts(transaction);
   const partsDescription = hasMoreParts
     ? moreTransactionPartsLabel(transaction)
@@ -2763,18 +2766,29 @@ const EntryRailRow = ({
         className="size-4 shrink-0"
         focusable={false}
       />
+      {status ? (
+        <RecentStatus status={status} date={transaction.initiated_date} />
+      ) : null}
       <Tooltip
         label={displayTitleContext}
-        className="min-w-0 flex-1"
+        className="min-w-16 flex-1"
         focusable={false}
         triggerLabel={
           editable ? undefined : `Recent transaction ${displayTitleContext}`
         }
       >
-        <span className="block truncate">{transaction.display_title}</span>
+        <span
+          className={
+            status === "cancelled"
+              ? "text-muted-foreground block truncate line-through"
+              : "block truncate"
+          }
+        >
+          {transaction.display_title}
+        </span>
       </Tooltip>
       {amounts.length > 0 ? (
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1">
           {amounts.map((amount, index) => (
             <AmountText
               key={`${displayAmountKey(amount)}:${index}`}
@@ -2785,7 +2799,8 @@ const EntryRailRow = ({
                 transaction.transaction_class !== "currency_exchange"
               }
               tone="neutral"
-              className="text-xs"
+              wrap
+              className={status ? "text-muted-foreground text-xs" : "text-xs"}
             />
           ))}
         </span>
@@ -2798,7 +2813,7 @@ const EntryRailRow = ({
     <button
       type="button"
       tabIndex={-1}
-      className="session-tick flex w-full items-center gap-1 border-l-2 border-[var(--color-class-adjustment-ink)] bg-[var(--band)] px-2 py-1 text-left font-mono text-xs hover:bg-[var(--color-interactive-bright)]"
+      className="session-tick flex w-full flex-wrap items-center gap-1 border-l-2 border-[var(--color-class-adjustment-ink)] bg-[var(--band)] px-2 py-1 text-left font-mono text-xs hover:bg-[var(--color-interactive-bright)]"
       aria-label={`Edit saved transaction ${displayTitleContext}${
         partsDescription ? `. ${partsDescription}` : ""
       }`}
@@ -2818,7 +2833,7 @@ const EntryRailRow = ({
           ? `Recent transaction ${displayTitleContext}. ${partsDescription}`
           : undefined
       }
-      className="flex items-center gap-1 px-2 py-1 font-mono text-xs"
+      className="flex flex-wrap items-center gap-1 px-2 py-1 font-mono text-xs"
       role={partsDescription ? "group" : undefined}
     >
       {content}
@@ -3651,6 +3666,7 @@ export const EntryPanel = ({
     }));
     invalidateAccountsPage();
     void refreshLedgerLookups();
+    refreshPageNotices();
     return entityOption(created, created.account_id);
   };
   const createCategoryOption = async (
@@ -3675,6 +3691,7 @@ export const EntryPanel = ({
     }));
     invalidateCategoriesPage();
     void refreshLedgerLookups();
+    refreshPageNotices();
     return entityOption(created, created.category_id);
   };
   const createTagOption = async (fqn: string) => {
@@ -3689,6 +3706,7 @@ export const EntryPanel = ({
     }));
     invalidateTagsPage();
     void refreshLedgerLookups();
+    refreshPageNotices();
     return entityOption(created, created.tag_id);
   };
   const ready = Boolean(lookups && currentDraftReady);

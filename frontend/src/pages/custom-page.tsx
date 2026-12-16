@@ -10,7 +10,7 @@ import { StoredPageWidgets } from "./stored-page-widgets";
 export const CustomPage = () => {
   const { pageId = "" } = useParams();
   return pageId.startsWith("custom_") ? (
-    <CustomPageContent pageId={pageId} />
+    <CustomPageContent key={pageId} pageId={pageId} />
   ) : (
     <Navigate to="/overview" replace />
   );
@@ -43,7 +43,7 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
         titleTabIndex={-1}
         eyebrow="Custom page"
       />
-      <StoredPageWidgets key={pageId} resource={page} />
+      <StoredPageWidgets resource={page} />
     </section>
   );
 };

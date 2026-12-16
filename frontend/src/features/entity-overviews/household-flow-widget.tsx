@@ -31,10 +31,8 @@ const FlowReportSkeleton = () => (
       ))}
     </div>
     <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
-      {/* Heights mirror the loaded deck, including its reserved
-          Real-unavailable hint row, which grows where text wraps. */}
-      <Skeleton className="order-2 h-64 min-[1024px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] @2xl:order-1" />
-      <Skeleton className="order-1 h-[754px] min-[640px]:h-[710px] min-[768px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] @2xl:order-2" />
+      <Skeleton className="order-2 h-40 @2xl:order-1 @2xl:h-auto" />
+      <Skeleton className="order-1 h-[754px] @sm:h-[710px] @xl:h-[642px] @2xl:order-2 @2xl:h-[618px] @5xl:h-[574px]" />
     </div>
     <Skeleton className="h-4 w-80 max-w-full" />
   </div>
@@ -122,6 +120,8 @@ const HouseholdFlowWidget = ({
           <FlowReportTopLine dataset={dataset} />
           <FlowReportVisualization
             dataset={dataset}
+            reportKey={JSON.stringify([pageId, widgetId, config])}
+            request={flow.query}
             load={flow.loadSelection}
             onDatasetChange={flow.commitDataset}
           />

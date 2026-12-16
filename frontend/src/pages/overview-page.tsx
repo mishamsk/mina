@@ -25,7 +25,9 @@ export const OverviewPage = () => {
         eyebrow="Household pulse"
         help={
           <PageHelp label="Overview help">
-            Current balance-account standing and the newest ledger activity.
+            {page.status === "ready" && page.source === "default"
+              ? "Current balance-account standing and the newest ledger activity."
+              : "Overview shows the household widgets in your saved layout."}
           </PageHelp>
         }
         actions={

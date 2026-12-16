@@ -1,3 +1,4 @@
+import { currentStoredPageId } from "@/features/page-definitions";
 import {
   getAccountsSnapshot,
   getPagesSnapshot,
@@ -45,15 +46,6 @@ const currentRegisterRecords = () => {
   };
 };
 
-/** Overview and custom pages render stored definitions; their previews feed the Recent rail. */
-const storedPageIdFromPathname = (pathname: string): string | undefined => {
-  if (pathname === "/overview") {
-    return "overview";
-  }
-  const match = /^\/pages\/([^/]+)$/.exec(pathname);
-  return match ? decodeURIComponent(match[1] ?? "") : undefined;
-};
-
 /** This page's loaded compact previews in widget then row order, each transaction once, up to 12. */
 const storedPageRecentTransactions = (pageId: string) => {
   const definition = getPagesSnapshot().records[pageId]?.record?.definition;
@@ -83,9 +75,7 @@ export const captureTransactionEntryLaunchContext =
           ) ?? localTodayISODate())
         : undefined;
     const transactionsSnapshot = getTransactionsSnapshot();
-    const storedPageId = storedPageIdFromPathname(
-      window.location.pathname.replace(/\/+$/, ""),
-    );
+    const storedPageId = currentStoredPageId();
     if (storedPageId !== undefined) {
       return { recentTransactions: storedPageRecentTransactions(storedPageId) };
     }

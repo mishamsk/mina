@@ -17,6 +17,7 @@ import type { ComponentType, SVGProps } from "react";
 import type { RecordRole, TransactionClass } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { cn } from "@/lib/utils";
+import { localTodayISODate } from "@/utils/date";
 
 import {
   displayStatusLabel,
@@ -155,6 +156,24 @@ export const OverdueMarker = ({
       <WarningDiamond aria-hidden="true" className="size-4" />
     </span>
   </Tooltip>
+);
+
+export const isOverdue = (
+  status: TransactionDisplayStatus | undefined,
+  date: string,
+) => status === "expected" && date < localTodayISODate();
+
+export const RecentStatus = ({
+  status,
+  date,
+}: {
+  readonly status: TransactionDisplayStatus;
+  readonly date: string;
+}) => (
+  <>
+    <StatusIcon focusable={false} status={status} />
+    {isOverdue(status, date) ? <OverdueMarker focusable={false} /> : null}
+  </>
 );
 
 export const StatusIcon = ({
