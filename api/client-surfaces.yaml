@@ -76,7 +76,43 @@ operations:
       name: replace
       description: Replace a complete household config value after reading its current revision; stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  getShell:
+    cli: {state: exposed, name: get}
+    mcp:
+      state: exposed
+      name: get
+      description: Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  replaceNavigation:
+    cli: {state: exposed, name: set-navigation}
+    mcp:
+      state: exposed
+      name: set_navigation
+      description: Replace navigation at the observed revision. Include Transactions once. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  deleteNavigation:
+    cli: {state: exposed, name: delete-navigation}
+    mcp:
+      state: exposed
+      name: delete_navigation
+      description: Reset navigation to household defaults at the observed revision.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  replaceDefaultPage:
+    cli: {state: exposed, name: set-default-page}
+    mcp:
+      state: exposed
+      name: set_default_page
+      description: Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  deleteDefaultPage:
+    cli: {state: exposed, name: delete-default-page}
+    mcp:
+      state: exposed
+      name: delete_default_page
+      description: Reset default-page to household defaults at the observed revision.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   listPages:
+
     cli: {state: exposed, name: list}
     mcp:
       state: exposed

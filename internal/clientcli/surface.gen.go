@@ -1378,6 +1378,25 @@ func Operations() []Operation {
 			Invoke: invokeDeleteCreditLimitHistory,
 		},
 		{
+			ID:          "deleteDefaultPage",
+			Method:      "DELETE",
+			Path:        "/api/shell/default-page",
+			Summary:     "Reset default-page to household defaults at the observed revision.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "delete-default-page"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "expected_revision",
+						Type:        "integer",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeDeleteDefaultPage,
+		},
+		{
 			ID:          "deleteExchangeRate",
 			Method:      "DELETE",
 			Path:        "/api/exchange-rates/{exchange_rate_id}",
@@ -1414,6 +1433,25 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDeleteMember,
+		},
+		{
+			ID:          "deleteNavigation",
+			Method:      "DELETE",
+			Path:        "/api/shell/navigation",
+			Summary:     "Reset navigation to household defaults at the observed revision.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "delete-navigation"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "expected_revision",
+						Type:        "integer",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeDeleteNavigation,
 		},
 		{
 			ID:          "deletePage",
@@ -2162,6 +2200,16 @@ func Operations() []Operation {
 			CLI:         CLIOperation{Area: "settings", Name: "get"},
 			Input:       InputDescriptor{},
 			Invoke:      invokeGetSettings,
+		},
+		{
+			ID:          "getShell",
+			Method:      "GET",
+			Path:        "/api/shell",
+			Summary:     "Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "get"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeGetShell,
 		},
 		{
 			ID:          "getTag",
@@ -3268,6 +3316,38 @@ func Operations() []Operation {
 			Invoke: invokePutPage,
 		},
 		{
+			ID:          "replaceDefaultPage",
+			Method:      "PUT",
+			Path:        "/api/shell/default-page",
+			Summary:     "Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "set-default-page"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplaceDefaultPage,
+		},
+		{
 			ID:          "replaceHouseholdConfig",
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
@@ -3306,6 +3386,38 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeReplaceHouseholdConfig,
+		},
+		{
+			ID:          "replaceNavigation",
+			Method:      "PUT",
+			Path:        "/api/shell/navigation",
+			Summary:     "Replace navigation at the observed revision. Include Transactions once. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "set-navigation"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplaceNavigation,
 		},
 		{
 			ID:          "replaceRecurringDefinition",
@@ -5320,6 +5432,48 @@ func invokeDeleteCreditLimitHistory(ctx context.Context, client httpclient.Clien
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDeleteDefaultPage(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"expected_revision"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.DeleteDefaultPageParams{}
+	queryValues0, querySupplied0 := input.Query["expected_revision"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "expected_revision",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.ExpectedRevision = queryValue0
+	}
+	response, err := client.DeleteDefaultPageWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDeleteExchangeRate(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"exchange_rate_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -5357,6 +5511,48 @@ func invokeDeleteMember(ctx context.Context, client httpclient.ClientWithRespons
 		}
 	}
 	response, err := client.DeleteMemberWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeDeleteNavigation(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"expected_revision"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.DeleteNavigationParams{}
+	queryValues0, querySupplied0 := input.Query["expected_revision"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "expected_revision",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.ExpectedRevision = queryValue0
+	}
+	response, err := client.DeleteNavigationWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -6714,6 +6910,20 @@ func invokeGetSettings(ctx context.Context, client httpclient.ClientWithResponse
 		return InvocationResult{}, err
 	}
 	response, err := client.GetSettingsWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetShell(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetShellWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -9305,6 +9515,20 @@ func invokePutPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeReplaceDefaultPage(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ReplaceDefaultPageWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeReplaceHouseholdConfig(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"section"}, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -9319,6 +9543,20 @@ func invokeReplaceHouseholdConfig(ctx context.Context, client httpclient.ClientW
 		}
 	}
 	response, err := client.ReplaceHouseholdConfigWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeReplaceNavigation(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ReplaceNavigationWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

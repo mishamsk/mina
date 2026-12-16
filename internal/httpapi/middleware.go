@@ -109,8 +109,13 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 			}
 
 			// Both kin-openapi and the generated binder decode only the first JSON value.
-			// A whole-page replacement must consume exactly one complete document.
-			if route.Operation.OperationID == "putPage" {
+			switch route.Operation.OperationID {
+			case "deleteNavigation", "deleteDefaultPage":
+				if r.ContentLength != 0 {
+					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "reset takes no body")
+					return
+				}
+			case "putPage", "replaceNavigation", "replaceDefaultPage":
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !json.Valid(body) {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")
@@ -190,9 +195,13 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	var requestErr *openapi3filter.RequestError
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
-		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil &&
-			opts.MatchedRoute.Route.Operation.OperationID == "putPage" {
-			return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil {
+			switch opts.MatchedRoute.Route.Operation.OperationID {
+			case "replaceNavigation", "replaceDefaultPage":
+				return schemaFieldError(schemaErr, "body")
+			case "putPage":
+				return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+			}
 		}
 		if requestErr.RequestBody != nil {
 			return "invalid JSON request body"
@@ -267,7 +276,9 @@ func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError
 			return err.Error()
 		}
 	}
-	field := "page definition"
+	return schemaFieldError(schemaErr, "page definition")
+}
+func schemaFieldError(schemaErr *openapi3.SchemaError, field string) string {
 	for index, segment := range schemaErr.JSONPointer() {
 		switch {
 		case index == 0:

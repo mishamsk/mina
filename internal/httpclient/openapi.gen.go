@@ -778,6 +778,24 @@ func (e MonthPulsePageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for NavigationItemKind.
+const (
+	Page      NavigationItemKind = "page"
+	Separator NavigationItemKind = "separator"
+)
+
+// Valid indicates whether the value is a known member of the NavigationItemKind enum.
+func (e NavigationItemKind) Valid() bool {
+	switch e {
+	case Page:
+		return true
+	case Separator:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
 	OperationRunReferenceResponseOperationIdAuditLogCompaction    OperationRunReferenceResponseOperationId = "audit-log-compaction"
@@ -2799,6 +2817,25 @@ type DatabaseBackupStatusResponseOperationId string
 // DatabaseBackupStatusResponseState defines model for DatabaseBackupStatusResponse.State.
 type DatabaseBackupStatusResponseState string
 
+// DefaultPage defines model for DefaultPage.
+type DefaultPage struct {
+	Target string `json:"target"`
+}
+
+// DefaultPageReplacement defines model for DefaultPageReplacement.
+type DefaultPageReplacement struct {
+	ExpectedRevision int64       `json:"expected_revision"`
+	Value            DefaultPage `json:"value"`
+}
+
+// DefaultPageSetting defines model for DefaultPageSetting.
+type DefaultPageSetting struct {
+	Effective DefaultPage   `json:"effective"`
+	Notices   []ShellNotice `json:"notices"`
+	Revision  int64         `json:"revision"`
+	Value     *DefaultPage  `json:"value,omitempty"`
+}
+
 // DemoSeedResponse defines model for DemoSeedResponse.
 type DemoSeedResponse struct {
 	Accounts             int `json:"accounts"`
@@ -3417,6 +3454,37 @@ type MonthPulsePageWidget struct {
 // MonthPulsePageWidgetKind defines model for MonthPulsePageWidget.Kind.
 type MonthPulsePageWidgetKind string
 
+// Navigation defines model for Navigation.
+type Navigation struct {
+	Hidden               []string         `json:"hidden"`
+	Order                []NavigationItem `json:"order"`
+	ShowFeaturedBalances bool             `json:"show_featured_balances"`
+}
+
+// NavigationItem defines model for NavigationItem.
+type NavigationItem struct {
+	Kind   NavigationItemKind `json:"kind"`
+	Label  *string            `json:"label,omitempty"`
+	PageId *string            `json:"page_id,omitempty"`
+}
+
+// NavigationItemKind defines model for NavigationItem.Kind.
+type NavigationItemKind string
+
+// NavigationReplacement defines model for NavigationReplacement.
+type NavigationReplacement struct {
+	ExpectedRevision int64      `json:"expected_revision"`
+	Value            Navigation `json:"value"`
+}
+
+// NavigationSetting defines model for NavigationSetting.
+type NavigationSetting struct {
+	Effective Navigation    `json:"effective"`
+	Notices   []ShellNotice `json:"notices"`
+	Revision  int64         `json:"revision"`
+	Value     *Navigation   `json:"value,omitempty"`
+}
+
 // OperationRunReferenceResponse defines model for OperationRunReferenceResponse.
 type OperationRunReferenceResponse struct {
 	OperationId    OperationRunReferenceResponseOperationId `json:"operation_id"`
@@ -3758,6 +3826,24 @@ type SettlementIntent struct {
 
 // SettlementStatus Server-derived balance-record settlement.
 type SettlementStatus string
+
+// ShellNotice defines model for ShellNotice.
+type ShellNotice struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+// ShellResponse defines model for ShellResponse.
+type ShellResponse struct {
+	DefaultPage DefaultPageSetting `json:"default_page"`
+	Navigation  NavigationSetting  `json:"navigation"`
+	Pages       []PageSummary      `json:"pages"`
+}
+
+// ShellRevision defines model for ShellRevision.
+type ShellRevision struct {
+	Revision int64 `json:"revision"`
+}
 
 // Source defines model for Source.
 type Source string
@@ -4900,6 +4986,16 @@ type ReplaceRecurringDefinitionParams struct {
 	IfMatch string `json:"If-Match"`
 }
 
+// DeleteDefaultPageParams defines parameters for DeleteDefaultPage.
+type DeleteDefaultPageParams struct {
+	ExpectedRevision int64 `form:"expected_revision" json:"expected_revision"`
+}
+
+// DeleteNavigationParams defines parameters for DeleteNavigation.
+type DeleteNavigationParams struct {
+	ExpectedRevision int64 `form:"expected_revision" json:"expected_revision"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
@@ -5204,6 +5300,12 @@ type ConfirmNextRecurringDefinitionJSONRequestBody = SettlementIntent
 
 // DeferRecurringDefinitionJSONRequestBody defines body for DeferRecurringDefinition for application/json ContentType.
 type DeferRecurringDefinitionJSONRequestBody = RecurringDefinitionDeferRequest
+
+// ReplaceDefaultPageJSONRequestBody defines body for ReplaceDefaultPage for application/json ContentType.
+type ReplaceDefaultPageJSONRequestBody = DefaultPageReplacement
+
+// ReplaceNavigationJSONRequestBody defines body for ReplaceNavigation for application/json ContentType.
+type ReplaceNavigationJSONRequestBody = NavigationReplacement
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody = CreateTagRequest
@@ -5935,6 +6037,25 @@ type ClientInterface interface {
 
 	// GetSettings request
 	GetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetShell request
+	GetShell(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDefaultPage request
+	DeleteDefaultPage(ctx context.Context, params *DeleteDefaultPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceDefaultPageWithBody request with any body
+	ReplaceDefaultPageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplaceDefaultPage(ctx context.Context, body ReplaceDefaultPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteNavigation request
+	DeleteNavigation(ctx context.Context, params *DeleteNavigationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceNavigationWithBody request with any body
+	ReplaceNavigationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplaceNavigation(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTags request
 	ListTags(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7521,6 +7642,90 @@ func (c *Client) ResumeRecurringDefinition(ctx context.Context, recurringDefinit
 
 func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetShell(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetShellRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteDefaultPage(ctx context.Context, params *DeleteDefaultPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDefaultPageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceDefaultPageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceDefaultPageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceDefaultPage(ctx context.Context, body ReplaceDefaultPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceDefaultPageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteNavigation(ctx context.Context, params *DeleteNavigationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteNavigationRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceNavigationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceNavigationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceNavigation(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceNavigationRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13794,6 +13999,213 @@ func NewGetSettingsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetShellRequest generates requests for GetShell
+func NewGetShellRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteDefaultPageRequest generates requests for DeleteDefaultPage
+func NewDeleteDefaultPageRequest(server string, params *DeleteDefaultPageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/default-page")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expected_revision", params.ExpectedRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceDefaultPageRequest calls the generic ReplaceDefaultPage builder with application/json body
+func NewReplaceDefaultPageRequest(server string, body ReplaceDefaultPageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceDefaultPageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReplaceDefaultPageRequestWithBody generates requests for ReplaceDefaultPage with any type of body
+func NewReplaceDefaultPageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/default-page")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteNavigationRequest generates requests for DeleteNavigation
+func NewDeleteNavigationRequest(server string, params *DeleteNavigationParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/navigation")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expected_revision", params.ExpectedRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceNavigationRequest calls the generic ReplaceNavigation builder with application/json body
+func NewReplaceNavigationRequest(server string, body ReplaceNavigationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceNavigationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReplaceNavigationRequestWithBody generates requests for ReplaceNavigation with any type of body
+func NewReplaceNavigationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/navigation")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListTagsRequest generates requests for ListTags
 func NewListTagsRequest(server string, params *ListTagsParams) (*http.Request, error) {
 	var err error
@@ -16312,6 +16724,25 @@ type ClientWithResponsesInterface interface {
 
 	// GetSettingsWithResponse request
 	GetSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsResponse, error)
+
+	// GetShellWithResponse request
+	GetShellWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetShellResponse, error)
+
+	// DeleteDefaultPageWithResponse request
+	DeleteDefaultPageWithResponse(ctx context.Context, params *DeleteDefaultPageParams, reqEditors ...RequestEditorFn) (*DeleteDefaultPageResponse, error)
+
+	// ReplaceDefaultPageWithBodyWithResponse request with any body
+	ReplaceDefaultPageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceDefaultPageResponse, error)
+
+	ReplaceDefaultPageWithResponse(ctx context.Context, body ReplaceDefaultPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceDefaultPageResponse, error)
+
+	// DeleteNavigationWithResponse request
+	DeleteNavigationWithResponse(ctx context.Context, params *DeleteNavigationParams, reqEditors ...RequestEditorFn) (*DeleteNavigationResponse, error)
+
+	// ReplaceNavigationWithBodyWithResponse request with any body
+	ReplaceNavigationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error)
+
+	ReplaceNavigationWithResponse(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error)
 
 	// ListTagsWithResponse request
 	ListTagsWithResponse(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*ListTagsResponse, error)
@@ -19570,6 +20001,174 @@ func (r GetSettingsResponse) ContentType() string {
 	return ""
 }
 
+type GetShellResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellResponse
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetShellResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetShellResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetShellResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDefaultPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDefaultPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDefaultPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDefaultPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceDefaultPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceDefaultPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceDefaultPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceDefaultPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteNavigationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteNavigationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteNavigationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteNavigationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceNavigationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceNavigationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceNavigationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceNavigationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21828,6 +22427,67 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 		return nil, err
 	}
 	return ParseGetSettingsResponse(rsp)
+}
+
+// GetShellWithResponse request returning *GetShellResponse
+func (c *ClientWithResponses) GetShellWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetShellResponse, error) {
+	rsp, err := c.GetShell(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetShellResponse(rsp)
+}
+
+// DeleteDefaultPageWithResponse request returning *DeleteDefaultPageResponse
+func (c *ClientWithResponses) DeleteDefaultPageWithResponse(ctx context.Context, params *DeleteDefaultPageParams, reqEditors ...RequestEditorFn) (*DeleteDefaultPageResponse, error) {
+	rsp, err := c.DeleteDefaultPage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDefaultPageResponse(rsp)
+}
+
+// ReplaceDefaultPageWithBodyWithResponse request with arbitrary body returning *ReplaceDefaultPageResponse
+func (c *ClientWithResponses) ReplaceDefaultPageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceDefaultPageResponse, error) {
+	rsp, err := c.ReplaceDefaultPageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceDefaultPageResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReplaceDefaultPageWithResponse(ctx context.Context, body ReplaceDefaultPageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceDefaultPageResponse, error) {
+	rsp, err := c.ReplaceDefaultPage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceDefaultPageResponse(rsp)
+}
+
+// DeleteNavigationWithResponse request returning *DeleteNavigationResponse
+func (c *ClientWithResponses) DeleteNavigationWithResponse(ctx context.Context, params *DeleteNavigationParams, reqEditors ...RequestEditorFn) (*DeleteNavigationResponse, error) {
+	rsp, err := c.DeleteNavigation(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteNavigationResponse(rsp)
+}
+
+// ReplaceNavigationWithBodyWithResponse request with arbitrary body returning *ReplaceNavigationResponse
+func (c *ClientWithResponses) ReplaceNavigationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error) {
+	rsp, err := c.ReplaceNavigationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceNavigationResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReplaceNavigationWithResponse(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error) {
+	rsp, err := c.ReplaceNavigation(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceNavigationResponse(rsp)
 }
 
 // ListTagsWithResponse request returning *ListTagsResponse
@@ -26786,6 +27446,262 @@ func ParseGetSettingsResponse(rsp *http.Response) (*GetSettingsResponse, error) 
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetShellResponse parses an HTTP response from a GetShellWithResponse call
+func ParseGetShellResponse(rsp *http.Response) (*GetShellResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetShellResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDefaultPageResponse parses an HTTP response from a DeleteDefaultPageWithResponse call
+func ParseDeleteDefaultPageResponse(rsp *http.Response) (*DeleteDefaultPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDefaultPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceDefaultPageResponse parses an HTTP response from a ReplaceDefaultPageWithResponse call
+func ParseReplaceDefaultPageResponse(rsp *http.Response) (*ReplaceDefaultPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceDefaultPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteNavigationResponse parses an HTTP response from a DeleteNavigationWithResponse call
+func ParseDeleteNavigationResponse(rsp *http.Response) (*DeleteNavigationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteNavigationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceNavigationResponse parses an HTTP response from a ReplaceNavigationWithResponse call
+func ParseReplaceNavigationResponse(rsp *http.Response) (*ReplaceNavigationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceNavigationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
 
 	}
 
