@@ -14,14 +14,20 @@ export interface StoredTransactionEntryDraft {
 type TransactionEntryDraftStorageValue =
   StoredTransactionEntryDraft | TransactionEntryDraft;
 
+export interface Visit {
+  route: string;
+  scope?: string;
+  prefix?: string;
+  params: [string, string][];
+}
 interface MinaUiDb extends DBSchema {
   readonly transaction_entry_draft: {
     readonly key: "transaction-entry";
     readonly value: TransactionEntryDraftStorageValue;
   };
   readonly ui_preferences: {
-    readonly key: "preferences";
-    readonly value: UiPreferences;
+    readonly key: "preferences" | "last-location";
+    readonly value: UiPreferences | Visit;
   };
 }
 
@@ -97,7 +103,8 @@ export const readUiPreferences = async (): Promise<
   UiPreferences | undefined
 > => {
   const database = await openMinaUiDb();
-  return database.get("ui_preferences", preferencesKey);
+  const value = await database.get("ui_preferences", preferencesKey);
+  return value && !("route" in value) ? value : undefined;
 };
 
 export const writeUiPreferences = async (
@@ -124,4 +131,18 @@ export const writeTransactionEntryDraft = async (
 export const deleteTransactionEntryDraft = async (): Promise<void> => {
   const database = await openMinaUiDb();
   await database.delete(transactionEntryStoreName, transactionEntryKey);
+};
+
+export const readVisit = async () => {
+  const db = await openMinaUiDb();
+  const value = await db.get("ui_preferences", "last-location");
+  return value && "route" in value ? value : undefined;
+};
+export const writeVisit = async (visit: Visit) => {
+  try {
+    const db = await openMinaUiDb();
+    await db.put("ui_preferences", visit, "last-location");
+  } catch {
+    /* A bookmark is optional even when storage is unavailable. */
+  }
 };

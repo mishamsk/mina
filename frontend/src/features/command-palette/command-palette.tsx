@@ -10,6 +10,7 @@ import {
   Home,
   InfoBox,
   ListBox,
+  Notes,
   Plus,
   SettingsCog2,
   User,
@@ -50,6 +51,7 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import { pagePath, useShell } from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -401,6 +403,7 @@ export const CommandPalette = () => {
   const { open } = useCommandPaletteView();
   const transactionEditModeAvailable = useTransactionEditModeAvailable();
   const lookups = useLedgerLookupsView();
+  const { data: shell } = useShell();
   const lastTransactionsPageSearch = useLastTransactionsPageSearch();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -549,7 +552,7 @@ export const CommandPalette = () => {
       return [];
     }
 
-    const pageCommands: readonly CommandItem[] = [
+    const native: readonly CommandItem[] = [
       {
         group: "Navigation",
         icon: Home,
@@ -630,6 +633,30 @@ export const CommandPalette = () => {
       },
     ];
 
+    const pageCommands: CommandItem[] = native.filter(
+      (item) => item.id === "page-status" || item.id === "page-settings",
+    );
+    for (const page of shell?.pages ?? []) {
+      if (shell?.navigation.effective.hidden.includes(page.id)) continue;
+      const id = "page-" + page.id;
+      const original = native.find((item) => item.id === id);
+      pageCommands.push(
+        original
+          ? { ...original, label: page.title }
+          : {
+              id,
+              label: page.title,
+              group: "Navigation",
+              icon: Notes,
+              to: pagePath(page),
+            },
+      );
+    }
+    pageCommands.sort(
+      (a, b) =>
+        a.label.toLowerCase().localeCompare(b.label.toLowerCase()) ||
+        a.id.localeCompare(b.id),
+    );
     const entryCommands: readonly CommandItem[] = [
       {
         action: () => {
@@ -934,6 +961,7 @@ export const CommandPalette = () => {
   }, [
     entityResultLimit,
     entitySearch,
+    shell,
     lastTransactionsPageSearch,
     openEntryCommand,
     openTemplateCommand,

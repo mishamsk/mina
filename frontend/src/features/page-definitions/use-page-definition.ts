@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { matchRoutes } from "react-router";
 
 import {
   apiErrorMessage,
   getPage,
-  listPages,
   type PageDefinition,
   type PageNotice,
   type PageRecord,
-  type PageSummary,
 } from "@/api";
 import {
   getPagesSnapshot,
@@ -134,35 +132,4 @@ export const refreshPageNotices = () => {
     pendingReads.get(id)?.visit ??
     (view?.record?.notices.length ? view.visit : undefined);
   if (visit) void loadPageDefinition(id, visit);
-};
-
-/** Discovers pages for navigation once per mount; built-in links never wait on it. A retry keeps the failure shown while it loads. */
-export const usePageSummaries = () => {
-  const [view, setView] = useState<{
-    summaries?: readonly PageSummary[];
-    errorMessage?: string;
-    loading: boolean;
-  }>({ loading: true });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    void listPages().then((result) => {
-      if (active)
-        setView(
-          result.data
-            ? { summaries: result.data.pages, loading: false }
-            : { errorMessage: apiErrorMessage(result.error), loading: false },
-        );
-    });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  return {
-    ...view,
-    retry: () => {
-      setView((current) => ({ ...current, loading: true }));
-      setAttempt((value) => value + 1);
-    },
-  };
 };
