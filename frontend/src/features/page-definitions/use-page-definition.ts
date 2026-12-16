@@ -103,26 +103,33 @@ export const refreshPageNotices = () => {
     void loadPageDefinition(id);
 };
 
-/** Discovers pages for navigation once per mount; built-in links never wait on it. */
+/** Discovers pages for navigation once per mount; built-in links never wait on it. A retry keeps the failure shown while it loads. */
 export const usePageSummaries = () => {
   const [view, setView] = useState<{
     summaries?: readonly PageSummary[];
     errorMessage?: string;
-  }>({});
-  const [attempt, retry] = useState(0);
+    loading: boolean;
+  }>({ loading: true });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     void listPages().then((result) => {
       if (active)
         setView(
           result.data
-            ? { summaries: result.data.pages }
-            : { errorMessage: apiErrorMessage(result.error) },
+            ? { summaries: result.data.pages, loading: false }
+            : { errorMessage: apiErrorMessage(result.error), loading: false },
         );
     });
     return () => {
       active = false;
     };
   }, [attempt]);
-  return { ...view, retry: () => retry((value) => value + 1) };
+  return {
+    ...view,
+    retry: () => {
+      setView((current) => ({ ...current, loading: true }));
+      setAttempt((value) => value + 1);
+    },
+  };
 };

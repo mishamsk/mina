@@ -54,6 +54,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CommandPalette } from "@/features/command-palette";
 import { BalanceStrip } from "@/features/featured-balances";
 import {
@@ -437,8 +438,29 @@ const LogoutButton = ({
 interface PageNavigation {
   readonly errorMessage: string | undefined;
   readonly items: readonly NavItem[];
+  readonly loading: boolean;
   readonly retry: () => void;
 }
+
+const PageNavigationSkeleton = ({
+  collapsed,
+}: {
+  readonly collapsed: boolean;
+}) => (
+  <div
+    aria-hidden="true"
+    className={cn(
+      "flex h-9 items-center gap-3 px-2",
+      collapsed && "justify-center px-0",
+    )}
+    data-testid="page-navigation-skeleton"
+  >
+    <Skeleton className="size-4 shrink-0 bg-[var(--frame-muted)]" />
+    {collapsed ? null : (
+      <Skeleton className="h-4 w-24 bg-[var(--frame-muted)]" />
+    )}
+  </div>
+);
 
 const PageNavigationSection = ({
   collapsed,
@@ -449,8 +471,14 @@ const PageNavigationSection = ({
   readonly navigation: PageNavigation;
   readonly onNavigate?: () => void;
 }) =>
-  navigation.items.length > 0 || navigation.errorMessage !== undefined ? (
-    <section className="flex flex-col gap-2" aria-label="Pages">
+  navigation.items.length > 0 ||
+  navigation.errorMessage !== undefined ||
+  navigation.loading ? (
+    <section
+      className="flex flex-col gap-2"
+      aria-busy={navigation.loading ? "true" : undefined}
+      aria-label="Pages"
+    >
       <p
         className={cn(
           "text-pixel text-muted-foreground px-2 text-xs",
@@ -460,11 +488,17 @@ const PageNavigationSection = ({
       >
         Pages
       </p>
-      <SidebarNav
-        collapsed={collapsed}
-        items={navigation.items}
-        onNavigate={onNavigate}
-      />
+      {navigation.loading &&
+      navigation.items.length === 0 &&
+      navigation.errorMessage === undefined ? (
+        <PageNavigationSkeleton collapsed={collapsed} />
+      ) : (
+        <SidebarNav
+          collapsed={collapsed}
+          items={navigation.items}
+          onNavigate={onNavigate}
+        />
+      )}
       {navigation.errorMessage !== undefined ? (
         <Tooltip
           label={`Pages could not be loaded: ${navigation.errorMessage}`}
@@ -474,6 +508,7 @@ const PageNavigationSection = ({
             type="button"
             variant="outline"
             className={cn("w-full", collapsed && "px-0")}
+            disabled={navigation.loading}
             onClick={navigation.retry}
           >
             <Reload aria-hidden="true" />
@@ -797,6 +832,7 @@ export const AppShell = () => {
         label: page.title,
         to: `/pages/${page.id}`,
       })),
+    loading: pageSummaries.loading,
     retry: pageSummaries.retry,
   };
 
