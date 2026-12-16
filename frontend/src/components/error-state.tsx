@@ -7,9 +7,11 @@ export const ErrorState = ({
   details,
   message,
   onRetry,
+  pending = false,
 }: {
   readonly details: string;
   readonly message: string;
+  readonly pending?: boolean;
   readonly onRetry: () => void;
 }) => (
   <div className="border-destructive bg-card border-2 p-4" role="alert">
@@ -20,7 +22,13 @@ export const ErrorState = ({
         {details}
       </pre>
     </details>
-    <Button type="button" variant="outline" className="mt-4" onClick={onRetry}>
+    <Button
+      type="button"
+      variant="outline"
+      className="mt-4"
+      disabled={pending}
+      onClick={onRetry}
+    >
       <Reload aria-hidden="true" />
       Retry
     </Button>

@@ -1,22 +1,13 @@
-import { AlertCircle } from "lucide-react";
 import {
   Archive,
-  Calendar,
-  CardText,
   Chart,
   Close,
-  Folder,
-  Hash,
-  Home,
-  ListBox,
   Logout,
   Menu,
-  Notes,
   Reload,
   Search,
   SettingsCog2,
-  User,
-  Wallet,
+  WarningDiamond,
 } from "pixelarticons/react";
 import type { ComponentType, Ref, SVGProps } from "react";
 import {
@@ -37,6 +28,7 @@ import {
 } from "react-router";
 
 import { apiErrorMessage, fetchTransactionById } from "@/api";
+import { ErrorState } from "@/components/error-state";
 import { isPlainLinkClick } from "@/components/link-activation";
 import {
   MobileTableControlsProvider,
@@ -117,7 +109,7 @@ import {
   resolveVisibleListSearchInput,
 } from "./global-shortcuts";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
-import { pagePath, useShell } from "./shell-context";
+import { pageDestination, pageIcon, useShell } from "./shell-context";
 
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -421,16 +413,6 @@ const LogoutButton = ({
   );
 };
 
-const icons: Readonly<Record<string, PixelIcon>> = {
-  overview: Home,
-  transactions: ListBox,
-  accounts: Wallet,
-  recurring: Calendar,
-  categories: Folder,
-  tags: Hash,
-  members: User,
-  templates: CardText,
-};
 const HouseholdNavigation = ({
   collapsed,
   onNavigate,
@@ -438,11 +420,20 @@ const HouseholdNavigation = ({
   collapsed: boolean;
   onNavigate?: () => void;
 }) => {
-  const { data, errorMessage, pending, retry } = useShell();
+  const { data, errorDetails, pending, retry } = useShell();
   const search = useLastTransactionsPageSearch();
+  if (!data && !collapsed)
+    return (
+      <ErrorState
+        details={errorDetails ?? "Unknown error"}
+        message="Navigation could not be loaded."
+        onRetry={retry}
+        pending={pending}
+      />
+    );
   if (!data)
     return (
-      <Tooltip label={`Retry navigation: ${errorMessage}`} asChild>
+      <Tooltip label="Navigation could not be loaded. Retry navigation" asChild>
         <Button
           variant="outline"
           disabled={pending}
@@ -488,7 +479,7 @@ const HouseholdNavigation = ({
                   tabIndex={0}
                   className="text-destructive flex h-9 shrink-0 items-center justify-center"
                 >
-                  <AlertCircle className="size-4" aria-hidden="true" />
+                  <WarningDiamond className="size-4" aria-hidden="true" />
                   <span className="sr-only">{message}</span>
                 </span>
               </Tooltip>
@@ -508,13 +499,11 @@ const HouseholdNavigation = ({
               collapsed={collapsed}
               onNavigate={onNavigate}
               item={{
-                icon: icons[page.id] ?? Notes,
+                icon: pageIcon(page.id),
                 label: page.title,
                 customTitle: page.source !== "default",
                 entryModalRestoreTarget: transactions,
-                to: transactions
-                  ? { pathname: "/transactions", search }
-                  : pagePath(page),
+                to: pageDestination(page, search),
               }}
             />
           );

@@ -198,11 +198,26 @@ func load[T any](setting *Setting[T], record householdconfig.Record) error {
 
 // Get resolves notices without changing saved choices.
 func (s *Service) Get(ctx context.Context) (State, error) {
-	catalog, err := s.pages.List(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.load(ctx)
 	if err != nil {
 		return State{}, err
 	}
-	records, err := s.config.SnapshotWithDefaults(ctx)
+	st.resolve()
+	return st, nil
+}
+
+func (s *Service) load(ctx context.Context) (State, error) {
+	records, err := s.config.List(ctx)
+	if err != nil {
+		return State{}, err
+	}
+	return s.fromRecords(ctx, records)
+}
+
+func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Record) (State, error) {
+	catalog, err := s.pages.List(ctx)
 	if err != nil {
 		return State{}, err
 	}
@@ -218,7 +233,6 @@ func (s *Service) Get(ctx context.Context) (State, error) {
 			return State{}, err
 		}
 	}
-	state.resolve()
 	return state, nil
 }
 
@@ -273,7 +287,7 @@ func (s *Service) SetDefaultPage(ctx context.Context, rev int64, v *DefaultPage)
 func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigation, d *DefaultPage) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st, err := s.Get(ctx)
+	st, err := s.load(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -311,11 +325,12 @@ func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigatio
 }
 
 // ValidationFindings checks references after document validation, including before initialization.
-func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
-	st, err := s.Get(ctx)
+func (s *Service) ValidationFindings(ctx context.Context, records []householdconfig.Record) ([]dbvalidation.Finding, error) {
+	st, err := s.fromRecords(ctx, records)
 	if err != nil {
 		return nil, err
 	}
+	st.resolve()
 	var findings []dbvalidation.Finding
 	if err := st.visibility(); err != nil {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})

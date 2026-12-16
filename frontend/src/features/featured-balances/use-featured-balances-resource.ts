@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { apiErrorMessage, fetchFeaturedAccountBalances } from "@/api";
 import {
   getTransactionsSnapshot,
+  invalidateFeaturedBalances,
   setFeaturedBalances,
   setFeaturedBalancesError,
   setFeaturedBalancesLoading,
@@ -78,7 +79,10 @@ const startFeaturedBalancesLoad = (force = false): Promise<void> => {
 };
 
 export const refreshFeaturedBalances = async (): Promise<void> => {
-  if (!featuredBalancesConsumerCount) return;
+  if (!featuredBalancesConsumerCount) {
+    invalidateFeaturedBalances();
+    return;
+  }
   await startFeaturedBalancesLoad(true);
 };
 

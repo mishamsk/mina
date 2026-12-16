@@ -11,7 +11,6 @@ import (
 	"sort"
 
 	"github.com/mishamsk/mina/internal/services"
-	"github.com/mishamsk/mina/internal/services/dbvalidation"
 )
 
 // SectionNamePattern is the lowercase kebab-case form of every section name; the registry and stored-row checks both full-match it.
@@ -87,10 +86,6 @@ func (s *Service) List(ctx context.Context) ([]Record, error) {
 	return s.snapshot(ctx, false)
 }
 
-// SnapshotWithDefaults supplies absent defaults before startup initialization.
-func (s *Service) SnapshotWithDefaults(ctx context.Context) ([]Record, error) {
-	return s.snapshot(ctx, true)
-}
 func (s *Service) snapshot(ctx context.Context, defaults bool) ([]Record, error) {
 	all, err := s.repo.Snapshot(ctx)
 	if err != nil {
@@ -155,28 +150,20 @@ func (s *Service) ReplaceFeature(ctx context.Context, section string, revision i
 	return record, nil
 }
 
-// ValidationFindings reports stored values that the current validator of their registered section rejects.
-// Stored bytes need not equal the validator's normalized output; unregistered rows remain opaque.
-func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
-	records, err := s.repo.Snapshot(ctx)
+// ValidatedSnapshot returns the registered sections with absent defaults and all structural errors.
+// Stored bytes need not match the normalized output.
+func (s *Service) ValidatedSnapshot(ctx context.Context) ([]Record, []error, error) {
+	records, err := s.snapshot(ctx, true)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	findings := []dbvalidation.Finding{}
+	var problems []error
 	for _, record := range records {
-		definition, known := s.definitions[record.Section]
-		if !known {
-			continue
-		}
-		if _, err := normalize(definition, record.Value); err != nil {
-			findings = append(findings, dbvalidation.Finding{
-				Severity: dbvalidation.SeverityError,
-				Layer:    "invariant",
-				Message:  fmt.Sprintf("household_config section %q: %s", record.Section, err),
-			})
+		if _, err := normalize(s.definitions[record.Section], record.Value); err != nil {
+			problems = append(problems, fmt.Errorf("household_config section %q: %w", record.Section, err))
 		}
 	}
-	return findings, nil
+	return records, problems, nil
 }
 
 func normalize(definition Definition, raw json.RawMessage) (json.RawMessage, error) {

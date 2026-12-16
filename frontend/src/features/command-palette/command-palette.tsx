@@ -1,16 +1,11 @@
 import {
   Archive,
-  Calendar,
-  CardText,
   Chart,
   Check,
   EyeOff,
   Folder,
   Hash,
-  Home,
   InfoBox,
-  ListBox,
-  Notes,
   Plus,
   SettingsCog2,
   User,
@@ -29,6 +24,7 @@ import {
   useState,
 } from "react";
 import { parsePath, type To, useLocation, useNavigate } from "react-router";
+import { caseFold } from "unicode-case-folding";
 
 import {
   type AccountSearchItem,
@@ -51,7 +47,11 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import { pagePath, useShell } from "@/features/app-shell/shell-context";
+import {
+  pageDestination,
+  pageIcon,
+  useShell,
+} from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -79,6 +79,7 @@ import {
   startInflationIndexLoad,
 } from "@/features/report-loads";
 import { useTransactionTemplatesResource } from "@/features/templates/use-transaction-templates-resource";
+import { useElementOverflow } from "@/hooks/use-element-overflow";
 import { cn } from "@/lib/utils";
 import {
   defaultTransactionSort,
@@ -211,6 +212,34 @@ const commandOptionId = (commandId: string): string =>
 
 const transactionOptionId = (transactionId: number): string =>
   `command-palette-transaction-${transactionId}`;
+
+const pageAliases: Readonly<Record<string, readonly string[]>> = {
+  transactions: ["ledger", "activity"],
+  accounts: ["chart of accounts"],
+  templates: ["transaction templates", "reusable"],
+};
+
+const PageCommandTitle = ({
+  title,
+  active,
+}: {
+  title: string;
+  active: boolean;
+}) => {
+  const { ref, isOverflowing } = useElementOverflow<HTMLSpanElement>();
+  return (
+    <Tooltip
+      label={title}
+      asChild
+      disabled={!isOverflowing}
+      forceOpen={active && isOverflowing}
+    >
+      <span ref={ref} className="block truncate">
+        {title}
+      </span>
+    </Tooltip>
+  );
+};
 
 const normalizeSearch = (value: string): string =>
   value.trim().toLocaleLowerCase();
@@ -552,69 +581,7 @@ export const CommandPalette = () => {
       return [];
     }
 
-    const native: readonly CommandItem[] = [
-      {
-        group: "Navigation",
-        icon: Home,
-        id: "page-overview",
-        label: "Overview",
-        to: "/overview",
-      },
-      {
-        group: "Navigation",
-        icon: ListBox,
-        id: "page-transactions",
-        keywords: ["ledger", "activity"],
-        label: "Transactions",
-        to: {
-          pathname: "/transactions",
-          search: lastTransactionsPageSearch,
-        },
-      },
-      {
-        group: "Navigation",
-        icon: Calendar,
-        id: "page-recurring",
-        label: "Recurring",
-        to: "/recurring",
-      },
-      {
-        group: "Navigation",
-        icon: Wallet,
-        id: "page-accounts",
-        keywords: ["chart of accounts"],
-        label: "Accounts",
-        to: "/accounts",
-      },
-      {
-        group: "Navigation",
-        icon: Folder,
-        id: "page-categories",
-        label: "Categories",
-        to: "/categories",
-      },
-      {
-        group: "Navigation",
-        icon: Hash,
-        id: "page-tags",
-        label: "Tags",
-        to: "/tags",
-      },
-      {
-        group: "Navigation",
-        icon: User,
-        id: "page-members",
-        label: "Members",
-        to: "/members",
-      },
-      {
-        group: "Navigation",
-        icon: CardText,
-        id: "page-templates",
-        keywords: ["transaction templates", "reusable"],
-        label: "Templates",
-        to: "/templates",
-      },
+    const pageCommands: CommandItem[] = [
       {
         group: "Navigation",
         icon: Chart,
@@ -633,30 +600,23 @@ export const CommandPalette = () => {
       },
     ];
 
-    const pageCommands: CommandItem[] = native.filter(
-      (item) => item.id === "page-status" || item.id === "page-settings",
-    );
     for (const page of shell?.pages ?? []) {
       if (shell?.navigation.effective.hidden.includes(page.id)) continue;
-      const id = "page-" + page.id;
-      const original = native.find((item) => item.id === id);
-      pageCommands.push(
-        original
-          ? { ...original, label: page.title }
-          : {
-              id,
-              label: page.title,
-              group: "Navigation",
-              icon: Notes,
-              to: pagePath(page),
-            },
-      );
+      pageCommands.push({
+        id: "page-" + page.id,
+        group: "Navigation",
+        label: page.title,
+        keywords: pageAliases[page.id],
+        icon: pageIcon(page.id),
+        to: pageDestination(page, lastTransactionsPageSearch),
+      });
     }
-    pageCommands.sort(
-      (a, b) =>
-        a.label.toLowerCase().localeCompare(b.label.toLowerCase()) ||
-        a.id.localeCompare(b.id),
-    );
+    pageCommands.sort((a, b) => {
+      const left = caseFold(a.label),
+        right = caseFold(b.label);
+      if (left !== right) return left < right ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
     const entryCommands: readonly CommandItem[] = [
       {
         action: () => {
@@ -1773,9 +1733,16 @@ export const CommandPalette = () => {
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0 flex-1 font-semibold">
-                                    <span className="block truncate">
-                                      {command.renderLabel ?? command.label}
-                                    </span>
+                                    {command.group === "Navigation" ? (
+                                      <PageCommandTitle
+                                        title={command.label}
+                                        active={active}
+                                      />
+                                    ) : (
+                                      <span className="block truncate">
+                                        {command.renderLabel ?? command.label}
+                                      </span>
+                                    )}
                                   </span>
                                   {command.hiddenLabel ? (
                                     <Tooltip

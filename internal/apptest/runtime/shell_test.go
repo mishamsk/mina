@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -84,19 +85,27 @@ func TestShellChoices(t *testing.T) {
 	if state := read(); state.DefaultPage.Effective.Target != "custom_review" || len(state.DefaultPage.Notices) != 0 {
 		t.Fatal(state)
 	}
+	layout.Hidden = []string{"templates"}
+	nav(4, 200)
+	before := read().Navigation
+	if before.Value == nil || before.Revision != 5 {
+		t.Fatal(before)
+	}
 	reset(3, 200)
 	reset(4, 200)
-	if state := read(); state.DefaultPage.Revision != 4 || state.DefaultPage.Value != nil {
+	if state := read(); !reflect.DeepEqual(state.Navigation, before) || state.DefaultPage.Revision != 4 || state.DefaultPage.Value != nil {
 		t.Fatal(state)
 	}
 	entries := listAPIAuditEntries(t, c, &httpclient.ListAPIAuditEntriesParams{OperationId: new("replaceNavigation")})
-	if len(entries.Entries) < 3 {
-		t.Fatal(entries)
-	}
+	counts := map[int]int{}
 	for _, entry := range entries.Entries {
+		counts[entry.ResponseStatus]++
 		accepted := entry.ResponseStatus == 200
 		if entry.RequestJsonPresent != accepted || entry.ResponseJsonPresent != accepted {
 			t.Fatal(entry)
 		}
+	}
+	if !reflect.DeepEqual(counts, map[int]int{200: 4, 400: 7, 412: 1}) {
+		t.Fatalf("navigation audit counts = %v", counts)
 	}
 }
