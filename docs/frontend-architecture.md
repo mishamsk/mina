@@ -72,6 +72,7 @@ Rules:
 
 ## Browser Storage
 
+- IndexedDB caches only a positive initialization flag for setup. Clear it when the API reports that initialization is required. Household settings stay out of browser storage.
 - IndexedDB is browser-local operational UI state only.
 - Backend database files remain the only accounting state source.
 - UI-only caches are disposable and must not contain accounting data copied from REST responses.
@@ -80,7 +81,7 @@ Rules:
 ## Authentication Lifecycle
 
 - The public authentication-status request resolves before browser UI state hydrates or the app shell renders.
-- Disabled authentication preserves the existing app-shell startup path; enabled authentication gates the shell behind login.
+- When authentication is disabled or a session is valid, check household initialization through the generated REST client before mounting the shell only if the browser has no cached confirmation.
 - Any protected REST `401` clears in-memory authentication state and returns the browser to login.
 - Login passwords stay in the native form only until request dispatch and are never copied into Zustand or IndexedDB.
 

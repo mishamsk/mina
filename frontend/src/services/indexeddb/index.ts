@@ -15,6 +15,10 @@ type TransactionEntryDraftStorageValue =
   StoredTransactionEntryDraft | TransactionEntryDraft;
 
 interface MinaUiDb extends DBSchema {
+  readonly household: {
+    readonly key: "initialized";
+    readonly value: true;
+  };
   readonly transaction_entry_draft: {
     readonly key: "transaction-entry";
     readonly value: TransactionEntryDraftStorageValue;
@@ -26,7 +30,7 @@ interface MinaUiDb extends DBSchema {
 }
 
 const databaseName = "mina-ui-state";
-const databaseVersion = 3;
+const databaseVersion = 4;
 const legacySpendEntryKey = "spend-entry";
 const legacySpendEntryStoreName = "spend_entry_draft";
 const preferencesKey = "preferences";
@@ -74,6 +78,9 @@ const migrateTransactionEntryDraftStore = (
 const openMinaUiDb = (): Promise<IDBPDatabase<MinaUiDb>> => {
   databasePromise ??= openDB<MinaUiDb>(databaseName, databaseVersion, {
     upgrade(database, oldVersion, _newVersion, transaction) {
+      if (oldVersion < 4) {
+        database.createObjectStore("household");
+      }
       if (oldVersion < 1) {
         database.createObjectStore("ui_preferences");
       }
@@ -124,4 +131,20 @@ export const writeTransactionEntryDraft = async (
 export const deleteTransactionEntryDraft = async (): Promise<void> => {
   const database = await openMinaUiDb();
   await database.delete(transactionEntryStoreName, transactionEntryKey);
+};
+
+export const readInitialization = async (): Promise<boolean> => {
+  const database = await openMinaUiDb();
+  return (await database.get("household", "initialized")) === true;
+};
+
+export const cacheInitialization = async (
+  initialized: boolean,
+): Promise<void> => {
+  const database = await openMinaUiDb();
+  if (initialized) {
+    await database.put("household", true, "initialized");
+  } else {
+    await database.delete("household", "initialized");
+  }
 };

@@ -1,4 +1,24 @@
+import type { ApiError } from "./generated";
 import { client } from "./generated/client.gen";
+
+export const apiErrorEnvelope = (
+  error: unknown,
+): { readonly code: string; readonly message: string } | undefined => {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "error" in error &&
+    typeof error.error === "object" &&
+    error.error !== null &&
+    "code" in error.error &&
+    typeof error.error.code === "string" &&
+    "message" in error.error &&
+    typeof error.error.message === "string"
+  ) {
+    return { code: error.error.code, message: error.error.message };
+  }
+  return undefined;
+};
 
 export interface NetworkFailure {
   readonly kind: "network_failure";
@@ -14,6 +34,7 @@ let authenticationLifecycle: AuthenticationLifecycle | undefined;
 
 export interface AuthenticationLifecycle {
   readonly getGeneration: () => number;
+  readonly onInitializationRequired: () => void;
   readonly onInvalid: () => void;
 }
 
@@ -68,13 +89,19 @@ client.interceptors.response.use((response, request) => {
 client.interceptors.error.use((error, response, request) => {
   if (response) {
     if (
-      response.status === 401 &&
       request !== undefined &&
       authenticationLifecycle !== undefined &&
       requestAuthenticationGenerations.get(request) ===
         authenticationLifecycle.getGeneration()
     ) {
-      authenticationLifecycle.onInvalid();
+      if (response.status === 401) {
+        authenticationLifecycle.onInvalid();
+      } else if (
+        apiErrorEnvelope(error)?.code ===
+        ("initialization_required" satisfies ApiError["code"])
+      ) {
+        authenticationLifecycle.onInitializationRequired();
+      }
     }
     return error;
   }

@@ -78,10 +78,15 @@ Structure and navigation only; how any of it looks is owned by the theme specifi
 
 ## Authentication
 
-- Browser startup checks public authentication status before rendering the app shell. When authentication is disabled, the shell opens unchanged.
+- Browser startup checks public authentication status first. Once access is allowed, a browser that remembers completed setup opens the shell without another setup check. Otherwise it checks household initialization.
 - When authentication is enabled without a valid session, a focused login screen requests email and password; failures stay inline and clear the password field.
-- A successful login opens the normal shell and survives reload through the server-owned session cookie.
+- A successful login continues startup and survives reload through the server-owned session cookie.
 - Authenticated shells expose a global Log out action at the bottom of the active navigation surface. Logout replaces the shell with login when authentication remains enabled; if authentication becomes disabled, the shell stays visible without the logout action. Any protected-request `401` replaces the shell with login.
+
+## Household initialization
+
+- An uninitialized household sees a focused “Set up Mina” screen in place of the shell. “Initialize household” submits the setup once. A failed check offers Retry, and a failed submission shows an inline error and keeps the form available.
+- Remember completed setup, including setup completed elsewhere, and continue to the requested location. If the API reports that setup is required, forget that confirmation and show “Set up Mina”. A protected request returning 401 takes the user back to login.
 
 ## Command Palette
 

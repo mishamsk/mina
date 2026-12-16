@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Only an `initialization_required` error from the current authentication generation signals that household setup is required.
 - Configure the generated client from the current browser origin; do not introduce a separate frontend API origin or handwritten endpoint/DTO contract.
 - A request captures the authentication generation at dispatch. Only a `401` for that same generation may signal authentication loss, so a stale response cannot log out a newer session.
 - Every configured browser request declares the `web-ui` client surface in the same interceptor that preserves authentication-generation handling.
