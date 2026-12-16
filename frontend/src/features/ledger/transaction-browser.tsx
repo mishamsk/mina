@@ -1573,6 +1573,7 @@ export const TransactionBrowser = ({
         >
           {filterError}
         </div>
+        {editDockSurface}
       </div>
     );
   }

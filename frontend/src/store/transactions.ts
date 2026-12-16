@@ -120,24 +120,24 @@ export const transactionPageRequestKey = (
   params: TransactionsPageParams,
 ): string => transactionPageKey(params);
 
-export const useTransactionPageView = (params: TransactionsPageParams) => {
-  const key = transactionPageKey(params);
+export const useTransactionPageView = (
+  params: TransactionsPageParams | undefined,
+  displayedKey: string | undefined,
+) => {
+  const key = params && transactionPageKey(params);
   return useTransactionsStore(
     useShallow((state) => {
-      const snapshot = state.pages[key];
-      const fallbackSnapshot = state.lastLoadedPageKey
-        ? state.pages[state.lastLoadedPageKey]
-        : undefined;
-      const requestKey = transactionPageRequestKey(params);
-
+      const snapshot = key ? state.pages[key] : undefined;
       return {
-        displayedSnapshot: snapshot ?? fallbackSnapshot,
-        errorMessage: state.pageErrors[key]?.message,
+        displayedSnapshot:
+          snapshot ?? (displayedKey ? state.pages[displayedKey] : undefined),
+        errorMessage: key ? state.pageErrors[key]?.message : undefined,
         generation: state.pageGeneration,
-        loading: state.loadingPageKey === requestKey,
-        refreshFailed: state.refreshFailedPageKeys[key] ?? false,
+        loading:
+          !params || state.loadingPageKey === transactionPageRequestKey(params),
+        refreshFailed: Boolean(key && state.refreshFailedPageKeys[key]),
         snapshot,
-        stale: state.stalePageKeys[key] ?? false,
+        stale: Boolean(key && state.stalePageKeys[key]),
       };
     }),
   );

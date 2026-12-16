@@ -2212,7 +2212,7 @@ type AccountCreationAvailabilityResponseReason string
 
 // AccountListPageWidget The Accounts list; the Accounts page's only widget and its primary widget.
 type AccountListPageWidget struct {
-	// Config Default filters of the Accounts list, named as the account list request names them; an omitted field keeps Mina's default.
+	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -2234,7 +2234,7 @@ type AccountListResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
-// AccountListWidgetConfig Default filters of the Accounts list, named as the account list request names them; an omitted field keeps Mina's default.
+// AccountListWidgetConfig Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 type AccountListWidgetConfig struct {
 	// AccountType Account types shown; an empty or omitted list shows every type.
 	AccountType *[]AccountType `json:"account_type,omitempty"`

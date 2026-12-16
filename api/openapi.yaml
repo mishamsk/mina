@@ -7711,7 +7711,7 @@ components:
         config:
           $ref: "#/components/schemas/AccountListWidgetConfig"
     AccountListWidgetConfig:
-      description: "Default filters of the Accounts list, named as the account list request names them; an omitted field keeps Mina's default."
+      description: "Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults."
       type: object
       additionalProperties: false
       properties:
