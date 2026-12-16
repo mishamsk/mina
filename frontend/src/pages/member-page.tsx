@@ -28,29 +28,24 @@ interface MemberLoadState {
   readonly errorMessage?: string;
   readonly member?: Member;
   readonly notFound?: boolean;
-  readonly requestKey: string;
 }
 
 export const MemberPage = () => {
+  const { memberId } = useParams();
+  return (
+    <MemberDetail key={memberId} memberId={parsePositiveInteger(memberId)} />
+  );
+};
+
+const MemberDetail = ({
+  memberId,
+}: {
+  readonly memberId: number | undefined;
+}) => {
   const [searchParams] = useSearchParams();
   const page = useBrowserPageDefinition("member", searchParams);
-  const { memberId: memberIdParam } = useParams();
-  const memberId = parsePositiveInteger(memberIdParam);
   const [retryToken, setRetryToken] = useState(0);
-  const [routeIdentity, setRouteIdentity] = useState(() => ({
-    generation: 0,
-    memberId,
-  }));
-  if (routeIdentity.memberId !== memberId) {
-    setRouteIdentity({
-      generation: routeIdentity.generation + 1,
-      memberId,
-    });
-  }
-  const requestKey = `${memberId ?? "invalid"}:${routeIdentity.generation}`;
-  const [loadState, setLoadState] = useState<MemberLoadState>({
-    requestKey: "",
-  });
+  const [current, setCurrent] = useState<MemberLoadState>();
 
   useEffect(() => {
     if (!memberId) return;
@@ -61,22 +56,20 @@ export const MemberPage = () => {
     }).then((result) => {
       if (controller.signal.aborted) return;
       if (result.data) {
-        setLoadState({ member: result.data, requestKey });
+        setCurrent({ member: result.data });
       } else if (result.response?.status === 404) {
-        setLoadState({ notFound: true, requestKey });
+        setCurrent({ notFound: true });
       } else {
-        setLoadState({
+        setCurrent({
           errorMessage: apiErrorMessage(result.error),
-          requestKey,
         });
       }
     });
     return () => {
       controller.abort();
     };
-  }, [memberId, requestKey, retryToken]);
+  }, [memberId, retryToken]);
 
-  const current = loadState.requestKey === requestKey ? loadState : undefined;
   const member = current?.member;
   return (
     <section

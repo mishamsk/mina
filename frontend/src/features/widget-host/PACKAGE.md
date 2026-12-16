@@ -14,4 +14,4 @@
 ## Boundaries
 
 - Owns: definition rendering order, row layout from width hints, and the kind registry.
-- Does not own: widget data loading, refresh, error display, or presentation (kind features), page definitions (backend catalog through `page-definitions`, remaining defaults in models), or page headers (pages).
+- Does not own: widget data loading, refresh, error display, or presentation (kind features), page definitions (backend catalog through `page-definitions`), or page headers (pages).

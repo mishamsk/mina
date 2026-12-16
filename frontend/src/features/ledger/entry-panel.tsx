@@ -81,6 +81,7 @@ import {
   invalidateAccountsPage,
   invalidateCategoriesPage,
   invalidateTagsPage,
+  invalidateTransactionPagesPreservingSnapshots,
   openTransactionEntryLaunch,
 } from "@/store";
 
@@ -244,6 +245,14 @@ interface TabConfig {
   readonly secondaryAccountOptionSet: "flowAccounts" | "movementAccounts";
   readonly title: string;
 }
+
+const refreshAfterInlineCreation = () => {
+  void refreshLedgerLookups();
+  refreshPageNotices();
+  // An exact filter can start resolving even when the entry is discarded.
+  if (Object.keys(getTransactionsSnapshot().pageErrors).length > 0)
+    invalidateTransactionPagesPreservingSnapshots();
+};
 
 const entryTypes: readonly TransactionEntryType[] = [
   "spend",
@@ -3669,8 +3678,7 @@ export const EntryPanel = ({
       ),
     }));
     invalidateAccountsPage();
-    void refreshLedgerLookups();
-    refreshPageNotices();
+    refreshAfterInlineCreation();
     return entityOption(created, created.account_id);
   };
   const createCategoryOption = async (
@@ -3694,8 +3702,7 @@ export const EntryPanel = ({
       ),
     }));
     invalidateCategoriesPage();
-    void refreshLedgerLookups();
-    refreshPageNotices();
+    refreshAfterInlineCreation();
     return entityOption(created, created.category_id);
   };
   const createTagOption = async (fqn: string) => {
@@ -3709,8 +3716,7 @@ export const EntryPanel = ({
       tags: mergeLookupEntities(current.tags, [created], (tag) => tag.tag_id),
     }));
     invalidateTagsPage();
-    void refreshLedgerLookups();
-    refreshPageNotices();
+    refreshAfterInlineCreation();
     return entityOption(created, created.tag_id);
   };
   const ready = Boolean(lookups && currentDraftReady);
