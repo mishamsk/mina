@@ -2,12 +2,12 @@
 
 ## Goal
 
-Complete [Task 7 of Agent-arranged pages](2026-12-12-agent-arranged-pages.md#task-7-navigation-and-the-default-page-are-shell-settings). An agent can replace the household's navigation, choose a landing page or this browser's last location, and reset either choice independently through REST, CLI or MCP. The browser shows changes on reload. Hidden pages disappear from navigation and the command palette while their URLs keep working.
+Complete [Task 7 of Agent-arranged pages](../2026-12-12-agent-arranged-pages.md#task-7-navigation-and-the-default-page-are-shell-settings). An agent can replace the household's navigation, choose a landing page or this browser's last location, and reset either choice independently through REST, CLI or MCP. The browser shows changes on reload. Hidden pages disappear from navigation and the command palette while their URLs keep working.
 
 ## Constraints
 
 - Start after the first stored-pages pull request (PR #48). It catalogs Overview and custom pages. Do not wait for the second pull request, which extends the catalog to the remaining native pages. Reuse the page service, IDs, titles and routes. Leave page storage, writes and deletion with Task 6.
-- One household, one process, one pull request. Reuse [household config](../settings-architecture.md) without a migration. Keep Status, Settings, logout, transaction entry, editors, detail panels and app actions available.
+- One household, one process, one pull request. Reuse [household config](../../settings-architecture.md) without a migration. Keep Status, Settings, logout, transaction entry, editors, detail panels and app actions available.
 - No browser authoring, arbitrary links, profiles, live updates, separate icon or title overrides, sidebar entity shortcuts, palette settings, ID search or reopening editors on startup. Editable widgets anywhere, multiple full transaction pages and a choice of jump target, page layout including Markdown, dividers and widths, SQL and report scope stay separate.
 
 ## Task 1 · Read, replace and reset shell settings
@@ -42,7 +42,7 @@ Register `navigation` and `default-page` as separate revisioned `household_confi
 - A missing named landing opens Overview, or mandatory Transactions if Overview is hidden. A missing return location under `last` always opens Overview, even if hidden. Neither fallback changes the household's choice.
 - Full startup and offline validation reuse structural checks and report dangling references as warnings. Full validation can precede `HouseholdConfig.Initialize` in `internal/runtime/app.go`. Accept absent rows as defaults without writing. Keep shallow checks unchanged.
 
-- [ ] Follow [Testing](../TESTING.md), [Backend Testing](../BACKEND-TESTING.md) and [Frontend Testing](../FRONTEND-TESTING.md). No unit tests or simulated partial failures.
+- [ ] Follow [Testing](../../TESTING.md), [Backend Testing](../../BACKEND-TESTING.md) and [Frontend Testing](../../FRONTEND-TESTING.md). No unit tests or simulated partial failures.
 - [ ] In `internal/apptest/runtime` use generated REST to cover defaults, complete replacements, field diagnostics, DELETE-only reset, stale edits, generic write refusal, accepted-only audit and recovery. Include both conflict directions, blocked landing DELETE, `last`, missing targets with Overview visible and hidden, and independent resets. Update discovery assertions in `household_config_test.go` and `migration_test.go`.
 - [ ] Limit `cmd/mina/testdata/script` smoke coverage to local reopen, closed-file `mina db validate` warnings, remote CLI and MCP wiring. Check typed inputs and read-back through both transports.
 - [ ] Commit as `feat(shell): manage household navigation and landing settings`.
