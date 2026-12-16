@@ -23,20 +23,26 @@ func Defaults() Codes { return Codes{"USD", "US"} }
 // Definitions registers the two setup-only sections.
 func Definitions() []householdconfig.Definition {
 	return []householdconfig.Definition{
-		{Section: "base-currency", SetupOnly: true, Default: json.RawMessage(`{"currency":"USD"}`), Normalize: func(raw json.RawMessage) (json.RawMessage, error) {
-			var fields map[string]string
-			if json.Unmarshal(raw, &fields) != nil || len(fields) != 1 || !validCurrency(fields["currency"]) {
-				return nil, fmt.Errorf("invalid household base currency")
-			}
-			return json.Marshal(fields)
-		}},
-		{Section: "inflation-country", SetupOnly: true, Default: json.RawMessage(`{"country":"US"}`), Normalize: func(raw json.RawMessage) (json.RawMessage, error) {
-			var fields map[string]string
-			if json.Unmarshal(raw, &fields) != nil || len(fields) != 1 || !validCountry(fields["country"]) {
-				return nil, fmt.Errorf("invalid inflation country")
-			}
-			return json.Marshal(fields)
-		}},
+		{Section: "base-currency", SetupOnly: true, Default: json.RawMessage(`{"currency":"USD"}`), Normalize: normalizeCode("currency", validCurrency)},
+		{Section: "inflation-country", SetupOnly: true, Default: json.RawMessage(`{"country":"US"}`), Normalize: normalizeCode("country", validCountry)},
+	}
+}
+
+func decodeCode(raw json.RawMessage, field string, valid func(string) bool) (string, error) {
+	var fields map[string]string
+	if json.Unmarshal(raw, &fields) != nil || len(fields) != 1 || !valid(fields[field]) {
+		return "", fmt.Errorf("invalid household %s", field)
+	}
+	return fields[field], nil
+}
+
+func normalizeCode(field string, valid func(string) bool) func(json.RawMessage) (json.RawMessage, error) {
+	return func(raw json.RawMessage) (json.RawMessage, error) {
+		code, err := decodeCode(raw, field, valid)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(map[string]string{field: code})
 	}
 }
 
@@ -71,17 +77,12 @@ func NewService(ctx context.Context, repo Repository) (*Service, error) {
 	for _, row := range rows {
 		switch row.Section {
 		case "base-currency":
-			var value struct{ Currency string }
-			if json.Unmarshal(row.Value, &value) != nil || !validCurrency(value.Currency) {
-				return nil, fmt.Errorf("invalid stored base currency")
-			}
-			codes.BaseCurrency = value.Currency
+			codes.BaseCurrency, err = decodeCode(row.Value, "currency", validCurrency)
 		case "inflation-country":
-			var value struct{ Country string }
-			if json.Unmarshal(row.Value, &value) != nil || !validCountry(value.Country) {
-				return nil, fmt.Errorf("invalid stored inflation country")
-			}
-			codes.InflationCountry = value.Country
+			codes.InflationCountry, err = decodeCode(row.Value, "country", validCountry)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	if (codes.BaseCurrency == "") != (codes.InflationCountry == "") {

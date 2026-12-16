@@ -299,13 +299,15 @@ func TestConcurrentHouseholdSetup(t *testing.T) {
 
 func TestFreshSchemaInExistingFile(t *testing.T) {
 	db := apptest.WithDatabasePath(filepath.Join(t.TempDir(), "households.duckdb"))
-	apptest.New(t, db, apptest.WithAccountingSchema("first")).Close()
+	apptest.New(t, db, apptest.WithAccountingSchema("Épargne")).Close()
 	for range 2 {
-		client := apptest.New(t, db, apptest.WithAccountingSchema("new_household"), apptest.WithFreshHousehold(), apptest.WithStartupValidation("full"))
+		client := apptest.New(t, db, apptest.WithAccountingSchema("épargne"), apptest.WithFreshHousehold(), apptest.WithStartupValidation("full"))
 		status, err := client.REST().GetInitializationWithResponse(t.Context())
 		if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
 			t.Fatalf("fresh status %+v %v", status, err)
 		}
 		client.Close()
 	}
+	upper := apptest.New(t, db, apptest.WithAccountingSchema("ÉPARGNE"), apptest.WithFreshHousehold())
+	upper.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 }

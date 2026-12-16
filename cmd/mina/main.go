@@ -460,7 +460,7 @@ func serve(
 	demoMaxMonths *int,
 	assumeYes bool,
 ) error {
-	demoAnchor, err := runtime.ParseDemoAnchorDate(demoAnchorDate)
+	demoAnchor, err := runtime.ParseDemoOptions(demoAnchorDate, demoMaxMonths)
 	if err != nil {
 		return err
 	}

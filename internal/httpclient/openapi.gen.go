@@ -3266,7 +3266,7 @@ type InflationIndexMonth struct {
 // InflationIndexMonthKind `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
 type InflationIndexMonthKind string
 
-// InflationIndexReadiness `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+// InflationIndexReadiness `unmatched`: no index matches the household currency and country. The remaining states apply only to matching households. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 type InflationIndexReadiness string
 
 // InflationIndexResponse defines model for InflationIndexResponse.
@@ -3289,7 +3289,7 @@ type InflationIndexResponse struct {
 	// Notice Source notice to show with values derived from the index; null when no index is chosen.
 	Notice *string `json:"notice"`
 
-	// Readiness `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+	// Readiness `unmatched`: no index matches the household currency and country. The remaining states apply only to matching households. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 	Readiness InflationIndexReadiness `json:"readiness"`
 
 	// RetrievedAt Latest time any observation of the chosen series was loaded.

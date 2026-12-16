@@ -721,8 +721,11 @@ func (a *App) AccountingLocation() store.AccountingLocation {
 	return a.appDB.Location()
 }
 
-// ParseDemoAnchorDate validates an optional startup demo anchor.
-func ParseDemoAnchorDate(value string) (*values.CivilDate, error) {
+// ParseDemoOptions checks startup demo arguments and returns the optional anchor.
+func ParseDemoOptions(value string, maxMonths *int) (*values.CivilDate, error) {
+	if err := demo.ValidateMaxMonths(maxMonths); err != nil {
+		return nil, err
+	}
 	if value == "" {
 		return nil, nil
 	}

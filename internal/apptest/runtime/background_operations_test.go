@@ -946,17 +946,24 @@ func TestEuroFrankfurterCache(t *testing.T) {
 	usd := frankfurterCacheRow("2026-04-02", "EUR", "0.93")
 	writeFrankfurterCache(t, dir, usd)
 	clock := apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-02T12:00:00Z")))
-	setup := newSharedClient(t, schema, clock, apptest.WithFreshHousehold())
-	initializeEuro(t, setup)
-	createForeignCurrencyTransaction(t, setup, foreignCurrencyTransaction{Currency: "USD", InitiatedDate: "2026-04-02"})
-	setup.Close()
 	feed := `{"date":"2026-04-02","base":"EUR","quote":"USD","rate":1.2}` + "\n"
-	client := newSharedClient(t, schema, clock, apptest.WithCacheDir(dir), apptest.WithOperationsEnabled(true), apptest.WithExchangeRateLoading(true), apptest.WithFrankfurterCacheHTTPClient(cacheHTTPClient(func(req *http.Request) io.ReadCloser {
+	options := []apptest.Option{schema, clock, apptest.WithCacheDir(dir), apptest.WithOperationsEnabled(true), apptest.WithExchangeRateLoading(true), apptest.WithFrankfurterCacheHTTPClient(cacheHTTPClient(func(req *http.Request) io.ReadCloser {
 		if req.URL.Query().Get("base") != "EUR" {
 			t.Errorf("request %s", req.URL)
 		}
 		return io.NopCloser(strings.NewReader(feed))
-	})))
+	}))}
+	setup := newSharedClient(t, append(options, apptest.WithFreshHousehold())...)
+	initializeEuro(t, setup)
+	if status := setup.PollExchangeRateLoadingStatusRevision(1); status.LastSuccess == nil || !*status.LastSuccess {
+		t.Fatalf("interactive EUR startup %+v", status)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "frankfurter-eur-rates.ndjson")); err != nil || string(data) != feed {
+		t.Fatalf("interactive EUR cache %q: %v", data, err)
+	}
+	createForeignCurrencyTransaction(t, setup, foreignCurrencyTransaction{Currency: "USD", InitiatedDate: "2026-04-02"})
+	setup.Close()
+	client := newSharedClient(t, options...)
 	status := client.PollExchangeRateLoadingStatusRevision(1)
 	if status.LastSuccess == nil || !*status.LastSuccess {
 		t.Fatalf("EUR load %+v", status)

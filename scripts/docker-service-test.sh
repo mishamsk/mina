@@ -525,6 +525,8 @@ test_compose_installer() {
         printf 'unexpected installer initialization status: %s\n' "$initialized" >&2
         exit 1
     fi
+    (cd "$INSTALL_DIR" && docker compose exec -T -e "MINA_API_KEY=$api_key" mina \
+        mina client --server http://127.0.0.1:8080 accounts list --limit 1 >/dev/null)
     curl --fail --silent --show-error \
         -H "Authorization: Bearer $api_key" \
         "$(api_url '/api/accounts?limit=1')" >/dev/null

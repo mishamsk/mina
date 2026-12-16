@@ -1761,7 +1761,7 @@ export type InflationIndexChoice = {
 };
 
 /**
- * `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+ * `unmatched`: no index matches the household currency and country. The remaining states apply only to matching households. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
  */
 export type InflationIndexReadiness = 'unmatched' | 'not_configured' | 'no_data' | 'stale' | 'ready';
 

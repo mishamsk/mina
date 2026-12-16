@@ -478,7 +478,7 @@ func TestMigrationV22PreservesValuations(t *testing.T) {
 }
 
 func TestMigrationV22EmptyPredecessor(t *testing.T) {
-	client := apptest.NewFromEmptyMigrationFixture(t, 21)
+	client := apptest.NewFromMigrationFixture(t, 21, apptest.WithEmptyMigrationFixture())
 	client.AssertHouseholdConfigValue("base-currency", `{"currency":"USD"}`, 1)
 	client.AssertHouseholdConfigValue("inflation-country", `{"country":"US"}`, 1)
 	res, err := client.REST().ListTransactionsWithResponse(t.Context(), nil)

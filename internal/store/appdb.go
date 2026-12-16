@@ -121,11 +121,12 @@ func openAppDB(
 		}
 	}
 
-	// DuckDB resolves identifiers case-insensitively, but catalog comparisons
+	// DuckDB folds only ASCII letters in identifiers, but catalog comparisons
 	// use the stored spelling. Resolve it before inspecting migration history.
 	var schema string
 	err = db.QueryRowContext(ctx, `SELECT schema_name FROM information_schema.schemata
-WHERE catalog_name = ? AND lower(schema_name) = lower(?)`, location.database, location.schema).Scan(&schema)
+WHERE catalog_name = ? AND translate(schema_name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') =
+    translate(?, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')`, location.database, location.schema).Scan(&schema)
 	if err == nil && schema != location.schema {
 		appDB.location.schema = schema
 		appDB.location.schemaIdentifier = QuoteIdentifier(schema)

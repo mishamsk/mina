@@ -18,32 +18,25 @@ var migrationFixtures embed.FS
 // NewFromMigrationFixture creates an in-process client after upgrading and fully validating an archived database from schemaVersion.
 func NewFromMigrationFixture(t *testing.T, schemaVersion int, options ...Option) *Client {
 	t.Helper()
-	return newFromMigrationFixture(t, schemaVersion, "", options...)
-}
-
-// NewFromEmptyMigrationFixture upgrades an archived database with no household writes.
-func NewFromEmptyMigrationFixture(t *testing.T, schemaVersion int) *Client {
-	t.Helper()
-	return newFromMigrationFixture(t, schemaVersion, "-empty")
-}
-
-func newFromMigrationFixture(t *testing.T, schemaVersion int, suffix string, options ...Option) *Client {
-	t.Helper()
 	if schemaVersion < 1 {
 		t.Fatalf("migration fixture schema version must be positive, got %d", schemaVersion)
 	}
-	databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion, suffix)
-	if err != nil {
-		t.Fatalf("extract migration fixture for schema version %d: %v", schemaVersion, err)
-	}
-
-	defaults := []Option{WithFreshHousehold(), func(opts *clientOptions) {
+	defaults := []Option{WithFreshHousehold(), WithAccountingSchema(runtime.AttachedAccountingSchema), WithDuckDBTimeZone("America/New_York")}
+	options = append(defaults, options...)
+	return New(t, append(options, func(opts *clientOptions) {
+		databasePath, err := extractMigrationFixture(t.TempDir(), schemaVersion, opts.migrationFixtureSuffix)
+		if err != nil {
+			t.Fatalf("extract migration fixture for schema version %d: %v", schemaVersion, err)
+		}
 		opts.config.DatabasePath = databasePath
-		opts.config.AccountingSchema = runtime.AttachedAccountingSchema
 		opts.config.StartupValidation = "full"
 		opts.runtimeOptions.ExecutionProfile = runtime.ExecutionProfileMigration
-	}, WithDuckDBTimeZone("America/New_York")}
-	return New(t, append(defaults, options...)...)
+	})...)
+}
+
+// WithEmptyMigrationFixture selects the archived predecessor without household writes.
+func WithEmptyMigrationFixture() Option {
+	return func(opts *clientOptions) { opts.migrationFixtureSuffix = "-empty" }
 }
 
 func extractMigrationFixture(directory string, schemaVersion int, suffix string) (string, error) {

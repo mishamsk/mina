@@ -170,6 +170,7 @@ func (c *FakeClock) dueWaitersLocked() []*fakeClockWaiter {
 type Option func(*clientOptions)
 
 type clientOptions struct {
+	migrationFixtureSuffix    string
 	fresh                     bool
 	config                    appconfig.Config
 	accountingSchemaSpecified bool

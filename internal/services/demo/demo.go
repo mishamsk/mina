@@ -79,6 +79,14 @@ func NewService(deps Dependencies) *Service {
 	return &Service{deps: deps}
 }
 
+// ValidateMaxMonths checks the optional history window before startup creates a database.
+func ValidateMaxMonths(months *int) error {
+	if months != nil && *months < 1 {
+		return services.InvalidRequest("demo max months must be at least 1")
+	}
+	return nil
+}
+
 // Seed creates deterministic demo data ending at anchorDate and bounded by maxMonths.
 // Nil values use the current local civil date and DefaultMaxMonths.
 func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMonths *int) (Summary, error) {
@@ -89,12 +97,12 @@ func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMon
 		defaultAnchor := values.LocalCivilDateFromTime(s.deps.Clock.Now())
 		anchorDate = &defaultAnchor
 	}
+	if err := ValidateMaxMonths(maxMonths); err != nil {
+		return Summary{}, err
+	}
 	resolvedMaxMonths := DefaultMaxMonths
 	if maxMonths != nil {
 		resolvedMaxMonths = *maxMonths
-	}
-	if resolvedMaxMonths < 1 {
-		return Summary{}, services.InvalidRequest("demo max months must be at least 1")
 	}
 	if err := ValidateAnchorDate(*anchorDate); err != nil {
 		return Summary{}, err

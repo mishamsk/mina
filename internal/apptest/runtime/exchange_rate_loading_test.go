@@ -775,7 +775,8 @@ func TestEuroHouseholdValuation(t *testing.T) {
 	provider.Set("USD", "2026-04-04", "1.30")
 	fake := apptest.NewFakeBLS()
 	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-04T12:00:00Z"))), apptest.WithExchangeRateProviderFactory(provider), apptest.WithFakeBLS(fake))
-	initializeEuro(t, client)
+	setup, err := client.REST().InitializeHouseholdWithResponse(t.Context(), httpclient.InitializationRequest{BaseCurrency: apptest.StringPtr("EUR")})
+	requireClientResponse(t, "initialize EUR/US", err, setup.StatusCode(), http.StatusOK, setup.Body)
 	tx := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "USD", Amount: "120", InitiatedDate: "2026-04-01", PostedAt: apptest.TimestampPtr("2026-04-02T12:00:00Z")})
 	account := tx.Records[0].AccountId
 	assertRecordAmountBaseNil(t, tx, account)
