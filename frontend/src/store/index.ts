@@ -43,6 +43,7 @@ export {
 } from "./accounts";
 export {
   type AuthenticationPhase,
+  getAuthenticationSignal,
   getAuthenticationSnapshot,
   hydrateAuthentication,
   loginAuthentication,

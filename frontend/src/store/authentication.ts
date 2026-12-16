@@ -32,9 +32,14 @@ const authenticationStore = create<AuthenticationState>()(
 
 let pendingLogoutController: AbortController | undefined;
 let authenticationGeneration = 0;
+let session = new AbortController();
+
+export const getAuthenticationSignal = (): AbortSignal => session.signal;
 
 const advanceAuthenticationGeneration = (): void => {
   authenticationGeneration += 1;
+  session.abort();
+  session = new AbortController();
 };
 
 const getAuthenticationGeneration = (): number => authenticationGeneration;

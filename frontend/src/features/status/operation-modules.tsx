@@ -19,11 +19,11 @@ import {
   type RecurringCatchUpRun,
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
-  startRecurringCatchUpRun,
 } from "@/api";
 import {
   startExchangeRateLoad,
   startInflationIndexLoad,
+  startRecurringCatchUp,
 } from "@/features/report-loads";
 
 export interface OperationStatusSummary {
@@ -285,7 +285,7 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
         <RecurringCatchUpRunDetail run={run as RecurringCatchUpRun} />
       ),
       start: async () => {
-        const result = await startRecurringCatchUpRun();
+        const result = await startRecurringCatchUp();
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };

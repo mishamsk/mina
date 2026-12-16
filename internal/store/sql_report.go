@@ -48,7 +48,7 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 }
 
 var missingAlias = regexp.MustCompile(`Referenced table "([a-zA-Z_][a-zA-Z0-9_]*)" not found`)
-var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([a-zA-Z_][a-zA-Z0-9_]*)"`)
+var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([\p{L}\p{N}_ .-]+)"`)
 
 func reportError(q string, err error) error {
 	var dbErr *duckdb.Error
@@ -61,8 +61,11 @@ func reportError(q string, err error) error {
 	if match := missingAlias.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
 		return pages.QueryError("Check table alias " + match[1] + " in the query")
 	}
-	if match := missingColumn.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
-		return pages.QueryError("Check column " + match[1] + " in the accounting schema")
+	if match := missingColumn.FindStringSubmatch(err.Error()); match != nil {
+		name := match[1]
+		if strings.Contains(q, `"`+name+`"`) || simpleName.MatchString(name) && strings.Contains(q, name) {
+			return pages.QueryError("Check column " + name + " in the accounting schema")
+		}
 	}
 	return pages.QueryError("could not execute SELECT; check identifiers, arithmetic and casts")
 }
