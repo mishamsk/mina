@@ -54,12 +54,17 @@ const WidgetNotices = ({
   </ul>
 );
 
-/** On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never remounts it. */
+/**
+ * On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never
+ * remounts it. A full-width wrapper leaves layout to the page, so fixed-height pages still size their table.
+ */
 const HostedWidget = ({
   notices,
   pageId,
+  shared = false,
   widget,
 }: {
+  readonly shared?: boolean;
   readonly notices: readonly PageNotice[] | undefined;
   readonly pageId: string;
   readonly widget: PageWidget;
@@ -76,7 +81,7 @@ const HostedWidget = ({
   );
   return (
     <div
-      className="flex min-w-0 flex-col gap-3"
+      className={shared ? "flex min-w-0 flex-col gap-3" : "contents"}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
     >
       {widgetNotices.length > 0 ? (
@@ -123,6 +128,7 @@ const WidgetRows = ({
             <HostedWidget
               notices={notices}
               pageId={definition.id}
+              shared
               widget={widget}
             />
           </div>

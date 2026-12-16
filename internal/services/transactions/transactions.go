@@ -1077,7 +1077,7 @@ func validateTransactionListOptions(opts ListOptions) (ListOptions, error) {
 		}
 	}
 	for _, class := range opts.TransactionClasses {
-		if !validTransactionClass(class) {
+		if !ValidTransactionClass(class) {
 			return ListOptions{}, services.InvalidRequest("transaction_class values must be spend, income, refund, clawback, transfer, currency_exchange, adjustment, or mixed")
 		}
 	}
@@ -1087,7 +1087,8 @@ func validateTransactionListOptions(opts ListOptions) (ListOptions, error) {
 	return opts, nil
 }
 
-func validTransactionClass(class TransactionClass) bool {
+// ValidTransactionClass reports whether class is a server-derived transaction class.
+func ValidTransactionClass(class TransactionClass) bool {
 	switch class {
 	case TransactionClassSpend,
 		TransactionClassIncome,

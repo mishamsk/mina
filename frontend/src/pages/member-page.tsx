@@ -6,13 +6,14 @@ import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader } from "@/features/app-shell";
 import { MemberScopeContext } from "@/features/ledger";
+import { usePageDefinition } from "@/features/page-definitions";
 import {
   ReferenceDrilldownError,
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
-import { WidgetHost } from "@/features/widget-host";
-import { memberPageDefinition } from "@/models/page-definition";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -29,6 +30,7 @@ interface MemberLoadState {
 }
 
 export const MemberPage = () => {
+  const page = usePageDefinition("member");
   const { memberId: memberIdParam } = useParams();
   const memberId = parsePositiveInteger(memberIdParam);
   const [retryToken, setRetryToken] = useState(0);
@@ -106,7 +108,7 @@ export const MemberPage = () => {
       ) : null}
       {member ? (
         <MemberScopeContext value={member.name}>
-          <WidgetHost definition={memberPageDefinition} />
+          <StoredPageWidgets resource={page} />
         </MemberScopeContext>
       ) : null}
     </section>

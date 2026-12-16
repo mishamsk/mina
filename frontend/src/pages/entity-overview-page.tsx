@@ -1,7 +1,8 @@
 import { Reload } from "pixelarticons/react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 
-import type { EntityOverviewRequest } from "@/api";
+import type { EntityOverviewRequest, HouseholdFlowReportQuery } from "@/api";
 import { PageHelp } from "@/components/page-help";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,12 +12,13 @@ import {
   useEntityOverview,
 } from "@/features/entity-overviews";
 import { FqnPath, ReportPreviewContext } from "@/features/ledger";
+import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownNotFound } from "@/features/reference";
-import { WidgetHost } from "@/features/widget-host";
-import type { PageDefinition } from "@/models/page-definition";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 interface EntityOverviewPageProps {
-  readonly definition: PageDefinition;
+  readonly pageId: string;
   readonly backHref: string;
   readonly entityKindLabel: "Category" | "Tag";
   readonly request?: EntityOverviewRequest;
@@ -31,14 +33,27 @@ const OverviewSkeleton = () => (
 );
 
 export const EntityOverviewPage = ({
-  definition,
+  pageId,
   backHref,
   entityKindLabel,
   request,
 }: EntityOverviewPageProps) => {
-  const flow = definition.widgets.find(
-    (widget) => widget.kind === "flow_report",
+  const page = usePageDefinition(pageId);
+  const flow =
+    page.status === "ready"
+      ? page.definition.widgets.find((widget) => widget.kind === "flow_report")
+      : undefined;
+  // Each definition read yields a new object; the shared overview read follows the configuration's content.
+  const flowConfigKey =
+    flow?.kind === "flow_report" ? JSON.stringify(flow.config) : undefined;
+  const flowConfig = useMemo(
+    () =>
+      flowConfigKey === undefined
+        ? undefined
+        : (JSON.parse(flowConfigKey) as HouseholdFlowReportQuery),
+    [flowConfigKey],
   );
+  const definitionRequest = page.status === "ready" ? request : undefined;
   const {
     errorMessage,
     loading,
@@ -46,7 +61,7 @@ export const EntityOverviewPage = ({
     report,
     retry,
     setFlowReportDataset,
-  } = useEntityOverview(request, flow?.config);
+  } = useEntityOverview(definitionRequest, flowConfig);
 
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
@@ -84,6 +99,9 @@ export const EntityOverviewPage = ({
             <Link to={backHref}>Back to {entityKindPluralLabel}</Link>
           </Button>
         </div>
+      ) : null}
+      {request && page.status !== "ready" ? (
+        <StoredPageWidgets resource={page} />
       ) : null}
       {loading && !report ? <OverviewSkeleton /> : null}
       {notFound ? (
@@ -132,7 +150,7 @@ export const EntityOverviewPage = ({
       {report && request ? (
         <EntityFlowContext value={{ request, report, setFlowReportDataset }}>
           <ReportPreviewContext value={report}>
-            <WidgetHost definition={definition} />
+            <StoredPageWidgets resource={page} />
           </ReportPreviewContext>
         </EntityFlowContext>
       ) : null}

@@ -7497,7 +7497,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+      description: A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
       x-go-type: json.RawMessage
       required:
         - id
@@ -7526,6 +7526,14 @@ components:
         - $ref: "#/components/schemas/BalancesPageWidget"
         - $ref: "#/components/schemas/MonthPulsePageWidget"
         - $ref: "#/components/schemas/TransactionsPageWidget"
+        - $ref: "#/components/schemas/AccountListPageWidget"
+        - $ref: "#/components/schemas/CategoryListPageWidget"
+        - $ref: "#/components/schemas/TagListPageWidget"
+        - $ref: "#/components/schemas/MemberListPageWidget"
+        - $ref: "#/components/schemas/TemplateListPageWidget"
+        - $ref: "#/components/schemas/RecurringListPageWidget"
+        - $ref: "#/components/schemas/AccountSummaryPageWidget"
+        - $ref: "#/components/schemas/AccountRegisterPageWidget"
     PageWidgetID:
       type: string
       pattern: ^[a-z][a-z0-9_]*$
@@ -7541,7 +7549,7 @@ components:
     FlowReportPageWidget:
       type: object
       additionalProperties: false
-      description: The Household flow report.
+      description: The flow report; household on Overview and custom pages, the route's category or tag on their detail pages.
       required:
         - id
         - kind
@@ -7625,7 +7633,7 @@ components:
     FlowReportWidgetConfig:
       type: object
       additionalProperties: false
-      description: The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+      description: The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
       properties:
         breakdown:
           $ref: "#/components/schemas/HouseholdFlowBreakdownDimension"
@@ -7646,7 +7654,7 @@ components:
         excluded_contributor_id:
           type: array
           uniqueItems: true
-          description: Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+          description: Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<child path>` on the Category group page.
           items:
             type: string
             minLength: 1
@@ -7660,10 +7668,11 @@ components:
     TransactionsWidgetConfig:
       oneOf:
         - $ref: "#/components/schemas/TransactionsPreviewWidgetConfig"
+        - $ref: "#/components/schemas/TransactionsFullWidgetConfig"
     TransactionsPreviewWidgetConfig:
       type: object
       additionalProperties: false
-      description: A compact read-only list of the newest matching lines.
+      description: A read-only list of the newest matching lines; a fixed filter is accepted only outside Category and Tag pages, whose route supplies the scope.
       required:
         - form
         - limit
@@ -7681,6 +7690,274 @@ components:
         filter:
           type: string
           description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+    AccountListPageWidget:
+      description: "The Accounts list; the Accounts page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - account_list
+          x-enum-varnames: [AccountListPageWidgetKindAccountList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/AccountListWidgetConfig"
+    AccountListWidgetConfig:
+      description: "Default filters of the Accounts list, named as the account list request names them; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        account_type:
+          description: "Account types shown; an empty or omitted list shows every type."
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountType"
+        include_hidden:
+          description: "Whether hidden accounts are shown."
+          type: boolean
+        hide_zero_balances:
+          description: "Whether owned and party accounts whose primary native standings are all zero are hidden."
+          type: boolean
+        q:
+          description: "Search text over full account paths."
+          type: string
+    CategoryListPageWidget:
+      description: "The Categories list; the Categories page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - category_list
+          x-enum-varnames: [CategoryListPageWidgetKindCategoryList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/CategoryListWidgetConfig"
+    CategoryListWidgetConfig:
+      description: "Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          description: "Search text over full category paths."
+          type: string
+        include_hidden:
+          description: "Whether hidden categories are shown."
+          type: boolean
+        economic_intent:
+          $ref: "#/components/schemas/CategoryEconomicIntent"
+    TagListPageWidget:
+      description: "The Tags list; the Tags page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - tag_list
+          x-enum-varnames: [TagListPageWidgetKindTagList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/TagListWidgetConfig"
+    TagListWidgetConfig:
+      description: "Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          description: "Search text over full tag paths."
+          type: string
+        include_hidden:
+          description: "Whether hidden tags are shown."
+          type: boolean
+    MemberListPageWidget:
+      description: "The Members list; the Members page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - member_list
+          x-enum-varnames: [MemberListPageWidgetKindMemberList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/MemberListWidgetConfig"
+    MemberListWidgetConfig:
+      description: "Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          description: "Search text over member names."
+          type: string
+        include_hidden:
+          description: "Whether hidden members are shown."
+          type: boolean
+    TemplateListPageWidget:
+      description: "The Templates list; the Templates page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - template_list
+          x-enum-varnames: [TemplateListPageWidgetKindTemplateList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/TemplateListWidgetConfig"
+    TemplateListWidgetConfig:
+      description: "Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          description: "Search text over template names."
+          type: string
+    RecurringListPageWidget:
+      description: "The Recurring list; the Recurring page's only widget and its primary widget."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - recurring_list
+          x-enum-varnames: [RecurringListPageWidgetKindRecurringList]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/RecurringListWidgetConfig"
+    RecurringListWidgetConfig:
+      description: "Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default."
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          description: "Search text over recurring definition names."
+          type: string
+    AccountSummaryPageWidget:
+      description: "The account or account group summary on the Account and Account group pages."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - account_summary
+          x-enum-varnames: [AccountSummaryPageWidgetKindAccountSummary]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/EmptyWidgetConfig"
+    AccountRegisterPageWidget:
+      description: "The account or account group register; the primary widget of the Account and Account group pages."
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - account_register
+          x-enum-varnames: [AccountRegisterPageWidgetKindAccountRegister]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/EmptyWidgetConfig"
+    TransactionsFullWidgetConfig:
+      description: "The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter."
+      type: object
+      additionalProperties: false
+      required:
+        - form
+      properties:
+        form:
+          type: string
+          enum:
+            - full
+          x-enum-varnames: [TransactionsFullWidgetConfigFormFull]
+        filter:
+          description: "Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms."
+          type: string
+        transaction_class:
+          description: "Default transaction classes."
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionClass"
+        search:
+          description: "Default search text; see the transaction list `search` parameter. An empty search means no search."
+          type: string
+        sort:
+          description: "Default sort field."
+          type: string
+          enum:
+            - initiated_date
+            - created_at
+            - updated_at
+          x-enum-varnames: [TransactionsFullWidgetConfigSortInitiatedDate, TransactionsFullWidgetConfigSortCreatedAt, TransactionsFullWidgetConfigSortUpdatedAt]
+        sort_dir:
+          description: "Default sort direction."
+          type: string
+          enum:
+            - asc
+            - desc
+          x-enum-varnames: [TransactionsFullWidgetConfigSortDirAsc, TransactionsFullWidgetConfigSortDirDesc]
     PageViewMode:
       type: string
       description: "`default` reads Mina's built-in definition."
