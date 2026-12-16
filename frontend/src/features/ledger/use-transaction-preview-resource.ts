@@ -5,6 +5,7 @@ import {
   fetchAccountList,
   fetchMissingAccounts,
   fetchTransactionPage,
+  type PageDefinition,
 } from "@/api";
 import type { TransactionsPreviewConfig } from "@/models/page-definition";
 import {
@@ -13,7 +14,9 @@ import {
 } from "@/models/transaction-sorting";
 import {
   getLoadedWidgetResourceKeys,
+  getPagesSnapshot,
   getWidgetsSnapshot,
+  invalidateWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -97,12 +100,37 @@ const loadTransactionPreview = async (
   );
 };
 
-/** Mutation refresh fan-out: reloads loaded previews and never bootstraps one. */
+/** The compact previews of one page definition in widget order. */
+export const pagePreviewParams = (
+  definition: PageDefinition | undefined,
+): TransactionPreviewParams[] =>
+  (definition?.widgets ?? []).flatMap((widget) =>
+    widget.kind === "transactions" && widget.config.form === "preview"
+      ? [{ filter: widget.config.filter, limit: widget.config.limit }]
+      : [],
+  );
+
+/**
+ * Mutation refresh fan-out: reloads loaded previews and never bootstraps one. A snapshot that no loaded page definition
+ * still previews retires instead, so replaced and deleted pages stop refreshing it.
+ */
 export const refreshTransactionPreviews = async (): Promise<void> => {
-  await Promise.all(
-    getLoadedWidgetResourceKeys("transactionPreview").map((key) =>
-      loadTransactionPreview(JSON.parse(key) as TransactionPreviewParams),
+  const previewed = new Set(
+    Object.values(getPagesSnapshot().records).flatMap((view) =>
+      pagePreviewParams(view.record?.definition).map(transactionPreviewKey),
     ),
+  );
+  const loaded = getLoadedWidgetResourceKeys("transactionPreview");
+  for (const key of loaded) {
+    if (!previewed.has(key))
+      invalidateWidgetResource("transactionPreview", key);
+  }
+  await Promise.all(
+    loaded
+      .filter((key) => previewed.has(key))
+      .map((key) =>
+        loadTransactionPreview(JSON.parse(key) as TransactionPreviewParams),
+      ),
   );
 };
 

@@ -12,10 +12,12 @@ import {
   householdFlowSelectionQuery,
 } from "@/api";
 import {
+  clearHouseholdFlowWidgetSessions,
   getLoadedWidgetResourceKeys,
+  getPagesSnapshot,
   getWidgetResource,
   getWidgetsSnapshot,
-  invalidateHouseholdFlowRequest,
+  invalidateWidgetResource,
   setHouseholdFlowWidgetSession,
   setWidgetResource,
   setWidgetResourceError,
@@ -23,6 +25,7 @@ import {
   useHouseholdFlowWidgetSession,
   useWidgetResourceView,
   widgetResourceNeedsLoad,
+  widgetStateKey,
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
@@ -95,7 +98,13 @@ const loadHouseholdFlow = async (
   const before = getWidgetsSnapshot().resources.householdFlow;
   const key = householdFlowRequestKey(query);
   const generation = setWidgetResourceLoading("householdFlow", key);
-  const previous = basis ?? before[key]?.snapshot?.dataset;
+  // Like a reload, a snapshot from an earlier month is no basis for clearing saved exclusions.
+  const cached = before[key];
+  const previous =
+    basis ??
+    (cached?.loadedMonth === localYearMonth()
+      ? cached.snapshot?.dataset
+      : undefined);
   const result = await fetchFlowReportForDisplayed(
     previous,
     undefined,
@@ -128,7 +137,7 @@ const loadHouseholdFlow = async (
     previous.configuration.excluded_contributor_ids.length > 0 &&
     result.data.configuration.excluded_contributor_ids.length === 0
   ) {
-    invalidateHouseholdFlowRequest(key);
+    invalidateWidgetResource("householdFlow", key);
     for (const [widgetKey, session] of Object.entries(
       getWidgetsSnapshot().householdFlowSessions,
     )) {
@@ -151,12 +160,40 @@ const loadHouseholdFlow = async (
   setWidgetResource("householdFlow", key, { dataset: result.data }, generation);
 };
 
-/** Mutation refresh fan-out: reloads each household flow widget's loaded request and never bootstraps one. */
+/** Configuration key of every household flow widget in a loaded page definition, by widget state key. */
+const loadedFlowWidgetConfigKeys = (): ReadonlyMap<string, string> =>
+  new Map(
+    Object.entries(getPagesSnapshot().records).flatMap(([pageId, view]) =>
+      (view.record?.definition.widgets ?? []).flatMap((widget) =>
+        widget.kind === "flow_report"
+          ? [
+              [
+                widgetStateKey(pageId, widget.id),
+                householdFlowRequestKey(widget.config),
+              ] as const,
+            ]
+          : [],
+      ),
+    ),
+  );
+
+/**
+ * Mutation refresh fan-out: reloads each household flow widget's loaded request and never bootstraps one. Sessions of
+ * widgets that a replaced, failed or deleted page definition no longer holds with the same configuration retire.
+ */
 export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
+  const loadedWidgets = loadedFlowWidgetConfigKeys();
   const queries = new Map<string, HouseholdFlowReportQuery>();
-  for (const session of Object.values(
+  const retired: string[] = [];
+  for (const [widgetKey, session] of Object.entries(
     getWidgetsSnapshot().householdFlowSessions,
   )) {
+    if (
+      loadedWidgets.get(widgetKey) !== householdFlowRequestKey(session.config)
+    ) {
+      retired.push(widgetKey);
+      continue;
+    }
     const query = householdFlowWidgetQuery(session.config, session.controls);
     const key = householdFlowRequestKey(query);
     const resource = getWidgetResource("householdFlow", key);
@@ -164,8 +201,9 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
       queries.set(key, query);
     }
   }
+  clearHouseholdFlowWidgetSessions(retired);
   for (const key of getLoadedWidgetResourceKeys("householdFlow")) {
-    if (!queries.has(key)) invalidateHouseholdFlowRequest(key);
+    if (!queries.has(key)) invalidateWidgetResource("householdFlow", key);
   }
   await Promise.all(
     [...queries.values()].map((query) => loadHouseholdFlow(query)),
@@ -234,11 +272,23 @@ export const useHouseholdFlowWidget = (
 
   const retry = () => loadHouseholdFlow(query);
 
+  // Nominal stays available when a Real report fails before any dataset shows its toggle.
+  const showNominal = () =>
+    setHouseholdFlowWidgetSession(widgetKey, {
+      config,
+      controls: {
+        ...(sameConfig ? session.controls : undefined),
+        excluded_contributor_id: [],
+        inflation_adjustment: "none",
+      },
+    });
+
   return {
     ...view,
     query,
     reportKey: JSON.stringify([widgetKey, configKey]),
     loadSelection,
     retry,
+    showNominal,
   };
 };

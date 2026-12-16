@@ -234,10 +234,11 @@ export type {
   WidgetResourceKind,
 } from "./widgets";
 export {
+  clearHouseholdFlowWidgetSessions,
   getLoadedWidgetResourceKeys,
   getWidgetResource,
   getWidgetsSnapshot,
-  invalidateHouseholdFlowRequest,
+  invalidateWidgetResource,
   setHouseholdFlowWidgetSession,
   setWidgetResource,
   setWidgetResourceError,

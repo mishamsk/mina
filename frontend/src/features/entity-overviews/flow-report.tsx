@@ -53,6 +53,7 @@ import {
   formatDecimalAmount,
   transactionEntrySavedEvent,
 } from "@/features/ledger";
+import { localYearMonth } from "@/utils/date";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import {
@@ -587,8 +588,10 @@ const FlowWindowControl = ({
     selectedStart,
     domainEnd - minimumSteps,
   );
-  // During a drag only the thumbs have a draft. Keyboard commits and released
-  // drags follow the outstanding selection until the server accepts or rejects it.
+  // During a drag only the thumbs have a draft. It is cleared in the bubbling
+  // pointer-up handler that runs just before Radix commits, so the commit still
+  // sees the dragged values. Released drags and keyboard commits then follow the
+  // outstanding selection until the server accepts or rejects it.
   const [drag, setDrag] = useState<[number, number]>();
   const endPeriod =
     selection.grain === grain && selection.anchorDate
@@ -598,10 +601,11 @@ const FlowWindowControl = ({
     selection.grain === grain
       ? endPeriod - selection.periodCount + 1
       : selectedStart;
-  const windowValue: [number, number] = drag ?? [
+  const selectedWindow: [number, number] = [
     startPeriod - domainStart,
     endPeriod - domainStart,
   ];
+  const windowValue = drag ?? selectedWindow;
   const maximumSteps = grain === "month" ? 23 : undefined;
   const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
 
@@ -683,13 +687,17 @@ const FlowWindowControl = ({
           min={0}
           minStepsBetweenThumbs={minimumSteps}
           onPointerDownCapture={() => setDrag(windowValue)}
-          onPointerUpCapture={() => setDrag(undefined)}
+          onPointerUp={() => setDrag(undefined)}
           onPointerCancel={() => setDrag(undefined)}
           onValueChange={(values) =>
             setDrag((current) => current && boundedWindow(values))
           }
           onValueCommit={(values) => {
             const [start, end] = boundedWindow(values);
+            // A step past the window limit clamps back to the current dates.
+            if (start === selectedWindow[0] && end === selectedWindow[1]) {
+              return;
+            }
             updateStructure({
               anchorDate:
                 domainStart + end === selectedEnd
@@ -1184,12 +1192,20 @@ type FlowReportLoader = (
   selection: HouseholdFlowSelection,
 ) => Promise<FlowReportLoadResult>;
 
+/**
+ * Latest control request per report key. A response still commits after the
+ * report unmounts, so a selection survives navigation, unless a newer request
+ * for the same report superseded it.
+ */
+const reportRequestGenerations = new Map<string, number>();
+
 const FlowReportController = ({
   categoriesUnavailable,
   dataset,
   load,
   onRetryReadiness,
   readiness,
+  reportKey,
   request,
 }: {
   readonly categoriesUnavailable: boolean;
@@ -1198,6 +1214,7 @@ const FlowReportController = ({
   readonly request?: HouseholdFlowReportQuery;
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
+  readonly reportKey: string;
 }) => {
   const displayedSelection = householdFlowSelectionFromDataset(
     dataset,
@@ -1216,7 +1233,6 @@ const FlowReportController = ({
   );
   const [historyRangeErrorMessage, setHistoryRangeErrorMessage] =
     useState<string>();
-  const requestGeneration = useRef(0);
   const historyRangeGeneration = useRef(0);
   const failedSelection = useRef<
     | { selection: HouseholdFlowSelection; basis: HouseholdFlowDataset }
@@ -1240,6 +1256,8 @@ const FlowReportController = ({
     );
   }, []);
 
+  // History grows with the calendar, so a new local month rereads the bounds.
+  const month = localYearMonth();
   useEffect(() => {
     const refresh = () => void requestHistoryRange();
     refresh();
@@ -1247,13 +1265,13 @@ const FlowReportController = ({
     return () => {
       window.removeEventListener(transactionEntrySavedEvent, refresh);
       historyRangeGeneration.current += 1;
-      requestGeneration.current += 1;
     };
-  }, [requestHistoryRange]);
+  }, [requestHistoryRange, month]);
 
   const requestReport = useCallback(
     async (next: HouseholdFlowSelection, basis = dataset): Promise<void> => {
-      const generation = ++requestGeneration.current;
+      const generation = (reportRequestGenerations.get(reportKey) ?? 0) + 1;
+      reportRequestGenerations.set(reportKey, generation);
       setPending(next);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
@@ -1263,7 +1281,7 @@ const FlowReportController = ({
         load,
         (data) => data,
       );
-      if (generation !== requestGeneration.current) return;
+      if (reportRequestGenerations.get(reportKey) !== generation) return;
       setPending(undefined);
       if (!result.data) {
         failedSelection.current = { selection: next, basis };
@@ -1277,7 +1295,7 @@ const FlowReportController = ({
       }
       result.commit(result.data);
     },
-    [dataset, load],
+    [dataset, load, reportKey],
   );
 
   // A stored exclusion may name a series the dataset does not return.
@@ -1405,6 +1423,7 @@ export const FlowReportVisualization = ({
       load={load}
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
+      reportKey={reportKey}
     />
   );
 };

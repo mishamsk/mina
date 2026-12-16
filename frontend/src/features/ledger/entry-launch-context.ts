@@ -9,7 +9,10 @@ import {
 import { localTodayISODate } from "@/utils/date";
 
 import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
-import { loadedTransactionPreviewTransactions } from "./use-transaction-preview-resource";
+import {
+  loadedTransactionPreviewTransactions,
+  pagePreviewParams,
+} from "./use-transaction-preview-resource";
 
 const currentRegisterRecords = () => {
   const accountsSnapshot = getAccountsSnapshot();
@@ -48,11 +51,8 @@ const currentRegisterRecords = () => {
 
 /** This page's loaded compact previews in widget then row order, each transaction once, up to 12. */
 const storedPageRecentTransactions = (pageId: string) => {
-  const definition = getPagesSnapshot().records[pageId]?.record?.definition;
-  const previews = (definition?.widgets ?? []).flatMap((widget) =>
-    widget.kind === "transactions" && widget.config.form === "preview"
-      ? [{ filter: widget.config.filter, limit: widget.config.limit }]
-      : [],
+  const previews = pagePreviewParams(
+    getPagesSnapshot().records[pageId]?.record?.definition,
   );
   const seen = new Set<number>();
   return loadedTransactionPreviewTransactions(previews)

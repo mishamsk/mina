@@ -256,14 +256,35 @@ export const setHouseholdFlowWidgetSession = (
     "WidgetsStore/setHouseholdFlowWidgetSession",
   );
 };
-/** Drop a superseded request without allowing an earlier load to republish it. */
-export const invalidateHouseholdFlowRequest = (key: string): void =>
+/** Drops household flow session state for widgets that no loaded page definition still holds. */
+export const clearHouseholdFlowWidgetSessions = (
+  widgetKeys: readonly string[],
+): void => {
+  if (widgetKeys.length === 0) return;
+  widgetsStore.setState(
+    (state) => ({
+      householdFlowSessions: Object.fromEntries(
+        Object.entries(state.householdFlowSessions).filter(
+          ([widgetKey]) => !widgetKeys.includes(widgetKey),
+        ),
+      ),
+    }),
+    false,
+    "WidgetsStore/clearHouseholdFlowWidgetSessions",
+  );
+};
+
+/** Drops a superseded or retired request without allowing an earlier load to republish it. */
+export const invalidateWidgetResource = (
+  kind: WidgetResourceKind,
+  key: string,
+): void =>
   updateWidgetResource(
-    "householdFlow",
+    kind,
     key,
     (resource) => ({
       ...emptyWidgetResource,
       generation: resource.generation + 1,
     }),
-    "invalidateHouseholdFlowRequest",
+    "invalidateWidgetResource",
   );

@@ -108,14 +108,25 @@ const HouseholdFlowWidget = ({
               {flow.errorMessage}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void flow.retry()}
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!dataset && flow.query.inflation_adjustment === "cpi" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={flow.showNominal}
+              >
+                Show Nominal
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void flow.retry()}
+            >
+              <Reload aria-hidden="true" />
+              Retry
+            </Button>
+          </div>
         </div>
       ) : null}
       {dataset ? (
