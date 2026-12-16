@@ -3122,25 +3122,25 @@ type HouseholdFlowInflationAdjustment string
 
 // HouseholdFlowInflationDisclosure Index behind a CPI-adjusted dataset; present on every adjusted dataset. Amount fields keep their names and are base currency of `base_period`: each record with a base currency value is multiplied by index(base_period) / index(month of its date) and rounded half-even once to 8 decimals. The index has a value from `first` through 6 months after `last`, carrying the last value forward. An amount that covers a month outside that range, or any amount when `base_period` is outside it, is null, with or without activity in that month. A period that covers such a month has no stacks. A trend can be null because of an earlier gap even when the current period has bars.
 type HouseholdFlowInflationDisclosure struct {
-	// Area Null when no area is chosen.
+	// Area Null when unmatched or unconfigured.
 	Area *string `json:"area"`
 
-	// AreaLabel Null when no area is chosen.
+	// AreaLabel Null when unmatched or unconfigured.
 	AreaLabel *string `json:"area_label"`
 
 	// BasePeriod Equals `configuration.inflation_base_period`.
 	BasePeriod *string `json:"base_period"`
 
-	// First Null when nothing is loaded for the chosen area.
+	// First Null when unmatched or when no coverage is available.
 	First *string `json:"first"`
 
-	// Last Null when nothing is loaded for the chosen area.
+	// Last Null when unmatched or when no coverage is available.
 	Last *string `json:"last"`
 
-	// RetrievedAt Null when nothing is loaded for the chosen area.
+	// RetrievedAt Null when unmatched or when no coverage is available.
 	RetrievedAt *time.Time `json:"retrieved_at"`
 
-	// Source The index source; null when no area is chosen.
+	// Source The index source, null when unmatched or unconfigured.
 	Source *string `json:"source"`
 }
 
@@ -3286,25 +3286,25 @@ type InflationIndexResponse struct {
 	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
 	Choice InflationIndexChoice `json:"choice"`
 
-	// First Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+	// First Start of the latest unbroken run of published months, null when unmatched or without coverage. Walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
 	First *string `json:"first"`
 
-	// Last Latest published month of the chosen series.
+	// Last Latest published month of the chosen series, null when unmatched or without coverage.
 	Last *string `json:"last"`
 
 	// Months Dense months with an index inside the requested range, oldest first; months without an index are not listed.
 	Months []InflationIndexMonth `json:"months"`
 
-	// Notice Source notice to show with values derived from the index; null when no index is chosen.
+	// Notice Source notice to show with values derived from the index, null when unmatched or unconfigured.
 	Notice *string `json:"notice"`
 
 	// Readiness `unmatched`: no index matches the household currency and country. The remaining states apply only to matching households. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 	Readiness InflationIndexReadiness `json:"readiness"`
 
-	// RetrievedAt Latest time any observation of the chosen series was loaded.
+	// RetrievedAt Latest time any observation of the chosen series was loaded, null when unmatched or without coverage.
 	RetrievedAt *time.Time `json:"retrieved_at"`
 
-	// Series Provider series id of the matching area, such as `CUURS49BSA0`.
+	// Series Provider series id of the matching area, such as `CUURS49BSA0`, null when unmatched or unconfigured.
 	Series *string `json:"series"`
 }
 

@@ -6408,15 +6408,15 @@ components:
             - bls-cpi-u
             - null
           x-go-type: string
-          description: The index source; null when no area is chosen.
+          description: The index source, null when unmatched or unconfigured.
         area:
           type: string
           nullable: true
-          description: Null when no area is chosen.
+          description: Null when unmatched or unconfigured.
         area_label:
           type: string
           nullable: true
-          description: Null when no area is chosen.
+          description: Null when unmatched or unconfigured.
         base_period:
           type: string
           nullable: true
@@ -6426,17 +6426,17 @@ components:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
         last:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
         retrieved_at:
           type: string
           nullable: true
           format: date-time
-          description: Null when nothing is loaded for the chosen area.
+          description: Null when unmatched or when no coverage is available.
     HouseholdFlowConfiguration:
       type: object
       additionalProperties: false
@@ -7915,26 +7915,26 @@ components:
         series:
           type: string
           nullable: true
-          description: Provider series id of the matching area, such as `CUURS49BSA0`.
+          description: Provider series id of the matching area, such as `CUURS49BSA0`, null when unmatched or unconfigured.
         first:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+          description: Start of the latest unbroken run of published months, null when unmatched or without coverage. Walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
         last:
           type: string
           nullable: true
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          description: Latest published month of the chosen series.
+          description: Latest published month of the chosen series, null when unmatched or without coverage.
         retrieved_at:
           type: string
           format: date-time
           nullable: true
-          description: Latest time any observation of the chosen series was loaded.
+          description: Latest time any observation of the chosen series was loaded, null when unmatched or without coverage.
         notice:
           type: string
           nullable: true
-          description: Source notice to show with values derived from the index; null when no index is chosen.
+          description: Source notice to show with values derived from the index, null when unmatched or unconfigured.
         months:
           type: array
           description: Dense months with an index inside the requested range, oldest first; months without an index are not listed.

@@ -1016,15 +1016,15 @@ export type HouseholdFlowInflationAdjustment = 'none' | 'cpi';
  */
 export type HouseholdFlowInflationDisclosure = {
     /**
-     * The index source; null when no area is chosen.
+     * The index source, null when unmatched or unconfigured.
      */
     source: 'bls-cpi-u' | null;
     /**
-     * Null when no area is chosen.
+     * Null when unmatched or unconfigured.
      */
     area: string | null;
     /**
-     * Null when no area is chosen.
+     * Null when unmatched or unconfigured.
      */
     area_label: string | null;
     /**
@@ -1032,15 +1032,15 @@ export type HouseholdFlowInflationDisclosure = {
      */
     base_period: string | null;
     /**
-     * Null when nothing is loaded for the chosen area.
+     * Null when unmatched or when no coverage is available.
      */
     first: string | null;
     /**
-     * Null when nothing is loaded for the chosen area.
+     * Null when unmatched or when no coverage is available.
      */
     last: string | null;
     /**
-     * Null when nothing is loaded for the chosen area.
+     * Null when unmatched or when no coverage is available.
      */
     retrieved_at: string | null;
 };
@@ -1796,23 +1796,23 @@ export type InflationIndexResponse = {
      */
     area: InflationArea | null;
     /**
-     * Provider series id of the matching area, such as `CUURS49BSA0`.
+     * Provider series id of the matching area, such as `CUURS49BSA0`, null when unmatched or unconfigured.
      */
     series: string | null;
     /**
-     * Start of the latest unbroken run of published months; walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
+     * Start of the latest unbroken run of published months, null when unmatched or without coverage. Walking back from `last`, the run ends at the first pair of published months more than 6 months apart. Older stored months are unused.
      */
     first: string | null;
     /**
-     * Latest published month of the chosen series.
+     * Latest published month of the chosen series, null when unmatched or without coverage.
      */
     last: string | null;
     /**
-     * Latest time any observation of the chosen series was loaded.
+     * Latest time any observation of the chosen series was loaded, null when unmatched or without coverage.
      */
     retrieved_at: string | null;
     /**
-     * Source notice to show with values derived from the index; null when no index is chosen.
+     * Source notice to show with values derived from the index, null when unmatched or unconfigured.
      */
     notice: string | null;
     /**
