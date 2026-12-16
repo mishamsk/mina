@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 
 import {
   apiErrorDetails,
@@ -40,6 +46,8 @@ import {
   useLedgerLookupsView,
   useTransactionPageView,
 } from "@/store";
+
+import { TransactionPrefillPendingContext } from "./use-transaction-list-url";
 
 interface LoadedTransactionPage {
   readonly offset: number;
@@ -145,6 +153,7 @@ interface BrowserPageParams extends TransactionPageParams {
 }
 
 export const useTransactionsResource = (params: BrowserPageParams) => {
+  const pending = useContext(TransactionPrefillPendingContext);
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
   const page = useTransactionPageView(params);
@@ -285,13 +294,14 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
   });
 
   useEffect(() => {
-    if (params.filterError) return;
+    if (pending || params.filterError) return;
     let active = true;
     loadPage(() => active);
     return () => {
       active = false;
     };
   }, [
+    pending,
     params.filterError,
     page.generation,
     page.refreshFailed,
@@ -319,7 +329,18 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
     setPageRetryToken((current) => current + 1);
   }, [pageKey, params]);
 
-  return { lookups, page, retryPage };
+  return {
+    lookups,
+    page: pending
+      ? {
+          ...page,
+          loading: true,
+          displayedSnapshot: undefined,
+          errorMessage: undefined,
+        }
+      : page,
+    retryPage,
+  };
 };
 
 export const useLedgerLookupsResource = (enabled = true) => {

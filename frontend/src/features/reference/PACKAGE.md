@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures.
+- Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures. Members, Categories and Tags include saved defaults in the entry identity and wait for the matching list result or error.
 
 - A mounted reference tree registers row-activation help under its caller-supplied group title only when its caller supplies a destination or activation handler.
 

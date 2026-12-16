@@ -12,6 +12,7 @@ import {
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
+  referenceListEntry,
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
@@ -203,6 +204,7 @@ export const TagListWidget = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TagsPageContent
+          entry={referenceListEntry(config, tagsPage)}
           searchInputId={searchInputId}
           onEditTag={openEditPanel}
           onTagDeleted={closeDeletedTagEditor}

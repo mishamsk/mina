@@ -1557,23 +1557,29 @@ export const TransactionBrowser = ({
     </MobileTableEditPanel>
   ) : null;
 
+  const browserSize =
+    !preview && "roomy-shell:h-full roomy-shell:min-h-48 h-auto";
+  const stateClassName = cn(
+    "grid h-auto min-h-0 min-w-0 gap-3 overflow-auto",
+    browserSize,
+    editMode && "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
+  );
   if (filterError) {
     return (
-      <div className="border-destructive bg-card border-2 p-4" role="alert">
-        {filterError}
+      <div className={stateClassName}>
+        <div
+          className="border-destructive bg-card self-start border-2 p-4"
+          role="alert"
+        >
+          {filterError}
+        </div>
       </div>
     );
   }
 
   if (loading && !transactions) {
     return (
-      <div
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div className={stateClassName}>
         <div className="min-h-0 min-w-0">
           <LoadingRows />
         </div>
@@ -1584,13 +1590,7 @@ export const TransactionBrowser = ({
 
   if (errorMessage) {
     return (
-      <div
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div className={stateClassName}>
         <div className="min-h-0 min-w-0">
           <TransactionErrorCard
             heading="Transactions could not be loaded."
@@ -1606,14 +1606,7 @@ export const TransactionBrowser = ({
 
   if (visibleTransactions.length === 0) {
     return (
-      <div
-        ref={rootRef}
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div ref={rootRef} className={stateClassName}>
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {refreshErrorMessage ? (
             <TransactionErrorCard
@@ -1657,10 +1650,7 @@ export const TransactionBrowser = ({
   return (
     <div
       ref={rootRef}
-      className={cn(
-        "flex min-h-0 flex-col gap-3",
-        !preview && "roomy-shell:h-full roomy-shell:min-h-48 h-auto",
-      )}
+      className={cn("flex min-h-0 flex-col gap-3", browserSize)}
       aria-busy={loading ? "true" : undefined}
       data-transaction-browser="true"
       data-transaction-refresh-pending={
