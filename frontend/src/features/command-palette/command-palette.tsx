@@ -136,7 +136,8 @@ interface GroupedCommandItems {
 }
 
 interface PaletteSearchState {
-  readonly activeIndex: number;
+  readonly commandId?: string;
+  readonly transactionIndex?: number;
   readonly query: string;
 }
 
@@ -217,29 +218,6 @@ const pageAliases: Readonly<Record<string, readonly string[]>> = {
   transactions: ["ledger", "activity"],
   accounts: ["chart of accounts"],
   templates: ["transaction templates", "reusable"],
-};
-
-const PageCommandTitle = ({
-  title,
-  active,
-}: {
-  title: string;
-  active: boolean;
-}) => {
-  const { ref, isOverflowing } = useElementOverflow<HTMLSpanElement>();
-  return (
-    <Tooltip
-      label={title}
-      asChild
-      disabled={!isOverflowing}
-      forceOpen={active && isOverflowing}
-      persistentForceOpen
-    >
-      <span ref={ref} className="block truncate">
-        {title}
-      </span>
-    </Tooltip>
-  );
 };
 
 const normalizeSearch = (value: string): string =>
@@ -446,7 +424,6 @@ export const CommandPalette = () => {
   const transactionSearchRequestRef = useRef(0);
   const activationGenerationRef = useRef(0);
   const [searchState, setSearchState] = useState<PaletteSearchState>({
-    activeIndex: 0,
     query: "",
   });
   const [notice, setNotice] = useState<PaletteNotice | undefined>();
@@ -967,10 +944,19 @@ export const CommandPalette = () => {
   const resultCount = transactionSearchMode
     ? transactionResults.length
     : visibleCommands.length;
-  const activeIndex = Math.min(
-    searchState.activeIndex,
-    Math.max(0, resultCount - 1),
-  );
+  // Ranked results can arrive between a keyboard selection and Enter.
+  const activeIndex = transactionSearchMode
+    ? Math.min(searchState.transactionIndex ?? 0, Math.max(0, resultCount - 1))
+    : Math.max(
+        0,
+        visibleCommands.findIndex(
+          (command) => command.id === searchState.commandId,
+        ),
+      );
+  const { ref: pageTitleRef, isOverflowing: pageTitleTruncated } =
+    useElementOverflow<HTMLSpanElement>();
+  const { ref: titleRibbonRef, isOverflowing: titleRibbonScrollable } =
+    useElementOverflow<HTMLDivElement>();
   const groupedCommands = useMemo(
     () => (transactionSearchMode ? [] : groupCommands(visibleCommands)),
     [transactionSearchMode, visibleCommands],
@@ -1078,10 +1064,7 @@ export const CommandPalette = () => {
     if (open && !wasOpenRef.current) {
       activationGenerationRef.current += 1;
       openCycleRef.current += 1;
-      setSearchState({
-        activeIndex: 0,
-        query: "",
-      });
+      setSearchState({ query: "" });
       setEntitySearch({
         accounts: [],
         categories: [],
@@ -1334,7 +1317,7 @@ export const CommandPalette = () => {
     void refreshLedgerLookups();
   }, [lookups.loading, lookups.snapshot, open, transactionSearchMode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       return;
     }
@@ -1343,9 +1326,7 @@ export const CommandPalette = () => {
     restoreFocusRef.current =
       activeElement instanceof HTMLElement ? activeElement : null;
 
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
-    });
+    inputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   useLayoutEffect(() => {
@@ -1382,7 +1363,7 @@ export const CommandPalette = () => {
     }
 
     activeOption.scrollIntoView({ block: "nearest" });
-  }, [activeDescendantId, open]);
+  }, [activeDescendantId, activeIndex, open]);
 
   const handleDialogKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -1420,29 +1401,22 @@ export const CommandPalette = () => {
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!event.nativeEvent.isComposing && event.key === " " && query === "") {
       event.preventDefault();
-      setSearchState({
-        activeIndex: 0,
-        query: "'",
-      });
+      setSearchState({ query: "'" });
       return;
     }
 
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setSearchState({
-        activeIndex:
-          resultCount === 0 ? 0 : Math.min(activeIndex + 1, resultCount - 1),
-        query,
-      });
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setSearchState({
-        activeIndex: Math.max(activeIndex - 1, 0),
-        query,
-      });
+      const index =
+        event.key === "ArrowDown"
+          ? Math.min(activeIndex + 1, resultCount - 1)
+          : Math.max(activeIndex - 1, 0);
+      if (resultCount)
+        setSearchState(
+          transactionSearchMode
+            ? { query, transactionIndex: index }
+            : { query, commandId: visibleCommands[index]?.id },
+        );
       return;
     }
 
@@ -1470,22 +1444,14 @@ export const CommandPalette = () => {
         >
           <div
             className="flex max-h-[84svh] w-full max-w-2xl flex-col shadow-[var(--shadow-pixel)]"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                close();
-              }
-            }}
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="command-palette-title"
+            onKeyDownCapture={handleDialogKeyDownCapture}
           >
-            {/* Reserve wrapped ribbon space even when no alternate action is active. */}
-            <div
-              ref={dialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="command-palette-title"
-              className="bg-card text-foreground flex h-[min(38rem,72svh)] max-h-[calc(84svh-6rem)] min-h-0 w-full shrink-0 flex-col border-2 border-[var(--border-ink)]"
-              onKeyDownCapture={handleDialogKeyDownCapture}
-            >
+            {/* Reserve ribbon space even when neither actions nor a title are shown. */}
+            <div className="bg-card text-foreground flex h-[min(38rem,72svh)] max-h-[calc(84svh-6rem)] min-h-0 w-full shrink-0 flex-col border-2 border-[var(--border-ink)]">
               <div className="bg-card sticky top-0 z-10 flex shrink-0 flex-col gap-3 border-b-2 border-[var(--border-ink)] p-4">
                 <div className="flex items-center justify-between gap-4">
                   <h2
@@ -1523,10 +1489,7 @@ export const CommandPalette = () => {
                   }
                   value={query}
                   onChange={(event) => {
-                    setSearchState({
-                      activeIndex: 0,
-                      query: event.target.value,
-                    });
+                    setSearchState({ query: event.target.value });
                   }}
                   onKeyDown={handleInputKeyDown}
                 />
@@ -1704,9 +1667,12 @@ export const CommandPalette = () => {
                                 <button
                                   key={command.id}
                                   id={commandOptionId(command.id)}
+                                  onMouseDown={(event) =>
+                                    event.preventDefault()
+                                  }
                                   onFocus={() =>
                                     setSearchState({
-                                      activeIndex: index,
+                                      commandId: command.id,
                                       query,
                                     })
                                   }
@@ -1740,16 +1706,16 @@ export const CommandPalette = () => {
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0 flex-1 font-semibold">
-                                    {command.group === "Navigation" ? (
-                                      <PageCommandTitle
-                                        title={command.label}
-                                        active={active}
-                                      />
-                                    ) : (
-                                      <span className="block truncate">
-                                        {command.renderLabel ?? command.label}
-                                      </span>
-                                    )}
+                                    <span
+                                      ref={
+                                        active && command.group === "Navigation"
+                                          ? pageTitleRef
+                                          : undefined
+                                      }
+                                      className="block truncate"
+                                    >
+                                      {command.renderLabel ?? command.label}
+                                    </span>
                                   </span>
                                   {command.hiddenLabel ? (
                                     <Tooltip
@@ -1809,6 +1775,18 @@ export const CommandPalette = () => {
                 )}
               </div>
             </div>
+            {activeCommand?.group === "Navigation" && pageTitleTruncated ? (
+              <div
+                key={activeCommand.id}
+                ref={titleRibbonRef}
+                tabIndex={titleRibbonScrollable ? 0 : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                data-testid="command-palette-page-title"
+                className="text-foreground max-h-24 shrink-0 overflow-y-auto border-2 border-t-0 border-[var(--border-ink)] bg-[var(--band)] px-3 py-1 text-xs font-semibold wrap-anywhere"
+              >
+                {activeCommand.label}
+              </div>
+            ) : null}
             {activeCommand?.alternateAction ? (
               <div
                 id="command-palette-action-ribbon"

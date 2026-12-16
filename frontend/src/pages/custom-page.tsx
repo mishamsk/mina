@@ -23,7 +23,7 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (!initialEntry.current && document.activeElement === document.body)
-      heading.current?.focus({ preventScroll: true });
+      heading.current?.focus();
   }, []);
   const page = usePageDefinition(pageId);
   const title =

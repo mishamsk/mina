@@ -271,7 +271,11 @@ test("Tab selects the full page title that Enter opens", async ({ page }) => {
   const planned = page.getByRole("option", { name: /planned/ });
   await expect(planned).toBeFocused();
   await expect(planned).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tooltip")).toHaveText(title + " — planned");
+  const disclosure = page.getByTestId("command-palette-page-title");
+  await expect(disclosure).toHaveText(title + " — planned");
+  await expect(disclosure).toBeInViewport();
+  await disclosure.click();
+  await expect(planned).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/pages\/custom_planned$/);
 });
