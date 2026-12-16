@@ -12,11 +12,11 @@ Let households choose their base currency and inflation country once at setup. U
 
 ## Success Criteria
 
-- [ ] Use real schema states, generated clients and synthetic fixtures. No setup bypass or injected failures.
-- [ ] Regenerate with `just openapi`, `just frontend-openapi` and `just accounting-schema` as applicable. Align accounting, filter, inflation, flow-report and settings contracts, `README.md`, `PROJECT_STATE.md` and affected package docs using `write-package-docs`. Run `just prose-fmt`.
-- [ ] For application commits, `just pre-commit` and `just test` pass during development and before commit. Run `just test-integration` and `just test-frontend-e2e` before commits affecting their respective boundaries per `AGENTS.md`. Run `just test-docker` for the installer and lifecycle changes.
-- [ ] Attach 1440×900 evidence of changed states using `just ui-evidence` for demo views and an isolated fresh schema for first-run setup and non-USD views.
-- [ ] The PR owner records the PR on the issue and leaves it open. At the PR owner's request after convergence, move this plan to `docs/plans/completed/` in a docs-only commit.
+- [x] Use real schema states, generated clients and synthetic fixtures. No setup bypass or injected failures.
+- [x] Regenerate with `just openapi`, `just frontend-openapi` and `just accounting-schema` as applicable. Align accounting, filter, inflation, flow-report and settings contracts, `README.md`, `PROJECT_STATE.md` and affected package docs using `write-package-docs`. Run `just prose-fmt`.
+- [x] For application commits, `just pre-commit` and `just test` pass during development and before commit. Run `just test-integration` and `just test-frontend-e2e` before commits affecting their respective boundaries per `AGENTS.md`. Run `just test-docker` for the installer and lifecycle changes.
+- [x] Attach 1440×900 evidence of changed states using `just ui-evidence` for demo views and an isolated fresh schema for first-run setup and non-USD views.
+- [x] The PR owner records the PR on the issue and leaves it open. At the PR owner's request after convergence, move this plan to `docs/plans/completed/` in a docs-only commit.
 
 ## Tasks
 
@@ -28,8 +28,8 @@ Let households choose their base currency and inflation country once at setup. U
 - Services decide whether the base, inflation country, chosen index and coverage support real amounts. The BLS provider only loads observations. Unavailable CPI leaves affected adjusted amounts null and nominal reports usable.
 - Use the actual base for browser defaults, filters, amount toggles, detail, totals and report labels. Render server-provided CPI availability and values.
 
-- [ ] Existing USD accounting and CPI scenarios retain their results under the renamed contracts. Old field and filter names are no longer accepted.
-- [ ] Commit as `refactor(accounting): express valuations in the household base`.
+- [x] Existing USD accounting and CPI scenarios retain their results under the renamed contracts. Old field and filter names are no longer accepted.
+- [x] Commit as `refactor(accounting): express valuations in the household base`.
 
 ### Task 2. Initialize once and preserve every upgrade
 
@@ -43,11 +43,11 @@ Let households choose their base currency and inflation country once at setup. U
 - Start base-dependent work only with the chosen unit. Keep demo startup usable and prevent USD demo valuations from being relabeled.
 - Keep raw `/api/health` public. Verify the Docker installer's API key through protected initialization status so installation can finish before setup.
 
-- [ ] `apptest.NewFromMigrationFixture` proves full validation and exact preservation through REST. Cover both populated and empty upgrades and an uninitialized new schema in an existing file.
-- [ ] App tests prove authentication precedes the gate, reads and writes are blocked before setup, invalid setup leaves no partial state, concurrent attempts have one winner and repeats return `409`. Verify defaults, both generic write rejections, editable CPI area and preservation of both codes across reopen and backup.
-- [ ] With EUR as base, a signed −120 USD at 1.20 USD per EUR yields −100 EUR. Prove direct loading, cache isolation, missing and interpolated rates, overrides, recurring and backfill behavior, filters, aggregates and unavailable CPI even with stored US data.
-- [ ] Process tests prove CLI and MCP status, blocked application and health calls, successful initialization and immediate access. Verify MCP handshake and discovery, local administration, environment setup and ignored input on reopen.
-- [ ] Launch `mina serve` with ordinary invalid nonempty setup JSON against a fresh test database and verify startup fails. Reopen it with `MINA_INIT_JSON` empty, confirm setup is still required, complete setup and verify the rejected attempt through the audit API.
-- [ ] Playwright covers authenticated first-run defaults, non-USD setup, both read-only settings and reload. Confirm by review that cached startup skips the initialization request and stores only the positive flag.
-- [ ] Carry a real positive flag from completed setup to a fresh schema at the same browser origin. A real application request triggers setup again. Complete it and verify the requested view uses the new household's currency.
-- [ ] Commit as `feat(init): persist household currency and inflation country at setup`.
+- [x] `apptest.NewFromMigrationFixture` proves full validation and exact preservation through REST. Cover both populated and empty upgrades and an uninitialized new schema in an existing file.
+- [x] App tests prove authentication precedes the gate, reads and writes are blocked before setup, invalid setup leaves no partial state, concurrent attempts have one winner and repeats return `409`. Verify defaults, both generic write rejections, editable CPI area and preservation of both codes across reopen and backup.
+- [x] With EUR as base, a signed −120 USD at 1.20 USD per EUR yields −100 EUR. Prove direct loading, cache isolation, missing and interpolated rates, overrides, recurring and backfill behavior, filters, aggregates and unavailable CPI even with stored US data.
+- [x] Process tests prove CLI and MCP status, blocked application and health calls, successful initialization and immediate access. Verify MCP handshake and discovery, local administration, environment setup and ignored input on reopen.
+- [x] Launch `mina serve` with ordinary invalid nonempty setup JSON against a fresh test database and verify startup fails. Reopen it with `MINA_INIT_JSON` empty, confirm setup is still required, complete setup and verify the rejected attempt through the audit API.
+- [x] Playwright covers authenticated first-run defaults, non-USD setup, both read-only settings and reload. Confirm by review that cached startup skips the initialization request and stores only the positive flag.
+- [x] Carry a real positive flag from completed setup to a fresh schema at the same browser origin. A real application request triggers setup again. Complete it and verify the requested view uses the new household's currency.
+- [x] Commit as `feat(init): persist household currency and inflation country at setup`.
