@@ -27,7 +27,7 @@
 - The system clock installs one cancelable timer for each recurring-operation deadline without periodic wakeups.
 - The offline schema command reads the embedded target DDL through a static accessor; constructing an app still follows the normal database lifecycle.
 - Runtime resolves one immutable build-metadata record for direct process commands and composed health; development metadata includes linker-supplied source-repository and commit-SHA values that each fall back to `unknown`.
-- Startup and offline full validation compose the pages service without the reference lease, which only page writes need.
+- Startup and offline full validation compose the pages service without the reference lease, which only page writes need. Full startup warns about missing shell references by field without logging authored IDs.
 
 ## Boundaries
 

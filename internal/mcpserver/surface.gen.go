@@ -3782,8 +3782,8 @@ func Operations() []Operation {
 			ID:          "replaceHouseholdConfig",
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
-			Summary:     "Replace a complete section value only at its observed revision.",
-			Description: "Replace a complete household config value after reading its current revision; stale revisions fail.",
+			Summary:     "Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.",
+			Description: "Use shell_set_navigation for navigation and shell_set_default_page for default-page. Stale revisions fail.",
 			MCP: MCPOperation{
 				Group: "household_config", Name: "replace",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,

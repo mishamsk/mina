@@ -343,7 +343,7 @@ func (s *Service) ValidationFindings(ctx context.Context, records []householdcon
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})
 	}
 	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices) {
-		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityWarning, Layer: "referential", Message: "shell " + n.Field + ": " + n.Message})
+		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityWarning, Layer: "referential", ShellField: n.Field, Message: "shell " + n.Field + ": " + n.Message})
 	}
 	return findings, nil
 }

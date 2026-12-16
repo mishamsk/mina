@@ -74,7 +74,7 @@ operations:
     mcp:
       state: exposed
       name: replace
-      description: Replace a complete household config value after reading its current revision; stale revisions fail.
+      description: Use shell_set_navigation for navigation and shell_set_default_page for default-page. Stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   getShell:
     cli: {state: exposed, name: get}

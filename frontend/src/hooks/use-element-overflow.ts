@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
-const overflowSlopPx = 1;
-
-const elementOverflows = (element: HTMLElement): boolean =>
+const elementOverflows = (
+  element: HTMLElement,
+  overflowSlopPx: number,
+): boolean =>
   element.scrollWidth > element.clientWidth + overflowSlopPx ||
   element.scrollHeight > element.clientHeight + overflowSlopPx;
 
-export const useElementOverflow = <T extends HTMLElement>() => {
+export const useElementOverflow = <T extends HTMLElement>(
+  overflowSlopPx = 1,
+) => {
   const [element, setElement] = useState<T | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -34,7 +37,7 @@ export const useElementOverflow = <T extends HTMLElement>() => {
     const measure = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        setOverflowing(elementOverflows(element));
+        setOverflowing(elementOverflows(element, overflowSlopPx));
       });
     };
 
@@ -60,7 +63,7 @@ export const useElementOverflow = <T extends HTMLElement>() => {
       mutationObserver.disconnect();
       resizeObserver.disconnect();
     };
-  }, [element]);
+  }, [element, overflowSlopPx]);
 
-  return { isOverflowing: overflowing, ref };
+  return { element, isOverflowing: overflowing, ref };
 };

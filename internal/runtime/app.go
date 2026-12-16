@@ -216,7 +216,19 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 	if err != nil {
 		return err
 	}
-	if !report.HasErrors() {
+	failed := report.HasErrors()
+	for i, finding := range report.Findings {
+		if finding.ShellField == "" {
+			continue
+		}
+		message := "shell " + finding.ShellField + ": missing page reference"
+		if failed {
+			report.Findings[i].Message = message
+		} else if opts.HTTP.ErrorLog != nil {
+			_, _ = fmt.Fprintln(opts.HTTP.ErrorLog, "warning:", message)
+		}
+	}
+	if !failed {
 		return nil
 	}
 

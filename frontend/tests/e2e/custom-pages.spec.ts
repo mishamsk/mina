@@ -273,11 +273,35 @@ test("Tab selects the full page title that Enter opens", async ({ page }) => {
   await expect(planned).toHaveAttribute("aria-selected", "true");
   const disclosure = page.getByTestId("command-palette-page-title");
   await expect(disclosure).toHaveText(title + " — planned");
-  await expect(disclosure).toBeInViewport();
+  await expect(disclosure).toBeInViewport({ ratio: 1 });
   await disclosure.click();
   await expect(planned).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/pages\/custom_planned$/);
+});
+
+test("search regains focus when a long title stops scrolling", async ({
+  page,
+}) => {
+  await putPage(page, {
+    id: "custom_monthly",
+    title: "Monthly " + "household planning ".repeat(20) + "report",
+    widgets: [{ id: "funds", kind: "balances", config: {} }],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/members");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: "Command search" });
+  await search.fill("Monthly");
+  const title = page.getByTestId("command-palette-page-title");
+  await expect(title).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press("Shift+Tab");
+  await expect(title).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
 });
 
 test("direct custom page entry closes onto navigation", async ({ page }) => {

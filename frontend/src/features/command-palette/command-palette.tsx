@@ -196,20 +196,8 @@ const commandSkeletonRows = [0, 1, 2, 3] as const;
 const transactionResultGridClass =
   "grid min-w-0 grid-cols-[3.75rem_1.5rem_minmax(0,1fr)_minmax(0,8rem)] items-start gap-2 px-2 sm:grid-cols-[4.5rem_1.75rem_2.5rem_minmax(0,1fr)_minmax(0,clamp(7rem,28vw,14rem))] sm:gap-3 sm:px-3";
 
-const domIdPart = (value: string): string => {
-  const slug = value
-    .toLocaleLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  let hash = 0;
-  for (const character of value) {
-    hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
-  }
-  return `${slug || "item"}-${hash.toString(36)}`;
-};
-
 const commandOptionId = (commandId: string): string =>
-  `command-palette-option-${domIdPart(commandId)}`;
+  `command-palette-option-${encodeURIComponent(commandId)}`;
 
 const transactionOptionId = (transactionId: number): string =>
   `command-palette-transaction-${transactionId}`;
@@ -793,7 +781,7 @@ export const CommandPalette = () => {
       id:
         item.kind === "leaf"
           ? `account-${item.account_id}`
-          : `account-group-${domIdPart(item.fqn)}`,
+          : `account-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -825,7 +813,7 @@ export const CommandPalette = () => {
       id:
         item.kind === "leaf"
           ? `category-${item.category_id}`
-          : `category-group-${domIdPart(item.fqn)}`,
+          : `category-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -854,10 +842,7 @@ export const CommandPalette = () => {
           : "Hidden tag group"
         : undefined,
       icon: item.kind === "leaf" ? Hash : Folder,
-      id:
-        item.kind === "leaf"
-          ? `tag-${item.tag_id}`
-          : `tag-group-${domIdPart(item.fqn)}`,
+      id: item.kind === "leaf" ? `tag-${item.tag_id}` : `tag-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -954,9 +939,12 @@ export const CommandPalette = () => {
         ),
       );
   const { ref: pageTitleRef, isOverflowing: pageTitleTruncated } =
-    useElementOverflow<HTMLSpanElement>();
-  const { ref: titleRibbonRef, isOverflowing: titleRibbonScrollable } =
-    useElementOverflow<HTMLDivElement>();
+    useElementOverflow<HTMLSpanElement>(0);
+  const {
+    element: titleRibbon,
+    ref: titleRibbonRef,
+    isOverflowing: titleRibbonScrollable,
+  } = useElementOverflow<HTMLDivElement>();
   const groupedCommands = useMemo(
     () => (transactionSearchMode ? [] : groupCommands(visibleCommands)),
     [transactionSearchMode, visibleCommands],
@@ -1328,6 +1316,15 @@ export const CommandPalette = () => {
 
     inputRef.current?.focus({ preventScroll: true });
   }, [open]);
+
+  // Resizing can remove the focused ribbon or its only tab stop.
+  useLayoutEffect(() => {
+    if (!open || titleRibbonScrollable) return;
+    const active = document.activeElement;
+    if (active === document.body || active === titleRibbon) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, titleRibbon, titleRibbonScrollable]);
 
   useLayoutEffect(() => {
     if (open || openCycleRef.current === 0) {
@@ -1779,7 +1776,7 @@ export const CommandPalette = () => {
               <div
                 key={activeCommand.id}
                 ref={titleRibbonRef}
-                tabIndex={titleRibbonScrollable ? 0 : undefined}
+                tabIndex={titleRibbonScrollable ? 0 : -1}
                 onMouseDown={(event) => event.preventDefault()}
                 data-testid="command-palette-page-title"
                 className="text-foreground max-h-24 shrink-0 overflow-y-auto border-2 border-t-0 border-[var(--border-ink)] bg-[var(--band)] px-3 py-1 text-xs font-semibold wrap-anywhere"

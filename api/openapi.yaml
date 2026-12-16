@@ -267,7 +267,7 @@ paths:
       operationId: replaceHouseholdConfig
       tags:
         - household-config
-      summary: Replace a complete section value only at its observed revision.
+      summary: Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.
       requestBody:
         required: true
         content:
