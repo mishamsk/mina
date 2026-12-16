@@ -80,6 +80,10 @@ export const useTransactionDateJump = ({
     }
   }, [dateJumpLoading]);
 
+  if (blocked && dateJumpLoading) {
+    setDateJumpLoading(false);
+    setDateJumpValue(anchorDate ?? "");
+  }
   if (renderedLocation !== locationKey) {
     setRenderedLocation(locationKey);
     setDateJumpValue(anchorDate ?? "");

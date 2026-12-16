@@ -2,7 +2,10 @@ import { useSearchParams } from "react-router";
 
 import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
-import { AccountDetailContext } from "@/features/accounts";
+import {
+  AccountDetailContext,
+  GroupSubtotalsSkeleton,
+} from "@/features/accounts";
 import { PageHeader } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
 import { usePageDefinition } from "@/features/page-definitions";
@@ -72,7 +75,12 @@ export const AccountGroupPage = () => {
       >
         <StoredPageWidgets
           resource={page}
-          skeleton={<ReferenceDrilldownSkeleton />}
+          skeleton={
+            <>
+              <GroupSubtotalsSkeleton />
+              {snapshot ? <ReferenceDrilldownSkeleton /> : null}
+            </>
+          }
         />
       </AccountDetailContext>
     </section>
