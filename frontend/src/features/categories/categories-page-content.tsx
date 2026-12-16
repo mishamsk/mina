@@ -22,7 +22,11 @@ import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import type { CategoriesPageSnapshot } from "@/store";
 
-import { ReferenceTree, type ReferenceTreeRow } from "../reference";
+import {
+  type ReferenceListEntry,
+  ReferenceTree,
+  type ReferenceTreeRow,
+} from "../reference";
 import { IntentBadge } from "./intent-badge";
 import {
   refreshCategoriesAfterMutation,
@@ -30,6 +34,7 @@ import {
 } from "./use-categories-resource";
 
 interface CategoriesPageContentProps {
+  readonly entry: ReferenceListEntry;
   readonly categoriesPage: {
     readonly errorMessage: string | undefined;
     readonly loading: boolean;
@@ -57,6 +62,7 @@ const renderCategoryBadge = (row: ReferenceTreeRow<Category, GroupState>) => {
 };
 
 export const CategoriesPageContent = ({
+  entry,
   categoriesPage,
   economicIntent,
   onCategoryDeleted,
@@ -322,6 +328,7 @@ export const CategoriesPageContent = ({
       ) : null}
       <div className="min-h-0 flex-1">
         <ReferenceTree
+          entry={entry}
           shortcutGroupTitle="Categories"
           badgeHeader="Intent"
           emptyDescription={

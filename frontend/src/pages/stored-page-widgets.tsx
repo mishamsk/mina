@@ -7,7 +7,10 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { hasTransactionListParams } from "@/features/ledger";
+import {
+  hasTransactionListParams,
+  TransactionPrefillPendingContext,
+} from "@/features/ledger";
 import {
   type PageResource,
   usePageDefinition,
@@ -71,10 +74,12 @@ export const StoredPageWidgets = ({
       );
     case "ready":
       return (
-        <WidgetHost
-          definition={resource.definition}
-          notices={resource.notices}
-        />
+        <TransactionPrefillPendingContext value={resource.pendingFreshRead}>
+          <WidgetHost
+            definition={resource.definition}
+            notices={resource.notices}
+          />
+        </TransactionPrefillPendingContext>
       );
   }
 };

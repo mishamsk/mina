@@ -5,7 +5,11 @@ import { useSearchParams } from "react-router";
 import type { Member } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { ReferenceToolbar, ReferenceWidgetFrame } from "@/features/reference";
+import {
+  referenceListEntry,
+  ReferenceToolbar,
+  ReferenceWidgetFrame,
+} from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
@@ -130,6 +134,7 @@ export const MemberListWidget = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <MembersPageContent
+          entry={referenceListEntry(config, membersPage)}
           searchInputId={searchInputId}
           includeHidden={includeHidden}
           membersPage={membersPage}

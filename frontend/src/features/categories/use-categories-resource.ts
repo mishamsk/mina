@@ -183,5 +183,5 @@ export const useCategoriesResource = (
     key,
   ]);
 
-  return categoriesPage;
+  return { ...categoriesPage, key };
 };

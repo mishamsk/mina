@@ -24,6 +24,7 @@ import {
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
+  referenceListEntry,
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
@@ -313,6 +314,7 @@ export const CategoryListWidget = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <CategoriesPageContent
+          entry={referenceListEntry(config, categoriesPage)}
           searchInputId={searchInputId}
           categoriesPage={categoriesPage}
           economicIntent={economicIntent}

@@ -29,6 +29,7 @@ export type PageResource =
   | { readonly status: "missing" }
   | {
       readonly status: "ready";
+      readonly pendingFreshRead: boolean;
       readonly source: PageRecord["source"];
       readonly definition: PageDefinition;
       readonly notices: readonly PageNotice[];
@@ -53,7 +54,7 @@ const loadPageDefinition = async (pageId: string): Promise<void> => {
 
 /**
  * Reads the current definition of a catalogued or custom page through the generated client on every mount. A loaded
- * definition renders while the read repeats unless the caller needs a fresh record before applying defaults.
+ * definition stays mounted while the caller waits for a fresh record before applying defaults.
  */
 export const usePageDefinition = (
   pageId: string,
@@ -77,10 +78,9 @@ export const usePageDefinition = (
     return { status: "missing" };
   }
   if (view.record) {
-    if (waitForFresh && view.record === visit.cached)
-      return { status: "loading" };
     return {
       status: "ready",
+      pendingFreshRead: waitForFresh && view.record === visit.cached,
       source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,

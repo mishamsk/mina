@@ -10,10 +10,12 @@ export {
 export type {
   ReferenceGroup,
   ReferenceLeaf,
+  ReferenceListEntry,
   ReferenceTreeRow,
 } from "./reference-tree";
 export {
   compareFqnPath,
+  referenceListEntry,
   ReferenceTree,
   referenceTreeRows,
 } from "./reference-tree";
