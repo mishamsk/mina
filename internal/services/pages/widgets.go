@@ -28,6 +28,7 @@ type widgetConfig interface {
 // widgetKinds is every supported kind. Adding a kind extends it, the placement rules and the REST schema; stored
 // layouts and the table stay unchanged.
 var widgetKinds = map[string]widgetKind{
+	"sql":          {decode: decodeSQLConfig},
 	"balances":     {decode: decodeEmptyConfig},
 	"flow_report":  {decode: decodeFlowReportConfig},
 	"month_pulse":  {decode: decodeEmptyConfig},
@@ -187,7 +188,7 @@ func (c transactionsPreviewConfig) references() []reference {
 }
 
 // dashboardKinds may appear in any combination on Overview and custom pages.
-var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions"}
+var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions", "sql"}
 
 // checkPlacement applies the page's composition rule. Overview and custom pages take any combination of the
 // dashboard kinds; transactions there are compact previews, which their configuration already requires.

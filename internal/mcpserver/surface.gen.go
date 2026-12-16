@@ -2381,6 +2381,35 @@ func Operations() []Operation {
 			Invoke: invokeGetRecurringDefinition,
 		},
 		{
+			ID:          "getSQLWidgetData",
+			Method:      "GET",
+			Path:        "/api/pages/{page_id}/widgets/{widget_id}/data",
+			Summary:     "Run a stored SQL widget by page and widget ID.",
+			Description: "Run the current saved SQL widget by page_id and widget_id. Select needed columns and filter or aggregate rows.",
+			MCP: MCPOperation{
+				Group: "pages", Name: "sql_data",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"page_id\":{\"description\":\"Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.\",\"minLength\":1,\"type\":\"string\"},\"widget_id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"}},\"required\":[\"page_id\",\"widget_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+					{
+						Name:        "widget_id",
+						Type:        "string",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetSQLWidgetData,
+		},
+		{
 			ID:          "getSettings",
 			Method:      "GET",
 			Path:        "/api/settings",
@@ -3553,15 +3582,52 @@ func Operations() []Operation {
 			Invoke: invokePauseRecurringDefinition,
 		},
 		{
+			ID:          "previewSQLWidget",
+			Method:      "POST",
+			Path:        "/api/pages/sql/preview",
+			Summary:     "Preview a read-only SQL widget before saving.",
+			Description: "Preview body after checking schema_get (includes unsupported tables). Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.",
+			MCP: MCPOperation{
+				Group: "pages", Name: "preview_sql",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"display\":{\"description\":\"Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.\",\"enum\":[\"table\",\"trend\"],\"type\":\"string\"},\"query\":{\"description\":\"Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \\\"transaction\\\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal with up to eight places, date or TIMESTAMPTZ. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.\",\"type\":\"string\"}},\"required\":[\"display\",\"query\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "display",
+							Type:        "string",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.",
+							Required:    true,
+							Enum:        []string{"table", "trend"},
+						},
+						{
+							Name:        "query",
+							Type:        "string",
+							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \"transaction\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal with up to eight places, date or TIMESTAMPTZ. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"display", "query"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokePreviewSQLWidget,
+		},
+		{
 			ID:          "putPage",
 			Method:      "PUT",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Create or replace a stored page definition.",
-			Description: "Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take flow_report, balances, month_pulse and transactions previews ({\"form\":\"preview\",\"limit\":1-8,\"filter\"?}). Rejections name the field; the last write wins.",
+			Description: "Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse and transactions previews ({\"form\":\"preview\",\"limit\":1-8,\"filter\"?}). Rejections name the field; the last write wins.",
 			MCP: MCPOperation{
 				Group: "pages", Name: "put",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"description\":\"A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.\",\"properties\":{\"id\":{\"description\":\"Must equal the path page ID.\",\"minLength\":1,\"type\":\"string\"},\"primary_widget\":{\"description\":\"ID of a widget on the page that owns the page's unprefixed URL parameters.\",\"type\":\"string\"},\"title\":{\"description\":\"Nonblank plain-text heading.\",\"minLength\":1,\"type\":\"string\"},\"widgets\":{\"items\":{\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The Household flow report.\",\"properties\":{\"config\":{\"description\":\"The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.\",\"properties\":{\"anchor_date\":{\"description\":\"Date whose month or year is the final visible period; cannot be in the future when saved.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Contributors excluded from chart values after ranking; `other`, `account:\\u003cid\\u003e` with the Accounts breakdown, or `category:\\u003cid\\u003e` with Categories.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.\",\"type\":\"string\"},\"named_series_count\":{\"description\":\"Named contributors before Other; defaults to 5.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Month accepts 6–24 (default 12); year accepts 3 or more (default 6).\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"flow_report\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Current balance-account standings.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"balances\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The current month's flow pulse.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"month_pulse\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Transactions in one of its forms.\",\"properties\":{\"config\":{\"oneOf\":[{\"description\":\"A compact read-only list of the newest matching lines.\",\"properties\":{\"filter\":{\"description\":\"Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.\",\"type\":\"string\"},\"form\":{\"enum\":[\"preview\"],\"type\":\"string\"},\"limit\":{\"description\":\"Number of rows.\",\"maximum\":8,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"form\",\"limit\"],\"type\":\"object\"}]},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"transactions\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"}]},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"id\",\"title\",\"widgets\"],\"type\":\"object\"},\"page_id\":{\"description\":\"Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"body\",\"page_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"description\":\"A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.\",\"properties\":{\"id\":{\"description\":\"Must equal the path page ID.\",\"minLength\":1,\"type\":\"string\"},\"primary_widget\":{\"description\":\"ID of a widget on the page that owns the page's unprefixed URL parameters.\",\"type\":\"string\"},\"title\":{\"description\":\"Nonblank plain-text heading.\",\"minLength\":1,\"type\":\"string\"},\"widgets\":{\"items\":{\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The Household flow report.\",\"properties\":{\"config\":{\"description\":\"The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.\",\"properties\":{\"anchor_date\":{\"description\":\"Date whose month or year is the final visible period; cannot be in the future when saved.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Contributors excluded from chart values after ranking; `other`, `account:\\u003cid\\u003e` with the Accounts breakdown, or `category:\\u003cid\\u003e` with Categories.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.\",\"type\":\"string\"},\"named_series_count\":{\"description\":\"Named contributors before Other; defaults to 5.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Month accepts 6–24 (default 12); year accepts 3 or more (default 6).\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"flow_report\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Current balance-account standings.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"balances\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The current month's flow pulse.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"month_pulse\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Transactions in one of its forms.\",\"properties\":{\"config\":{\"oneOf\":[{\"description\":\"A compact read-only list of the newest matching lines.\",\"properties\":{\"filter\":{\"description\":\"Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.\",\"type\":\"string\"},\"form\":{\"enum\":[\"preview\"],\"type\":\"string\"},\"limit\":{\"description\":\"Number of rows.\",\"maximum\":8,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"form\",\"limit\"],\"type\":\"object\"}]},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"transactions\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Read-only SQL report.\",\"properties\":{\"config\":{\"properties\":{\"display\":{\"description\":\"Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.\",\"enum\":[\"table\",\"trend\"],\"type\":\"string\"},\"query\":{\"description\":\"Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \\\"transaction\\\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal with up to eight places, date or TIMESTAMPTZ. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.\",\"type\":\"string\"}},\"required\":[\"display\",\"query\"],\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"sql\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"}]},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"id\",\"title\",\"widgets\"],\"type\":\"object\"},\"page_id\":{\"description\":\"Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"body\",\"page_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -7075,6 +7141,38 @@ func invokeGetRecurringDefinition(ctx context.Context, client httpclient.ClientW
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	var pathValue1 httpclient.PageWidgetID
+	if err := parseInvocationValue(input.Path[1], true, &pathValue1); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "widget_id",
+			Value:    input.Path[1],
+			Err:      err,
+		}
+	}
+	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetSettings(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -9639,6 +9737,20 @@ func invokePauseRecurringDefinition(ctx context.Context, client httpclient.Clien
 		}
 	}
 	response, err := client.PauseRecurringDefinitionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokePreviewSQLWidget(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.PreviewSQLWidgetWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

@@ -168,3 +168,34 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     (await result.boundingBox())!.y,
   );
 });
+
+test("a saved report shows exact cells and labeled series", async ({
+  page,
+}) => {
+  const id = "custom_e2e_sql";
+  await putPage(page, {
+    id,
+    title: "Reports",
+    widgets: [
+      {
+        id: "totals",
+        kind: "sql",
+        config: { display: "table", query: "SELECT 19.75 AS amount" },
+      },
+      {
+        id: "history",
+        kind: "sql",
+        config: {
+          display: "trend",
+          query: "SELECT DATE '2026-05-01', 1 AS Visits",
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  await expect(page.getByRole("cell", { name: "19.75000000" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "History" }).getByText("Visits"),
+  ).toBeVisible();
+  await deletePage(page, id);
+});

@@ -76,6 +76,7 @@ type StoredPage struct {
 
 // Repository persists one definition document per page ID and reads the entities page configuration may name.
 type Repository interface {
+	SQLRunner
 	// Get returns the stored document for id or services.ErrNotFound.
 	Get(context.Context, string) (json.RawMessage, error)
 	List(context.Context) ([]StoredPage, error)
@@ -91,13 +92,15 @@ type ReferenceCoordinator interface {
 	WithSharedLease(context.Context, func(context.Context) error) error
 }
 
-// Clock supplies the current time for relative filter dates and the save-time anchor check.
+// Clock supplies filter and anchor dates and cancelable SQL deadline waits.
 type Clock interface {
+	WaitUntil(context.Context, time.Time) bool
 	Now() time.Time
 }
 
 // Service serves, stores and validates page definitions.
 type Service struct {
+	slot  chan struct{}
 	repo  Repository
 	refs  ReferenceCoordinator
 	clock Clock
@@ -105,7 +108,7 @@ type Service struct {
 
 // NewService creates the pages service. refs may be nil for validation-only use.
 func NewService(repo Repository, refs ReferenceCoordinator, clock Clock) *Service {
-	return &Service{repo: repo, refs: refs, clock: clock}
+	return &Service{slot: make(chan struct{}, 1), repo: repo, refs: refs, clock: clock}
 }
 
 // List returns each catalogued built-in once in catalog order, then custom pages by case-folded title and ID.
@@ -194,6 +197,11 @@ func (s *Service) Put(ctx context.Context, id string, document json.RawMessage) 
 	}
 	today := values.LocalCivilDateFromTime(now)
 	for index, config := range page.configs {
+		if sql, ok := config.(SQLConfig); ok {
+			if err := s.repo.CheckSQL(ctx, sql.Query); err != nil {
+				return Record{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
+			}
+		}
 		if report, ok := config.(flowReportConfig); ok {
 			if err := report.checkSavedAnchor(today); err != nil {
 				return Record{}, invalid(fmt.Sprintf("widgets[%d].config.anchor_date", index), err.Error())

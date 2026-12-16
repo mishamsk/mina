@@ -8,6 +8,7 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  SqlWidgetConfig,
   TransactionsPreviewWidgetConfig,
 } from "@/api";
 
@@ -90,6 +91,7 @@ export type PageWidget =
   | PageWidgetOf<"member_list", MemberListWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
   | PageWidgetOf<"recurring_list", RecurringListWidgetConfig>
+  | PageWidgetOf<"sql", SqlWidgetConfig>
   | PageWidgetOf<"tag_list", TagListWidgetConfig>
   | PageWidgetOf<"template_list", TemplateListWidgetConfig>
   | PageWidgetOf<"transactions", TransactionsWidgetConfig>;

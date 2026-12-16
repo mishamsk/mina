@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Page reads and full validation check SQL configuration only. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup, with a two-second cancellation timer starting at admission.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - All fifteen built-in IDs are reserved; only IDs with a default in `builtinDefinitions` are served or stored. A stored row replaces the default whole and stays until deleted, even when identical.
 - Widget kinds keep their configuration rules in `widgetKinds` and their placement in `checkPlacement`; adding a kind changes neither the table nor stored layouts.

@@ -88,7 +88,7 @@ func mustNewAPIAuditMiddleware(
 			if responseStatus == 0 {
 				responseStatus = http.StatusOK
 			}
-			keepPayloads := !acceptedOnly[route.Operation.OperationID] || responseStatus >= 200 && responseStatus < 300
+			keepPayloads := route.Operation.OperationID != "previewSQLWidget" && (!acceptedOnly[route.Operation.OperationID] || responseStatus >= 200 && responseStatus < 300)
 			capturePayload := func(body []byte, direction auditPayloadDirection) *json.RawMessage {
 				if !keepPayloads {
 					return nil

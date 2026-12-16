@@ -1,0 +1,144 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"fmt"
+	"math/big"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/duckdb/duckdb-go/v2"
+	"github.com/mishamsk/mina/internal/services/pages"
+	"github.com/mishamsk/mina/internal/services/values"
+)
+
+// RunSQL pins the live database through rollback. The driver does not support
+// sql.TxOptions.ReadOnly, so both transaction statements must use this connection.
+func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResult, err error) {
+	conn, err := s.db.db.Conn(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer func() { _ = conn.Close() }()
+	defer func() {
+		if _, cleanup := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK"); cleanup != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			if err == nil {
+				err = cleanup
+			}
+		}
+	}()
+	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY"); err != nil {
+		return result, err
+	}
+	inner, err := checkedReport(ctx, conn, q)
+	if err != nil {
+		return result, err
+	}
+	final, err := s.wrapReport(ctx, conn, q, inner)
+	if err != nil {
+		return result, err
+	}
+	rows, err := conn.QueryContext(ctx, final)
+	if err != nil {
+		return result, reportError(q, err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanReport(ctx, rows)
+}
+
+var missingColumn = regexp.MustCompile(`(?:Referenced column |does not have a column named |Ambiguous reference to column name )"([a-zA-Z_][a-zA-Z0-9_]*)"`)
+
+func reportError(q string, err error) error {
+	if match := missingColumn.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
+		return pages.QueryError("Check column " + match[1] + " in the accounting schema")
+	}
+	return pages.QueryError("could not execute SELECT; check identifiers, arithmetic and casts")
+}
+
+func scanReport(ctx context.Context, rows *sql.Rows) (pages.SQLResult, error) {
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return pages.SQLResult{}, err
+	}
+	result := pages.SQLResult{Rows: [][]*string{}}
+	cells := make([]any, len(types))
+	dest := make([]any, len(types))
+	for i, t := range types {
+		kind := reportType(t.DatabaseTypeName())
+		if kind == "" {
+			return pages.SQLResult{}, pages.QueryError(fmt.Sprintf("column %d has unsupported type; use CAST(x AS DECIMAL(18,8)) for division or averages, CAST(x AS DATE) for period starts", i+1))
+		}
+		result.Columns = append(result.Columns, pages.SQLColumn{Name: t.Name(), Type: kind})
+		dest[i] = &cells[i]
+	}
+	for rows.Next() {
+		if err := ctx.Err(); err != nil {
+			return pages.SQLResult{}, err
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return pages.SQLResult{}, pages.QueryError("cannot read result; check casts")
+		}
+		row := make([]*string, len(types))
+		for i, value := range cells {
+			if value == nil {
+				continue
+			}
+			text, ok := reportCell(value, result.Columns[i].Type)
+			if !ok {
+				return pages.SQLResult{}, pages.QueryError(fmt.Sprintf("column %d is outside the supported range; check casts", i+1))
+			}
+			row[i] = &text
+		}
+		result.Rows = append(result.Rows, row)
+	}
+	if rows.Err() != nil {
+		return pages.SQLResult{}, pages.QueryError("cannot read result; check casts")
+	}
+	return result, nil
+}
+
+func reportType(name string) string {
+	switch name {
+	case "VARCHAR", "ENUM":
+		return "text"
+	case "BOOLEAN":
+		return "boolean"
+	case "TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT":
+		return "integer"
+	case "DATE":
+		return "date"
+	case "TIMESTAMPTZ":
+		return "instant"
+	}
+	var precision, scale int
+	if _, err := fmt.Sscanf(name, "DECIMAL(%d,%d)", &precision, &scale); err == nil && scale <= 8 {
+		return "decimal"
+	}
+	return ""
+}
+
+func reportCell(value any, kind string) (string, bool) {
+	switch v := value.(type) {
+	case *big.Int:
+		return v.String(), v.IsInt64()
+	case duckdb.Decimal:
+		d, err := values.ParseDecimal(v.String())
+		return d.String(), err == nil
+	case time.Time:
+		v = v.UTC()
+		if v.Year() < 1 || v.Year() > 9999 {
+			return "", false
+		}
+		if kind == "date" {
+			return v.Format(time.DateOnly), true
+		}
+		return v.Format(time.RFC3339Nano), true
+	case string, bool, int8, int16, int32, int64:
+		return fmt.Sprint(v), true
+	}
+	return "", false
+}
