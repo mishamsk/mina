@@ -57,7 +57,7 @@ export const useEntityOverview = (
   request: EntityOverviewRequest | undefined,
   config: HouseholdFlowReportQuery = defaultConfig,
 ) => {
-  const [retryToken, setRetryToken] = useState(0);
+  const [reload, setReload] = useState<{ readonly nominalFor?: string }>({});
   const [state, setState] = useState<EntityOverviewState>({ requestKey: "" });
   const reportRef = useRef<
     | {
@@ -79,7 +79,7 @@ export const useEntityOverview = (
         ? { ...current, errorMessage: undefined }
         : current,
     );
-    setRetryToken((current) => current + 1);
+    setReload((current) => ({ ...current }));
   }, [requestKey]);
 
   useEffect(() => {
@@ -103,7 +103,14 @@ export const useEntityOverview = (
         ? reportRef.current
         : undefined;
     const entityRequest = currentRequest;
-    let query = entityReportQuery(config);
+    const initial =
+      reload.nominalFor === requestKey
+        ? householdFlowWidgetQuery(config, {
+            inflation_adjustment: "none",
+            excluded_contributor_id: [],
+          })
+        : config;
+    let query = initial;
     void fetchFlowReportForDisplayed(
       previous?.report.dataset,
       previous
@@ -113,7 +120,7 @@ export const useEntityOverview = (
           )
         : undefined,
       (selection) => {
-        query = entityReportQuery(config, selection);
+        query = entityReportQuery(initial, selection);
         return fetchEntityOverview(entityRequest, query);
       },
       (report) => report.dataset,
@@ -136,6 +143,7 @@ export const useEntityOverview = (
               }
             : {
                 errorMessage: apiErrorMessage(result.error),
+                query,
                 requestKey,
               },
         );
@@ -145,7 +153,7 @@ export const useEntityOverview = (
     return () => {
       active = false;
     };
-  }, [config, entityId, entityKind, fqn, requestKey, retryToken, scopeKind]);
+  }, [config, entityId, entityKind, fqn, requestKey, reload, scopeKind]);
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
@@ -175,7 +183,7 @@ export const useEntityOverview = (
         return { ...currentState, query, report };
       });
       if (pageRefreshFailed) {
-        setRetryToken((current) => current + 1);
+        setReload((current) => ({ ...current }));
       }
     },
     [pageRefreshFailed, requestKey],
@@ -189,6 +197,10 @@ export const useEntityOverview = (
     query: current?.query,
     report: current?.report,
     retry: refresh,
+    showNominal:
+      !current?.report && current?.query?.inflation_adjustment === "cpi"
+        ? () => setReload({ nominalFor: requestKey })
+        : undefined,
     setFlowReportDataset,
   };
 };

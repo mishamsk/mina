@@ -1,5 +1,5 @@
 import { ArrowLeft } from "pixelarticons/react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ErrorState } from "@/components/error-state";
@@ -22,26 +22,13 @@ import { cn } from "@/lib/utils";
 export const useBrowserPageDefinition = (
   pageId: "transactions" | "member",
   params: URLSearchParams,
-): PageResource => {
-  const page = usePageDefinition(pageId);
-  const [cached] = useState(
-    page.status === "ready" ? page.definition : undefined,
-  );
-  return page.status === "ready" &&
-    page.definition === cached &&
-    !hasTransactionListParams(params)
-    ? { status: "loading" }
-    : page;
-};
+): PageResource => usePageDefinition(pageId, !hasTransactionListParams(params));
 
-/** Allow scrolling past tall controls when saved warnings would squeeze out the browser. */
-export const browserPageClassName = (page: PageResource) =>
-  cn(
-    fixedPageClassName,
-    page.status === "ready" &&
-      page.notices.length > 0 &&
-      "browser-warnings roomy-shell:overflow-y-auto",
-  );
+/** Wrapped titles and controls may need more than the available viewport. */
+export const browserPageClassName = cn(
+  fixedPageClassName,
+  "roomy-shell:overflow-y-auto",
+);
 
 /** A catalogued or custom page's widgets once its definition loads; never a default in its place. A route may supply its own loading skeleton. */
 export const StoredPageWidgets = ({

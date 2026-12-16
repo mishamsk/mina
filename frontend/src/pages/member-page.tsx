@@ -72,10 +72,7 @@ const MemberDetail = ({
 
   const member = current?.member;
   return (
-    <section
-      className={browserPageClassName(page)}
-      aria-labelledby="member-title"
-    >
+    <section className={browserPageClassName} aria-labelledby="member-title">
       <PageHeader
         title={member?.name ?? "Member"}
         titleId="member-title"

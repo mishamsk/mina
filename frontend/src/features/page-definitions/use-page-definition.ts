@@ -53,19 +53,32 @@ const loadPageDefinition = async (pageId: string): Promise<void> => {
 
 /**
  * Reads the current definition of a catalogued or custom page through the generated client on every mount. A loaded
- * definition renders at once while the read repeats; nothing renders a default in its place.
+ * definition renders while the read repeats unless the caller needs a fresh record before applying defaults.
  */
-export const usePageDefinition = (pageId: string): PageResource => {
+export const usePageDefinition = (
+  pageId: string,
+  waitForFresh = false,
+): PageResource => {
   const view = usePageRecordView(pageId);
+  // A return from explicit list state to a bare URL is a new read, even on the same route.
+  const [visit, setVisit] = useState({ waitForFresh, cached: view.record });
+  if (visit.waitForFresh !== waitForFresh) {
+    setVisit({
+      waitForFresh,
+      cached: waitForFresh ? view.record : visit.cached,
+    });
+  }
 
   useEffect(() => {
     void loadPageDefinition(pageId);
-  }, [pageId]);
+  }, [pageId, visit.cached]);
 
   if (view.missing) {
     return { status: "missing" };
   }
   if (view.record) {
+    if (waitForFresh && view.record === visit.cached)
+      return { status: "loading" };
     return {
       status: "ready",
       source: view.record.source,

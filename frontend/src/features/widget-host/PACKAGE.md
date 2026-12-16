@@ -8,7 +8,7 @@
 
 - A `full` widget renders directly in the page flow; adjacent narrow and wide widgets share each line 2:3, wrap when their 18rem and 27rem bases no longer fit and stack below `xl`.
 - The host supplies the definition's `primary_widget` to its widgets through `widget-url`, keeping `WidgetProps` to page id, widget id, and configuration.
-- Reference notices render above the widget they name, outside the widget, so the widget keeps its own loading, result, and error. On a page that passes notices every widget keeps the same wrapper, so a notice appearing or clearing never remounts it; a full-width wrapper uses `display: contents` so fixed-height pages keep sizing their list or browser, and the notice list scrolls within a capped height so the widget below stays reachable.
+- Reference notices render above the widget they name. A scoped page without a report shows the same notices above its error or missing result. On a page that passes notices every widget keeps the same wrapper, so a notice appearing or clearing never remounts it; a full-width wrapper uses `display: contents` so fixed-height pages keep sizing their list or browser, and the notice list scrolls within a capped height so the widget below stays reachable.
 - Only route screens import this package, so kind features never depend on it.
 
 ## Boundaries

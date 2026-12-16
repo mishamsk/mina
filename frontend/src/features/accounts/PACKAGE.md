@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Account trees and account/group registers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md); a group prefix extends the route identity. Register roving focus keeps an open detail panel following the walked record, including Home/End; Enter and Space share pointer activation.
+- Account trees and account/group registers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md); a group prefix extends the route identity. The account tree includes saved list defaults in its focus identity and waits for the matching result. Register roving focus keeps an open detail panel following the walked record, including Home/End; Enter and Space share pointer activation.
 
 - Chart rows follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); their name links retain native navigation gestures.
 

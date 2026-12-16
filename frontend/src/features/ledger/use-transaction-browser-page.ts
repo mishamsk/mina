@@ -117,7 +117,7 @@ export const useTransactionBrowserPage = ({
   const navigationType = useNavigationType();
   const previousLocationKeyRef = useRef(location.key);
   const historyNavigationRef = useRef(false);
-  const editModeDetailClosePendingRef = useRef(false);
+  const editModeCleanupPendingRef = useRef(false);
   const [notice, setNotice] = useState<Notice | undefined>();
   const [amountDisplayMode, setAmountDisplayMode] =
     useState<TransactionAmountDisplayMode>("native");
@@ -322,27 +322,27 @@ export const useTransactionBrowserPage = ({
       locationChanged && navigationType === NavigationType.Pop;
     historyNavigationRef.current = historyNavigation;
     previousLocationKeyRef.current = location.key;
-    const editModeDetailClose =
-      locationChanged && editModeDetailClosePendingRef.current;
+    const editModeCleanup =
+      locationChanged && editModeCleanupPendingRef.current;
     if (locationChanged) {
-      editModeDetailClosePendingRef.current = false;
+      editModeCleanupPendingRef.current = false;
     }
     if (
       locationChanged &&
       navigationType !== NavigationType.Push &&
       editMode &&
-      !editModeDetailClose
+      !editModeCleanup
     ) {
       setTransactionEditModeEnabled(false);
     }
   }, [editMode, location.key, navigationType]);
 
   useEffect(() => {
-    if (editMode) {
-      cancelDateJump();
+    if (editMode && cancelDateJump()) {
+      editModeCleanupPendingRef.current = true;
     }
     if (editMode && selectedTransactionId && !historyNavigationRef.current) {
-      editModeDetailClosePendingRef.current = true;
+      editModeCleanupPendingRef.current = true;
       closeTransactionDetail();
     }
     const frame = window.requestAnimationFrame(() => {

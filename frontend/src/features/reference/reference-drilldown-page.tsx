@@ -1,15 +1,23 @@
 import { Reload } from "pixelarticons/react";
 import { Link } from "react-router";
 
-import { referenceTableStateClassName } from "@/components/reference-table-frame";
+import {
+  compactReferenceTableFrameClassName,
+  referenceTableStateClassName,
+} from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const ReferenceDrilldownSkeleton = () => (
+export const ReferenceDrilldownSkeleton = ({
+  compact = false,
+}: {
+  readonly compact?: boolean;
+}) => (
   <div
     className={cn(
       referenceTableStateClassName,
+      compact && compactReferenceTableFrameClassName,
       "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
     )}
     aria-hidden="true"

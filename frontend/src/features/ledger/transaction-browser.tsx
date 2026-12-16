@@ -1649,8 +1649,7 @@ export const TransactionBrowser = ({
       ref={rootRef}
       className={cn(
         "flex min-h-0 flex-col gap-3",
-        !preview &&
-          "roomy-shell:h-full roomy-shell:in-[.browser-warnings]:min-h-48 h-auto",
+        !preview && "roomy-shell:h-full roomy-shell:min-h-48 h-auto",
       )}
       aria-busy={loading ? "true" : undefined}
       data-transaction-browser="true"

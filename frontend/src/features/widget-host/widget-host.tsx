@@ -32,7 +32,7 @@ const widgetRows = (
 };
 
 /** Saved references that no longer resolve, above the widget's usual result or error. */
-const WidgetNotices = ({
+export const WidgetNotices = ({
   notices,
 }: {
   readonly notices: readonly PageNotice[];

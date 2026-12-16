@@ -59,7 +59,11 @@ export const ReferenceListPage = ({
       >
         <StoredPageWidgets
           resource={page}
-          skeleton={<ReferenceDrilldownSkeleton />}
+          skeleton={
+            <ReferenceDrilldownSkeleton
+              compact={pageId === "tags" || pageId === "members"}
+            />
+          }
         />
       </PageHeaderSlotsContext>
     </section>
