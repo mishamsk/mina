@@ -9,7 +9,7 @@
 
 - Trusted and external REST trees check household readiness before application dispatch, after any authentication. Authentication, setup, discovery and raw health probes remain available. CLI and MCP health calls opt into the check through their surface header.
 - Generated route registration owns REST path and method declarations. `/api/openapi.json` is the only hand-registered route and serves the embedded generated specification.
-- Generated binding and OpenAPI validation own declared transport shape. A matched-route guard additionally rejects unknown query names because the validator intentionally ignores them.
+- Generated binding and OpenAPI validation own declared transport shape. Household initialization and page replacement require one complete JSON document. A matched-route guard additionally rejects unknown query names because the validator intentionally ignores them.
 - Transaction and recurring-definition responses expose the shared canonical `updated_at` ETag. Any operation with a required `If-Match` maps its absence to 428; the adapter otherwise forwards validators and maps service outcomes without parsing version semantics.
 - Raw query parsing is limited to validation-error formatting, preserving submitted empty or duplicate values when OpenAPI defaults would otherwise obscure them.
 - Page PUT schema failures name the indexed field: the schema pointer for ordinary errors, and the pages decoder on the restored body for widget-union errors; malformed JSON stays generic. Page PUT requires a single complete JSON document before binding. Accepted page writes keep audit payloads, rejected ones only metadata.

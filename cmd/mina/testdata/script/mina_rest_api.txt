@@ -24,6 +24,12 @@ wait server
 ! exec mina serve --demo --db $WORK/rest.db --yes --host 127.0.0.1 --port 0 --quiet
 stderr 'demo seeding requires schema "main" to not already exist'
 
+env MINA_INIT_JSON='{"base_currency":"EUR"}'
+! exec mina serve --demo --db $WORK/invalid-demo-unit.db --yes --host 127.0.0.1 --port 0 --quiet
+stderr 'demo data requires a USD household'
+! exists $WORK/invalid-demo-unit.db
+env MINA_INIT_JSON='{}'
+
 # An invalid demo anchor is rejected before the database is created.
 ! exec mina serve --demo --demo-anchor-date 2026-13-01 --db $WORK/invalid-demo-anchor.db --yes --host 127.0.0.1 --port 0 --quiet
 stderr 'parse demo anchor date'

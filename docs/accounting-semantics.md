@@ -95,7 +95,7 @@ A journal record combines:
 
 **Category rule:** a record has a category if and only if it is a `flow` record. Records violating this are invalid. The rule has no exceptions and does not depend on anything outside the record itself.
 
-Transactions must balance to zero by currency across active records. Supplied signed base amounts take precedence. New or changed amount and currency pairs use the initiated date for inference. Unchanged pairs retain their stored equivalent, including null. Backfill fills gaps using the UTC posted day when available, otherwise the initiated date.
+Transactions must balance to zero by currency across active records. Supplied signed base amounts take precedence. New or changed amount and currency pairs use the initiated date for inference. During generic transaction replacement, retained records with unchanged amount and currency keep their stored equivalent, including null. Backfill fills gaps using the UTC posted day when available, otherwise the initiated date.
 
 Record sign follows the journal convention: positive amounts debit an account and negative amounts credit an account. For `owned` and `party` accounts, the resulting balance is interpreted directly as household state.
 

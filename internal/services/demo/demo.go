@@ -87,11 +87,19 @@ func ValidateMaxMonths(months *int) error {
 	return nil
 }
 
+// ValidateBaseCurrency checks the unit required by the fixed fixture valuations.
+func ValidateBaseCurrency(currency string) error {
+	if currency != "USD" {
+		return services.Conflict("demo data requires a USD household")
+	}
+	return nil
+}
+
 // Seed creates deterministic demo data ending at anchorDate and bounded by maxMonths.
 // Nil values use the current local civil date and DefaultMaxMonths.
 func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMonths *int) (Summary, error) {
-	if s.deps.BaseCurrency() != "USD" {
-		return Summary{}, services.Conflict("demo data requires a USD household")
+	if err := ValidateBaseCurrency(s.deps.BaseCurrency()); err != nil {
+		return Summary{}, err
 	}
 	if anchorDate == nil {
 		defaultAnchor := values.LocalCivilDateFromTime(s.deps.Clock.Now())

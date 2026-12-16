@@ -109,8 +109,8 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 			}
 
 			// Both kin-openapi and the generated binder decode only the first JSON value.
-			// A whole-page replacement must consume exactly one complete document.
-			if route.Operation.OperationID == "putPage" {
+			switch route.Operation.OperationID {
+			case "putPage", "initializeHousehold":
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !json.Valid(body) {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")

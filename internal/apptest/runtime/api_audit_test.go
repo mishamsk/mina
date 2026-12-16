@@ -17,6 +17,7 @@ import (
 func TestAPIAuditCapturesMatchedMutationsAndExcludesReads(t *testing.T) {
 	clock := apptest.NewFakeClock(time.Date(2026, 8, 13, 12, 0, 0, 0, time.UTC))
 	client := newSharedClient(t, apptest.WithClock(clock))
+	clock.Advance(time.Second)
 
 	created, err := client.REST().CreateTagWithResponse(context.Background(), httpclient.CreateTagRequest{Fqn: "Audit:Captured"})
 	requireNoTransportError(t, "create audited tag", err)

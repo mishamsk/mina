@@ -263,6 +263,8 @@ func TestConcurrentHouseholdSetup(t *testing.T) {
 	client := apptest.New(t, apptest.WithFreshHousehold())
 	rest := client.REST()
 	ctx := t.Context()
+	trailing, err := rest.InitializeHouseholdWithBodyWithResponse(ctx, "application/json", strings.NewReader(`{} {"base_currency":"EUR"}`))
+	requireClientResponse(t, "trailing setup document", err, trailing.StatusCode(), 400, trailing.Body)
 	for _, codes := range [][2]string{{"C::BTC", "US"}, {"usd", "US"}, {"EUR", "ZZ"}, {"EUR", "de"}, {"EUR", "UK"}} {
 		res, err := rest.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{BaseCurrency: &codes[0], InflationCountry: &codes[1]})
 		requireClientResponse(t, "invalid codes", err, res.StatusCode(), 400, res.Body)
