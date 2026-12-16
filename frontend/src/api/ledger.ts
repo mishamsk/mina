@@ -1208,6 +1208,7 @@ export const createExchange = (body: CreateExchangeTransactionRequest) =>
 
 export const classifyJournalTransaction = (body: ClassifyTransactionRequest) =>
   classifyTransaction({
+    meta: { readOnly: true },
     body: {
       records: body.records.map((record) => ({
         account_id: record.account_id,
