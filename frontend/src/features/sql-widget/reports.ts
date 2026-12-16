@@ -3,8 +3,7 @@ import {
   apiMutationCompletedEvent,
   getSqlWidgetData,
 } from "@/api";
-import { inflationIndexLoadedEvent } from "@/features/entity-overviews";
-import { exchangeRateLoadFinishedEvent } from "@/features/report-loads";
+import { reportDataChangedEvent } from "@/features/report-loads";
 import {
   getLoadedWidgetResourceKeys,
   getWidgetsSnapshot,
@@ -49,12 +48,10 @@ export const watchSqlReports = () => {
     for (const key of getLoadedWidgetResourceKeys("sql")) void loadReport(key);
   };
   window.addEventListener(apiMutationCompletedEvent, refresh);
-  window.addEventListener(inflationIndexLoadedEvent, refresh);
-  window.addEventListener(exchangeRateLoadFinishedEvent, refresh);
+  window.addEventListener(reportDataChangedEvent, refresh);
   return () => {
     window.removeEventListener(apiMutationCompletedEvent, refresh);
-    window.removeEventListener(inflationIndexLoadedEvent, refresh);
-    window.removeEventListener(exchangeRateLoadFinishedEvent, refresh);
+    window.removeEventListener(reportDataChangedEvent, refresh);
     for (const controller of active.values()) controller.abort();
     active.clear();
     for (const key of Object.keys(getWidgetsSnapshot().resources.sql)) {

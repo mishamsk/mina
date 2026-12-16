@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Mount and Retry load the current pair. Successful writes, completed exchange-rate loads and successful inflation loads refresh loaded reports across navigation. Session teardown aborts reads and invalidates all SQL snapshots. Superseded reads cannot replace a snapshot and failed refreshes leave it visible across visits. A missing widget clears the old result and waits for remount. Retry moves focus to the stable heading before the button unmounts.
+- Mount and Retry load the current pair. Successful writes, completed exchange-rate loads, successful inflation loads and successful recurring catch-up runs refresh loaded reports across navigation. Session teardown aborts reads and invalidates all SQL snapshots. Superseded reads cannot replace a snapshot and failed refreshes leave it visible across visits. A missing widget clears the old result and waits for remount. Retry moves focus to the stable heading before the button unmounts.
 - Only ordinal keys enter chart styles. Labels stay plain text, numeric cells and tooltips use exact locale formatting and only chart positions use approximate numbers.
 
 ## Boundaries
