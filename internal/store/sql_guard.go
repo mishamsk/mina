@@ -31,7 +31,8 @@ func parseReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) 
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&parsed); err != nil {
-		return nil, err
+		// DuckDB emits bare Infinity for overflowing numeric literals.
+		return nil, pages.QueryError("cannot parse SQL; check numeric literals for overflow")
 	}
 	if parsed.Error || len(parsed.Statements) != 1 {
 		msg := "expected one SELECT statement"

@@ -305,7 +305,10 @@ const Trend = ({
             tickFormatter={(i) => points[Number(i)]?.period ?? ""}
             minTickGap={12}
           />
-          <YAxis width="auto" />
+          <YAxis
+            width="auto"
+            tickFormatter={(value: number) => numbers.format(value)}
+          />
           <ChartTooltip
             filterNull={false}
             content={({ active, label }) => {
