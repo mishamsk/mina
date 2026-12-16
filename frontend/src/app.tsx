@@ -2,7 +2,7 @@ import { AlertCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RouterProvider } from "react-router/dom";
 
-import { getShell } from "@/api";
+import { apiErrorMessage, getShell } from "@/api";
 import { ShellContext, type ShellView } from "@/features/app-shell";
 
 import { ErrorBoundary } from "./components/error-boundary";
@@ -103,7 +103,13 @@ const ReadyShell = () => {
       setAttempt((a) => a + 1);
     };
     void getShell().then((result) => {
-      if (active) setView({ data: result.data, pending: false, retry });
+      if (active)
+        setView({
+          data: result.data,
+          errorMessage: result.data ? undefined : apiErrorMessage(result.error),
+          pending: false,
+          retry,
+        });
     });
     return () => {
       active = false;

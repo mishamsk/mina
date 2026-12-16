@@ -1,3 +1,4 @@
+import { AlertCircle } from "lucide-react";
 import {
   Archive,
   Calendar,
@@ -420,7 +421,6 @@ const LogoutButton = ({
   );
 };
 
-/** Custom pages after the Reference group; a failed discovery leaves every built-in link usable. */
 const icons: Readonly<Record<string, PixelIcon>> = {
   overview: Home,
   transactions: ListBox,
@@ -438,21 +438,23 @@ const HouseholdNavigation = ({
   collapsed: boolean;
   onNavigate?: () => void;
 }) => {
-  const { data, pending, retry } = useShell();
+  const { data, errorMessage, pending, retry } = useShell();
   const search = useLastTransactionsPageSearch();
   if (!data)
     return (
-      <Button
-        variant="outline"
-        disabled={pending}
-        onClick={retry}
-        aria-label="Retry navigation"
-      >
-        <Reload aria-hidden="true" />
-        <span className={collapsed ? "sr-only" : undefined}>
-          Retry navigation
-        </span>
-      </Button>
+      <Tooltip label={`Retry navigation: ${errorMessage}`} asChild>
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={retry}
+          aria-label="Retry navigation"
+        >
+          <Reload aria-hidden="true" />
+          <span className={collapsed ? "sr-only" : undefined}>
+            Retry navigation
+          </span>
+        </Button>
+      </Tooltip>
     );
   const nav = data.navigation.effective;
   return (
@@ -463,7 +465,10 @@ const HouseholdNavigation = ({
             return item.label && !collapsed ? (
               <p
                 key={index}
-                className="text-pixel px-2 pt-3 pb-1 text-xs break-words text-[var(--frame-muted)]"
+                className={cn(
+                  "text-pixel px-2 pt-3 pb-1 text-xs break-words text-[var(--frame-muted)]",
+                  data.navigation.value && "normal-case",
+                )}
               >
                 {item.label}
               </p>
@@ -477,15 +482,23 @@ const HouseholdNavigation = ({
           const page = data.pages.find((p) => p.id === item.page_id);
           if (!page) {
             const message = "Missing page: " + item.page_id;
-            return (
+            return collapsed ? (
               <Tooltip key={item.page_id} label={message} asChild>
-                <p className="px-2 text-sm break-all text-[var(--frame-muted)]">
-                  {collapsed && <span aria-hidden="true">!</span>}
-                  <span className={collapsed ? "sr-only" : undefined}>
-                    {message}
-                  </span>
-                </p>
+                <span
+                  tabIndex={0}
+                  className="text-destructive flex h-9 shrink-0 items-center justify-center"
+                >
+                  <AlertCircle className="size-4" aria-hidden="true" />
+                  <span className="sr-only">{message}</span>
+                </span>
               </Tooltip>
+            ) : (
+              <p
+                key={item.page_id}
+                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold break-all"
+              >
+                {message}
+              </p>
             );
           }
           const transactions = page.id === "transactions";
@@ -649,7 +662,8 @@ export const AppShell = () => {
     }
   }, [definitionOriginPathname, location.pathname]);
   const [searchParams, setSearchParams] = useSearchParams();
-  const entryParam = searchParams.get("entry");
+  const entryParam =
+    location.pathname === "/" ? null : searchParams.get("entry");
   const previousEntryParamRef = useRef(entryParam);
   const closingEntryRef = useRef(false);
   const openingEntryUrlRef = useRef(false);

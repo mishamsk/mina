@@ -24,6 +24,7 @@ import {
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
+  referenceKeys,
   referenceListEntry,
   ReferenceToolbar,
   ReferenceWidgetFrame,
@@ -63,7 +64,7 @@ export const CategoryListWidget = ({
   const defaultIntent = [config.economic_intent ?? ""];
   const intent = widgetUrl.read(
     searchParams,
-    "economic_intent",
+    referenceKeys.intent,
     defaultIntent,
   )[0];
   const economicIntent =
@@ -142,7 +143,7 @@ export const CategoryListWidget = ({
     setSearchParams((current) => {
       return widgetUrl.write(
         current,
-        "economic_intent",
+        referenceKeys.intent,
         [value === "all" ? "" : value],
         defaultIntent,
       );

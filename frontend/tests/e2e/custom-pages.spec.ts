@@ -70,6 +70,9 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
   });
 
   await page.goto("/overview");
+  await expect(
+    page.getByRole("link", { name: "Transactions", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "E2E Review" })).toHaveCount(0);
   await page.getByRole("button", { name: "Command palette" }).click();
   await page.getByRole("option", { name: "E2E Review" }).click();

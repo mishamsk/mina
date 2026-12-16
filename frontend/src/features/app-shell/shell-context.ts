@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { PageSummary, ShellResponse } from "@/api";
 
 export interface ShellView {
+  errorMessage?: string;
   data?: ShellResponse;
   retry: () => void;
   pending: boolean;
