@@ -68,6 +68,9 @@ export const useEntityOverview = (
     | undefined
   >(undefined);
   const requestKey = JSON.stringify([request, config]);
+  if (reload.nominalFor && reload.nominalFor !== requestKey) {
+    setReload({});
+  }
   const entityKind = request?.entityKind;
   const scopeKind = request?.scopeKind;
   const entityId =
