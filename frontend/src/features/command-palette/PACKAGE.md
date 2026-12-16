@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- Page commands use current titles and stable IDs, including omitted pages. Hidden pages are excluded before matching. Status and Settings remain available without shell data.
+
 - Account leaf and group commands resolve register or filtered Transactions targets from the activating event. Their active-row ribbon keeps both action clauses constant across modifier changes, describes only the combobox, and disappears for commands without an alternate action or transaction search.
 - Row interaction, content, and ribbon behavior follow [Command Palette](../../../../docs/webui-design.md#command-palette). Command rows keep a 40px height with a 4px gap; transaction rows reserve 96px.
 

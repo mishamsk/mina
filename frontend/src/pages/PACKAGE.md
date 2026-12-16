@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- Only root resolves the household destination. Every concrete visit updates the browser bookmark from route-owned parameters, excluding overlays, fragments and Status state.
+
 - Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. The account identity header shares the summary read. Group routes with a summary defer register presentation until the chart has a snapshot, without delaying the register read. Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read.
 
 - Overview and custom pages (`/pages/:pageId`) render their header and hand the definition read through `page-definitions` to the widget host with its reference notices; the definition supplies only the title, loading shows skeletons rather than a default, failures offer Retry, and a missing page links back to Overview.

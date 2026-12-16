@@ -46,7 +46,7 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
   ).toBeVisible();
 });
 
-test("a custom page is linked after the reference pages and disappears when deleted", async ({
+test("an omitted page opens from the palette and keeps its missing navigation slot after deletion", async ({
   page,
 }) => {
   const filter = 'category:"Food:*"';
@@ -70,11 +70,9 @@ test("a custom page is linked after the reference pages and disappears when dele
   });
 
   await page.goto("/overview");
-  const pagesGroup = page.getByRole("region", { name: "Pages" });
-  await expect(
-    page.getByRole("link", { name: /^(Templates|E2E Review|Status)$/i }),
-  ).toHaveText([/Templates/i, "E2E Review", /Status/i]);
-  await pagesGroup.getByRole("link", { name: "E2E Review" }).click();
+  await expect(page.getByRole("link", { name: "E2E Review" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Command palette" }).click();
+  await page.getByRole("option", { name: "E2E Review" }).click();
 
   await expect(page).toHaveURL(/\/pages\/custom_e2e_review$/);
   await expect(
@@ -111,15 +109,27 @@ test("a custom page is linked after the reference pages and disappears when dele
     title: "Remaining page",
     widgets: [{ id: "pulse", kind: "month_pulse", config: {} }],
   });
+  const placement = await page.request.put("/api/shell/navigation", {
+    data: {
+      expected_revision: 1,
+      value: {
+        order: ["custom_e2e_review", "custom_remaining", "transactions"].map(
+          (page_id) => ({ kind: "page", page_id }),
+        ),
+        hidden: [],
+        show_featured_balances: true,
+      },
+    },
+  });
+  expect(placement.ok(), await placement.text()).toBe(true);
   await deletePage(page, "custom_e2e_review");
   await page.reload();
   await expect(page.getByText("This page no longer exists.")).toBeVisible();
+  await expect(page.getByText("Missing page: custom_e2e_review")).toBeVisible();
   await expect(
-    pagesGroup.getByRole("link", { name: "Remaining page" }),
+    page.getByRole("link", { name: "Remaining page" }),
   ).toBeVisible();
-  await expect(
-    pagesGroup.getByRole("link", { name: "E2E Review" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "E2E Review" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Overview" }).click();
   await expect(page).toHaveURL(/\/overview$/);
 });
@@ -151,7 +161,8 @@ test("a widget warns in place when its saved path no longer resolves", async ({
   });
   expect(moved.ok(), await moved.text()).toBe(true);
 
-  await page.getByRole("link", { name: "E2E Food" }).click();
+  await page.getByRole("button", { name: "Command palette" }).click();
+  await page.getByRole("option", { name: "E2E Food" }).click();
   const preview = page
     .getByTestId("widget-with-notices")
     .filter({ has: page.getByRole("heading", { name: "Recent activity" }) });

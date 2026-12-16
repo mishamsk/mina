@@ -78,6 +78,7 @@ const startFeaturedBalancesLoad = (force = false): Promise<void> => {
 };
 
 export const refreshFeaturedBalances = async (): Promise<void> => {
+  if (!featuredBalancesConsumerCount) return;
   await startFeaturedBalancesLoad(true);
 };
 

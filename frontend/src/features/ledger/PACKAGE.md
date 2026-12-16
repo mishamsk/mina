@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- The bookmark and prefill logic share the full list parameter names, including explicitly cleared values.
+
 - Full transaction browsers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md), using a restored date-jump anchor as the initial active row; fixed report previews do not. Transaction rows share roving focus and hover-fill highlighting while preserving Shift+Arrow range extension, Edit-mode selection tints, nested amount keys, and the transient date-jump outline. Inline amount Tab and Shift+Tab save before focusing the next or previous eligible amount input on the current page, adopting its row through roving focus regardless of its tab index; page boundaries return to ordinary controls outside the rows.
 
 - Account Transactions links use one fresh-URL builder for stable leaf IDs or descendant group FQNs; entity pickers observe the shared accelerator hook in Meta-only mode.

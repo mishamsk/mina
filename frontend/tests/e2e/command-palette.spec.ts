@@ -170,13 +170,13 @@ test("command palette suppresses global entry and opens a new spend", async ({
   await openPalette(page);
 
   const dialog = page.getByRole("dialog", { name: "Command Palette" });
-  const overviewOption = dialog.getByRole("option", { name: /Overview/ });
+  const accountsOption = dialog.getByRole("option", { name: /Accounts/ });
   await page.keyboard.press("Tab");
-  await expect(overviewOption).toHaveAttribute("aria-selected", "true");
-  if (!(await overviewOption.evaluate((option) => option.matches(":focus")))) {
-    await overviewOption.focus();
+  await expect(accountsOption).toHaveAttribute("aria-selected", "true");
+  if (!(await accountsOption.evaluate((option) => option.matches(":focus")))) {
+    await accountsOption.focus();
   }
-  await expect(overviewOption).toBeFocused();
+  await expect(accountsOption).toBeFocused();
   await page.keyboard.press("KeyN");
   await expect(
     page.getByRole("dialog", { name: "Transaction editor" }),

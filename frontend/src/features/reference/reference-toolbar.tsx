@@ -22,8 +22,8 @@ export const readReferenceListFilters = (
     defaultSearch,
     defaultIncludeHidden,
     includeHidden:
-      url.read(params, "hidden", [String(defaultIncludeHidden)])[0] === "true",
-    search: url.read(params, "q", [defaultSearch])[0] ?? "",
+      url.read(params, hiddenKey, [String(defaultIncludeHidden)])[0] === "true",
+    search: url.read(params, searchKey, [defaultSearch])[0] ?? "",
   };
 };
 
@@ -78,7 +78,7 @@ export const ReferenceToolbar = ({
     setSearchParams(
       widgetUrl.write(
         new URLSearchParams(window.location.search),
-        "q",
+        searchKey,
         [value.trim()],
         [defaultSearch],
       ),
@@ -89,7 +89,7 @@ export const ReferenceToolbar = ({
     setSearchParams(
       widgetUrl.write(
         new URLSearchParams(window.location.search),
-        "hidden",
+        hiddenKey,
         [String(enabled)],
         [String(defaultIncludeHidden)],
       ),
@@ -168,3 +168,8 @@ export const ReferenceToolbar = ({
     </div>
   );
 };
+const searchKey = "q";
+const hiddenKey = "hidden";
+export const searchParamNames = [searchKey];
+export const referenceParamNames = [searchKey, hiddenKey];
+export const categoryParamNames = [...referenceParamNames, "economic_intent"];
