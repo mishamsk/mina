@@ -15,7 +15,7 @@ import {
 } from "@/api";
 
 import { cacheInitialization, readInitialization } from "../services/indexeddb";
-import { hasHousehold, setHousehold } from "./household";
+import { hasHousehold, household, setHousehold } from "./household";
 import { createSelectors } from "./selectors";
 
 export type AuthenticationPhase =
@@ -100,7 +100,7 @@ const setInitialization = (initialized: boolean): void => {
 };
 
 export const checkInitialization = async (
-  household?: HouseholdCodes,
+  codes?: HouseholdCodes,
 ): Promise<void> => {
   // A second session can belong to a different household at this origin.
   // Never publish new units over snapshots from the previous session.
@@ -123,8 +123,8 @@ export const checkInitialization = async (
     await readStatus(generation);
     return;
   }
-  if (household) {
-    setHousehold(household.base_currency, household.inflation_country);
+  if (codes) {
+    setHousehold(codes.base_currency, codes.inflation_country);
     useAuthenticationStore.setState(
       { initialized: true },
       false,
@@ -230,11 +230,19 @@ export const hydrateAuthentication = async (): Promise<void> => {
     false,
     "AuthenticationStore/hydrate",
   );
-  if (
-    (!result.data.enabled || result.data.authenticated) &&
-    !getAuthenticationSnapshot().initialized
-  ) {
-    await checkInitialization(result.data.household);
+  if (!result.data.enabled || result.data.authenticated) {
+    const current = getAuthenticationSnapshot().initialized
+      ? household()
+      : undefined;
+    const codes = result.data.household;
+    if (
+      !current ||
+      !codes ||
+      current.currency !== codes.base_currency ||
+      current.country !== codes.inflation_country
+    ) {
+      await checkInitialization(codes);
+    }
   }
 };
 

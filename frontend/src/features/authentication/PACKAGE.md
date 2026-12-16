@@ -10,7 +10,7 @@
 - Required-field validation focuses the first invalid field; a rejected login remains inline, clears the password, and returns focus to it.
 - Disable the form while a login request is pending so one submission owns its result.
 
-- Keep setup inputs read-only during submission. Associate field-specific service errors with their inputs and focus the rejected field. Reserve the shared alert for general failures.
+- Preserve text and selection during edits. Uppercase both codes on submission and keep the inputs read-only while it runs. Associate field-specific service errors with their inputs and focus the rejected field. Reserve the shared alert for general failures.
 
 ## Boundaries
 

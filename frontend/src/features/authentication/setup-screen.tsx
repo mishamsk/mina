@@ -63,12 +63,13 @@ export const SetupScreen = ({
                   if (submitting) return;
                   setSubmitting(true);
                   setError(undefined);
-                  void submitInitialization(currency, country).then(
-                    (message) => {
-                      setError(message);
-                      setSubmitting(false);
-                    },
-                  );
+                  void submitInitialization(
+                    currency.toUpperCase(),
+                    country.toUpperCase(),
+                  ).then((message) => {
+                    setError(message);
+                    setSubmitting(false);
+                  });
                 }}
               >
                 <p className="text-sm">
@@ -91,7 +92,7 @@ export const SetupScreen = ({
                       }
                       value={currency}
                       onChange={(event) => {
-                        setCurrency(event.target.value.toUpperCase());
+                        setCurrency(event.target.value);
                         if (currencyError) setError(undefined);
                       }}
                       readOnly={submitting}
@@ -119,7 +120,7 @@ export const SetupScreen = ({
                       }
                       value={country}
                       onChange={(event) => {
-                        setCountry(event.target.value.toUpperCase());
+                        setCountry(event.target.value);
                         if (countryError) setError(undefined);
                       }}
                       readOnly={submitting}
