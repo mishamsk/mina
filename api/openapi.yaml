@@ -7654,7 +7654,7 @@ components:
         excluded_contributor_id:
           type: array
           uniqueItems: true
-          description: Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<child path>` on the Category group page.
+          description: Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
           items:
             type: string
             minLength: 1

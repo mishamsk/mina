@@ -2,16 +2,22 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 
 import { PageHelp } from "@/components/page-help";
-import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
-import { usePageDefinition } from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import { setLastTransactionsPageSearch } from "@/store";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import {
+  browserPageClassName,
+  StoredPageWidgets,
+  useBrowserPageDefinition,
+} from "./stored-page-widgets";
 
 export const TransactionsPage = () => {
   const location = useLocation();
-  const page = usePageDefinition("transactions");
+  const page = useBrowserPageDefinition(
+    "transactions",
+    new URLSearchParams(location.search),
+  );
   const definition = page.status === "ready" ? page.definition : undefined;
   // Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
   const offersHeaderSlots = definition?.primary_widget !== undefined;
@@ -28,7 +34,7 @@ export const TransactionsPage = () => {
 
   return (
     <section
-      className={fixedPageClassName}
+      className={browserPageClassName(page)}
       aria-labelledby="transactions-title"
       data-transaction-detail-restore-target
       tabIndex={-1}
@@ -53,6 +59,7 @@ export const TransactionsPage = () => {
             <div ref={setActionsSlot} className="contents" />
           ) : undefined
         }
+        toolbarLoading={page.status === "loading"}
         toolbar={
           offersHeaderSlots ? (
             <div ref={setToolbarSlot} className="contents" />
@@ -63,7 +70,10 @@ export const TransactionsPage = () => {
       <PageHeaderSlotsContext
         value={offersHeaderSlots ? headerSlots : undefined}
       >
-        <StoredPageWidgets resource={page} />
+        <StoredPageWidgets
+          resource={page}
+          skeleton={<ReferenceDrilldownSkeleton />}
+        />
       </PageHeaderSlotsContext>
     </section>
   );

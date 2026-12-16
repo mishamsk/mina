@@ -308,7 +308,7 @@ export const TransactionsBrowserWidget = ({
     />
   );
   const body = (
-    <div className="grid min-h-0 min-w-0 flex-1 gap-6">
+    <div className="roomy-shell:in-[.browser-warnings]:min-h-48 grid min-h-0 min-w-0 flex-1 gap-6">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <TransactionBrowser
           amountDisplayMode={browser.amountDisplayMode}
@@ -464,7 +464,7 @@ export const TransactionsBrowserWidget = ({
       {body}
     </>
   ) : (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+    <div className="roomy-shell:in-[.browser-warnings]:overflow-y-auto roomy-shell:in-[.browser-warnings]:min-h-48 flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <MobileTableControls>{toolbar}</MobileTableControls>
         {newTransactionAction}

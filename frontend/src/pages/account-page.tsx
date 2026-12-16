@@ -16,6 +16,7 @@ import {
   type PageResource,
   usePageDefinition,
 } from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -85,7 +86,10 @@ const AccountPageContent = ({
             definition?.primary_widget ? { actions, toolbar: null } : undefined
           }
         >
-          <StoredPageWidgets resource={page} />
+          <StoredPageWidgets
+            resource={page}
+            skeleton={<ReferenceDrilldownSkeleton />}
+          />
         </PageHeaderSlotsContext>
       </AccountDetailContext>
       <Toast

@@ -6,6 +6,7 @@ import { AccountDetailContext } from "@/features/accounts";
 import { PageHeader } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
 import { usePageDefinition } from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import { useAccountsPageView } from "@/store";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
@@ -69,7 +70,10 @@ export const AccountGroupPage = () => {
       <AccountDetailContext
         value={{ prefix, showRegister: !hasSummary || Boolean(snapshot) }}
       >
-        <StoredPageWidgets resource={page} />
+        <StoredPageWidgets
+          resource={page}
+          skeleton={<ReferenceDrilldownSkeleton />}
+        />
       </AccountDetailContext>
     </section>
   );

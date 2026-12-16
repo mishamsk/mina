@@ -3211,7 +3211,7 @@ type FlowReportWidgetConfig struct {
 	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
 	Breakdown  *HouseholdFlowBreakdownDimension `json:"breakdown,omitempty"`
 
-	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<child path>` on the Category group page.
+	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
 	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
 	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
 	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`

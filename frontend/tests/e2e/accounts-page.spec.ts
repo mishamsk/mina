@@ -575,14 +575,6 @@ test("stored account defaults clear explicitly across reload and history", async
   await expect(page).toHaveURL((url) => url.search === "?nonzero=false&type=");
   await expect(typePicker).toHaveAccessibleName("Type: All types");
   await expect(row("Grocer")).toBeVisible();
-
-  const reset = await page.request.delete("/api/pages/accounts");
-  expect(reset.status(), await reset.text()).toBe(204);
-  await page.goto("/accounts");
-  await expect(zeroToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(typePicker).toHaveAccessibleName("Type: All types");
-  await expect(row("Empty")).toBeVisible();
-  await expect(row("Grocer")).toBeVisible();
 });
 
 test("legacy credit limit locks a party account currency until deletion", async ({

@@ -76,6 +76,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 	client := apptest.New(t)
 	ctx := context.Background()
 	client.Scenario().Member("Alex")
+	client.Scenario().Category("Food:Groceries")
 
 	for _, testCase := range []struct {
 		name     string
@@ -148,6 +149,12 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			id:       "category",
 			body:     `{"id":"category","title":"Category","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"categories"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
 			fragment: "widgets[0].config.breakdown",
+		},
+		{
+			name:     "group exclusion without a child segment",
+			id:       "category_group",
+			body:     `{"id":"category_group","title":"Category group","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"categories","excluded_contributor_id":["category:Food"]}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
+			fragment: "widgets[0].config.excluded_contributor_id[0]",
 		},
 		{
 			name:     "unknown list field",

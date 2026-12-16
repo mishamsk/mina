@@ -58,6 +58,7 @@ export const EntityOverviewPage = ({
     errorMessage,
     loading,
     notFound,
+    query,
     report,
     retry,
     setFlowReportDataset,
@@ -67,7 +68,10 @@ export const EntityOverviewPage = ({
     entityKindLabel === "Category" ? "categories" : "tags";
 
   return (
-    <section className="space-y-6 pb-8" aria-labelledby="entity-overview-title">
+    <section
+      className="flex flex-col gap-6 pb-8"
+      aria-labelledby="entity-overview-title"
+    >
       <PageHeader
         title={
           report ? (
@@ -101,7 +105,7 @@ export const EntityOverviewPage = ({
         </div>
       ) : null}
       {request && page.status !== "ready" ? (
-        <StoredPageWidgets resource={page} />
+        <StoredPageWidgets resource={page} skeleton={<OverviewSkeleton />} />
       ) : null}
       {loading && !report ? <OverviewSkeleton /> : null}
       {notFound ? (
@@ -147,8 +151,10 @@ export const EntityOverviewPage = ({
         </div>
       ) : null}
 
-      {report && request ? (
-        <EntityFlowContext value={{ request, report, setFlowReportDataset }}>
+      {report && query && request ? (
+        <EntityFlowContext
+          value={{ query, request, report, setFlowReportDataset }}
+        >
           <ReportPreviewContext value={report}>
             <StoredPageWidgets resource={page} />
           </ReportPreviewContext>

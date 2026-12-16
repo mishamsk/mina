@@ -3,6 +3,7 @@ package pages
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -140,8 +141,8 @@ func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetCo
 	if resolved.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
 		kind = referenceAccount
 	}
-	// A Category group report names child categories by path; the shared template is valid while any active category
-	// lies at or under that path.
+	// A Category group report names each child category by its full path, a group path plus at least one child segment;
+	// the shared template is valid while any active category lies at or under that path.
 	childPaths := kind == referenceCategory && pageID == "category_group"
 	for index, identity := range input.ExcludedContributorIDs {
 		if identity == "other" {
@@ -150,8 +151,8 @@ func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetCo
 		field := fmt.Sprintf("excluded_contributor_id[%d]", index)
 		text, ok := strings.CutPrefix(identity, string(kind)+":")
 		if childPaths {
-			if !ok || text == "" {
-				return nil, invalid(config.field(field), "must be other or a category:<child path> contributor identity")
+			if !ok || !strings.Contains(text, ":") || slices.Contains(strings.Split(text, ":"), "") {
+				return nil, invalid(config.field(field), "must be other or a category:<group path>:<child> contributor identity")
 			}
 			decoded.contributors = append(decoded.contributors, reference{field: field, kind: kind, name: text, scoped: true})
 			continue

@@ -273,8 +273,9 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 ### Stored list and detail pages
 
 - Transactions, Recurring, Accounts, Categories, Tags, Members, Templates and every detail page also render from the backend definition; with nothing stored they look and behave as described below. Headers render before the definition read and keep the built-in title until it loads; a stored title replaces it on list pages, while detail headers keep the entity's identity.
-- A stored list or browser configuration supplies the defaults a bare URL uses. Explicit URL state wins, and clearing a saved default writes its cleared value, such as `nonzero=false` or an empty `type=`, so reload, Back and Forward keep the cleared state. A full Transactions configuration applies only when the URL carries no list parameter.
-- Stored detail templates may swap the order of their two widgets and reconfigure the report and preview for every entity; the route still supplies the entity, and saved-reference warnings appear as on custom pages.
+- A stored list or browser configuration supplies the defaults a bare URL uses. Explicit URL state wins, and clearing a saved default writes its cleared value, such as `nonzero=false` or an empty `type=`, so reload, Back and Forward keep the cleared state. A full Transactions configuration applies only when the URL carries no list parameter, and a bare Transactions or Member location waits for the current definition before applying it.
+- Account and Account group templates may swap their summary and register. Category and Tag templates may swap and reconfigure their report and preview. The Member template configures its browser. The route supplies the entity on every detail page.
+- Saved-reference warnings appear as on custom pages; on table pages a long list of them scrolls within a capped height so rows and paging stay reachable.
 
 ### Transactions
 

@@ -1,21 +1,59 @@
 import { ArrowLeft } from "pixelarticons/react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { ErrorState } from "@/components/error-state";
+import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PageResource } from "@/features/page-definitions";
+import { hasTransactionListParams } from "@/features/ledger";
+import {
+  type PageResource,
+  usePageDefinition,
+} from "@/features/page-definitions";
 import { WidgetHost } from "@/features/widget-host";
+import { cn } from "@/lib/utils";
 
-/** A catalogued or custom page's widgets once its definition loads; never a default in its place. */
+/**
+ * A full Transactions browser fills a bare location from its configuration, so there it waits for this visit's
+ * definition read rather than a cached earlier one. Explicit list parameters render at once.
+ */
+export const useBrowserPageDefinition = (
+  pageId: "transactions" | "member",
+  params: URLSearchParams,
+): PageResource => {
+  const page = usePageDefinition(pageId);
+  const [cached] = useState(
+    page.status === "ready" ? page.definition : undefined,
+  );
+  return page.status === "ready" &&
+    page.definition === cached &&
+    !hasTransactionListParams(params)
+    ? { status: "loading" }
+    : page;
+};
+
+/** Allow scrolling past tall controls when saved warnings would squeeze out the browser. */
+export const browserPageClassName = (page: PageResource) =>
+  cn(
+    fixedPageClassName,
+    page.status === "ready" &&
+      page.notices.length > 0 &&
+      "browser-warnings roomy-shell:overflow-y-auto",
+  );
+
+/** A catalogued or custom page's widgets once its definition loads; never a default in its place. A route may supply its own loading skeleton. */
 export const StoredPageWidgets = ({
   resource,
+  skeleton,
 }: {
   readonly resource: PageResource;
+  readonly skeleton?: ReactNode;
 }) => {
   switch (resource.status) {
     case "loading":
+      if (skeleton) return skeleton;
       return (
         <div className="flex flex-col gap-6" aria-label="Loading page">
           <Skeleton className="h-72" />
