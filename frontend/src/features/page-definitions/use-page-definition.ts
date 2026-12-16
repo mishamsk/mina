@@ -35,16 +35,19 @@ export type PageResource =
       readonly notices: readonly PageNotice[];
     };
 
-const pendingReads = new Map<string, symbol>();
+const pendingReads = new Map<string, { visit: symbol }>();
 
-const loadPageDefinition = async (pageId: string): Promise<void> => {
-  const request = Symbol(pageId);
+const loadPageDefinition = async (
+  pageId: string,
+  visit: symbol,
+): Promise<void> => {
+  const request = { visit };
   pendingReads.set(pageId, request);
   const result = await getPage({ path: { page_id: pageId } });
   if (pendingReads.get(pageId) !== request) return;
   pendingReads.delete(pageId);
   if (result.data) {
-    setPageRecord(pageId, result.data);
+    setPageRecord(pageId, result.data, visit);
   } else if (result.response?.status === 404) {
     setPageRecordMissing(pageId);
   } else {
@@ -61,18 +64,22 @@ export const usePageDefinition = (
   defaultsVisit?: string,
 ): PageResource => {
   const view = usePageRecordView(pageId);
-  // A return from explicit list state to a bare URL is a new read, even on the same route.
-  const [visit, setVisit] = useState({ defaultsVisit, cached: view.record });
+  // Each bare entry owns a new read, even when Back returns to the same history key.
+  // Prefill's own replacement keeps the token and does not start another read.
+  const [visit, setVisit] = useState(() => ({
+    defaultsVisit,
+    token: Symbol(pageId),
+  }));
   if (visit.defaultsVisit !== defaultsVisit) {
     setVisit({
       defaultsVisit,
-      cached: defaultsVisit ? view.record : visit.cached,
+      token: defaultsVisit ? Symbol(pageId) : visit.token,
     });
   }
 
   useEffect(() => {
-    void loadPageDefinition(pageId);
-  }, [pageId, visit.cached]);
+    void loadPageDefinition(pageId, visit.token);
+  }, [pageId, visit.token]);
 
   if (view.missing) {
     return { status: "missing" };
@@ -80,7 +87,7 @@ export const usePageDefinition = (
   if (view.record) {
     return {
       status: "ready",
-      pendingFreshRead: Boolean(defaultsVisit) && view.record === visit.cached,
+      pendingFreshRead: Boolean(defaultsVisit) && view.visit !== visit.token,
       source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,
@@ -90,7 +97,7 @@ export const usePageDefinition = (
     return {
       status: "error",
       message: view.errorMessage,
-      retry: () => void loadPageDefinition(pageId),
+      retry: () => void loadPageDefinition(pageId, visit.token),
     };
   }
   return { status: "loading" };
@@ -121,12 +128,12 @@ const currentNativePageId = (): string | undefined =>
 /** Inline creation may restore a missing saved path while entry covers the page. */
 export const refreshPageNotices = () => {
   const id = currentStoredPageId() ?? currentNativePageId();
-  if (
-    id &&
-    (pendingReads.has(id) ||
-      getPagesSnapshot().records[id]?.record?.notices.length)
-  )
-    void loadPageDefinition(id);
+  if (!id) return;
+  const view = getPagesSnapshot().records[id];
+  const visit =
+    pendingReads.get(id)?.visit ??
+    (view?.record?.notices.length ? view.visit : undefined);
+  if (visit) void loadPageDefinition(id, visit);
 };
 
 /** Discovers pages for navigation once per mount; built-in links never wait on it. A retry keeps the failure shown while it loads. */
