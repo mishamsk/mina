@@ -1,5 +1,6 @@
 import {
   Archive,
+  Calendar,
   CardText,
   Chart,
   Check,
@@ -564,6 +565,13 @@ export const CommandPalette = () => {
           pathname: "/transactions",
           search: lastTransactionsPageSearch,
         },
+      },
+      {
+        group: "Navigation",
+        icon: Calendar,
+        id: "page-recurring",
+        label: "Recurring",
+        to: "/recurring",
       },
       {
         group: "Navigation",
