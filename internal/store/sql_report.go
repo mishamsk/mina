@@ -48,7 +48,7 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 }
 
 var missingAlias = regexp.MustCompile(`Referenced table "([a-zA-Z_][a-zA-Z0-9_]*)" not found`)
-var missingColumn = regexp.MustCompile(`(?:Referenced column |does not have a column named |Ambiguous reference to column name )"([a-zA-Z_][a-zA-Z0-9_]*)"`)
+var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([a-zA-Z_][a-zA-Z0-9_]*)"`)
 
 func reportError(q string, err error) error {
 	var dbErr *duckdb.Error
@@ -109,6 +109,8 @@ func scanReport(ctx context.Context, rows *sql.Rows) (pages.SQLResult, error) {
 	return result, nil
 }
 
+var scalarDecimal = regexp.MustCompile(`^DECIMAL\([0-9]+,[0-8]\)$`)
+
 func reportType(name string) string {
 	switch name {
 	case "VARCHAR", "ENUM":
@@ -122,8 +124,7 @@ func reportType(name string) string {
 	case "TIMESTAMPTZ":
 		return "instant"
 	}
-	var precision, scale int
-	if _, err := fmt.Sscanf(name, "DECIMAL(%d,%d)", &precision, &scale); err == nil && scale <= 8 {
+	if scalarDecimal.MatchString(name) {
 		return "decimal"
 	}
 	return ""
