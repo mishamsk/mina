@@ -1704,7 +1704,7 @@ export type AccountListWidgetConfig = {
      */
     hide_zero_balances?: boolean;
     /**
-     * Search text over full account paths.
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
      */
     q?: string;
 };
@@ -1724,7 +1724,7 @@ export type CategoryListPageWidget = {
  */
 export type CategoryListWidgetConfig = {
     /**
-     * Search text over full category paths.
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
      */
     q?: string;
     /**
@@ -1749,7 +1749,7 @@ export type TagListPageWidget = {
  */
 export type TagListWidgetConfig = {
     /**
-     * Search text over full tag paths.
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
      */
     q?: string;
     /**

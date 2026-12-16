@@ -34,7 +34,7 @@ export const TransactionsPage = () => {
 
   return (
     <section
-      className={browserPageClassName(page)}
+      className={browserPageClassName}
       aria-labelledby="transactions-title"
       data-transaction-detail-restore-target
       tabIndex={-1}

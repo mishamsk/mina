@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useNavigate } from "react-router";
+import { type SetURLSearchParams, useNavigate } from "react-router";
 
 import {
   apiErrorMessage,
@@ -10,6 +10,7 @@ import {
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
+import { Button } from "@/components/ui/button";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
@@ -59,12 +60,56 @@ export const MemberTransactions = ({
   readonly config: TransactionsFullConfig;
   readonly memberName: string;
 }) => {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useTransactionListUrl(config);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
   );
+  // Never mount an editable list if the expression cannot be scoped to this member.
+  if (urlFilters.filterText !== undefined && !urlFilters.expression) {
+    return (
+      <div role="alert" className="bg-card border-destructive border-2 p-4">
+        <p>This filter could not be applied to the member’s transactions.</p>
+        <Button
+          className="mt-4"
+          variant="outline"
+          type="button"
+          onClick={() =>
+            setSearchParams(
+              writeTransactionFiltersToSearchParams(searchParams, {
+                classes: urlFilters.classes,
+                search: urlFilters.search,
+              }),
+            )
+          }
+        >
+          Clear filter
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <MemberBrowser
+      memberName={memberName}
+      searchParams={searchParams}
+      setSearchParams={setSearchParams}
+      urlFilters={urlFilters}
+    />
+  );
+};
+
+const MemberBrowser = ({
+  memberName,
+  searchParams,
+  setSearchParams,
+  urlFilters,
+}: {
+  readonly memberName: string;
+  readonly searchParams: URLSearchParams;
+  readonly setSearchParams: SetURLSearchParams;
+  readonly urlFilters: TransactionFilters;
+}) => {
+  const navigate = useNavigate();
   const readScopedFiltersFromSearchParams = useCallback(
     (current: URLSearchParams) =>
       withMemberScope(

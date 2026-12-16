@@ -464,7 +464,7 @@ export const TransactionsBrowserWidget = ({
       {body}
     </>
   ) : (
-    <div className="roomy-shell:in-[.browser-warnings]:overflow-y-auto flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+    <div className="roomy-shell:overflow-y-auto flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <MobileTableControls>{toolbar}</MobileTableControls>
         {newTransactionAction}

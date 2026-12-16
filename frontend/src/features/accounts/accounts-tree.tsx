@@ -46,6 +46,8 @@ import { CreditLimitIndicator } from "./credit-limit-indicator";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 interface AccountsTreeProps {
+  readonly focusIdentity: string;
+  readonly resultReady: boolean;
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
   readonly errorMessage?: string;
@@ -293,6 +295,8 @@ const accountsShortcuts: ShortcutGroup = {
 };
 
 export const AccountsTree = ({
+  focusIdentity,
+  resultReady,
   accounts,
   balances,
   errorMessage,
@@ -322,8 +326,8 @@ export const AccountsTree = ({
   const [deleting, setDeleting] = useState(false);
   const accountsTableScrollRef = useRef<HTMLDivElement | null>(null);
   const entryFocus = useTableEntryFocus({
-    initialResultReady:
-      !loading && (accounts !== undefined || errorMessage !== undefined),
+    identity: focusIdentity,
+    initialResultReady: !loading && resultReady,
   });
   const rowProps = useRovingRows({
     containerRef: accountsTableScrollRef,

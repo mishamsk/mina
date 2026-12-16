@@ -14,6 +14,7 @@ import {
 import { FqnPath, ReportPreviewContext } from "@/features/ledger";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownNotFound } from "@/features/reference";
+import { WidgetNotices } from "@/features/widget-host";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -61,6 +62,7 @@ export const EntityOverviewPage = ({
     query,
     report,
     retry,
+    showNominal,
     setFlowReportDataset,
   } = useEntityOverview(definitionRequest, flowConfig);
 
@@ -108,6 +110,12 @@ export const EntityOverviewPage = ({
         <StoredPageWidgets resource={page} skeleton={<OverviewSkeleton />} />
       ) : null}
       {loading && !report ? <OverviewSkeleton /> : null}
+      {!report &&
+      (notFound || errorMessage) &&
+      page.status === "ready" &&
+      page.notices.length > 0 ? (
+        <WidgetNotices notices={page.notices} />
+      ) : null}
       {notFound ? (
         <ReferenceDrilldownNotFound
           backHref={backHref}
@@ -129,6 +137,11 @@ export const EntityOverviewPage = ({
               <Reload aria-hidden="true" />
               Retry
             </Button>
+            {showNominal ? (
+              <Button type="button" variant="outline" onClick={showNominal}>
+                Show Nominal
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link to={backHref}>Back</Link>
             </Button>

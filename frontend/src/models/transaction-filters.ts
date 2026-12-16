@@ -447,6 +447,9 @@ type FilterToken =
   | { readonly kind: "and" | "or" | "not" | "lparen" | "rparen" }
   | { readonly kind: "word"; readonly text: string };
 
+// Match the transaction DSL lexer. Other spaces can be part of an unquoted name.
+const filterWhitespace = /[ \t\n\r]/;
+
 const tokenizeFilterExpression = (
   text: string,
 ): readonly FilterToken[] | undefined => {
@@ -454,7 +457,7 @@ const tokenizeFilterExpression = (
   let position = 0;
   while (position < text.length) {
     const character = text[position]!;
-    if (/\s/.test(character)) {
+    if (filterWhitespace.test(character)) {
       position += 1;
       continue;
     }
@@ -471,7 +474,7 @@ const tokenizeFilterExpression = (
     const start = position;
     while (
       position < text.length &&
-      !/\s/.test(text[position]!) &&
+      !filterWhitespace.test(text[position]!) &&
       text[position] !== "(" &&
       text[position] !== ")" &&
       !":=><".includes(text[position]!)
@@ -479,7 +482,7 @@ const tokenizeFilterExpression = (
       position += 1;
     }
     const fieldEnd = position;
-    while (/\s/.test(text[position] ?? "")) position += 1;
+    while (filterWhitespace.test(text[position] ?? "")) position += 1;
     if (!":=><".includes(text[position] ?? "")) {
       if (fieldEnd === start) return undefined;
       const word = text.slice(start, fieldEnd);
@@ -497,7 +500,7 @@ const tokenizeFilterExpression = (
     if ((operator === ">" || operator === "<") && text[position] === "=") {
       position += 1;
     }
-    while (/\s/.test(text[position] ?? "")) position += 1;
+    while (filterWhitespace.test(text[position] ?? "")) position += 1;
     if (text[position] === '"') {
       let closed = false;
       position += 1;
@@ -518,7 +521,7 @@ const tokenizeFilterExpression = (
     }
     while (
       position < text.length &&
-      !/\s/.test(text[position]!) &&
+      !filterWhitespace.test(text[position]!) &&
       text[position] !== "(" &&
       text[position] !== ")"
     ) {
@@ -1164,8 +1167,8 @@ const filterRowsFromExplicitGroups = (
     if (
       depth === 0 &&
       text.slice(index, index + 2).toLowerCase() === "or" &&
-      /\s/.test(text[index - 1] ?? "") &&
-      /\s/.test(text[index + 2] ?? "")
+      filterWhitespace.test(text[index - 1] ?? "") &&
+      filterWhitespace.test(text[index + 2] ?? "")
     ) {
       groups.push(text.slice(start, index).trim());
       start = index + 2;

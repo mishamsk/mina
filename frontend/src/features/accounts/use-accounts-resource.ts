@@ -222,5 +222,11 @@ export const useAccountsResource = (
     key,
   ]);
 
-  return accountsPage;
+  return {
+    ...accountsPage,
+    resultReady:
+      accountsPage.snapshot?.key === key ||
+      (accountsPage.requestKey === key &&
+        accountsPage.errorMessage !== undefined),
+  };
 };

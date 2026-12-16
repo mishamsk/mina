@@ -6,6 +6,8 @@ import type { TransactionFilters } from "@/models/transaction-filters";
 import { transactionFilterSignature } from "@/models/transaction-filters";
 
 import {
+  defaultTransactionPage,
+  hasTransactionListParams,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
   transactionPageFromOffset,
@@ -85,8 +87,12 @@ export const useTransactionDateJump = ({
     const current = new URLSearchParams(window.location.search);
     if (current.has("anchor_date")) {
       current.delete("anchor_date");
+      if (!hasTransactionListParams(current))
+        current.set("page", String(defaultTransactionPage));
       setSearchParams(current, { replace: true });
+      return true;
     }
+    return false;
   }, [setSearchParams]);
 
   const jumpToDate = useCallback(

@@ -7727,7 +7727,7 @@ components:
           description: "Whether owned and party accounts whose primary native standings are all zero are hidden."
           type: boolean
         q:
-          description: "Search text over full account paths."
+          description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
     CategoryListPageWidget:
       description: "The Categories list; the Categories page's only widget and its primary widget."
@@ -7755,7 +7755,7 @@ components:
       additionalProperties: false
       properties:
         q:
-          description: "Search text over full category paths."
+          description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
         include_hidden:
           description: "Whether hidden categories are shown."
@@ -7788,7 +7788,7 @@ components:
       additionalProperties: false
       properties:
         q:
-          description: "Search text over full tag paths."
+          description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
         include_hidden:
           description: "Whether hidden tags are shown."

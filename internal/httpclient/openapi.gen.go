@@ -2245,7 +2245,7 @@ type AccountListWidgetConfig struct {
 	// IncludeHidden Whether hidden accounts are shown.
 	IncludeHidden *bool `json:"include_hidden,omitempty"`
 
-	// Q Search text over full account paths.
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
 }
 
@@ -2601,7 +2601,7 @@ type CategoryListWidgetConfig struct {
 	// IncludeHidden Whether hidden categories are shown.
 	IncludeHidden *bool `json:"include_hidden,omitempty"`
 
-	// Q Search text over full category paths.
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
 }
 
@@ -4130,7 +4130,7 @@ type TagListWidgetConfig struct {
 	// IncludeHidden Whether hidden tags are shown.
 	IncludeHidden *bool `json:"include_hidden,omitempty"`
 
-	// Q Search text over full tag paths.
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
 }
 
