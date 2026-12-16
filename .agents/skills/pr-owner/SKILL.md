@@ -54,12 +54,13 @@ After the round:
 - A docs-only pull request needs one clean round on the first provider.
 - A round is clean when every session finished and it posted no major or minor finding.
 - While no round has run on a provider other than the implementer's, keep the `not-cross-reviewed` label on the pull request and say so when you report. Run that round once the provider is available, then remove the label.
+- A pull request that changes about 300 or more non-generated lines, or adds a migration, needs a clean round on each provider. If a provider is at its limit, wait for its reset instead of finishing on the other; this exception to never pausing for quota applies only to these reviews.
 
 ## Convergence
 
 The pull request has converged when all of these hold:
 
-- the provider order is satisfied, or the `not-cross-reviewed` label is set;
+- the provider order is satisfied, or the `not-cross-reviewed` label is set on a pull request that the cross-provider rule above does not cover;
 - the last round was clean;
 - every thread is resolved or waits on the repository owner;
 - `gh pr checks` is green.
