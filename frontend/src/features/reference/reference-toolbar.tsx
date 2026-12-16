@@ -75,15 +75,20 @@ export const ReferenceToolbar = ({
       resetVersion: searchDraftResetVersion,
       value: focused ? value : undefined,
     });
-    setSearchParams((current) =>
-      widgetUrl.write(current, "q", [value.trim()], [defaultSearch]),
+    setSearchParams(
+      widgetUrl.write(
+        new URLSearchParams(window.location.search),
+        "q",
+        [value.trim()],
+        [defaultSearch],
+      ),
     );
   };
 
   const setIncludeHidden = (enabled: boolean) => {
-    setSearchParams((current) =>
+    setSearchParams(
       widgetUrl.write(
-        current,
+        new URLSearchParams(window.location.search),
         "hidden",
         [String(enabled)],
         [String(defaultIncludeHidden)],
