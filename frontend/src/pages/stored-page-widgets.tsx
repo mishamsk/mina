@@ -1,6 +1,6 @@
 import { ArrowLeft } from "pixelarticons/react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { ErrorState } from "@/components/error-state";
 import { fixedPageClassName } from "@/components/reference-table-frame";
@@ -25,12 +25,17 @@ import { cn } from "@/lib/utils";
 export const useBrowserPageDefinition = (
   pageId: "transactions" | "member",
   params: URLSearchParams,
-): PageResource => usePageDefinition(pageId, !hasTransactionListParams(params));
+) => {
+  const location = useLocation();
+  const visit = hasTransactionListParams(params) ? undefined : location;
+  const page = usePageDefinition(pageId, visit?.key);
+  return { page, visit };
+};
 
 /** Wrapped titles and controls may need more than the available viewport. */
 export const browserPageClassName = cn(
   fixedPageClassName,
-  "roomy-shell:overflow-y-auto",
+  "roomy-shell:overflow-y-auto roomy-shell:[--list-min-height:12rem]",
 );
 
 /** A catalogued or custom page's widgets once its definition loads; never a default in its place. A route may supply its own loading skeleton. */

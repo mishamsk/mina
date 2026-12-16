@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { type Location, useParams, useSearchParams } from "react-router";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
 import { PageHelp } from "@/components/page-help";
@@ -27,6 +27,7 @@ const parsePositiveInteger = (
 interface MemberLoadState {
   readonly errorMessage?: string;
   readonly member?: Member;
+  readonly visit?: Location;
   readonly notFound?: boolean;
 }
 
@@ -43,12 +44,15 @@ const MemberDetail = ({
   readonly memberId: number | undefined;
 }) => {
   const [searchParams] = useSearchParams();
-  const page = useBrowserPageDefinition("member", searchParams);
+  const { page, visit } = useBrowserPageDefinition("member", searchParams);
   const [retryToken, setRetryToken] = useState(0);
   const [current, setCurrent] = useState<MemberLoadState>();
 
+  const memberReady = Boolean(
+    current?.member && (!visit || current.visit === visit),
+  );
   useEffect(() => {
-    if (!memberId) return;
+    if (!memberId || memberReady) return;
     const controller = new AbortController();
     void getMember({
       path: { member_id: memberId },
@@ -56,7 +60,7 @@ const MemberDetail = ({
     }).then((result) => {
       if (controller.signal.aborted) return;
       if (result.data) {
-        setCurrent({ member: result.data });
+        setCurrent({ member: result.data, visit });
       } else if (result.response?.status === 404) {
         setCurrent({ notFound: true });
       } else {
@@ -68,7 +72,7 @@ const MemberDetail = ({
     return () => {
       controller.abort();
     };
-  }, [memberId, retryToken]);
+  }, [memberId, memberReady, retryToken, visit]);
 
   const member = current?.member;
   return (
@@ -105,7 +109,11 @@ const MemberDetail = ({
       {member ? (
         <MemberScopeContext value={member.name}>
           <StoredPageWidgets
-            resource={page}
+            resource={
+              page.status === "ready" && !memberReady
+                ? { ...page, pendingFreshRead: true }
+                : page
+            }
             skeleton={<ReferenceDrilldownSkeleton />}
           />
         </MemberScopeContext>

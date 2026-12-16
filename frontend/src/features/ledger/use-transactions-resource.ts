@@ -99,19 +99,6 @@ const settlePageRefreshCallbacks = (params: TransactionPageParams): void => {
   }
 };
 
-const effectivePageParams = (
-  params: TransactionPageParams,
-  offset: number,
-): TransactionPageParams => ({
-  anchorDate: params.anchorDate,
-  filters: params.filters,
-  includeExpectedByDefault: params.includeExpectedByDefault,
-  limit: params.limit,
-  offset,
-  sort: params.sort,
-  sortDirection: params.sortDirection,
-});
-
 const loadLedgerLookups = async (
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
@@ -229,13 +216,10 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
         }
 
         if (result.data) {
-          const effectiveParams = effectivePageParams(
-            requestParams,
-            result.data.offset,
-          );
           if (pageAtLoadStart) {
             const refreshed = setRefreshedTransactionPage(
-              effectiveParams,
+              requestParams,
+              result.data.offset,
               result.data.total_count,
               result.data.transactions,
               pageAtLoadStart,
@@ -246,14 +230,13 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
             }
           } else {
             setTransactionPage(
-              effectiveParams,
+              requestParams,
+              result.data.offset,
               result.data.total_count,
               result.data.transactions,
               requestParams,
               snapshot.pageErrors,
             );
-            // An anchor can land on a different page than the saved URL requests.
-            setDisplayedKey(transactionPageKey(effectiveParams));
           }
           return;
         }
@@ -370,7 +353,8 @@ export const refreshTransactionPage = async (
   const result = await fetchTransactionPage(params);
   if (result.data) {
     setTransactionPage(
-      effectivePageParams(params, result.data.offset),
+      params,
+      result.data.offset,
       result.data.total_count,
       result.data.transactions,
       params,
@@ -414,7 +398,8 @@ const refreshTransactionPageInBackground = (
     }
 
     const refreshed = setRefreshedTransactionPage(
-      effectivePageParams(params, result.data.offset),
+      params,
+      result.data.offset,
       result.data.total_count,
       result.data.transactions,
       pageAtRefreshStart,
@@ -693,9 +678,10 @@ export const jumpToTransactionDatePage = async (
     };
     // Anchor responses must return a page-aligned offset so this effective key satisfies the URL page without a second fetch.
     setTransactionPage(
-      effectivePageParams(params, result.data.offset),
-      result.data.total_count,
-      result.data.transactions,
+      { ...params, offset: loadedPage.offset },
+      loadedPage.offset,
+      loadedPage.totalCount,
+      loadedPage.transactions,
       params,
       snapshotAtRequestStart.pageErrors,
     );

@@ -58,15 +58,15 @@ const loadPageDefinition = async (pageId: string): Promise<void> => {
  */
 export const usePageDefinition = (
   pageId: string,
-  waitForFresh = false,
+  bareVisit?: string,
 ): PageResource => {
   const view = usePageRecordView(pageId);
   // A return from explicit list state to a bare URL is a new read, even on the same route.
-  const [visit, setVisit] = useState({ waitForFresh, cached: view.record });
-  if (visit.waitForFresh !== waitForFresh) {
+  const [visit, setVisit] = useState({ bareVisit, cached: view.record });
+  if (visit.bareVisit !== bareVisit) {
     setVisit({
-      waitForFresh,
-      cached: waitForFresh ? view.record : visit.cached,
+      bareVisit,
+      cached: bareVisit ? view.record : visit.cached,
     });
   }
 
@@ -80,7 +80,7 @@ export const usePageDefinition = (
   if (view.record) {
     return {
       status: "ready",
-      pendingFreshRead: waitForFresh && view.record === visit.cached,
+      pendingFreshRead: Boolean(bareVisit) && view.record === visit.cached,
       source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,

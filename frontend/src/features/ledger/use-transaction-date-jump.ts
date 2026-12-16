@@ -25,7 +25,7 @@ const formatLocalDate = (date: Date): string =>
     )
     .join("-");
 
-export const todayLocalDate = (): string => formatLocalDate(new Date());
+const todayLocalDate = (): string => formatLocalDate(new Date());
 
 const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
   const [year = 0, month = 1, day = 1] = anchorDate.split("-").map(Number);

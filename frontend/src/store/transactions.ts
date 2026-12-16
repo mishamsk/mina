@@ -33,6 +33,7 @@ export interface TransactionsPageParams {
 }
 
 export interface TransactionPageSnapshot {
+  readonly offset: number;
   readonly loadedAt: string;
   readonly params: TransactionsPageParams;
   readonly totalCount: number | undefined;
@@ -215,6 +216,7 @@ export const clearTransactionPageLoading = (
 
 export const setTransactionPage = (
   params: TransactionsPageParams,
+  offset: number,
   totalCount: number | undefined,
   transactions: readonly Transaction[],
   loadingParams: TransactionsPageParams,
@@ -254,6 +256,7 @@ export const setTransactionPage = (
           ...state.pages,
           [key]: {
             loadedAt: new Date().toISOString(),
+            offset,
             params,
             totalCount,
             transactions,
@@ -312,6 +315,7 @@ export const updateDisplayedTransactionPage = (
 
 export const setRefreshedTransactionPage = (
   params: TransactionsPageParams,
+  offset: number,
   totalCount: number | undefined,
   transactions: readonly Transaction[],
   pageAtRefreshStart: TransactionPageSnapshot | undefined,
@@ -347,6 +351,7 @@ export const setRefreshedTransactionPage = (
           ...state.pages,
           [key]: {
             loadedAt: new Date().toISOString(),
+            offset,
             params: normalizedParams,
             totalCount,
             transactions,

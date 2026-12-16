@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 
 import { PageHelp } from "@/components/page-help";
-import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import { browserPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 export const ReferenceListPage = ({
   fallbackTitle,
@@ -30,7 +29,7 @@ export const ReferenceListPage = ({
   );
 
   return (
-    <section className={fixedPageClassName} aria-labelledby={titleId}>
+    <section className={browserPageClassName} aria-labelledby={titleId}>
       <PageHeader
         title={title}
         titleClassName={
