@@ -22,7 +22,11 @@ import {
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
-import { householdFlowWidgetQuery } from "./use-household-flow-widget";
+import {
+  householdFlowQueryFromKey,
+  householdFlowRequestKey,
+  householdFlowWidgetQuery,
+} from "./use-household-flow-widget";
 import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
 
 export const EntityFlowContext = createContext<
@@ -61,12 +65,13 @@ interface EntityOverviewState {
 
 export const useEntityOverview = (
   request: EntityOverviewRequest | undefined,
-  config: HouseholdFlowReportQuery = defaultConfig,
+  configuration: HouseholdFlowReportQuery = defaultConfig,
   widgetId?: string,
 ) => {
   const [reload, setReload] = useState<{ readonly nominalFor?: string }>({});
   const [state, setState] = useState<EntityOverviewState>();
-  const requestKey = JSON.stringify([request, widgetId, config]);
+  const configKey = householdFlowRequestKey(configuration);
+  const requestKey = JSON.stringify([request, widgetId, configKey]);
   if (state && state.requestKey !== requestKey) setState(undefined);
   const displayed = useEffectEvent(() => state);
   if (reload.nominalFor && reload.nominalFor !== requestKey) {
@@ -104,6 +109,7 @@ export const useEntityOverview = (
     let active = true;
     const previous = displayed();
     const entityRequest = currentRequest;
+    const config = householdFlowQueryFromKey(configKey);
     const initial =
       !previous?.report && reload.nominalFor === requestKey
         ? householdFlowWidgetQuery(config, {
@@ -153,7 +159,7 @@ export const useEntityOverview = (
     return () => {
       active = false;
     };
-  }, [config, entityId, entityKind, fqn, requestKey, reload, scopeKind]);
+  }, [configKey, entityId, entityKind, fqn, requestKey, reload, scopeKind]);
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);

@@ -124,7 +124,6 @@ export const TransactionBrowserToolbar = ({
     filters.classes.length === 0
       ? "All classes"
       : filters.classes.map(transactionClassLabel).join(", ");
-  const dateJumpEnabled = dateSortEnabled && !filterError;
   const pendingProps = ready
     ? {}
     : {
@@ -142,6 +141,7 @@ export const TransactionBrowserToolbar = ({
         : dateJumpLoading
           ? "A date jump is in progress"
           : null));
+  const dateJumpDisabled = dateJumpDisabledReason !== null;
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
@@ -303,24 +303,17 @@ export const TransactionBrowserToolbar = ({
             </label>
             <div className="flex items-center gap-1">
               <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
+                asChild
                 label={dateJumpDisabledReason ?? "Previous day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Previous day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
               >
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
                   aria-label="Previous day"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
-                  aria-disabled={!ready || undefined}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
-                    if (!ready) return;
+                    if (dateJumpDisabled) return;
                     onDateJumpPrevious(event.currentTarget);
                   }}
                 >
@@ -328,28 +321,22 @@ export const TransactionBrowserToolbar = ({
                 </Button>
               </AppTooltip>
               <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={!dateJumpEnabled}
+                asChild
                 label={dateJumpDisabledReason ?? "Choose a day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Choose a day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
               >
                 <input
                   id={`${idPrefix}-date-jump`}
                   type="date"
-                  className="bg-card text-foreground disabled:bg-muted disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] disabled:cursor-not-allowed disabled:border-[var(--muted-foreground)] disabled:shadow-none"
+                  className="bg-card text-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] aria-disabled:cursor-not-allowed aria-disabled:border-[var(--muted-foreground)] aria-disabled:shadow-none"
                   value={dateJumpValue}
                   aria-busy={dateJumpLoading}
-                  disabled={!dateJumpEnabled}
-                  readOnly={!ready || dateJumpLoading}
+                  aria-disabled={dateJumpDisabled || undefined}
+                  readOnly={dateJumpDisabled}
                   onChange={(event) => {
                     onDateJumpValueChange(event.target.value);
                   }}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter" || !ready || dateJumpLoading) {
+                    if (event.key !== "Enter" || dateJumpDisabled) {
                       return;
                     }
                     event.preventDefault();
@@ -357,50 +344,30 @@ export const TransactionBrowserToolbar = ({
                   }}
                 />
               </AppTooltip>
-              <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
-                label={dateJumpDisabledReason ?? "Next day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Next day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
-              >
+              <AppTooltip asChild label={dateJumpDisabledReason ?? "Next day"}>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
                   aria-label="Next day"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
-                  aria-disabled={!ready || undefined}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
-                    if (!ready) return;
+                    if (dateJumpDisabled) return;
                     onDateJumpNext(event.currentTarget);
                   }}
                 >
                   <ChevronRight aria-hidden="true" />
                 </Button>
               </AppTooltip>
-              <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
-                label={dateJumpDisabledReason ?? "Today"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Today unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
-              >
+              <AppTooltip asChild label={dateJumpDisabledReason ?? "Today"}>
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
                   aria-label="Today"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
-                  aria-disabled={!ready || undefined}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
-                    if (!ready) return;
+                    if (dateJumpDisabled) return;
                     onDateJumpToday(event.currentTarget);
                   }}
                 >
@@ -703,11 +670,20 @@ export const TransactionBrowserToolbar = ({
       )}
       {showFilterBar ? (
         <div
-          inert={!ready}
           data-testid="transaction-browser-filter-bar"
-          className="bg-card text-foreground max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
+          className="bg-card text-foreground relative max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
         >
-          {filterControls}
+          <div inert={!ready} className={ready ? undefined : "invisible"}>
+            {filterControls}
+          </div>
+          {!ready ? (
+            <span
+              role="status"
+              className="text-muted-foreground absolute inset-3 flex items-center text-sm"
+            >
+              {transactionDefaultsLoadingLabel}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>
