@@ -108,12 +108,9 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 				return
 			}
 
-			if route.Operation.OperationID == "getSQLWidgetData" {
-				w.Header().Set("Cache-Control", "no-store")
-				if r.ContentLength != 0 {
-					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "expected page and widget IDs only")
-					return
-				}
+			if route.Operation.OperationID == "getSQLWidgetData" && r.ContentLength != 0 {
+				WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "expected page and widget IDs only")
+				return
 			}
 			// Both kin-openapi and the generated binder decode only the first JSON value.
 			if route.Operation.OperationID == "putPage" || route.Operation.OperationID == "previewSQLWidget" {

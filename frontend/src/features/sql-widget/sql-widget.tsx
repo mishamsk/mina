@@ -111,6 +111,10 @@ const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 const numberText = (value: string | null | undefined) =>
   value == null ? "—" : numbers.format(value as `${number}`);
 
+// SQL dates have four-digit years. Local ISO midnight preserves years 0001–0099.
+const reportDate = (value: string) =>
+  formatLocalCivilDate(new Date(`${value}T00:00:00`));
+
 const numeric = (type: string) => type === "integer" || type === "decimal";
 const alignment = (type: string) =>
   numeric(type) ? "text-right" : "text-left";
@@ -187,7 +191,7 @@ const Table = ({
                           : type === "instant"
                             ? new Date(cell).toLocaleString()
                             : type === "date"
-                              ? formatLocalCivilDate(cell)
+                              ? reportDate(cell)
                               : cell}
                     </span>
                   </td>
@@ -213,7 +217,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
   });
   const points = rows.map((row, index) => ({
     index,
-    period: row[0] ? formatLocalCivilDate(row[0]) : "",
+    period: row[0] ? reportDate(row[0]) : "",
     ...Object.fromEntries(
       series.map(({ key }, i) => [
         key,

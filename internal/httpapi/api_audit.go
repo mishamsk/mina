@@ -62,6 +62,10 @@ func mustNewAPIAuditMiddleware(
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 			route, _, err := router.FindRoute(request)
+			// Set the policy at the first route match, before authentication or validation can reject the read.
+			if err == nil && route.Operation != nil && route.Operation.OperationID == "getSQLWidgetData" {
+				w.Header().Set("Cache-Control", "no-store")
+			}
 			if err != nil || route.Operation == nil || request.Method == http.MethodGet {
 				next.ServeHTTP(w, request)
 				return

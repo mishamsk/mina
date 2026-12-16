@@ -15,7 +15,8 @@ export const localYearMonth = (): string => {
 
 export const localCivilDate = (value: string): Date => {
   const [datePart = value] = value.split("T");
-  return new Date(`${datePart}T00:00:00`);
+  const [year = "0", month = "1", day = "1"] = datePart.split("-");
+  return new Date(Number(year), Number(month) - 1, Number(day));
 };
 
 export const localCivilDateStartISO = (value: string): string =>
@@ -50,8 +51,8 @@ export const formatInstantTimestamp = (value: string): string => {
   }).format(date);
 };
 
-export const formatLocalCivilDate = (value: string): string => {
-  const date = localCivilDate(value);
+export const formatLocalCivilDate = (value: string | Date): string => {
+  const date = typeof value === "string" ? localCivilDate(value) : value;
   return new Intl.DateTimeFormat(undefined, {
     day: "numeric",
     month: "short",
