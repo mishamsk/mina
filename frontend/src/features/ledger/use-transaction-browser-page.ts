@@ -77,8 +77,12 @@ import {
   readTransactionAnchorDateFromSearchParams,
   readTransactionPageFromSearchParams,
   transactionOffsetFromPage,
+  transactionPageFromOffset,
 } from "./transaction-page-position";
-import { useTransactionDateJump } from "./use-transaction-date-jump";
+import {
+  todayLocalDate,
+  useTransactionDateJump,
+} from "./use-transaction-date-jump";
 import { useTransactionDetail } from "./use-transaction-detail";
 import {
   invalidateAccountRegistersForTransaction,
@@ -219,6 +223,17 @@ export const useTransactionBrowserPage = ({
     ? undefined
     : pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
+  const displayedPage =
+    anchorDate && displayedPageParams.anchorDate === anchorDate
+      ? transactionPageFromOffset(displayedPageParams.offset, pageSize)
+      : page;
+  const displayedAnchor = useMemo(
+    () =>
+      dateJumpAnchor?.page === page && displayedPage !== page
+        ? { ...dateJumpAnchor, page: displayedPage }
+        : dateJumpAnchor,
+    [dateJumpAnchor, displayedPage, page],
+  );
   const transactions = displayedSnapshot?.transactions;
   const totalCount = displayedSnapshot?.totalCount;
   const displayedPageKey = transactionPageKey(displayedPageParams);
@@ -1114,12 +1129,15 @@ export const useTransactionBrowserPage = ({
       clearTransactionSelection();
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
+        // Only future anchors allow paging by offset through projected rows.
+        if (anchorDate && anchorDate <= todayLocalDate())
+          next.delete("anchor_date");
         next.set("page", String(nextPage));
         next.set("pageSize", String(pageSize));
         return next;
       });
     },
-    [clearTransactionSelection, pageSize, setSearchParams],
+    [anchorDate, clearTransactionSelection, pageSize, setSearchParams],
   );
 
   const setPageSize = useCallback(
@@ -1238,7 +1256,7 @@ export const useTransactionBrowserPage = ({
     confirmingProjectionDefinitionId,
     confirmExpectedTransactionFromRow,
     deferRecurringProjection,
-    dateJumpAnchor,
+    dateJumpAnchor: displayedAnchor,
     dateJumpEnabled,
     dateJumpLoading,
     dateJumpValue,
@@ -1255,7 +1273,7 @@ export const useTransactionBrowserPage = ({
     loading,
     lookups,
     notice,
-    page,
+    page: displayedPage,
     pageSize,
     params,
     pendingAmountSave,

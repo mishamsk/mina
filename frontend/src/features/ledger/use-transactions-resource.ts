@@ -252,6 +252,8 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
               requestParams,
               snapshot.pageErrors,
             );
+            // An anchor can land on a different page than the saved URL requests.
+            setDisplayedKey(transactionPageKey(effectiveParams));
           }
           return;
         }
