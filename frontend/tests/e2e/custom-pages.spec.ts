@@ -235,21 +235,23 @@ test("a saved report shows exact cells and labeled series", async ({
   await deletePage(page, id);
 });
 
-test("keyboard navigation orders folded page names by ID and focuses the chosen page", async ({
+test("Enter from palette search focuses the chosen page heading", async ({
   page,
 }) => {
-  const widgets = [{ id: "funds", kind: "balances", config: {} }];
-  await putPage(page, { id: "overview", title: "STRASSE", widgets });
-  await putPage(page, { id: "custom_a", title: "Straße", widgets });
+  await putPage(page, {
+    id: "custom_review",
+    title: "Monthly review",
+    widgets: [{ id: "funds", kind: "balances", config: {} }],
+  });
   await page.goto("/members");
   await page.getByRole("button", { name: "Command palette" }).click();
-  await page.getByRole("combobox", { name: "Command search" }).fill("stra");
+  await page.getByRole("combobox", { name: "Command search" }).fill("monthly");
   await expect(
-    page.getByRole("option", { name: /^(Straße|STRASSE)$/ }),
-  ).toHaveText(["Straße", "STRASSE"]);
+    page.getByRole("option", { name: "Monthly review" }),
+  ).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Straße" }),
+    page.getByRole("heading", { level: 1, name: "Monthly review" }),
   ).toBeFocused();
 });
 

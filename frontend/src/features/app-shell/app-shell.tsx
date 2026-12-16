@@ -441,9 +441,6 @@ const HouseholdNavigation = ({
           aria-label="Retry navigation"
         >
           <Reload aria-hidden="true" />
-          <span className={collapsed ? "sr-only" : undefined}>
-            Retry navigation
-          </span>
         </Button>
       </Tooltip>
     );
