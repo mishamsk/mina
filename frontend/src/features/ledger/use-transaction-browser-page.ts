@@ -269,7 +269,20 @@ export const useTransactionBrowserPage = ({
       new Set(selectedTransactions.map((row) => row.transaction_id)),
     );
   }
-  const pagingReady = !anchorDate || anchor?.historical !== undefined;
+  // Projected lists echo every explicit offset, even beyond the last row.
+  // A corrected offset means the server now treats this anchor as historical.
+  const historical =
+    anchorDate &&
+    pageResource.snapshot &&
+    pageResource.snapshot.offset !== params.offset
+      ? true
+      : anchor?.historical;
+  const pagingDisabledReason =
+    !anchorDate || historical !== undefined
+      ? undefined
+      : anchor?.error
+        ? "Could not load the accounting date for paging"
+        : "Loading the accounting date for paging";
   const loading =
     Boolean(anchorDate && !filterError && !anchor) ||
     pageResource.loading ||
@@ -338,7 +351,7 @@ export const useTransactionBrowserPage = ({
   useLayoutEffect(() => {
     if (
       !editMode ||
-      !anchor?.historical ||
+      !historical ||
       !pageResource.snapshot ||
       selectedTransactionId ||
       !canChangeList()
@@ -350,7 +363,7 @@ export const useTransactionBrowserPage = ({
     editModeCleanupPendingRef.current = true;
     setSearchParams(next, { replace: true });
   }, [
-    anchor,
+    historical,
     canChangeList,
     displayedPage,
     editMode,
@@ -1007,9 +1020,9 @@ export const useTransactionBrowserPage = ({
 
   const setPage = useCallback(
     (nextPage: number) => {
-      if (!pagingReady || !canChangeList()) return;
+      if (pagingDisabledReason || !canChangeList()) return;
       const next = readLiveSearchParams();
-      if (anchor?.historical) next.delete("anchor_date");
+      if (historical) next.delete("anchor_date");
       clearTransactionSelection();
       next.set("page", String(nextPage));
       next.set("pageSize", String(pageSize));
@@ -1017,11 +1030,11 @@ export const useTransactionBrowserPage = ({
       setSearchParams(next, { flushSync: true });
     },
     [
-      anchor,
+      historical,
       canChangeList,
       clearTransactionSelection,
       pageSize,
-      pagingReady,
+      pagingDisabledReason,
       setSearchParams,
     ],
   );
@@ -1142,13 +1155,18 @@ export const useTransactionBrowserPage = ({
     lookups,
     notice,
     page: displayedPage,
-    pagingReady,
+    pagingDisabledReason,
     pageSize,
     params,
     pendingAmountSave,
     postTransaction,
     refreshErrorMessage,
-    retryPageLoad: !lookups.errorMessage ? retryPage : undefined,
+    retryPageLoad:
+      !lookups.errorMessage &&
+      (!memberScope ||
+        (anchor?.error && pageResource.snapshot && !pageResource.errorMessage))
+        ? retryPage
+        : undefined,
     pageStale: pageResource.stale,
     selectPageTransactions,
     selectTransactionRange,

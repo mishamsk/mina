@@ -12,6 +12,7 @@ import type { TransactionPageParams } from "@/api";
 import {
   defaultTransactionPage,
   hasTransactionListParams,
+  pushTransactionList,
   readLiveSearchParams,
   transactionPageFromOffset,
 } from "./transaction-page-position";
@@ -147,7 +148,7 @@ export const useTransactionDateJump = ({
         next.set("page", String(landedPage));
         next.set("pageSize", String(pageSize));
         next.set("anchor_date", anchorDate);
-        setSearchParams(next);
+        pushTransactionList(next, setSearchParams);
         applied = true;
         setDateJumpAnchor({ date: anchorDate, page: landedPage });
       } finally {

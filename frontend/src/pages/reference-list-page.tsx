@@ -16,7 +16,7 @@ export const ReferenceListPage = ({
   readonly help: string;
   readonly pageId: string;
 }) => {
-  const page = usePageDefinition(pageId);
+  const page = usePageDefinition(pageId, pageId);
   const definition = page.status === "ready" ? page.definition : undefined;
   const title = definition?.title ?? fallbackTitle;
   const titleId = `${pageId}-title`;

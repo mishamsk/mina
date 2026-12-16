@@ -313,11 +313,11 @@ export const useTransactionsResource = (
   const retryPage = useCallback(() => {
     const snapshot = getTransactionsSnapshot();
     const currentPage = snapshot.pages[pageKey];
-    if (currentPage && !snapshot.stalePageKeys[pageKey]) {
+    if (!anchor?.error && currentPage && !snapshot.stalePageKeys[pageKey]) {
       markTransactionPageStale(params, currentPage);
     }
     setPageRetryToken((current) => current + 1);
-  }, [pageKey, params]);
+  }, [anchor?.error, pageKey, params]);
 
   return {
     lookups,

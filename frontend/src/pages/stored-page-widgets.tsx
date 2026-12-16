@@ -12,15 +12,13 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  hasTransactionListParams,
-  TransactionPrefillPendingContext,
-} from "@/features/ledger";
+import { hasTransactionListParams } from "@/features/ledger";
 import {
   type PageResource,
   usePageDefinition,
 } from "@/features/page-definitions";
 import { WidgetHost } from "@/features/widget-host";
+import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 
 /**
@@ -93,12 +91,12 @@ export const StoredPageWidgets = ({
       );
     case "ready":
       return (
-        <TransactionPrefillPendingContext value={resource.pendingFreshRead}>
+        <WidgetDefaultsPendingContext value={resource.pendingFreshRead}>
           <WidgetHost
             definition={resource.definition}
             notices={resource.notices}
           />
-        </TransactionPrefillPendingContext>
+        </WidgetDefaultsPendingContext>
       );
   }
 };
