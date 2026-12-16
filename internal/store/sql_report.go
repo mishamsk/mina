@@ -142,13 +142,10 @@ func reportCell(value any, kind string) (string, bool) {
 		return d.String(), err == nil
 	case time.Time:
 		v = v.UTC()
-		if v.Year() < 1 || v.Year() > 9999 {
-			return "", false
-		}
 		if kind == "date" {
-			return v.Format(time.DateOnly), true
+			return v.Format(time.DateOnly), v.Year() >= 0 && v.Year() <= 9999
 		}
-		return v.Format(time.RFC3339Nano), true
+		return v.Format(time.RFC3339Nano), v.Year() >= 1 && v.Year() <= 9999
 	case string, bool, int8, int16, int32, int64:
 		return fmt.Sprint(v), true
 	}

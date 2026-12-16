@@ -10,7 +10,7 @@
 - A request captures the authentication generation at dispatch. Only a `401` for that same generation may signal authentication loss, so a stale response cannot log out a newer session.
 - Every configured browser request declares the `web-ui` client surface in the same interceptor that preserves authentication-generation handling.
 - Handwritten API modules import generated runtime operations through `generated-access`, whose dependency on the configured client prevents import-order bypasses; generated types may be imported directly.
-- Every completed non-`GET` browser request emits one process-local mutation event so mounted resource views can refresh after any REST outcome. Reports skip unsuccessful responses, draft classification, logout and the start of inflation and exchange-rate loads.
+- Every completed non-`GET` browser request emits one process-local mutation event so mounted resource views can refresh after any REST outcome. Reports skip unsuccessful responses, draft classification, logout and the start of [report loads](../features/report-loads/PACKAGE.md), including recurring catch-up.
 - Normalize failures with no HTTP response as `NetworkFailure`; preserve HTTP error payloads for the shared error-message helpers.
 - Helpers that return a complete lookup or management set must follow backend pagination, preserve normalized search, visibility, canonical sort, and typed filters on every page request, and stop management pagination when the owning resource generation is superseded; paged record browsers stay backend-paginated.
 - Category management reads may fetch one typed intent independently so an open editor excluded by the visible filter can reconcile server-owned deleteability without replacing its draft.

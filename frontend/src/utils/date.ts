@@ -51,8 +51,8 @@ export const formatInstantTimestamp = (value: string): string => {
   }).format(date);
 };
 
-export const formatLocalCivilDate = (value: string | Date): string => {
-  const date = typeof value === "string" ? localCivilDate(value) : value;
+export const formatLocalCivilDate = (value: string): string => {
+  const date = localCivilDate(value);
   return new Intl.DateTimeFormat(undefined, {
     day: "numeric",
     month: "short",
