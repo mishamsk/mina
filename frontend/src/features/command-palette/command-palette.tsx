@@ -1776,7 +1776,7 @@ export const CommandPalette = () => {
                 tabIndex={titleRibbonScrollable ? 0 : -1}
                 onMouseDown={(event) => event.preventDefault()}
                 data-testid="command-palette-page-title"
-                className="text-foreground max-h-24 shrink-0 overflow-y-auto border-2 border-t-0 border-[var(--border-ink)] bg-[var(--band)] px-3 py-1 text-xs font-semibold wrap-anywhere"
+                className="text-foreground max-h-24 shrink-0 overflow-y-auto border-2 border-t-0 border-[var(--border-ink)] bg-[var(--band)] px-3 py-1 font-mono text-xs font-semibold wrap-anywhere"
               >
                 {activeCommand.label}
               </div>

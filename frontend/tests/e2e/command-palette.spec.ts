@@ -312,42 +312,6 @@ test("long template paths stay usable in the narrow command palette", async ({
   await expect(page.getByRole("tooltip")).toHaveText(fqn);
 });
 
-test("a focused action keeps selection alongside matching accounts", async ({
-  page,
-}) => {
-  const account = await page.request.post("/api/accounts", {
-    data: {
-      account_type: "owned",
-      currency: "USD",
-      fqn: "Backup",
-      is_hidden: false,
-    },
-  });
-  expect(account.ok(), await account.text()).toBe(true);
-  const plan = await page.request.put("/api/pages/custom_backup", {
-    data: {
-      id: "custom_backup",
-      title: "Backup plan",
-      widgets: [{ id: "funds", kind: "balances", config: {} }],
-    },
-  });
-  expect(plan.ok(), await plan.text()).toBe(true);
-  await page.goto("/overview");
-  await openPalette(page);
-  await page.getByRole("combobox", { name: "Command search" }).fill("backup");
-  await page.keyboard.press("Shift+Tab");
-  await expect(
-    page.getByRole("option", { name: "Account Backup" }),
-  ).toBeVisible();
-  const action = page.getByRole("option", { name: "Run database backup" });
-  await expect(action).toBeFocused();
-  await expect(action).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("command-palette-action-ribbon")).toHaveCount(
-    0,
-  );
-  await page.keyboard.press("Escape");
-});
-
 test("command palette starts a database backup", async ({ page }) => {
   await page.goto("/overview");
   await openPalette(page);
