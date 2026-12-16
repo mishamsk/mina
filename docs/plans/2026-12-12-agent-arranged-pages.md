@@ -98,12 +98,12 @@ Apply this wording:
 
 Evidence:
 
-- [ ] The CLI prints Mina's Overview definition. An agent stores an Overview holding only the flow report at ten named series over six months; a reload shows it; deleting it restores Mina's Overview.
-- [ ] An agent overrides Accounts to owned and party accounts with non-zero balances. Clearing that filter in the browser sticks across reload, Back and Forward, and the frontend end-to-end suite covers it.
-- [ ] A custom page showing the flow report beside uncategorized transactions from the last 30 days appears in the sidebar and disappears when deleted.
-- [ ] An invalid configuration is rejected on write with an error naming the field. A stored widget that no longer resolves shows its error in place while the rest of the page loads.
-- [ ] Full database validation covers stored pages and the entities they reference.
-- [ ] `docs/webui-design.md` describes Overview's composition as Mina's default page definition, and `PROJECT_STATE.md` records stored pages.
+- [x] The CLI prints Mina's Overview definition. An agent stores an Overview holding only the flow report at ten named series over six months; a reload shows it; deleting it restores Mina's Overview.
+- [x] An agent overrides Accounts to owned and party accounts with non-zero balances. Clearing that filter in the browser sticks across reload, Back and Forward, and the frontend end-to-end suite covers it.
+- [x] A custom page showing the flow report beside uncategorized transactions from the last 30 days appears in the sidebar and disappears when deleted.
+- [x] An invalid configuration is rejected on write with an error naming the field. A stored widget that no longer resolves shows its error in place while the rest of the page loads.
+- [x] Full database validation covers stored pages and the entities they reference.
+- [x] `docs/webui-design.md` describes Overview's composition as Mina's default page definition, and `PROJECT_STATE.md` records stored pages.
 
 ### Task 7: Navigation and the default page are shell settings
 

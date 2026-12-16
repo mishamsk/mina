@@ -3,13 +3,15 @@ import { useMemo, useState } from "react";
 import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
-import { WidgetHost } from "@/features/widget-host";
-import { accountsPageDefinition } from "@/models/page-definition";
+import { usePageDefinition } from "@/features/page-definitions";
 
-// Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
-const offersHeaderSlots = accountsPageDefinition.primary_widget !== undefined;
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 export const AccountsPage = () => {
+  const page = usePageDefinition("accounts");
+  const definition = page.status === "ready" ? page.definition : undefined;
+  // Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
+  const offersHeaderSlots = definition?.primary_widget !== undefined;
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const headerSlots = useMemo(
@@ -20,7 +22,12 @@ export const AccountsPage = () => {
   return (
     <section className={fixedPageClassName} aria-labelledby="accounts-title">
       <PageHeader
-        title={accountsPageDefinition.title}
+        title={definition?.title ?? "Accounts"}
+        titleClassName={
+          page.status === "ready" && page.source === "override"
+            ? "wrap-anywhere normal-case!"
+            : undefined
+        }
         titleId="accounts-title"
         eyebrow="Chart of accounts"
         help={
@@ -44,7 +51,7 @@ export const AccountsPage = () => {
       <PageHeaderSlotsContext
         value={offersHeaderSlots ? headerSlots : undefined}
       >
-        <WidgetHost definition={accountsPageDefinition} />
+        <StoredPageWidgets resource={page} />
       </PageHeaderSlotsContext>
     </section>
   );

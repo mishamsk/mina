@@ -1,7 +1,5 @@
 import { useSearchParams } from "react-router";
 
-import { tagGroupPageDefinition } from "@/models/page-definition";
-
 import { EntityOverviewPage } from "./entity-overview-page";
 
 export const TagGroupPage = () => {
@@ -9,7 +7,7 @@ export const TagGroupPage = () => {
   const prefix = searchParams.get("prefix")?.trim();
   return (
     <EntityOverviewPage
-      definition={tagGroupPageDefinition}
+      pageId="tag_group"
       backHref="/tags"
       entityKindLabel="Tag"
       request={
