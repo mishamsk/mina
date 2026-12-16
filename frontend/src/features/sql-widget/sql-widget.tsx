@@ -111,16 +111,22 @@ const numberText = (value: string | null | undefined) =>
   value == null ? "—" : numbers.format(value as `${number}`);
 
 // Keep the date's calendar fields fixed, even on days skipped by the local zone.
+const dateOptions = {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+} as const;
+const monthDay = new Intl.DateTimeFormat(undefined, dateOptions);
+const fullDate = new Intl.DateTimeFormat(undefined, {
+  ...dateOptions,
+  year: "numeric",
+});
 const reportDate = (value: string) => {
   const year = Number(value.slice(0, 4));
   // Intl would render year zero as year 1 without an era.
   if (year === 0) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: year === new Date().getFullYear() ? undefined : "numeric",
-  }).format(new Date(value));
+  const formatter = year === new Date().getFullYear() ? monthDay : fullDate;
+  return formatter.format(new Date(value));
 };
 
 const numeric = (type: string) => type === "integer" || type === "decimal";
@@ -134,7 +140,7 @@ const Table = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const rowProps = useRovingRows({
     containerRef,
-    rowSelector: "tbody tr",
+    rowSelector: rows.length ? "tbody tr" : "thead tr",
     onKeyDown: (_, _row, event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
@@ -152,7 +158,10 @@ const Table = ({
             (rows.length ? " @max-md:sr-only" : "")
           }
         >
-          <tr>
+          <tr
+            {...(!rows.length && rowProps(0))}
+            className="compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2"
+          >
             {columns.map(({ name, type }, i) => (
               <th
                 scope="col"
