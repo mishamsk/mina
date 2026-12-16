@@ -176,6 +176,7 @@ export const writeTransactionFiltersToSearchParams = (
   setIfPresent("q", normalized.search);
 
   if (options.resetPage ?? true) {
+    next.delete("anchor_date");
     next.set("page", String(defaultTransactionPage));
   }
 

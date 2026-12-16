@@ -486,7 +486,7 @@ const tokenizeFilterExpression = (
     if (!":=><".includes(text[position] ?? "")) {
       if (fieldEnd === start) return undefined;
       const word = text.slice(start, fieldEnd);
-      const keyword = word.toLowerCase();
+      const keyword = word.trim().toLowerCase();
       if (keyword === "and" || keyword === "or" || keyword === "not") {
         tokens.push({ kind: keyword });
       } else {

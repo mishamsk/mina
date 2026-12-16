@@ -104,7 +104,7 @@ export const useEntityOverview = (
         : undefined;
     const entityRequest = currentRequest;
     const initial =
-      reload.nominalFor === requestKey
+      !previous && reload.nominalFor === requestKey
         ? householdFlowWidgetQuery(config, {
             inflation_adjustment: "none",
             excluded_contributor_id: [],

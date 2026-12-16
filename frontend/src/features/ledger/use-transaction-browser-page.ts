@@ -98,6 +98,7 @@ interface Notice {
 export type TransactionAmountDisplayMode = "native" | "usd";
 
 interface UseTransactionBrowserPageOptions {
+  readonly filterError?: string;
   readonly filters: TransactionFilters;
   readonly readFiltersFromSearchParams?: (
     searchParams: URLSearchParams,
@@ -107,6 +108,7 @@ interface UseTransactionBrowserPageOptions {
 }
 
 export const useTransactionBrowserPage = ({
+  filterError,
   filters,
   readFiltersFromSearchParams,
   searchParams,
@@ -200,19 +202,22 @@ export const useTransactionBrowserPage = ({
       cancelDateJump();
     }
   }, [cancelDateJump, dateJumpEnabled]);
-  const params: TransactionPageParams = useMemo(
+  const params = useMemo(
     () => ({
       ...unanchoredParams,
       anchorDate,
+      filterError,
     }),
-    [anchorDate, unanchoredParams],
+    [anchorDate, filterError, unanchoredParams],
   );
   const {
     lookups,
     page: pageResource,
     retryPage,
   } = useTransactionsResource(params);
-  const displayedSnapshot = pageResource.displayedSnapshot;
+  const displayedSnapshot = filterError
+    ? undefined
+    : pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
   const transactions = displayedSnapshot?.transactions;
   const totalCount = displayedSnapshot?.totalCount;
