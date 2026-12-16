@@ -24,7 +24,7 @@ func TestSQLWidget(t *testing.T) {
 	const definition = `{"id":"custom_report","title":"Review","widgets":[{"id":"food","kind":"sql","config":{"query":%q,"display":"trend"}},{"id":"broken","kind":"sql","config":{"query":"SELECT missing_field FROM category","display":"table"}}]}`
 	saved := fmt.Sprintf(definition, query)
 	putPage(t, c, "custom_report", saved)
-	for _, unsafe := range []string{"DELETE FROM category", "SELECT 1; SELECT 2", "select * from main.account", "with bad as (select * from page) select 1", "select * from read_csv('file')", "select nextval('x')", "select * from x", "select ?", "select * from range(current_setting('threads'))"} {
+	for _, unsafe := range []string{"SELECT 1; -- note", "SELECT 1;;", "DELETE FROM category", "SELECT 1; SELECT 2", "select * from main.account", "with bad as (select * from page) select 1", "select * from read_csv('file')", "select nextval('x')", "select * from x", "select ?", "select * from range(current_setting('threads'))"} {
 		r, err := c.REST().PutPageWithBodyWithResponse(ctx, "custom_report", "application/json", strings.NewReader(fmt.Sprintf(definition, unsafe)))
 		requireClientResponse(t, unsafe, err, r.StatusCode(), 400, r.Body)
 		if !strings.Contains(string(r.Body), "widgets[0].config.query") {
@@ -47,13 +47,16 @@ func TestSQLWidget(t *testing.T) {
 
 func TestSQLPreview(t *testing.T) {
 	c := apptest.New(t)
+	refs := c.Scenario().TransactionRefs()
+	c.Scenario().BalancedTransaction(refs)
 	cases := []struct {
 		q       string
 		display httpclient.SQLWidgetConfigDisplay
 		status  int
 		want    string
 	}{
-		{`SELECT count(*) AS matches FROM journal_record WHERE list_contains(tag_ids, 1)`, "table", 200, `"0"`},
+		{fmt.Sprintf(`SELECT initiated_date, count(*) FROM journal_record JOIN "transaction" USING(transaction_id) WHERE list_contains(tag_ids, %d) GROUP BY initiated_date`, refs.TagID), "trend", 200, `["2024-01-02","1"]`},
+		{"SELECT 1; /* done */", "table", 400, "final semicolon"},
 		{`SELECT economic_intent, created_at FROM category WHERE false`, "table", 200, `"instant"`},
 		{`SELECT trim(' hi '),extract(month FROM current_date), TIMESTAMPTZ '2026-05-01 00:00:00+00'`, "table", 200, "2026-05-01T00:00:00Z"},
 		{"SELECT * FROM", "table", 400, "position"},

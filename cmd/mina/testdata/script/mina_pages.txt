@@ -14,7 +14,7 @@ stdout '"id":"custom_review","source":"custom"'
 
 exec mina client --db $WORK/pages.duckdb --yes pages preview-sql --json '{"query":"SELECT 23 AS total","display":"table"}'
 stdout '"23"'
-exec mina client --db $WORK/pages.duckdb --yes pages put custom_sql --json '{"id":"custom_sql","title":"Report","widgets":[{"id":"counts","kind":"sql","config":{"query":"SELECT count(*) AS n FROM category","display":"table"}},{"id":"broken","kind":"sql","config":{"query":"SELECT missing_field FROM category","display":"table"}}]}'
+exec mina client --db $WORK/pages.duckdb --yes pages put custom_sql --json '{"id":"custom_sql","title":"Report","widgets":[{"id":"counts","kind":"sql","config":{"query":"SELECT count(*) AS n FROM category","display":"table"}}]}'
 exec mina client --db $WORK/pages.duckdb --yes pages sql-data custom_sql counts
 stdout '"1"'
 
