@@ -1688,7 +1688,7 @@ export type AccountListPageWidget = {
 };
 
 /**
- * Default filters of the Accounts list, named as the account list request names them; an omitted field keeps Mina's default.
+ * Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
  */
 export type AccountListWidgetConfig = {
     /**

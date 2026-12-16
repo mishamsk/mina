@@ -156,7 +156,15 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
   const pending = useContext(TransactionPrefillPendingContext);
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
-  const page = useTransactionPageView(params);
+  // Retain only this browser's last successful key while the next definition or page loads.
+  const [displayedKey, setDisplayedKey] = useState<string>();
+  const page = useTransactionPageView(
+    pending ? undefined : params,
+    displayedKey,
+  );
+  if (page.snapshot && !params.filterError && displayedKey !== pageKey) {
+    setDisplayedKey(pageKey);
+  }
   const lookups = useLedgerLookupsView();
   const [pageRetryToken, setPageRetryToken] = useState(0);
   const usesRelativeTime = transactionFilterUsesRelativeTime(params.filters);
@@ -329,18 +337,7 @@ export const useTransactionsResource = (params: BrowserPageParams) => {
     setPageRetryToken((current) => current + 1);
   }, [pageKey, params]);
 
-  return {
-    lookups,
-    page: pending
-      ? {
-          ...page,
-          loading: true,
-          displayedSnapshot: undefined,
-          errorMessage: undefined,
-        }
-      : page,
-    retryPage,
-  };
+  return { lookups, page, retryPage };
 };
 
 export const useLedgerLookupsResource = (enabled = true) => {

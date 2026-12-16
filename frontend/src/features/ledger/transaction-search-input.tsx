@@ -15,7 +15,10 @@ export const TransactionSearchInput = ({
 }: TransactionSearchInputProps) => {
   useListSearchShortcuts();
   const [draftState, setDraftState] = useState({ draft: value, value });
-  const draft = draftState.value === value ? draftState.draft : value;
+  if (draftState.value !== value) {
+    setDraftState({ draft: value, value });
+  }
+  const draft = draftState.draft;
   const pendingSearchRef = useRef<string | null>(null);
   const routePathnameRef = useRef(window.location.pathname);
   const flushPendingSearch = useEffectEvent(() => {
