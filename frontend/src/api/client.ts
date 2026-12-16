@@ -58,9 +58,15 @@ client.interceptors.request.use((request) => {
   return request;
 });
 
-client.interceptors.response.use((response, request) => {
+client.interceptors.response.use((response, request, options) => {
   if (request.method !== "GET") {
-    window.dispatchEvent(new Event(apiMutationCompletedEvent));
+    // Generated SDK calls pass meta through, but the interceptor type omits it.
+    const { meta } = options as { meta?: { readOnly?: boolean } };
+    window.dispatchEvent(
+      new CustomEvent(apiMutationCompletedEvent, {
+        detail: meta?.readOnly === true ? "read-only" : "write",
+      }),
+    );
   }
   return response;
 });

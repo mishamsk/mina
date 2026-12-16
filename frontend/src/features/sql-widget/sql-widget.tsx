@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import {
@@ -24,9 +24,11 @@ import {
   useWidgetResourceView,
   widgetStateKey,
 } from "@/store";
+import { formatLocalCivilDate } from "@/utils/date";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
+  const heading = useRef<HTMLHeadingElement>(null);
   const key = widgetStateKey(pageId, widgetId);
   const {
     snapshot: result,
@@ -36,7 +38,8 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let active: AbortController | undefined;
-    const load = () => {
+    const load = (event?: Event) => {
+      if (event instanceof CustomEvent && event.detail === "read-only") return;
       active?.abort();
       const generation = setWidgetResourceLoading("sql", key);
       active = new AbortController();
@@ -76,9 +79,25 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
       aria-busy={loading}
       className="@container flex min-w-0 flex-col gap-3"
     >
-      <h2 className="font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-2 text-[var(--frame-foreground)]">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="focus-visible:outline-ring font-heading text-base font-bold wrap-anywhere uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {title}
+        </h2>
+        <span
+          role="status"
+          className={
+            loading && result
+              ? "shrink-0 text-xs"
+              : "invisible shrink-0 text-xs"
+          }
+        >
+          Refreshing report…
+        </span>
+      </div>
       {error && (
         <ErrorState
           message={
@@ -87,18 +106,16 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
               : "Couldn’t load this report. Check the saved query and try again."
           }
           details={error}
-          onRetry={() => retry((n) => n + 1)}
+          onRetry={() => {
+            heading.current?.focus();
+            retry((n) => n + 1);
+          }}
         />
       )}
       {(result || !error) && (
         <div className="bg-card min-w-0 border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]">
           {result ? (
             <>
-              {loading && (
-                <p role="status" className="px-4 py-2 text-sm">
-                  Refreshing report…
-                </p>
-              )}
               {result.rows.length === 0 ? (
                 <p className="p-4">No rows returned.</p>
               ) : result.display === "trend" ? (
@@ -137,8 +154,9 @@ const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 const numberText = (value: string | null | undefined) =>
   value == null ? "—" : numbers.format(value as `${number}`);
 
+const numeric = (type: string) => type === "integer" || type === "decimal";
 const alignment = (type: string) =>
-  type === "integer" || type === "decimal" ? "text-right" : "text-left";
+  numeric(type) ? "text-right" : "text-left";
 const Table = ({
   title,
   columns,
@@ -177,14 +195,18 @@ const Table = ({
                   >
                     {name}
                   </span>
-                  <span>
+                  <span
+                    className={numeric(type) ? "whitespace-nowrap" : undefined}
+                  >
                     {cell == null
                       ? "—"
-                      : type === "instant"
-                        ? new Date(cell).toLocaleString()
-                        : type === "integer" || type === "decimal"
-                          ? numberText(cell)
-                          : cell}
+                      : numeric(type)
+                        ? numberText(cell)
+                        : type === "instant"
+                          ? new Date(cell).toLocaleString()
+                          : type === "date"
+                            ? formatLocalCivilDate(cell)
+                            : cell}
                   </span>
                 </td>
               );
@@ -196,16 +218,18 @@ const Table = ({
   </div>
 );
 
+const strokes = [undefined, "6 3", "2 3"];
 const Trend = ({ columns, rows }: SqlWidgetResult) => {
   const config: ChartConfig = {};
   const series = columns.slice(1).map(({ name }, i) => {
     const key = "s" + String(i);
     const color = "var(--chart-" + String((i % 5) + 1) + ")";
     config[key] = { label: name, color };
-    return { name, key, color, dash: i % 2 ? "6 3" : undefined };
+    return { name, key, color, dash: strokes[i % strokes.length] };
   });
   const points = rows.map((row, index) => ({
     index,
+    period: row[0] ? formatLocalCivilDate(row[0]) : "",
     ...Object.fromEntries(
       series.map(({ key }, i) => [
         key,
@@ -241,7 +265,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="index"
-            tickFormatter={(i) => rows[Number(i)]?.[0] ?? ""}
+            tickFormatter={(i) => points[Number(i)]?.period ?? ""}
             minTickGap={12}
           />
           <YAxis width="auto" />
@@ -255,7 +279,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
                   role="status"
                   className="bg-[var(--border-ink)] p-2 font-mono text-xs text-[var(--frame-foreground)]"
                 >
-                  {row[0]}
+                  {points[Number(label)]?.period}
                   {series.map(({ name, key }, i) => (
                     <div key={key}>
                       {name} · {numberText(row[i + 1])}
