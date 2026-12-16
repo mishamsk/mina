@@ -113,7 +113,13 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 				return
 			}
 			// Both kin-openapi and the generated binder decode only the first JSON value.
-			if route.Operation.OperationID == "putPage" || route.Operation.OperationID == "previewSQLWidget" {
+			switch route.Operation.OperationID {
+			case "deleteNavigation", "deleteDefaultPage":
+				if r.ContentLength != 0 {
+					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "reset takes no body")
+					return
+				}
+			case "putPage", "previewSQLWidget", "replaceNavigation", "replaceDefaultPage":
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !json.Valid(body) {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")
@@ -199,6 +205,8 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "page definition")
 			case "previewSQLWidget":
 				return pageBodyErrorMessage(r, schemaErr, clock.Now(), "SQL widget config")
+			case "replaceNavigation", "replaceDefaultPage":
+				return schemaFieldError(schemaErr, "body")
 			}
 		}
 		if requestErr.RequestBody != nil {
@@ -274,6 +282,9 @@ func pageBodyErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now 
 			return err.Error()
 		}
 	}
+	return schemaFieldError(schemaErr, field)
+}
+func schemaFieldError(schemaErr *openapi3.SchemaError, field string) string {
 	for index, segment := range schemaErr.JSONPointer() {
 		switch {
 		case index == 0:

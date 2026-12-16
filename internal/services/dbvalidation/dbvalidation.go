@@ -196,12 +196,12 @@ type Service struct {
 	repo            Repository
 	transactions    TransactionReader
 	householdConfig HouseholdConfigValidator
-	pages           PageValidator
+	pages, shell    PageValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator, pageValidator PageValidator) *Service {
-	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator, pages: pageValidator}
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator, pageValidator, shellValidator PageValidator) *Service {
+	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator, pages: pageValidator, shell: shellValidator}
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -329,6 +329,11 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		sortFindings(report.Findings)
 		return report, nil
 	}
+	shellFindings, err := s.shell.ValidationFindings(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Findings = append(report.Findings, shellFindings...)
 	classificationFindings, err := s.classificationFindings(ctx)
 	if err != nil {
 		return Report{}, err

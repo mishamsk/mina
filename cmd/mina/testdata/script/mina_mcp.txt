@@ -68,6 +68,20 @@ stdout '"client_surface":"mcp"'
 stdout -count=1 '"operation_id":"createMember"'
 stdout '"response_status":201'
 
+# Shell tools share revisions with the remote client.
+exec mina client --server http://127.0.0.1:$PORT shell set-navigation --json '{"expected_revision":1,"value":{"order":[{"kind":"page","page_id":"transactions"}],"hidden":[],"show_featured_balances":false}}'
+stdout '"revision":2'
+mcpcall stdio http://127.0.0.1:$PORT shell_get '{}'
+stdout '"show_featured_balances":false'
+mcpcall stdio http://127.0.0.1:$PORT shell_set_default_page '{"body":{"expected_revision":1,"value":{"target":"last"}}}'
+stdout '"revision":2'
+mcpcall http http://127.0.0.1:$PORT/mcp shell_get '{}'
+stdout '"target":"last"'
+mcpcall http http://127.0.0.1:$PORT/mcp shell_delete_default_page '{"expected_revision":2}'
+stdout '"revision":3'
+exec mina client --server http://127.0.0.1:$PORT shell delete-navigation --expected_revision 2
+stdout '"revision":3'
+
 # Page tools take the definition as a nested body over both transports, and rejections name the field.
 mcplist stdio http://127.0.0.1:$PORT
 stdout '^transport=stdio tool=pages_get read_only=true destructive=false idempotent=true open_world=false$'
