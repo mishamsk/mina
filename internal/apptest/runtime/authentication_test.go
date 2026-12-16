@@ -102,6 +102,10 @@ func TestHouseholdInitialization(t *testing.T) {
 	assertAuthenticationError(t, err, setup.StatusCode(), setup.Body, http.StatusForbidden, "forbidden")
 
 	key := httpclient.BearerTokenEditor(fixture.APIKey)
+	for _, country := range []string{"SU", "AN", "CS", "NT", "YU"} {
+		rejected, err := rest.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{InflationCountry: &country}, key)
+		requireClientResponse(t, "reserved country "+country, err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
+	}
 	status, err = rest.GetInitializationWithResponse(ctx, key)
 	if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
 		t.Fatalf("initialization status = %+v, error %v", status, err)

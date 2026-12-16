@@ -47,7 +47,14 @@ func normalizeCode(field string, valid func(string) bool) func(json.RawMessage) 
 }
 
 func validCurrency(code string) bool { return len(code) == 3 && values.ValidCurrencyCode(code) }
+
 func validCountry(code string) bool {
+	// x/text preserves these reserved codes for former regions with an M49
+	// number and no single canonical successor.
+	switch code {
+	case "AN", "CS", "NT", "SU", "YU":
+		return false
+	}
 	region, err := language.ParseRegion(code)
 	return err == nil && len(code) == 2 && region.Canonicalize().String() == code && region.IsCountry() && region.M49() != 0 && !region.IsPrivateUse()
 }
