@@ -91,6 +91,11 @@ type HouseholdConfigValidator interface {
 	ValidationFindings(context.Context) ([]Finding, error)
 }
 
+// PageValidator checks stored page definitions and the entities they reference.
+type PageValidator interface {
+	ValidationFindings(context.Context) ([]Finding, error)
+}
+
 // MigrationHashCheck reports whether the embedded migration SQL matches the pinned validator hash.
 type MigrationHashCheck struct {
 	Pinned string
@@ -191,11 +196,12 @@ type Service struct {
 	repo            Repository
 	transactions    TransactionReader
 	householdConfig HouseholdConfigValidator
+	pages           PageValidator
 }
 
 // NewService creates a database validation service.
-func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator) *Service {
-	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator}
+func NewService(repo Repository, transactionRepo TransactionReader, configValidator HouseholdConfigValidator, pageValidator PageValidator) *Service {
+	return &Service{repo: repo, transactions: transactionRepo, householdConfig: configValidator, pages: pageValidator}
 }
 
 // InternalError marks validator-internal failures that must exit 2.
@@ -314,6 +320,11 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		return Report{}, err
 	}
 	report.Findings = append(report.Findings, configFindings...)
+	pageFindings, err := s.pages.ValidationFindings(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Findings = append(report.Findings, pageFindings...)
 	if hasErrorFindings(report.Findings) {
 		sortFindings(report.Findings)
 		return report, nil

@@ -14,6 +14,7 @@ import { AccountsPage } from "./accounts-page";
 import { CategoriesPage } from "./categories-page";
 import { CategoryGroupPage } from "./category-group-page";
 import { CategoryPage } from "./category-page";
+import { CustomPage } from "./custom-page";
 import { MemberPage } from "./member-page";
 import { MembersPage } from "./members-page";
 import { OverviewPage } from "./overview-page";
@@ -49,6 +50,7 @@ export const router = createBrowserRouter(
       <Route path="/members" element={<MembersPage />} />
       <Route path="/members/:memberId" element={<MemberPage />} />
       <Route path="/templates" element={<TemplatesPage />} />
+      <Route path="/pages/:pageId" element={<CustomPage />} />
       <Route path="/status" element={<StatusPage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/overview" replace />} />

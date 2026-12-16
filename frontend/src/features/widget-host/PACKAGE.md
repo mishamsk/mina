@@ -6,11 +6,12 @@
 
 ## Implicit Contracts
 
-- A `full` widget renders directly in the page flow; each run of adjacent non-`full` widgets shares one grid row whose columns follow the width shares, stacking below the `xl` breakpoint.
+- A `full` widget renders directly in the page flow; adjacent narrow and wide widgets share each line 2:3, wrap when their 18rem and 27rem bases no longer fit and stack below `xl`.
 - The host supplies the definition's `primary_widget` to its widgets through `widget-url`, keeping `WidgetProps` to page id, widget id, and configuration.
+- Reference notices render above the widget they name, outside the widget, so the widget keeps its own loading, result, and error. On a page that passes notices every widget keeps the same wrapper, so a notice appearing or clearing never remounts it.
 - Only route screens import this package, so kind features never depend on it.
 
 ## Boundaries
 
 - Owns: definition rendering order, row layout from width hints, and the kind registry.
-- Does not own: widget data loading, refresh, error display, or presentation (kind features), page definitions (models), or page headers (pages).
+- Does not own: widget data loading, refresh, error display, or presentation (kind features), page definitions (backend catalog through `page-definitions`, remaining defaults in models), or page headers (pages).

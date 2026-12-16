@@ -23,10 +23,17 @@ const inflationDisclosureChanged = (
     ? previous !== next
     : disclosureFields.some((field) => previous[field] !== next[field]);
 
+/** Whether a later dataset starts a new ranked universe: its effective anchor period or inflation disclosure moved. */
+export const rankedUniverseChanged = (
+  previous: HouseholdFlowDataset,
+  next: HouseholdFlowDataset,
+): boolean =>
+  previous.configuration.anchor_period !== next.configuration.anchor_period ||
+  inflationDisclosureChanged(previous.inflation, next.inflation);
+
 /**
- * Fetches a flow report for a page that displays `displayed`. When the
- * response carries a different inflation disclosure than the displayed
- * dataset while contributors are excluded, the ranked universe changed, so the
+ * Fetches a flow report for a page that displays `displayed`. When the effective
+ * anchor or inflation disclosure changes while contributors are excluded, the ranked universe changed, so the
  * report is fetched once more with no excluded contributors.
  */
 export const fetchFlowReportForDisplayed = async <
@@ -47,12 +54,12 @@ export const fetchFlowReportForDisplayed = async <
   const dataset = datasetOf(result.data);
   if (
     dataset.configuration.excluded_contributor_ids.length === 0 ||
-    !inflationDisclosureChanged(displayed.inflation, dataset.inflation)
+    !rankedUniverseChanged(displayed, dataset)
   ) {
     return result;
   }
   return fetch({
-    ...householdFlowSelectionFromDataset(dataset),
+    ...(selection ?? householdFlowSelectionFromDataset(dataset, {})),
     excludedContributorIds: [],
   });
 };

@@ -1,0 +1,49 @@
+import { Navigate, useParams } from "react-router";
+
+import { PageHelp } from "@/components/page-help";
+import { PageHeader } from "@/features/app-shell";
+import { usePageDefinition } from "@/features/page-definitions";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
+
+/** A custom page stored by an agent, rendered from its definition at `/pages/:pageId`. */
+export const CustomPage = () => {
+  const { pageId = "" } = useParams();
+  return pageId.startsWith("custom_") ? (
+    <CustomPageContent key={pageId} pageId={pageId} />
+  ) : (
+    <Navigate to="/overview" replace />
+  );
+};
+
+const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
+  const page = usePageDefinition(pageId);
+  const title =
+    page.status === "ready"
+      ? page.definition.title
+      : page.status === "missing"
+        ? "Page not found"
+        : "Page";
+
+  return (
+    <section
+      className="flex flex-col gap-6"
+      aria-labelledby="custom-page-title"
+    >
+      <PageHeader
+        title={title}
+        titleClassName="wrap-anywhere normal-case!"
+        help={
+          <PageHelp label="Custom page help">
+            This page shows a saved layout of household widgets. Reload to see
+            changes made through the API, CLI or MCP.
+          </PageHelp>
+        }
+        titleId="custom-page-title"
+        titleTabIndex={-1}
+        eyebrow="Custom page"
+      />
+      <StoredPageWidgets resource={page} />
+    </section>
+  );
+};

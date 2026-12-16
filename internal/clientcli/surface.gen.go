@@ -1416,6 +1416,25 @@ func Operations() []Operation {
 			Invoke: invokeDeleteMember,
 		},
 		{
+			ID:          "deletePage",
+			Method:      "DELETE",
+			Path:        "/api/pages/{page_id}",
+			Summary:     "Delete a stored page definition.",
+			Description: "Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists.",
+			CLI:         CLIOperation{Area: "pages", Name: "delete"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeDeletePage,
+		},
+		{
 			ID:          "deleteRecurringDefinition",
 			Method:      "DELETE",
 			Path:        "/api/recurring-definitions/{recurring_definition_id}",
@@ -2057,6 +2076,34 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeGetMember,
+		},
+		{
+			ID:          "getPage",
+			Method:      "GET",
+			Path:        "/api/pages/{page_id}",
+			Summary:     "Read a page definition.",
+			Description: "Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. `view=default` reads a built-in page's default even while it is overridden; custom pages have no default.",
+			CLI:         CLIOperation{Area: "pages", Name: "get"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "view",
+						Type:        "string",
+						Description: "`default` reads Mina's built-in definition instead of a stored override.",
+						Required:    false,
+						Enum:        []string{"default"},
+					},
+				},
+			},
+			Invoke: invokeGetPage,
 		},
 		{
 			ID:          "getRecurringCatchUpRun",
@@ -2900,6 +2947,16 @@ func Operations() []Operation {
 			Invoke: invokeListMembers,
 		},
 		{
+			ID:          "listPages",
+			Method:      "GET",
+			Path:        "/api/pages",
+			Summary:     "List pages.",
+			Description: "Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.",
+			CLI:         CLIOperation{Area: "pages", Name: "list"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeListPages,
+		},
+		{
 			ID:          "listRecurringDefinitions",
 			Method:      "GET",
 			Path:        "/api/recurring-definitions",
@@ -3155,6 +3212,60 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokePauseRecurringDefinition,
+		},
+		{
+			ID:          "putPage",
+			Method:      "PUT",
+			Path:        "/api/pages/{page_id}",
+			Summary:     "Create or replace a stored page definition.",
+			Description: "Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted.",
+			CLI:         CLIOperation{Area: "pages", Name: "put"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "id",
+							Type:        "string",
+							Description: "Must equal the path page ID.",
+							Required:    true,
+						},
+						{
+							Name:        "primary_widget",
+							Type:        "string",
+							Description: "ID of a widget on the page that owns the page's unprefixed URL parameters.",
+							Required:    false,
+						},
+						{
+							Name:        "title",
+							Type:        "string",
+							Description: "Nonblank plain-text heading.",
+							Required:    true,
+						},
+						{
+							Name:        "widgets",
+							Type:        "array",
+							Description: "",
+							Required:    true,
+							Array:       true,
+							ItemType:    "",
+						},
+					},
+					RequiredProperties: []string{"id", "title", "widgets"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokePutPage,
 		},
 		{
 			ID:          "replaceHouseholdConfig",
@@ -5255,6 +5366,29 @@ func invokeDeleteMember(ctx context.Context, client httpclient.ClientWithRespons
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDeletePage(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DeletePageWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDeleteRecurringDefinition(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"recurring_definition_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -6462,6 +6596,50 @@ func invokeGetMember(ctx context.Context, client httpclient.ClientWithResponsesI
 		params.IncludeTombstoned = &queryValue0
 	}
 	response, err := client.GetMemberWithResponse(ctx, pathValue0, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetPage(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id"}, []string{"view"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	params := &httpclient.GetPageParams{}
+	queryValues0, querySupplied0 := input.Query["view"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "view",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 httpclient.PageView
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "view",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.View = &queryValue0
+	}
+	response, err := client.GetPageWithResponse(ctx, pathValue0, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -8450,6 +8628,20 @@ func invokeListMembers(ctx context.Context, client httpclient.ClientWithResponse
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeListPages(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ListPagesWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeListRecurringDefinitions(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"limit", "offset", "q", "sort", "sort_dir"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -9081,6 +9273,29 @@ func invokePauseRecurringDefinition(ctx context.Context, client httpclient.Clien
 		}
 	}
 	response, err := client.PauseRecurringDefinitionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokePutPage(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.PutPageWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

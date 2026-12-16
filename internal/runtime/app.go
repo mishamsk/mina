@@ -38,6 +38,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/inflationloading"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
+	"github.com/mishamsk/mina/internal/services/pages"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	settingservice "github.com/mishamsk/mina/internal/services/settings"
 	"github.com/mishamsk/mina/internal/services/tags"
@@ -173,6 +174,7 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
+		pages.NewService(store.NewPageStore(appDB), nil, systemClock{}),
 	).Validate(ctx, level)
 }
 
@@ -206,6 +208,7 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
+		pages.NewService(store.NewPageStore(appDB), nil, opts.clock()),
 	).Validate(ctx, level)
 	if err != nil {
 		return err
@@ -537,6 +540,7 @@ func newAccountingServices(
 			ExchangeRates:    exchangeRates,
 			Transactions:     transactionService,
 			DataAggregates:   dataAggregateService,
+			Pages:            pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock()),
 			Templates:        templateService,
 			Recurring:        recurringService,
 			Clock:            opts.clock(),

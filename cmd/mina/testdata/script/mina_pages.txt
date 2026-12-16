@@ -1,0 +1,30 @@
+# Stored pages survive reopening a file database, and offline validation reports dangling page references by field.
+env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food:Groceries","economic_intent":"expense"}'
+exec mina client --db $WORK/pages.duckdb --yes pages put custom_review --json @review.json
+stdout '"source":"custom"'
+
+exec mina client --db $WORK/pages.duckdb --yes pages get custom_review
+stdout '"title":"Review"'
+stdout '"notices":\[\]'
+exec mina client --db $WORK/pages.duckdb --yes pages list
+stdout '"id":"overview","source":"default"'
+stdout '"id":"custom_review","source":"custom"'
+
+# Offline validation warns when a move leaves the authored path dangling.
+exec mina client --db $WORK/pages.duckdb --yes categories restructure --json '{"from_fqn":"Food","to_fqn":"Meals"}'
+exec mina db validate --db $WORK/pages.duckdb --schema main
+stdout '^warning: referential: page "custom_review" widget "recent" config.filter: category path "Food" has no active category at or under it$'
+
+# Rejections name the field and reach stderr.
+! exec mina client --db $WORK/pages.duckdb --yes pages put overview --json '{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"grain":"month","period_count":5}}]}'
+stderr 'widgets\[0\].config.period_count'
+
+exec mina client --db $WORK/pages.duckdb --yes pages delete custom_review
+! stdout .
+! exec mina client --db $WORK/pages.duckdb --yes pages get custom_review
+stderr '"code":"not_found"'
+
+-- review.json --
+{"id":"custom_review","title":"Review","widgets":[{"id":"flow","kind":"flow_report","width":"wide","config":{}},{"id":"recent","kind":"transactions","width":"narrow","config":{"form":"preview","limit":8,"filter":"category:\"Food:*\""}}]}

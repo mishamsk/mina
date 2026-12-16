@@ -44,6 +44,7 @@ import {
   FqnPath,
   invalidateTransactionsForRecurringDefinitionMutation,
   MixedAmounts,
+  refreshTransactionPreviews,
 } from "@/features/ledger";
 import { refreshOverview } from "@/features/overview";
 import { useRovingRows } from "@/hooks/use-roving-rows";
@@ -164,7 +165,11 @@ export const refreshAfterRecurringDefinitionMutation = async (
   refresh: RefreshDefinitions,
 ): Promise<boolean> => {
   invalidateRecurringDefinitionMutationCaches();
-  return refresh();
+  const [refreshed] = await Promise.all([
+    refresh(),
+    refreshTransactionPreviews(),
+  ]);
+  return refreshed;
 };
 
 type PostedRecurringDefinitionConfirmationRequest = ReturnType<

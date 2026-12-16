@@ -291,6 +291,94 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/pages:
+    get:
+      operationId: listPages
+      tags:
+        - pages
+      summary: List pages.
+      description: Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Built-in and custom pages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageListResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/pages/{page_id}:
+    parameters:
+      - $ref: "#/components/parameters/PageID"
+    get:
+      operationId: getPage
+      tags:
+        - pages
+      summary: Read a page definition.
+      description: Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. `view=default` reads a built-in page's default even while it is overridden; custom pages have no default.
+      parameters:
+        - $ref: "#/components/parameters/PageView"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current page definition, its source and reference notices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageRecord"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    put:
+      operationId: putPage
+      tags:
+        - pages
+      summary: Create or replace a stored page definition.
+      description: Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageDefinition"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Current page definition after the write.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageRecord"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    delete:
+      operationId: deletePage
+      tags:
+        - pages
+      summary: Delete a stored page definition.
+      description: Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "204":
+          description: Stored definition removed.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/inflation/areas:
     get:
       operationId: listInflationAreas
@@ -4353,6 +4441,21 @@ components:
       name: mina_session
       description: Long-lived signed browser session created by the login endpoint.
   parameters:
+    PageID:
+      name: page_id
+      in: path
+      required: true
+      description: Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+      schema:
+        type: string
+        minLength: 1
+    PageView:
+      name: view
+      in: query
+      required: false
+      description: "`default` reads Mina's built-in definition instead of a stored override."
+      schema:
+        $ref: "#/components/schemas/PageViewMode"
     HouseholdFlowBreakdown:
       name: breakdown
       in: query
@@ -7391,6 +7494,263 @@ components:
           minimum: 1
         value:
           $ref: "#/components/schemas/HouseholdConfigValue"
+    PageDefinition:
+      type: object
+      additionalProperties: false
+      description: A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+      x-go-type: json.RawMessage
+      required:
+        - id
+        - title
+        - widgets
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Must equal the path page ID.
+        title:
+          type: string
+          minLength: 1
+          description: Nonblank plain-text heading.
+        primary_widget:
+          type: string
+          description: ID of a widget on the page that owns the page's unprefixed URL parameters.
+        widgets:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/PageWidget"
+    PageWidget:
+      oneOf:
+        - $ref: "#/components/schemas/FlowReportPageWidget"
+        - $ref: "#/components/schemas/BalancesPageWidget"
+        - $ref: "#/components/schemas/MonthPulsePageWidget"
+        - $ref: "#/components/schemas/TransactionsPageWidget"
+    PageWidgetID:
+      type: string
+      pattern: ^[a-z][a-z0-9_]*$
+      description: Unique within the page; keys the widget's state, URL parameters and notices.
+    PageWidgetWidth:
+      type: string
+      description: "`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below."
+      enum:
+        - full
+        - narrow
+        - wide
+      x-enum-varnames: [PageWidgetWidthFull, PageWidgetWidthNarrow, PageWidgetWidthWide]
+    FlowReportPageWidget:
+      type: object
+      additionalProperties: false
+      description: The Household flow report.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - flow_report
+          x-enum-varnames: [FlowReportPageWidgetKindFlowReport]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/FlowReportWidgetConfig"
+    BalancesPageWidget:
+      type: object
+      additionalProperties: false
+      description: Current balance-account standings.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - balances
+          x-enum-varnames: [BalancesPageWidgetKindBalances]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/EmptyWidgetConfig"
+    MonthPulsePageWidget:
+      type: object
+      additionalProperties: false
+      description: The current month's flow pulse.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - month_pulse
+          x-enum-varnames: [MonthPulsePageWidgetKindMonthPulse]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/EmptyWidgetConfig"
+    TransactionsPageWidget:
+      type: object
+      additionalProperties: false
+      description: Transactions in one of its forms.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - transactions
+          x-enum-varnames: [TransactionsPageWidgetKindTransactions]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/TransactionsWidgetConfig"
+    EmptyWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: Exactly `{}`.
+    FlowReportWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+      properties:
+        breakdown:
+          $ref: "#/components/schemas/HouseholdFlowBreakdownDimension"
+        grain:
+          $ref: "#/components/schemas/HouseholdFlowGrain"
+        period_count:
+          type: integer
+          minimum: 3
+          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+        anchor_date:
+          type: string
+          format: date
+          description: Date whose month or year is the final visible period; cannot be in the future when saved.
+        named_series_count:
+          type: integer
+          minimum: 5
+          description: Named contributors before Other; defaults to 5.
+        excluded_contributor_id:
+          type: array
+          uniqueItems: true
+          description: Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+          items:
+            type: string
+            minLength: 1
+        trend:
+          $ref: "#/components/schemas/HouseholdFlowTrend"
+        inflation_adjustment:
+          $ref: "#/components/schemas/HouseholdFlowInflationAdjustment"
+        inflation_base_period:
+          type: string
+          description: Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
+    TransactionsWidgetConfig:
+      oneOf:
+        - $ref: "#/components/schemas/TransactionsPreviewWidgetConfig"
+    TransactionsPreviewWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: A compact read-only list of the newest matching lines.
+      required:
+        - form
+        - limit
+      properties:
+        form:
+          type: string
+          enum:
+            - preview
+          x-enum-varnames: [TransactionsPreviewWidgetConfigFormPreview]
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: Number of rows.
+        filter:
+          type: string
+          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+    PageViewMode:
+      type: string
+      description: "`default` reads Mina's built-in definition."
+      enum:
+        - default
+      x-enum-varnames: [PageViewModeDefault]
+    PageSource:
+      type: string
+      description: "`default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page."
+      enum:
+        - default
+        - override
+        - custom
+      x-enum-varnames: [PageSourceDefault, PageSourceOverride, PageSourceCustom]
+    PageSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - source
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        source:
+          $ref: "#/components/schemas/PageSource"
+    PageListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - pages
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PageSummary"
+    PageNotice:
+      type: object
+      additionalProperties: false
+      description: A saved reference that no longer resolves; the widget still loads.
+      required:
+        - widget_id
+        - field
+        - message
+      properties:
+        widget_id:
+          type: string
+        field:
+          type: string
+          description: Configuration field, such as `filter`.
+        message:
+          type: string
+    PageRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - definition
+        - source
+        - notices
+      properties:
+        definition:
+          $ref: "#/components/schemas/PageDefinition"
+        source:
+          $ref: "#/components/schemas/PageSource"
+        notices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PageNotice"
     InflationIndexChoice:
       type: object
       additionalProperties: false

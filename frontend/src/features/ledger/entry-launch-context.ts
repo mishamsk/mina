@@ -1,5 +1,7 @@
+import { currentStoredPageId } from "@/features/page-definitions";
 import {
   getAccountsSnapshot,
+  getPagesSnapshot,
   getTransactionsSnapshot,
   type TransactionEntryLaunchContext,
   type TransactionEntryRecentTransaction,
@@ -7,7 +9,10 @@ import {
 import { localTodayISODate } from "@/utils/date";
 
 import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
-import { loadedTransactionPreviewTransactions } from "./use-transaction-preview-resource";
+import {
+  loadedTransactionPreviewTransactions,
+  pagePreviewParams,
+} from "./use-transaction-preview-resource";
 
 const currentRegisterRecords = () => {
   const accountsSnapshot = getAccountsSnapshot();
@@ -44,6 +49,23 @@ const currentRegisterRecords = () => {
   };
 };
 
+/** This page's loaded compact previews in widget then row order, each transaction once, up to 12. */
+const storedPageRecentTransactions = (pageId: string) => {
+  const previews = pagePreviewParams(
+    getPagesSnapshot().records[pageId]?.record?.definition,
+  );
+  const seen = new Set<number>();
+  return loadedTransactionPreviewTransactions(previews)
+    .filter((transaction) => {
+      if (seen.has(transaction.transaction_id)) {
+        return false;
+      }
+      seen.add(transaction.transaction_id);
+      return true;
+    })
+    .slice(0, 12);
+};
+
 export const captureTransactionEntryLaunchContext =
   (): TransactionEntryLaunchContext => {
     const initiatedDate =
@@ -53,10 +75,9 @@ export const captureTransactionEntryLaunchContext =
           ) ?? localTodayISODate())
         : undefined;
     const transactionsSnapshot = getTransactionsSnapshot();
-    if (window.location.pathname === "/overview") {
-      return {
-        recentTransactions: loadedTransactionPreviewTransactions().slice(0, 12),
-      };
+    const storedPageId = currentStoredPageId();
+    if (storedPageId !== undefined) {
+      return { recentTransactions: storedPageRecentTransactions(storedPageId) };
     }
 
     const registerTransactionIds = [

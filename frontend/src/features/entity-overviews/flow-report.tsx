@@ -25,6 +25,7 @@ import type {
   HouseholdFlowDataset,
   HouseholdFlowInflationDisclosure,
   HouseholdFlowMetricValue,
+  HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
 import {
@@ -48,7 +49,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatDecimalAmount } from "@/features/ledger";
+import {
+  formatDecimalAmount,
+  transactionEntrySavedEvent,
+} from "@/features/ledger";
+import { localYearMonth } from "@/utils/date";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import {
@@ -217,7 +222,7 @@ export const FlowReportTopLine = ({
         {inflationCaption(dataset.inflation)}
       </p>
     ) : null}
-    <dl className="grid sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-[var(--hairline)] xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t xl:[&>*:not(:first-child)]:border-l sm:[&>*:nth-child(2)]:border-t-0 sm:[&>*:nth-child(even)]:border-l">
+    <dl className="grid @xl:grid-cols-2 @4xl:grid-cols-4 [&>*]:border-[var(--hairline)] @4xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t @4xl:[&>*:not(:first-child)]:border-l @xl:[&>*:nth-child(2)]:border-t-0 @xl:[&>*:nth-child(even)]:border-l">
       <div className="min-w-0 px-4 py-3">
         <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
           This month · {metricLabel(dataset)}
@@ -382,18 +387,18 @@ const BreakdownControl = ({
 
   return (
     <aside
-      className="bg-card order-2 flex min-h-0 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-1"
+      className="bg-card order-2 flex min-h-0 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] @2xl:order-1"
       aria-labelledby={titleId}
       data-testid="entity-overview-breakdown"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id={titleId}
           className="font-heading text-sm font-semibold uppercase"
         >
           Contributors
         </h2>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <Button
             type="button"
             size="xs"
@@ -516,7 +521,7 @@ const BreakdownControl = ({
         </div>
         <div
           aria-label="Breakdown"
-          className="flex gap-1"
+          className="flex flex-wrap gap-1"
           data-testid="flow-breakdown-select"
           role="group"
         >
@@ -547,11 +552,13 @@ const BreakdownControl = ({
 };
 
 const FlowWindowControl = ({
+  acceptedAnchor,
   dataset,
   historyRange,
   onSelectionChange,
   selection,
 }: {
+  readonly acceptedAnchor?: string;
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
@@ -581,14 +588,33 @@ const FlowWindowControl = ({
     selectedStart,
     domainEnd - minimumSteps,
   );
-  const initialWindow: [number, number] = [
-    Math.max(domainStart, selectedStart) - domainStart,
-    Math.max(domainStart, selectedEnd) - domainStart,
+  // During a drag only the thumbs have a draft. It is cleared in the bubbling
+  // pointer-up handler that runs just before Radix commits, so the commit still
+  // sees the dragged values. Released drags and keyboard commits then follow the
+  // outstanding selection until the server accepts or rejects it. The draft holds
+  // period ordinals, so history bounds arriving mid-drag keep its calendar dates.
+  const [drag, setDrag] = useState<[number, number]>();
+  const endPeriod =
+    selection.grain === grain && selection.anchorDate
+      ? periodOrdinal(selection.anchorDate, grain)
+      : selectedEnd;
+  const startPeriod =
+    selection.grain === grain
+      ? endPeriod - selection.periodCount + 1
+      : selectedStart;
+  const selectedWindow: [number, number] = [
+    startPeriod - domainStart,
+    endPeriod - domainStart,
   ];
-  const [windowValue, setWindowValue] =
-    useState<[number, number]>(initialWindow);
+  const windowValue: [number, number] = drag
+    ? [drag[0] - domainStart, drag[1] - domainStart]
+    : selectedWindow;
+  const draftPeriods = ([start, end]: [number, number]): [number, number] => [
+    domainStart + start,
+    domainStart + end,
+  ];
   const maximumSteps = grain === "month" ? 23 : undefined;
-  const domainMaximum = domainEnd - domainStart;
+  const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
 
   const updateStructure = (changes: Partial<HouseholdFlowSelection>): void =>
     onSelectionChange({
@@ -597,7 +623,7 @@ const FlowWindowControl = ({
       excludedContributorIds: [],
     });
 
-  const updateWindow = (nextValue: number[]): void => {
+  const boundedWindow = (nextValue: number[]): [number, number] => {
     const [rawStart = 0, rawEnd = minimumSteps] = nextValue;
     let start = rawStart;
     let end = rawEnd;
@@ -605,11 +631,11 @@ const FlowWindowControl = ({
       if (start !== windowValue[0]) start = end - maximumSteps;
       else end = start + maximumSteps;
     }
-    setWindowValue([start, end]);
+    return [start, end];
   };
 
   return (
-    <div className="mt-3 grid items-end gap-4 border-t-2 border-[var(--border-ink)] pt-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+    <div className="mt-3 grid items-end gap-4 border-t-2 border-[var(--border-ink)] pt-3 @xl:grid-cols-[auto_minmax(0,1fr)]">
       <div>
         <span className="font-heading block text-xs font-semibold uppercase">
           Grain
@@ -667,15 +693,28 @@ const FlowWindowControl = ({
           max={domainMaximum}
           min={0}
           minStepsBetweenThumbs={minimumSteps}
-          onValueChange={updateWindow}
-          onValueCommit={([start = 0, end = minimumSteps]) =>
-            updateStructure({
-              anchorDate: anchorDateFromPeriod(
-                ordinalPeriod(domainStart + end, grain),
-              ),
-              periodCount: end - start + 1,
-            })
+          onPointerDownCapture={() => setDrag(draftPeriods(windowValue))}
+          onPointerUp={() => setDrag(undefined)}
+          onPointerCancel={() => setDrag(undefined)}
+          onValueChange={(values) =>
+            setDrag((current) => current && draftPeriods(boundedWindow(values)))
           }
+          onValueCommit={(values) => {
+            const [start, end] = boundedWindow(values);
+            // A step past the window limit clamps back to the current dates.
+            if (start === selectedWindow[0] && end === selectedWindow[1]) {
+              return;
+            }
+            updateStructure({
+              anchorDate:
+                domainStart + end === selectedEnd
+                  ? acceptedAnchor
+                  : anchorDateFromPeriod(
+                      ordinalPeriod(domainStart + end, grain),
+                    ),
+              periodCount: end - start + 1,
+            });
+          }}
           step={1}
           value={windowValue}
         >
@@ -787,7 +826,7 @@ const InflationAdjustmentControl = ({
   return (
     <div
       aria-label="Dollars"
-      className="flex gap-1"
+      className="flex flex-wrap gap-1"
       data-testid="flow-inflation-select"
       role="group"
     >
@@ -835,6 +874,7 @@ const InflationAdjustmentControl = ({
 };
 
 const FlowChart = ({
+  acceptedAnchor,
   dataset,
   historyRange,
   onRetryReadiness,
@@ -842,6 +882,7 @@ const FlowChart = ({
   readiness,
   selection,
 }: {
+  readonly acceptedAnchor?: string;
   readonly dataset: HouseholdFlowDataset;
   readonly historyRange: AccountingHistoryRange;
   readonly onRetryReadiness: () => void;
@@ -878,7 +919,7 @@ const FlowChart = ({
 
   return (
     <section
-      className="bg-card order-1 min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] lg:order-2"
+      className="bg-card order-1 min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)] @2xl:order-2"
       aria-labelledby={chartTitleId}
       data-testid="entity-overview-chart"
     >
@@ -1123,8 +1164,10 @@ const FlowChart = ({
           />
         </ComposedChart>
       </ChartContainer>
+      {/* A change of displayed grain remounts the window control, discarding a drag draft counted in the other grain. */}
       <FlowWindowControl
-        key={`${dataset.configuration.grain}:${dataset.configuration.anchor_period}:${dataset.configuration.period_count}:${historyRange.start_date}:${historyRange.end_date}`}
+        key={dataset.configuration.grain}
+        acceptedAnchor={acceptedAnchor}
         dataset={dataset}
         historyRange={historyRange}
         onSelectionChange={onSelectionChange}
@@ -1150,6 +1193,7 @@ const FlowChart = ({
 
 interface FlowReportLoadResult {
   readonly data?: HouseholdFlowDataset;
+  readonly commit: (dataset: HouseholdFlowDataset) => void;
   readonly error?: unknown;
 }
 
@@ -1157,26 +1201,38 @@ type FlowReportLoader = (
   selection: HouseholdFlowSelection,
 ) => Promise<FlowReportLoadResult>;
 
+/**
+ * Latest control request per report key. A response still commits after the
+ * report unmounts, so a selection survives navigation, unless a newer request
+ * for the same report superseded it.
+ */
+const reportRequestGenerations = new Map<string, number>();
+
 const FlowReportController = ({
   categoriesUnavailable,
   dataset,
   load,
-  onDatasetChange,
   onRetryReadiness,
   readiness,
+  reportKey,
+  request,
+  staleExclusionReset,
 }: {
   readonly categoriesUnavailable: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
+  readonly request?: HouseholdFlowReportQuery;
   readonly onRetryReadiness: () => void;
   readonly readiness: InflationIndexReadinessState;
+  readonly reportKey: string;
+  readonly staleExclusionReset?: HouseholdFlowSelection;
 }) => {
-  const [displayedDataset, setDisplayedDataset] = useState(dataset);
-  const [selection, setSelection] = useState(() =>
-    householdFlowSelectionFromDataset(dataset),
+  const displayedSelection = householdFlowSelectionFromDataset(
+    dataset,
+    request,
   );
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<HouseholdFlowSelection>();
+  const selection = pending ?? displayedSelection;
   const [errorMessage, setErrorMessage] = useState<string>();
   const [historyRange, setHistoryRange] = useState<AccountingHistoryRange>(
     () => ({
@@ -1188,15 +1244,18 @@ const FlowReportController = ({
   );
   const [historyRangeErrorMessage, setHistoryRangeErrorMessage] =
     useState<string>();
-  const requestGeneration = useRef(0);
   const historyRangeGeneration = useRef(0);
-  const failedSelection = useRef<HouseholdFlowSelection | undefined>(undefined);
+  const failedSelection = useRef<
+    | { selection: HouseholdFlowSelection; basis: HouseholdFlowDataset }
+    | undefined
+  >(undefined);
 
   const requestHistoryRange = useCallback(async (): Promise<void> => {
     const generation = ++historyRangeGeneration.current;
     const result = await fetchAccountingHistoryRange();
     if (generation !== historyRangeGeneration.current) return;
     if (result.data) {
+      setHistoryRangeErrorMessage(undefined);
       setHistoryRange(result.data);
       return;
     }
@@ -1208,44 +1267,35 @@ const FlowReportController = ({
     );
   }, []);
 
+  // History grows with the calendar, so a new local month rereads the bounds.
+  const month = localYearMonth();
   useEffect(() => {
-    const generation = ++historyRangeGeneration.current;
-    void fetchAccountingHistoryRange().then((result) => {
-      if (generation !== historyRangeGeneration.current) return;
-      if (result.data) {
-        setHistoryRange(result.data);
-        return;
-      }
-      setHistoryRangeErrorMessage(
-        apiErrorMessage(
-          result.error,
-          "The full accounting history range could not be loaded.",
-        ),
-      );
-    });
+    const refresh = () => void requestHistoryRange();
+    refresh();
+    window.addEventListener(transactionEntrySavedEvent, refresh);
     return () => {
+      window.removeEventListener(transactionEntrySavedEvent, refresh);
       historyRangeGeneration.current += 1;
     };
-  }, []);
+  }, [requestHistoryRange, month]);
 
   const requestReport = useCallback(
-    async (next: HouseholdFlowSelection): Promise<void> => {
-      const generation = ++requestGeneration.current;
-      setSelection(next);
-      setLoading(true);
+    async (next: HouseholdFlowSelection, basis = dataset): Promise<void> => {
+      const generation = (reportRequestGenerations.get(reportKey) ?? 0) + 1;
+      reportRequestGenerations.set(reportKey, generation);
+      setPending(next);
       setErrorMessage(undefined);
       failedSelection.current = undefined;
       const result = await fetchFlowReportForDisplayed(
-        displayedDataset,
+        basis,
         next,
         load,
         (data) => data,
       );
-      if (generation !== requestGeneration.current) return;
-      setLoading(false);
+      if (reportRequestGenerations.get(reportKey) !== generation) return;
+      setPending(undefined);
       if (!result.data) {
-        failedSelection.current = next;
-        setSelection(householdFlowSelectionFromDataset(displayedDataset));
+        failedSelection.current = { selection: next, basis };
         setErrorMessage(
           apiErrorMessage(
             result.error,
@@ -1254,18 +1304,40 @@ const FlowReportController = ({
         );
         return;
       }
-      setDisplayedDataset(result.data);
-      setSelection(householdFlowSelectionFromDataset(result.data));
-      onDatasetChange?.(result.data);
+      result.commit(result.data);
     },
-    [displayedDataset, load, onDatasetChange],
+    [dataset, load, reportKey],
   );
 
-  const includedCount =
-    displayedDataset.breakdown.length -
-    displayedDataset.configuration.excluded_contributor_ids.length;
-  const displayedSelection =
-    householdFlowSelectionFromDataset(displayedDataset);
+  // Exclusions outlived their ranked window: clear them like any control change, so a newer selection wins and a
+  // failure shows its error and Retry.
+  useEffect(() => {
+    // Only this reset's own failure waits for Retry; an unrelated failed control does not block it.
+    if (
+      !staleExclusionReset ||
+      pending ||
+      (errorMessage &&
+        failedSelection.current?.selection === staleExclusionReset)
+    ) {
+      return;
+    }
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void requestReport(staleExclusionReset);
+    });
+    return () => {
+      active = false;
+    };
+  }, [errorMessage, pending, requestReport, staleExclusionReset]);
+
+  // A stored exclusion may name a series the dataset does not return.
+  const includedCount = dataset.breakdown.filter(
+    (series) =>
+      !dataset.configuration.excluded_contributor_ids.includes(
+        series.series_id,
+      ),
+  ).length;
+
   const contributorActionsDisabled =
     selection.breakdown !== displayedSelection.breakdown ||
     selection.grain !== displayedSelection.grain ||
@@ -1291,7 +1363,10 @@ const FlowReportController = ({
             type="button"
             variant="outline"
             onClick={() =>
-              void requestReport(failedSelection.current ?? selection)
+              void requestReport(
+                failedSelection.current?.selection ?? selection,
+                failedSelection.current?.basis,
+              )
             }
           >
             <Reload aria-hidden="true" />
@@ -1299,15 +1374,15 @@ const FlowReportController = ({
           </Button>
         </div>
       ) : null}
-      {loading ? (
+      {pending ? (
         <span className="sr-only" role="status">
           Updating report…
         </span>
       ) : null}
-      <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
+      <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
         <BreakdownControl
           categoriesUnavailable={categoriesUnavailable}
-          dataset={displayedDataset}
+          dataset={dataset}
           disabled={contributorActionsDisabled}
           excludedContributorIds={selection.excludedContributorIds}
           onExcludedChange={(excludedContributorIds) =>
@@ -1317,7 +1392,8 @@ const FlowReportController = ({
           selection={selection}
         />
         <FlowChart
-          dataset={displayedDataset}
+          acceptedAnchor={displayedSelection.anchorDate}
+          dataset={dataset}
           historyRange={historyRange}
           onRetryReadiness={onRetryReadiness}
           onSelectionChange={(next) => void requestReport(next)}
@@ -1342,13 +1418,13 @@ const FlowReportController = ({
         </div>
       ) : null}
       <div className="flex items-center gap-2 text-xs text-[var(--frame-muted)]">
-        {includedCount === displayedDataset.breakdown.length ? (
+        {includedCount === dataset.breakdown.length ? (
           <Eye aria-hidden="true" />
         ) : (
           <EyeOff aria-hidden="true" />
         )}
-        {includedCount} of {displayedDataset.breakdown.length} contributors
-        included · chart totals and trend reflect these filters.
+        {includedCount} of {dataset.breakdown.length} contributors included ·
+        chart totals and trend reflect these filters.
       </div>
     </div>
   );
@@ -1358,38 +1434,31 @@ interface FlowReportVisualizationProps {
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly load: FlowReportLoader;
-  readonly onDatasetChange?: (dataset: HouseholdFlowDataset) => void;
-  readonly reportKey?: string;
+  readonly request?: HouseholdFlowReportQuery;
+  readonly reportKey: string;
+  readonly staleExclusionReset?: HouseholdFlowSelection;
 }
 
 export const FlowReportVisualization = ({
   categoriesUnavailable = false,
   dataset,
   load,
-  onDatasetChange,
-  reportKey = "household",
+  reportKey,
+  request,
+  staleExclusionReset,
 }: FlowReportVisualizationProps) => {
   const readiness = useInflationIndexReadiness();
-  const [controllerState, setControllerState] = useState(() => ({
-    dataset,
-    generation: 0,
-  }));
-  if (controllerState.dataset !== dataset) {
-    setControllerState({
-      dataset,
-      generation: controllerState.generation + 1,
-    });
-  }
-
   return (
     <FlowReportController
-      key={`${reportKey}:${controllerState.generation}`}
+      key={reportKey}
+      request={request}
       categoriesUnavailable={categoriesUnavailable}
       dataset={dataset}
       load={load}
-      onDatasetChange={onDatasetChange}
       onRetryReadiness={readiness.retry}
       readiness={readiness.state}
+      reportKey={reportKey}
+      staleExclusionReset={staleExclusionReset}
     />
   );
 };

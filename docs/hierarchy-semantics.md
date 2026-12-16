@@ -13,7 +13,7 @@ Hierarchy is encoded only in the colon-separated FQN string of each stored row. 
 - An account, category, or tag may store a non-unique display-label override for presentation. `name` remains the final FQN segment; without an override, the effective display label is the final one or two FQN segments. Restructure preserves overrides and recalculates only fallback labels from rewritten FQNs.
 - Entity-owned ranked search uses effective labels, complete FQNs, and individual segments for discovery; services derive navigation-only groups from eligible leaves, while picker forms keep selected leaves locally and use FQNs and stable leaf IDs as authoritative identity.
 
-Two sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
+Three sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, page widget configuration, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
 
 ## Operations and Enforcement
 
@@ -63,7 +63,7 @@ Rename and move are one primitive: atomically rewrite the FQN path prefix `from`
 
 - Deep creates can spawn unintended sibling trees on typos (`Asets:...`), and case variants are distinct paths. Mitigation is picker-driven path entry in the UI plus cheap restructure to repair; the API cannot distinguish a typo from a new tree.
 - Group hidden state is derived, so a group with a mix of hidden and visible leaves is visible; there is no way to pin hidden state on the group itself.
-- Groups have no identity, so nothing outside the sanctioned FQN-string exception tables may durably reference a group.
+- Groups have no identity, so nothing outside the sanctioned FQN-string exceptions may durably reference a group.
 
 ## Rejected Alternatives
 

@@ -15,11 +15,11 @@ Picture a read-only replica: a second Mina serving the same accounting database 
 Examples:
 
 - The base currency, if stored amounts were kept in a base currency instead of USD: household config; the amounts mean nothing without it.
-- Favorites and preferred reports: household config; every replica should show the same ones.
+- Pages, navigation, and the default page: household config; an agent authors them and every replica should show the same ones.
 - API keys, provider credentials and tokens, the database encryption key: host config; they are secrets.
 - Provider endpoints, load, backup, and compaction schedules, retention, and whether automatic work runs: host config; only the writing copy acts on them.
 - Database location, schema, listener, startup validation: host config; each instance sets its own.
-- Theme, table density, default landing screen, drafts: browser-local.
+- Theme, table density, the last open location, drafts: browser-local.
 
 ## Household Config or a Dedicated Table
 
@@ -33,7 +33,7 @@ Household config is stored either as a section in `household_config` or in table
 Examples:
 
 - Featured and hidden flags and display labels: columns on every account, category, tag, and member row.
-- Transaction templates, recurring definitions, budgets: tables.
+- Transaction templates, recurring definitions, budgets, pages: tables.
 - The base currency; an optional provider's household choice, such as an inflation geography: a section each.
 
 ## Household Config Sections

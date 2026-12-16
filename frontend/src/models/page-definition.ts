@@ -8,6 +8,7 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  TransactionsPreviewWidgetConfig,
 } from "@/api";
 
 /**
@@ -57,12 +58,9 @@ export type TemplateListWidgetConfig = Readonly<
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
-/** Read-only recent lines link to Transactions on Overview and open detail in place in full-width Category and Tag previews. */
-export interface TransactionsPreviewConfig {
-  readonly form: "preview";
-  /** Number of rows. */
-  readonly limit: number;
-}
+/** Read-only recent lines link to Transactions on Overview and custom pages and open detail in place in full-width Category and Tag previews. */
+export type TransactionsPreviewConfig =
+  Readonly<TransactionsPreviewWidgetConfig>;
 
 /**
  * The full browser with detail and Edit mode, its fields named as the
@@ -118,23 +116,6 @@ export interface WidgetProps<TConfig> {
   readonly pageId: string;
   readonly widgetId: string;
 }
-
-/** Mina's default Overview. */
-export const overviewPageDefinition: PageDefinition = {
-  id: "overview",
-  title: "Overview",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    { id: "balances", kind: "balances", config: {} },
-    { id: "month_pulse", kind: "month_pulse", width: "narrow", config: {} },
-    {
-      id: "recent_activity",
-      kind: "transactions",
-      width: "wide",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
 
 /** Mina's default Accounts. */
 export const accountsPageDefinition: PageDefinition = {

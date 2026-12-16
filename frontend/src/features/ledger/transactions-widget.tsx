@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { HouseholdFlowEntityResponse, Transaction } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
@@ -24,7 +24,7 @@ import {
   transactionClassLabel,
   transactionHasMoreParts,
 } from "./format";
-import { ClassIcon, StatusIcon } from "./line-icons";
+import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
 import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import { ReportPreview } from "./report-preview";
@@ -34,14 +34,13 @@ import {
   useTransactionPreviewResource,
 } from "./use-transaction-preview-resource";
 
-const RecentSkeleton = () => (
+const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
   <Card aria-label="Loading recent activity">
-    <CardHeader>
-      <Skeleton className="h-5 w-40" />
-    </CardHeader>
-    <CardContent className="flex flex-col gap-2">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <Skeleton key={index} className="h-14" />
+    <CardContent>
+      {Array.from({ length: limit }, (_, index) => (
+        <div key={index} className="py-1">
+          <Skeleton className="h-14" />
+        </div>
       ))}
     </CardContent>
   </Card>
@@ -56,6 +55,9 @@ const recentActivityTooltipLabel = (
   [
     `Class ${transactionClassLabel(transaction.transaction_class)}`,
     displayStatus ? `Status ${displayStatusLabel(displayStatus)}` : undefined,
+    isOverdue(displayStatus, transaction.initiated_date)
+      ? "Overdue expected transaction"
+      : undefined,
     `Description ${transaction.display_title}`,
     accountFqnContext,
     memo ? `Memo ${memo}` : undefined,
@@ -78,10 +80,7 @@ const RecentActivityLine = ({
   const displayStatus = lineStatus(transaction);
   const amounts = lineDisplayAmounts(transaction);
   const hasMoreParts = transactionHasMoreParts(transaction);
-  const amountDeemphasized =
-    displayStatus === "pending" ||
-    displayStatus === "mixed" ||
-    displayStatus === "cancelled";
+  const amountDeemphasized = displayStatus !== undefined;
   const lineInactive = displayStatus === "cancelled";
 
   return (
@@ -99,7 +98,7 @@ const RecentActivityLine = ({
           to={`/transactions?transaction=${transaction.transaction_id}`}
           data-testid="overview-recent-activity-link"
           className={cn(
-            "grid min-h-16 grid-cols-[1.75rem_4rem_1.75rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0",
+            "grid min-h-16 grid-cols-[1.5rem_3rem_3.25rem_minmax(0,1fr)] items-center gap-x-1 gap-y-2 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0 @lg:grid-cols-[1.75rem_4rem_3.25rem_minmax(0,1fr)_auto] @lg:gap-3",
             "hover:bg-muted focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
             lineInactive && "text-muted-foreground line-through",
           )}
@@ -114,12 +113,15 @@ const RecentActivityLine = ({
               {dateParts.year}
             </span>
           </span>
-          <span className="inline-grid size-6 place-items-center">
+          <span className="flex items-center gap-1">
             {displayStatus ? (
-              <StatusIcon focusable={false} status={displayStatus} />
+              <RecentStatus
+                date={transaction.initiated_date}
+                status={displayStatus}
+              />
             ) : null}
           </span>
-          <span className="min-w-0">
+          <span className="col-span-full row-start-2 flex min-w-0 items-baseline gap-2 @lg:col-auto @lg:row-auto @lg:block">
             <span className="block truncate font-mono text-sm font-semibold">
               {transaction.display_title}
             </span>
@@ -131,25 +133,26 @@ const RecentActivityLine = ({
               </Tooltip>
             ) : null}
           </span>
-          <span className="flex max-w-56 min-w-0 flex-nowrap justify-end gap-1 overflow-hidden">
-            {amounts.map((amount, index) => (
-              <AmountText
-                key={`${amount.currency}:${amount.amount}:${index}`}
-                amount={amount}
-                chip
-                overflowTooltip
-                className={cn(
-                  "max-w-full min-w-0",
-                  amountDeemphasized && "text-muted-foreground bg-card",
-                )}
-                positiveSign={
-                  transaction.transaction_class !== "transfer" &&
-                  transaction.transaction_class !== "currency_exchange"
-                }
-                tone="neutral"
-                truncate
-              />
-            ))}
+          <span className="col-start-4 row-start-1 flex min-w-0 justify-end gap-1 @lg:col-auto @lg:row-auto @lg:max-w-56">
+            <span className="flex min-w-0 flex-wrap justify-end gap-1 empty:hidden">
+              {amounts.map((amount, index) => (
+                <AmountText
+                  key={`${amount.currency}:${amount.amount}:${index}`}
+                  amount={amount}
+                  chip
+                  wrap
+                  className={cn(
+                    "max-w-full min-w-0",
+                    amountDeemphasized && "text-muted-foreground bg-card",
+                  )}
+                  positiveSign={
+                    transaction.transaction_class !== "transfer" &&
+                    transaction.transaction_class !== "currency_exchange"
+                  }
+                  tone="neutral"
+                />
+              ))}
+            </span>
             {hasMoreParts ? (
               <MorePartsIndicator transaction={transaction} />
             ) : null}
@@ -163,10 +166,16 @@ const RecentActivityLine = ({
 /** The preview form lists the newest lines compactly, linking into Transactions. */
 const TransactionsPreview = ({
   config,
+  pageId,
+  widgetId,
 }: WidgetProps<TransactionsPreviewConfig>) => {
-  const { limit } = config;
+  const { filter, limit } = config;
   const titleId = useId();
-  const preview = useTransactionPreviewResource({ limit });
+  const preview = useTransactionPreviewResource(
+    { filter, limit },
+    pageId,
+    widgetId,
+  );
   const snapshot = preview.snapshot;
   const accountsById = useMemo(
     () =>
@@ -178,8 +187,11 @@ const TransactionsPreview = ({
   );
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-labelledby={titleId}>
-      <div className="flex items-center justify-between gap-3">
+    <section
+      className="@container flex min-w-0 flex-col gap-3"
+      aria-labelledby={titleId}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id={titleId}
           className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
@@ -187,17 +199,32 @@ const TransactionsPreview = ({
           Recent activity
         </h2>
         <Link
-          to="/transactions"
+          to={
+            filter === undefined
+              ? "/transactions"
+              : `/transactions?${new URLSearchParams({ filter }).toString()}`
+          }
           className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
         >
           View all
         </Link>
       </div>
+      {filter === undefined ? null : (
+        <p
+          className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
+          data-testid="transactions-preview-scope"
+        >
+          Newest {limit} matching{" "}
+          <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
+            {filter}
+          </code>
+        </p>
+      )}
       {preview.errorMessage ? (
         <ErrorState
           message="Recent activity could not be loaded."
           details={preview.errorMessage}
-          onRetry={() => void retryTransactionPreview({ limit })}
+          onRetry={() => void retryTransactionPreview({ filter, limit })}
         />
       ) : null}
       {snapshot ? (
@@ -218,12 +245,16 @@ const TransactionsPreview = ({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground">No activity yet.</p>
+              <p className="text-muted-foreground">
+                {filter === undefined
+                  ? "No activity yet."
+                  : "No transactions match this filter."}
+              </p>
             )}
           </CardContent>
         </Card>
       ) : preview.errorMessage ? null : (
-        <RecentSkeleton />
+        <RecentSkeleton limit={limit} />
       )}
     </section>
   );

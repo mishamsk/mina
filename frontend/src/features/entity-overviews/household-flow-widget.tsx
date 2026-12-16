@@ -14,12 +14,15 @@ import { EntityFlowContext, loadEntityReport } from "./use-entity-overview";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
 const FlowReportSkeleton = () => (
-  <div className="space-y-3" aria-label="Loading household flow report">
-    <div className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] sm:grid-cols-2 xl:grid-cols-4">
+  <div
+    className="@container space-y-3"
+    aria-label="Loading household flow report"
+  >
+    <div className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] @xl:grid-cols-2 @4xl:grid-cols-4">
       {Array.from({ length: 4 }).map((_, index) => (
         <div
           key={index}
-          className="min-h-28 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 xl:border-t-0 xl:border-l xl:first:border-l-0 sm:[&:nth-child(2)]:border-t-0 sm:[&:nth-child(even)]:border-l"
+          className="min-h-28 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 @4xl:border-t-0 @4xl:border-l @4xl:first:border-l-0 @xl:[&:nth-child(2)]:border-t-0 @xl:[&:nth-child(even)]:border-l"
         >
           <Skeleton className="h-3 w-28" />
           <Skeleton className="mt-1 h-7 w-44 max-w-full" />
@@ -27,11 +30,9 @@ const FlowReportSkeleton = () => (
         </div>
       ))}
     </div>
-    <div className="grid gap-5 lg:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
-      {/* Heights mirror the loaded deck, including its reserved
-          Real-unavailable hint row, which grows where text wraps. */}
-      <Skeleton className="order-2 h-64 min-[1024px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-1" />
-      <Skeleton className="order-1 h-[754px] min-[640px]:h-[710px] min-[768px]:h-[642px] min-[1280px]:h-[618px] min-[1350px]:h-[574px] lg:order-2" />
+    <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
+      <Skeleton className="order-2 h-40 @2xl:order-1 @2xl:h-auto" />
+      <Skeleton className="order-1 h-[754px] @sm:h-[710px] @xl:h-[642px] @2xl:order-2 @2xl:h-[618px] @5xl:h-[574px]" />
     </div>
     <Skeleton className="h-4 w-80 max-w-full" />
   </div>
@@ -44,7 +45,7 @@ export const FlowReportWidget = (
   if (!entity) return <HouseholdFlowWidget {...props} />;
   const { request, report, setFlowReportDataset } = entity;
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="@container min-w-0 space-y-6">
       <FlowReportTopLine dataset={report.dataset} />
       <FlowReportVisualization
         categoriesUnavailable={
@@ -57,9 +58,12 @@ export const FlowReportWidget = (
             props.config,
             selection,
           );
-          return { data: result.data?.dataset, error: result.error };
+          return {
+            data: result.data?.dataset,
+            error: result.error,
+            commit: setFlowReportDataset,
+          };
         }}
-        onDatasetChange={setFlowReportDataset}
         reportKey={JSON.stringify([
           props.pageId,
           props.widgetId,
@@ -81,7 +85,7 @@ const HouseholdFlowWidget = ({
 
   return (
     <section
-      className="flex flex-col gap-3"
+      className="@container flex flex-col gap-3"
       aria-labelledby={titleId}
       data-testid="overview-flow-report"
     >
@@ -104,14 +108,25 @@ const HouseholdFlowWidget = ({
               {flow.errorMessage}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void flow.retry()}
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!dataset && flow.query.inflation_adjustment === "cpi" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={flow.showNominal}
+              >
+                Show Nominal
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void flow.retry()}
+            >
+              <Reload aria-hidden="true" />
+              Retry
+            </Button>
+          </div>
         </div>
       ) : null}
       {dataset ? (
@@ -119,8 +134,10 @@ const HouseholdFlowWidget = ({
           <FlowReportTopLine dataset={dataset} />
           <FlowReportVisualization
             dataset={dataset}
+            reportKey={flow.reportKey}
+            request={flow.query}
             load={flow.loadSelection}
-            onDatasetChange={flow.commitDataset}
+            staleExclusionReset={flow.staleExclusionReset}
           />
         </>
       ) : flow.errorMessage ? null : (

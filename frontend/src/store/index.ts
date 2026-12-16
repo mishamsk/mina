@@ -97,6 +97,16 @@ export {
   useMembersStore,
 } from "./members";
 export {
+  getLoadedPageWidgets,
+  getPagesSnapshot,
+  type PageRecordView,
+  setPageRecord,
+  setPageRecordError,
+  setPageRecordMissing,
+  usePageRecordView,
+  usePagesStore,
+} from "./page-definitions";
+export {
   getUiPreferencesSnapshot,
   hydrateUiPreferences,
   setSidebarCollapsed,
@@ -225,9 +235,11 @@ export type {
   WidgetResourceKind,
 } from "./widgets";
 export {
+  clearHouseholdFlowWidgetSessions,
   getLoadedWidgetResourceKeys,
   getWidgetResource,
   getWidgetsSnapshot,
+  invalidateWidgetResource,
   setHouseholdFlowWidgetSession,
   setWidgetResource,
   setWidgetResourceError,

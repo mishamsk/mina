@@ -24,6 +24,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
+	"github.com/mishamsk/mina/internal/services/pages"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	settingservice "github.com/mishamsk/mina/internal/services/settings"
 	"github.com/mishamsk/mina/internal/services/tags"
@@ -52,6 +53,7 @@ type Dependencies struct {
 	ExchangeRateCache *exchangeratecache.Service
 	Transactions      *transactions.Service
 	DataAggregates    *dataaggregates.Service
+	Pages             *pages.Service
 	Templates         *transactiontemplates.Service
 	Recurring         *recurring.Service
 	Demo              *demo.Service
@@ -114,7 +116,7 @@ func newHandler(deps Dependencies, opts Options, protect func(http.Handler) http
 	router.Get("/api/openapi.json", openAPIJSONHandler)
 
 	router.Group(func(api chi.Router) {
-		api.Use(openAPIRequestValidationMiddleware(spec))
+		api.Use(openAPIRequestValidationMiddleware(spec, deps.clock()))
 
 		strict := openapi.NewStrictHandlerWithOptions(
 			newStrictServer(deps),

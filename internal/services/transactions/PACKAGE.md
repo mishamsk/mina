@@ -24,6 +24,7 @@
 - Transaction lists never materialize recurring occurrences. Future initiated-date anchors receive read-only projections before the resolved filter, standing class, and search predicates apply. The projector owns shared reference and recurring-state lease acquisition, including re-entry from a filtered list's existing shared reference scope, and marks the definition's anchor row before filtering. Projection participates in server-owned ordering, anchor pagination, and total counts; projections have no future USD valuation, and the default no-filter predicate excludes Expected rows after generation. An initial request without an offset seeks to the anchor page and later explicit offsets address that merged sequence. Persisted and projected rows share one recurring snapshot.
 - Transactions created by recurring definitions carry the definition ID directly. Store reads hydrate its FQN and active availability even after cancellation; opt-in tombstoned reads return the deleted transaction and its deletion-time record shape with the same provenance, while future projections carry it without persistence.
 - Successful create and materially changing replacements call the injected currency-usage callback, which composition uses to invalidate dependent exchange-rate-loading caches; exact no-op replacement skips it.
+- `ParseFilter` exposes syntax and limit checks without reference resolution, so saved page filters keep their authored text and resolve references in the pages service.
 
 ## Boundaries
 

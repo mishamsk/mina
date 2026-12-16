@@ -42,7 +42,7 @@ Imports and runtime knowledge flow from reusable code toward route and feature c
 - `frontend/src/lib`: frontend library support helpers such as shadcn utilities.
 - `frontend/src/store`: Zustand UI-state modules, selectors, and persistence wiring.
 - `frontend/src/services`: browser side-effect adapters such as IndexedDB.
-- `frontend/src/models`: frontend-owned types, constants, view models, and Mina's default page definitions not generated from OpenAPI.
+- `frontend/src/models` owns frontend-only types, constants and view models.
 - `frontend/src/utils`: pure shared helpers; subfolders should follow the feature or service they support.
 
 Rules:
@@ -101,13 +101,13 @@ Rules:
 
 ## Pages and Widgets
 
-- A page definition is plain JSON data with snake_case fields: `id`, `title`, optional `primary_widget`, and ordered `widgets`; it holds no functions, components, or class instances. Mina's default definitions live in `frontend/src/models`.
+- A page definition is plain JSON data with snake_case fields: `id`, `title`, optional `primary_widget`, and ordered `widgets`; it holds no functions, components, or class instances. `internal/services/pages` owns the defaults for built-in pages in the REST catalog. The browser reads catalogued pages through the generated client.
 - A widget is an `id` unique within its page (`^[a-z][a-z0-9_]*$`), a `kind`, a `config` object (`{}` when the kind has none), and an optional `width`: `full` (default) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide viewports and stack below that.
 - The widget union must be expressible as plain `oneOf` branches told apart by a one-value `kind` enum, without an OpenAPI `discriminator` or `const`.
 - `frontend/src/features/widget-host` renders a definition in order, lays it out from width hints, and knows kinds only through its registry.
 - The feature that owns a product area owns its widget kinds: `account_list`, `account_summary` and `account_register` in `accounts`, `category_list` in `categories`, `tag_list` in `tags`, `member_list` in `members`, `template_list` in `templates`, `flow_report` in `entity-overviews`, `balances` and `month_pulse` in `overview`, `recurring_list` in `recurring`, `transactions` in `ledger`.
 - Detail routes supply required scope through React context, separate from widget configuration. Accounts use a stable ID or group prefix. Each Category or Tag report route owns the shared overview read for its header, report and preview. It shows the loading state, error and Retry once. Member browsers use the current name resolved by route ID.
-- The `transactions` kind has two forms: `preview`, a read-only list of the newest lines (compact on Overview, a full-width table on reports), and `full`, the browser with detail and Edit mode, configured by a filter, classes, search, and sort.
+- The `transactions` kind has two forms: `preview`, a read-only list of the newest lines (compact with an optional fixed filter on Overview and custom pages, a full-width table on Category and Tag pages), and `full`, the browser with detail and Edit mode, configured by a filter, classes, search, and sort.
 - A page holds at most one `full` transactions widget, and it is the page's `primary_widget`. Any number of compact previews may share a page. Each Category or Tag report page supplies one scoped preview that uses the route's single read-only detail overlay. The unprefixed `transaction` URL parameter selects the transaction shown in that overlay. URL parameters never change preview rows.
 - When the full widget's location carries none of `filter`, `class`, `q`, `sort`, `sortDir`, `page`, `pageSize`, and `anchor_date` (present but empty or invalid ones count) and its configuration sets a filter, classes, search, or sort, the frontend adds the configured values to the URL with a history replace, keeping every other parameter. Otherwise the URL alone drives the widget and its configuration is ignored; for this widget that replaces the rules below on sending configured fields, session state starting from the configuration, per-parameter URL defaults, and `widget-url`.
 - A route screen renders the page header and hands a definition to the host; eyebrow, help, and header actions are not definition data. A widget owns its header actions and toolbar. The page's `primary_widget` may portal them into header slots the route provides; any other widget, or any widget on a page without slots, renders them inline in its own block.

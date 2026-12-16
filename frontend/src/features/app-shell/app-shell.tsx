@@ -10,6 +10,8 @@ import {
   ListBox,
   Logout,
   Menu,
+  Notes,
+  Reload,
   Search,
   SettingsCog2,
   User,
@@ -52,6 +54,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CommandPalette } from "@/features/command-palette";
 import { BalanceStrip } from "@/features/featured-balances";
 import {
@@ -65,6 +68,7 @@ import {
   transactionRowFallback,
   useLedgerLookupsResource,
 } from "@/features/ledger";
+import { usePageSummaries } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   type DefinitionNavigationGuard,
@@ -117,6 +121,7 @@ import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly customTitle?: boolean;
   readonly entryModalRestoreTarget?: boolean;
   readonly icon: PixelIcon;
   readonly label: string;
@@ -319,19 +324,30 @@ const SidebarNav = ({
           data-entry-modal-restore-target={
             item.entryModalRestoreTarget ? "" : undefined
           }
-          key={item.label}
+          key={typeof item.to === "string" ? item.to : item.label}
           to={item.to}
           onClick={(event) => {
             if (isPlainLinkClick(event)) onNavigate?.();
           }}
         >
           <item.icon className="size-4 shrink-0" aria-hidden="true" />
-          <span className={cn(collapsed && "sr-only")}>{item.label}</span>
+          <span
+            className={cn(
+              collapsed && "sr-only",
+              item.customTitle && "min-w-0 truncate normal-case",
+            )}
+          >
+            {item.label}
+          </span>
         </NavLink>
       );
 
-      return collapsed ? (
-        <Tooltip key={item.label} label={item.label} asChild>
+      return collapsed || item.customTitle ? (
+        <Tooltip
+          key={typeof item.to === "string" ? item.to : item.label}
+          label={item.label}
+          asChild
+        >
           {navLink}
         </Tooltip>
       ) : (
@@ -418,6 +434,91 @@ const LogoutButton = ({
   );
 };
 
+/** Custom pages after the Reference group; a failed discovery leaves every built-in link usable. */
+interface PageNavigation {
+  readonly errorMessage: string | undefined;
+  readonly items: readonly NavItem[];
+  readonly loading: boolean;
+  readonly retry: () => void;
+}
+
+const PageNavigationSkeleton = ({
+  collapsed,
+}: {
+  readonly collapsed: boolean;
+}) => (
+  <div
+    aria-hidden="true"
+    className={cn(
+      "flex h-9 items-center gap-3 px-2",
+      collapsed && "justify-center px-0",
+    )}
+    data-testid="page-navigation-skeleton"
+  >
+    <Skeleton className="size-4 shrink-0 bg-[var(--frame-muted)]" />
+    {collapsed ? null : (
+      <Skeleton className="h-4 w-24 bg-[var(--frame-muted)]" />
+    )}
+  </div>
+);
+
+const PageNavigationSection = ({
+  collapsed,
+  navigation,
+  onNavigate,
+}: {
+  readonly collapsed: boolean;
+  readonly navigation: PageNavigation;
+  readonly onNavigate?: () => void;
+}) =>
+  navigation.items.length > 0 ||
+  navigation.errorMessage !== undefined ||
+  navigation.loading ? (
+    <section
+      className="flex flex-col gap-2"
+      aria-busy={navigation.loading ? "true" : undefined}
+      aria-label="Pages"
+    >
+      <p
+        className={cn(
+          "text-pixel text-muted-foreground px-2 text-xs",
+          "text-[var(--frame-muted)]",
+          collapsed && "sr-only",
+        )}
+      >
+        Pages
+      </p>
+      {navigation.loading &&
+      navigation.items.length === 0 &&
+      navigation.errorMessage === undefined ? (
+        <PageNavigationSkeleton collapsed={collapsed} />
+      ) : (
+        <SidebarNav
+          collapsed={collapsed}
+          items={navigation.items}
+          onNavigate={onNavigate}
+        />
+      )}
+      {navigation.errorMessage !== undefined ? (
+        <Tooltip
+          label={`Pages could not be loaded: ${navigation.errorMessage}`}
+          asChild
+        >
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("w-full", collapsed && "px-0")}
+            disabled={navigation.loading}
+            onClick={navigation.retry}
+          >
+            <Reload aria-hidden="true" />
+            <span className={cn(collapsed && "sr-only")}>Retry pages</span>
+          </Button>
+        </Tooltip>
+      ) : null}
+    </section>
+  ) : null;
+
 const NavigationSections = ({
   collapsed,
   logoutButtonRef,
@@ -425,6 +526,7 @@ const NavigationSections = ({
   onLogout,
   onNavigate,
   onOpenCommandPalette,
+  pageNavigation,
   primaryNavItems,
   showLogout,
 }: {
@@ -434,44 +536,58 @@ const NavigationSections = ({
   readonly onLogout: () => void;
   readonly onNavigate?: () => void;
   readonly onOpenCommandPalette?: () => void;
+  readonly pageNavigation: PageNavigation;
   readonly primaryNavItems: readonly NavItem[];
   readonly showLogout: boolean;
 }) => (
-  <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3">
-    <div className="flex flex-col gap-2">
-      <CommandPaletteButton
-        collapsed={collapsed}
-        onOpen={onOpenCommandPalette}
-      />
-    </div>
+  <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 scroll-py-1 flex-col gap-5 overflow-y-auto p-3">
+      <div className="flex flex-col gap-2">
+        <CommandPaletteButton
+          collapsed={collapsed}
+          onOpen={onOpenCommandPalette}
+        />
+      </div>
 
-    <SidebarNav
-      collapsed={collapsed}
-      items={primaryNavItems}
-      onNavigate={onNavigate}
-    />
-
-    <section className="flex flex-col gap-2">
-      <p
-        className={cn(
-          "text-pixel text-muted-foreground px-2 text-xs",
-          "text-[var(--frame-muted)]",
-          collapsed && "sr-only",
-        )}
-      >
-        Reference
-      </p>
       <SidebarNav
         collapsed={collapsed}
-        items={referenceNavItems}
+        items={primaryNavItems}
         onNavigate={onNavigate}
       />
-    </section>
 
-    <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+      <section className="flex flex-col gap-2">
+        <p
+          className={cn(
+            "text-pixel text-muted-foreground px-2 text-xs",
+            "text-[var(--frame-muted)]",
+            collapsed && "sr-only",
+          )}
+        >
+          Reference
+        </p>
+        <SidebarNav
+          collapsed={collapsed}
+          items={referenceNavItems}
+          onNavigate={onNavigate}
+        />
+      </section>
 
-    <div className="mt-auto flex flex-col gap-3">
-      <Separator />
+      <PageNavigationSection
+        collapsed={collapsed}
+        navigation={pageNavigation}
+        onNavigate={onNavigate}
+      />
+
+      <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+    </div>
+    <div
+      className={cn(
+        "flex shrink-0 flex-col gap-3 p-3 pt-0",
+        showLogout &&
+          "compact-shell:[@media(max-height:24rem)]:grid compact-shell:[@media(max-height:24rem)]:grid-cols-2 compact-shell:[@media(max-height:24rem)]:gap-1 compact-shell:[@media(max-height:24rem)]:pb-1",
+      )}
+    >
+      <Separator className="col-span-full" />
       <SidebarNav
         collapsed={collapsed}
         items={utilityNavItems}
@@ -662,7 +778,9 @@ export const AppShell = () => {
         const focusTarget = compactNavigationIsVisible
           ? mobileNavigationButtonRef.current
           : visibleRoomyNavigationTarget();
-        focusWithoutTooltip(focusTarget, { preventScroll: true });
+        focusWithoutTooltip(focusTarget, {
+          preventScroll: compactNavigationIsVisible,
+        });
         lastNavigationFocusSurfaceRef.current = destinationSurface;
       });
     };
@@ -702,6 +820,21 @@ export const AppShell = () => {
       focusWithoutTooltip(target, { preventScroll: true });
     }
   }, [commandPaletteOpen, logoutError, logoutPending]);
+
+  const pageSummaries = usePageSummaries();
+  const pageNavigation: PageNavigation = {
+    errorMessage: pageSummaries.errorMessage,
+    items: (pageSummaries.summaries ?? [])
+      .filter((page) => page.source === "custom")
+      .map((page) => ({
+        icon: Notes,
+        customTitle: true,
+        label: page.title,
+        to: `/pages/${page.id}`,
+      })),
+    loading: pageSummaries.loading,
+    retry: pageSummaries.retry,
+  };
 
   const primaryNavItems: readonly NavItem[] = [
     { icon: Home, label: "Overview", to: "/overview" },
@@ -1104,6 +1237,7 @@ export const AppShell = () => {
           logoutButtonRef={desktopLogoutButtonRef}
           logoutPending={logoutPending}
           onLogout={handleLogout}
+          pageNavigation={pageNavigation}
           primaryNavItems={primaryNavItems}
           showLogout={authentication.phase === "authenticated"}
         />
@@ -1224,6 +1358,7 @@ export const AppShell = () => {
                     onOpenCommandPalette={
                       openCommandPaletteFromMobileNavigation
                     }
+                    pageNavigation={pageNavigation}
                     primaryNavItems={primaryNavItems}
                     showLogout={authentication.phase === "authenticated"}
                   />

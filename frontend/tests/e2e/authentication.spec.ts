@@ -23,6 +23,11 @@ test("authentication gates the shell, preserves the session, and logs out", asyn
   await page.reload();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
+  await page.setViewportSize({ width: 480, height: 300 });
+  await page.getByRole("button", { name: "Navigation" }).click();
+  const templates = page.getByRole("link", { name: "Templates" });
+  await templates.focus();
+  await expect(templates).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(
     page.getByRole("heading", { name: "Household access" }),

@@ -297,10 +297,13 @@ export const EntryModal = ({
             pointerLaunchTargetRef.current = null;
             restoreFocusTargetRef.current = null;
             window.requestAnimationFrame(() => {
-              focusWithoutTooltip(
-                restoreFocusTarget?.isConnected ? restoreFocusTarget : fallback,
-                { preventScroll: true },
-              );
+              const target = restoreFocusTarget?.isConnected
+                ? restoreFocusTarget
+                : fallback;
+              focusWithoutTooltip(target, { preventScroll: true });
+              // A fallback may sit outside a scrolled sidebar; reveal it so keyboard focus stays visible.
+              if (target === fallback)
+                fallback?.scrollIntoView({ block: "nearest" });
             });
           }}
           onEscapeKeyDown={(event) => {

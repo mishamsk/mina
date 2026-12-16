@@ -1553,6 +1553,169 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
+ * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+ */
+export type PageDefinition = {
+    /**
+     * Must equal the path page ID.
+     */
+    id: string;
+    /**
+     * Nonblank plain-text heading.
+     */
+    title: string;
+    /**
+     * ID of a widget on the page that owns the page's unprefixed URL parameters.
+     */
+    primary_widget?: string;
+    widgets: Array<PageWidget>;
+};
+
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget;
+
+/**
+ * Unique within the page; keys the widget's state, URL parameters and notices.
+ */
+export type PageWidgetId = string;
+
+/**
+ * `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+ */
+export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
+
+/**
+ * The Household flow report.
+ */
+export type FlowReportPageWidget = {
+    id: PageWidgetId;
+    kind: 'flow_report';
+    width?: PageWidgetWidth;
+    config: FlowReportWidgetConfig;
+};
+
+/**
+ * Current balance-account standings.
+ */
+export type BalancesPageWidget = {
+    id: PageWidgetId;
+    kind: 'balances';
+    width?: PageWidgetWidth;
+    config: EmptyWidgetConfig;
+};
+
+/**
+ * The current month's flow pulse.
+ */
+export type MonthPulsePageWidget = {
+    id: PageWidgetId;
+    kind: 'month_pulse';
+    width?: PageWidgetWidth;
+    config: EmptyWidgetConfig;
+};
+
+/**
+ * Transactions in one of its forms.
+ */
+export type TransactionsPageWidget = {
+    id: PageWidgetId;
+    kind: 'transactions';
+    width?: PageWidgetWidth;
+    config: TransactionsWidgetConfig;
+};
+
+/**
+ * Exactly `{}`.
+ */
+export type EmptyWidgetConfig = {
+    [key: string]: never;
+};
+
+/**
+ * The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+ */
+export type FlowReportWidgetConfig = {
+    breakdown?: HouseholdFlowBreakdownDimension;
+    grain?: HouseholdFlowGrain;
+    /**
+     * Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+     */
+    period_count?: number;
+    /**
+     * Date whose month or year is the final visible period; cannot be in the future when saved.
+     */
+    anchor_date?: string;
+    /**
+     * Named contributors before Other; defaults to 5.
+     */
+    named_series_count?: number;
+    /**
+     * Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+     */
+    excluded_contributor_id?: Array<string>;
+    trend?: HouseholdFlowTrend;
+    inflation_adjustment?: HouseholdFlowInflationAdjustment;
+    /**
+     * Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
+     */
+    inflation_base_period?: string;
+};
+
+export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig;
+
+/**
+ * A compact read-only list of the newest matching lines.
+ */
+export type TransactionsPreviewWidgetConfig = {
+    form: 'preview';
+    /**
+     * Number of rows.
+     */
+    limit: number;
+    /**
+     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+     */
+    filter?: string;
+};
+
+/**
+ * `default` reads Mina's built-in definition.
+ */
+export type PageViewMode = 'default';
+
+/**
+ * `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
+ */
+export type PageSource = 'default' | 'override' | 'custom';
+
+export type PageSummary = {
+    id: string;
+    title: string;
+    source: PageSource;
+};
+
+export type PageListResponse = {
+    pages: Array<PageSummary>;
+};
+
+/**
+ * A saved reference that no longer resolves; the widget still loads.
+ */
+export type PageNotice = {
+    widget_id: string;
+    /**
+     * Configuration field, such as `filter`.
+     */
+    field: string;
+    message: string;
+};
+
+export type PageRecord = {
+    definition: PageDefinition;
+    source: PageSource;
+    notices: Array<PageNotice>;
+};
+
+/**
  * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
  */
 export type InflationIndexChoice = {
@@ -2187,6 +2350,16 @@ export type LoginRequestWritable = {
 };
 
 /**
+ * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+ */
+export type PageId = string;
+
+/**
+ * `default` reads Mina's built-in definition instead of a stored override.
+ */
+export type PageView = PageViewMode;
+
+/**
  * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
  */
 export type HouseholdFlowBreakdown = HouseholdFlowBreakdownDimension;
@@ -2621,6 +2794,166 @@ export type ReplaceHouseholdConfigResponses = {
 };
 
 export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
+
+export type ListPagesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/pages';
+};
+
+export type ListPagesErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListPagesError = ListPagesErrors[keyof ListPagesErrors];
+
+export type ListPagesResponses = {
+    /**
+     * Built-in and custom pages.
+     */
+    200: PageListResponse;
+};
+
+export type ListPagesResponse = ListPagesResponses[keyof ListPagesResponses];
+
+export type DeletePageData = {
+    body?: never;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/pages/{page_id}';
+};
+
+export type DeletePageErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type DeletePageError = DeletePageErrors[keyof DeletePageErrors];
+
+export type DeletePageResponses = {
+    /**
+     * Stored definition removed.
+     */
+    204: void;
+};
+
+export type DeletePageResponse = DeletePageResponses[keyof DeletePageResponses];
+
+export type GetPageData = {
+    body?: never;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+    };
+    query?: {
+        /**
+         * `default` reads Mina's built-in definition instead of a stored override.
+         */
+        view?: PageViewMode;
+    };
+    url: '/api/pages/{page_id}';
+};
+
+export type GetPageErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetPageError = GetPageErrors[keyof GetPageErrors];
+
+export type GetPageResponses = {
+    /**
+     * Current page definition, its source and reference notices.
+     */
+    200: PageRecord;
+};
+
+export type GetPageResponse = GetPageResponses[keyof GetPageResponses];
+
+export type PutPageData = {
+    body: PageDefinition;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/pages/{page_id}';
+};
+
+export type PutPageErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type PutPageError = PutPageErrors[keyof PutPageErrors];
+
+export type PutPageResponses = {
+    /**
+     * Current page definition after the write.
+     */
+    200: PageRecord;
+};
+
+export type PutPageResponse = PutPageResponses[keyof PutPageResponses];
 
 export type ListInflationAreasData = {
     body?: never;
