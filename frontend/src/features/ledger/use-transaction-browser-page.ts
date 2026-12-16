@@ -21,7 +21,6 @@ import {
   deferRecurringDefinition,
   deleteTransactionById,
   dismissExpectedTransactionById,
-  fetchAccountingHistoryRange,
   fetchTransactionById,
   getRecurringDefinition,
   type RecurringDefinition,
@@ -123,10 +122,10 @@ export const useTransactionBrowserPage = ({
   const listKey = transactionListKey(searchParams);
   // An event can reach the old toolbar before the router commits a new location.
   const canChangeList = useCallback(
-    (expectedKey = listKey) =>
+    () =>
       ready &&
       location.pathname === window.location.pathname &&
-      expectedKey === transactionListKey(readLiveSearchParams()),
+      listKey === transactionListKey(readLiveSearchParams()),
     [ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
@@ -212,6 +211,7 @@ export const useTransactionBrowserPage = ({
   const {
     lookups,
     page: pageResource,
+    anchor,
     retryPage,
   } = useTransactionsResource(params, !ready);
   const errorMessage =
@@ -221,8 +221,8 @@ export const useTransactionBrowserPage = ({
     filterError || errorMessage ? undefined : pageResource.displayedSnapshot;
   const displayedPageParams = displayedSnapshot?.params ?? params;
   const displayedPage =
-    anchorDate && displayedSnapshot?.params.anchorDate === anchorDate
-      ? transactionPageFromOffset(displayedSnapshot.offset, pageSize)
+    anchorDate && pageResource.snapshot
+      ? transactionPageFromOffset(pageResource.snapshot.offset, pageSize)
       : page;
   const displayedAnchor = useMemo(
     () =>
@@ -269,13 +269,15 @@ export const useTransactionBrowserPage = ({
       new Set(selectedTransactions.map((row) => row.transaction_id)),
     );
   }
+  const pagingReady = !anchorDate || anchor?.historical !== undefined;
   const loading =
+    Boolean(anchorDate && !filterError && !anchor) ||
     pageResource.loading ||
     dateJumpLoading ||
     lookups.loading ||
     (Boolean(transactions) && !lookups.snapshot);
   const refreshErrorMessage = pageResource.snapshot
-    ? pageResource.errorMessage
+    ? (pageResource.errorMessage ?? anchor?.error)
     : undefined;
 
   const showNotice = useCallback(
@@ -333,64 +335,26 @@ export const useTransactionBrowserPage = ({
     }
   }, [editMode, location.key, navigationType]);
 
-  // The server’s civil date determines whether an anchor includes projections.
-  const isHistoricalAnchor = useCallback(
-    (range: Awaited<ReturnType<typeof fetchAccountingHistoryRange>>) => {
-      if (!anchorDate) return false;
-      if (previousLocationKeyRef.current !== location.key) return;
-      if (!range.data) {
-        showNotice(apiErrorMessage(range.error), "warning");
-        return;
-      }
-      return anchorDate <= range.data.end_date;
-    },
-    [anchorDate, location.key, showNotice],
-  );
-
-  const editPageParams = useCallback(
-    (params: URLSearchParams) => {
-      const next = new URLSearchParams(params);
-      next.delete("anchor_date");
-      next.set("page", String(displayedPage));
-      return next;
-    },
-    [displayedPage],
-  );
-
-  const projectedEditAnchor = useRef<string | undefined>(undefined);
-  const anchoredPageReady = Boolean(anchorDate && pageResource.snapshot);
-  useEffect(() => {
-    if (!editMode || !anchorDate) {
-      projectedEditAnchor.current = undefined;
-      return;
-    }
+  useLayoutEffect(() => {
     if (
-      projectedEditAnchor.current === anchorDate ||
-      !anchoredPageReady ||
-      selectedTransactionId
+      !editMode ||
+      !anchor?.historical ||
+      !pageResource.snapshot ||
+      selectedTransactionId ||
+      !canChangeList()
     )
       return;
-    let active = true;
-    void fetchAccountingHistoryRange().then((range) => {
-      if (!active || !canChangeList()) return;
-      const historical = isHistoricalAnchor(range);
-      if (historical === false) projectedEditAnchor.current = anchorDate;
-      if (!historical) return;
-      editModeCleanupPendingRef.current = true;
-      setSearchParams(editPageParams(readLiveSearchParams()), {
-        replace: true,
-      });
-    });
-    return () => {
-      active = false;
-    };
+    const next = readLiveSearchParams();
+    next.delete("anchor_date");
+    next.set("page", String(displayedPage));
+    editModeCleanupPendingRef.current = true;
+    setSearchParams(next, { replace: true });
   }, [
-    anchorDate,
-    anchoredPageReady,
+    anchor,
     canChangeList,
-    editPageParams,
+    displayedPage,
     editMode,
-    isHistoricalAnchor,
+    pageResource.snapshot,
     selectedTransactionId,
     setSearchParams,
   ]);
@@ -1042,39 +1006,22 @@ export const useTransactionBrowserPage = ({
   );
 
   const setPage = useCallback(
-    async (nextPage: number) => {
-      // Edit can replace a historical anchor before the click or during the range read.
-      const range =
-        anchorDate && canChangeList()
-          ? await fetchAccountingHistoryRange()
-          : undefined;
+    (nextPage: number) => {
+      if (!pagingReady || !canChangeList()) return;
       const next = readLiveSearchParams();
-      if (!canChangeList()) {
-        if (
-          !editMode ||
-          !anchorDate ||
-          !canChangeList(transactionListKey(editPageParams(searchParams)))
-        )
-          return;
-      } else if (range) {
-        const historical = isHistoricalAnchor(range);
-        if (historical === undefined) return;
-        if (historical) next.delete("anchor_date");
-      }
+      if (anchor?.historical) next.delete("anchor_date");
       clearTransactionSelection();
       next.set("page", String(nextPage));
       next.set("pageSize", String(pageSize));
-      setSearchParams(next);
+      // Commit the requested page before another click reads the footer.
+      setSearchParams(next, { flushSync: true });
     },
     [
-      anchorDate,
+      anchor,
       canChangeList,
       clearTransactionSelection,
-      editMode,
-      editPageParams,
-      searchParams,
-      isHistoricalAnchor,
       pageSize,
+      pagingReady,
       setSearchParams,
     ],
   );
@@ -1195,6 +1142,7 @@ export const useTransactionBrowserPage = ({
     lookups,
     notice,
     page: displayedPage,
+    pagingReady,
     pageSize,
     params,
     pendingAmountSave,

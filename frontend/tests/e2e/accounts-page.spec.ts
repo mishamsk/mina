@@ -563,7 +563,10 @@ test("stored account defaults clear explicitly across reload and history", async
   await expect(row("Empty")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL((url) => url.search === "");
+  await expect(row("Funded")).toBeVisible();
   await expect(row("Empty")).toHaveCount(0);
+  await expect(zeroToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(typePicker).toHaveAccessibleName("Type: Owned, Party");
   await page.goForward();
   await expect(page).toHaveURL((url) => url.search === "?nonzero=false");
   await expect(row("Empty")).toBeVisible();

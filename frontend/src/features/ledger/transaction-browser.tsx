@@ -179,6 +179,7 @@ interface TransactionBrowserProps {
     opener?: HTMLElement,
   ) => void;
   readonly ready?: boolean;
+  readonly pagingReady?: boolean;
   readonly onPageSizeChange: (pageSize: number) => void;
   readonly onPreviousPage: () => void;
   readonly onRetryRefresh?: () => void;
@@ -643,6 +644,7 @@ export const TransactionBrowser = ({
   onNextPage,
   onOpenTransaction,
   ready = true,
+  pagingReady = true,
   onPageSizeChange,
   onPreviousPage,
   onRetryRefresh,
@@ -2657,7 +2659,12 @@ export const TransactionBrowser = ({
                       variant="outline"
                       size="sm"
                       onClick={onPreviousPage}
-                      disabled={!ready || amountDraftRetained || page <= 1}
+                      disabled={
+                        !ready ||
+                        !pagingReady ||
+                        amountDraftRetained ||
+                        page <= 1
+                      }
                     >
                       Previous
                     </Button>
@@ -2668,7 +2675,12 @@ export const TransactionBrowser = ({
                       variant="outline"
                       size="sm"
                       onClick={onNextPage}
-                      disabled={!ready || amountDraftRetained || !hasNextPage}
+                      disabled={
+                        !ready ||
+                        !pagingReady ||
+                        amountDraftRetained ||
+                        !hasNextPage
+                      }
                     >
                       Next
                     </Button>

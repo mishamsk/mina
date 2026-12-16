@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import {
   apiErrorDetails,
   apiErrorMessage,
+  fetchAccountingHistoryRange,
   fetchLedgerLookups,
   fetchTransactionPage,
   type Transaction,
@@ -145,6 +146,31 @@ export const useTransactionsResource = (
   }
   const lookups = useLedgerLookupsView();
   const [pageRetryToken, setPageRetryToken] = useState(0);
+  // The server's civil day decides whether paging needs the projected sequence.
+  const anchorDate =
+    pending || params.filterError ? undefined : params.anchorDate;
+  const [anchor, setAnchor] = useState<{
+    date: string;
+    historical?: boolean;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!anchorDate) return;
+    let active = true;
+    void fetchAccountingHistoryRange().then(({ data, error }) => {
+      if (!active) return;
+      setAnchor(
+        data
+          ? { date: anchorDate, historical: anchorDate <= data.end_date }
+          : { date: anchorDate, error: apiErrorMessage(error) },
+      );
+    });
+    return () => {
+      active = false;
+      setAnchor(undefined);
+    };
+  }, [anchorDate, pageRetryToken]);
+
   const usesRelativeTime = transactionFilterUsesRelativeTime(params.filters);
 
   useEffect(
@@ -293,7 +319,12 @@ export const useTransactionsResource = (
     setPageRetryToken((current) => current + 1);
   }, [pageKey, params]);
 
-  return { lookups, page, retryPage };
+  return {
+    lookups,
+    page,
+    retryPage,
+    anchor: anchor?.date === anchorDate ? anchor : undefined,
+  };
 };
 
 export const useLedgerLookupsResource = (enabled = true) => {
