@@ -12,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
 import { useWidgetResourceView, widgetStateKey } from "@/store";
-import { formatLocalCivilDate } from "@/utils/date";
 
 import { loadReport } from "./reports";
 
@@ -27,7 +26,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   } = useWidgetResourceView("sql", key);
   useEffect(() => {
     void loadReport(key);
-  }, [key]);
+  }, [key, config.query, config.display]);
   const title =
     widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
   return (
@@ -111,9 +110,18 @@ const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 const numberText = (value: string | null | undefined) =>
   value == null ? "—" : numbers.format(value as `${number}`);
 
-// SQL dates have four-digit years. Local ISO midnight preserves years 0001–0099.
-const reportDate = (value: string) =>
-  formatLocalCivilDate(new Date(`${value}T00:00:00`));
+// Keep the date's calendar fields fixed, even on days skipped by the local zone.
+const reportDate = (value: string) => {
+  const year = Number(value.slice(0, 4));
+  // Intl would render year zero as year 1 without an era.
+  if (year === 0) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: year === new Date().getFullYear() ? undefined : "numeric",
+  }).format(new Date(value));
+};
 
 const numeric = (type: string) => type === "integer" || type === "decimal";
 const alignment = (type: string) =>
