@@ -249,7 +249,11 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 	t.Run("startup load ignores provider-only cache quote codes", func(t *testing.T) {
 		schema := apptest.AccountingSchemaName(t, "startup_exchange_rate_loading_provider_quotes")
 		cacheDir := filepath.Join(t.TempDir(), "mina")
-		writeFrankfurterCache(t, cacheDir, frankfurterCacheRow("2024-04-02", "EUR", "0.93000000")+frankfurterCacheRow("2024-04-02", "GGP", "0.79000000"))
+		feed := frankfurterCacheRow("2024-04-02", "USDT", "1.0001") +
+			frankfurterCacheRow("2024-04-02", "GGP", "0.79000000") +
+			frankfurterCacheRow("2024-04-02", "EUR", "0.93000000") +
+			frankfurterCacheRow("2024-04-02", "AAVE", "0.0042") +
+			frankfurterCacheRow("2024-04-02", "BTC", "0.0000095123")
 		clock := apptest.NewFakeClock(apptest.Timestamp("2024-04-02T12:00:00Z"))
 		setup := newSharedClient(
 			t,
@@ -271,12 +275,44 @@ func TestBackgroundOperationExpectedBehavior(t *testing.T) {
 			apptest.WithClock(clock),
 			apptest.WithOperationsEnabled(true),
 			apptest.WithExchangeRateLoading(true),
+			apptest.WithFrankfurterCacheHTTPClient(cacheHTTPClient(func(_ *http.Request) io.ReadCloser {
+				return io.NopCloser(strings.NewReader(feed))
+			})),
 		)
 		status := client.PollExchangeRateLoadingStatusRevision(1)
 		if status.LastSuccess == nil || !*status.LastSuccess {
 			t.Fatalf("startup status = %+v, want successful startup run", status)
 		}
+		assertFrankfurterCache(t, cacheDir, feed)
 		assertExchangeRateRateOnDate(t, client, "USD", "EUR", "2024-04-02", "0.93000000")
+	})
+
+	t.Run("startup rejects excess precision for an unrequested supported quote", func(t *testing.T) {
+		schema := apptest.AccountingSchemaName(t, "startup_exchange_rate_loading_precision")
+		cacheDir := filepath.Join(t.TempDir(), "mina")
+		clock := apptest.NewFakeClock(apptest.Timestamp("2024-04-03T12:00:00Z"))
+		seedExchangeRateLoadingTransaction(t, schema, clock)
+		existing := frankfurterCacheRow("2024-04-02", "EUR", "0.93000000")
+		writeFrankfurterCache(t, cacheDir, existing)
+		feed := existing + frankfurterCacheRow("2024-04-03", "EUR", "0.94000000") +
+			frankfurterCacheRow("2024-04-03", "GBP", "0.790000001")
+
+		client := newSharedClient(
+			t,
+			apptest.WithAccountingSchema(schema),
+			apptest.WithCacheDir(cacheDir),
+			apptest.WithClock(clock),
+			apptest.WithOperationsEnabled(true),
+			apptest.WithExchangeRateLoading(true),
+			apptest.WithFrankfurterCacheHTTPClient(cacheHTTPClient(func(_ *http.Request) io.ReadCloser {
+				return io.NopCloser(strings.NewReader(feed))
+			})),
+		)
+		status := client.PollExchangeRateLoadingStatusRevision(1)
+		if status.LastSuccess == nil || *status.LastSuccess || status.LastError == nil {
+			t.Fatalf("startup status = %+v, want failed startup run", status)
+		}
+		assertFrankfurterCache(t, cacheDir, existing)
 	})
 
 	t.Run("startup load accepts safe partial cache and app remains usable", func(t *testing.T) {
