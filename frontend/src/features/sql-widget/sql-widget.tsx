@@ -157,7 +157,7 @@ const Table = ({
             <tr
               key={i}
               {...rowProps(i)}
-              className="focus-visible:outline-ring even:bg-[var(--band)] focus-visible:outline-2 focus-visible:-outline-offset-2 @max-md:block @max-md:py-2"
+              className="compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] focus-visible:outline-ring even:bg-[var(--band)] focus-visible:outline-2 focus-visible:-outline-offset-2 @max-md:block @max-md:py-2"
             >
               {columns.map(({ name, type }, j) => {
                 const cell = row[j];

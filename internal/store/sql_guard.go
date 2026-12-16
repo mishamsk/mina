@@ -129,8 +129,8 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 		return refused("SELECT modifier", kind)
 	}
 	if name, ok := n["function_name"].(string); ok {
-		// EXTRACT and TRIM are lowered to main-qualified builtins.
-		builtin := n["schema"] == "main" && (name == "date_part" || name == "trim")
+		// DuckDB lowers EXTRACT, TRIM and escaped pattern matches to main-qualified builtins.
+		builtin := n["schema"] == "main" && (name == "date_part" || name == "trim" || name == "like_escape" || name == "ilike_escape")
 		if n["schema"] != "" && !builtin || n["catalog"] != "" {
 			return refused("qualified function", name)
 		}
@@ -142,10 +142,10 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 			return refused("table function", name)
 		}
 		switch name {
-		case "+", "-", "*", "/", "//", "%", "~~", "!~~", "~~*", "!~~*", "||",
+		case "+", "-", "*", "/", "//", "%", "~~", "!~~", "~~*", "!~~*", "like_escape", "ilike_escape", "||",
 			"coalesce", "nullif", "lower", "upper", "trim", "length", "substr", "starts_with", "split_part",
 			"current_date", "date_trunc", "date_part", "year", "month", "day", "strftime", "list_contains",
-			"to_years", "to_months", "to_weeks", "to_days", "to_hours", "to_minutes", "to_seconds", "to_milliseconds", "to_microseconds", "trunc",
+			"to_years", "to_quarters", "to_months", "to_weeks", "to_days", "to_hours", "to_minutes", "to_seconds", "to_milliseconds", "to_microseconds", "trunc",
 			"abs", "round", "count", "count_star", "sum", "avg", "min", "max", "row_number", "rank", "dense_rank", "lag", "lead":
 			return nil
 		}

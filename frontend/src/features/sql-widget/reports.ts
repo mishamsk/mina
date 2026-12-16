@@ -4,8 +4,11 @@ import {
   getSqlWidgetData,
 } from "@/api";
 import { inflationIndexLoadedEvent } from "@/features/entity-overviews";
+import { exchangeRateLoadFinishedEvent } from "@/features/report-loads";
 import {
   getLoadedWidgetResourceKeys,
+  getWidgetsSnapshot,
+  invalidateWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -47,10 +50,15 @@ export const watchSqlReports = () => {
   };
   window.addEventListener(apiMutationCompletedEvent, refresh);
   window.addEventListener(inflationIndexLoadedEvent, refresh);
+  window.addEventListener(exchangeRateLoadFinishedEvent, refresh);
   return () => {
     window.removeEventListener(apiMutationCompletedEvent, refresh);
     window.removeEventListener(inflationIndexLoadedEvent, refresh);
+    window.removeEventListener(exchangeRateLoadFinishedEvent, refresh);
     for (const controller of active.values()) controller.abort();
     active.clear();
+    for (const key of Object.keys(getWidgetsSnapshot().resources.sql)) {
+      invalidateWidgetResource("sql", key);
+    }
   };
 };

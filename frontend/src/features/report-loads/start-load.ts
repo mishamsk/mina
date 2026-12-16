@@ -1,5 +1,7 @@
 import {
+  getExchangeRateLoadingRun,
   getInflationIndexLoadingRun,
+  startExchangeRateLoadingRun,
   startInflationIndexLoadingRun,
 } from "@/api";
 import { inflationIndexLoadedEvent } from "@/features/entity-overviews";
@@ -16,15 +18,17 @@ const wait = (milliseconds: number): Promise<void> =>
     window.setTimeout(resolve, milliseconds);
   });
 
-// Reads the started run until it leaves `running`. A succeeded run changed the
-// index, so flow reports re-read it; a failed run wrote nothing. A failed read
-// is retried; after `maxFailedRunReads` in a row the follow ends, and open
-// reports see the load at their next refetch, as for loads started elsewhere.
-const followInflationIndexRun = async (runId: number): Promise<void> => {
+export const exchangeRateLoadFinishedEvent = "mina:exchange-rate-load-finished";
+
+const followRun = async (
+  runId: number,
+  readRun:
+    typeof getExchangeRateLoadingRun | typeof getInflationIndexLoadingRun,
+): Promise<void> => {
   let failedReads = 0;
   for (;;) {
     await wait(runReadIntervalMs * 2 ** failedReads);
-    const result = await getInflationIndexLoadingRun({
+    const result = await readRun({
       path: { operation_run_id: runId },
     });
     if (!result.data) {
@@ -34,7 +38,10 @@ const followInflationIndexRun = async (runId: number): Promise<void> => {
     }
     failedReads = 0;
     if (result.data.outcome === "running") continue;
-    if (result.data.outcome === "succeeded") {
+    if (readRun === getExchangeRateLoadingRun) {
+      // Backfill can change records even when the provider load failed.
+      window.dispatchEvent(new Event(exchangeRateLoadFinishedEvent));
+    } else if (result.data.outcome === "succeeded") {
       window.dispatchEvent(new Event(inflationIndexLoadedEvent));
       await refreshOverview();
     }
@@ -51,7 +58,17 @@ export const startInflationIndexLoad = async () => {
     meta: { skipReportRefresh: true },
   });
   if (result.data) {
-    void followInflationIndexRun(result.data.operation_run_id);
+    void followRun(result.data.operation_run_id, getInflationIndexLoadingRun);
+  }
+  return result;
+};
+
+export const startExchangeRateLoad = async () => {
+  const result = await startExchangeRateLoadingRun({
+    meta: { skipReportRefresh: true },
+  });
+  if (result.data) {
+    void followRun(result.data.operation_run_id, getExchangeRateLoadingRun);
   }
   return result;
 };

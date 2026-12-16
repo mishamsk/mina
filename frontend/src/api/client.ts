@@ -64,7 +64,10 @@ client.interceptors.response.use((response, request, options) => {
     const { meta } = options as { meta?: { skipReportRefresh?: boolean } };
     window.dispatchEvent(
       new CustomEvent(apiMutationCompletedEvent, {
-        detail: meta?.skipReportRefresh === true ? "skip-reports" : "write",
+        detail:
+          !response.ok || meta?.skipReportRefresh === true
+            ? "skip-reports"
+            : "write",
       }),
     );
   }
