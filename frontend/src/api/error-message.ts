@@ -1,25 +1,6 @@
-import { isNetworkFailure } from "./index";
+import { apiErrorEnvelope, isNetworkFailure } from "./client";
 
 const defaultApiErrorMessage = "The API request failed.";
-
-const apiErrorEnvelope = (
-  error: unknown,
-): { readonly code: string; readonly message: string } | undefined => {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "error" in error &&
-    typeof error.error === "object" &&
-    error.error !== null &&
-    "code" in error.error &&
-    typeof error.error.code === "string" &&
-    "message" in error.error &&
-    typeof error.error.message === "string"
-  ) {
-    return { code: error.error.code, message: error.error.message };
-  }
-  return undefined;
-};
 
 export const apiErrorMessage = (
   error: unknown,

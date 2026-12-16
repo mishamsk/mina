@@ -36,6 +36,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/inflationloading"
+	"github.com/mishamsk/mina/internal/services/initialization"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -315,6 +316,13 @@ func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config,
 	externalRESTHandler := httpapi.NewProtectedWithOptions(services.Dependencies, httpapi.Options{ErrorLog: opts.HTTP.ErrorLog, Timeout: opts.HTTP.Timeout})
 	var mcpHandler http.Handler
 	if opts.ExecutionProfile == ExecutionProfileLongRunning {
+		if opts.InitializationJSON != nil && !initialization.Initialized() {
+			if input, ok := opts.InitializationJSON(); ok {
+				if err := httpapi.SubmitInitialization(ctx, trustedRESTHandler, input); err != nil {
+					return nil, err
+				}
+			}
+		}
 		mcpHandler, err = mcpserver.NewStreamableHTTP(trustedRESTHandler, mcpserver.Options{
 			Version: opts.HTTP.MCPVersion,
 		})

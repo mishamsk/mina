@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Renders the pre-shell login form when authentication requires a session.
+- Renders login and household setup before the shell opens.
 
 ## Implicit Contracts
 
@@ -12,5 +12,5 @@
 
 ## Boundaries
 
-- Owns: login-form presentation, validation, and submission feedback.
+- Owns: login and setup presentation, validation, and submission feedback.
 - Does not own: authentication status, session and cookie lifecycle, shell gating, or browser persistence.

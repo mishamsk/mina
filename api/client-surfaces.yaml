@@ -1,4 +1,16 @@
 operations:
+  getInitialization:
+    cli: {state: exposed, name: status}
+    mcp:
+      state: exposed
+      name: status
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  initializeHousehold:
+    cli: {state: exposed, name: initialize}
+    mcp:
+      state: exposed
+      name: initialize
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   getAuthenticationStatus:
     cli:
       state: excluded

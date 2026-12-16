@@ -20,8 +20,8 @@ interface MinaUiDb extends DBSchema {
     readonly value: TransactionEntryDraftStorageValue;
   };
   readonly ui_preferences: {
-    readonly key: "preferences";
-    readonly value: UiPreferences;
+    readonly key: "preferences" | "initialized";
+    readonly value: UiPreferences | true;
   };
 }
 
@@ -97,7 +97,8 @@ export const readUiPreferences = async (): Promise<
   UiPreferences | undefined
 > => {
   const database = await openMinaUiDb();
-  return database.get("ui_preferences", preferencesKey);
+  const preferences = await database.get("ui_preferences", preferencesKey);
+  return preferences === true ? undefined : preferences;
 };
 
 export const writeUiPreferences = async (
@@ -124,4 +125,24 @@ export const writeTransactionEntryDraft = async (
 export const deleteTransactionEntryDraft = async (): Promise<void> => {
   const database = await openMinaUiDb();
   await database.delete(transactionEntryStoreName, transactionEntryKey);
+};
+
+export const readInitialization = async (): Promise<boolean> => {
+  const database = await openMinaUiDb();
+  try {
+    return (await database.get("ui_preferences", "initialized")) === true;
+  } catch {
+    return false;
+  }
+};
+
+export const cacheInitialization = async (
+  initialized: boolean,
+): Promise<void> => {
+  const database = await openMinaUiDb();
+  if (initialized) {
+    await database.put("ui_preferences", true, "initialized");
+  } else {
+    await database.delete("ui_preferences", "initialized");
+  }
 };

@@ -77,6 +77,32 @@ func TestAuthenticationStartupIsOptionalAndFailsClosed(t *testing.T) {
 	})
 }
 
+func TestHouseholdInitialization(t *testing.T) {
+	fixture := apptest.NewAuthenticationFixture(t)
+	client := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))
+	rest := client.REST()
+	ctx := t.Context()
+	body := httpclient.InitializationRequest{}
+	status, err := rest.GetInitializationWithResponse(ctx)
+	assertAuthenticationError(t, err, status.StatusCode(), status.Body, http.StatusUnauthorized, "unauthenticated")
+	setup, err := rest.InitializeHouseholdWithResponse(ctx, body)
+	assertAuthenticationError(t, err, setup.StatusCode(), setup.Body, http.StatusUnauthorized, "unauthenticated")
+
+	cookie := loginCookie(t, client, fixture.Email, fixture.Password)
+	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, cookieEditor(cookie), originEditor("https://attacker.test"))
+	assertAuthenticationError(t, err, setup.StatusCode(), setup.Body, http.StatusForbidden, "forbidden")
+
+	key := httpclient.BearerTokenEditor(fixture.APIKey)
+	status, err = rest.GetInitializationWithResponse(ctx, key)
+	if err != nil || status.JSON200 == nil || !status.JSON200.Initialized {
+		t.Fatalf("initialization status = %+v, error %v", status, err)
+	}
+	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, key)
+	if err != nil || setup.JSON409 == nil || setup.JSON409.Error.Code != httpclient.APIErrorCodeConflict {
+		t.Fatalf("repeat setup = %+v, error %v", setup, err)
+	}
+}
+
 func TestAuthenticationProtectsRESTAndManagesBrowserSessions(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	now := time.Date(2026, time.August, 1, 12, 0, 0, 0, time.UTC)

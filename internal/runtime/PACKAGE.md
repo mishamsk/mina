@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Long-running startup requests setup input only for an uninitialized household and submits it through trusted REST before automatic operations start.
 - An `App` owns its `AppDB` and background runner; `Close` cancels and joins runner work and bounded pending audit inserts before closing the database.
 - One app-local read/write lease gives reference and reusable-definition mutations exclusive access and reference-dependent writes shared access; exchange-rate and recurring-state writers have separate app-local exclusive leases.
 - Lock order is the reference lease, then an owner-specific writer lease, then the database transaction; the generic lease combinator preserves that order and propagates exact lease ownership through context.

@@ -5,7 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { ErrorBoundary } from "./components/error-boundary";
 import { AppTooltipProvider } from "./components/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
-import { LoginScreen } from "./features/authentication";
+import { LoginScreen, SetupScreen } from "./features/authentication";
 import { router } from "./pages/router";
 import { useAuthenticationView } from "./store/authentication";
 import { useBootstrapView } from "./store/bootstrap";
@@ -16,12 +16,14 @@ export const App = () => {
   const { errorMessage, status } = useBootstrapView();
   const authentication = useAuthenticationView();
 
+  const shellVisible =
+    status === "ready" &&
+    authentication.initialized &&
+    (authentication.phase === "authenticated" ||
+      authentication.phase === "disabled");
+
   useEffect(() => {
-    if (
-      status !== "ready" ||
-      (authentication.phase !== "authenticated" &&
-        authentication.phase !== "disabled")
-    ) {
+    if (!shellVisible) {
       return;
     }
     let retryFrame: number | undefined;
@@ -53,7 +55,7 @@ export const App = () => {
         window.cancelAnimationFrame(retryFrame);
       }
     };
-  }, [authentication.phase, status]);
+  }, [authentication.phase, shellVisible]);
 
   if (status === "failed") {
     return (
@@ -88,6 +90,11 @@ export const App = () => {
       <AppTooltipProvider>
         {authentication.phase === "unauthenticated" ? (
           <LoginScreen />
+        ) : authentication.checkError ||
+          authentication.initialized === false ? (
+          <SetupScreen checkError={authentication.checkError} />
+        ) : !shellVisible ? (
+          <BootstrapSplash />
         ) : (
           <RouterProvider router={router} />
         )}

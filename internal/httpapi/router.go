@@ -116,6 +116,7 @@ func newHandler(deps Dependencies, opts Options, protect func(http.Handler) http
 	router.Get("/api/openapi.json", openAPIJSONHandler)
 
 	router.Group(func(api chi.Router) {
+		api.Use(requireInitialization)
 		api.Use(openAPIRequestValidationMiddleware(spec, deps.clock()))
 
 		strict := openapi.NewStrictHandlerWithOptions(

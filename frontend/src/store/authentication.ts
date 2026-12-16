@@ -7,21 +7,28 @@ import {
   apiErrorMessage,
   configureAuthenticationLifecycle,
   getAuthenticationStatus,
+  getInitialization,
+  initializeHousehold,
   login,
   logout,
 } from "@/api";
 
+import { cacheInitialization, readInitialization } from "../services/indexeddb";
 import { createSelectors } from "./selectors";
 
 export type AuthenticationPhase =
   "unknown" | "disabled" | "unauthenticated" | "authenticated";
 
 interface AuthenticationState {
+  readonly initialized: boolean | undefined;
+  readonly checkError: string | undefined;
   readonly phase: AuthenticationPhase;
   readonly user: AuthenticationUser | undefined;
 }
 
 const initialAuthenticationState: AuthenticationState = {
+  initialized: undefined,
+  checkError: undefined,
   phase: "unknown",
   user: undefined,
 };
@@ -47,6 +54,8 @@ export const getAuthenticationSnapshot = () =>
 export const useAuthenticationView = () =>
   useAuthenticationStore(
     useShallow((state) => ({
+      initialized: state.initialized,
+      checkError: state.checkError,
       phase: state.phase,
       user: state.user,
     })),
@@ -56,8 +65,8 @@ export const setAuthenticationLost = (): void => {
   advanceAuthenticationGeneration();
   useAuthenticationStore.setState(
     {
+      ...initialAuthenticationState,
       phase: "unauthenticated",
-      user: undefined,
     },
     false,
     "AuthenticationStore/setLost",
@@ -68,7 +77,64 @@ export const initializeAuthenticationLifecycle = (): void => {
   configureAuthenticationLifecycle({
     getGeneration: getAuthenticationGeneration,
     onInvalid: setAuthenticationLost,
+    onInitializationRequired: () => setInitialization(false),
   });
+};
+
+const setInitialization = (initialized: boolean): void => {
+  useAuthenticationStore.setState(
+    { initialized, checkError: undefined },
+    false,
+    "AuthenticationStore/setInitialization",
+  );
+  // Storage is an optimization. The API remains authoritative.
+  void cacheInitialization(initialized).catch(() => undefined);
+};
+
+export const checkInitialization = async (): Promise<void> => {
+  const generation = getAuthenticationGeneration();
+  useAuthenticationStore.setState(
+    { initialized: undefined, checkError: undefined },
+    false,
+    "AuthenticationStore/checkInitialization",
+  );
+  const cached = await readInitialization();
+  if (generation !== getAuthenticationGeneration()) return;
+  if (cached) {
+    useAuthenticationStore.setState(
+      { initialized: true },
+      false,
+      "AuthenticationStore/restoreInitialization",
+    );
+    return;
+  }
+  const result = await getInitialization();
+  if (generation !== getAuthenticationGeneration()) return;
+  if (typeof result.data?.initialized === "boolean") {
+    setInitialization(result.data.initialized);
+  } else {
+    useAuthenticationStore.setState(
+      {
+        checkError: apiErrorMessage(
+          result.error,
+          "Household setup could not be checked.",
+        ),
+      },
+      false,
+      "AuthenticationStore/checkFailed",
+    );
+  }
+};
+
+export const submitInitialization = async (): Promise<string | undefined> => {
+  const generation = getAuthenticationGeneration();
+  const result = await initializeHousehold({ body: {} });
+  if (generation !== getAuthenticationGeneration()) return;
+  if (result.data?.initialized || result.error?.error?.code === "conflict") {
+    setInitialization(true);
+    return;
+  }
+  return apiErrorMessage(result.error, "Household setup failed.");
 };
 
 export const hydrateAuthentication = async (): Promise<void> => {
@@ -100,6 +166,12 @@ export const hydrateAuthentication = async (): Promise<void> => {
     false,
     "AuthenticationStore/hydrate",
   );
+  if (
+    (!result.data.enabled || result.data.authenticated) &&
+    !getAuthenticationSnapshot().initialized
+  ) {
+    await checkInitialization();
+  }
 };
 
 export const loginAuthentication = async (
@@ -138,6 +210,7 @@ export const loginAuthentication = async (
     false,
     "AuthenticationStore/loginSucceeded",
   );
+  await checkInitialization();
   return { shellAvailable: true };
 };
 

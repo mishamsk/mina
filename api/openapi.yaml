@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Mina REST API
   version: 0.1.0
-  description: Protected operations require an API key or browser session when `auth_file` enables authentication; deployments without `auth_file` allow anonymous access.
+  description: Protected operations require an API key or browser session when `auth_file` enables authentication; deployments without `auth_file` allow anonymous access. When household setup is required, application operations return 409 with error code initialization_required. Authentication, initialization, discovery and raw health probes remain available.
 security:
   - apiKeyAuth: []
   - browserSession: []
@@ -47,6 +47,45 @@ paths:
           $ref: "#/components/responses/InternalError"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/initialization:
+    get:
+      operationId: getInitialization
+      tags: [initialization]
+      summary: Check whether the selected household is initialized.
+      responses:
+        "200":
+          description: Current household initialization status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitializationStatus"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      operationId: initializeHousehold
+      tags: [initialization]
+      summary: Initialize the selected household once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitializationRequest"
+      responses:
+        "200":
+          description: Household initialized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitializationStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/health:
     get:
       operationId: getHealth
@@ -5215,6 +5254,7 @@ components:
             - not_found
             - method_not_allowed
             - conflict
+            - initialization_required
             - precondition_failed
             - precondition_required
             - internal_error
@@ -7380,6 +7420,16 @@ components:
           format: int64
           minimum: 0
           description: Count of operation runs before limit and offset are applied.
+    InitializationRequest:
+      type: object
+      additionalProperties: false
+    InitializationStatus:
+      type: object
+      additionalProperties: false
+      required: [initialized]
+      properties:
+        initialized:
+          type: boolean
     HealthResponse:
       type: object
       additionalProperties: false
