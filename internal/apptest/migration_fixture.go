@@ -2,14 +2,17 @@ package apptest
 
 import (
 	"compress/gzip"
+	"database/sql"
 	"embed"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"testing"
 
 	"github.com/mishamsk/mina/internal/runtime"
+	"github.com/pressly/goose/v3"
 )
 
 //go:embed testdata/migrations/*.duckdb.gz
@@ -66,4 +69,29 @@ func extractMigrationFixture(directory string, schemaVersion int) (string, error
 	}
 
 	return databasePath, nil
+}
+
+// NewFromEmptyV21 upgrades a test-owned database built from the historical SQL migrations without any application writes.
+func NewFromEmptyV21(t *testing.T) *Client {
+	t.Helper()
+	_, file, _, ok := goruntime.Caller(0)
+	if !ok {
+		t.Fatal("locate migration fixtures")
+	}
+	path := filepath.Join(t.TempDir(), "empty.duckdb")
+	db, err := sql.Open(duckDBDriverName, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := goose.NewProvider(goose.DialectAuroraDSQL, db, os.DirFS(filepath.Join(filepath.Dir(file), "..", "store", "migrations")), goose.WithTableName("schema_version"), goose.WithDisableGlobalRegistry(true))
+	if err == nil {
+		_, err = provider.UpTo(t.Context(), 21)
+	}
+	if closeErr := db.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(t, WithFreshHousehold(), WithDatabasePath(path), WithAccountingSchema(runtime.AttachedAccountingSchema), WithStartupValidation("full"))
 }

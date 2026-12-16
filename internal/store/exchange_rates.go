@@ -130,7 +130,7 @@ func (s *ExchangeRateStore) EarliestMissingActiveBaseRateDates(
 	WHERE jr.tombstoned_at IS NULL
 	  AND t.tombstoned_at IS NULL
 	  AND jr.currency <> ?
-	  AND jr.amount_usd IS NULL
+	  AND jr.amount_base IS NULL
 	  AND jr.currency IN (` + placeholders(len(currencies)) + `)
 )
 SELECT needed_record.currency, MIN(needed_record.needed_date)

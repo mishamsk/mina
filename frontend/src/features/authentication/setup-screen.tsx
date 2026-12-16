@@ -13,6 +13,8 @@ export const SetupScreen = ({
 }: {
   readonly checkError: string | undefined;
 }) => {
+  const [currency, setCurrency] = useState("USD");
+  const [country, setCountry] = useState("US");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -41,17 +43,54 @@ export const SetupScreen = ({
               </Button>
             ) : (
               <form
+                className="grid gap-4"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (submitting) return;
                   setSubmitting(true);
                   setError(undefined);
-                  void submitInitialization().then((message) => {
-                    setError(message);
-                    setSubmitting(false);
-                  });
+                  void submitInitialization(currency, country).then(
+                    (message) => {
+                      setError(message);
+                      setSubmitting(false);
+                    },
+                  );
                 }}
               >
+                <p className="text-sm">
+                  These choices are permanent. You may need to enter conversions
+                  manually for foreign amounts. Real amounts require a matching
+                  price index.
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="grid gap-2 text-sm font-semibold">
+                    Base currency
+                    <input
+                      className="bg-card h-10 w-full border-2 border-[var(--border-ink)] px-3 font-mono"
+                      autoFocus
+                      required
+                      maxLength={3}
+                      value={currency}
+                      onChange={(event) =>
+                        setCurrency(event.target.value.toUpperCase())
+                      }
+                      disabled={submitting}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm font-semibold">
+                    Inflation country
+                    <input
+                      className="bg-card h-10 w-full border-2 border-[var(--border-ink)] px-3 font-mono"
+                      required
+                      maxLength={2}
+                      value={country}
+                      onChange={(event) =>
+                        setCountry(event.target.value.toUpperCase())
+                      }
+                      disabled={submitting}
+                    />
+                  </label>
+                </div>
                 <Tooltip
                   label="Initializing household..."
                   disabled={!submitting}
@@ -59,7 +98,6 @@ export const SetupScreen = ({
                   className="w-full"
                 >
                   <Button
-                    autoFocus
                     type="submit"
                     disabled={submitting}
                     className="h-10 w-full"

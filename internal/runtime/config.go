@@ -14,6 +14,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
 	"github.com/mishamsk/mina/internal/services/exchangerateloading"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/initialization"
 	"github.com/mishamsk/mina/internal/store"
 )
 
@@ -32,7 +33,7 @@ var bundledHTTPFSExtensionPath string
 
 // Options contains live process dependencies and controls supplied by composition.
 type Options struct {
-	baseCurrency func() string
+	setup *initialization.Service
 	// InitializationJSON looks up optional startup input only when household setup is required.
 	InitializationJSON func() (string, bool)
 	ExecutionProfile   ExecutionProfile

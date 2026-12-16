@@ -702,7 +702,7 @@ func (s *DBValidationStore) zeroAmountBaseFindings(ctx context.Context) ([]dbval
 	SELECT 1
 	FROM `+s.db.accountingName("journal_record")+`
 	WHERE tombstoned_at IS NULL
-	  AND amount_usd = 0
+	  AND amount_base = 0
 )`, dbvalidation.SeverityWarning, "journal_record.amount_base is zero")
 }
 

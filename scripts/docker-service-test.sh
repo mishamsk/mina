@@ -519,7 +519,8 @@ test_compose_installer() {
     INSTALL_PROJECT="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$INSTALL_DIR/.env")"
     api_key="$(sed -n 's/^MINA_API_KEY=//p' "$INSTALL_DIR/.env")"
     (cd "$INSTALL_DIR" && docker compose exec -T -e "MINA_API_KEY=$api_key" mina \
-        mina client --server http://127.0.0.1:8080 accounts list --limit 1 >/dev/null)
+        mina client --server http://127.0.0.1:8080 initialization status | jq -e '.initialized == false' >/dev/null)
+    curl --fail --silent --show-error -H "Authorization: Bearer $api_key" -H "Content-Type: application/json" -d '{}' "$(api_url /api/initialization)" >/dev/null
     curl --fail --silent --show-error \
         -H "Authorization: Bearer $api_key" \
         "$(api_url '/api/accounts?limit=1')" >/dev/null

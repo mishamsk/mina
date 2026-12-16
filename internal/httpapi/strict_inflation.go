@@ -42,6 +42,8 @@ func (s *strictServer) GetInflationIndex(ctx context.Context, request openapi.Ge
 		source := openapi.InflationIndexChoiceSource(index.Choice.Source)
 		area := index.Choice.Area
 		response.Choice = openapi.InflationIndexChoice{Source: &source, Area: &area}
+	}
+	if index.Notice != "" {
 		notice := index.Notice
 		response.Notice = &notice
 	}

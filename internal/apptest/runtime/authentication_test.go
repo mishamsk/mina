@@ -79,7 +79,7 @@ func TestAuthenticationStartupIsOptionalAndFailsClosed(t *testing.T) {
 
 func TestHouseholdInitialization(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
-	client := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))
+	client := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path), apptest.WithFreshHousehold())
 	rest := client.REST()
 	ctx := t.Context()
 	body := httpclient.InitializationRequest{}
@@ -94,8 +94,18 @@ func TestHouseholdInitialization(t *testing.T) {
 
 	key := httpclient.BearerTokenEditor(fixture.APIKey)
 	status, err = rest.GetInitializationWithResponse(ctx, key)
-	if err != nil || status.JSON200 == nil || !status.JSON200.Initialized {
+	if err != nil || status.JSON200 == nil || status.JSON200.Initialized {
 		t.Fatalf("initialization status = %+v, error %v", status, err)
+	}
+	blocked, err := rest.ListAccountsWithResponse(ctx, nil, key)
+	requireRequestError(t, "blocked read", blocked.StatusCode(), blocked.Body, 409, "initialization_required")
+	requireNoTransportError(t, "blocked read", err)
+	write, err := rest.CreateTagWithResponse(ctx, httpclient.CreateTagRequest{Fqn: "Blocked"}, key)
+	requireNoTransportError(t, "blocked write", err)
+	requireRequestError(t, "blocked write", write.StatusCode(), write.Body, 409, "initialization_required")
+	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, key)
+	if err != nil || setup.JSON200 == nil || !setup.JSON200.Initialized || *setup.JSON200.BaseCurrency != "USD" || *setup.JSON200.InflationCountry != "US" {
+		t.Fatalf("default setup %+v %v", setup, err)
 	}
 	setup, err = rest.InitializeHouseholdWithResponse(ctx, body, key)
 	if err != nil || setup.JSON409 == nil || setup.JSON409.Error.Code != httpclient.APIErrorCodeConflict {

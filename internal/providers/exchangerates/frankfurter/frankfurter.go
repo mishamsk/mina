@@ -69,7 +69,8 @@ type TargetedProvider struct {
 
 // NewTargetedProvider creates a Frankfurter targeted API provider.
 func NewTargetedProvider(opts Options) *TargetedProvider {
-	return &TargetedProvider{base: opts.Base,
+	return &TargetedProvider{
+		base:       opts.Base,
 		baseURL:    strings.TrimRight(opts.BaseURL, "/"),
 		httpClient: httpClient(opts.HTTPClient),
 		clock:      opts.Clock,
@@ -135,7 +136,7 @@ func (p *FileProvider) SettledThroughDate(ctx context.Context, _ string) (values
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(p.opts.Base(), ctx, file)
+	tail, err := inspectCacheTail(ctx, p.opts.Base(), file)
 	if err != nil {
 		return values.CivilDate{}, false, err
 	}
@@ -309,7 +310,7 @@ func planCachePopulation(ctx context.Context, opts CacheOptions) (cachePopulatio
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(opts.Base, ctx, file)
+	tail, err := inspectCacheTail(ctx, opts.Base, file)
 	if err != nil {
 		if errors.Is(err, loading.ErrMalformedProviderResponse) {
 			tmpPath, tmpErr := seedCacheTemp(opts.Path, file, 0)
@@ -483,7 +484,7 @@ func fetchCacheRowsToTemp(ctx context.Context, opts CacheOptions, from values.Ci
 
 		return nil
 	}
-	if err := readCacheResponse(opts.Base, ctx, contentType, response.Body, consume); err != nil {
+	if err := readCacheResponse(ctx, opts.Base, contentType, response.Body, consume); err != nil {
 		var readErr cacheReadError
 		if !errors.As(err, &readErr) {
 			return cacheFetchResult{}, err
@@ -509,9 +510,9 @@ func fetchCacheRowsToTemp(ctx context.Context, opts CacheOptions, from values.Ci
 	return result, nil
 }
 
-func readCacheResponse(baseCurrency string, ctx context.Context, contentType string, reader io.Reader, consume func(rateRow) error) error {
+func readCacheResponse(ctx context.Context, baseCurrency string, contentType string, reader io.Reader, consume func(rateRow) error) error {
 	if contentType == jsonContentType {
-		return readJSONCacheResponse(baseCurrency, ctx, reader, consume)
+		return readJSONCacheResponse(ctx, baseCurrency, reader, consume)
 	}
 
 	buffered := bufio.NewReaderSize(reader, cacheIOBufferSize)
@@ -540,7 +541,7 @@ func readCacheResponse(baseCurrency string, ctx context.Context, contentType str
 	}
 }
 
-func readJSONCacheResponse(baseCurrency string, ctx context.Context, reader io.Reader, consume func(rateRow) error) error {
+func readJSONCacheResponse(ctx context.Context, baseCurrency string, reader io.Reader, consume func(rateRow) error) error {
 	decoder := json.NewDecoder(reader)
 	decoder.UseNumber()
 	start, err := decoder.Token()
@@ -715,7 +716,7 @@ func shouldReplaceCacheFile(baseCurrency string, path string, incomingLatest val
 	if incomingLatest.Time().IsZero() {
 		return false, nil
 	}
-	currentLatest, exists, err := latestCacheFileDate(baseCurrency, context.Background(), path)
+	currentLatest, exists, err := latestCacheFileDate(context.Background(), baseCurrency, path)
 	if err != nil {
 		if errors.Is(err, loading.ErrMalformedProviderResponse) {
 			return true, nil
@@ -730,7 +731,7 @@ func shouldReplaceCacheFile(baseCurrency string, path string, incomingLatest val
 	return currentLatest.Time().Before(incomingLatest.Time()), nil
 }
 
-func latestCacheFileDate(baseCurrency string, ctx context.Context, path string) (values.CivilDate, bool, error) {
+func latestCacheFileDate(ctx context.Context, baseCurrency string, path string) (values.CivilDate, bool, error) {
 	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return values.CivilDate{}, false, nil
@@ -741,7 +742,7 @@ func latestCacheFileDate(baseCurrency string, ctx context.Context, path string) 
 	defer func() {
 		_ = file.Close()
 	}()
-	tail, err := inspectCacheTail(baseCurrency, ctx, file)
+	tail, err := inspectCacheTail(ctx, baseCurrency, file)
 	if err != nil {
 		return values.CivilDate{}, true, err
 	}
@@ -754,7 +755,7 @@ type cacheTail struct {
 	latestBlockStart int64
 }
 
-func inspectCacheTail(baseCurrency string, ctx context.Context, file *os.File) (cacheTail, error) {
+func inspectCacheTail(ctx context.Context, baseCurrency string, file *os.File) (cacheTail, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return cacheTail{}, fmt.Errorf("%w: stat Frankfurter cache: %v", loading.ErrProviderUnavailable, err)

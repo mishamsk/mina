@@ -58,7 +58,7 @@ COPY <<'EOF' /usr/local/bin/mina-healthcheck
 set -eu
 exec curl --fail --silent --show-error --max-time "${MINA_HEALTHCHECK_TIMEOUT_SECONDS:-2}" "${1:-http://127.0.0.1:8080/api/health}" >/dev/null
 EOF
-RUN chmod 0755 /usr/local/bin/mina /usr/local/bin/mina-container-init /usr/local/bin/mina-entrypoint /usr/local/bin/mina-healthcheck /usr/local/bin/mina-volume-init
+RUN chmod 0644 /usr/local/share/mina/config.toml && chmod 0755 /usr/local/bin/mina /usr/local/bin/mina-container-init /usr/local/bin/mina-entrypoint /usr/local/bin/mina-healthcheck /usr/local/bin/mina-volume-init
 
 ARG CREATED
 ARG REVISION

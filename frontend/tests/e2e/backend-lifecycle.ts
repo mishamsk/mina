@@ -75,6 +75,8 @@ type TestBackend = {
 };
 
 type TestBackendOptions = {
+  readonly fresh?: boolean;
+  readonly port?: string;
   readonly authentication?: boolean;
 };
 
@@ -276,6 +278,7 @@ const startMina = async ({
   }
   const inheritedEnvironment = { ...process.env };
   delete inheritedEnvironment.MINA_DATABASE_ENCRYPTION_KEY;
+  delete inheritedEnvironment.MINA_INIT_JSON;
   const child = spawn(minaBinary, args, {
     cwd: resolve(dirname(minaBinary), ".."),
     detached: process.platform !== "win32",
@@ -787,8 +790,10 @@ const createTestBackend = async (
   };
 
   try {
-    await copyFile(templateDatabase, database);
-    await chmod(database, 0o600);
+    if (!options.fresh) {
+      await copyFile(templateDatabase, database);
+      await chmod(database, 0o600);
+    }
     await mkdir(backupDirectory);
     const configFile = join(testDirectory, "config.toml");
     await writeFile(
@@ -813,7 +818,7 @@ const createTestBackend = async (
         "--host",
         "127.0.0.1",
         "--port",
-        "0",
+        options.port ?? "0",
         "--quiet",
       ],
       backupDirectory,

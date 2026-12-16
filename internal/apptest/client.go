@@ -170,6 +170,7 @@ func (c *FakeClock) dueWaitersLocked() []*fakeClockWaiter {
 type Option func(*clientOptions)
 
 type clientOptions struct {
+	fresh                     bool
 	config                    appconfig.Config
 	accountingSchemaSpecified bool
 	databaseEncryptionKey     *string
@@ -560,6 +561,9 @@ func WithOneShotExecutionProfile() Option {
 	}
 }
 
+// WithFreshHousehold leaves setup to the test through the generated REST client.
+func WithFreshHousehold() Option { return func(opts *clientOptions) { opts.fresh = true } }
+
 // New creates an in-process app backed by migrated in-memory DuckDB state.
 func New(t *testing.T, options ...Option) *Client {
 	t.Helper()
@@ -646,6 +650,9 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		}
 	}
 
+	if !opts.fresh {
+		opts.runtimeOptions.InitializationJSON = func() (string, bool) { return "{}", true }
+	}
 	var appInstance *runtime.App
 	var err error
 	if processDB != nil {
@@ -672,6 +679,15 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		transactionGate: opts.transactionGate,
 	}
 	t.Cleanup(client.Close)
+	if !opts.fresh && opts.runtimeOptions.ExecutionProfile == runtime.ExecutionProfileOneShot {
+		res, err := restClient.InitializeHouseholdWithResponse(ctx, httpclient.InitializationRequest{})
+		if err != nil {
+			return nil, err
+		}
+		if res.JSON200 == nil && res.JSON409 == nil {
+			return nil, fmt.Errorf("setup failed: %s", res.Body)
+		}
+	}
 
 	return client, nil
 }

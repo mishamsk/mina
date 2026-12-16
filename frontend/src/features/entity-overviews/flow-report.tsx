@@ -745,6 +745,8 @@ const realUnavailableHint = (
     return "Real is unavailable because the CPI index state could not be read.";
   }
   if (readiness.status !== "read") return undefined;
+  if (readiness.readiness === "unmatched")
+    return "Real is unavailable because no price index matches the household currency and country.";
   if (readiness.readiness === "not_configured") {
     return "Real is unavailable because no CPI geography is chosen; choose one with the CLI or MCP.";
   }
@@ -756,6 +758,7 @@ const realUnavailableHint = (
 
 const realUnavailableStates: readonly InflationIndexReadinessState[] = [
   { status: "failed" },
+  { status: "read", readiness: "unmatched" },
   { status: "read", readiness: "not_configured" },
   { status: "read", readiness: "no_data" },
 ];

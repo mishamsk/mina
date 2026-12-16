@@ -12,6 +12,7 @@ stdout 'encrypted=true cipher=GCM'
 
 # Local clients create, reopen, mutate, and close encrypted state cleanly.
 env MINA_BACKUP_FILE_DIRECTORY=$WORK/backups
+exec mina client --db $WORK/encrypted.duckdb --yes initialization initialize --json '{}'
 exec mina client --db $WORK/encrypted.duckdb --yes tags create --json '{"fqn":"EncryptedCLI"}'
 stdout '"fqn":"EncryptedCLI"'
 exec mina client --db $WORK/encrypted.duckdb --yes tags list

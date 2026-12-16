@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Every schema is ready without stored initialization state. Startup and request dispatch share this decision.
+- The base-currency section establishes readiness. A partial pair is invalid. Publish both immutable codes after the atomic insert and notify runtime once.
 
 ## Boundaries
 

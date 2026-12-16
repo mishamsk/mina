@@ -64,7 +64,8 @@ paths:
     post:
       operationId: initializeHousehold
       tags: [initialization]
-      summary: Initialize the selected household once.
+      summary: Permanently set the base currency and inflation country.
+      description: Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.
       requestBody:
         required: true
         content:
@@ -7423,6 +7424,13 @@ components:
     InitializationRequest:
       type: object
       additionalProperties: false
+      properties:
+        base_currency:
+          type: string
+          description: ISO 4217 currency code, default USD.
+        inflation_country:
+          type: string
+          description: ISO 3166-1 alpha-2 country code, default US.
     InitializationStatus:
       type: object
       additionalProperties: false
@@ -7430,6 +7438,10 @@ components:
       properties:
         initialized:
           type: boolean
+        base_currency:
+          type: string
+        inflation_country:
+          type: string
     HealthResponse:
       type: object
       additionalProperties: false
@@ -7801,6 +7813,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PageNotice"
+    BaseCurrencyChoice:
+      type: object
+      description: Read-only value of the base-currency section.
+      additionalProperties: false
+      required: [currency]
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+    InflationCountryChoice:
+      type: object
+      description: Read-only value of the inflation-country section.
+      additionalProperties: false
+      required: [country]
+      properties:
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
     InflationIndexChoice:
       type: object
       additionalProperties: false
@@ -7816,8 +7846,9 @@ components:
           description: A catalog area code from `listInflationAreas`, such as `0000` or `S49B`.
     InflationIndexReadiness:
       type: string
-      description: "`not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise."
+      description: "`unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise."
       enum:
+        - unmatched
         - not_configured
         - no_data
         - stale
@@ -7868,11 +7899,11 @@ components:
           allOf:
             - $ref: "#/components/schemas/InflationArea"
           nullable: true
-          description: The chosen catalog area; null when no index is chosen.
+          description: The matching catalog area, null when unmatched or unconfigured.
         series:
           type: string
           nullable: true
-          description: Provider series id of the chosen area, such as `CUURS49BSA0`.
+          description: Provider series id of the matching area, such as `CUURS49BSA0`.
         first:
           type: string
           nullable: true

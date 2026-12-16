@@ -767,3 +767,68 @@ func assertExchangeRateDateMissing(t *testing.T, client *apptest.Client, fromCur
 		t.Fatalf("found %s/%s exchange rate for %s: %+v", fromCurrency, toCurrency, date, response.JSON200.ExchangeRates)
 	}
 }
+
+func TestEuroHouseholdValuation(t *testing.T) {
+	provider := apptest.NewFakeExchangeRateProvider()
+	provider.Set("USD", "2026-04-01", "1.25")
+	provider.Set("USD", "2026-04-02", "1.20")
+	provider.Set("USD", "2026-04-04", "1.30")
+	fake := apptest.NewFakeBLS()
+	client := apptest.New(t, apptest.WithFreshHousehold(), apptest.WithClock(apptest.NewFakeClock(apptest.Timestamp("2026-04-04T12:00:00Z"))), apptest.WithExchangeRateProviderFactory(provider), apptest.WithFakeBLS(fake))
+	initializeEuro(t, client)
+	tx := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "USD", Amount: "120", InitiatedDate: "2026-04-01", PostedAt: apptest.TimestampPtr("2026-04-02T12:00:00Z")})
+	account := tx.Records[0].AccountId
+	assertRecordAmountBaseNil(t, tx, account)
+	triggerAndWaitForExchangeRateLoad(t, client)
+	assertExchangeRateRateOnDate(t, client, "EUR", "USD", "2026-04-02", "1.20000000")
+	assertRecordAmountBase(t, *getTransaction(t, client, tx.TransactionId).JSON200, account, "-100.00000000")
+	rest := client.REST()
+	ctx := t.Context()
+	balances, err := rest.ListAccountBalancesWithResponse(ctx, nil)
+	requireClientResponse(t, "balances", err, balances.StatusCode(), 200, balances.Body)
+	found := false
+	for _, b := range balances.JSON200.Balances {
+		if b.AccountId == account && b.CurrentBalanceBase == "-100.00000000" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("balances %s", balances.Body)
+	}
+	totals, err := rest.GetTransactionMonthTotalsWithResponse(ctx, &httpclient.GetTransactionMonthTotalsParams{Month: "2026-04"})
+	requireClientResponse(t, "totals", err, totals.StatusCode(), 200, totals.Body)
+	// The flow record has no posted timestamp and uses the April 1 rate of 1.25.
+	assertMonthTotal(t, "EUR", totals.JSON200.Spend, "96.00000000", 0)
+	filtered, err := rest.ListTransactionsWithResponse(ctx, &httpclient.ListTransactionsParams{Filter: apptest.StringPtr("amount_base=96")})
+	requireClientResponse(t, "base filter", err, filtered.StatusCode(), 200, filtered.Body)
+	assertTransactionIDs(t, filtered.JSON200.Transactions, []int64{tx.TransactionId})
+	bad, err := rest.ListTransactionsWithResponse(ctx, &httpclient.ListTransactionsParams{Filter: apptest.StringPtr("amount_usd=96")})
+	requireClientResponse(t, "obsolete filter", err, bad.StatusCode(), 400, bad.Body)
+	native := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "EUR", InitiatedDate: "2026-04-02"})
+	assertRecordAmountBase(t, native, native.Records[0].AccountId, "-10.00000000")
+	override := createForeignCurrencyTransaction(t, client, foreignCurrencyTransaction{Currency: "GBP", InitiatedDate: "2026-04-02", AmountBase: "7.5"})
+	triggerAndWaitForExchangeRateLoad(t, client)
+	assertRecordAmountBase(t, *getTransaction(t, client, override.TransactionId).JSON200, override.Records[0].AccountId, "-7.50000000")
+	refs := createRecurringDefinitionRefs(t, client, "EuroRecurring")
+	createRecurringDefinition(t, client, recurringDefinitionRequest("EuroRecurring:Rent", refs, "-125", "125", intervalRule(1, "MONTH"), "2026-04-03"))
+	runRecurringCatchUp(t, client)
+	expected := listExpectedTransactions(t, client, nil)
+	if len(expected) != 1 {
+		t.Fatalf("expected transactions %+v", expected)
+	}
+	assertRecordAmountBase(t, expected[0], refs.CheckingAccountID, "-100.00000000")
+	f := cpiReportFixture{client: client, fake: fake}
+	f.loadNationalIndex(t)
+	if index := client.InflationIndex("", ""); index.Readiness != httpclient.Unmatched || len(index.Months) != 0 {
+		t.Fatalf("unmatched CPI %+v", index)
+	}
+	cpi := httpclient.Cpi
+	adjusted := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, InflationBasePeriod: apptest.StringPtr("2026-04")})
+	requireEveryAmountNull(t, "unmatched", adjusted)
+	if adjusted.Inflation == nil || adjusted.Inflation.BasePeriod == nil || *adjusted.Inflation.BasePeriod != "2026-04" {
+		t.Errorf("unmatched disclosure %+v", adjusted.Inflation)
+	}
+	if report := getHouseholdFlowReportWithParams(t, client, nil); report.TopLine.CurrentMonthTotal.AmountBase == nil {
+		t.Fatal("missing nominal total")
+	}
+}

@@ -1491,11 +1491,20 @@ export type BackgroundOperationRunListResponse = {
 };
 
 export type InitializationRequest = {
-    [key: string]: never;
+    /**
+     * ISO 4217 currency code, default USD.
+     */
+    base_currency?: string;
+    /**
+     * ISO 3166-1 alpha-2 country code, default US.
+     */
+    inflation_country?: string;
 };
 
 export type InitializationStatus = {
     initialized: boolean;
+    base_currency?: string;
+    inflation_country?: string;
 };
 
 export type HealthResponse = {
@@ -1724,6 +1733,20 @@ export type PageRecord = {
 };
 
 /**
+ * Read-only value of the base-currency section.
+ */
+export type BaseCurrencyChoice = {
+    currency: string;
+};
+
+/**
+ * Read-only value of the inflation-country section.
+ */
+export type InflationCountryChoice = {
+    country: string;
+};
+
+/**
  * Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
  */
 export type InflationIndexChoice = {
@@ -1738,9 +1761,9 @@ export type InflationIndexChoice = {
 };
 
 /**
- * `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+ * `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
  */
-export type InflationIndexReadiness = 'not_configured' | 'no_data' | 'stale' | 'ready';
+export type InflationIndexReadiness = 'unmatched' | 'not_configured' | 'no_data' | 'stale' | 'ready';
 
 /**
  * `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
@@ -1760,11 +1783,11 @@ export type InflationIndexResponse = {
     readiness: InflationIndexReadiness;
     choice: InflationIndexChoice;
     /**
-     * The chosen catalog area; null when no index is chosen.
+     * The matching catalog area, null when unmatched or unconfigured.
      */
     area: InflationArea | null;
     /**
-     * Provider series id of the chosen area, such as `CUURS49BSA0`.
+     * Provider series id of the matching area, such as `CUURS49BSA0`.
      */
     series: string | null;
     /**

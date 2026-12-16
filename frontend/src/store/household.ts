@@ -1,1 +1,10 @@
-export const baseCurrency = (): string => "USD";
+// The shell mounts only after these immutable settings have been read.
+let codes: { currency: string; country: string } | undefined;
+export const setHousehold = (currency: string, country: string): void => {
+  codes = { currency, country };
+};
+export const household = () => {
+  if (!codes) throw new Error("Household settings have not loaded");
+  return codes;
+};
+export const baseCurrency = (): string => household().currency;

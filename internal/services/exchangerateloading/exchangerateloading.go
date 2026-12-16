@@ -195,7 +195,6 @@ func (s *Service) window(
 func neededCurrencyCodes(needed []NeededCurrency) []string {
 	currencies := make([]string, 0, len(needed))
 	for _, need := range needed {
-
 		currencies = append(currencies, need.Currency)
 	}
 

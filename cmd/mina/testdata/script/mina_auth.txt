@@ -1,3 +1,4 @@
+env MINA_INIT_JSON='{}'
 # The auth CLI discovers a relative auth_file, initializes it privately, and never prints stored secrets.
 mkdir config
 cp config.toml config/config.toml

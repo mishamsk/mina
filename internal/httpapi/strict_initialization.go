@@ -12,19 +12,33 @@ import (
 )
 
 func (s *strictServer) GetInitialization(context.Context, openapi.GetInitializationRequestObject) (openapi.GetInitializationResponseObject, error) {
-	return openapi.GetInitialization200JSONResponse{Initialized: initialization.Initialized()}, nil
+	return openapi.GetInitialization200JSONResponse(s.initializationStatus()), nil
 }
 
-func (s *strictServer) InitializeHousehold(context.Context, openapi.InitializeHouseholdRequestObject) (openapi.InitializeHouseholdResponseObject, error) {
-	if err := initialization.Initialize(); err != nil {
+func (s *strictServer) InitializeHousehold(ctx context.Context, req openapi.InitializeHouseholdRequestObject) (openapi.InitializeHouseholdResponseObject, error) {
+	c := initialization.Defaults()
+	if req.Body.BaseCurrency != nil {
+		c.BaseCurrency = *req.Body.BaseCurrency
+	}
+	if req.Body.InflationCountry != nil {
+		c.InflationCountry = *req.Body.InflationCountry
+	}
+	if err := s.deps.Initialization.Initialize(ctx, c); err != nil {
 		return nil, err
 	}
-	return openapi.InitializeHousehold200JSONResponse{Initialized: true}, nil
+	return openapi.InitializeHousehold200JSONResponse(s.initializationStatus()), nil
+}
+func (s *strictServer) initializationStatus() openapi.InitializationStatus {
+	c := s.deps.Initialization.Status()
+	if c.BaseCurrency == "" {
+		return openapi.InitializationStatus{}
+	}
+	return openapi.InitializationStatus{Initialized: true, BaseCurrency: &c.BaseCurrency, InflationCountry: &c.InflationCountry}
 }
 
-func requireInitialization(next http.Handler) http.Handler {
+func requireInitialization(setup *initialization.Service, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if needsInitialization(r) && !initialization.Initialized() {
+		if needsInitialization(r) && setup.BaseCurrency() == "" {
 			WriteAPIError(w, http.StatusConflict, openapi.APIErrorCodeInitializationRequired, "household initialization required")
 			return
 		}

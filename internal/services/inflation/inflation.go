@@ -8,6 +8,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
+	"github.com/mishamsk/mina/internal/services/initialization"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -22,6 +23,8 @@ var ErrInvalidObservations = errors.New("invalid inflation index observations")
 type Readiness string
 
 const (
+	// ReadinessUnmatched means no CPI series supports both household codes.
+	ReadinessUnmatched Readiness = "unmatched"
 	// ReadinessNotConfigured means the household chose no index.
 	ReadinessNotConfigured Readiness = "not_configured"
 	// ReadinessNoData means the chosen series has no stored observation.
@@ -110,6 +113,7 @@ type Clock interface {
 
 // Service owns inflation index use cases.
 type Service struct {
+	codes    func() initialization.Codes
 	config   ConfigReader
 	repo     Repository
 	clock    Clock
@@ -120,8 +124,8 @@ type Service struct {
 type Snapshot func(context.Context, func(context.Context, *Service) error) error
 
 // NewService creates the inflation index service. A nil snapshot means the service is already bound to one transaction.
-func NewService(config ConfigReader, repo Repository, clock Clock, snapshot Snapshot) *Service {
-	return &Service{config: config, repo: repo, clock: clock, snapshot: snapshot}
+func NewService(codes func() initialization.Codes, config ConfigReader, repo Repository, clock Clock, snapshot Snapshot) *Service {
+	return &Service{codes: codes, config: config, repo: repo, clock: clock, snapshot: snapshot}
 }
 
 // Choice reads the household's current index choice.
@@ -213,6 +217,9 @@ func (s *Service) Resolve(ctx context.Context) (Index, error) {
 	choice, err := s.Choice(ctx)
 	if err != nil {
 		return Index{}, err
+	}
+	if c := s.codes(); c.BaseCurrency != "USD" || c.InflationCountry != "US" {
+		return Index{Readiness: ReadinessUnmatched, Choice: choice, Months: []IndexMonth{}}, nil
 	}
 	if !choice.Configured() {
 		return Index{Readiness: ReadinessNotConfigured, Months: []IndexMonth{}}, nil

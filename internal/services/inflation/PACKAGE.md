@@ -10,7 +10,7 @@
 - Catalog entries are never removed: a stored area must stay valid for every later validator.
 - `StoreObservations` is the only observation write path; it validates the whole batch against the requested series and window before the repository upserts it in one transaction.
 - An index read takes the section, coverage, and dense months from one transaction through the runtime-supplied `Snapshot`; `Resolve` reads the section and then the observations, so it is called only on a service already bound to one transaction, as flow reports do. Flow reports never trigger a load.
-- Readiness compares calendar months against the server-local current month, the same date reports use.
+- Only a matching household can resolve a usable series. Loading is independent of eligibility. Readiness compares calendar months against the server-local current month, the same date reports use.
 
 ## Boundaries
 

@@ -2,6 +2,14 @@
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=
+exec mina client --db $WORK/local.db --yes initialization status
+stdout '"initialized":false'
+! exec mina client --db $WORK/local.db health status
+stderr 'initialization_required'
+! exec mina client --db $WORK/local.db tags list
+stderr 'initialization_required'
+exec mina client --db $WORK/local.db initialization initialize --json '{"base_currency":"EUR","inflation_country":"DE"}'
+stdout '"base_currency":"EUR"'
 exec mina --config-file local-config.toml client --db $WORK/local.db --yes tags create --json '{"fqn":"LocalCLI"}'
 stdout '"fqn":"LocalCLI"'
 stdout '"tag_id":5'
@@ -15,11 +23,11 @@ stderr '"code":"conflict"'
 
 # Consent and a JSON stdin body share one stream without losing buffered body bytes.
 stdin consent-and-body.txt
-exec mina client --db $WORK/piped.db tags create --json -
-stdout '"fqn":"PipeBody"'
+exec mina client --db $WORK/piped.db initialization initialize --json -
+stdout '"initialized":true'
 ! stderr 'invalid JSON request body'
 exec mina client --db $WORK/piped.db --yes tags list
-stdout '"fqn":"PipeBody"'
+stdout '"total_count":0'
 
 # A second invocation reopens the file and observes persisted state.
 exec mina client --db $WORK/local.db --yes tags list
@@ -81,7 +89,7 @@ stderr 'mina client requires a target: use --db PATH for local mode or --server 
 
 -- consent-and-body.txt --
 y
-{"fqn":"PipeBody"}
+{}
 
 -- local-config.toml --
 auth_file = "local-auth.toml"

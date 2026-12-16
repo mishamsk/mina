@@ -2196,7 +2196,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/inflation/index",
 			Summary:     "Read the chosen CPI index, its readiness and coverage, and its dense monthly series.",
-			Description: "Read the household's chosen CPI index, its readiness (not_configured, no_data, stale, ready), coverage first..last, retrieval time, and the dense monthly series for an optional YYYY-MM range. Use before requesting CPI-adjusted reports.",
+			Description: "Read the household's chosen CPI index, its readiness (unmatched, not_configured, no_data, stale, ready), coverage first..last, retrieval time, and the dense monthly series for an optional YYYY-MM range. Use before requesting CPI-adjusted reports.",
 			MCP: MCPOperation{
 				Group: "inflation", Name: "get_index",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
@@ -2688,19 +2688,33 @@ func Operations() []Operation {
 			ID:          "initializeHousehold",
 			Method:      "POST",
 			Path:        "/api/initialization",
-			Summary:     "Initialize the selected household once.",
-			Description: "",
+			Summary:     "Permanently set the base currency and inflation country.",
+			Description: "Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.",
 			MCP: MCPOperation{
 				Group: "initialization", Name: "initialize",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"base_currency\":{\"description\":\"ISO 4217 currency code, default USD.\",\"type\":\"string\"},\"inflation_country\":{\"description\":\"ISO 3166-1 alpha-2 country code, default US.\",\"type\":\"string\"}},\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
 					Present:  true,
 					Required: true,
 					Type:     "object",
-					Simple:   true,
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "base_currency",
+							Type:        "string",
+							Description: "ISO 4217 currency code, default USD.",
+							Required:    false,
+						},
+						{
+							Name:        "inflation_country",
+							Type:        "string",
+							Description: "ISO 3166-1 alpha-2 country code, default US.",
+							Required:    false,
+						},
+					},
+					Simple: true,
 				},
 			},
 			Invoke: invokeInitializeHousehold,
@@ -3094,7 +3108,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/exchange-rates/daily",
 			Summary:     "List the committed dense daily exchange-rate snapshot.",
-			Description: "Get daily USD exchange rates for historical conversion and rate questions. Results include exact source-date values and bounded interpolated dates; filter by destination currency and inclusive dates, and keep pages bounded with limit (1-500) and offset.",
+			Description: "Get daily household base exchange rates for historical conversion and rate questions. Results include exact source-date values and bounded interpolated dates; filter by destination currency and inclusive dates, and keep pages bounded with limit (1-500) and offset.",
 			MCP: MCPOperation{
 				Group: "exchange_rates", Name: "list_daily",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
@@ -3650,7 +3664,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
 			Summary:     "Replace a complete section value only at its observed revision.",
-			Description: "Replace a complete household config value after reading its current revision; stale revisions fail.",
+			Description: "Replace a writable household config value after reading its current revision; stale revisions fail.",
 			MCP: MCPOperation{
 				Group: "household_config", Name: "replace",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,

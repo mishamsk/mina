@@ -2,7 +2,10 @@
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 env MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
-env MINA_INIT_JSON=invalid
+env MINA_INIT_JSON='{"inflation_country":"ZZ"}'
+! exec mina --config-file client-config.toml serve --db $WORK/client-remote.db --yes --host 127.0.0.1 --port 0 --quiet
+stderr 'household initialization failed'
+env MINA_INIT_JSON=
 freeport
 exec mina --config-file client-config.toml serve --db $WORK/client-remote.db --yes --host 127.0.0.1 --port $PORT --quiet &server&
 httpwait -timeout 10s '"status":"ok"' http://127.0.0.1:$PORT/api/health
@@ -14,7 +17,13 @@ stderr '"code":"unauthenticated"'
 env MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 
 exec mina client --server http://127.0.0.1:$PORT initialization status
+stdout '"initialized":false'
+! exec mina client --server http://127.0.0.1:$PORT health status
+stderr 'initialization_required'
+exec mina client --server http://127.0.0.1:$PORT initialization initialize --json '{}'
 stdout '"initialized":true'
+exec mina client --server http://127.0.0.1:$PORT audit-log list --operation_id initializeHousehold
+stdout '"response_status":400'
 
 # Demo seeding accepts an exact historical anchor through the generated client.
 exec mina client --server http://127.0.0.1:$PORT demo seed --anchor_date 2026-07-15

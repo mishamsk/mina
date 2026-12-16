@@ -1,4 +1,4 @@
-UPDATE demo.journal_record SET amount_usd = 0 WHERE record_id = (SELECT MIN(record_id) FROM demo.journal_record WHERE tombstoned_at IS NULL AND amount_usd IS NOT NULL);
+UPDATE demo.journal_record SET amount_base = 0 WHERE record_id = (SELECT MIN(record_id) FROM demo.journal_record WHERE tombstoned_at IS NULL AND amount_base IS NOT NULL);
 INSERT INTO demo.transaction_template (transaction_template_id, fqn, created_at, updated_at, tombstoned_at)
 VALUES ((SELECT COALESCE(MAX(transaction_template_id), 0) + 1 FROM demo.transaction_template), 'Validation:ZeroAmount', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL);
 INSERT INTO demo.transaction_template_record (

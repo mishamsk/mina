@@ -1,3 +1,4 @@
+env MINA_INIT_JSON='{}'
 # The REST API serves real JSON over a real local listener.
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false

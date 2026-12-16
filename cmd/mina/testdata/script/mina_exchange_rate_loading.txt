@@ -1,3 +1,4 @@
+env MINA_INIT_JSON='{}'
 # Manual loading works through a real listener while automatic loading is disabled.
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 frankfurter FRANKFURTER_URL

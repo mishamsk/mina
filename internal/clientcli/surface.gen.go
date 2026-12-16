@@ -2429,15 +2429,29 @@ func Operations() []Operation {
 			ID:          "initializeHousehold",
 			Method:      "POST",
 			Path:        "/api/initialization",
-			Summary:     "Initialize the selected household once.",
-			Description: "",
+			Summary:     "Permanently set the base currency and inflation country.",
+			Description: "Defaults to USD and US. Foreign amounts may need manual conversion. Real amounts require a matching price index.",
 			CLI:         CLIOperation{Area: "initialization", Name: "initialize"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
 					Present:  true,
 					Required: true,
 					Type:     "object",
-					Simple:   true,
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "base_currency",
+							Type:        "string",
+							Description: "ISO 4217 currency code, default USD.",
+							Required:    false,
+						},
+						{
+							Name:        "inflation_country",
+							Type:        "string",
+							Description: "ISO 3166-1 alpha-2 country code, default US.",
+							Required:    false,
+						},
+					},
+					Simple: true,
 				},
 			},
 			Invoke: invokeInitializeHousehold,

@@ -22,6 +22,7 @@ var sectionName = regexp.MustCompile(`^(?:` + SectionNamePattern + `)$`)
 // Definition registers one stable feature-owned section and its payload semantics.
 // Default means the behavior Mina had before the section existed, in the section's current format; stored values change only through a migration.
 type Definition struct {
+	SetupOnly bool
 	Section   string
 	Default   json.RawMessage
 	Normalize func(json.RawMessage) (json.RawMessage, error)
@@ -76,6 +77,9 @@ func (s *Service) Initialize(ctx context.Context) error {
 	defaults := make([]Record, 0, len(s.sections))
 	for _, section := range s.sections {
 		definition := s.definitions[section]
+		if definition.SetupOnly {
+			continue
+		}
 		defaults = append(defaults, Record{Section: section, Value: bytes.Clone(definition.Default)})
 	}
 	return s.repo.EnsureDefaults(ctx, defaults)
@@ -120,6 +124,9 @@ func (s *Service) Replace(ctx context.Context, section string, revision int64, v
 	if !ok {
 		return Record{}, services.NotFound("unknown household config section")
 	}
+	if definition.SetupOnly {
+		return Record{}, services.InvalidRequest("household setup values are read-only")
+	}
 	canonical, err := normalize(definition, value)
 	if err != nil {
 		return Record{}, services.InvalidRequest(err.Error())
@@ -142,10 +149,14 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 		return nil, err
 	}
 	findings := []dbvalidation.Finding{}
+	setupCount := 0
 	for _, record := range records {
 		definition, known := s.definitions[record.Section]
 		if !known {
 			continue
+		}
+		if definition.SetupOnly {
+			setupCount++
 		}
 		if _, err := normalize(definition, record.Value); err != nil {
 			findings = append(findings, dbvalidation.Finding{
@@ -154,6 +165,9 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 				Message:  fmt.Sprintf("household_config section %q: %s", record.Section, err),
 			})
 		}
+	}
+	if setupCount == 1 {
+		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: "incomplete household setup"})
 	}
 	return findings, nil
 }

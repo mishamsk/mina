@@ -190,7 +190,7 @@ func TestConcurrentAPIAuditRecordingAndListing(t *testing.T) {
 		t.Error(err)
 	}
 
-	entries := listAPIAuditEntries(t, client, nil)
+	entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: apptest.StringPtr("createTag")})
 	if entries.TotalCount != workers*requestsPerWorker {
 		t.Fatalf("audit entry count = %d, want %d", entries.TotalCount, workers*requestsPerWorker)
 	}

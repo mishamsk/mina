@@ -25,7 +25,11 @@ func Migrate(ctx context.Context, appDB *AppDB) error {
 		return err
 	}
 
-	provider, err := newMigrationProvider(appDB)
+	previous, err := NewDBValidationStore(appDB).TargetSchemaVersion(ctx)
+	if err != nil {
+		return err
+	}
+	provider, err := newMigrationProvider(appDB, previous)
 	if err != nil {
 		return fmt.Errorf("configure migrations: %w", err)
 	}
@@ -64,7 +68,7 @@ func HasPendingMigrations(ctx context.Context, appDB *AppDB) (bool, error) {
 		return true, nil
 	}
 
-	provider, err := newMigrationProvider(appDB)
+	provider, err := newMigrationProvider(appDB, 0)
 	if err != nil {
 		return false, fmt.Errorf("configure migrations: %w", err)
 	}
@@ -95,18 +99,37 @@ WHERE catalog_name = ?
 	return count > 0, nil
 }
 
-func newMigrationProvider(appDB *AppDB) (*goose.Provider, error) {
+func newMigrationProvider(appDB *AppDB, previous int64) (*goose.Provider, error) {
 	migrations, err := fs.Sub(embeddedMigrations, "migrations")
 	if err != nil {
 		return nil, fmt.Errorf("open embedded migrations: %w", err)
 	}
 
+	// Goose applies the DDL and predecessor defaults in the same migration transaction.
+	const setupFile = "00022_household_base_currency.sql"
+	ddl, err := fs.ReadFile(migrations, setupFile)
+	if err != nil {
+		return nil, err
+	}
+	setup := goose.NewGoMigration(22, &goose.GoFunc{RunTx: func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, string(ddl)); err != nil {
+			return err
+		}
+		if previous == 0 {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO household_config(section,value,revision) VALUES
+('base-currency','{"currency":"USD"}',1), ('inflation-country','{"country":"US"}',1)`)
+		return err
+	}}, nil)
 	return goose.NewProvider(
 		// Goose v3.27 has no DuckDB dialect; this built-in store uses
 		// version-table SQL that DuckDB accepts through database/sql.
 		goose.DialectAuroraDSQL,
 		appDB.db,
 		migrations,
+		goose.WithExcludeNames([]string{setupFile}),
+		goose.WithGoMigrations(setup),
 		goose.WithTableName("schema_version"),
 		goose.WithDisableGlobalRegistry(true),
 	)

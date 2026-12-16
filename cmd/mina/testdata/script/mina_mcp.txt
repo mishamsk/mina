@@ -6,6 +6,42 @@ env TEST_MINA_API_KEY=mina_EQO-K-an_paG-dFq7gSKeFafj2rI-41q2FCg2TZVpqO1hHBqwKXI
 env TEST_MINA_API_KEY_PREFIX=EQO-K-an
 env TEST_OTHER_MINA_API_KEY=mina_Tq0BQrfy_-PztWjSGp7yFdphXUu9HqhmdYRnPnh1Wky3iP-OU8qw
 freeport
+exec mina --config-file mcp-config.toml serve --db $WORK/stdio.db --yes --host 127.0.0.1 --port $PORT --quiet &setupstdio&
+httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
+mcplist stdio http://127.0.0.1:$PORT
+stdout 'initialization_initialize'
+mcpcall stdio http://127.0.0.1:$PORT initialization_status '{}'
+stdout '"initialized":false'
+! mcpcall stdio http://127.0.0.1:$PORT accounts_list '{}'
+stderr 'initialization_required'
+! mcpcall stdio http://127.0.0.1:$PORT health_status '{}'
+stderr 'initialization_required'
+mcpcall stdio http://127.0.0.1:$PORT initialization_initialize '{"body":{}}'
+stdout '"initialized":true'
+mcpcall stdio http://127.0.0.1:$PORT accounts_list '{}'
+stdout '"status":200'
+kill -INT setupstdio
+wait setupstdio
+
+freeport
+exec mina --config-file mcp-config.toml serve --db $WORK/http.db --yes --host 127.0.0.1 --port $PORT --quiet &setuphttp&
+httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
+mcplist http http://127.0.0.1:$PORT/mcp
+stdout 'initialization_initialize'
+mcpcall http http://127.0.0.1:$PORT/mcp initialization_status '{}'
+stdout '"initialized":false'
+! mcpcall http http://127.0.0.1:$PORT/mcp accounts_list '{}'
+stderr 'initialization_required'
+! mcpcall http http://127.0.0.1:$PORT/mcp health_status '{}'
+stderr 'initialization_required'
+mcpcall http http://127.0.0.1:$PORT/mcp initialization_initialize '{"body":{}}'
+stdout '"initialized":true'
+mcpcall http http://127.0.0.1:$PORT/mcp accounts_list '{}'
+stdout '"status":200'
+kill -INT setuphttp
+wait setuphttp
+
+freeport
 exec mina --config-file mcp-config.toml serve --demo --db $WORK/mcp.db --yes --host 127.0.0.1 --port $PORT --access-log $WORK/mcp-access.log &server&
 httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
 

@@ -162,7 +162,7 @@ func (s *AccountStore) ListBalances(ctx context.Context, opts accounts.BalanceLi
 	rows, err := s.db.query().QueryContext(
 		ctx,
 		`WITH active_records AS (
-	SELECT jr.account_id, jr.currency, jr.amount, jr.amount_usd, jr.posted_date
+	SELECT jr.account_id, jr.currency, jr.amount, jr.amount_base, jr.posted_date
 	FROM `+s.db.accountingName("journal_record")+` jr
 	JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 	WHERE jr.tombstoned_at IS NULL
@@ -173,15 +173,15 @@ SELECT a.account_id,
        COALESCE(ar.currency, a.currency) AS currency,
        COALESCE(CAST(SUM(ar.amount) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS current_balance,
        COALESCE(CAST(SUM(CASE
-           WHEN ar.account_id IS NOT NULL AND ar.amount_usd IS NOT NULL THEN ar.amount_usd
+           WHEN ar.account_id IS NOT NULL AND ar.amount_base IS NOT NULL THEN ar.amount_base
            ELSE CAST(0 AS DECIMAL(18,8))
-       END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS current_balance_usd,
+       END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS current_balance_base,
        COALESCE(CAST(SUM(CASE
 	           WHEN ar.posted_date IS NOT NULL THEN ar.amount
            ELSE CAST(0 AS DECIMAL(18,8))
        END) AS DECIMAL(18,8)), CAST(0 AS DECIMAL(18,8))) AS posted_balance,
        COALESCE(CAST(SUM(CASE
-           WHEN ar.account_id IS NOT NULL AND ar.amount_usd IS NULL THEN 1
+           WHEN ar.account_id IS NOT NULL AND ar.amount_base IS NULL THEN 1
            ELSE 0
        END) AS BIGINT), 0) AS unconverted_count
 FROM `+s.db.accountingName("account")+` a
@@ -438,7 +438,7 @@ func scanAccountBalance(scanner accountScanner) (accounts.AccountBalance, error)
 	}
 	currentBalanceBase, err := decimalFromDuckDB(currentBase)
 	if err != nil {
-		return accounts.AccountBalance{}, fmt.Errorf("scan current balance usd decimal: %w", err)
+		return accounts.AccountBalance{}, fmt.Errorf("scan current balance base decimal: %w", err)
 	}
 	postedBalance, err := decimalFromDuckDB(posted)
 	if err != nil {

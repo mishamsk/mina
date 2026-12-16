@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- Fixed demo valuations require USD. Runtime initializes fresh demo schemas before seeding.
+
 - The anchor defaults to the runtime clock's local civil date. A positive requested history window defaults to, and is capped at, the six-month fixture; shorter windows retain only its suffix.
 - Recurring definitions and their materialized history begin within the selected window, but definitions remain open-ended and can next fall after it.
 - The seed chooses the national CPI area and stores deterministic synthetic observations through the inflation write boundary for the twelve months before the anchor month, with one interpolated month and the anchor month carried, so adjusted reports work offline. A later live load upserts real values over the months BLS returns and leaves the other synthetic months in place.

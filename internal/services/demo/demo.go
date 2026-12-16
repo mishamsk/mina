@@ -24,8 +24,9 @@ import (
 
 // Dependencies are root demo seeding service dependencies.
 type Dependencies struct {
-	Atomic func(context.Context, func(context.Context, Services) error) error
-	Clock  Clock
+	BaseCurrency func() string
+	Atomic       func(context.Context, func(context.Context, Services) error) error
+	Clock        Clock
 }
 
 // Clock provides the runtime-owned current time for the default seed anchor.
@@ -81,6 +82,9 @@ func NewService(deps Dependencies) *Service {
 // Seed creates deterministic demo data ending at anchorDate and bounded by maxMonths.
 // Nil values use the current local civil date and DefaultMaxMonths.
 func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMonths *int) (Summary, error) {
+	if s.deps.BaseCurrency() != "USD" {
+		return Summary{}, services.Conflict("demo data requires a USD household")
+	}
 	if anchorDate == nil {
 		defaultAnchor := values.LocalCivilDateFromTime(s.deps.Clock.Now())
 		anchorDate = &defaultAnchor

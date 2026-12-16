@@ -748,6 +748,7 @@ const (
 	NotConfigured InflationIndexReadiness = "not_configured"
 	Ready         InflationIndexReadiness = "ready"
 	Stale         InflationIndexReadiness = "stale"
+	Unmatched     InflationIndexReadiness = "unmatched"
 )
 
 // Valid indicates whether the value is a known member of the InflationIndexReadiness enum.
@@ -760,6 +761,8 @@ func (e InflationIndexReadiness) Valid() bool {
 	case Ready:
 		return true
 	case Stale:
+		return true
+	case Unmatched:
 		return true
 	default:
 		return false
@@ -3263,12 +3266,12 @@ type InflationIndexMonth struct {
 // InflationIndexMonthKind `published`: a stored observation. `interpolated`: between two published months inside coverage, linear by calendar-month distance and rounded half-even to 8 decimals. `carried`: up to 6 months after `last`, repeating its value.
 type InflationIndexMonthKind string
 
-// InflationIndexReadiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+// InflationIndexReadiness `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 type InflationIndexReadiness string
 
 // InflationIndexResponse defines model for InflationIndexResponse.
 type InflationIndexResponse struct {
-	// Area The chosen catalog area; null when no index is chosen.
+	// Area The matching catalog area, null when unmatched or unconfigured.
 	Area *InflationArea `json:"area"`
 
 	// Choice Value of the `inflation-index` household config section. Exactly `{}` (no index chosen; an adjusted report has no amounts) or exactly both `source` and `area`.
@@ -3286,22 +3289,30 @@ type InflationIndexResponse struct {
 	// Notice Source notice to show with values derived from the index; null when no index is chosen.
 	Notice *string `json:"notice"`
 
-	// Readiness `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
+	// Readiness `unmatched`: no index matches the household currency and country. `not_configured`: the `inflation-index` section is `{}`. `no_data`: the chosen series has no stored observation. `stale`: the current server-local month is more than 6 calendar months after `last`. `ready`: otherwise.
 	Readiness InflationIndexReadiness `json:"readiness"`
 
 	// RetrievedAt Latest time any observation of the chosen series was loaded.
 	RetrievedAt *time.Time `json:"retrieved_at"`
 
-	// Series Provider series id of the chosen area, such as `CUURS49BSA0`.
+	// Series Provider series id of the matching area, such as `CUURS49BSA0`.
 	Series *string `json:"series"`
 }
 
 // InitializationRequest defines model for InitializationRequest.
-type InitializationRequest = map[string]interface{}
+type InitializationRequest struct {
+	// BaseCurrency ISO 4217 currency code, default USD.
+	BaseCurrency *string `json:"base_currency,omitempty"`
+
+	// InflationCountry ISO 3166-1 alpha-2 country code, default US.
+	InflationCountry *string `json:"inflation_country,omitempty"`
+}
 
 // InitializationStatus defines model for InitializationStatus.
 type InitializationStatus struct {
-	Initialized bool `json:"initialized"`
+	BaseCurrency     *string `json:"base_currency,omitempty"`
+	InflationCountry *string `json:"inflation_country,omitempty"`
+	Initialized      bool    `json:"initialized"`
 }
 
 // JournalRecord defines model for JournalRecord.
