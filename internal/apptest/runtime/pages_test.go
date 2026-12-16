@@ -211,7 +211,7 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	client := apptest.New(t, apptest.WithDatabasePath(database))
 	ctx := context.Background()
 	groceries := client.Scenario().CategoryWithIntent("Food:Groceries", httpclient.CategoryEconomicIntentExpense).CategoryId
-	client.Scenario().Member("Avery")
+	avery := client.Scenario().Member("Avery").MemberId
 	pantry := client.Scenario().AccountWithType("Merchants:Pantry", httpclient.WritableAccountTypeFlow).AccountId
 	definition := fmt.Sprintf(`{"id":"custom_review","title":"Review","widgets":[`+
 		`{"id":"balances","kind":"balances","config":{}},`+
@@ -227,10 +227,13 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	restructureCategories(t, client, "Food", "Meals")
 	deletedAccount, err := client.REST().DeleteAccountWithResponse(ctx, pantry)
 	requireClientResponse(t, "delete referenced account", err, deletedAccount.StatusCode(), http.StatusNoContent, deletedAccount.Body)
+	renamed, err := client.REST().UpdateMemberWithResponse(ctx, avery, httpclient.UpdateMemberRequest{Name: "Blair"})
+	requireClientResponse(t, "rename member named inside a nested AND", err, renamed.StatusCode(), http.StatusOK, renamed.Body)
 	moved := getPage(t, client, "custom_review", nil)
 	requireDefinition(t, "definition keeps authored text after moves", moved.Definition, definition)
 	want := []httpclient.PageNotice{
 		{WidgetId: "food", Field: "filter", Message: `category path "Food" has no active category at or under it`},
+		{WidgetId: "food", Field: "filter", Message: `member "Avery" is not active`},
 		{WidgetId: "not_food", Field: "filter", Message: `category path "Food" has no active category at or under it; under not, the filter can match every row`},
 		{WidgetId: "not_pantry", Field: "filter", Message: fmt.Sprintf("account #%d is not active; under not, the filter can match every row", pantry)},
 		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: fmt.Sprintf("account #%d is not active", pantry)},
@@ -247,10 +250,10 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	reopened.Scenario().CategoryWithIntent("Food:Snacks", httpclient.CategoryEconomicIntentExpense)
 	recovered := getPage(t, reopened, "custom_review", nil)
 	requireDefinition(t, "unchanged after path reuse", recovered.Definition, definition)
-	if !reflect.DeepEqual(recovered.Notices, want[2:]) {
-		t.Fatalf("notices after path reuse = %+v, want only the deleted account references", recovered.Notices)
+	if wantRecovered := []httpclient.PageNotice{want[1], want[3], want[4]}; !reflect.DeepEqual(recovered.Notices, wantRecovered) {
+		t.Fatalf("notices after path reuse = %+v, want %+v", recovered.Notices, wantRecovered)
 	}
-	repaired := strings.NewReplacer(fmt.Sprintf("not account:#%d", pantry), "account:*", fmt.Sprintf(`"account:%d"`, pantry), `"other"`).Replace(definition)
+	repaired := strings.NewReplacer("member:Avery", "member:Blair", fmt.Sprintf("not account:#%d", pantry), "account:*", fmt.Sprintf(`"account:%d"`, pantry), `"other"`).Replace(definition)
 	putPage(t, reopened, "custom_review", repaired)
 	if notices := getPage(t, reopened, "custom_review", nil).Notices; len(notices) != 0 {
 		t.Fatalf("notices after repair = %+v", notices)
