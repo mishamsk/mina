@@ -1,4 +1,4 @@
-// The shell mounts only after these immutable settings have been read.
+// Currency-dependent views mount once the household settings are ready.
 let codes: { currency: string; country: string } | undefined;
 export const setHousehold = (currency: string, country: string): void => {
   codes = { currency, country };

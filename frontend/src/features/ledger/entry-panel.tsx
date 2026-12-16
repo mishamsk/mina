@@ -67,6 +67,7 @@ import type {
 import {
   deleteTransactionEntryDraft,
   readTransactionEntryDraft,
+  type SavedEntry,
   writeTransactionEntryDraft,
 } from "@/services/indexeddb";
 import {
@@ -339,7 +340,7 @@ const blankTabDraft = (): TransactionEntryTabDraft => ({
   amount: "",
   boughtAccountId: undefined,
   boughtAmount: "",
-  boughtCurrency: "EUR",
+  boughtCurrency: baseCurrency() === "EUR" ? "USD" : "EUR",
   categoryId: undefined,
   chargeAccountId: undefined,
   chargeAmount: "",
@@ -881,7 +882,7 @@ const migrateStoredTabDraft = (
 };
 
 const migrateStoredDraft = (
-  storedDraft: TransactionEntryDraft | TransactionEntryTabDraft | undefined,
+  storedDraft: SavedEntry | TransactionEntryTabDraft | undefined,
 ): TransactionEntryDraft => {
   const nextDraft = defaultDraft();
   if (!storedDraft) {
@@ -903,10 +904,10 @@ const migrateStoredDraft = (
         transfer: {
           ...migrateStoredTabDraft(storedDraft.tabs.transfer, "transfer"),
           chargeEnabled:
-            storedDraft.tabs.transfer.chargeEnabled ||
-            storedDraft.tabs.transfer.chargeAccountId !== undefined ||
-            Boolean(storedDraft.tabs.transfer.chargeAmount?.trim()) ||
-            storedDraft.tabs.transfer.chargeCategoryId !== undefined,
+            storedDraft.tabs.transfer?.chargeEnabled ||
+            storedDraft.tabs.transfer?.chargeAccountId !== undefined ||
+            Boolean(storedDraft.tabs.transfer?.chargeAmount?.trim()) ||
+            storedDraft.tabs.transfer?.chargeCategoryId !== undefined,
         },
         exchange: migrateStoredTabDraft(storedDraft.tabs.exchange, "exchange"),
       },
@@ -1213,6 +1214,28 @@ const draftUserInput = (draft: TransactionEntryDraft) => ({
     exchange: tabDraftUserInput(draft.tabs.exchange),
   },
 });
+
+// Only entered data should carry currencies across households at this origin.
+const savedEntry = (draft: TransactionEntryDraft): SavedEntry => {
+  const input = draftUserInput(draft);
+  const blank = draftUserInput(defaultDraft());
+  const tabs: SavedEntry["tabs"] = {};
+  for (const tab of entryTypes) {
+    if (
+      tab !== "advanced" &&
+      JSON.stringify(input.tabs[tab]) !== JSON.stringify(blank.tabs[tab])
+    ) {
+      tabs[tab] = draft.tabs[tab];
+    }
+  }
+  return {
+    activeTab: draft.activeTab,
+    tabs,
+    ...(JSON.stringify(input.advanced) === JSON.stringify(blank.advanced)
+      ? {}
+      : { advanced: draft.advanced }),
+  };
+};
 
 const draftHasUserInput = (
   draft: TransactionEntryDraft,
@@ -3393,7 +3416,7 @@ export const EntryPanel = ({
       setSaveDraftError(undefined);
       try {
         if (keep) {
-          await writeTransactionEntryDraft(draftForStorage(draft));
+          await writeTransactionEntryDraft(savedEntry(draftForStorage(draft)));
         } else {
           await deleteTransactionEntryDraft();
         }

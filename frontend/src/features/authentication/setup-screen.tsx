@@ -74,7 +74,7 @@ export const SetupScreen = ({
                       onChange={(event) =>
                         setCurrency(event.target.value.toUpperCase())
                       }
-                      disabled={submitting}
+                      readOnly={submitting}
                     />
                   </label>
                   <label className="grid gap-2 text-sm font-semibold">
@@ -87,7 +87,7 @@ export const SetupScreen = ({
                       onChange={(event) =>
                         setCountry(event.target.value.toUpperCase())
                       }
-                      disabled={submitting}
+                      readOnly={submitting}
                     />
                   </label>
                 </div>

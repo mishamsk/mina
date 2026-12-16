@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- After access is granted, restore confirmed setup or check it through REST. A cached start reads the codes through household config. Keep them in memory only. A current-generation initialization-required error clears the confirmation and gates the shell again.
+- After access is granted, restore confirmed setup or check it through REST. A cached start opens the shell while household config loads the codes into memory. A current-generation initialization-required error invalidates outstanding authentication checks, clears confirmation and gates the shell again. Setup completion reloads the requested location to discard previous household snapshots.
 - Generic transaction-entry launches carry no tab; ledger selects the saved draft tab or Spend. Entry tabs belong to saved drafts, not UI preferences.
 
 - Shortcut groups and help launches stay transient; closing help retains the launch opener for close-time focus restoration.

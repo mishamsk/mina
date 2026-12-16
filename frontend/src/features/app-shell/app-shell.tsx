@@ -641,6 +641,12 @@ export const AppShell = () => {
     entryModal.open || templateEditor.open,
   );
   const location = useLocation();
+  const needsHousehold =
+    !["/categories", "/members", "/tags", "/templates", "/status"].includes(
+      location.pathname,
+    ) ||
+    entryModal.open ||
+    Boolean(recurringDefinitionEditor.launch || templateEditor.launch);
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
@@ -1288,7 +1294,19 @@ export const AppShell = () => {
               }
               className="mx-auto flex w-full max-w-7xl flex-col gap-6"
             >
-              <Outlet />
+              {authentication.householdError ? (
+                <div role="alert">
+                  {authentication.householdError}
+                  <Button onClick={() => window.location.reload()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : null}
+              {authentication.householdReady || !needsHousehold ? (
+                <Outlet />
+              ) : !authentication.householdError ? (
+                <p role="status">Loading household settings…</p>
+              ) : null}
             </div>
             <div
               className={cn(
@@ -1372,7 +1390,7 @@ export const AppShell = () => {
       </main>
       <CommandPalette />
       <KeyboardShortcutsDialog />
-      {recurringDefinitionEditor.launch ? (
+      {authentication.householdReady && recurringDefinitionEditor.launch ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
           definition={recurringDefinitionEditor.launch.definition}
@@ -1412,7 +1430,7 @@ export const AppShell = () => {
           }
         />
       ) : null}
-      {templateEditor.launch ? (
+      {authentication.householdReady && templateEditor.launch ? (
         <TemplateEditorModal
           key={templateEditor.launch.key}
           launch={templateEditor.launch}
@@ -1458,7 +1476,7 @@ export const AppShell = () => {
         lookups={lookups.snapshot}
         lookupsErrorMessage={lookups.errorMessage}
         notice={entrySaveNotice}
-        open={entryModal.open}
+        open={authentication.householdReady && entryModal.open}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
         returnFocusTo={entryModal.launch?.opener}

@@ -10,6 +10,8 @@
 - Required-field validation focuses the first invalid field; a rejected login remains inline, clears the password, and returns focus to it.
 - Disable the form while a login request is pending so one submission owns its result.
 
+- Keep setup inputs read-only during submission so keyboard focus survives rejection.
+
 ## Boundaries
 
 - Owns: login and setup presentation, validation, and submission feedback.

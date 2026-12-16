@@ -17,15 +17,33 @@ test("setup survives reload and a different household at the same origin needs s
     await expect(currency).toHaveValue("USD");
     await expect(country).toHaveValue("US");
     await currency.fill("EUR");
+    await country.fill("D");
+    await country.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(country).toBeFocused();
     await country.fill("DE");
     await page.getByRole("button", { name: "Initialize household" }).click();
     await expect(
       page.getByRole("heading", { name: "Household", exact: true }),
     ).toBeVisible();
     await page.reload();
-    await expect(page.getByText("EUR", { exact: true })).toBeVisible();
-    await expect(page.getByText("DE", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Base currency")).toHaveCount(0);
+    for (const [label, value] of [
+      ["Base currency", "EUR"],
+      ["Inflation country", "DE"],
+    ] as const) {
+      const term = page.getByText(label, { exact: true });
+      await expect(term.locator("+ dd")).toHaveText(value);
+      await expect(page.getByLabel(label)).toHaveCount(0);
+    }
+
+    await page.goto(new URL("/transactions?entry=new:exchange", url).href);
+    await expect(page.getByLabel("Currency sold")).toHaveValue("EUR");
+    await expect(page.getByLabel("Currency bought")).toHaveValue("USD");
+    const editor = page.getByRole("dialog", { name: "Transaction editor" });
+    await editor.getByRole("tab", { name: "Spend", exact: true }).click();
+    await editor.getByLabel("Memo").fill("Saved EUR purchase");
+    await editor.getByLabel("Memo").press("Control+s");
+    await expect(editor).toHaveCount(0);
   } finally {
     await first.cleanup();
   }
@@ -38,6 +56,41 @@ test("setup survives reload and a different household at the same origin needs s
     await expect(
       page.getByRole("button", { name: "GBP display mode" }),
     ).toBeVisible();
+    await page.goto(new URL("/transactions?entry=new:income", url).href);
+    const editor = page.getByRole("dialog", { name: "Transaction editor" });
+    const currency = editor.getByLabel("Currency", { exact: true });
+    await expect(currency).toHaveValue("GBP");
+    await editor.getByRole("tab", { name: "Spend", exact: true }).click();
+    await expect(editor.getByLabel("Memo")).toHaveValue("Saved EUR purchase");
+    await expect(currency).toHaveValue("EUR");
+  } finally {
+    await next.cleanup();
+  }
+});
+
+test("setup in an open tab discards the previous household's month totals", async ({
+  page,
+}) => {
+  const first = await createTestBackend();
+  const url = new URL("/overview", first.baseURL);
+  const spend = page
+    .getByTestId("overview-pulse-tile")
+    .filter({ hasText: "Spend" })
+    .getByTestId("approximate-base-amount");
+  try {
+    await page.clock.setFixedTime(new Date("2026-05-20T12:00:00Z"));
+    await page.goto(url.href);
+    await expect(spend).toHaveText(/[1-9].*USD/);
+  } finally {
+    await first.cleanup();
+  }
+  const next = await createTestBackend({ fresh: true, port: url.port });
+  try {
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByLabel("Base currency").fill("EUR");
+    await page.getByRole("button", { name: "Initialize household" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(spend).toHaveText("≈ 0.00 EUR");
   } finally {
     await next.cleanup();
   }

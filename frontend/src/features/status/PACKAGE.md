@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- Show the exchange-rate backfill unit only after the household currency loads.
+
 - Audit rows share roving focus and focus-scoped hover-fill highlighting independently of the selected-entry tint; stable data markers resolve all rows for mutation focus recovery independently of their tab index.
 
 - The audit browser registers row keyboard help only while that tab is mounted.

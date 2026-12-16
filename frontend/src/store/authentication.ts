@@ -22,6 +22,8 @@ export type AuthenticationPhase =
   "unknown" | "disabled" | "unauthenticated" | "authenticated";
 
 interface AuthenticationState {
+  readonly householdReady: boolean;
+  readonly householdError: string | undefined;
   readonly initialized: boolean | undefined;
   readonly checkError: string | undefined;
   readonly phase: AuthenticationPhase;
@@ -29,6 +31,8 @@ interface AuthenticationState {
 }
 
 const initialAuthenticationState: AuthenticationState = {
+  householdReady: false,
+  householdError: undefined,
   initialized: undefined,
   checkError: undefined,
   phase: "unknown",
@@ -56,6 +60,8 @@ export const getAuthenticationSnapshot = () =>
 export const useAuthenticationView = () =>
   useAuthenticationStore(
     useShallow((state) => ({
+      householdReady: state.householdReady,
+      householdError: state.householdError,
       initialized: state.initialized,
       checkError: state.checkError,
       phase: state.phase,
@@ -79,13 +85,21 @@ export const initializeAuthenticationLifecycle = (): void => {
   configureAuthenticationLifecycle({
     getGeneration: getAuthenticationGeneration,
     onInvalid: setAuthenticationLost,
-    onInitializationRequired: () => setInitialization(false),
+    onInitializationRequired: () => {
+      advanceAuthenticationGeneration();
+      setInitialization(false);
+    },
   });
 };
 
 const setInitialization = (initialized: boolean): void => {
   useAuthenticationStore.setState(
-    { initialized, checkError: undefined },
+    {
+      initialized,
+      householdReady: initialized,
+      householdError: undefined,
+      checkError: undefined,
+    },
     false,
     "AuthenticationStore/setInitialization",
   );
@@ -96,38 +110,57 @@ const setInitialization = (initialized: boolean): void => {
 export const checkInitialization = async (): Promise<void> => {
   const generation = getAuthenticationGeneration();
   useAuthenticationStore.setState(
-    { initialized: undefined, checkError: undefined },
+    {
+      initialized: undefined,
+      householdReady: false,
+      householdError: undefined,
+      checkError: undefined,
+    },
     false,
     "AuthenticationStore/checkInitialization",
   );
   const cached = await readInitialization();
   if (generation !== getAuthenticationGeneration()) return;
   if (cached) {
-    const result = await listHouseholdConfig();
-    if (
-      generation !== getAuthenticationGeneration() ||
-      result.error?.error?.code === "initialization_required"
-    )
-      return;
-    const currency = result.data?.sections.find(
-      (r) => r.section === "base-currency",
-    )?.value.currency;
-    const country = result.data?.sections.find(
-      (r) => r.section === "inflation-country",
-    )?.value.country;
-    if (typeof currency === "string" && typeof country === "string") {
-      setHousehold(currency, country);
-      useAuthenticationStore.setState(
-        { initialized: true },
-        false,
-        "AuthenticationStore/restoreInitialization",
-      );
-      return;
-    }
-    checkFailed(result.error);
+    useAuthenticationStore.setState(
+      { initialized: true },
+      false,
+      "AuthenticationStore/restoreInitialization",
+    );
+    void loadHouseholdSettings(generation);
     return;
   }
   await readStatus(generation);
+};
+
+const loadHouseholdSettings = async (generation: number): Promise<void> => {
+  const result = await listHouseholdConfig();
+  if (generation !== getAuthenticationGeneration()) return;
+  const currency = result.data?.sections.find(
+    (r) => r.section === "base-currency",
+  )?.value.currency;
+  const country = result.data?.sections.find(
+    (r) => r.section === "inflation-country",
+  )?.value.country;
+  if (typeof currency === "string" && typeof country === "string") {
+    setHousehold(currency, country);
+    useAuthenticationStore.setState(
+      { householdReady: true },
+      false,
+      "AuthenticationStore/householdLoaded",
+    );
+    return;
+  }
+  useAuthenticationStore.setState(
+    {
+      householdError: apiErrorMessage(
+        result.error,
+        "Household settings could not be loaded.",
+      ),
+    },
+    false,
+    "AuthenticationStore/householdFailed",
+  );
 };
 const checkFailed = (error: unknown): void => {
   useAuthenticationStore.setState(
@@ -165,12 +198,13 @@ export const submitInitialization = async (
   });
   if (generation !== getAuthenticationGeneration()) return;
   if (result.data?.base_currency && result.data.inflation_country) {
-    setHousehold(result.data.base_currency, result.data.inflation_country);
-    setInitialization(true);
+    // Rebuild all in-memory resources before showing the new household's units.
+    await cacheInitialization(true).catch(() => undefined);
+    window.location.reload();
     return;
   }
   if (result.error?.error?.code === "conflict") {
-    await readStatus(generation);
+    window.location.reload();
     return;
   }
   return apiErrorMessage(result.error, "Household setup failed.");

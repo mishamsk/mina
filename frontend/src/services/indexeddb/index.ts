@@ -7,8 +7,14 @@ import {
 
 import type { TransactionEntryDraft, UiPreferences } from "@/models/ui-state";
 
+export interface SavedEntry {
+  readonly activeTab: TransactionEntryDraft["activeTab"];
+  readonly advanced?: TransactionEntryDraft["advanced"];
+  readonly tabs: Partial<TransactionEntryDraft["tabs"]>;
+}
+
 export interface StoredTransactionEntryDraft {
-  readonly draft: TransactionEntryDraft;
+  readonly draft: SavedEntry;
 }
 
 type TransactionEntryDraftStorageValue =
@@ -116,7 +122,7 @@ export const readTransactionEntryDraft = async (): Promise<
 };
 
 export const writeTransactionEntryDraft = async (
-  draft: TransactionEntryDraft,
+  draft: SavedEntry,
 ): Promise<void> => {
   const database = await openMinaUiDb();
   await database.put(transactionEntryStoreName, { draft }, transactionEntryKey);
