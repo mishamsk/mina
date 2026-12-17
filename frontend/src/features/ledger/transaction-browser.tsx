@@ -226,6 +226,7 @@ interface TransactionBrowserProps {
   readonly pageStale?: boolean;
   readonly pageSize: number;
   readonly refreshErrorMessage: string | undefined;
+  readonly amountEditPage?: string;
   readonly selectableTransactions: ReadonlyMap<number, Transaction>;
   readonly selectedTransactionIds: ReadonlySet<number>;
   readonly selectedTransactions: readonly Transaction[];
@@ -518,6 +519,7 @@ const TagChipsLine = ({
 };
 
 interface AmountEditorRetention {
+  readonly page: string | undefined;
   readonly records: readonly [JournalRecord, JournalRecord];
   readonly transaction: Transaction;
 }
@@ -663,6 +665,7 @@ export const TransactionBrowser = ({
   pageStale = false,
   pageSize,
   refreshErrorMessage,
+  amountEditPage,
   selectableTransactions,
   selectedTransactionIds,
   selectedTransactions,
@@ -1824,6 +1827,10 @@ export const TransactionBrowser = ({
                   const selected = selectedTransactionIds.has(
                     transaction.transaction_id,
                   );
+                  const canRetryAmount =
+                    amountEditPage !== undefined &&
+                    retainedAmountEditorRecords?.page === amountEditPage &&
+                    transaction.lifecycle_status === "active";
                   const amountEditable =
                     editableAmountRecords !== undefined &&
                     (retainedAmountEditorRecords !== undefined ||
@@ -2069,7 +2076,7 @@ export const TransactionBrowser = ({
                           {editMode && amountEditable ? (
                             <TransactionAmountInput
                               disabled={
-                                !selectable ||
+                                (!selectable && !canRetryAmount) ||
                                 simpleAmountRecords === undefined ||
                                 pendingDockTransactionIds.has(
                                   transaction.transaction_id,
@@ -2095,6 +2102,7 @@ export const TransactionBrowser = ({
                                     next.delete(transaction.transaction_id);
                                   } else if (pending && simpleAmountRecords) {
                                     next.set(transaction.transaction_id, {
+                                      page: amountEditPage,
                                       records: simpleAmountRecords,
                                       transaction,
                                     });

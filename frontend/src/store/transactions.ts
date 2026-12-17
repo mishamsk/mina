@@ -548,7 +548,7 @@ export const setFeaturedBalancesError = (errorMessage: string): void => {
   );
 };
 
-/** A missing saved reference invalidates every cached offset for that filter in this scope. */
+/** Automatic saved-filter prefill invalidates every cached offset for that filter in this scope. */
 export const evictTransactionFilterPages = (
   filterText: string,
   memberScope?: string,

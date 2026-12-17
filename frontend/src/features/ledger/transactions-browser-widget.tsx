@@ -306,6 +306,7 @@ export const TransactionsBrowserWidget = ({
     <div className="grid min-h-0 min-w-0 flex-1 gap-6">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <TransactionBrowser
+          amountEditPage={browser.amountEditPage}
           ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           confirmingProjectionDefinitionId={
