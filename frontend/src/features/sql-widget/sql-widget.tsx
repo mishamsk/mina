@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import { type SqlWidgetConfig, type SqlWidgetResult } from "@/api";
@@ -245,6 +245,23 @@ const Trend = ({
   columns,
   rows,
 }: SqlWidgetResult & { title: string }) => {
+  // Recharts retains cursor coordinates when the periods move. Reset the
+  // chart on a new timeline, keeping focus only if it was on the old SVG.
+  const restoreFocus = useRef(false);
+  const chartRef = useCallback((svg: SVGSVGElement | null) => {
+    if (!svg) return;
+    if (restoreFocus.current) {
+      // Let the automatic Y axis width settle before focus places the cursor.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          svg.focus({ preventScroll: true });
+        }
+      });
+    }
+    return () => {
+      restoreFocus.current = document.activeElement === svg;
+    };
+  }, []);
   const config: ChartConfig = {};
   const series = columns.slice(1).map(({ name }, i) => {
     const key = "s" + String(i);
@@ -294,6 +311,8 @@ const Trend = ({
         className="aspect-auto h-64 w-full"
       >
         <LineChart
+          key={rows.map((row) => row[0]).join(",")}
+          ref={chartRef}
           aria-label={title}
           data={points}
           accessibilityLayer
