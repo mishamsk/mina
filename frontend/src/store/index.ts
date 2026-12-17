@@ -199,11 +199,12 @@ export type {
 export {
   clearLedgerLookupsLoading,
   clearTransactionPageLoading,
-  evictTransactionFilterPages,
+  freshTransactionPage,
   getTransactionsSnapshot,
   invalidateTransactionPages,
   invalidateTransactionPagesPreservingSnapshots,
   markOtherTransactionPagesStale,
+  markTransactionFilterPagesStale,
   markTransactionPageStale,
   setFeaturedBalances,
   setFeaturedBalancesError,

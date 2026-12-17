@@ -161,6 +161,7 @@ export const TransactionBrowserToolbar = ({
   useLayoutEffect(() => {
     const previousEditMode = previousEditModeRef.current;
     previousEditModeRef.current = editMode;
+    if (previousEditMode === editMode) return;
     if (editMode) {
       const frame = window.requestAnimationFrame(() => {
         setFilterBarOpen(false);

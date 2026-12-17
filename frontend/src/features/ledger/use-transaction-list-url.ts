@@ -9,7 +9,7 @@ import {
   type TransactionFilters,
   withoutTransactionFilterMembership,
 } from "@/models/transaction-filters";
-import { evictTransactionFilterPages } from "@/store";
+import { markTransactionFilterPagesStale } from "@/store";
 
 import {
   prefillTransactionListUrl,
@@ -50,7 +50,8 @@ export const useTransactionListUrl = (
         const { filterText } = member
           ? withMemberScope(member.name, filters)
           : filters;
-        if (filterText) evictTransactionFilterPages(filterText, memberScope);
+        if (filterText)
+          markTransactionFilterPagesStale(filterText, memberScope);
       }
       setSearchParams(prefilled, { replace: true });
     }

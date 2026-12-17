@@ -28,6 +28,7 @@ test("edit mode replaces a common account across selected transactions", async (
     .getByRole("checkbox", { name: "Select page transactions" })
     .click();
 
+  await rows.first().getByRole("checkbox").click();
   const dock = page.getByTestId("transaction-edit-dock");
   await dock.getByRole("button", { name: "Replace account" }).click();
   const editor = page.getByTestId("edit-dock-editor");
@@ -48,9 +49,14 @@ test("edit mode replaces a common account across selected transactions", async (
     name: "Replace account?",
   });
   await expect(confirmation).toContainText(
+    "1 record across 1 transaction will change.",
+  );
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await rows.first().getByRole("checkbox").click();
+  await editor.getByRole("button", { name: "Review replacement" }).click();
+  await expect(confirmation).toContainText(
     "2 records across 2 transactions will change.",
   );
-
   await confirmation
     .getByRole("button", { name: "Replace account", exact: true })
     .click();
