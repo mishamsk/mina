@@ -208,7 +208,7 @@ const Table = ({
                   >
                     <span
                       aria-hidden
-                      className="hidden text-left font-bold @max-md:inline"
+                      className="hidden max-w-1/2 shrink-0 text-left font-bold @max-md:inline"
                     >
                       {name}
                     </span>
@@ -302,10 +302,14 @@ const Trend = ({
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="index"
+            tickLine={false}
+            axisLine={false}
             tickFormatter={(i) => points[Number(i)]?.period ?? ""}
             minTickGap={12}
           />
           <YAxis
+            tickLine={false}
+            axisLine={false}
             width="auto"
             tickFormatter={(value: number) => numbers.format(value)}
           />
