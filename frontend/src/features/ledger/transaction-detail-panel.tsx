@@ -40,6 +40,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   getCommandPaletteSnapshot,
+  getTransactionEntryPanelSnapshot,
   type LedgerLookupsSnapshot,
   openNewRecurringDefinitionEditor,
   openNewTemplateEditor,
@@ -1019,7 +1020,11 @@ export const TransactionDetailPanel = ({
     }
     const focusSource = document.activeElement;
     const frame = window.requestAnimationFrame(() => {
-      if (getCommandPaletteSnapshot().open) return;
+      if (
+        getCommandPaletteSnapshot().open ||
+        getTransactionEntryPanelSnapshot().open
+      )
+        return;
       if (
         document.activeElement instanceof HTMLElement &&
         document.activeElement !== document.body &&

@@ -164,7 +164,7 @@ const trimmedValue = (value: string | undefined): string | undefined => {
 };
 
 const uniqueSortedStrings = (values: readonly string[]): readonly string[] =>
-  [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort(
+  [...new Set(values.map(trimFilterBoundary).filter(Boolean))].sort(
     (left, right) => left.localeCompare(right),
   );
 
@@ -800,7 +800,7 @@ const membershipTerms = (
     !membershipFields.has(field) ||
     terms.some((candidate) => candidate.field !== field) ||
     (entityMembershipFields.has(field) &&
-      terms.some((candidate) => candidate.value.trim() === ""))
+      terms.some((candidate) => trimFilterBoundary(candidate.value) === ""))
   ) {
     return undefined;
   }

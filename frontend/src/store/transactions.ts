@@ -548,6 +548,45 @@ export const setFeaturedBalancesError = (errorMessage: string): void => {
   );
 };
 
+/** A missing saved reference invalidates every cached offset for that filter in this scope. */
+export const evictTransactionFilterPages = (
+  filterText: string,
+  memberScope?: string,
+): void => {
+  useTransactionsStore.setState(
+    (state) => {
+      const pages = { ...state.pages };
+      const pageErrors = { ...state.pageErrors };
+      const stalePageKeys = { ...state.stalePageKeys };
+      const refreshFailedPageKeys = { ...state.refreshFailedPageKeys };
+      for (const [key, { params }] of Object.entries(pages)) {
+        if (
+          params.memberScope !== memberScope ||
+          params.filters?.filterText !== filterText
+        )
+          continue;
+        delete pages[key];
+        delete pageErrors[key];
+        delete stalePageKeys[key];
+        delete refreshFailedPageKeys[key];
+      }
+      const lastLoadedPageKey = state.lastLoadedPageKey;
+      return {
+        pages,
+        pageErrors,
+        stalePageKeys,
+        refreshFailedPageKeys,
+        lastLoadedPageKey:
+          lastLoadedPageKey && pages[lastLoadedPageKey]
+            ? lastLoadedPageKey
+            : undefined,
+      };
+    },
+    false,
+    "TransactionsStore/evictTransactionFilterPages",
+  );
+};
+
 export const invalidateTransactionPages = (): void => {
   useTransactionsStore.setState(
     (state) => ({
