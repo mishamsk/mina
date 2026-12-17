@@ -123,6 +123,16 @@ export const transactionPageRequestKey = (
   params: TransactionsPageParams,
 ): string => transactionPageKey(params);
 
+export const freshTransactionPage = (
+  key: string,
+  state = getTransactionsSnapshot(),
+) =>
+  state.stalePageKeys[key] ||
+  state.pageErrors[key] ||
+  state.loadingPageKey === key
+    ? undefined
+    : state.pages[key];
+
 export const useTransactionPageView = (
   params: TransactionsPageParams,
   displayedKey: string | undefined,
@@ -134,6 +144,7 @@ export const useTransactionPageView = (
       const snapshot = key ? state.pages[key] : undefined;
       const retained = displayedKey ? state.pages[displayedKey] : undefined;
       return {
+        freshSnapshot: key ? freshTransactionPage(key, state) : undefined,
         displayedSnapshot:
           snapshot ??
           (retained?.params.memberScope === params.memberScope
@@ -549,7 +560,7 @@ export const setFeaturedBalancesError = (errorMessage: string): void => {
 };
 
 /** Automatic saved-filter prefill invalidates every cached offset for that filter in this scope. */
-export const evictTransactionFilterPages = (
+export const markTransactionFilterPagesStale = (
   filterText: string,
   memberScope?: string,
 ): void => {
@@ -559,31 +570,22 @@ export const evictTransactionFilterPages = (
       const pageErrors = { ...state.pageErrors };
       const stalePageKeys = { ...state.stalePageKeys };
       const refreshFailedPageKeys = { ...state.refreshFailedPageKeys };
-      for (const [key, { params }] of Object.entries(pages)) {
+      for (const [key, page] of Object.entries(pages)) {
         if (
-          params.memberScope !== memberScope ||
-          params.filters?.filterText !== filterText
+          page.params.memberScope !== memberScope ||
+          page.params.filters?.filterText !== filterText
         )
           continue;
-        delete pages[key];
+        // Give this visit a distinct snapshot so an older refresh cannot certify it.
+        pages[key] = { ...page };
+        stalePageKeys[key] = true;
         delete pageErrors[key];
-        delete stalePageKeys[key];
         delete refreshFailedPageKeys[key];
       }
-      const lastLoadedPageKey = state.lastLoadedPageKey;
-      return {
-        pages,
-        pageErrors,
-        stalePageKeys,
-        refreshFailedPageKeys,
-        lastLoadedPageKey:
-          lastLoadedPageKey && pages[lastLoadedPageKey]
-            ? lastLoadedPageKey
-            : undefined,
-      };
+      return { pages, pageErrors, stalePageKeys, refreshFailedPageKeys };
     },
     false,
-    "TransactionsStore/evictTransactionFilterPages",
+    "TransactionsStore/markTransactionFilterPagesStale",
   );
 };
 

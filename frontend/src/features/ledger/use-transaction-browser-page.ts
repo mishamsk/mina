@@ -44,15 +44,13 @@ import {
   refreshMountedRecurringDefinitions,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
-import {
-  type TransactionFilters,
-  transactionFilterSignature,
-} from "@/models/transaction-filters";
+import type { TransactionFilters } from "@/models/transaction-filters";
 import type {
   TransactionSort,
   TransactionSortDirection,
 } from "@/models/transaction-sorting";
 import {
+  freshTransactionPage,
   invalidateTransactionPages,
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
@@ -247,23 +245,29 @@ export const useTransactionBrowserPage = ({
       : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
-  // A retained page can remain visible while a different query loads.
-  const eligibleRows =
-    ready &&
-    displayedSnapshot &&
-    displayedSnapshot.params.memberScope === memberScope &&
-    transactionFilterSignature(displayedSnapshot.params.filters) ===
-      transactionFilterSignature(filters)
-      ? transactions
+  // Retained rows provide continuity only. Recheck the same revision at event time.
+  const editablePage =
+    editMode && displayedSnapshot === pageResource.freshSnapshot
+      ? displayedSnapshot
       : undefined;
+  const requestKey = transactionPageKey(params);
+  const isCurrentResult = useCallback(
+    () =>
+      Boolean(
+        editablePage &&
+        canChangeList() &&
+        freshTransactionPage(requestKey) === editablePage,
+      ),
+    [canChangeList, editablePage, requestKey],
+  );
   const selectableTransactions = useMemo(
     () =>
       new Map(
-        (eligibleRows ?? [])
+        (editablePage?.transactions ?? [])
           .filter((row) => row.lifecycle_status === "active")
           .map((row) => [row.transaction_id, row]),
       ),
-    [eligibleRows],
+    [editablePage],
   );
   const selectedTransactions = useMemo(
     () =>
@@ -277,7 +281,7 @@ export const useTransactionBrowserPage = ({
     setPreviousSelectionPage(selectionPage);
     if (selectedTransactionIds.size) setSelectedTransactionIds(new Set());
   } else if (
-    ready &&
+    editablePage &&
     selectedTransactions.length !== selectedTransactionIds.size
   ) {
     setSelectedTransactionIds(
@@ -397,25 +401,27 @@ export const useTransactionBrowserPage = ({
 
   const toggleTransactionSelection = useCallback(
     (id: number) => {
-      if (!selectableTransactions.has(id)) return;
+      if (!isCurrentResult() || !selectableTransactions.has(id)) return;
       setSelectedTransactionIds((current) => {
         const next = new Set(current);
         if (!next.delete(id)) next.add(id);
         return next;
       });
     },
-    [selectableTransactions],
+    [isCurrentResult, selectableTransactions],
   );
   const selectPageTransactions = useCallback(() => {
-    setSelectedTransactionIds(new Set(selectableTransactions.keys()));
-  }, [selectableTransactions]);
+    if (isCurrentResult())
+      setSelectedTransactionIds(new Set(selectableTransactions.keys()));
+  }, [isCurrentResult, selectableTransactions]);
   const selectTransactionRange = useCallback(
     (ids: readonly number[]) => {
+      if (!isCurrentResult()) return;
       setSelectedTransactionIds(
         new Set(ids.filter((id) => selectableTransactions.has(id))),
       );
     },
-    [selectableTransactions],
+    [isCurrentResult, selectableTransactions],
   );
   const togglePageTransactionSelection = useCallback(() => {
     if (selectedTransactionIds.size === selectableTransactions.size)
@@ -858,17 +864,11 @@ export const useTransactionBrowserPage = ({
 
   const requireCurrentSelection = useCallback(
     (rows: readonly Transaction[]) => {
-      if (
-        !canChangeList() ||
-        !rows.length ||
-        rows.some(
-          (row) => selectableTransactions.get(row.transaction_id) !== row,
-        )
-      ) {
+      if (!isCurrentResult() || !rows.length || rows !== selectedTransactions) {
         throw new Error("The transaction selection is no longer current.");
       }
     },
-    [canChangeList, selectableTransactions],
+    [isCurrentResult, selectedTransactions],
   );
 
   const updateTransactionsEditReferences = useCallback(
@@ -1213,10 +1213,12 @@ export const useTransactionBrowserPage = ({
     pageStale: pageResource.stale,
     selectPageTransactions,
     selectTransactionRange,
-    selectedTransactionIds: ready ? selectedTransactionIds : new Set<number>(),
+    selectedTransactionIds: editablePage
+      ? selectedTransactionIds
+      : new Set<number>(),
     selectedTransactions,
     selectableTransactions,
-    amountEditPage: eligibleRows ? selectionPage : undefined,
+    amountEditPage: editablePage ? selectionPage : undefined,
     setPage,
     setPageSize,
     setSort,
