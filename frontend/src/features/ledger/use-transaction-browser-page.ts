@@ -366,6 +366,7 @@ export const useTransactionBrowserPage = ({
   useLayoutEffect(() => {
     if (
       !editMode ||
+      historyNavigationRef.current ||
       !historical ||
       !pageResource.snapshot ||
       selectedTransactionId ||
@@ -1215,6 +1216,7 @@ export const useTransactionBrowserPage = ({
     selectedTransactionIds: ready ? selectedTransactionIds : new Set<number>(),
     selectedTransactions,
     selectableTransactions,
+    amountEditPage: eligibleRows ? selectionPage : undefined,
     setPage,
     setPageSize,
     setSort,

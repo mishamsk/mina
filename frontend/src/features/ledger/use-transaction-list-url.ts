@@ -9,7 +9,7 @@ import {
   type TransactionFilters,
   withoutTransactionFilterMembership,
 } from "@/models/transaction-filters";
-import { evictTransactionFilterPages, getPagesSnapshot } from "@/store";
+import { evictTransactionFilterPages } from "@/store";
 
 import {
   prefillTransactionListUrl,
@@ -45,16 +45,8 @@ export const useTransactionListUrl = (
       prefilled !== locationSearchParams &&
       readLiveSearchParams().toString() === locationSearchParams.toString()
     ) {
-      const record =
-        getPagesSnapshot().records[member ? "member" : "transactions"]?.record;
-      if (
-        record?.notices.some(
-          (n) =>
-            n.widget_id === record.definition.primary_widget &&
-            n.field === "filter",
-        )
-      ) {
-        const filters = readTransactionFiltersFromSearchParams(prefilled);
+      const filters = readTransactionFiltersFromSearchParams(prefilled);
+      if (filters.filterText) {
         const { filterText } = member
           ? withMemberScope(member.name, filters)
           : filters;

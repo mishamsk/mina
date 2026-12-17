@@ -279,6 +279,7 @@ export const MemberTransactions = ({
         tabIndex={-1}
       >
         <TransactionBrowser
+          amountEditPage={browser.amountEditPage}
           ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           editMode={browser.editMode}
