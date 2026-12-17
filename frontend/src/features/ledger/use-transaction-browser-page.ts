@@ -44,7 +44,10 @@ import {
   refreshMountedRecurringDefinitions,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
-import type { TransactionFilters } from "@/models/transaction-filters";
+import {
+  type TransactionFilters,
+  transactionFilterSignature,
+} from "@/models/transaction-filters";
 import type {
   TransactionSort,
   TransactionSortDirection,
@@ -244,14 +247,23 @@ export const useTransactionBrowserPage = ({
       : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
+  // A retained page can remain visible while a different query loads.
+  const eligibleRows =
+    ready &&
+    displayedSnapshot &&
+    displayedSnapshot.params.memberScope === memberScope &&
+    transactionFilterSignature(displayedSnapshot.params.filters) ===
+      transactionFilterSignature(filters)
+      ? transactions
+      : undefined;
   const selectableTransactions = useMemo(
     () =>
       new Map(
-        (transactions ?? [])
+        (eligibleRows ?? [])
           .filter((row) => row.lifecycle_status === "active")
           .map((row) => [row.transaction_id, row]),
       ),
-    [transactions],
+    [eligibleRows],
   );
   const selectedTransactions = useMemo(
     () =>
@@ -264,7 +276,10 @@ export const useTransactionBrowserPage = ({
   if (selectionPage !== previousSelectionPage) {
     setPreviousSelectionPage(selectionPage);
     if (selectedTransactionIds.size) setSelectedTransactionIds(new Set());
-  } else if (selectedTransactions.length !== selectedTransactionIds.size) {
+  } else if (
+    ready &&
+    selectedTransactions.length !== selectedTransactionIds.size
+  ) {
     setSelectedTransactionIds(
       new Set(selectedTransactions.map((row) => row.transaction_id)),
     );
@@ -840,8 +855,24 @@ export const useTransactionBrowserPage = ({
     [displayedPageParams, removeSelectedTransaction],
   );
 
+  const requireCurrentSelection = useCallback(
+    (rows: readonly Transaction[]) => {
+      if (
+        !canChangeList() ||
+        !rows.length ||
+        rows.some(
+          (row) => selectableTransactions.get(row.transaction_id) !== row,
+        )
+      ) {
+        throw new Error("The transaction selection is no longer current.");
+      }
+    },
+    [canChangeList, selectableTransactions],
+  );
+
   const updateTransactionsEditReferences = useCallback(
     async (transactions: readonly Transaction[], update: EditDockUpdate) => {
+      requireCurrentSelection(transactions);
       if (update.kind === "account") {
         const result = await replaceTransactionAccount(
           transactions.map((transaction) => transaction.transaction_id),
@@ -952,7 +983,12 @@ export const useTransactionBrowserPage = ({
           : "success",
       );
     },
-    [displayedPageParams, lookups.snapshot?.accounts, showNotice],
+    [
+      displayedPageParams,
+      lookups.snapshot?.accounts,
+      requireCurrentSelection,
+      showNotice,
+    ],
   );
 
   const updateTransactionsEditRecordState = useCallback(
@@ -965,6 +1001,7 @@ export const useTransactionBrowserPage = ({
           }
         | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
     ) => {
+      requireCurrentSelection(selected);
       const accountsById = new Map(
         lookups.snapshot?.accounts.map((account) => [
           account.account_id,
@@ -1015,7 +1052,12 @@ export const useTransactionBrowserPage = ({
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
     },
-    [displayedPageParams, lookups.snapshot?.accounts, showNotice],
+    [
+      displayedPageParams,
+      lookups.snapshot?.accounts,
+      requireCurrentSelection,
+      showNotice,
+    ],
   );
 
   const setPage = useCallback(
@@ -1170,7 +1212,7 @@ export const useTransactionBrowserPage = ({
     pageStale: pageResource.stale,
     selectPageTransactions,
     selectTransactionRange,
-    selectedTransactionIds,
+    selectedTransactionIds: ready ? selectedTransactionIds : new Set<number>(),
     selectedTransactions,
     selectableTransactions,
     setPage,

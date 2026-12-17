@@ -2069,7 +2069,7 @@ export const TransactionBrowser = ({
                           {editMode && amountEditable ? (
                             <TransactionAmountInput
                               disabled={
-                                transaction.lifecycle_status !== "active" ||
+                                !selectable ||
                                 simpleAmountRecords === undefined ||
                                 pendingDockTransactionIds.has(
                                   transaction.transaction_id,

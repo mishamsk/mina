@@ -13,7 +13,6 @@ import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
-  addRequiredTransactionFilterMembership,
   addTransactionFilterMembership,
   emptyTransactionFilters,
   transactionFilterRows,
@@ -39,17 +38,10 @@ import {
 } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import { useTransactionListUrl } from "./use-transaction-list-url";
-
-const withMemberScope = (
-  memberName: string,
-  filters: TransactionFilters,
-): TransactionFilters =>
-  addRequiredTransactionFilterMembership(
-    withoutTransactionFilterMembership(filters, "member"),
-    "member",
-    memberName,
-  );
+import {
+  useTransactionListUrl,
+  withMemberScope,
+} from "./use-transaction-list-url";
 
 const withoutMemberScope = (filters: TransactionFilters): TransactionFilters =>
   withoutTransactionFilterMembership(filters, "member");
@@ -62,8 +54,8 @@ export const MemberTransactions = ({
   readonly member: Member;
 }) => {
   const memberName = member.name;
-  const { searchParams, setSearchParams, ready } =
-    useTransactionListUrl(config);
+  const { searchParams, setSearchParams, ready, memberScope } =
+    useTransactionListUrl(config, member);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -80,12 +72,12 @@ export const MemberTransactions = ({
   const filterRowsEditable =
     ready && transactionFilterRows(pageFilters) !== undefined;
   const filters = useMemo(
-    () => withMemberScope(memberName, pageFilters),
-    [memberName, pageFilters],
+    () => withMemberScope(memberName, urlFilters),
+    [memberName, urlFilters],
   );
   const browser = useTransactionBrowserPage({
     ready,
-    memberScope: JSON.stringify([member.member_id, member.name]),
+    memberScope,
     filterError,
     filters,
     searchParams,

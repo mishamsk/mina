@@ -199,6 +199,7 @@ export type {
 export {
   clearLedgerLookupsLoading,
   clearTransactionPageLoading,
+  evictTransactionFilterPages,
   getTransactionsSnapshot,
   invalidateTransactionPages,
   invalidateTransactionPagesPreservingSnapshots,
