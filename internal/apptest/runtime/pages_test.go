@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,7 +61,8 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 	ctx := context.Background()
 	defaultView := httpclient.PageViewModeDefault
 
-	if pages := listPages(t, client); !reflect.DeepEqual(pages, []httpclient.PageSummary{{Id: "overview", Title: "Overview", Source: httpclient.PageSourceDefault}}) {
+	pages := listPages(t, client)
+	if len(pages) != len(builtinPageCatalog) || pages[0] != (httpclient.PageSummary{Id: "overview", Title: "Overview", Source: httpclient.PageSourceDefault}) {
 		t.Fatalf("pages on an empty store = %+v", pages)
 	}
 	initial := getPage(t, client, "overview", nil)
@@ -101,7 +103,7 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 	putPage(t, client, "custom_alpha", `{"id":"custom_alpha","title":"review","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
 	putPage(t, client, "custom_a", `{"id":"custom_a","title":"Σ","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
 	putPage(t, client, "custom_b", `{"id":"custom_b","title":"ς","widgets":[{"id":"pulse","kind":"month_pulse","config":{}}]}`)
-	wantOrder := []string{"overview", "custom_review", "custom_alpha", "custom_budget", "custom_a", "custom_b"}
+	wantOrder := append(slices.Clone(builtinPageCatalog), "custom_review", "custom_alpha", "custom_budget", "custom_a", "custom_b")
 	gotOrder := []string{}
 	for _, page := range listPages(t, client) {
 		gotOrder = append(gotOrder, page.Id)
@@ -119,7 +121,6 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 	}{
 		{id: "custom_review", params: &httpclient.GetPageParams{View: &defaultView}},
 		{id: "custom_missing"},
-		{id: "accounts"},
 		{id: "unknown"},
 	} {
 		missing, err := client.REST().GetPageWithResponse(ctx, read.id, read.params)
@@ -171,7 +172,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "missing contributor account", body: widget("flow_report", `{"breakdown":"accounts","excluded_contributor_id":["other","account:999"]}`), fragment: "widgets[0].config.excluded_contributor_id[1]: account #999 is not active"},
 		{name: "null field", body: widget("flow_report", `{"grain":null}`), fragment: "widgets[0].config.grain"},
 		{name: "non-empty empty config", body: widget("balances", `{"x":1}`), fragment: "widgets[0].config.x"},
-		{name: "unsupported kind", body: widget("account_list", `{}`), fragment: "widgets[0]"},
+		{name: "unsupported kind", body: widget("unknown_widget", `{}`), fragment: `widgets[0].kind: unsupported widget kind "unknown_widget"`},
 		{name: "full transactions form", body: widget("transactions", `{"form":"full"}`), fragment: "widgets[0].config"},
 		{name: "preview limit above eight", body: widget("transactions", `{"form":"preview","limit":9}`), fragment: "widgets[0].config.limit"},
 		{name: "filter syntax", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:"}`), fragment: "widgets[0].config.filter"},
@@ -179,7 +180,6 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "unresolved filter name", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:\"Food:Groceries\""}`), fragment: `widgets[0].config.filter: category "Food:Groceries" is not active`},
 		{name: "unpopulated filter path", body: widget("transactions", `{"form":"preview","limit":3,"filter":"not tag:\"Trips:*\""}`), fragment: `widgets[0].config.filter: tag path "Trips" has no active tag at or under it`},
 		{name: "path and body IDs differ", id: "custom_review", body: valid, fragment: "id:"},
-		{name: "unsupported built-in page", id: "accounts", body: `{"id":"accounts","title":"Accounts","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id:"},
 		{name: "custom ID pattern", id: "Custom_X", body: `{"id":"Custom_X","title":"X","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "id:"},
 		{name: "blank title", body: `{"id":"overview","title":"  ","widgets":[{"id":"w","kind":"balances","config":{}}]}`, fragment: "title"},
 		{name: "no widgets", body: `{"id":"overview","title":"Overview","widgets":[]}`, fragment: "widgets"},

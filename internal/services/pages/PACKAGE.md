@@ -7,8 +7,10 @@
 ## Implicit Contracts
 
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
-- All fifteen built-in IDs are reserved; only IDs with a default in `builtinDefinitions` are served or stored. A stored row replaces the default whole and stays until deleted, even when identical.
+- Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - Widget kinds keep their configuration rules in `widgetKinds` and their placement in `checkPlacement`; adding a kind changes neither the table nor stored layouts.
+- Editability follows the kind and form: the six management lists and full Transactions are editors, and a page holds at most one, checked before and apart from each page's composition.
+- Detail pages validate their flow report against the route's scope kind, so a Category leaf needs the Accounts breakdown and a Category group names child categories by a path containing both group and child; the Member template rejects member filter terms because the route supplies the member.
 - Writes check references while holding the shared reference lease through the upsert, and reject the first unresolved one by indexed field. Reads and validation report each distinct problem once per widget and field as notices and warnings without changing the document.
 - References use IDs, exact names, or at-or-under paths per [hierarchy semantics](../../../docs/hierarchy-semantics.md); filter terms come from the transaction DSL parser, and flow-report checks come from `dataaggregates`, and saved previews take 1–8 rows. Saved exclusions must match the report breakdown.
 - A future anchor date is rejected only on save; the omitted CPI base is never written, so it keeps following the latest published month.

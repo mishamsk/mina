@@ -1048,13 +1048,14 @@ export const CommandPalette = () => {
         }
         closeCommandPalette();
         if (!isCurrent) {
-          void navigate(to);
+          // Commit a bare re-entry before the previous controls can take input.
+          void navigate(to, { flushSync: to === location.pathname });
         }
         return;
       }
       closeCommandPalette();
     },
-    [commandIsCurrent, navigate],
+    [commandIsCurrent, location.pathname, navigate],
   );
 
   const activateTransaction = useCallback(

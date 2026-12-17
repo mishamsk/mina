@@ -32,15 +32,17 @@ const widgetRows = (
 };
 
 /** Saved references that no longer resolve, above the widget's usual result or error. */
-const WidgetNotices = ({
+export const WidgetNotices = ({
   notices,
 }: {
   readonly notices: readonly PageNotice[];
 }) => (
+  // A capped, scrollable list leaves room for the widget below on fixed-height pages.
   <ul
-    className="flex flex-col gap-1 border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm"
+    className="flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm sm:max-md:max-h-16"
     aria-label="Saved configuration warnings"
     data-testid="widget-notices"
+    tabIndex={0}
   >
     {notices.map((notice) => (
       <li key={`${notice.field}:${notice.message}`} className="flex gap-2">
@@ -54,12 +56,17 @@ const WidgetNotices = ({
   </ul>
 );
 
-/** On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never remounts it. */
+/**
+ * On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never
+ * remounts it. A full-width wrapper leaves layout to the page, so fixed-height pages still size their table.
+ */
 const HostedWidget = ({
   notices,
   pageId,
+  shared = false,
   widget,
 }: {
+  readonly shared?: boolean;
   readonly notices: readonly PageNotice[] | undefined;
   readonly pageId: string;
   readonly widget: PageWidget;
@@ -76,7 +83,7 @@ const HostedWidget = ({
   );
   return (
     <div
-      className="flex min-w-0 flex-col gap-3"
+      className={shared ? "flex min-w-0 flex-col gap-3" : "contents"}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
     >
       {widgetNotices.length > 0 ? (
@@ -123,6 +130,7 @@ const WidgetRows = ({
             <HostedWidget
               notices={notices}
               pageId={definition.id}
+              shared
               widget={widget}
             />
           </div>

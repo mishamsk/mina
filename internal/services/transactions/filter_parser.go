@@ -372,7 +372,7 @@ func validFilterEnumValue(field FilterField, value string) bool {
 	case FilterFieldRole:
 		return validRecordRole(RecordRole(value))
 	case FilterFieldClass:
-		return validTransactionClass(TransactionClass(value))
+		return ValidTransactionClass(TransactionClass(value))
 	case FilterFieldLifecycle:
 		return validLifecycleStatus(LifecycleStatus(value))
 	case FilterFieldSettlement:

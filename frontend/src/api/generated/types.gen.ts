@@ -1553,7 +1553,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1571,7 +1571,7 @@ export type PageDefinition = {
     widgets: Array<PageWidget>;
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget;
 
 /**
  * Unique within the page; keys the widget's state, URL parameters and notices.
@@ -1584,7 +1584,7 @@ export type PageWidgetId = string;
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * The Household flow report.
+ * The flow report; household on Overview and custom pages, the route's category or tag on their detail pages.
  */
 export type FlowReportPageWidget = {
     id: PageWidgetId;
@@ -1631,7 +1631,7 @@ export type EmptyWidgetConfig = {
 };
 
 /**
- * The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+ * The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
  */
 export type FlowReportWidgetConfig = {
     breakdown?: HouseholdFlowBreakdownDimension;
@@ -1649,7 +1649,7 @@ export type FlowReportWidgetConfig = {
      */
     named_series_count?: number;
     /**
-     * Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+     * Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
      */
     excluded_contributor_id?: Array<string>;
     trend?: HouseholdFlowTrend;
@@ -1660,10 +1660,10 @@ export type FlowReportWidgetConfig = {
     inflation_base_period?: string;
 };
 
-export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig;
+export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
- * A compact read-only list of the newest matching lines.
+ * A read-only list of the newest matching lines; a fixed filter is accepted only outside Category and Tag pages, whose route supplies the scope.
  */
 export type TransactionsPreviewWidgetConfig = {
     form: 'preview';
@@ -1675,6 +1675,198 @@ export type TransactionsPreviewWidgetConfig = {
      * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
      */
     filter?: string;
+};
+
+/**
+ * The Accounts list; the Accounts page's only widget and its primary widget.
+ */
+export type AccountListPageWidget = {
+    id: PageWidgetId;
+    kind: 'account_list';
+    width?: PageWidgetWidth;
+    config: AccountListWidgetConfig;
+};
+
+/**
+ * Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+ */
+export type AccountListWidgetConfig = {
+    /**
+     * Account types shown; an empty or omitted list shows every type.
+     */
+    account_type?: Array<AccountType>;
+    /**
+     * Whether hidden accounts are shown.
+     */
+    include_hidden?: boolean;
+    /**
+     * Whether owned and party accounts whose primary native standings are all zero are hidden.
+     */
+    hide_zero_balances?: boolean;
+    /**
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+     */
+    q?: string;
+};
+
+/**
+ * The Categories list; the Categories page's only widget and its primary widget.
+ */
+export type CategoryListPageWidget = {
+    id: PageWidgetId;
+    kind: 'category_list';
+    width?: PageWidgetWidth;
+    config: CategoryListWidgetConfig;
+};
+
+/**
+ * Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
+ */
+export type CategoryListWidgetConfig = {
+    /**
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+     */
+    q?: string;
+    /**
+     * Whether hidden categories are shown.
+     */
+    include_hidden?: boolean;
+    economic_intent?: CategoryEconomicIntent;
+};
+
+/**
+ * The Tags list; the Tags page's only widget and its primary widget.
+ */
+export type TagListPageWidget = {
+    id: PageWidgetId;
+    kind: 'tag_list';
+    width?: PageWidgetWidth;
+    config: TagListWidgetConfig;
+};
+
+/**
+ * Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
+ */
+export type TagListWidgetConfig = {
+    /**
+     * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+     */
+    q?: string;
+    /**
+     * Whether hidden tags are shown.
+     */
+    include_hidden?: boolean;
+};
+
+/**
+ * The Members list; the Members page's only widget and its primary widget.
+ */
+export type MemberListPageWidget = {
+    id: PageWidgetId;
+    kind: 'member_list';
+    width?: PageWidgetWidth;
+    config: MemberListWidgetConfig;
+};
+
+/**
+ * Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
+ */
+export type MemberListWidgetConfig = {
+    /**
+     * Search text over member names.
+     */
+    q?: string;
+    /**
+     * Whether hidden members are shown.
+     */
+    include_hidden?: boolean;
+};
+
+/**
+ * The Templates list; the Templates page's only widget and its primary widget.
+ */
+export type TemplateListPageWidget = {
+    id: PageWidgetId;
+    kind: 'template_list';
+    width?: PageWidgetWidth;
+    config: TemplateListWidgetConfig;
+};
+
+/**
+ * Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
+ */
+export type TemplateListWidgetConfig = {
+    /**
+     * Search text over template names.
+     */
+    q?: string;
+};
+
+/**
+ * The Recurring list; the Recurring page's only widget and its primary widget.
+ */
+export type RecurringListPageWidget = {
+    id: PageWidgetId;
+    kind: 'recurring_list';
+    width?: PageWidgetWidth;
+    config: RecurringListWidgetConfig;
+};
+
+/**
+ * Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
+ */
+export type RecurringListWidgetConfig = {
+    /**
+     * Search text over recurring definition names.
+     */
+    q?: string;
+};
+
+/**
+ * The account or account group summary on the Account and Account group pages.
+ */
+export type AccountSummaryPageWidget = {
+    id: PageWidgetId;
+    kind: 'account_summary';
+    width?: PageWidgetWidth;
+    config: EmptyWidgetConfig;
+};
+
+/**
+ * The account or account group register; the primary widget of the Account and Account group pages.
+ */
+export type AccountRegisterPageWidget = {
+    id: PageWidgetId;
+    kind: 'account_register';
+    width?: PageWidgetWidth;
+    config: EmptyWidgetConfig;
+};
+
+/**
+ * The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.
+ */
+export type TransactionsFullWidgetConfig = {
+    form: 'full';
+    /**
+     * Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms.
+     */
+    filter?: string;
+    /**
+     * Default transaction classes.
+     */
+    transaction_class?: Array<TransactionClass>;
+    /**
+     * Default search text; see the transaction list `search` parameter. An empty search means no search.
+     */
+    search?: string;
+    /**
+     * Default sort field.
+     */
+    sort?: 'initiated_date' | 'created_at' | 'updated_at';
+    /**
+     * Default sort direction.
+     */
+    sort_dir?: 'asc' | 'desc';
 };
 
 /**

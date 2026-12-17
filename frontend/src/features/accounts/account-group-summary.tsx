@@ -42,7 +42,7 @@ const GroupPageError = ({
   </div>
 );
 
-const GroupSubtotalsSkeleton = () => (
+export const GroupSubtotalsSkeleton = () => (
   <Card aria-hidden="true">
     <CardHeader className="grid-cols-[1fr_auto]">
       <div className="space-y-2">

@@ -164,7 +164,7 @@ const trimmedValue = (value: string | undefined): string | undefined => {
 };
 
 const uniqueSortedStrings = (values: readonly string[]): readonly string[] =>
-  [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort(
+  [...new Set(values.map(trimFilterBoundary).filter(Boolean))].sort(
     (left, right) => left.localeCompare(right),
   );
 
@@ -447,6 +447,12 @@ type FilterToken =
   | { readonly kind: "and" | "or" | "not" | "lparen" | "rparen" }
   | { readonly kind: "word"; readonly text: string };
 
+// Match the transaction DSL lexer. Other spaces can be part of an unquoted name.
+const trimFilterBoundary = (text: string) =>
+  text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+
+const filterWhitespace = /[ \t\n\r]/;
+
 const tokenizeFilterExpression = (
   text: string,
 ): readonly FilterToken[] | undefined => {
@@ -454,7 +460,7 @@ const tokenizeFilterExpression = (
   let position = 0;
   while (position < text.length) {
     const character = text[position]!;
-    if (/\s/.test(character)) {
+    if (filterWhitespace.test(character)) {
       position += 1;
       continue;
     }
@@ -471,7 +477,7 @@ const tokenizeFilterExpression = (
     const start = position;
     while (
       position < text.length &&
-      !/\s/.test(text[position]!) &&
+      !filterWhitespace.test(text[position]!) &&
       text[position] !== "(" &&
       text[position] !== ")" &&
       !":=><".includes(text[position]!)
@@ -479,11 +485,11 @@ const tokenizeFilterExpression = (
       position += 1;
     }
     const fieldEnd = position;
-    while (/\s/.test(text[position] ?? "")) position += 1;
+    while (filterWhitespace.test(text[position] ?? "")) position += 1;
     if (!":=><".includes(text[position] ?? "")) {
       if (fieldEnd === start) return undefined;
       const word = text.slice(start, fieldEnd);
-      const keyword = word.toLowerCase();
+      const keyword = trimFilterBoundary(word).toLowerCase();
       if (keyword === "and" || keyword === "or" || keyword === "not") {
         tokens.push({ kind: keyword });
       } else {
@@ -497,7 +503,7 @@ const tokenizeFilterExpression = (
     if ((operator === ">" || operator === "<") && text[position] === "=") {
       position += 1;
     }
-    while (/\s/.test(text[position] ?? "")) position += 1;
+    while (filterWhitespace.test(text[position] ?? "")) position += 1;
     if (text[position] === '"') {
       let closed = false;
       position += 1;
@@ -518,7 +524,7 @@ const tokenizeFilterExpression = (
     }
     while (
       position < text.length &&
-      !/\s/.test(text[position]!) &&
+      !filterWhitespace.test(text[position]!) &&
       text[position] !== "(" &&
       text[position] !== ")"
     ) {
@@ -557,18 +563,18 @@ const splitFilterTerm = (
     }
     if (character === ":" || character === "=") {
       return {
-        field: text.slice(0, index).trim(),
+        field: trimFilterBoundary(text.slice(0, index)),
         operator: character,
-        rawValue: text.slice(index + 1).trim(),
+        rawValue: trimFilterBoundary(text.slice(index + 1)),
       };
     }
     if (character === ">" || character === "<") {
       const inclusive = text[index + 1] === "=";
       return {
-        field: text.slice(0, index).trim(),
+        field: trimFilterBoundary(text.slice(0, index)),
         operator:
           `${character}${inclusive ? "=" : ""}` as TransactionFilterOperator,
-        rawValue: text.slice(index + (inclusive ? 2 : 1)).trim(),
+        rawValue: trimFilterBoundary(text.slice(index + (inclusive ? 2 : 1))),
       };
     }
   }
@@ -711,7 +717,7 @@ export const normalizeTransactionFilters = (
 ): TransactionFilters => {
   const hasSource = typeof filters.filterText === "string";
   const source = filters.filterText;
-  const parseSource = source?.trim();
+  const parseSource = source && trimFilterBoundary(source);
   const expression =
     filters.expression ??
     (parseSource ? parseTransactionFilterExpression(parseSource) : undefined);
@@ -794,7 +800,7 @@ const membershipTerms = (
     !membershipFields.has(field) ||
     terms.some((candidate) => candidate.field !== field) ||
     (entityMembershipFields.has(field) &&
-      terms.some((candidate) => candidate.value.trim() === ""))
+      terms.some((candidate) => trimFilterBoundary(candidate.value) === ""))
   ) {
     return undefined;
   }
@@ -1164,8 +1170,8 @@ const filterRowsFromExplicitGroups = (
     if (
       depth === 0 &&
       text.slice(index, index + 2).toLowerCase() === "or" &&
-      /\s/.test(text[index - 1] ?? "") &&
-      /\s/.test(text[index + 2] ?? "")
+      filterWhitespace.test(text[index - 1] ?? "") &&
+      filterWhitespace.test(text[index + 2] ?? "")
     ) {
       groups.push(text.slice(start, index).trim());
       start = index + 2;

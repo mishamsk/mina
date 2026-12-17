@@ -6,14 +6,20 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Toast, toastDurationMs } from "@/components/toast";
 import {
   AccountDetailContext,
+  AccountHeaderSkeleton,
   AccountPageError,
   type ToggleNotice,
   useAccountHeaderResource,
 } from "@/features/accounts";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { AccountDisplayLabel } from "@/features/ledger";
-import { WidgetHost } from "@/features/widget-host";
-import { accountPageDefinition } from "@/models/page-definition";
+import {
+  type PageResource,
+  usePageDefinition,
+} from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -22,7 +28,14 @@ const parsePositiveInteger = (
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-const AccountPageContent = ({ accountId }: { readonly accountId: number }) => {
+const AccountPageContent = ({
+  accountId,
+  page,
+}: {
+  readonly accountId: number;
+  readonly page: PageResource;
+}) => {
+  const definition = page.status === "ready" ? page.definition : undefined;
   const header = useAccountHeaderResource(accountId);
   const account = header.snapshot?.account;
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
@@ -35,9 +48,7 @@ const AccountPageContent = ({ accountId }: { readonly accountId: number }) => {
     >
       <PageHeader
         actions={
-          account &&
-          !account.tombstoned_at &&
-          accountPageDefinition.primary_widget ? (
+          account && !account.tombstoned_at && definition?.primary_widget ? (
             <div className="contents" ref={setActions} />
           ) : undefined
         }
@@ -73,12 +84,18 @@ const AccountPageContent = ({ accountId }: { readonly accountId: number }) => {
       >
         <PageHeaderSlotsContext
           value={
-            accountPageDefinition.primary_widget
-              ? { actions, toolbar: null }
-              : undefined
+            definition?.primary_widget ? { actions, toolbar: null } : undefined
           }
         >
-          <WidgetHost definition={accountPageDefinition} />
+          <StoredPageWidgets
+            resource={page}
+            skeleton={
+              <>
+                <AccountHeaderSkeleton />
+                <ReferenceDrilldownSkeleton />
+              </>
+            }
+          />
         </PageHeaderSlotsContext>
       </AccountDetailContext>
       <Toast
@@ -105,6 +122,7 @@ const AccountPageContent = ({ accountId }: { readonly accountId: number }) => {
 };
 
 export const AccountPage = () => {
+  const page = usePageDefinition("account");
   const { accountId: rawAccountId } = useParams();
   const accountId = parsePositiveInteger(rawAccountId);
 
@@ -117,5 +135,7 @@ export const AccountPage = () => {
     );
   }
 
-  return <AccountPageContent key={accountId} accountId={accountId} />;
+  return (
+    <AccountPageContent key={accountId} accountId={accountId} page={page} />
+  );
 };

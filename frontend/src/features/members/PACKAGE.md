@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Member rows opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
+- Member rows opt into the shared guarded [reference-list focus contract](../reference/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
 
 - The `member_list` widget owns search and hidden visibility, row-activation keyboard help and panel focus recovery. It keeps the opened member available when filtering removes its row.
 

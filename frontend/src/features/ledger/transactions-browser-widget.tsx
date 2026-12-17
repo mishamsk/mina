@@ -37,6 +37,7 @@ import {
 } from "./transaction-filter-controls";
 import {
   defaultTransactionPage,
+  pushTransactionList,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   writeTransactionFiltersToSearchParams,
@@ -54,15 +55,18 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 export const TransactionsBrowserWidget = ({
   config,
 }: WidgetProps<TransactionsFullConfig>) => {
-  const [searchParams, setSearchParams] = useTransactionListUrl(config);
+  const { searchParams, setSearchParams, ready } =
+    useTransactionListUrl(config);
   // A slot still null waits for its first commit.
   const headerSlots = useContext(PageHeaderSlotsContext);
   const filters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
   );
-  const filterRowsEditable = transactionFilterRows(filters) !== undefined;
+  const filterRowsEditable =
+    ready && transactionFilterRows(filters) !== undefined;
   const browser = useTransactionBrowserPage({
+    ready,
     filters,
     searchParams,
     setSearchParams,
@@ -142,25 +146,14 @@ export const TransactionsBrowserWidget = ({
         ...readTransactionFiltersFromSearchParams(current),
         search: normalizedSearch,
       });
-      const activeSurfaceParam = current.has("entry")
-        ? "entry"
-        : current.has("transaction")
-          ? "transaction"
-          : undefined;
-      if (activeSurfaceParam) {
-        const background = new URLSearchParams(next);
-        background.delete(activeSurfaceParam);
-        // Keep these writes synchronous in the same tick so React never renders
-        // the overlay-less background state; never await between them.
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
+      pushTransactionList(next, setSearchParams);
     },
     [browser, setSearchParams],
   );
 
   const setTransactionFilters = useCallback(
     (nextFilters: TransactionFilters) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       setSearchParams(
         writeTransactionFiltersToSearchParams(
@@ -196,6 +189,7 @@ export const TransactionsBrowserWidget = ({
   }, [cancelEntityFilterRequests, setTransactionFilters]);
   const addEntityFilter = useCallback(
     async (kind: "category" | "member" | "tag", id: number) => {
+      if (!browser.canChangeList()) return;
       const controller = beginEntityFilterRequest();
       let error: unknown;
       let value: string | undefined;
@@ -272,6 +266,7 @@ export const TransactionsBrowserWidget = ({
   );
   const toolbar = (
     <TransactionBrowserToolbar
+      ready={ready}
       amountDisplayMode={browser.amountDisplayMode}
       amountSavePending={browser.pendingAmountSave}
       editMode={browser.editMode}
@@ -301,7 +296,7 @@ export const TransactionsBrowserWidget = ({
       onSortDirectionChange={browser.setSortDirection}
       onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
       onTransactionClassesChange={setTransactionClassFilters}
-      selectableCount={browser.selectableTransactionCount}
+      selectableCount={browser.selectableTransactions.size}
       selectedCount={browser.selectedTransactionIds.size}
       sort={browser.sort}
       sortDirection={browser.sortDirection}
@@ -311,6 +306,8 @@ export const TransactionsBrowserWidget = ({
     <div className="grid min-h-0 min-w-0 flex-1 gap-6">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
         <TransactionBrowser
+          amountEditPage={browser.amountEditPage}
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           confirmingProjectionDefinitionId={
             browser.confirmingProjectionDefinitionId
@@ -371,7 +368,7 @@ export const TransactionsBrowserWidget = ({
           onDuplicateTransaction={duplicateTransaction}
           onEditTransaction={editTransaction}
           onNextPage={() => {
-            browser.setPage(browser.page + 1);
+            void browser.setPage(browser.page + 1);
           }}
           onOpenTransaction={(transaction, opener) => {
             browser.detail.openTransactionDetail(transaction, opener, {
@@ -380,7 +377,9 @@ export const TransactionsBrowserWidget = ({
           }}
           onPageSizeChange={browser.setPageSize}
           onPreviousPage={() => {
-            browser.setPage(Math.max(defaultTransactionPage, browser.page - 1));
+            void browser.setPage(
+              Math.max(defaultTransactionPage, browser.page - 1),
+            );
           }}
           onRetryRefresh={browser.retryPageLoad}
           onPostTransaction={browser.postTransaction}
@@ -398,9 +397,11 @@ export const TransactionsBrowserWidget = ({
             browser.updateTransactionsEditRecordState
           }
           page={browser.page}
+          pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
           pageSize={browser.pageSize}
           refreshErrorMessage={browser.refreshErrorMessage}
+          selectableTransactions={browser.selectableTransactions}
           selectedTransactionIds={browser.selectedTransactionIds}
           selectedTransactions={browser.selectedTransactions}
           totalCount={browser.totalCount}
@@ -464,7 +465,7 @@ export const TransactionsBrowserWidget = ({
       {body}
     </>
   ) : (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+    <div className="roomy-shell:overflow-y-auto flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <MobileTableControls>{toolbar}</MobileTableControls>
         {newTransactionAction}

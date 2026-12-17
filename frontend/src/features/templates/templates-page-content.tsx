@@ -44,6 +44,7 @@ interface TemplateTreeGroup {
 }
 
 interface TemplatesPageContentProps {
+  readonly defaultSearch: string;
   readonly onCreateTemplate: (opener: HTMLElement) => void;
   readonly onEditTemplate: (
     template: TransactionTemplate,
@@ -124,6 +125,7 @@ const TemplateEmptySprite = () => (
 );
 
 export const TemplatesPageContent = ({
+  defaultSearch,
   onCreateTemplate,
   onEditTemplate,
   onNotice,
@@ -345,6 +347,9 @@ export const TemplatesPageContent = ({
     : templatesResource.snapshot
       ? undefined
       : templatesResource.errorMessage;
+  const loading = normalizedSearch
+    ? !filteredStateIsCurrent && !filteredRequestFailed
+    : templatesResource.loading;
   const retryTemplates = () => {
     focusWithoutTooltip(
       visibleTemplatesFocusTarget(searchInputId, focusFallbackRef.current),
@@ -422,11 +427,17 @@ export const TemplatesPageContent = ({
                 ? leaves
                 : undefined
           }
-          loading={
-            normalizedSearch
-              ? !filteredStateIsCurrent && !filteredRequestFailed
-              : templatesResource.loading
-          }
+          entry={{
+            identity: defaultSearch,
+            initialResultReady:
+              !loading &&
+              Boolean(
+                normalizedSearch ||
+                templatesResource.snapshot ||
+                loadErrorMessage,
+              ),
+          }}
+          loading={loading}
           loadErrorTitle="Templates could not be loaded."
           onRetry={retryTemplates}
           onRowClick={

@@ -29,21 +29,25 @@ export type PageResource =
   | { readonly status: "missing" }
   | {
       readonly status: "ready";
+      readonly pendingFreshRead: boolean;
       readonly source: PageRecord["source"];
       readonly definition: PageDefinition;
       readonly notices: readonly PageNotice[];
     };
 
-const pendingReads = new Map<string, symbol>();
+const pendingReads = new Map<string, { visit: symbol }>();
 
-const loadPageDefinition = async (pageId: string): Promise<void> => {
-  const request = Symbol(pageId);
+const loadPageDefinition = async (
+  pageId: string,
+  visit: symbol,
+): Promise<void> => {
+  const request = { visit };
   pendingReads.set(pageId, request);
   const result = await getPage({ path: { page_id: pageId } });
   if (pendingReads.get(pageId) !== request) return;
   pendingReads.delete(pageId);
   if (result.data) {
-    setPageRecord(pageId, result.data);
+    setPageRecord(pageId, result.data, visit);
   } else if (result.response?.status === 404) {
     setPageRecordMissing(pageId);
   } else {
@@ -53,14 +57,29 @@ const loadPageDefinition = async (pageId: string): Promise<void> => {
 
 /**
  * Reads the current definition of a catalogued or custom page through the generated client on every mount. A loaded
- * definition renders at once while the read repeats; nothing renders a default in its place.
+ * definition stays mounted while the caller waits for a fresh record before applying defaults.
  */
-export const usePageDefinition = (pageId: string): PageResource => {
+export const usePageDefinition = (
+  pageId: string,
+  defaultsVisit?: string,
+): PageResource => {
   const view = usePageRecordView(pageId);
+  // Each bare entry owns a new read, even when Back returns to the same history key.
+  // Prefill's own replacement keeps the token and does not start another read.
+  const [visit, setVisit] = useState(() => ({
+    defaultsVisit,
+    token: Symbol(pageId),
+  }));
+  if (visit.defaultsVisit !== defaultsVisit) {
+    setVisit({
+      defaultsVisit,
+      token: defaultsVisit ? Symbol(pageId) : visit.token,
+    });
+  }
 
   useEffect(() => {
-    void loadPageDefinition(pageId);
-  }, [pageId]);
+    void loadPageDefinition(pageId, visit.token);
+  }, [pageId, visit.token]);
 
   if (view.missing) {
     return { status: "missing" };
@@ -68,6 +87,7 @@ export const usePageDefinition = (pageId: string): PageResource => {
   if (view.record) {
     return {
       status: "ready",
+      pendingFreshRead: Boolean(defaultsVisit) && view.visit !== visit.token,
       source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,
@@ -77,7 +97,7 @@ export const usePageDefinition = (pageId: string): PageResource => {
     return {
       status: "error",
       message: view.errorMessage,
-      retry: () => void loadPageDefinition(pageId),
+      retry: () => void loadPageDefinition(pageId, visit.token),
     };
   }
   return { status: "loading" };
@@ -92,15 +112,28 @@ export const currentStoredPageId = (): string | undefined => {
   return match?.route.path === "/overview" ? "overview" : match?.params.pageId;
 };
 
+/** Native routes whose saved configuration can name entities that inline creation restores. */
+const nativeNoticeRoutes = [
+  { path: "/transactions", pageId: "transactions" },
+  { path: "/members/:memberId", pageId: "member" },
+  { path: "/categories/group", pageId: "category_group" },
+  { path: "/categories/:categoryId", pageId: "category" },
+  { path: "/tags/group", pageId: "tag_group" },
+  { path: "/tags/:tagId", pageId: "tag" },
+];
+
+const currentNativePageId = (): string | undefined =>
+  matchRoutes(nativeNoticeRoutes, window.location.pathname)?.[0]?.route.pageId;
+
 /** Inline creation may restore a missing saved path while entry covers the page. */
 export const refreshPageNotices = () => {
-  const id = currentStoredPageId();
-  if (
-    id &&
-    (pendingReads.has(id) ||
-      getPagesSnapshot().records[id]?.record?.notices.length)
-  )
-    void loadPageDefinition(id);
+  const id = currentStoredPageId() ?? currentNativePageId();
+  if (!id) return;
+  const view = getPagesSnapshot().records[id];
+  const visit =
+    pendingReads.get(id)?.visit ??
+    (view?.record?.notices.length ? view.visit : undefined);
+  if (visit) void loadPageDefinition(id, visit);
 };
 
 /** Discovers pages for navigation once per mount; built-in links never wait on it. A retry keeps the failure shown while it loads. */

@@ -174,5 +174,5 @@ export const useTagsResource = (
     key,
   ]);
 
-  return tagsPage;
+  return { ...tagsPage, key };
 };

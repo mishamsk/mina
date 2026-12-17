@@ -2,12 +2,17 @@ import { useSearchParams } from "react-router";
 
 import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
-import { AccountDetailContext } from "@/features/accounts";
+import {
+  AccountDetailContext,
+  GroupSubtotalsSkeleton,
+} from "@/features/accounts";
 import { PageHeader } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
-import { WidgetHost } from "@/features/widget-host";
-import { accountGroupPageDefinition } from "@/models/page-definition";
+import { usePageDefinition } from "@/features/page-definitions";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import { useAccountsPageView } from "@/store";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 const AccountGroupPageError = ({ message }: { readonly message: string }) => (
   <section className={fixedPageClassName}>
@@ -21,14 +26,14 @@ const AccountGroupPageError = ({ message }: { readonly message: string }) => (
   </section>
 );
 
-const hasSummary = accountGroupPageDefinition.widgets.some(
-  (widget) => widget.kind === "account_summary",
-);
-
 export const AccountGroupPage = () => {
+  const page = usePageDefinition("account_group");
   const { snapshot } = useAccountsPageView();
   const [searchParams] = useSearchParams();
   const prefix = searchParams.get("prefix")?.trim() ?? "";
+  const hasSummary =
+    page.status === "ready" &&
+    page.definition.widgets.some((widget) => widget.kind === "account_summary");
 
   if (!prefix) {
     return <AccountGroupPageError message="The group prefix is missing." />;
@@ -59,8 +64,8 @@ export const AccountGroupPage = () => {
         help={
           <PageHelp label="Group help">
             Group registers show records for every account under this FQN
-            prefix, including balance and flow accounts, with account subtotals
-            above the combined register.
+            prefix, including balance and flow accounts. Subtotals show each
+            account separately.
           </PageHelp>
         }
       />
@@ -68,7 +73,15 @@ export const AccountGroupPage = () => {
       <AccountDetailContext
         value={{ prefix, showRegister: !hasSummary || Boolean(snapshot) }}
       >
-        <WidgetHost definition={accountGroupPageDefinition} />
+        <StoredPageWidgets
+          resource={page}
+          skeleton={
+            <>
+              <GroupSubtotalsSkeleton />
+              {snapshot ? <ReferenceDrilldownSkeleton /> : null}
+            </>
+          }
+        />
       </AccountDetailContext>
     </section>
   );

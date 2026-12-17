@@ -222,6 +222,8 @@ export const AccountListWidget = ({
     <>
       <div className="min-h-0 flex-1">
         <AccountsTree
+          focusIdentity={JSON.stringify(config)}
+          resultReady={accountsPage.resultReady}
           accounts={accountsPage.snapshot?.accounts}
           balances={accountsPage.snapshot?.balances}
           errorMessage={accountsPage.errorMessage}

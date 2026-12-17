@@ -24,6 +24,7 @@ import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
+import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ import {
 } from "./use-members-resource";
 
 interface MembersPageContentProps {
+  readonly entry: ReferenceListEntry;
   readonly includeHidden: boolean;
   readonly membersPage: {
     readonly errorMessage: string | undefined;
@@ -130,6 +132,7 @@ const membersShortcuts: ShortcutGroup = {
 };
 
 const MembersList = ({
+  entry,
   errorMessage,
   filtered,
   includeHidden,
@@ -141,6 +144,7 @@ const MembersList = ({
   searchInputId,
 }: {
   readonly searchInputId: string;
+  readonly entry: ReferenceListEntry;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly includeHidden: boolean;
@@ -165,10 +169,7 @@ const MembersList = ({
   const [deleting, setDeleting] = useState(false);
   const rows = members ?? [];
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const entryFocus = useTableEntryFocus({
-    initialResultReady:
-      !loading && (members !== undefined || errorMessage !== undefined),
-  });
+  const entryFocus = useTableEntryFocus(entry);
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",
@@ -476,6 +477,7 @@ const MembersList = ({
 };
 
 export const MembersPageContent = ({
+  entry,
   includeHidden,
   membersPage,
   onEditMember,
@@ -517,6 +519,7 @@ export const MembersPageContent = ({
       ) : null}
       <div className="min-h-0 flex-1">
         <MembersList
+          entry={entry}
           searchInputId={searchInputId}
           errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
           filtered={search.trim() !== ""}

@@ -1,4 +1,10 @@
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 
 import type {
   EntityOverviewRequest,
@@ -16,29 +22,35 @@ import {
 import { transactionEntrySavedEvent } from "@/features/ledger";
 
 import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
-import { householdFlowWidgetQuery } from "./use-household-flow-widget";
+import {
+  householdFlowQueryFromKey,
+  householdFlowRequestKey,
+  householdFlowWidgetQuery,
+} from "./use-household-flow-widget";
 import { inflationIndexLoadedEvent } from "./use-inflation-index-readiness";
 
 export const EntityFlowContext = createContext<
   | {
       readonly request: EntityOverviewRequest;
       readonly report: HouseholdFlowEntityResponse;
-      readonly setFlowReportDataset: (dataset: HouseholdFlowDataset) => void;
+      /** The report query that produced the displayed dataset, so controls keep its anchor. */
+      readonly query: HouseholdFlowReportQuery;
+      readonly setFlowReportDataset: (
+        dataset: HouseholdFlowDataset,
+        query: HouseholdFlowReportQuery,
+      ) => void;
     }
   | undefined
 >(undefined);
 
-export const loadEntityReport = (
-  request: EntityOverviewRequest,
+/** The overview query for a configuration overlaid by chart selections. */
+export const entityReportQuery = (
   config: HouseholdFlowReportQuery,
   selection?: HouseholdFlowSelection,
-) =>
-  fetchEntityOverview(
-    request,
-    householdFlowWidgetQuery(
-      config,
-      selection && householdFlowSelectionQuery(selection),
-    ),
+): HouseholdFlowReportQuery =>
+  householdFlowWidgetQuery(
+    config,
+    selection && householdFlowSelectionQuery(selection),
   );
 
 const defaultConfig: HouseholdFlowReportQuery = {};
@@ -46,26 +58,25 @@ const defaultConfig: HouseholdFlowReportQuery = {};
 interface EntityOverviewState {
   readonly errorMessage?: string;
   readonly notFound?: boolean;
+  readonly query?: HouseholdFlowReportQuery;
   readonly report?: HouseholdFlowEntityResponse;
   readonly requestKey: string;
 }
 
 export const useEntityOverview = (
   request: EntityOverviewRequest | undefined,
-  config: HouseholdFlowReportQuery = defaultConfig,
+  configuration: HouseholdFlowReportQuery = defaultConfig,
+  widgetId?: string,
 ) => {
-  const [retryToken, setRetryToken] = useState(0);
-  const [state, setState] = useState<EntityOverviewState>({ requestKey: "" });
-  const reportRef = useRef<
-    | {
-        readonly report: HouseholdFlowEntityResponse;
-        readonly requestKey: string;
-      }
-    | undefined
-  >(undefined);
-  const requestKey = request
-    ? `${request.entityKind}:${request.scopeKind}:${"entityId" in request ? request.entityId : request.fqn}`
-    : "invalid";
+  const [reload, setReload] = useState<{ readonly nominalFor?: string }>({});
+  const [state, setState] = useState<EntityOverviewState>();
+  const configKey = householdFlowRequestKey(configuration);
+  const requestKey = JSON.stringify([request, widgetId, configKey]);
+  if (state && state.requestKey !== requestKey) setState(undefined);
+  const displayed = useEffectEvent(() => state);
+  if (reload.nominalFor && reload.nominalFor !== requestKey) {
+    setReload({});
+  }
   const entityKind = request?.entityKind;
   const scopeKind = request?.scopeKind;
   const entityId =
@@ -73,11 +84,11 @@ export const useEntityOverview = (
   const fqn = request && "fqn" in request ? request.fqn : undefined;
   const refresh = useCallback(() => {
     setState((current) =>
-      current.requestKey === requestKey && current.report
+      current?.requestKey === requestKey && current.report
         ? { ...current, errorMessage: undefined }
         : current,
     );
-    setRetryToken((current) => current + 1);
+    setReload((current) => ({ ...current }));
   }, [requestKey]);
 
   useEffect(() => {
@@ -96,30 +107,41 @@ export const useEntityOverview = (
     }
 
     let active = true;
-    const previousReport =
-      reportRef.current?.requestKey === requestKey
-        ? reportRef.current.report
-        : undefined;
+    const previous = displayed();
     const entityRequest = currentRequest;
+    const config = householdFlowQueryFromKey(configKey);
+    const initial =
+      !previous?.report && reload.nominalFor === requestKey
+        ? householdFlowWidgetQuery(config, {
+            inflation_adjustment: "none",
+            excluded_contributor_id: [],
+          })
+        : config;
+    let query = initial;
     void fetchFlowReportForDisplayed(
-      previousReport?.dataset,
-      previousReport
-        ? householdFlowSelectionFromDataset(previousReport.dataset)
+      previous?.report?.dataset,
+      previous?.report && previous.query
+        ? householdFlowSelectionFromDataset(
+            previous.report.dataset,
+            previous.query,
+          )
         : undefined,
-      (selection) => loadEntityReport(entityRequest, config, selection),
+      (selection) => {
+        query = entityReportQuery(initial, selection);
+        return fetchEntityOverview(entityRequest, query);
+      },
       (report) => report.dataset,
     ).then((result) => {
       if (!active) {
         return;
       }
       if (result.data) {
-        reportRef.current = { report: result.data, requestKey };
-        setState({ report: result.data, requestKey });
+        setState({ query, report: result.data, requestKey });
       } else if (result.response?.status === 404) {
         setState({ notFound: true, requestKey });
       } else {
         setState((current) =>
-          current.requestKey === requestKey && current.report
+          current?.requestKey === requestKey && current.report
             ? {
                 ...current,
                 errorMessage: apiErrorMessage(result.error),
@@ -127,6 +149,7 @@ export const useEntityOverview = (
               }
             : {
                 errorMessage: apiErrorMessage(result.error),
+                query,
                 requestKey,
               },
         );
@@ -136,7 +159,7 @@ export const useEntityOverview = (
     return () => {
       active = false;
     };
-  }, [config, entityId, entityKind, fqn, requestKey, retryToken, scopeKind]);
+  }, [configKey, entityId, entityKind, fqn, requestKey, reload, scopeKind]);
 
   useEffect(() => {
     window.addEventListener(transactionEntrySavedEvent, refresh);
@@ -152,33 +175,36 @@ export const useEntityOverview = (
   // preview is stale, so a chart success reruns the page refresh for the new
   // selection, and only that refresh's success clears the alert.
   const pageRefreshFailed =
-    state.requestKey === requestKey &&
+    state?.requestKey === requestKey &&
     Boolean(state.report) &&
     Boolean(state.errorMessage);
   const setFlowReportDataset = useCallback(
-    (dataset: HouseholdFlowDataset): void => {
+    (dataset: HouseholdFlowDataset, query: HouseholdFlowReportQuery): void => {
       setState((currentState) => {
-        if (currentState.requestKey !== requestKey || !currentState.report) {
+        if (currentState?.requestKey !== requestKey || !currentState.report) {
           return currentState;
         }
         const report = { ...currentState.report, dataset };
-        reportRef.current = { report, requestKey };
-        return { ...currentState, report };
+        return { ...currentState, query, report };
       });
       if (pageRefreshFailed) {
-        setRetryToken((current) => current + 1);
+        setReload((current) => ({ ...current }));
       }
     },
     [pageRefreshFailed, requestKey],
   );
 
-  const current = state.requestKey === requestKey ? state : undefined;
   return {
-    errorMessage: current?.errorMessage,
-    loading: Boolean(request && !current),
-    notFound: current?.notFound ?? false,
-    report: current?.report,
+    errorMessage: state?.errorMessage,
+    loading: Boolean(request && !state),
+    notFound: state?.notFound ?? false,
+    query: state?.query,
+    report: state?.report,
     retry: refresh,
+    showNominal:
+      !state?.report && state?.query?.inflation_adjustment === "cpi"
+        ? () => setReload({ nominalFor: requestKey })
+        : undefined,
     setFlowReportDataset,
   };
 };

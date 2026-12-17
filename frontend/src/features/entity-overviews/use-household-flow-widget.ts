@@ -32,14 +32,18 @@ import { localYearMonth } from "@/utils/date";
 import { rankedUniverseChanged } from "./flow-report-refetch";
 
 /** Normalized snapshot key: request fields sorted by name, omitted fields dropped. */
-const householdFlowRequestKey = (query: HouseholdFlowReportQuery): string =>
+export const householdFlowRequestKey = (
+  query: HouseholdFlowReportQuery,
+): string =>
   JSON.stringify(
     Object.entries(query)
       .filter(([, value]) => value !== undefined)
       .sort(([left], [right]) => left.localeCompare(right)),
   );
 
-const householdFlowQueryFromKey = (key: string): HouseholdFlowReportQuery =>
+export const householdFlowQueryFromKey = (
+  key: string,
+): HouseholdFlowReportQuery =>
   Object.fromEntries(JSON.parse(key) as [string, unknown][]);
 
 /** The widget's request: its whole configuration overlaid by what its controls changed. */

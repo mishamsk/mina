@@ -68,7 +68,10 @@ import {
   transactionRowFallback,
   useLedgerLookupsResource,
 } from "@/features/ledger";
-import { usePageSummaries } from "@/features/page-definitions";
+import {
+  refreshPageNotices,
+  usePageSummaries,
+} from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   type DefinitionNavigationGuard,
@@ -1399,11 +1402,12 @@ export const AppShell = () => {
               tone,
             });
           }}
-          onSaved={() =>
-            refreshAfterRecurringDefinitionMutation(
+          onSaved={() => {
+            refreshPageNotices();
+            return refreshAfterRecurringDefinitionMutation(
               refreshMountedRecurringDefinitions,
-            )
-          }
+            );
+          }}
           open={recurringDefinitionEditor.open}
           resolveReturnFocusTo={() =>
             resolveRecurringDefinitionFocusTarget(

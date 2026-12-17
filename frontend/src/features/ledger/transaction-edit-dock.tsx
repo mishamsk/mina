@@ -365,7 +365,10 @@ const AccountReplaceEditor = ({
   onCancel,
   selectedTransactions,
 }: AccountReplaceEditorProps) => {
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reviewed, setReviewed] = useState<readonly Transaction[]>();
+  const confirmOpen = reviewed === selectedTransactions;
+  const setConfirmOpen = (open: boolean) =>
+    setReviewed(open ? selectedTransactions : undefined);
   const [errorMessage, setErrorMessage] = useState<string>();
   const [includeHidden, setIncludeHidden] = useState(false);
   const [replacementAccountId, setReplacementAccountId] = useState<number>();
@@ -408,6 +411,7 @@ const AccountReplaceEditor = ({
 
   const confirm = async () => {
     if (
+      !confirmOpen ||
       !canReview ||
       sourceAccountId === undefined ||
       replacementAccountId === undefined

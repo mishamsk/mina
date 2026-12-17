@@ -131,7 +131,7 @@ export const RecurringListWidget = ({
       deferredFragmentNavigationRef.current = fragmentNavigation;
       return;
     }
-    if (!recurringDefinitions.snapshot) {
+    if (recurringDefinitions.loading || !recurringDefinitions.snapshot) {
       return;
     }
     const snapshotDefinition = recurringDefinitions.snapshot.definitions.find(
@@ -226,6 +226,7 @@ export const RecurringListWidget = ({
     location.search,
     navigate,
     recurringDefinitionEditor.open,
+    recurringDefinitions.loading,
     recurringDefinitions.snapshot,
     fragmentLookupRetryVersion,
     search,

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { type Location, useParams, useSearchParams } from "react-router";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
 import { PageHelp } from "@/components/page-help";
-import { fixedPageClassName } from "@/components/reference-table-frame";
 import { PageHeader } from "@/features/app-shell";
 import { MemberScopeContext } from "@/features/ledger";
 import {
@@ -11,8 +10,12 @@ import {
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
-import { WidgetHost } from "@/features/widget-host";
-import { memberPageDefinition } from "@/models/page-definition";
+
+import {
+  browserPageClassName,
+  StoredPageWidgets,
+  useBrowserPageDefinition,
+} from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -24,31 +27,32 @@ const parsePositiveInteger = (
 interface MemberLoadState {
   readonly errorMessage?: string;
   readonly member?: Member;
+  readonly visit?: Location;
   readonly notFound?: boolean;
-  readonly requestKey: string;
 }
 
 export const MemberPage = () => {
-  const { memberId: memberIdParam } = useParams();
-  const memberId = parsePositiveInteger(memberIdParam);
-  const [retryToken, setRetryToken] = useState(0);
-  const [routeIdentity, setRouteIdentity] = useState(() => ({
-    generation: 0,
-    memberId,
-  }));
-  if (routeIdentity.memberId !== memberId) {
-    setRouteIdentity({
-      generation: routeIdentity.generation + 1,
-      memberId,
-    });
-  }
-  const requestKey = `${memberId ?? "invalid"}:${routeIdentity.generation}`;
-  const [loadState, setLoadState] = useState<MemberLoadState>({
-    requestKey: "",
-  });
+  const { memberId } = useParams();
+  return (
+    <MemberDetail key={memberId} memberId={parsePositiveInteger(memberId)} />
+  );
+};
 
+const MemberDetail = ({
+  memberId,
+}: {
+  readonly memberId: number | undefined;
+}) => {
+  const [searchParams] = useSearchParams();
+  const { page, visit } = useBrowserPageDefinition("member", searchParams);
+  const [retryToken, setRetryToken] = useState(0);
+  const [current, setCurrent] = useState<MemberLoadState>();
+
+  const memberReady = Boolean(
+    current?.member && (!visit || current.visit === visit),
+  );
   useEffect(() => {
-    if (!memberId) return;
+    if (!memberId || memberReady) return;
     const controller = new AbortController();
     void getMember({
       path: { member_id: memberId },
@@ -56,25 +60,23 @@ export const MemberPage = () => {
     }).then((result) => {
       if (controller.signal.aborted) return;
       if (result.data) {
-        setLoadState({ member: result.data, requestKey });
+        setCurrent({ member: result.data, visit });
       } else if (result.response?.status === 404) {
-        setLoadState({ notFound: true, requestKey });
+        setCurrent({ notFound: true });
       } else {
-        setLoadState({
+        setCurrent({
           errorMessage: apiErrorMessage(result.error),
-          requestKey,
         });
       }
     });
     return () => {
       controller.abort();
     };
-  }, [memberId, requestKey, retryToken]);
+  }, [memberId, memberReady, retryToken, visit]);
 
-  const current = loadState.requestKey === requestKey ? loadState : undefined;
   const member = current?.member;
   return (
-    <section className={fixedPageClassName} aria-labelledby="member-title">
+    <section className={browserPageClassName} aria-labelledby="member-title">
       <PageHeader
         title={member?.name ?? "Member"}
         titleId="member-title"
@@ -105,8 +107,15 @@ export const MemberPage = () => {
         />
       ) : null}
       {member ? (
-        <MemberScopeContext value={member.name}>
-          <WidgetHost definition={memberPageDefinition} />
+        <MemberScopeContext value={member}>
+          <StoredPageWidgets
+            resource={
+              page.status === "ready" && !memberReady
+                ? { ...page, pendingFreshRead: true }
+                : page
+            }
+            skeleton={<ReferenceDrilldownSkeleton />}
+          />
         </MemberScopeContext>
       ) : null}
     </section>

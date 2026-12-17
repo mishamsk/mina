@@ -6,13 +6,13 @@ import {
   getCategory,
   getTag,
   type JournalRecord,
+  type Member,
   type Transaction,
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
-  addRequiredTransactionFilterMembership,
   addTransactionFilterMembership,
   emptyTransactionFilters,
   transactionFilterRows,
@@ -31,60 +31,55 @@ import {
 } from "./transaction-filter-controls";
 import {
   defaultTransactionPage,
+  pushTransactionList,
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import { useTransactionListUrl } from "./use-transaction-list-url";
-
-const withMemberScope = (
-  memberName: string,
-  filters: TransactionFilters,
-): TransactionFilters =>
-  addRequiredTransactionFilterMembership(
-    withoutTransactionFilterMembership(filters, "member"),
-    "member",
-    memberName,
-  );
+import {
+  useTransactionListUrl,
+  withMemberScope,
+} from "./use-transaction-list-url";
 
 const withoutMemberScope = (filters: TransactionFilters): TransactionFilters =>
   withoutTransactionFilterMembership(filters, "member");
 
 export const MemberTransactions = ({
   config,
-  memberName,
+  member,
 }: {
   readonly config: TransactionsFullConfig;
-  readonly memberName: string;
+  readonly member: Member;
 }) => {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useTransactionListUrl(config);
+  const memberName = member.name;
+  const { searchParams, setSearchParams, ready, memberScope } =
+    useTransactionListUrl(config, member);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
   );
-  const readScopedFiltersFromSearchParams = useCallback(
-    (current: URLSearchParams) =>
-      withMemberScope(
-        memberName,
-        readTransactionFiltersFromSearchParams(current),
-      ),
-    [memberName],
-  );
+  const filterError =
+    urlFilters.filterText !== undefined && !urlFilters.expression
+      ? "This filter could not be applied to the member’s transactions."
+      : undefined;
+  const navigate = useNavigate();
   const pageFilters = useMemo(
     () => withoutMemberScope(urlFilters),
     [urlFilters],
   );
-  const filterRowsEditable = transactionFilterRows(pageFilters) !== undefined;
+  const filterRowsEditable =
+    ready && transactionFilterRows(pageFilters) !== undefined;
   const filters = useMemo(
-    () => withMemberScope(memberName, pageFilters),
-    [memberName, pageFilters],
+    () => withMemberScope(memberName, urlFilters),
+    [memberName, urlFilters],
   );
   const browser = useTransactionBrowserPage({
+    ready,
+    memberScope,
+    filterError,
     filters,
-    readFiltersFromSearchParams: readScopedFiltersFromSearchParams,
     searchParams,
     setSearchParams,
   });
@@ -96,6 +91,7 @@ export const MemberTransactions = ({
 
   const addEntityFilter = useCallback(
     async (kind: "category" | "member" | "tag", id: number) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       if (kind === "member") {
         const current = readLiveSearchParams();
@@ -175,25 +171,14 @@ export const MemberTransactions = ({
         search: normalizedSearch,
       });
       next.set("pageSize", String(browser.pageSize));
-      const activeSurfaceParam = current.has("entry")
-        ? "entry"
-        : current.has("transaction")
-          ? "transaction"
-          : undefined;
-      if (activeSurfaceParam) {
-        const background = new URLSearchParams(next);
-        background.delete(activeSurfaceParam);
-        // Keep these writes synchronous in the same tick so React never renders
-        // the overlay-less background state; never await between them.
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
+      pushTransactionList(next, setSearchParams);
     },
     [browser, setSearchParams],
   );
 
   const setTransactionFilters = useCallback(
     (nextFilters: TransactionFilters) => {
+      if (!browser.canChangeList()) return;
       browser.cancelDateJump();
       const current = readLiveSearchParams();
       const next = writeTransactionFiltersToSearchParams(current, nextFilters);
@@ -250,10 +235,12 @@ export const MemberTransactions = ({
     <div className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-6">
       <MobileTableControls>
         <TransactionBrowserToolbar
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           amountSavePending={browser.pendingAmountSave}
           editMode={browser.editMode}
           dateJumpEnabled={browser.dateJumpEnabled}
+          filterError={filterError}
           dateJumpLoading={browser.dateJumpLoading}
           dateJumpValue={browser.dateJumpValue}
           onDateJumpToday={browser.jumpToCurrentDate}
@@ -280,7 +267,7 @@ export const MemberTransactions = ({
           onSortDirectionChange={browser.setSortDirection}
           onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
           onTransactionClassesChange={setTransactionClassFilters}
-          selectableCount={browser.selectableTransactionCount}
+          selectableCount={browser.selectableTransactions.size}
           selectedCount={browser.selectedTransactionIds.size}
           sort={browser.sort}
           sortDirection={browser.sortDirection}
@@ -292,10 +279,13 @@ export const MemberTransactions = ({
         tabIndex={-1}
       >
         <TransactionBrowser
+          amountEditPage={browser.amountEditPage}
+          ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
           editMode={browser.editMode}
           dateJumpAnchor={browser.dateJumpAnchor}
           errorMessage={browser.errorMessage}
+          filterError={filterError}
           hasNextPage={
             browser.transactions
               ? browser.totalCount === undefined
@@ -355,12 +345,14 @@ export const MemberTransactions = ({
             );
           }}
           onNextPage={() => {
-            browser.setPage(browser.page + 1);
+            void browser.setPage(browser.page + 1);
           }}
           onOpenTransaction={browser.detail.openTransactionDetail}
           onPageSizeChange={browser.setPageSize}
           onPreviousPage={() => {
-            browser.setPage(Math.max(defaultTransactionPage, browser.page - 1));
+            void browser.setPage(
+              Math.max(defaultTransactionPage, browser.page - 1),
+            );
           }}
           onPostTransaction={browser.postTransaction}
           onRecoverTransactionAmountConflict={recoverTransactionAmountConflict}
@@ -382,9 +374,12 @@ export const MemberTransactions = ({
             browser.updateTransactionsEditRecordState
           }
           page={browser.page}
+          pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
           pageSize={browser.pageSize}
+          onRetryRefresh={browser.retryPageLoad}
           refreshErrorMessage={browser.refreshErrorMessage}
+          selectableTransactions={browser.selectableTransactions}
           selectedTransactionIds={browser.selectedTransactionIds}
           selectedTransactions={browser.selectedTransactions}
           totalCount={browser.totalCount}

@@ -1,26 +1,65 @@
-import { useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
+import type { Member } from "@/api";
+import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import type { TransactionsFullConfig } from "@/models/page-definition";
+import {
+  addRequiredTransactionFilterMembership,
+  type TransactionFilters,
+  withoutTransactionFilterMembership,
+} from "@/models/transaction-filters";
+import { markTransactionFilterPagesStale } from "@/store";
 
 import {
   prefillTransactionListUrl,
   readLiveSearchParams,
+  readTransactionFiltersFromSearchParams,
 } from "./transaction-page-position";
 
-export const useTransactionListUrl = (config: TransactionsFullConfig) => {
-  const [locationSearchParams, setSearchParams] = useSearchParams();
-  // Reads the prefilled location in this render so the first request already uses the configured values.
-  const searchParams = useMemo(
-    () => prefillTransactionListUrl(locationSearchParams, config),
-    [config, locationSearchParams],
+export const withMemberScope = (name: string, filters: TransactionFilters) =>
+  addRequiredTransactionFilterMembership(
+    withoutTransactionFilterMembership(filters, "member"),
+    "member",
+    name,
   );
+
+export const useTransactionListUrl = (
+  config: TransactionsFullConfig,
+  member?: Member,
+) => {
+  const memberScope = member && JSON.stringify([member.member_id, member.name]);
+  const pending = useContext(WidgetDefaultsPendingContext);
+  const [locationSearchParams, setSearchParams] = useSearchParams();
+  // Wait through the replacement so every list action starts from the same live URL.
+  const prefilled = useMemo(
+    () =>
+      pending
+        ? locationSearchParams
+        : prefillTransactionListUrl(locationSearchParams, config),
+    [config, locationSearchParams, pending],
+  );
+  const ready = !pending && prefilled === locationSearchParams;
   useEffect(() => {
-    const current = readLiveSearchParams();
-    const prefilled = prefillTransactionListUrl(current, config);
-    if (prefilled !== current) {
+    if (
+      prefilled !== locationSearchParams &&
+      readLiveSearchParams().toString() === locationSearchParams.toString()
+    ) {
+      const filters = readTransactionFiltersFromSearchParams(prefilled);
+      if (filters.filterText) {
+        const { filterText } = member
+          ? withMemberScope(member.name, filters)
+          : filters;
+        if (filterText)
+          markTransactionFilterPagesStale(filterText, memberScope);
+      }
       setSearchParams(prefilled, { replace: true });
     }
-  }, [config, locationSearchParams, setSearchParams]);
-  return [searchParams, setSearchParams] as const;
+  }, [locationSearchParams, member, memberScope, prefilled, setSearchParams]);
+  return {
+    memberScope,
+    searchParams: locationSearchParams,
+    setSearchParams,
+    ready,
+  };
 };

@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/accounts"
+	"github.com/mishamsk/mina/internal/services/categories"
 	"github.com/mishamsk/mina/internal/services/dataaggregates"
 	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
@@ -28,10 +31,18 @@ type widgetConfig interface {
 // widgetKinds is every supported kind. Adding a kind extends it, the placement rules and the REST schema; stored
 // layouts and the table stay unchanged.
 var widgetKinds = map[string]widgetKind{
-	"balances":     {decode: decodeEmptyConfig},
-	"flow_report":  {decode: decodeFlowReportConfig},
-	"month_pulse":  {decode: decodeEmptyConfig},
-	"transactions": {decode: decodeTransactionsConfig},
+	"account_list":     {decode: decodeAccountListConfig},
+	"account_register": {decode: decodeEmptyConfig},
+	"account_summary":  {decode: decodeEmptyConfig},
+	"balances":         {decode: decodeEmptyConfig},
+	"category_list":    {decode: decodeCategoryListConfig},
+	"flow_report":      {decode: decodeFlowReportConfig},
+	"member_list":      {decode: decodeVisibleListConfig},
+	"month_pulse":      {decode: decodeEmptyConfig},
+	"recurring_list":   {decode: decodeSearchListConfig},
+	"tag_list":         {decode: decodeVisibleListConfig},
+	"template_list":    {decode: decodeSearchListConfig},
+	"transactions":     {decode: decodeTransactionsConfig},
 }
 
 type emptyConfig struct{}
@@ -42,13 +53,21 @@ func decodeEmptyConfig(config object, _ string, _ time.Time) (widgetConfig, erro
 	return emptyConfig{}, config.only()
 }
 
-// flowReportConfig is a stored Household flow report request.
+// flowReportScopes are the report scopes of detail pages; every other page reports on the household.
+var flowReportScopes = map[string]dataaggregates.Scope{
+	"category":       {EntityKind: dataaggregates.EntityKindCategory, ScopeKind: dataaggregates.ScopeKindLeaf},
+	"category_group": {EntityKind: dataaggregates.EntityKindCategory, ScopeKind: dataaggregates.ScopeKindGroup},
+	"tag":            {EntityKind: dataaggregates.EntityKindTag, ScopeKind: dataaggregates.ScopeKindLeaf},
+	"tag_group":      {EntityKind: dataaggregates.EntityKindTag, ScopeKind: dataaggregates.ScopeKindGroup},
+}
+
+// flowReportConfig is a stored flow report request for the household or, on a detail page, the route's entity.
 type flowReportConfig struct {
 	anchor       *values.CivilDate
 	contributors []reference
 }
 
-func decodeFlowReportConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetConfig, error) {
 	if err := config.only("breakdown", "grain", "period_count", "anchor_date", "named_series_count",
 		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"); err != nil {
 		return nil, err
@@ -105,7 +124,11 @@ func decodeFlowReportConfig(config object, _ string, _ time.Time) (widgetConfig,
 	if input.InflationBasePeriod, err = config.text("inflation_base_period", false); err != nil {
 		return nil, err
 	}
-	resolved, err := dataaggregates.CheckConfiguration(dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}, input)
+	scope, ok := flowReportScopes[pageID]
+	if !ok {
+		scope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}
+	}
+	resolved, err := dataaggregates.CheckConfiguration(scope, input)
 	var fieldErr *dataaggregates.FieldError
 	if errors.As(err, &fieldErr) {
 		return nil, invalid(config.field(fieldErr.Field), fieldErr.Err.Message)
@@ -118,12 +141,22 @@ func decodeFlowReportConfig(config object, _ string, _ time.Time) (widgetConfig,
 	if resolved.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
 		kind = referenceAccount
 	}
+	// A Category group report names each child category by its full path, a group path plus at least one child segment;
+	// the shared template is valid while any active category lies at or under that path.
+	childPaths := kind == referenceCategory && pageID == "category_group"
 	for index, identity := range input.ExcludedContributorIDs {
 		if identity == "other" {
 			continue
 		}
 		field := fmt.Sprintf("excluded_contributor_id[%d]", index)
 		text, ok := strings.CutPrefix(identity, string(kind)+":")
+		if childPaths {
+			if !ok || !strings.Contains(text, ":") || slices.Contains(strings.Split(text, ":"), "") {
+				return nil, invalid(config.field(field), "must be other or a category:<group path>:<child> contributor identity")
+			}
+			decoded.contributors = append(decoded.contributors, reference{field: field, kind: kind, name: text, scoped: true})
+			continue
+		}
 		id, err := strconv.ParseInt(text, 10, 64)
 		if !ok || err != nil || id < 1 || strconv.FormatInt(id, 10) != text {
 			return nil, invalid(config.field(field), fmt.Sprintf("must be other or a %s contributor identity", kind))
@@ -150,13 +183,16 @@ type transactionsPreviewConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsConfig(config object, _ string, now time.Time) (widgetConfig, error) {
+func decodeTransactionsConfig(config object, pageID string, now time.Time) (widgetConfig, error) {
 	form, err := config.text("form", true)
 	if err != nil {
 		return nil, err
 	}
+	if *form == "full" {
+		return decodeTransactionsFullConfig(config, pageID, now)
+	}
 	if *form != "preview" {
-		return nil, invalid(config.field("form"), "must be preview")
+		return nil, invalid(config.field("form"), "must be preview or full")
 	}
 	if err := config.only("form", "limit", "filter"); err != nil {
 		return nil, err
@@ -186,16 +222,130 @@ func (c transactionsPreviewConfig) references() []reference {
 	return filterReferences("filter", c.expression, false)
 }
 
-// dashboardKinds may appear in any combination on Overview and custom pages.
-var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions"}
-
-// checkPlacement applies the page's composition rule. Overview and custom pages take any combination of the
-// dashboard kinds; transactions there are compact previews, which their configuration already requires.
-func checkPlacement(page decodedPage) error {
-	for index, widget := range page.Widgets {
-		if !slices.Contains(dashboardKinds, widget.Kind) {
-			return invalid(fmt.Sprintf("widgets[%d].kind", index), fmt.Sprintf("%s is not allowed on page %q", widget.Kind, page.ID))
+func decodeAccountListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+	if err := config.only("account_type", "include_hidden", "hide_zero_balances", "q"); err != nil {
+		return nil, err
+	}
+	types, _, err := config.texts("account_type")
+	if err != nil {
+		return nil, err
+	}
+	for index, accountType := range types {
+		if !accounts.ValidAccountType(accounts.AccountType(accountType)) {
+			return nil, invalid(fmt.Sprintf("%s[%d]", config.field("account_type"), index), "must be owned, party, flow or system")
 		}
 	}
-	return nil
+	return emptyConfig{}, config.flagsAndSearch("include_hidden", "hide_zero_balances")
+}
+
+func decodeCategoryListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+	if err := config.only("q", "include_hidden", "economic_intent"); err != nil {
+		return nil, err
+	}
+	intent, err := config.text("economic_intent", false)
+	if err != nil {
+		return nil, err
+	}
+	if intent != nil && !categories.ValidCategoryEconomicIntent(categories.CategoryEconomicIntent(*intent)) {
+		return nil, invalid(config.field("economic_intent"), "must be expense or income")
+	}
+	return emptyConfig{}, config.flagsAndSearch("include_hidden")
+}
+
+// decodeVisibleListConfig decodes the Tags and Members lists.
+func decodeVisibleListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+	if err := config.only("q", "include_hidden"); err != nil {
+		return nil, err
+	}
+	return emptyConfig{}, config.flagsAndSearch("include_hidden")
+}
+
+// decodeSearchListConfig decodes the Templates and Recurring lists.
+func decodeSearchListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+	if err := config.only("q"); err != nil {
+		return nil, err
+	}
+	return emptyConfig{}, config.flagsAndSearch()
+}
+
+// flagsAndSearch checks the optional boolean properties named and the optional q search text.
+func (o object) flagsAndSearch(flags ...string) error {
+	for _, key := range flags {
+		value, ok, err := o.present(key, false)
+		if err != nil {
+			return err
+		}
+		if _, isBool := value.(bool); ok && !isBool {
+			return invalid(o.field(key), "must be a boolean")
+		}
+	}
+	_, err := o.text("q", false)
+	return err
+}
+
+// transactionsFullConfig is the full browser's default filter, classes, search and sort. An empty search is kept as
+// written and means no search.
+type transactionsFullConfig struct {
+	expression transactions.FilterExpression
+}
+
+func decodeTransactionsFullConfig(config object, pageID string, now time.Time) (widgetConfig, error) {
+	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
+		return nil, err
+	}
+	classes, _, err := config.texts("transaction_class")
+	if err != nil {
+		return nil, err
+	}
+	for index, class := range classes {
+		if !transactions.ValidTransactionClass(transactions.TransactionClass(class)) {
+			return nil, invalid(fmt.Sprintf("%s[%d]", config.field("transaction_class"), index),
+				"must be spend, income, refund, clawback, transfer, currency_exchange, adjustment or mixed")
+		}
+	}
+	if _, err := config.text("search", false); err != nil {
+		return nil, err
+	}
+	sort, err := config.text("sort", false)
+	if err != nil {
+		return nil, err
+	}
+	if sort != nil {
+		switch services.SortKey(*sort) {
+		case services.SortKeyInitiatedDate, services.SortKeyCreatedAt, services.SortKeyUpdatedAt:
+		default:
+			return nil, invalid(config.field("sort"), "must be initiated_date, created_at or updated_at")
+		}
+	}
+	direction, err := config.text("sort_dir", false)
+	if err != nil {
+		return nil, err
+	}
+	if direction != nil && *direction != string(services.SortDirectionAsc) && *direction != string(services.SortDirectionDesc) {
+		return nil, invalid(config.field("sort_dir"), "must be asc or desc")
+	}
+	filter, err := config.text("filter", false)
+	if err != nil || filter == nil {
+		return transactionsFullConfig{}, err
+	}
+	expression, err := transactions.ParseFilter(*filter, now)
+	if err != nil {
+		return nil, invalid(config.field("filter"), err.Error())
+	}
+	decoded := transactionsFullConfig{expression: expression}
+	if pageID == "member" {
+		for _, ref := range decoded.references() {
+			if ref.kind == referenceMember {
+				return nil, invalid(config.field("filter"), "must not name a member on the Member page, which takes its member from the route")
+			}
+		}
+	}
+	return decoded, nil
+}
+
+func (c transactionsFullConfig) references() []reference {
+	if c.expression == nil {
+		return nil
+	}
+	return filterReferences("filter", c.expression, false)
 }

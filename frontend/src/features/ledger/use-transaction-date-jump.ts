@@ -1,13 +1,19 @@
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { SetURLSearchParams } from "react-router";
 
 import type { TransactionPageParams } from "@/api";
-import type { TransactionFilters } from "@/models/transaction-filters";
-import { transactionFilterSignature } from "@/models/transaction-filters";
 
 import {
-  readTransactionFiltersFromSearchParams,
-  readTransactionPageFromSearchParams,
+  defaultTransactionPage,
+  hasTransactionListParams,
+  pushTransactionList,
+  readLiveSearchParams,
   transactionPageFromOffset,
 } from "./transaction-page-position";
 import { jumpToTransactionDatePage } from "./use-transactions-resource";
@@ -34,13 +40,13 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 };
 
 interface UseTransactionDateJumpOptions {
+  readonly blocked: boolean;
+  readonly canChangeList: () => boolean;
+  readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
   readonly pageSize: number;
   readonly params: TransactionPageParams;
-  readonly readFiltersFromSearchParams?: (
-    searchParams: URLSearchParams,
-  ) => TransactionFilters;
   readonly setSearchParams: SetURLSearchParams;
 }
 
@@ -51,22 +57,36 @@ export interface TransactionDateJumpAnchor {
 
 export const useTransactionDateJump = ({
   anchorDate,
+  blocked,
+  canChangeList,
+  locationKey,
   page,
   pageSize,
   params,
-  readFiltersFromSearchParams = readTransactionFiltersFromSearchParams,
   setSearchParams,
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
   const [dateJumpLoading, setDateJumpLoading] = useState(false);
-  const [renderedAnchorDate, setRenderedAnchorDate] = useState(anchorDate);
+  const [renderedLocation, setRenderedLocation] = useState(locationKey);
   const [dateJumpAnchor, setDateJumpAnchor] = useState<
     TransactionDateJumpAnchor | undefined
   >(() => (anchorDate ? { date: anchorDate, page } : undefined));
   const activeDateJumpIdRef = useRef(0);
 
-  if (renderedAnchorDate !== anchorDate) {
-    setRenderedAnchorDate(anchorDate);
+  const restoreFocus = useRef<HTMLButtonElement | undefined>(undefined);
+  useEffect(() => {
+    if (!dateJumpLoading) {
+      restoreFocus.current?.focus();
+      restoreFocus.current = undefined;
+    }
+  }, [dateJumpLoading]);
+
+  if (blocked && dateJumpLoading) {
+    setDateJumpLoading(false);
+    setDateJumpValue(anchorDate ?? "");
+  }
+  if (renderedLocation !== locationKey) {
+    setRenderedLocation(locationKey);
     setDateJumpValue(anchorDate ?? "");
     setDateJumpAnchor((current) => {
       if (!anchorDate) {
@@ -78,6 +98,13 @@ export const useTransactionDateJump = ({
     });
   }
 
+  useLayoutEffect(() => {
+    return () => {
+      activeDateJumpIdRef.current += 1;
+      setDateJumpLoading(false);
+    };
+  }, [blocked, locationKey]);
+
   const cancelDateJump = useCallback(() => {
     activeDateJumpIdRef.current += 1;
     setDateJumpLoading(false);
@@ -85,99 +112,72 @@ export const useTransactionDateJump = ({
     const current = new URLSearchParams(window.location.search);
     if (current.has("anchor_date")) {
       current.delete("anchor_date");
+      if (!hasTransactionListParams(current))
+        current.set("page", String(defaultTransactionPage));
       setSearchParams(current, { replace: true });
+      return true;
     }
+    return false;
   }, [setSearchParams]);
 
   const jumpToDate = useCallback(
-    async (anchorDate: string) => {
-      if (!isoDatePattern.test(anchorDate)) {
+    async (anchorDate: string, trigger?: HTMLButtonElement) => {
+      if (blocked || !canChangeList() || !isoDatePattern.test(anchorDate)) {
         return;
       }
 
       const jumpId = activeDateJumpIdRef.current + 1;
       activeDateJumpIdRef.current = jumpId;
-      const startingPage = page;
-      const startingPageSize = pageSize;
-      const startingFilterSignature = transactionFilterSignature(
-        params.filters,
-      );
+      let applied = false;
       setDateJumpLoading(true);
       try {
         const result = await jumpToTransactionDatePage(
           {
+            ...params,
             anchorDate,
-            filters: params.filters,
-            includeExpectedByDefault: params.includeExpectedByDefault,
-            limit: pageSize,
             offset: 0,
-            sort: params.sort,
-            sortDirection: params.sortDirection,
           },
-          () => activeDateJumpIdRef.current === jumpId,
+          () => activeDateJumpIdRef.current === jumpId && canChangeList(),
         );
         if (!result) {
           return;
         }
 
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
-        let applied = false;
-        setSearchParams((current) => {
-          const currentPage = readTransactionPageFromSearchParams(current);
-          const currentFilterSignature = transactionFilterSignature(
-            readFiltersFromSearchParams(current),
-          );
-          if (
-            activeDateJumpIdRef.current !== jumpId ||
-            currentPage.page !== startingPage ||
-            currentPage.pageSize !== startingPageSize ||
-            currentFilterSignature !== startingFilterSignature
-          ) {
-            return current;
-          }
-
-          const next = new URLSearchParams(current);
-          next.set("page", String(landedPage));
-          next.set("pageSize", String(pageSize));
-          next.set("anchor_date", anchorDate);
-          applied = true;
-          return next;
-        });
-        if (applied) {
-          setDateJumpAnchor({ date: anchorDate, page: landedPage });
-        }
+        const next = readLiveSearchParams();
+        next.set("page", String(landedPage));
+        next.set("pageSize", String(pageSize));
+        next.set("anchor_date", anchorDate);
+        pushTransactionList(next, setSearchParams);
+        applied = true;
+        setDateJumpAnchor({ date: anchorDate, page: landedPage });
       } finally {
         if (activeDateJumpIdRef.current === jumpId) {
+          if (applied || canChangeList()) restoreFocus.current = trigger;
           setDateJumpLoading(false);
         }
       }
     },
-    [
-      page,
-      pageSize,
-      params.filters,
-      params.includeExpectedByDefault,
-      params.sort,
-      params.sortDirection,
-      readFiltersFromSearchParams,
-      setSearchParams,
-    ],
+    [blocked, canChangeList, pageSize, params, setSearchParams],
   );
 
   const jumpToAdjacentDate = useCallback(
-    (days: -1 | 1) => {
+    (days: -1 | 1, trigger: HTMLButtonElement) => {
       const nextDate = shiftLocalDate(dateJumpValue || todayLocalDate(), days);
       setDateJumpValue(nextDate);
-      void jumpToDate(nextDate);
+      void jumpToDate(nextDate, trigger);
     },
     [dateJumpValue, jumpToDate],
   );
 
-  const jumpToToday = useCallback(() => {
-    const today = todayLocalDate();
-    setDateJumpValue(today);
-    void jumpToDate(today);
-  }, [jumpToDate]);
+  const jumpToToday = useCallback(
+    (trigger: HTMLButtonElement) => {
+      const today = todayLocalDate();
+      setDateJumpValue(today);
+      void jumpToDate(today, trigger);
+    },
+    [jumpToDate],
+  );
 
   return {
     cancelDateJump,

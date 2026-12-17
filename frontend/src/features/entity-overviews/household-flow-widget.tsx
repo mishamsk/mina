@@ -1,6 +1,7 @@
 import { Reload } from "pixelarticons/react";
 import { useContext, useId } from "react";
 
+import { fetchEntityOverview, type HouseholdFlowDataset } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
@@ -10,7 +11,7 @@ import type {
 import { widgetStateKey } from "@/store";
 
 import { FlowReportTopLine, FlowReportVisualization } from "./flow-report";
-import { EntityFlowContext, loadEntityReport } from "./use-entity-overview";
+import { EntityFlowContext, entityReportQuery } from "./use-entity-overview";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
 const FlowReportSkeleton = () => (
@@ -43,7 +44,7 @@ export const FlowReportWidget = (
 ) => {
   const entity = useContext(EntityFlowContext);
   if (!entity) return <HouseholdFlowWidget {...props} />;
-  const { request, report, setFlowReportDataset } = entity;
+  const { query, request, report, setFlowReportDataset } = entity;
   return (
     <div className="@container min-w-0 space-y-6">
       <FlowReportTopLine dataset={report.dataset} />
@@ -53,17 +54,17 @@ export const FlowReportWidget = (
         }
         dataset={report.dataset}
         load={async (selection) => {
-          const result = await loadEntityReport(
-            request,
-            props.config,
-            selection,
-          );
+          const selectionQuery = entityReportQuery(props.config, selection);
+          const result = await fetchEntityOverview(request, selectionQuery);
           return {
             data: result.data?.dataset,
             error: result.error,
-            commit: setFlowReportDataset,
+            commit: (dataset: HouseholdFlowDataset) => {
+              setFlowReportDataset(dataset, selectionQuery);
+            },
           };
         }}
+        request={query}
         reportKey={JSON.stringify([
           props.pageId,
           props.widgetId,

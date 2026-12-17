@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import {
   apiErrorDetails,
   apiErrorMessage,
+  fetchAccountingHistoryRange,
   fetchLedgerLookups,
   fetchTransactionPage,
   type Transaction,
@@ -91,19 +92,6 @@ const settlePageRefreshCallbacks = (params: TransactionPageParams): void => {
   }
 };
 
-const effectivePageParams = (
-  params: TransactionPageParams,
-  offset: number,
-): TransactionPageParams => ({
-  anchorDate: params.anchorDate,
-  filters: params.filters,
-  includeExpectedByDefault: params.includeExpectedByDefault,
-  limit: params.limit,
-  offset,
-  sort: params.sort,
-  sortDirection: params.sortDirection,
-});
-
 const loadLedgerLookups = async (
   shouldCommit: () => boolean = () => true,
 ): Promise<void> => {
@@ -140,12 +128,49 @@ const loadLedgerLookups = async (
   );
 };
 
-export const useTransactionsResource = (params: TransactionPageParams) => {
+interface BrowserPageParams extends TransactionPageParams {
+  readonly filterError?: string;
+}
+
+export const useTransactionsResource = (
+  params: BrowserPageParams,
+  pending: boolean,
+) => {
   const pageKey = transactionPageKey(params);
   const requestKey = transactionPageRequestKey(params);
-  const page = useTransactionPageView(params);
+  // Retain only this browser's last successful key while the next definition or page loads.
+  const [displayedKey, setDisplayedKey] = useState<string>();
+  const page = useTransactionPageView(params, displayedKey, pending);
+  if (page.snapshot && !params.filterError && displayedKey !== pageKey) {
+    setDisplayedKey(pageKey);
+  }
   const lookups = useLedgerLookupsView();
   const [pageRetryToken, setPageRetryToken] = useState(0);
+  // The server's civil day decides whether paging needs the projected sequence.
+  const anchorDate =
+    pending || params.filterError ? undefined : params.anchorDate;
+  const [anchor, setAnchor] = useState<{
+    date: string;
+    historical?: boolean;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!anchorDate) return;
+    let active = true;
+    void fetchAccountingHistoryRange().then(({ data, error }) => {
+      if (!active) return;
+      setAnchor(
+        data
+          ? { date: anchorDate, historical: anchorDate <= data.end_date }
+          : { date: anchorDate, error: apiErrorMessage(error) },
+      );
+    });
+    return () => {
+      active = false;
+      setAnchor(undefined);
+    };
+  }, [anchorDate, pageRetryToken]);
+
   const usesRelativeTime = transactionFilterUsesRelativeTime(params.filters);
 
   useEffect(
@@ -163,7 +188,7 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
     };
   }, [pageKey, usesRelativeTime]);
 
-  const loadPage = useEffectEvent((isActive: () => boolean) => {
+  const loadPage = useEffectEvent(() => {
     const requestParams = params;
     const snapshot = getTransactionsSnapshot();
     const key = transactionPageKey(requestParams);
@@ -184,37 +209,20 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
       setTransactionPageLoading(requestParams);
     }
 
+    let active = true;
     void fetchTransactionPage(requestParams)
       .then((result) => {
-        if (!isActive()) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
-          return;
-        }
         if (
+          !active ||
           getTransactionsSnapshot().pageGeneration !== pageGenerationAtLoadStart
-        ) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
+        )
           return;
-        }
 
         if (result.data) {
-          const effectiveParams = effectivePageParams(
-            requestParams,
-            result.data.offset,
-          );
           if (pageAtLoadStart) {
             const refreshed = setRefreshedTransactionPage(
-              effectiveParams,
+              requestParams,
+              result.data.offset,
               result.data.total_count,
               result.data.transactions,
               pageAtLoadStart,
@@ -225,10 +233,10 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
             }
           } else {
             setTransactionPage(
-              effectiveParams,
+              requestParams,
+              result.data.offset,
               result.data.total_count,
               result.data.transactions,
-              requestParams,
               snapshot.pageErrors,
             );
           }
@@ -254,17 +262,10 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
         const errorDetails =
           error instanceof Error ? error.message : apiErrorDetails(error);
         if (
-          !isActive() ||
+          !active ||
           getTransactionsSnapshot().pageGeneration !== pageGenerationAtLoadStart
-        ) {
-          if (!pageAtLoadStart) {
-            clearTransactionPageLoading(
-              requestParams,
-              pageGenerationAtLoadStart,
-            );
-          }
+        )
           return;
-        }
         if (pageAtLoadStart) {
           const repeatedFailure = markTransactionPageStale(
             requestParams,
@@ -278,15 +279,20 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
           setTransactionPageError(requestParams, errorMessage);
         }
       });
+    return () => {
+      active = false;
+      if (!pageAtLoadStart) {
+        clearTransactionPageLoading(requestParams, pageGenerationAtLoadStart);
+      }
+    };
   });
 
   useEffect(() => {
-    let active = true;
-    loadPage(() => active);
-    return () => {
-      active = false;
-    };
+    if (pending || params.filterError) return;
+    return loadPage();
   }, [
+    pending,
+    params.filterError,
     page.generation,
     page.refreshFailed,
     page.snapshot,
@@ -307,13 +313,18 @@ export const useTransactionsResource = (params: TransactionPageParams) => {
   const retryPage = useCallback(() => {
     const snapshot = getTransactionsSnapshot();
     const currentPage = snapshot.pages[pageKey];
-    if (currentPage && !snapshot.stalePageKeys[pageKey]) {
+    if (!anchor?.error && currentPage && !snapshot.stalePageKeys[pageKey]) {
       markTransactionPageStale(params, currentPage);
     }
     setPageRetryToken((current) => current + 1);
-  }, [pageKey, params]);
+  }, [anchor?.error, pageKey, params]);
 
-  return { lookups, page, retryPage };
+  return {
+    lookups,
+    page,
+    retryPage,
+    anchor: anchor?.date === anchorDate ? anchor : undefined,
+  };
 };
 
 export const useLedgerLookupsResource = (enabled = true) => {
@@ -344,10 +355,10 @@ export const refreshTransactionPage = async (
   const result = await fetchTransactionPage(params);
   if (result.data) {
     setTransactionPage(
-      effectivePageParams(params, result.data.offset),
+      params,
+      result.data.offset,
       result.data.total_count,
       result.data.transactions,
-      params,
       snapshotAtRequestStart.pageErrors,
     );
     return result.data.transactions;
@@ -388,7 +399,8 @@ const refreshTransactionPageInBackground = (
     }
 
     const refreshed = setRefreshedTransactionPage(
-      effectivePageParams(params, result.data.offset),
+      params,
+      result.data.offset,
       result.data.total_count,
       result.data.transactions,
       pageAtRefreshStart,
@@ -476,7 +488,7 @@ export const invalidateAccountRegistersForTransaction = (
 };
 
 export const refreshTransactionPageAfterSave = async (
-  params: TransactionPageParams,
+  params: BrowserPageParams,
   transactionId: number,
   transaction?: Transaction,
   previousTransactions: readonly Transaction[] = [],
@@ -489,6 +501,12 @@ export const refreshTransactionPageAfterSave = async (
   invalidateReferencePagesAfterTransactionMutation();
   if (transaction) {
     invalidateAccountRegistersForTransaction(transaction, previousTransactions);
+  }
+
+  if (params.filterError) {
+    invalidateTransactionPages();
+    await Promise.all([refreshFeaturedBalances(), refreshOverview()]);
+    return false;
   }
 
   if (options.pageRefreshMode === "blocking-preserving") {
@@ -644,14 +662,14 @@ export const jumpToTransactionDatePage = async (
   params: TransactionPageParams & { readonly anchorDate: string },
   isActive: () => boolean = () => true,
 ): Promise<LoadedTransactionPage | undefined> => {
-  setTransactionPageLoading(params);
-
   const snapshotAtRequestStart = getTransactionsSnapshot();
   const result = await fetchTransactionPage(params);
-  if (!isActive()) {
-    clearTransactionPageLoading(params);
+  if (
+    !isActive() ||
+    snapshotAtRequestStart.pageGeneration !==
+      getTransactionsSnapshot().pageGeneration
+  )
     return undefined;
-  }
 
   if (result.data) {
     const loadedPage = {
@@ -661,19 +679,20 @@ export const jumpToTransactionDatePage = async (
     };
     // Anchor responses must return a page-aligned offset so this effective key satisfies the URL page without a second fetch.
     setTransactionPage(
-      effectivePageParams(params, result.data.offset),
-      result.data.total_count,
-      result.data.transactions,
-      params,
+      { ...params, offset: loadedPage.offset },
+      loadedPage.offset,
+      loadedPage.totalCount,
+      loadedPage.transactions,
       snapshotAtRequestStart.pageErrors,
+      false,
     );
     return loadedPage;
   }
 
-  clearTransactionPageLoading(params);
   setTransactionPageError(
     { ...params, anchorDate: undefined },
     apiErrorMessage(result.error),
+    false,
   );
   return undefined;
 };

@@ -6,13 +6,13 @@
 
 ## Implicit Contracts
 
-- Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures.
+- Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures. Members, Categories and Tags include saved defaults in the entry identity and wait for the matching list result or error.
 
 - A mounted reference tree registers row-activation help under its caller-supplied group title only when its caller supplies a destination or activation handler.
 
 - Roomy reference trees use the shared reference table frame and bounded loading/error/empty surfaces; callers provide a shrinking flex slot beneath page headers and banners, and the inner viewport alone scrolls loaded rows. Loading/error wrappers reserve shadow padding without shifting their cards.
 - Reference lists use the first URL value for scoped search and hidden filters under the [page and widget contract](../../../../docs/frontend-architecture.md#pages-and-widgets). Toolbar writes start from the live browser query so consecutive actions preserve changes made before the router renders.
-- The toolbar pushes a trimmed search on change and blur while retaining the focused draft until blur or an explicit reset. Widgets supply scoped URL access and defaults so clearing a configured filter sticks. Other callers use bare keys and omit empty search and disabled hidden visibility.
+- The toolbar pushes a trimmed search on input and retains the typed draft until blur or an explicit reset. Focus and blur alone never write the URL. Widgets supply scoped URL access and defaults so clearing a configured filter sticks. Other callers use bare keys and omit empty search and disabled hidden visibility.
 - The toolbar search field marks its native input for app-shell list-search shortcut resolution, registers List search help for exactly its mounted lifetime, and opts out of browser value-history suggestions so Mina's server-filtered search remains the only search experience.
 - Tree rows preserve the canonical order of server-filtered leaves and derive only their ancestors; group API data supplies group state only. Do not perform another substring match, render orphan groups, or use a group's hidden state to hide visible descendants.
 - Tree navigation uses caller-supplied `rowHref` destinations for name links and shared row shortcuts. Editor actions use `onRowClick`, whose caller guards leaf eligibility, and return the opener for focus recovery; embedded controls never activate the row.
