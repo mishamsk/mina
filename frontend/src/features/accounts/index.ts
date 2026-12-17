@@ -2,8 +2,12 @@ export {
   AccountDetailContext,
   type ToggleNotice,
 } from "./account-detail-context";
+export { accountListParamNames } from "./account-list-filters";
 export { AccountListWidget } from "./account-list-widget";
-export { AccountRegisterWidget } from "./account-register-widget";
+export {
+  AccountRegisterWidget,
+  registerParamNames,
+} from "./account-register-widget";
 export {
   AccountPageError,
   AccountSummaryWidget,

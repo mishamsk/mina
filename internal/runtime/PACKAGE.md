@@ -16,7 +16,7 @@
 - Built-in Frankfurter-file startup gives the initial cache read 15 minutes and retains the ordinary two-minute allowance to load safe progress afterward; API-only, injected, manual, and scheduled loads keep the ordinary short deadline.
 - Runtime resolves the accounting location, encryption key, and connection limit before delegating database open, migration, and read-only inspection mechanics to `store`.
 - Runtime composes the data-aggregate service's Household, Category, and Tag flow reports from the DuckDB repository, Category/Tag readers, transaction classifier, and runtime clock; each report runs in one transaction that also binds the household config and inflation index readers it uses.
-- Runtime registers the production household config definitions, currently `inflation-index`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
+- Runtime registers the production household config definitions, currently `inflation-index`, `navigation` and `default-page`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
 - Runtime connects recurring's reference resolver and read-only transaction projector after both services are constructed.
 - Runtime connects the account service's bulk-search seam to transaction-owned common-source and affected-currency facts after both services are constructed.
 - Runtime composes portable API audit persistence into trusted and externally protected REST trees so protection rejections are captured; audit insert failures do not change the determined REST outcome.
@@ -26,7 +26,7 @@
 - The system clock installs one cancelable timer for each recurring-operation deadline without periodic wakeups.
 - The offline schema command reads the embedded target DDL through a static accessor; constructing an app still follows the normal database lifecycle.
 - Runtime resolves one immutable build-metadata record for direct process commands and composed health; development metadata includes linker-supplied source-repository and commit-SHA values that each fall back to `unknown`.
-- Startup and offline full validation compose the pages service without the reference lease, which only page writes need.
+- Startup and offline full validation compose the pages service without the reference lease, which only page writes need. Full startup warns about missing shell references by field without logging authored IDs.
 
 ## Boundaries
 

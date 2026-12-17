@@ -588,7 +588,10 @@ func migrate(ctx context.Context, stdin io.Reader, stderr io.Writer, cfg appconf
 			return err
 		}
 	}
-	appInstance, err := runtime.New(ctx, cfg, runtime.Options{ExecutionProfile: runtime.ExecutionProfileMigration})
+	appInstance, err := runtime.New(ctx, cfg, runtime.Options{
+		ExecutionProfile: runtime.ExecutionProfileMigration,
+		HTTP:             runtime.HTTPConfig{ErrorLog: stderr},
+	})
 	if err != nil {
 		return fmt.Errorf("startup error: %w", err)
 	}

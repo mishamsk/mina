@@ -41,7 +41,7 @@ var apiAuditDenylist = []auditDenylistRule{
 }
 
 // apiAuditAcceptedOnlyPayloads lists operations whose request and response JSON are recorded only for 2xx responses.
-var apiAuditAcceptedOnlyPayloads = []string{"replaceHouseholdConfig", "putPage", "deletePage"}
+var apiAuditAcceptedOnlyPayloads = []string{"replaceHouseholdConfig", "putPage", "deletePage", "replaceNavigation", "replaceDefaultPage", "deleteNavigation", "deleteDefaultPage"}
 
 func mustNewAPIAuditMiddleware(
 	spec *openapi3.T,

@@ -10,7 +10,11 @@ import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { ReferenceToolbar, ReferenceWidgetFrame } from "@/features/reference";
+import {
+  referenceKeys,
+  ReferenceToolbar,
+  ReferenceWidgetFrame,
+} from "@/features/reference";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TemplateListWidgetConfig,
@@ -42,7 +46,9 @@ export const TemplateListWidget = ({
   const searchInputId = useId();
   const widgetUrl = useWidgetUrl(widgetId);
   const defaultSearch = config.q?.trim() ?? "";
-  const search = widgetUrl.read(searchParams, "q", [defaultSearch])[0] ?? "";
+  const search =
+    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
+    "";
   const [restructurePath, setRestructurePath] = useState<string>();
   const [restructureError, setRestructureError] = useState<string>();
   const [notice, setNotice] = useState<Notice>();

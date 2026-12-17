@@ -136,6 +136,40 @@ test("command palette offers filtered Transactions and register account actions"
   ).toBeVisible();
 });
 
+test("keyboard selection distinguishes account groups with similar names", async ({
+  page,
+}) => {
+  for (const prefix of ["JointDemo Ая", "JointDemo Ба"]) {
+    const account = await page.request.post("/api/accounts", {
+      data: {
+        account_type: "owned",
+        currency: "USD",
+        fqn: prefix + ":Wallet",
+        is_hidden: false,
+      },
+    });
+    expect(account.ok(), await account.text()).toBe(true);
+  }
+  await page.goto("/overview");
+  await openPalette(page);
+  await page
+    .getByRole("combobox", { name: "Command search" })
+    .fill("JointDemo");
+  await expect(
+    page.getByRole("option", { name: "Account group JointDemo Ая" }),
+  ).toHaveAttribute("aria-selected", "true");
+  // The first group's Wallet is ranked between the two group commands.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("option", { name: "Account group JointDemo Ба" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(
+    "/accounts/group?prefix=" + encodeURIComponent("JointDemo Ба"),
+  );
+});
+
 test("command palette searches transactions and opens the selected detail", async ({
   page,
 }, testInfo) => {
@@ -170,13 +204,13 @@ test("command palette suppresses global entry and opens a new spend", async ({
   await openPalette(page);
 
   const dialog = page.getByRole("dialog", { name: "Command Palette" });
-  const overviewOption = dialog.getByRole("option", { name: /Overview/ });
+  const accountsOption = dialog.getByRole("option", { name: /Accounts/ });
   await page.keyboard.press("Tab");
-  await expect(overviewOption).toHaveAttribute("aria-selected", "true");
-  if (!(await overviewOption.evaluate((option) => option.matches(":focus")))) {
-    await overviewOption.focus();
+  await expect(accountsOption).toHaveAttribute("aria-selected", "true");
+  if (!(await accountsOption.evaluate((option) => option.matches(":focus")))) {
+    await accountsOption.focus();
   }
-  await expect(overviewOption).toBeFocused();
+  await expect(accountsOption).toBeFocused();
   await page.keyboard.press("KeyN");
   await expect(
     page.getByRole("dialog", { name: "Transaction editor" }),

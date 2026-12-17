@@ -200,6 +200,7 @@ export {
   clearLedgerLookupsLoading,
   clearTransactionPageLoading,
   getTransactionsSnapshot,
+  invalidateFeaturedBalances,
   invalidateTransactionPages,
   invalidateTransactionPagesPreservingSnapshots,
   markOtherTransactionPagesStale,

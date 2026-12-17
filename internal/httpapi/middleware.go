@@ -109,8 +109,13 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 			}
 
 			// Both kin-openapi and the generated binder decode only the first JSON value.
-			// A whole-page replacement must consume exactly one complete document.
-			if route.Operation.OperationID == "putPage" {
+			switch route.Operation.OperationID {
+			case "deleteNavigation", "deleteDefaultPage":
+				if r.ContentLength != 0 {
+					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "reset takes no body")
+					return
+				}
+			case "putPage", "replaceNavigation", "replaceDefaultPage":
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !json.Valid(body) {
 					WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "invalid JSON request body")
@@ -190,9 +195,11 @@ func openAPIValidationErrorMessage(r *http.Request, err error, opts openapimiddl
 	var requestErr *openapi3filter.RequestError
 	if errors.As(err, &requestErr) {
 		var schemaErr *openapi3.SchemaError
-		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil &&
-			opts.MatchedRoute.Route.Operation.OperationID == "putPage" {
-			return pageDefinitionErrorMessage(r, schemaErr, clock.Now())
+		if requestErr.RequestBody != nil && errors.As(requestErr.Err, &schemaErr) && opts.MatchedRoute != nil {
+			switch operation := opts.MatchedRoute.Route.Operation.OperationID; operation {
+			case "replaceNavigation", "replaceDefaultPage", "putPage":
+				return bodySchemaErrorMessage(r, schemaErr, operation, clock)
+			}
 		}
 		if requestErr.RequestBody != nil {
 			return "invalid JSON request body"
@@ -254,20 +261,24 @@ func (w *bufferedResponseWriter) WriteTo(dst http.ResponseWriter) {
 	_, _ = w.body.WriteTo(dst)
 }
 
-// pageDefinitionErrorMessage names the indexed field of a page definition the schema rejected. Errors inside a widget
-// union say only that no branch matched, so the pages decoder reports those from the restored request body.
-func pageDefinitionErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, now time.Time) string {
+func bodySchemaErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, operation string, clock Clock) string {
 	// Schema validation can fail on the first value before the binding guard runs.
 	data, err := io.ReadAll(r.Body)
 	if err != nil || !json.Valid(data) {
 		return "invalid JSON request body"
 	}
+	if operation != "putPage" {
+		return schemaFieldError(schemaErr, "body")
+	}
+	// Only the pages decoder can identify a field inside a rejected widget union.
 	if schemaErr.SchemaField == "oneOf" {
-		if _, err := pages.Decode(data, now); err != nil {
+		if _, err := pages.Decode(data, clock.Now()); err != nil {
 			return err.Error()
 		}
 	}
-	field := "page definition"
+	return schemaFieldError(schemaErr, "page definition")
+}
+func schemaFieldError(schemaErr *openapi3.SchemaError, field string) string {
 	for index, segment := range schemaErr.JSONPointer() {
 		switch {
 		case index == 0:

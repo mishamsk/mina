@@ -15,6 +15,7 @@ import { CategoriesPage } from "./categories-page";
 import { CategoryGroupPage } from "./category-group-page";
 import { CategoryPage } from "./category-page";
 import { CustomPage } from "./custom-page";
+import { Landing, RememberVisit } from "./landing";
 import { MemberPage } from "./member-page";
 import { MembersPage } from "./members-page";
 import { OverviewPage } from "./overview-page";
@@ -33,8 +34,16 @@ function RouteError(): never {
 
 export const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<AppShell />} errorElement={<RouteError />}>
-      <Route path="/" element={<Navigate to="/overview" replace />} />
+    <Route
+      element={
+        <>
+          <RememberVisit />
+          <AppShell />
+        </>
+      }
+      errorElement={<RouteError />}
+    >
+      <Route path="/" element={<Landing />} />
       <Route path="/overview" element={<OverviewPage />} />
       <Route path="/transactions" element={<TransactionsPage />} />
       <Route path="/recurring" element={<RecurringPage />} />

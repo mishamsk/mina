@@ -1,6 +1,9 @@
 import { AlertCircle } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { RouterProvider } from "react-router/dom";
+
+import { apiErrorDetails, getShell } from "@/api";
+import { ShellContext, type ShellView } from "@/features/app-shell";
 
 import { ErrorBoundary } from "./components/error-boundary";
 import { AppTooltipProvider } from "./components/tooltip";
@@ -15,45 +18,6 @@ const maxHeadingFocusAttempts = 10;
 export const App = () => {
   const { errorMessage, status } = useBootstrapView();
   const authentication = useAuthenticationView();
-
-  useEffect(() => {
-    if (
-      status !== "ready" ||
-      (authentication.phase !== "authenticated" &&
-        authentication.phase !== "disabled")
-    ) {
-      return;
-    }
-    let retryFrame: number | undefined;
-    let attempts = 0;
-    const focusPageHeading = () => {
-      const activeElement = document.activeElement;
-      if (
-        activeElement instanceof HTMLElement &&
-        activeElement !== document.body
-      ) {
-        return;
-      }
-      const heading = document.querySelector<HTMLElement>(
-        "main h1[tabindex='-1']",
-      );
-      if (heading) {
-        heading.focus({ preventScroll: true });
-        return;
-      }
-      attempts += 1;
-      if (attempts < maxHeadingFocusAttempts) {
-        retryFrame = window.requestAnimationFrame(focusPageHeading);
-      }
-    };
-    const frame = window.requestAnimationFrame(focusPageHeading);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      if (retryFrame !== undefined) {
-        window.cancelAnimationFrame(retryFrame);
-      }
-    };
-  }, [authentication.phase, status]);
 
   if (status === "failed") {
     return (
@@ -89,7 +53,7 @@ export const App = () => {
         {authentication.phase === "unauthenticated" ? (
           <LoginScreen />
         ) : (
-          <RouterProvider router={router} />
+          <ReadyShell />
         )}
       </AppTooltipProvider>
     </ErrorBoundary>
@@ -118,3 +82,67 @@ export const BootstrapSplash = () => (
     </section>
   </main>
 );
+
+const ReadyShell = () => {
+  const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<ShellView>();
+  useEffect(() => {
+    let active = true;
+    const retry = () => {
+      setView((current) => current && { ...current, pending: true });
+      setAttempt((a) => a + 1);
+    };
+    void getShell().then((result) => {
+      if (active)
+        setView({
+          data: result.data,
+          errorDetails: result.data ? undefined : apiErrorDetails(result.error),
+          pending: false,
+          retry,
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  const ready = !!view;
+  useEffect(() => {
+    if (!ready) return;
+    let retryFrame: number | undefined;
+    let attempts = 0;
+    const focusPageHeading = () => {
+      const activeElement = document.activeElement;
+      if (
+        activeElement instanceof HTMLElement &&
+        activeElement !== document.body
+      ) {
+        return;
+      }
+      const heading = document.querySelector<HTMLElement>(
+        "main h1[tabindex='-1']",
+      );
+      if (heading) {
+        heading.focus({ preventScroll: true });
+        return;
+      }
+      attempts += 1;
+      if (attempts < maxHeadingFocusAttempts) {
+        retryFrame = window.requestAnimationFrame(focusPageHeading);
+      }
+    };
+    const frame = window.requestAnimationFrame(focusPageHeading);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (retryFrame !== undefined) {
+        window.cancelAnimationFrame(retryFrame);
+      }
+    };
+  }, [ready]);
+
+  if (!view) return <BootstrapSplash />;
+  return (
+    <ShellContext.Provider value={view}>
+      <RouterProvider router={router} />
+    </ShellContext.Provider>
+  );
+};

@@ -27,6 +27,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/pages"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	settingservice "github.com/mishamsk/mina/internal/services/settings"
+	"github.com/mishamsk/mina/internal/services/shell"
 	"github.com/mishamsk/mina/internal/services/tags"
 	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/transactiontemplates"
@@ -54,6 +55,7 @@ type Dependencies struct {
 	Transactions      *transactions.Service
 	DataAggregates    *dataaggregates.Service
 	Pages             *pages.Service
+	Shell             *shell.Service
 	Templates         *transactiontemplates.Service
 	Recurring         *recurring.Service
 	Demo              *demo.Service

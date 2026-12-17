@@ -104,3 +104,4 @@ export const writeAccountListSearch = (
     searchValues(search),
     accountListDefaults(config).q,
   );
+export const accountListParamNames = Object.keys(accountListDefaults({}));

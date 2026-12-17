@@ -1,15 +1,11 @@
 import {
   Archive,
-  Calendar,
-  CardText,
   Chart,
   Check,
   EyeOff,
   Folder,
   Hash,
-  Home,
   InfoBox,
-  ListBox,
   Plus,
   SettingsCog2,
   User,
@@ -28,6 +24,7 @@ import {
   useState,
 } from "react";
 import { parsePath, type To, useLocation, useNavigate } from "react-router";
+import { caseFold } from "unicode-case-folding";
 
 import {
   type AccountSearchItem,
@@ -51,6 +48,11 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  pageDestination,
+  pageIcon,
+  useShell,
+} from "@/features/app-shell/shell-context";
 import { startInflationIndexLoad } from "@/features/inflation-index";
 import {
   accountTransactionsUrl,
@@ -75,6 +77,7 @@ import {
 } from "@/features/ledger";
 import { formatDecimalAmount } from "@/features/ledger/format";
 import { useTransactionTemplatesResource } from "@/features/templates/use-transaction-templates-resource";
+import { useElementOverflow } from "@/hooks/use-element-overflow";
 import { cn } from "@/lib/utils";
 import {
   defaultTransactionSort,
@@ -131,7 +134,8 @@ interface GroupedCommandItems {
 }
 
 interface PaletteSearchState {
-  readonly activeIndex: number;
+  readonly commandId?: string;
+  readonly transactionIndex?: number;
   readonly query: string;
 }
 
@@ -190,23 +194,17 @@ const commandSkeletonRows = [0, 1, 2, 3] as const;
 const transactionResultGridClass =
   "grid min-w-0 grid-cols-[3.75rem_1.5rem_minmax(0,1fr)_minmax(0,8rem)] items-start gap-2 px-2 sm:grid-cols-[4.5rem_1.75rem_2.5rem_minmax(0,1fr)_minmax(0,clamp(7rem,28vw,14rem))] sm:gap-3 sm:px-3";
 
-const domIdPart = (value: string): string => {
-  const slug = value
-    .toLocaleLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  let hash = 0;
-  for (const character of value) {
-    hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
-  }
-  return `${slug || "item"}-${hash.toString(36)}`;
-};
-
 const commandOptionId = (commandId: string): string =>
-  `command-palette-option-${domIdPart(commandId)}`;
+  `command-palette-option-${encodeURIComponent(commandId)}`;
 
 const transactionOptionId = (transactionId: number): string =>
   `command-palette-transaction-${transactionId}`;
+
+const pageAliases: Readonly<Record<string, readonly string[]>> = {
+  transactions: ["ledger", "activity"],
+  accounts: ["chart of accounts"],
+  templates: ["transaction templates", "reusable"],
+};
 
 const normalizeSearch = (value: string): string =>
   value.trim().toLocaleLowerCase();
@@ -225,6 +223,9 @@ const commandMatches = (command: CommandItem, query: string): boolean => {
   const haystack = [command.label, ...(command.keywords ?? [])]
     .join(" ")
     .toLocaleLowerCase();
+  if (command.group === "Navigation") {
+    return haystack.replace(/ +/g, " ").includes(query.replace(/ +/g, " "));
+  }
   return haystack.includes(query);
 };
 
@@ -399,6 +400,7 @@ export const CommandPalette = () => {
   const { open } = useCommandPaletteView();
   const transactionEditModeAvailable = useTransactionEditModeAvailable();
   const lookups = useLedgerLookupsView();
+  const { data: shell } = useShell();
   const lastTransactionsPageSearch = useLastTransactionsPageSearch();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -411,7 +413,6 @@ export const CommandPalette = () => {
   const transactionSearchRequestRef = useRef(0);
   const activationGenerationRef = useRef(0);
   const [searchState, setSearchState] = useState<PaletteSearchState>({
-    activeIndex: 0,
     query: "",
   });
   const [notice, setNotice] = useState<PaletteNotice | undefined>();
@@ -547,69 +548,7 @@ export const CommandPalette = () => {
       return [];
     }
 
-    const pageCommands: readonly CommandItem[] = [
-      {
-        group: "Navigation",
-        icon: Home,
-        id: "page-overview",
-        label: "Overview",
-        to: "/overview",
-      },
-      {
-        group: "Navigation",
-        icon: ListBox,
-        id: "page-transactions",
-        keywords: ["ledger", "activity"],
-        label: "Transactions",
-        to: {
-          pathname: "/transactions",
-          search: lastTransactionsPageSearch,
-        },
-      },
-      {
-        group: "Navigation",
-        icon: Calendar,
-        id: "page-recurring",
-        label: "Recurring",
-        to: "/recurring",
-      },
-      {
-        group: "Navigation",
-        icon: Wallet,
-        id: "page-accounts",
-        keywords: ["chart of accounts"],
-        label: "Accounts",
-        to: "/accounts",
-      },
-      {
-        group: "Navigation",
-        icon: Folder,
-        id: "page-categories",
-        label: "Categories",
-        to: "/categories",
-      },
-      {
-        group: "Navigation",
-        icon: Hash,
-        id: "page-tags",
-        label: "Tags",
-        to: "/tags",
-      },
-      {
-        group: "Navigation",
-        icon: User,
-        id: "page-members",
-        label: "Members",
-        to: "/members",
-      },
-      {
-        group: "Navigation",
-        icon: CardText,
-        id: "page-templates",
-        keywords: ["transaction templates", "reusable"],
-        label: "Templates",
-        to: "/templates",
-      },
+    const pageCommands: CommandItem[] = [
       {
         group: "Navigation",
         icon: Chart,
@@ -628,6 +567,23 @@ export const CommandPalette = () => {
       },
     ];
 
+    for (const page of shell?.pages ?? []) {
+      if (shell?.navigation.effective.hidden.includes(page.id)) continue;
+      pageCommands.push({
+        id: "page-" + page.id,
+        group: "Navigation",
+        label: page.title,
+        keywords: pageAliases[page.id],
+        icon: pageIcon(page.id),
+        to: pageDestination(page, lastTransactionsPageSearch),
+      });
+    }
+    pageCommands.sort((a, b) => {
+      const left = caseFold(a.label),
+        right = caseFold(b.label);
+      if (left !== right) return left < right ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
     const entryCommands: readonly CommandItem[] = [
       {
         action: () => {
@@ -826,7 +782,7 @@ export const CommandPalette = () => {
       id:
         item.kind === "leaf"
           ? `account-${item.account_id}`
-          : `account-group-${domIdPart(item.fqn)}`,
+          : `account-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -858,7 +814,7 @@ export const CommandPalette = () => {
       id:
         item.kind === "leaf"
           ? `category-${item.category_id}`
-          : `category-group-${domIdPart(item.fqn)}`,
+          : `category-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -887,10 +843,7 @@ export const CommandPalette = () => {
           : "Hidden tag group"
         : undefined,
       icon: item.kind === "leaf" ? Hash : Folder,
-      id:
-        item.kind === "leaf"
-          ? `tag-${item.tag_id}`
-          : `tag-group-${domIdPart(item.fqn)}`,
+      id: item.kind === "leaf" ? `tag-${item.tag_id}` : `tag-group-${item.fqn}`,
       label: item.fqn,
       renderLabel: (
         <FqnPath value={item.fqn} focusable={false} className="text-sm" />
@@ -932,6 +885,7 @@ export const CommandPalette = () => {
   }, [
     entityResultLimit,
     entitySearch,
+    shell,
     lastTransactionsPageSearch,
     openEntryCommand,
     openTemplateCommand,
@@ -976,10 +930,22 @@ export const CommandPalette = () => {
   const resultCount = transactionSearchMode
     ? transactionResults.length
     : visibleCommands.length;
-  const activeIndex = Math.min(
-    searchState.activeIndex,
-    Math.max(0, resultCount - 1),
-  );
+  // Ranked results can arrive between a keyboard selection and Enter.
+  const activeIndex = transactionSearchMode
+    ? Math.min(searchState.transactionIndex ?? 0, Math.max(0, resultCount - 1))
+    : Math.max(
+        0,
+        visibleCommands.findIndex(
+          (command) => command.id === searchState.commandId,
+        ),
+      );
+  const { ref: pageTitleRef, isOverflowing: pageTitleTruncated } =
+    useElementOverflow<HTMLSpanElement>(0);
+  const {
+    element: titleRibbon,
+    ref: titleRibbonRef,
+    isOverflowing: titleRibbonScrollable,
+  } = useElementOverflow<HTMLDivElement>();
   const groupedCommands = useMemo(
     () => (transactionSearchMode ? [] : groupCommands(visibleCommands)),
     [transactionSearchMode, visibleCommands],
@@ -1086,10 +1052,7 @@ export const CommandPalette = () => {
     if (open && !wasOpenRef.current) {
       activationGenerationRef.current += 1;
       openCycleRef.current += 1;
-      setSearchState({
-        activeIndex: 0,
-        query: "",
-      });
+      setSearchState({ query: "" });
       setEntitySearch({
         accounts: [],
         categories: [],
@@ -1342,7 +1305,7 @@ export const CommandPalette = () => {
     void refreshLedgerLookups();
   }, [lookups.loading, lookups.snapshot, open, transactionSearchMode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       return;
     }
@@ -1351,10 +1314,17 @@ export const CommandPalette = () => {
     restoreFocusRef.current =
       activeElement instanceof HTMLElement ? activeElement : null;
 
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
-    });
+    inputRef.current?.focus({ preventScroll: true });
   }, [open]);
+
+  // Resizing can remove the focused ribbon or its only tab stop.
+  useLayoutEffect(() => {
+    if (!open || titleRibbonScrollable) return;
+    const active = document.activeElement;
+    if (active === document.body || active === titleRibbon) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, titleRibbon, titleRibbonScrollable]);
 
   useLayoutEffect(() => {
     if (open || openCycleRef.current === 0) {
@@ -1390,7 +1360,7 @@ export const CommandPalette = () => {
     }
 
     activeOption.scrollIntoView({ block: "nearest" });
-  }, [activeDescendantId, open]);
+  }, [activeDescendantId, activeIndex, open]);
 
   const handleDialogKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -1428,29 +1398,22 @@ export const CommandPalette = () => {
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!event.nativeEvent.isComposing && event.key === " " && query === "") {
       event.preventDefault();
-      setSearchState({
-        activeIndex: 0,
-        query: "'",
-      });
+      setSearchState({ query: "'" });
       return;
     }
 
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setSearchState({
-        activeIndex:
-          resultCount === 0 ? 0 : Math.min(activeIndex + 1, resultCount - 1),
-        query,
-      });
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setSearchState({
-        activeIndex: Math.max(activeIndex - 1, 0),
-        query,
-      });
+      const index =
+        event.key === "ArrowDown"
+          ? Math.min(activeIndex + 1, resultCount - 1)
+          : Math.max(activeIndex - 1, 0);
+      if (resultCount)
+        setSearchState(
+          transactionSearchMode
+            ? { query, transactionIndex: index }
+            : { query, commandId: visibleCommands[index]?.id },
+        );
       return;
     }
 
@@ -1478,22 +1441,14 @@ export const CommandPalette = () => {
         >
           <div
             className="flex max-h-[84svh] w-full max-w-2xl flex-col shadow-[var(--shadow-pixel)]"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                close();
-              }
-            }}
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="command-palette-title"
+            onKeyDownCapture={handleDialogKeyDownCapture}
           >
-            {/* Reserve wrapped ribbon space even when no alternate action is active. */}
-            <div
-              ref={dialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="command-palette-title"
-              className="bg-card text-foreground flex h-[min(38rem,72svh)] max-h-[calc(84svh-6rem)] min-h-0 w-full shrink-0 flex-col border-2 border-[var(--border-ink)]"
-              onKeyDownCapture={handleDialogKeyDownCapture}
-            >
+            {/* Reserve ribbon space even when neither actions nor a title are shown. */}
+            <div className="bg-card text-foreground flex h-[min(38rem,72svh)] max-h-[calc(84svh-6rem)] min-h-0 w-full shrink-0 flex-col border-2 border-[var(--border-ink)]">
               <div className="bg-card sticky top-0 z-10 flex shrink-0 flex-col gap-3 border-b-2 border-[var(--border-ink)] p-4">
                 <div className="flex items-center justify-between gap-4">
                   <h2
@@ -1531,10 +1486,7 @@ export const CommandPalette = () => {
                   }
                   value={query}
                   onChange={(event) => {
-                    setSearchState({
-                      activeIndex: 0,
-                      query: event.target.value,
-                    });
+                    setSearchState({ query: event.target.value });
                   }}
                   onKeyDown={handleInputKeyDown}
                 />
@@ -1712,6 +1664,15 @@ export const CommandPalette = () => {
                                 <button
                                   key={command.id}
                                   id={commandOptionId(command.id)}
+                                  onMouseDown={(event) =>
+                                    event.preventDefault()
+                                  }
+                                  onFocus={() =>
+                                    setSearchState({
+                                      commandId: command.id,
+                                      query,
+                                    })
+                                  }
                                   type="button"
                                   role="option"
                                   aria-selected={active}
@@ -1742,7 +1703,14 @@ export const CommandPalette = () => {
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0 flex-1 font-semibold">
-                                    <span className="block truncate">
+                                    <span
+                                      ref={
+                                        active && command.group === "Navigation"
+                                          ? pageTitleRef
+                                          : undefined
+                                      }
+                                      className="block truncate"
+                                    >
                                       {command.renderLabel ?? command.label}
                                     </span>
                                   </span>
@@ -1804,6 +1772,18 @@ export const CommandPalette = () => {
                 )}
               </div>
             </div>
+            {activeCommand?.group === "Navigation" && pageTitleTruncated ? (
+              <div
+                key={activeCommand.id}
+                ref={titleRibbonRef}
+                tabIndex={titleRibbonScrollable ? 0 : -1}
+                onMouseDown={(event) => event.preventDefault()}
+                data-testid="command-palette-page-title"
+                className="text-foreground max-h-24 shrink-0 overflow-y-auto border-2 border-t-0 border-[var(--border-ink)] bg-[var(--band)] px-3 py-1 font-mono text-xs font-semibold wrap-anywhere"
+              >
+                {activeCommand.label}
+              </div>
+            ) : null}
             {activeCommand?.alternateAction ? (
               <div
                 id="command-palette-action-ribbon"

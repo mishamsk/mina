@@ -6,6 +6,8 @@
 
 ## Implicit Contracts
 
+- Reference list keys are shared with return navigation. Economic intent applies only to Categories.
+
 - Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures.
 
 - A mounted reference tree registers row-activation help under its caller-supplied group title only when its caller supplies a destination or activation handler.
