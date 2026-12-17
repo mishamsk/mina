@@ -32,9 +32,14 @@ const authenticationStore = create<AuthenticationState>()(
 
 let pendingLogoutController: AbortController | undefined;
 let authenticationGeneration = 0;
+let session = new AbortController();
+
+export const getAuthenticationSignal = (): AbortSignal => session.signal;
 
 const advanceAuthenticationGeneration = (): void => {
   authenticationGeneration += 1;
+  session.abort();
+  session = new AbortController();
 };
 
 const getAuthenticationGeneration = (): number => authenticationGeneration;
@@ -146,7 +151,10 @@ export const logoutAuthentication = async (): Promise<string | undefined> => {
   const controller = new AbortController();
   pendingLogoutController?.abort();
   pendingLogoutController = controller;
-  const result = await logout({ signal: controller.signal });
+  const result = await logout({
+    meta: { skipReportRefresh: true },
+    signal: controller.signal,
+  });
   if (pendingLogoutController === controller) {
     pendingLogoutController = undefined;
   }

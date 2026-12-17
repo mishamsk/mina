@@ -1021,6 +1021,69 @@ func (e RecurringScheduleClass) Valid() bool {
 	}
 }
 
+// Defines values for SQLPageWidgetKind.
+const (
+	SQLPageWidgetKindSQL SQLPageWidgetKind = "sql"
+)
+
+// Valid indicates whether the value is a known member of the SQLPageWidgetKind enum.
+func (e SQLPageWidgetKind) Valid() bool {
+	switch e {
+	case SQLPageWidgetKindSQL:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SQLWidgetColumnType.
+const (
+	SQLBoolean SQLWidgetColumnType = "boolean"
+	SQLDate    SQLWidgetColumnType = "date"
+	SQLDecimal SQLWidgetColumnType = "decimal"
+	SQLInstant SQLWidgetColumnType = "instant"
+	SQLInteger SQLWidgetColumnType = "integer"
+	SQLText    SQLWidgetColumnType = "text"
+)
+
+// Valid indicates whether the value is a known member of the SQLWidgetColumnType enum.
+func (e SQLWidgetColumnType) Valid() bool {
+	switch e {
+	case SQLBoolean:
+		return true
+	case SQLDate:
+		return true
+	case SQLDecimal:
+		return true
+	case SQLInstant:
+		return true
+	case SQLInteger:
+		return true
+	case SQLText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SQLWidgetConfigDisplay.
+const (
+	SQLDisplayTable SQLWidgetConfigDisplay = "table"
+	SQLDisplayTrend SQLWidgetConfigDisplay = "trend"
+)
+
+// Valid indicates whether the value is a known member of the SQLWidgetConfigDisplay enum.
+func (e SQLWidgetConfigDisplay) Valid() bool {
+	switch e {
+	case SQLDisplayTable:
+		return true
+	case SQLDisplayTrend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SettingControlKind.
 const (
 	Boolean SettingControlKind = "boolean"
@@ -3427,7 +3490,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageListResponse defines model for PageListResponse.
@@ -3445,7 +3508,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -3691,6 +3754,49 @@ type RestructureRequest struct {
 // RestructureResponse defines model for RestructureResponse.
 type RestructureResponse struct {
 	MovedCount int64 `json:"moved_count"`
+}
+
+// SQLPageWidget Read-only SQL report.
+type SQLPageWidget struct {
+	Config SQLWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID      `json:"id"`
+	Kind SQLPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// SQLPageWidgetKind defines model for SQLPageWidget.Kind.
+type SQLPageWidgetKind string
+
+// SQLWidgetColumn defines model for SQLWidgetColumn.
+type SQLWidgetColumn struct {
+	Name string              `json:"name"`
+	Type SQLWidgetColumnType `json:"type"`
+}
+
+// SQLWidgetColumnType defines model for SQLWidgetColumn.Type.
+type SQLWidgetColumnType string
+
+// SQLWidgetConfig defines model for SQLWidgetConfig.
+type SQLWidgetConfig struct {
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	Display SQLWidgetConfigDisplay `json:"display"`
+
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+	Query string `json:"query"`
+}
+
+// SQLWidgetConfigDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+type SQLWidgetConfigDisplay string
+
+// SQLWidgetResult defines model for SQLWidgetResult.
+type SQLWidgetResult struct {
+	Columns []SQLWidgetColumn `json:"columns"`
+	Display string            `json:"display"`
+	Rows    [][]*string       `json:"rows"`
 }
 
 // SetHiddenByPathRequest defines model for SetHiddenByPathRequest.
@@ -5172,6 +5278,9 @@ type UpdateMemberJSONRequestBody = UpdateMemberRequest
 // UpdateMemberHiddenJSONRequestBody defines body for UpdateMemberHidden for application/json ContentType.
 type UpdateMemberHiddenJSONRequestBody = UpdateMemberHiddenRequest
 
+// PreviewSQLWidgetJSONRequestBody defines body for PreviewSQLWidget for application/json ContentType.
+type PreviewSQLWidgetJSONRequestBody = SQLWidgetConfig
+
 // PutPageJSONRequestBody defines body for PutPage for application/json ContentType.
 type PutPageJSONRequestBody = PageDefinition
 
@@ -5350,6 +5459,32 @@ func (t *PageWidget) FromTransactionsPageWidget(v TransactionsPageWidget) error 
 
 // MergeTransactionsPageWidget performs a merge with any union data inside the PageWidget, using the provided TransactionsPageWidget
 func (t *PageWidget) MergeTransactionsPageWidget(v TransactionsPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSQLPageWidget returns the union data inside the PageWidget as a SQLPageWidget
+func (t PageWidget) AsSQLPageWidget() (SQLPageWidget, error) {
+	var body SQLPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSQLPageWidget overwrites any union data inside the PageWidget as the provided SQLPageWidget
+func (t *PageWidget) FromSQLPageWidget(v SQLPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSQLPageWidget performs a merge with any union data inside the PageWidget, using the provided SQLPageWidget
+func (t *PageWidget) MergeSQLPageWidget(v SQLPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -5851,6 +5986,11 @@ type ClientInterface interface {
 	// ListPages request
 	ListPages(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewSQLWidgetWithBody request with any body
+	PreviewSQLWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PreviewSQLWidget(ctx context.Context, body PreviewSQLWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeletePage request
 	DeletePage(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5861,6 +6001,9 @@ type ClientInterface interface {
 	PutPageWithBody(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSQLWidgetData request
+	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7147,6 +7290,30 @@ func (c *Client) ListPages(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+func (c *Client) PreviewSQLWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewSQLWidgetRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PreviewSQLWidget(ctx context.Context, body PreviewSQLWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewSQLWidgetRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) DeletePage(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeletePageRequest(c.Server, pageId)
 	if err != nil {
@@ -7185,6 +7352,18 @@ func (c *Client) PutPageWithBody(ctx context.Context, pageId PageID, contentType
 
 func (c *Client) PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutPageRequest(c.Server, pageId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSQLWidgetDataRequest(c.Server, pageId, widgetId)
 	if err != nil {
 		return nil, err
 	}
@@ -12529,6 +12708,46 @@ func NewListPagesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewPreviewSQLWidgetRequest calls the generic PreviewSQLWidget builder with application/json body
+func NewPreviewSQLWidgetRequest(server string, body PreviewSQLWidgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewSQLWidgetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewSQLWidgetRequestWithBody generates requests for PreviewSQLWidget with any type of body
+func NewPreviewSQLWidgetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/sql/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeletePageRequest generates requests for DeletePage
 func NewDeletePageRequest(server string, pageId PageID) (*http.Request, error) {
 	var err error
@@ -12667,6 +12886,47 @@ func NewPutPageRequestWithBody(server string, pageId PageID, contentType string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSQLWidgetDataRequest generates requests for GetSQLWidgetData
+func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidgetID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "widget_id", widgetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s/widgets/%s/data", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -16228,6 +16488,11 @@ type ClientWithResponsesInterface interface {
 	// ListPagesWithResponse request
 	ListPagesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPagesResponse, error)
 
+	// PreviewSQLWidgetWithBodyWithResponse request with any body
+	PreviewSQLWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewSQLWidgetResponse, error)
+
+	PreviewSQLWidgetWithResponse(ctx context.Context, body PreviewSQLWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewSQLWidgetResponse, error)
+
 	// DeletePageWithResponse request
 	DeletePageWithResponse(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*DeletePageResponse, error)
 
@@ -16238,6 +16503,9 @@ type ClientWithResponsesInterface interface {
 	PutPageWithBodyWithResponse(ctx context.Context, pageId PageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
 
 	PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
+
+	// GetSQLWidgetDataWithResponse request
+	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -18868,6 +19136,40 @@ func (r ListPagesResponse) ContentType() string {
 	return ""
 }
 
+type PreviewSQLWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *SQLWidgetResult
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewSQLWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewSQLWidgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewSQLWidgetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeletePageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18963,6 +19265,40 @@ func (r PutPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSQLWidgetDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *SQLWidgetResult
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSQLWidgetDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSQLWidgetDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSQLWidgetDataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21553,6 +21889,23 @@ func (c *ClientWithResponses) ListPagesWithResponse(ctx context.Context, reqEdit
 	return ParseListPagesResponse(rsp)
 }
 
+// PreviewSQLWidgetWithBodyWithResponse request with arbitrary body returning *PreviewSQLWidgetResponse
+func (c *ClientWithResponses) PreviewSQLWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewSQLWidgetResponse, error) {
+	rsp, err := c.PreviewSQLWidgetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewSQLWidgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) PreviewSQLWidgetWithResponse(ctx context.Context, body PreviewSQLWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewSQLWidgetResponse, error) {
+	rsp, err := c.PreviewSQLWidget(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewSQLWidgetResponse(rsp)
+}
+
 // DeletePageWithResponse request returning *DeletePageResponse
 func (c *ClientWithResponses) DeletePageWithResponse(ctx context.Context, pageId PageID, reqEditors ...RequestEditorFn) (*DeletePageResponse, error) {
 	rsp, err := c.DeletePage(ctx, pageId, reqEditors...)
@@ -21586,6 +21939,15 @@ func (c *ClientWithResponses) PutPageWithResponse(ctx context.Context, pageId Pa
 		return nil, err
 	}
 	return ParsePutPageResponse(rsp)
+}
+
+// GetSQLWidgetDataWithResponse request returning *GetSQLWidgetDataResponse
+func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
+	rsp, err := c.GetSQLWidgetData(ctx, pageId, widgetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSQLWidgetDataResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -25742,6 +26104,60 @@ func ParseListPagesResponse(rsp *http.Response) (*ListPagesResponse, error) {
 	return response, nil
 }
 
+// ParsePreviewSQLWidgetResponse parses an HTTP response from a PreviewSQLWidgetWithResponse call
+func ParsePreviewSQLWidgetResponse(rsp *http.Response) (*PreviewSQLWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewSQLWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SQLWidgetResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeletePageResponse parses an HTTP response from a DeletePageWithResponse call
 func ParseDeletePageResponse(rsp *http.Response) (*DeletePageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25884,6 +26300,60 @@ func ParsePutPageResponse(rsp *http.Response) (*PutPageResponse, error) {
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSQLWidgetDataResponse parses an HTTP response from a GetSQLWidgetDataWithResponse call
+func ParseGetSQLWidgetDataResponse(rsp *http.Response) (*GetSQLWidgetDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSQLWidgetDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SQLWidgetResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed

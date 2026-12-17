@@ -168,3 +168,50 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     (await result.boundingBox())!.y,
   );
 });
+
+test("a saved report shows exact cells and labeled series", async ({
+  page,
+}) => {
+  const id = "custom_e2e_sql";
+  await putPage(page, {
+    id,
+    title: "Reports",
+    widgets: [
+      {
+        id: "totals",
+        kind: "sql",
+        config: {
+          display: "table",
+          query: "SELECT 1234567890.12345678 AS amount, 19.75 AS price",
+        },
+      },
+      {
+        id: "history",
+        kind: "sql",
+        config: {
+          display: "trend",
+          query:
+            "SELECT DATE '2020-05-01', 1 AS Visits UNION ALL SELECT DATE '2020-06-01', 2.75",
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  await expect(
+    page.getByRole("cell", { name: "19.75", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "1,234,567,890.12345678" }),
+  ).toBeVisible();
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history.getByRole("application")).toBeVisible();
+  await expect(history.getByText("Visits")).toBeVisible();
+  const chart = history.getByRole("application");
+  await chart.focus();
+  const tooltip = history.getByRole("status").filter({ hasText: "Visits" });
+  await expect(tooltip).toContainText("May 1, 2020");
+  await chart.press("ArrowRight");
+  await expect(tooltip).toContainText("Jun 1, 2020");
+  await expect(tooltip).toContainText("Visits · 2.75");
+  await deletePage(page, id);
+});

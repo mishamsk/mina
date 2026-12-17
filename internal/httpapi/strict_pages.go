@@ -63,3 +63,27 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 	}
 	return openapi.PageRecord{Definition: definition, Source: openapi.PageSource(record.Source), Notices: notices}, nil
 }
+
+func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQLWidgetRequestObject) (openapi.PreviewSQLWidgetResponseObject, error) {
+	result, err := s.deps.Pages.PreviewSQL(ctx, pages.SQLConfig{Query: r.Body.Query, Display: string(r.Body.Display)})
+	if err != nil {
+		return nil, err
+	}
+	return openapi.PreviewSQLWidget200JSONResponse(sqlResponse(result)), nil
+}
+
+func (s *strictServer) GetSQLWidgetData(ctx context.Context, r openapi.GetSQLWidgetDataRequestObject) (openapi.GetSQLWidgetDataResponseObject, error) {
+	result, err := s.deps.Pages.SQLData(ctx, r.PageId, r.WidgetId)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.GetSQLWidgetData200JSONResponse(sqlResponse(result)), nil
+}
+
+func sqlResponse(result pages.SQLResult) openapi.SQLWidgetResult {
+	cols := make([]openapi.SQLWidgetColumn, len(result.Columns))
+	for i, c := range result.Columns {
+		cols[i] = openapi.SQLWidgetColumn{Name: c.Name, Type: openapi.SQLWidgetColumnType(c.Type)}
+	}
+	return openapi.SQLWidgetResult{Display: result.Display, Columns: cols, Rows: result.Rows}
+}

@@ -1553,7 +1553,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1571,7 +1571,7 @@ export type PageDefinition = {
     widgets: Array<PageWidget>;
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | SqlPageWidget;
 
 /**
  * Unique within the page; keys the widget's state, URL parameters and notices.
@@ -1621,6 +1621,38 @@ export type TransactionsPageWidget = {
     kind: 'transactions';
     width?: PageWidgetWidth;
     config: TransactionsWidgetConfig;
+};
+
+/**
+ * Read-only SQL report.
+ */
+export type SqlPageWidget = {
+    id: PageWidgetId;
+    kind: 'sql';
+    width?: PageWidgetWidth;
+    config: SqlWidgetConfig;
+};
+
+export type SqlWidgetConfig = {
+    /**
+     * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+     */
+    query: string;
+    /**
+     * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+     */
+    display: 'table' | 'trend';
+};
+
+export type SqlWidgetResult = {
+    display: string;
+    columns: Array<SqlWidgetColumn>;
+    rows: Array<Array<string | null>>;
+};
+
+export type SqlWidgetColumn = {
+    name: string;
+    type: 'text' | 'boolean' | 'integer' | 'decimal' | 'date' | 'instant';
 };
 
 /**
@@ -2823,6 +2855,86 @@ export type ListPagesResponses = {
 };
 
 export type ListPagesResponse = ListPagesResponses[keyof ListPagesResponses];
+
+export type PreviewSqlWidgetData = {
+    body: SqlWidgetConfig;
+    path?: never;
+    query?: never;
+    url: '/api/pages/sql/preview';
+};
+
+export type PreviewSqlWidgetErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type PreviewSqlWidgetError = PreviewSqlWidgetErrors[keyof PreviewSqlWidgetErrors];
+
+export type PreviewSqlWidgetResponses = {
+    /**
+     * SQL result in query order.
+     */
+    200: SqlWidgetResult;
+};
+
+export type PreviewSqlWidgetResponse = PreviewSqlWidgetResponses[keyof PreviewSqlWidgetResponses];
+
+export type GetSqlWidgetDataData = {
+    body?: never;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+        widget_id: PageWidgetId;
+    };
+    query?: never;
+    url: '/api/pages/{page_id}/widgets/{widget_id}/data';
+};
+
+export type GetSqlWidgetDataErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetSqlWidgetDataError = GetSqlWidgetDataErrors[keyof GetSqlWidgetDataErrors];
+
+export type GetSqlWidgetDataResponses = {
+    /**
+     * SQL result in query order.
+     */
+    200: SqlWidgetResult;
+};
+
+export type GetSqlWidgetDataResponse = GetSqlWidgetDataResponses[keyof GetSqlWidgetDataResponses];
 
 export type DeletePageData = {
     body?: never;

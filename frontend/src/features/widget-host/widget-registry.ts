@@ -11,6 +11,7 @@ import { TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
 import { RecurringListWidget } from "@/features/recurring";
+import { SqlWidget } from "@/features/sql-widget";
 import { TagListWidget } from "@/features/tags";
 import { TemplateListWidget } from "@/features/templates";
 import type {
@@ -36,6 +37,7 @@ export const widgetRegistry: WidgetRegistry = {
   month_pulse: MonthPulseWidget,
   member_list: MemberListWidget,
   recurring_list: RecurringListWidget,
+  sql: SqlWidget,
   tag_list: TagListWidget,
   template_list: TemplateListWidget,
   transactions: TransactionsWidget,

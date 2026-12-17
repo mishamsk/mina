@@ -166,7 +166,7 @@ func validateAuditLogCompactionSchedule(schedule string) error {
 }
 
 // appDBOpenRequest returns the store request selected by runtime database policy.
-func appDBOpenRequest(cfg appconfig.Config) (store.AppDBOpenRequest, error) {
+func appDBOpenRequest(cfg appconfig.Config, serving bool) (store.AppDBOpenRequest, error) {
 	encryptionKey, err := appconfig.DatabaseEncryptionKeyFromEnvironment()
 	if err != nil {
 		return store.AppDBOpenRequest{}, err
@@ -175,13 +175,17 @@ func appDBOpenRequest(cfg appconfig.Config) (store.AppDBOpenRequest, error) {
 	return store.AppDBOpenRequest{
 		Path:                cfg.DatabasePath,
 		AccountingLocation:  AccountingLocationConfig(cfg),
-		MaxOpenConns:        duckDBMaxOpenConns(),
+		MaxOpenConns:        duckDBMaxOpenConns(serving),
 		EncryptionKey:       encryptionKey,
 		HTTPFSExtensionPath: bundledHTTPFSExtensionPath,
 	}, nil
 }
 
-func duckDBMaxOpenConns() int {
+func duckDBMaxOpenConns(serving bool) int {
+	// A running SQL report leaves two connections for ordinary requests.
+	if serving {
+		return 3
+	}
 	// Revisit this if real local workloads show higher user or read concurrency.
 	// Two connections currently guard ordinary activity from being fully blocked
 	// by an accidental overlap with one slow read or write.
