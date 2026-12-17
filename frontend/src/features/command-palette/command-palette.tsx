@@ -225,6 +225,9 @@ const commandMatches = (command: CommandItem, query: string): boolean => {
   const haystack = [command.label, ...(command.keywords ?? [])]
     .join(" ")
     .toLocaleLowerCase();
+  if (command.group === "Navigation") {
+    return haystack.replace(/ +/g, " ").includes(query.replace(/ +/g, " "));
+  }
   return haystack.includes(query);
 };
 
