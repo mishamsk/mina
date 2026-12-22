@@ -19,10 +19,12 @@ import {
   type RecurringCatchUpRun,
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
-  startExchangeRateLoadingRun,
-  startRecurringCatchUpRun,
 } from "@/api";
-import { startInflationIndexLoad } from "@/features/inflation-index";
+import {
+  startExchangeRateLoad,
+  startInflationIndexLoad,
+  startRecurringCatchUp,
+} from "@/features/report-loads";
 
 export interface OperationStatusSummary {
   readonly enabled: boolean;
@@ -185,7 +187,7 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
         <ExchangeRateLoadingRunDetail run={run as ExchangeRateLoadingRun} />
       ),
       start: async () => {
-        const result = await startExchangeRateLoadingRun();
+        const result = await startExchangeRateLoad();
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };
@@ -283,7 +285,7 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
         <RecurringCatchUpRunDetail run={run as RecurringCatchUpRun} />
       ),
       start: async () => {
-        const result = await startRecurringCatchUpRun();
+        const result = await startRecurringCatchUp();
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };

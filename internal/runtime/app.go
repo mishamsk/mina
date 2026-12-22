@@ -110,7 +110,7 @@ func newApp(
 	if err := Validate(cfg, opts.automaticOperationsEnabled()); err != nil {
 		return nil, err
 	}
-	openRequest, err := appDBOpenRequest(cfg)
+	openRequest, err := appDBOpenRequest(cfg, opts.ExecutionProfile == ExecutionProfileLongRunning)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 	if err := Validate(cfg, false); err != nil {
 		return dbvalidation.Report{}, err
 	}
-	openRequest, err := appDBOpenRequest(cfg)
+	openRequest, err := appDBOpenRequest(cfg, false)
 	if err != nil {
 		return dbvalidation.Report{}, err
 	}
@@ -240,7 +240,7 @@ func HasPendingMigrations(ctx context.Context, cfg appconfig.Config, operationsE
 		}
 	}
 
-	openRequest, err := appDBOpenRequest(cfg)
+	openRequest, err := appDBOpenRequest(cfg, false)
 	if err != nil {
 		return false, err
 	}
@@ -271,7 +271,7 @@ func AccountingSchemaExists(ctx context.Context, cfg appconfig.Config, operation
 		return false, nil
 	}
 
-	openRequest, err := appDBOpenRequest(cfg)
+	openRequest, err := appDBOpenRequest(cfg, false)
 	if err != nil {
 		return false, err
 	}

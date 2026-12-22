@@ -7,11 +7,12 @@
 
 ## Implicit Contracts
 
+- SQL preview skips both body captures and records outcome metadata on every status. Stored result reads take only the path IDs. The first route match disables caching before authentication and validation.
 - Generated route registration owns REST path and method declarations. `/api/openapi.json` is the only hand-registered route and serves the embedded generated specification.
 - Generated binding and OpenAPI validation own declared transport shape. A matched-route guard additionally rejects unknown query names because the validator intentionally ignores them.
 - Transaction and recurring-definition responses expose the shared canonical `updated_at` ETag. Any operation with a required `If-Match` maps its absence to 428; the adapter otherwise forwards validators and maps service outcomes without parsing version semantics.
 - Raw query parsing is limited to validation-error formatting, preserving submitted empty or duplicate values when OpenAPI defaults would otherwise obscure them.
-- Page PUT schema failures name the indexed field: the schema pointer for ordinary errors, and the pages decoder on the restored body for widget-union errors; malformed JSON stays generic. Page PUT requires a single complete JSON document before binding. Accepted page writes keep audit payloads, rejected ones only metadata.
+- Page PUT and SQL preview require one complete JSON document. Schema failures name the field using the schema pointer for ordinary errors, and the pages decoder on the restored body for widget-union errors; malformed JSON stays generic. Accepted page writes keep audit payloads, rejected ones only metadata.
 - Transaction-list transport passes the raw DSL expression and separate standing class/search inputs to the transactions service; it owns no filter parsing or reference resolution.
 - Generated binding, validation, and strict-handler errors all use the REST contract's stable JSON error envelope.
 - Requests are bounded at 16 MiB with a specific invalid-request error. One matched-route middleware captures request JSON as downstream handlers read it, finishes unread rejected bodies asynchronously, audits every non-`GET` OpenAPI operation after its outcome is determined, defaults missing surface attribution to `rest`, rejects unsupported supplied values, applies the startup-compiled static payload-field denylist, and hands persistence off with a short deadline so the determined response is never delayed.

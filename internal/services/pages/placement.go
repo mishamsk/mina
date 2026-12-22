@@ -6,7 +6,7 @@ import (
 )
 
 // dashboardKinds may appear in any combination on Overview and custom pages.
-var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions"}
+var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions", "sql"}
 
 // checkPlacement applies the page's composition rule after the separate one-editor rule. Scoped detail pages compose by
 // their declared entity and native list pages by ID, both full width; Overview and custom pages take any combination

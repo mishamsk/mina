@@ -247,6 +247,8 @@ Canonical rendering rules; every screen uses these so the product reads as one s
 
 ## Screen Specifications
 
+A SQL widget shows a saved query as a read-only table or trend. Tables keep all returned columns in order and stack labeled values on narrow screens. Trends use the first column as the period and each remaining column as a series, with gaps for missing values. A failed query shows its error and Retry inside the widget.
+
 Each screen below defines its purpose, layout, behavior, and primary data sources.
 
 ### Overview

@@ -62,16 +62,23 @@ func mustNewAPIAuditMiddleware(
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 			route, _, err := router.FindRoute(request)
+			// Set the policy at the first route match, before authentication or validation can reject the read.
+			if err == nil && route.Operation != nil && route.Operation.OperationID == "getSQLWidgetData" {
+				w.Header().Set("Cache-Control", "no-store")
+			}
 			if err != nil || route.Operation == nil || request.Method == http.MethodGet {
 				next.ServeHTTP(w, request)
 				return
 			}
 
 			startedAt := clock.Now().UTC()
-			requestBody := captureAuditRequestBody(request)
+			var requestBody *auditBodyCapture
 			wrapped := middleware.NewWrapResponseWriter(w, request.ProtoMajor)
-			responseCapture := &bytes.Buffer{}
-			wrapped.Tee(responseCapture)
+			var responseCapture bytes.Buffer
+			if route.Operation.OperationID != "previewSQLWidget" {
+				requestBody = captureAuditRequestBody(request)
+				wrapped.Tee(&responseCapture)
+			}
 			surface, validSurface := requestClientSurface(request)
 			if !validSurface {
 				WriteAPIError(wrapped, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "X-Mina-Client-Surface is not supported")
@@ -88,7 +95,7 @@ func mustNewAPIAuditMiddleware(
 			if responseStatus == 0 {
 				responseStatus = http.StatusOK
 			}
-			keepPayloads := !acceptedOnly[route.Operation.OperationID] || responseStatus >= 200 && responseStatus < 300
+			keepPayloads := requestBody != nil && (!acceptedOnly[route.Operation.OperationID] || responseStatus >= 200 && responseStatus < 300)
 			capturePayload := func(body []byte, direction auditPayloadDirection) *json.RawMessage {
 				if !keepPayloads {
 					return nil
@@ -110,7 +117,9 @@ func mustNewAPIAuditMiddleware(
 			}
 			persistenceContext, cancelPersistence := context.WithTimeout(context.WithoutCancel(request.Context()), apiAuditInsertTimeout)
 			service.RecordAsync(persistenceContext, func(ctx context.Context) apiaudit.Entry {
-				entry.RequestJSON = capturePayload(requestBody.finish(ctx), auditRequestPayload)
+				if requestBody != nil {
+					entry.RequestJSON = capturePayload(requestBody.finish(ctx), auditRequestPayload)
+				}
 				return entry
 			}, func(err error) {
 				defer cancelPersistence()

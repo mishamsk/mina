@@ -42,7 +42,6 @@ import {
   searchTags,
   searchTransactionTemplates,
   startDatabaseBackupRun,
-  startExchangeRateLoadingRun,
   type TagSearchItem,
   type Transaction,
   type TransactionTemplateSearchItem,
@@ -51,7 +50,6 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import { startInflationIndexLoad } from "@/features/inflation-index";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -74,6 +72,10 @@ import {
   transactionPartsLabel,
 } from "@/features/ledger";
 import { formatDecimalAmount } from "@/features/ledger/format";
+import {
+  startExchangeRateLoad,
+  startInflationIndexLoad,
+} from "@/features/report-loads";
 import { useTransactionTemplatesResource } from "@/features/templates/use-transaction-templates-resource";
 import { cn } from "@/lib/utils";
 import {
@@ -513,7 +515,7 @@ export const CommandPalette = () => {
   }, [showNotice]);
 
   const runExchangeRateLoading = useCallback(async () => {
-    const result = await startExchangeRateLoadingRun();
+    const result = await startExchangeRateLoad();
     if (result.data) {
       showNotice(
         `Exchange-rate reload started: run ${result.data.operation_run_id}.`,

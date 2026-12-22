@@ -74,7 +74,7 @@ Rules:
 - Out-of-range arithmetic fails instead of rounding, clamping, widening, or switching to internal string-backed decimals. Decimal text is allowed only at explicit parsing and rendering boundaries such as JSON transport.
 - Mina-owned instants use timezone-aware database types and canonical UTC transport; client surfaces own local-time presentation. Civil dates remain `DATE` values without timezone conversion.
 - DuckDB is the required database engine. Store should use DuckDB specific terms and SQL dialect. There are no plans to support alternative database engines.
-- User-provided values in SQL must use parameter binding.
+- User-provided values in SQL must use parameter binding. The only user-provided SQL text is a SQL widget query, which runs read-only.
 - The app opens an in-memory DuckDB database first.
 - When a database file is provided, the app attaches it as the portable accounting-state database.
 - Accounting state lives in one DuckDB schema selected by app config plus explicit CLI overrides.
@@ -137,7 +137,7 @@ Rules:
 - Every interactive user-facing state mutation goes through the REST handler over HTTP or in process; runtime-owned automatic work and offline administration remain outside the API audit trail.
 - API errors are stable, machine-readable JSON.
 - External REST authenticates with browser cookies or API keys; external MCP accepts API keys only. Public bootstrap routes and trusted in-process dispatch are explicit exceptions.
-- Dynamic filters, sort keys, and field names must come from typed allowlists.
+- Dynamic filters, sort keys, and field names must come from typed allowlists; SQL widget queries are the one exception.
 - Hidden accounts, categories, and tags are excluded by default and included only by explicit query.
 - Database validation is deliberately not exposed over REST; explicit offline execution is CLI-only.
 

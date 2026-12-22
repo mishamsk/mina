@@ -2154,6 +2154,31 @@ func Operations() []Operation {
 			Invoke: invokeGetRecurringDefinition,
 		},
 		{
+			ID:          "getSQLWidgetData",
+			Method:      "GET",
+			Path:        "/api/pages/{page_id}/widgets/{widget_id}/data",
+			Summary:     "Run a stored SQL widget by page and widget ID.",
+			Description: "",
+			CLI:         CLIOperation{Area: "pages", Name: "sql-data"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+					{
+						Name:        "widget_id",
+						Type:        "string",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetSQLWidgetData,
+		},
+		{
 			ID:          "getSettings",
 			Method:      "GET",
 			Path:        "/api/settings",
@@ -3212,6 +3237,39 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokePauseRecurringDefinition,
+		},
+		{
+			ID:          "previewSQLWidget",
+			Method:      "POST",
+			Path:        "/api/pages/sql/preview",
+			Summary:     "Preview a read-only SQL widget before saving.",
+			Description: "Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.\nPreview the widget with mina client pages preview-sql --json @config.json.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
+			CLI:         CLIOperation{Area: "pages", Name: "preview-sql"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "display",
+							Type:        "string",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.",
+							Required:    true,
+							Enum:        []string{"table", "trend"},
+						},
+						{
+							Name:        "query",
+							Type:        "string",
+							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \"transaction\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"display", "query"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokePreviewSQLWidget,
 		},
 		{
 			ID:          "putPage",
@@ -6715,6 +6773,38 @@ func invokeGetRecurringDefinition(ctx context.Context, client httpclient.ClientW
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	var pathValue1 httpclient.PageWidgetID
+	if err := parseInvocationValue(input.Path[1], true, &pathValue1); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "widget_id",
+			Value:    input.Path[1],
+			Err:      err,
+		}
+	}
+	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetSettings(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -9279,6 +9369,20 @@ func invokePauseRecurringDefinition(ctx context.Context, client httpclient.Clien
 		}
 	}
 	response, err := client.PauseRecurringDefinitionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokePreviewSQLWidget(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.PreviewSQLWidgetWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
