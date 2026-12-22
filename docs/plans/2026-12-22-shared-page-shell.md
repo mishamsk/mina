@@ -25,7 +25,7 @@ This is group 1 of the six in mina#6bcz, the foundation the other five build on.
 
 ### Route side
 
-`StoredPage` renders a page from its definition read. `PageShell` is the same frame with children instead of a definition, for Status, Settings and a route that shows an invalid-address message.
+`StoredPage` renders a page from its definition read. `PageShell` is the same frame with children instead of a definition, for Status, Settings and a route that shows an invalid-address message. It offers its header slots to those children directly, so a static section places its header actions with `WidgetActions` and its `MobileTableControls` stay live.
 
 | Input | Meaning |
 | --- | --- |
@@ -87,6 +87,7 @@ Add the title slot and the route entity to the shell and host. No committed page
 
 - In `docs/frontend-architecture.md`, replace the route-screen and header-slot bullet of Pages and Widgets with the contract. Split the scope bullet into the shared rule plus one bullet each for Account, Category and Tag, and Member, without changing their meaning.
 - In `docs/webui-design.md`, state the composition once under Layout & Structure: every page is the shell, its header and widgets, only the primary uses the header actions, toolbar row and compact Controls, and an empty toolbar row is omitted. Split the template bullet of Stored list and detail pages into one bullet per page family.
+- In `frontend/src/pages/PACKAGE.md`, keep one bullet per page family, so each later group edits only its own.
 
 - [ ] Uncommitted variant: a scratch widget on a route that passes an entity and asks for an entity title replaces the page title and reads that entity through `useBoundScope({"source":"shell"})`. Attach the screenshot.
 - [ ] The docs and package docs match the contract.
