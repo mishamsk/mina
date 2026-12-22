@@ -319,10 +319,20 @@ export const useTransactionsResource = (
     setPageRetryToken((current) => current + 1);
   }, [anchor?.error, pageKey, params]);
 
+  // Rereads a loaded page through the ordinary stale refresh, keeping its rows on screen meanwhile.
+  const revalidatePage = useCallback(() => {
+    const snapshot = getTransactionsSnapshot();
+    const currentPage = snapshot.pages[pageKey];
+    if (currentPage && !snapshot.stalePageKeys[pageKey]) {
+      markTransactionPageStale(params, currentPage);
+    }
+  }, [pageKey, params]);
+
   return {
     lookups,
     page,
     retryPage,
+    revalidatePage,
     anchor: anchor?.date === anchorDate ? anchor : undefined,
   };
 };

@@ -55,6 +55,7 @@ import {
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
   transactionPageKey,
+  type TransactionPageSnapshot,
   useTransactionEditModeView,
 } from "@/store";
 
@@ -218,6 +219,7 @@ export const useTransactionBrowserPage = ({
     page: pageResource,
     anchor,
     retryPage,
+    revalidatePage,
   } = useTransactionsResource(params, !ready);
   const errorMessage =
     lookups.errorMessage ??
@@ -249,12 +251,31 @@ export const useTransactionBrowserPage = ({
       : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
+  const requestKey = transactionPageKey(params);
+  // Edit writes only to a result read after Edit reached this request, whatever navigation led here: a result cached
+  // earlier is reread first, and a failed reread keeps the page read-only.
+  const editRequestKey = editMode && ready ? requestKey : undefined;
+  const [editVisit, setEditVisit] = useState<{
+    readonly key?: string;
+    readonly snapshot?: TransactionPageSnapshot;
+  }>({});
+  if (editVisit.key !== editRequestKey) {
+    setEditVisit({ key: editRequestKey, snapshot: pageResource.snapshot });
+  }
+  const editVisitSnapshot =
+    editVisit.key === editRequestKey
+      ? editVisit.snapshot
+      : pageResource.snapshot;
+  useEffect(() => {
+    if (editRequestKey) revalidatePage();
+  }, [editRequestKey, revalidatePage]);
   // Retained rows provide continuity only. Recheck the same revision at event time.
   const editablePage =
-    editMode && displayedSnapshot === pageResource.freshSnapshot
+    editMode &&
+    displayedSnapshot === pageResource.freshSnapshot &&
+    displayedSnapshot !== editVisitSnapshot
       ? displayedSnapshot
       : undefined;
-  const requestKey = transactionPageKey(params);
   const isCurrentResult = useCallback(
     () =>
       Boolean(

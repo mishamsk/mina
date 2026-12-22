@@ -390,7 +390,7 @@ export const TransactionBrowserToolbar = ({
             {dateJumpError ? (
               <p
                 id={`${idPrefix}-date-jump-error`}
-                className="text-destructive max-w-72 text-xs"
+                className="bg-card text-destructive border-destructive max-w-72 border-2 px-2 py-1 text-xs"
                 role="alert"
               >
                 {dateJumpError}
