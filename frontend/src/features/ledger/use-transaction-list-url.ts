@@ -33,7 +33,7 @@ export const useTransactionListUrl = (
   config: TransactionsFullConfig,
   member?: Member,
 ) => {
-  // Requests scope by ID, so a rename keeps the same cached results and retained rows.
+  // Requests scope by ID; a rename keeps the retained rows while the new name rereads searches that match it.
   const memberScope = member && String(member.member_id);
   const pending = useContext(WidgetDefaultsPendingContext);
   const [locationSearchParams, setSearchParams] = useSearchParams();
@@ -63,6 +63,7 @@ export const useTransactionListUrl = (
     }
   }, [locationSearchParams, member, memberScope, prefilled, setSearchParams]);
   return {
+    memberName: member?.name,
     memberScope,
     searchParams: locationSearchParams,
     setSearchParams,

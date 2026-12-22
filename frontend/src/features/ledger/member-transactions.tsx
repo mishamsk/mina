@@ -54,7 +54,7 @@ export const MemberTransactions = ({
   readonly member: Member;
 }) => {
   const memberId = member.member_id;
-  const { searchParams, setSearchParams, ready, memberScope } =
+  const { searchParams, setSearchParams, ready, memberName, memberScope } =
     useTransactionListUrl(config, member);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
@@ -77,6 +77,7 @@ export const MemberTransactions = ({
   );
   const browser = useTransactionBrowserPage({
     ready,
+    memberName,
     memberScope,
     filterError,
     filters,

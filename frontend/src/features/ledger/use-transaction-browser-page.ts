@@ -128,6 +128,7 @@ const pruneSelection = (
 
 interface UseTransactionBrowserPageOptions {
   readonly ready: boolean;
+  readonly memberName?: string;
   readonly memberScope?: string;
   readonly filterError?: string;
   readonly filters: TransactionFilters;
@@ -137,6 +138,7 @@ interface UseTransactionBrowserPageOptions {
 
 export const useTransactionBrowserPage = ({
   ready,
+  memberName,
   memberScope,
   filterError,
   filters,
@@ -181,6 +183,7 @@ export const useTransactionBrowserPage = ({
   const unanchoredParams: TransactionPageParams = useMemo(
     () => ({
       filters,
+      memberName,
       memberScope,
       includeExpectedByDefault: true,
       limit: pageSize,
@@ -188,7 +191,7 @@ export const useTransactionBrowserPage = ({
       sort,
       sortDirection,
     }),
-    [filters, memberScope, page, pageSize, sort, sortDirection],
+    [filters, memberName, memberScope, page, pageSize, sort, sortDirection],
   );
   const {
     cancelDateJump,
@@ -912,7 +915,7 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult, selectedTransactions],
   );
 
-  // Account types decide which records a write targets, so an account created elsewhere is read before the write.
+  // Settlement targets owned and party records and shows no prediction, so an account created elsewhere is read first.
   const writeAccountsById = useCallback(
     async (rows: readonly Transaction[]) => {
       const known = () =>
@@ -974,7 +977,13 @@ export const useTransactionBrowserPage = ({
         return;
       }
 
-      const accountsById = await writeAccountsById(transactions);
+      // The dock predicted skips from the same lookups, so the write targets exactly what it showed.
+      const accountsById = new Map(
+        (lookups.snapshot?.accounts ?? []).map((account) => [
+          account.account_id,
+          account,
+        ]),
+      );
       const skipSummary = summarizeEditModeSkips(
         transactions,
         update.kind,
@@ -1035,7 +1044,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       displayedPageParams,
-      writeAccountsById,
+      lookups.snapshot?.accounts,
       requireCurrentSelection,
       showNotice,
     ],
@@ -1052,14 +1061,17 @@ export const useTransactionBrowserPage = ({
         | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
     ) => {
       requireCurrentSelection(selected);
-      const accountsById = await writeAccountsById(selected);
+      const accountsById =
+        update.kind === "settlement"
+          ? await writeAccountsById(selected)
+          : undefined;
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
           .filter((record) => {
             if (update.kind === "reconciliation") {
               return true;
             }
-            const accountType = accountsById.get(
+            const accountType = accountsById?.get(
               record.account_id,
             )?.account_type;
             return accountType === "owned" || accountType === "party";

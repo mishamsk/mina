@@ -23,7 +23,10 @@ import type {
 import { createSelectors } from "./selectors";
 
 export interface TransactionsPageParams {
+  /** The route Member's ID; retained rows and saved-filter staleness follow it. */
   readonly memberScope?: string;
+  /** The Member's current name, part of the snapshot key because a search can match it. */
+  readonly memberName?: string;
   readonly anchorDate?: string;
   readonly filters?: Partial<TransactionFilters>;
   readonly includeExpectedByDefault?: boolean;
@@ -109,6 +112,7 @@ export const transactionPageKey = (params: TransactionsPageParams): string => {
   const filterSignature = transactionFilterSignature(params.filters);
   return JSON.stringify([
     params.memberScope,
+    params.memberName,
     params.limit,
     params.offset,
     params.sort,
@@ -341,6 +345,7 @@ export const updateDisplayedTransactionPage = (
   );
 };
 
+// Whole rows compare, since projections and display titles change without a new revision.
 const transactionPageChanged = (
   previous: TransactionPageSnapshot | undefined,
   totalCount: number | undefined,
@@ -348,12 +353,7 @@ const transactionPageChanged = (
 ): boolean =>
   !previous ||
   previous.totalCount !== totalCount ||
-  previous.transactions.length !== transactions.length ||
-  previous.transactions.some(
-    (row, index) =>
-      row.transaction_id !== transactions[index]?.transaction_id ||
-      row.etag !== transactions[index]?.etag,
-  );
+  JSON.stringify(previous.transactions) !== JSON.stringify(transactions);
 
 export const setRefreshedTransactionPage = (
   params: TransactionsPageParams,

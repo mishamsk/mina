@@ -241,7 +241,7 @@ interface TransactionBrowserProps {
 }
 
 const unavailableCheckboxClassName =
-  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none";
+  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0";
 
 const dateJumpTargetTransaction = (
   transactions: readonly Transaction[],
@@ -956,10 +956,13 @@ export const TransactionBrowser = ({
       state.pendingAmountTransactionIds.has(transaction.transaction_id),
     ),
   );
-  const allSelectableTransactionsSelected =
-    selectableTransactions.size > 0 &&
-    selectedCount === selectableTransactions.size;
-  const headerSelectionState = allSelectableTransactionsSelected
+  // The checkmark follows the displayed rows; availability follows the editable result.
+  const allCheckableTransactionsSelected =
+    checkableTransactionIds.size > 0 &&
+    Array.from(checkableTransactionIds).every((id) =>
+      selectedTransactionIds.has(id),
+    );
+  const headerSelectionState = allCheckableTransactionsSelected
     ? true
     : selectedCount > 0
       ? "indeterminate"
