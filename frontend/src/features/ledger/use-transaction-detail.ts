@@ -411,6 +411,9 @@ export const useTransactionDetail = ({
       rowOpenedTransactionIdRef.current = undefined;
       return;
     }
+    // The URL opened this detail, from the palette, a link or history, so no row opened it.
+    detailOpenerRef.current = undefined;
+    setSourceRowKey(undefined);
     setAutoFocusOnTransactionChange(true);
   }, [selectedTransactionId]);
 

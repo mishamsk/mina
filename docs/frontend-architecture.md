@@ -131,7 +131,7 @@ Rules:
 
 ## Overlays and Focus
 
-- The widget host wraps each widget in one element carrying `data-widget-id`, and a route's header slots carry the primary's id in `data-widget-slot-for`. Keyboard table rows that open overlays carry a stable `data-focus-row` key, and a panel opened from a row carries that key in `data-focus-row-source`.
+- The widget host wraps each widget in one element carrying `data-widget-id`, and a route's header slots carry the primary's id in `data-widget-slot-for`. Keyboard table rows that open overlays carry a stable `data-focus-row` key, and transaction detail carries its source row's key in `data-focus-row-source`.
 - `frontend/src/features/overlay-focus` records each overlay's opener at launch and returns focus to it on close. The opener is its pathname, widget, row and control. Transaction entry, the template and recurring-definition editors, transaction detail, keyboard help and the command palette use it. Widget-local confirmations, panels and inline edits restore their own opener or a fallback inside the widget.
 - A widget marks its no-row fallback with `data-widget-restore-target`, and an overlay may add a last fallback before the page heading.
 
