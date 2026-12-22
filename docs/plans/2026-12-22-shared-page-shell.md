@@ -18,8 +18,8 @@ This is group 1 of the six in mina#6bcz, the foundation the other five build on.
 - Leave these to their groups: `transactions-page.tsx`, `member-page.tsx`, the account, Category and Tag detail routes, `status-page.tsx`, `settings-page.tsx`, every feature context that carries a route's entity, and every widget's data loading. In widget files change only how actions and the toolbar reach the header.
 - M10 lands first. Build on mina#6pde as merged: Overview and custom routes provide `UrlInputsContext`, and `useBoundScope` returns a `ResolvedScope`, a `MissingScope` or nothing. Keep that provider on the two routes. Do not edit `frontend/src/features/page-scope`, `transactions-widget.tsx` or `use-transaction-preview-resource.ts`. Stop and return to the PR owner if the merged shape differs.
 - M11 (mina#kfnp) may be prepared in parallel, and this PR waits for none of it. Hand over the markers of mina#92j2 at merge:
-  - If mina#92j2 merged first, move its `data-widget-id` from each converted route's slot elements into the shell and keep its wrapper in `widget-host.tsx`.
-  - If this PR merges first, it already sets `data-widget-id` on the shell's slots, and mina#92j2 marks only the routes not yet converted.
+  - If mina#92j2 merged first, move its `data-widget-slot-for` from each converted route's slot elements into the shell and keep its wrapper in `widget-host.tsx`.
+  - If this PR merges first, it already sets `data-widget-slot-for` on the shell's slots, and mina#92j2 marks only the routes not yet converted.
   - Do not touch `app-shell.tsx`, shortcut or help routing, `features/overlay-focus`, editors or focus restoration.
 - No users until the pages roadmap ends: no compatibility code and no tests for older behavior.
 - Follow `docs/FRONTEND-TESTING.md`. No new browser test, because no user journey changes. No test for injected or delayed failures.
@@ -39,7 +39,7 @@ This is group 1 of the six in mina#6bcz, the foundation the other five build on.
 | Toolbar reservation | A route whose default primary has a toolbar may reserve the roomy toolbar row while the definition loads. |
 | Entity | A detail route passes the entity it validated from its address. The shell turns it into a fixed scope in memory, `{"source":"fixed",...}`, and gives the widget host that as the effective shell scope. The stored definition keeps its URL declaration. |
 | Entity title | A detail route asks for it. Overview, custom and list pages do not, so they always show the definition's title. |
-| Static primary | A `PageShell` route with controls names a local primary id. Its children are that primary: they get the header slots, their `MobileTableControls` stay live, and the slots and content carry `data-widget-id` with that id. |
+| Static primary | A `PageShell` route with controls names a local primary id. Its children are that primary: they get the header slots, their `MobileTableControls` stay live, its header slots carry `data-widget-slot-for` and its content wrapper carries `data-widget-id` and `data-widget-primary` with that id. |
 
 ### Widget side
 
@@ -53,7 +53,7 @@ Three facts are separate: whether a widget is the primary, whether the page offe
 - **Title slot.** `PageTitleSlotContext`, exported beside the header slots, is defined only for a widget bound `{"source":"shell"}` on a page whose route asks for an entity title. A header kind renders its entity's identity into it. The `h1` shows the definition's title until the slot is filled and again whenever it empties: while the entity loads, when it is missing, and on a page without a header. Without the context the same kind renders that identity as its own heading. The group that adds a header kind keeps one shell-bound header per page in its save rule.
 - **Scope.** A kind that takes an entity resolves it with `useBoundScope(scope)` and nothing else. A `shell` binding resolves to the effective shell scope: a fixed scope, the route's entity, or the address key on Overview and custom pages. Widget `url` bindings stay on Overview and custom pages, the only routes that provide `UrlInputsContext`. A missing input shows `MissingScopeNotice`. A widget never widens to its unscoped default.
 - **States.** The shell owns the definition read's states. A widget owns the states of its own reads, including a missing entity.
-- **Focus markers.** The header slots carry `data-widget-id` with the primary's id. The host's per-widget providers sit inside the `data-widget-id` wrapper of mina#92j2.
+- **Focus markers.** The header slots carry `data-widget-slot-for` with the primary's id, never `data-widget-id`, which only a widget's own wrapper carries. The host marks the primary's wrapper with `data-widget-primary`. The host's per-widget providers sit inside the `data-widget-id` wrapper of mina#92j2.
 
 ## Success Criteria
 
