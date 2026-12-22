@@ -1,6 +1,6 @@
 # Household Flow Reporting
 
-This document is the semantic ground truth for configurable household flow reporting across Household, Category, and Tag scopes. It defines attribution, configuration, metrics, periods, filtering, and accounting meaning. Page composition and responsive layout belong to [`docs/webui-design.md`](webui-design.md).
+This document is the semantic ground truth for configurable household flow reporting across Household, Category, Tag and selected scopes. It defines attribution, configuration, metrics, periods, filtering, and accounting meaning. Page composition and responsive layout belong to [`docs/webui-design.md`](webui-design.md).
 
 Owning documents:
 
@@ -15,9 +15,18 @@ Owning documents:
 - Household is the unfiltered household scope. It has no entity identity, group behavior, or transaction preview.
 - Category and Tag leaves report the selected active entity. Groups report all active descendants, including hidden descendants; groups cannot own activity.
 - A Category scope includes matching categorized economic-flow records only. A split transaction contributes only the records in the selected leaf or group.
-- A Tag scope matches a transaction when an active record carries the selected Tag or a descendant Tag. Every categorized economic-flow record in each matched transaction contributes once, even when multiple records or tags match.
+- A Tag detail report matches a transaction when an active record carries the selected Tag or a descendant Tag. Every categorized economic-flow record in each matched transaction contributes once, even when multiple records or tags match.
 - Hidden state affects ordinary discovery, not reporting attribution.
-- Category and Tag reports retain a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
+- Category and Tag detail pages retain a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
+
+### Selections
+
+- On Overview and custom pages, omitting selectors gives the Household report. Include a single Category or Tag by ID or path to report on that target. Selections have no transaction preview.
+- IDs follow active leaves through moves. Literal paths match active leaves at or below them by case-sensitive segments, including a leaf reusing a group path. Hidden leaves participate. Moving only some Categories out of an excluded path brings their otherwise eligible activity back without a notice. Any unresolved selector, including an exclusion, makes the report request invalid.
+- Within Categories and within Tags, take the union of inclusions or start unrestricted when omitted. Count overlaps once. Exclusions win.
+- A Tag inclusion requires a match to at least one included Tag on any active record. An excluded Tag on any active record drops the whole transaction. Tag exclusions alone keep untagged transactions.
+- Apply Category inclusions, exclusions and optional expense or income intent to individual categorized economic-flow records. With any Category or intent rule, a transaction must have a retained record. Apply selection before summaries, ranking, contributor filters and trend lookback.
+- For any Category or intent rule, determine the metric from all eligible Categories before Tag matching or date limits. Include hidden and idle leaves. Expense alone gives net spend, income alone gives net income and mixed intent gives net flow. An empty set keeps the explicit intent or defaults to net flow.
 
 ### Members
 
@@ -28,13 +37,13 @@ Owning documents:
 - Reportable flow is expense, refund, income, and clawback activity only. Transfer movement, adjustments, and exchanges do not contribute to metrics, ranks, stacks, totals, or trends.
 - Net spend is spend less refunds. Net income is income less clawbacks.
 - Net flow is the signed checkbook-accounting change in Mina's tracked household position: income and refunds are positive; spend and clawbacks are negative. It is not exact household net worth.
-- Expense and income Category leaves follow their declared intent. A Category group is pure only when every active descendant, including hidden and zero-activity descendants, has the same intent. Tags and Household are mixed.
+- Expense and income Category leaves follow their declared intent. A Category group is pure only when every active descendant, including hidden and zero-activity descendants, has the same intent. Tags alone and Household are mixed.
 - Pure scopes use one conventional positive `net` stack. Mixed scopes use positive `inflow` and negative `outflow` stacks.
 - Aggregate amounts and percentages, nominal or CPI-adjusted, are `values.Decimal` and DuckDB `DECIMAL(18,8)` results. Intermediate arithmetic uses exact scaled integers; a result that needs more than 8 decimals — an average, a percentage, or a CPI-adjusted amount — is rounded half-even once, and every other result is exact. A result outside `DECIMAL(18,8)` fails; values are never clamped or represented as internal strings. Decimal strings are permitted only at explicit parsing and rendering boundaries such as JSON.
 
 ## Shared Configuration
 
-Every Household, Category leaf/group, and Tag leaf/group operation accepts the same typed configuration. Omitted fields resolve to the defaults below, and the dataset echoes the effective configuration.
+Every scope accepts the same chart and inflation settings. Omitted fields resolve to the defaults below, and the dataset echoes the effective configuration.
 
 | Scope | Core metric | Default breakdown | Allowed breakdowns |
 | --- | --- | --- | --- |
@@ -45,9 +54,14 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 | Mixed Category group | Net flow | Categories | Accounts, Categories |
 | Tag leaf or group | Net flow | Categories | Accounts, Categories |
 | Household | Net flow | Categories | Accounts, Categories |
+| Only included Category term is an ID | By eligible intent | Accounts | Accounts |
+| Only included Category term is a path | By eligible intent | Categories | Accounts, Categories |
+| Other selection with Category or intent rules | By eligible intent | Categories | Accounts, Categories |
+| Tag rules alone | Net flow | Categories | Accounts, Categories |
 
-- Category breakdown uses leaf Categories for Household and Tag scopes and the immediate child Category groups/leaves for Category groups. Account breakdown uses contributing accounts and their effective display labels.
-- Categories is invalid for Category leaves and returns a validation error.
+- For selections, count only included Category IDs and paths before expansion. Tags, exclusions and intent never change the breakdown rule.
+- Category breakdown uses immediate children for Category groups and when the only included Category term is a path. Child identities follow their paths even when a leaf replaces a child group. A leaf occupying the selected path itself is its sole possible Category contributor and uses its ID. Other Category breakdowns use leaves. Account breakdown uses contributing accounts and their effective display labels.
+- Category leaf details and selections whose only included Category term is an ID require Accounts. Choosing Categories is invalid and returns a validation error.
 - Grain is `month` or `year`. Month defaults to 12 calendar buckets and accepts integer counts from 6 through 24. Year defaults to 6 calendar buckets and accepts every integer count from 3 upward.
 - The optional anchor date selects the final visible calendar bucket and defaults to today. It cannot be future-dated.
 - Named-series count defaults to 5 and accepts every integer at least 5, with no product maximum.
@@ -81,7 +95,7 @@ Every Household, Category leaf/group, and Tag leaf/group operation accepts the s
 
 ## Whole-Scope Summaries
 
-- Household, Category, and Tag reports show the current calendar-month total through today.
+- All flow reports show the current calendar-month total through server-local today, independently of the chart anchor.
 - Their monthly average is the arithmetic mean of the three complete calendar months before the current month; zero-activity months count as zero, and months without CPI in an adjusted report follow [Inflation Adjustment](#inflation-adjustment).
 - Month-over-month compares the most recent complete month with its preceding complete month. Year-over-year compares that month with the same month one year earlier.
 - A zero baseline or a null amount on either side produces an unavailable percentage, never zero or infinity.

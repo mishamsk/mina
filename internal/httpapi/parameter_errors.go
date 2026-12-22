@@ -27,7 +27,7 @@ func generatedBindingErrorMessage(r *http.Request, err error) string {
 
 	var invalidParam *openapi.InvalidParamFormatError
 	if errors.As(err, &invalidParam) {
-		if message, ok := generatedQueryValueMessage(r, invalidParam.ParamName); ok {
+		if message, ok := generatedQueryValueMessage(r, invalidParam.ParamName, nil); ok {
 			return message
 		}
 
@@ -43,7 +43,7 @@ func openAPIParameterErrorMessage(r *http.Request, requestErr *openapi3filter.Re
 	}
 
 	if requestErr.Parameter.In == "query" {
-		if message, ok := generatedQueryValueMessage(r, requestErr.Parameter.Name); ok {
+		if message, ok := generatedQueryValueMessage(r, requestErr.Parameter.Name, requestErr.Parameter.Schema); ok {
 			return message
 		}
 	}
@@ -94,7 +94,7 @@ func parameterErrorDetail(message string) string {
 	}
 }
 
-func generatedQueryValueMessage(r *http.Request, name string) (string, bool) {
+func generatedQueryValueMessage(r *http.Request, name string, schema *openapi3.SchemaRef) (string, bool) {
 	if r == nil {
 		return "", false
 	}
@@ -114,7 +114,7 @@ func generatedQueryValueMessage(r *http.Request, name string) (string, bool) {
 	if slices.Contains(values, "") {
 		return label + " must not be empty", true
 	}
-	if len(values) != 1 {
+	if len(values) > 1 && schema != nil && schema.Value != nil && schema.Value.Type != nil && slices.ContainsFunc([]string{"string", "integer", "number", "boolean"}, schema.Value.Type.Is) {
 		return label + " must be provided at most once", true
 	}
 

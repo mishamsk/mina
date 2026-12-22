@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mishamsk/mina/internal/apptest"
 	"github.com/mishamsk/mina/internal/httpclient"
@@ -162,6 +163,12 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		body     string
 		fragment string
 	}{
+		{name: "unresolved exclusion", body: widget("flow_report", `{"exclude_category_path":["Housing:Mortgage"]}`), fragment: "widgets[0].config.exclude_category_path[0]"},
+		{name: "nonchild", body: widget("flow_report", `{"include_category_path":["Housing"],"excluded_contributor_id":["category:Housing:Mortgage:Principal"]}`), fragment: "widgets[0].config.excluded_contributor_id[0]"},
+		{name: "empty selection array", body: widget("flow_report", `{"include_tag_id":[]}`), fragment: "widgets[0].config.include_tag_id"},
+		{name: "duplicate path", body: widget("flow_report", `{"include_category_path":["Food","Food"]}`), fragment: "widgets[0].config.include_category_path"},
+		{name: "invalid path", body: widget("flow_report", `{"exclude_tag_path":["Home::Work"]}`), fragment: "widgets[0].config.exclude_tag_path[0]"},
+		{name: "single category with intent", body: widget("flow_report", `{"economic_intent":"expense","include_category_id":[1],"breakdown":"categories"}`), fragment: "widgets[0].config.breakdown"},
 		{name: "unknown nested key", body: widget("flow_report", `{"grain":"month","bogus":1}`), fragment: "widgets[0].config.bogus"},
 		{name: "monthly period count of five", body: widget("flow_report", `{"grain":"month","period_count":5}`), fragment: "widgets[0].config.period_count: month period_count must be between 6 and 24"},
 		{name: "year period count below three", body: widget("flow_report", `{"grain":"year","period_count":2}`), fragment: "widgets[0].config.period_count"},
@@ -373,4 +380,78 @@ func TestStoredFlowReportCPIBaseFollowsOrPinsAcrossPublications(t *testing.T) {
 		t.Fatalf("bases after the publication = %v", bases)
 	}
 	requireDefinition(t, "stored page after replay", getPage(t, f.client, "custom_real", nil).Definition, definition)
+}
+
+func TestSavedSelectionFollowsIDsAndReusedPaths(t *testing.T) {
+	client := newSharedClient(t, apptest.WithClock(apptest.NewFakeClock(time.Date(2026, time.August, 15, 12, 0, 0, 0, time.UTC))))
+	f := newSemanticFixture(t, client)
+	principal := f.mortgage[0].CategoryId
+	interest := f.mortgage[1].CategoryId
+	unused := client.Scenario().Category("Housing:Unused").CategoryId
+	shared := client.Scenario().Tag("Shared").TagId
+	createOverviewTransaction(t, client, "2026-08-01", withOverviewTags(balanceRecord(f.checking.AccountId, "USD", "-100"), shared),
+		record(f.mortgageBank.AccountId, principal, "USD", "90"), record(f.mortgageBank.AccountId, interest, "USD", "10"))
+	const child = "category:Housing:Mortgage"
+	const parent = `{"id":"housing","kind":"flow_report","config":{"include_category_path":["Housing"],"excluded_contributor_id":["category:Housing:Mortgage"]}}`
+	const page = `{"id":"overview","title":"Overview","widgets":[%s]}`
+	putPage(t, client, "overview", fmt.Sprintf(page, parent))
+	partialParent := fmt.Sprintf(`{"id":"housing","kind":"flow_report","config":{"include_category_path":["Housing"],"excluded_contributor_id":["category:Housing:Mortgage"],"economic_intent":"expense","include_tag_id":[%d],"exclude_category_id":[%d]}}`, shared, interest)
+	putPage(t, client, "overview", fmt.Sprintf(page, partialParent))
+	definition := fmt.Sprintf(page, parent+fmt.Sprintf(`,
+ {"id":"loan","kind":"flow_report","config":{"include_category_path":["Housing:Mortgage"]}},
+ {"id":"principal","kind":"flow_report","config":{"include_category_id":[%d],"exclude_category_id":[%d]}}`, principal, unused))
+	putPage(t, client, "overview", definition)
+	params := &httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: &[]string{"Housing"}, ExcludedContributorId: &[]string{child},
+		IncludeTagId: &[]int64{shared}, ExcludeCategoryId: &[]int64{interest}, EconomicIntent: new(httpclient.CategoryEconomicIntentExpense)}
+	partial := getHouseholdFlowReportWithParams(t, client, params)
+	assertEntityOverviewMetric(t, "partial child", partial.TopLine.CurrentMonthTotal, "90.00000000", 0)
+	assertMonthlyBarGroupTotal(t, partial, "2026-08", "net", "0.00000000")
+	if len(partial.Breakdown) != 1 || partial.Breakdown[0].SeriesId != child {
+		t.Fatalf("partial child = %+v", partial.Breakdown)
+	}
+	overlap := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: params.IncludeCategoryPath, IncludeCategoryId: &[]int64{principal}})
+	assertRankedBreakdown(t, overlap.Breakdown, "Housing:Mortgage:Principal", "Housing:Mortgage:Interest")
+	assertEntityOverviewMetric(t, "overlap", overlap.TopLine.CurrentMonthTotal, "100.00000000", 0)
+	restructureCategories(t, client, "Housing:Mortgage", "Loan")
+	notices := getPage(t, client, "overview", nil).Notices
+	if len(notices) != 2 || notices[0].Field != "excluded_contributor_id[0]" || notices[1].Field != "include_category_path[0]" {
+		t.Fatalf("missing references = %+v", notices)
+	}
+	byID := &httpclient.GetHouseholdFlowReportParams{IncludeCategoryId: &[]int64{principal}, ExcludeCategoryId: &[]int64{unused}}
+	moved := getHouseholdFlowReportWithParams(t, client, byID)
+	if moved.Configuration.Scope.IncludeCategories[0].Fqn != "Loan:Principal" {
+		t.Fatalf("moved scope = %+v", moved.Configuration.Scope)
+	}
+	byPath := &httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: &[]string{"Housing:Mortgage"}}
+	missing, err := client.REST().GetHouseholdFlowReportWithResponse(t.Context(), byPath)
+	requireNoTransportError(t, "missing path", err)
+	requireRequestError(t, "missing path", missing.StatusCode(), missing.Body, 400, "invalid_request", "include_category_path[0]")
+	housing := &httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: params.IncludeCategoryPath, ExcludedContributorId: params.ExcludedContributorId}
+	getHouseholdFlowReportWithParams(t, client, housing)
+	leaf := client.Scenario().Category("Housing:Mortgage").CategoryId
+	createOverviewTransaction(t, client, "2026-08-05", balanceRecord(f.checking.AccountId, "USD", "-50"), record(f.mortgageBank.AccountId, leaf, "USD", "50"))
+	if notices := getPage(t, client, "overview", nil).Notices; len(notices) != 0 {
+		t.Fatalf("reused path = %+v", notices)
+	}
+	for _, p := range []*httpclient.GetHouseholdFlowReportParams{housing, byPath} {
+		report := getHouseholdFlowReportWithParams(t, client, p)
+		id, total := child, "0.00000000"
+		if p == byPath {
+			id, total = fmt.Sprintf("category:%d", leaf), "50.00000000"
+		}
+		assertRankedBreakdown(t, report.Breakdown, "Housing:Mortgage")
+		series := report.Breakdown[0]
+		if series.SeriesId != id || series.CategoryId == nil || *series.CategoryId != leaf {
+			t.Fatalf("replacement link = %+v", series)
+		}
+		assertMonthlyBarGroupTotal(t, report, "2026-08", "net", total)
+	}
+	deleted, err := client.REST().DeleteCategoryWithResponse(t.Context(), unused)
+	requireClientResponse(t, "delete unused exclusion", err, deleted.StatusCode(), 204, deleted.Body)
+	missing, err = client.REST().GetHouseholdFlowReportWithResponse(t.Context(), byID)
+	requireNoTransportError(t, "missing exclusion", err)
+	requireRequestError(t, "missing exclusion", missing.StatusCode(), missing.Body, 400, "invalid_request", "exclude_category_id[0]")
+	if notices := getPage(t, client, "overview", nil).Notices; len(notices) != 1 || notices[0].Field != "exclude_category_id[0]" {
+		t.Fatalf("unused exclusion = %+v", notices)
+	}
 }

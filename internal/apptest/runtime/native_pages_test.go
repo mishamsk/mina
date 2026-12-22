@@ -131,6 +131,11 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 		fragment string
 	}{
 		{
+			name:     "selectors cannot override the inherited category",
+			id:       "category",
+			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"include_category_path":["Food"]}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+			fragment: "widgets[0].config.include_category_path",
+		}, {
 			name:     "misplaced editor",
 			id:       "overview",
 			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"accounts","kind":"account_list","config":{}}]}`,

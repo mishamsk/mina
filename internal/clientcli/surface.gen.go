@@ -1678,7 +1678,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -1759,7 +1759,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -1965,15 +1965,86 @@ func Operations() []Operation {
 			ID:          "getHouseholdFlowReport",
 			Method:      "GET",
 			Path:        "/api/overview/flow",
-			Summary:     "Get the household flow report dataset.",
-			Description: "Returns the configured Household net-flow dataset. Net flow is the checkbook-accounting change in Mina's tracked household position, not exact household net worth; transfer movement is excluded.",
+			Summary:     "Get a household or selected flow report.",
+			Description: "Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded.",
 			CLI:         CLIOperation{Area: "overview", Name: "flow"},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
 					{
+						Name:        "economic_intent",
+						Type:        "string",
+						Description: "",
+						Required:    false,
+						Enum:        []string{"expense", "income"},
+					},
+					{
+						Name:        "include_category_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "exclude_category_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "include_category_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "exclude_category_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "include_tag_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "exclude_tag_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "include_tag_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "exclude_tag_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -2281,7 +2352,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -2362,7 +2433,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -6533,122 +6604,318 @@ func invokeGetHouseholdConfig(ctx context.Context, client httpclient.ClientWithR
 }
 
 func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "economic_intent", "exclude_category_id", "exclude_category_path", "exclude_tag_id", "exclude_tag_path", "excluded_contributor_id", "grain", "include_category_id", "include_category_path", "include_tag_id", "include_tag_path", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetHouseholdFlowReportParams{}
-	queryValues0, querySupplied0 := input.Query["breakdown"]
+	queryValues0, querySupplied0 := input.Query["economic_intent"]
 	if querySupplied0 {
 		if len(queryValues0) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "breakdown",
+				Name:     "economic_intent",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
 			}
 		}
-		var queryValue0 httpclient.HouseholdFlowBreakdown
+		var queryValue0 httpclient.CategoryEconomicIntent
 		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "breakdown",
+				Name:     "economic_intent",
 				Value:    queryValues0[0],
 				Err:      err,
 			}
 		}
-		params.Breakdown = &queryValue0
+		params.EconomicIntent = &queryValue0
 	}
-	queryValues1, querySupplied1 := input.Query["grain"]
+	queryValues1, querySupplied1 := input.Query["include_category_id"]
 	if querySupplied1 {
-		if len(queryValues1) != 1 {
+		if len(queryValues1) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "grain",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+				Name:     "include_category_id",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue1 httpclient.HouseholdFlowGrain
-		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "grain",
-				Value:    queryValues1[0],
-				Err:      err,
+		queryValue1 := make([]int64, len(queryValues1))
+		for valueIndex, raw := range queryValues1 {
+			if err := parseInvocationValue(raw, false, &queryValue1[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_category_id",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.Grain = &queryValue1
+		params.IncludeCategoryId = &queryValue1
 	}
-	queryValues2, querySupplied2 := input.Query["period_count"]
+	queryValues2, querySupplied2 := input.Query["exclude_category_id"]
 	if querySupplied2 {
-		if len(queryValues2) != 1 {
+		if len(queryValues2) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "period_count",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues2)),
+				Name:     "exclude_category_id",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue2 httpclient.HouseholdFlowPeriodCount
-		if err := parseInvocationValue(queryValues2[0], false, &queryValue2); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "period_count",
-				Value:    queryValues2[0],
-				Err:      err,
+		queryValue2 := make([]int64, len(queryValues2))
+		for valueIndex, raw := range queryValues2 {
+			if err := parseInvocationValue(raw, false, &queryValue2[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_category_id",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.PeriodCount = &queryValue2
+		params.ExcludeCategoryId = &queryValue2
 	}
-	queryValues3, querySupplied3 := input.Query["anchor_date"]
+	queryValues3, querySupplied3 := input.Query["include_category_path"]
 	if querySupplied3 {
-		if len(queryValues3) != 1 {
+		if len(queryValues3) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "anchor_date",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
+				Name:     "include_category_path",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue3 httpclient.HouseholdFlowAnchorDate
-		if err := parseInvocationValue(queryValues3[0], true, &queryValue3); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "anchor_date",
-				Value:    queryValues3[0],
-				Err:      err,
+		queryValue3 := make([]string, len(queryValues3))
+		for valueIndex, raw := range queryValues3 {
+			if err := parseInvocationValue(raw, true, &queryValue3[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_category_path",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.AnchorDate = &queryValue3
+		params.IncludeCategoryPath = &queryValue3
 	}
-	queryValues4, querySupplied4 := input.Query["named_series_count"]
+	queryValues4, querySupplied4 := input.Query["exclude_category_path"]
 	if querySupplied4 {
-		if len(queryValues4) != 1 {
+		if len(queryValues4) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "named_series_count",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
+				Name:     "exclude_category_path",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue4 httpclient.HouseholdFlowNamedSeriesCount
-		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "named_series_count",
-				Value:    queryValues4[0],
-				Err:      err,
+		queryValue4 := make([]string, len(queryValues4))
+		for valueIndex, raw := range queryValues4 {
+			if err := parseInvocationValue(raw, true, &queryValue4[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_category_path",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.NamedSeriesCount = &queryValue4
+		params.ExcludeCategoryPath = &queryValue4
 	}
-	queryValues5, querySupplied5 := input.Query["excluded_contributor_id"]
+	queryValues5, querySupplied5 := input.Query["include_tag_id"]
 	if querySupplied5 {
 		if len(queryValues5) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "include_tag_id",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue5 := make([]int64, len(queryValues5))
+		for valueIndex, raw := range queryValues5 {
+			if err := parseInvocationValue(raw, false, &queryValue5[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_tag_id",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.IncludeTagId = &queryValue5
+	}
+	queryValues6, querySupplied6 := input.Query["exclude_tag_id"]
+	if querySupplied6 {
+		if len(queryValues6) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "exclude_tag_id",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue6 := make([]int64, len(queryValues6))
+		for valueIndex, raw := range queryValues6 {
+			if err := parseInvocationValue(raw, false, &queryValue6[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_tag_id",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.ExcludeTagId = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["include_tag_path"]
+	if querySupplied7 {
+		if len(queryValues7) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "include_tag_path",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue7 := make([]string, len(queryValues7))
+		for valueIndex, raw := range queryValues7 {
+			if err := parseInvocationValue(raw, true, &queryValue7[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_tag_path",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.IncludeTagPath = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["exclude_tag_path"]
+	if querySupplied8 {
+		if len(queryValues8) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "exclude_tag_path",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue8 := make([]string, len(queryValues8))
+		for valueIndex, raw := range queryValues8 {
+			if err := parseInvocationValue(raw, true, &queryValue8[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_tag_path",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.ExcludeTagPath = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["breakdown"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "breakdown",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowBreakdown
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "breakdown",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.Breakdown = &queryValue9
+	}
+	queryValues10, querySupplied10 := input.Query["grain"]
+	if querySupplied10 {
+		if len(queryValues10) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "grain",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues10)),
+			}
+		}
+		var queryValue10 httpclient.HouseholdFlowGrain
+		if err := parseInvocationValue(queryValues10[0], true, &queryValue10); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "grain",
+				Value:    queryValues10[0],
+				Err:      err,
+			}
+		}
+		params.Grain = &queryValue10
+	}
+	queryValues11, querySupplied11 := input.Query["period_count"]
+	if querySupplied11 {
+		if len(queryValues11) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "period_count",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues11)),
+			}
+		}
+		var queryValue11 httpclient.HouseholdFlowPeriodCount
+		if err := parseInvocationValue(queryValues11[0], false, &queryValue11); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "period_count",
+				Value:    queryValues11[0],
+				Err:      err,
+			}
+		}
+		params.PeriodCount = &queryValue11
+	}
+	queryValues12, querySupplied12 := input.Query["anchor_date"]
+	if querySupplied12 {
+		if len(queryValues12) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "anchor_date",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues12)),
+			}
+		}
+		var queryValue12 httpclient.HouseholdFlowAnchorDate
+		if err := parseInvocationValue(queryValues12[0], true, &queryValue12); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "anchor_date",
+				Value:    queryValues12[0],
+				Err:      err,
+			}
+		}
+		params.AnchorDate = &queryValue12
+	}
+	queryValues13, querySupplied13 := input.Query["named_series_count"]
+	if querySupplied13 {
+		if len(queryValues13) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "named_series_count",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues13)),
+			}
+		}
+		var queryValue13 httpclient.HouseholdFlowNamedSeriesCount
+		if err := parseInvocationValue(queryValues13[0], false, &queryValue13); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "named_series_count",
+				Value:    queryValues13[0],
+				Err:      err,
+			}
+		}
+		params.NamedSeriesCount = &queryValue13
+	}
+	queryValues14, querySupplied14 := input.Query["excluded_contributor_id"]
+	if querySupplied14 {
+		if len(queryValues14) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "excluded_contributor_id",
 				Err:      errors.New("value is required"),
 			}
 		}
-		queryValue5 := make([]string, len(queryValues5))
-		for valueIndex, raw := range queryValues5 {
-			if err := parseInvocationValue(raw, true, &queryValue5[valueIndex]); err != nil {
+		queryValue14 := make([]string, len(queryValues14))
+		for valueIndex, raw := range queryValues14 {
+			if err := parseInvocationValue(raw, true, &queryValue14[valueIndex]); err != nil {
 				return InvocationResult{}, &InvocationInputError{
 					Location: "query",
 					Name:     "excluded_contributor_id",
@@ -6657,67 +6924,67 @@ func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientW
 				}
 			}
 		}
-		params.ExcludedContributorId = &queryValue5
+		params.ExcludedContributorId = &queryValue14
 	}
-	queryValues6, querySupplied6 := input.Query["trend"]
-	if querySupplied6 {
-		if len(queryValues6) != 1 {
+	queryValues15, querySupplied15 := input.Query["trend"]
+	if querySupplied15 {
+		if len(queryValues15) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "trend",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues6)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues15)),
 			}
 		}
-		var queryValue6 httpclient.HouseholdFlowTrend
-		if err := parseInvocationValue(queryValues6[0], true, &queryValue6); err != nil {
+		var queryValue15 httpclient.HouseholdFlowTrend
+		if err := parseInvocationValue(queryValues15[0], true, &queryValue15); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "trend",
-				Value:    queryValues6[0],
+				Value:    queryValues15[0],
 				Err:      err,
 			}
 		}
-		params.Trend = &queryValue6
+		params.Trend = &queryValue15
 	}
-	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
-	if querySupplied7 {
-		if len(queryValues7) != 1 {
+	queryValues16, querySupplied16 := input.Query["inflation_adjustment"]
+	if querySupplied16 {
+		if len(queryValues16) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_adjustment",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues16)),
 			}
 		}
-		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
-		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+		var queryValue16 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues16[0], true, &queryValue16); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_adjustment",
-				Value:    queryValues7[0],
+				Value:    queryValues16[0],
 				Err:      err,
 			}
 		}
-		params.InflationAdjustment = &queryValue7
+		params.InflationAdjustment = &queryValue16
 	}
-	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
-	if querySupplied8 {
-		if len(queryValues8) != 1 {
+	queryValues17, querySupplied17 := input.Query["inflation_base_period"]
+	if querySupplied17 {
+		if len(queryValues17) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_base_period",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues17)),
 			}
 		}
-		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
-		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+		var queryValue17 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues17[0], true, &queryValue17); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_base_period",
-				Value:    queryValues8[0],
+				Value:    queryValues17[0],
 				Err:      err,
 			}
 		}
-		params.InflationBasePeriod = &queryValue8
+		params.InflationBasePeriod = &queryValue17
 	}
 	response, err := client.GetHouseholdFlowReportWithResponse(ctx, params)
 	if err != nil {

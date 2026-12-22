@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -134,6 +135,25 @@ func TestEntityOverviewRESTContract(t *testing.T) {
 	assertPreviewExcludesTransactions(t, tagGroup.Transactions, fixture.tagFilterExcludedTransactionIDs...)
 	assertHiddenTagScopeInTransactions(t, client, fixture.tagGroupFQN, fixture.hiddenTag.TagId, fixture.tagFilterExcludedTransactionIDs...)
 
+	for _, pair := range []struct {
+		params httpclient.GetHouseholdFlowReportParams
+		detail httpclient.HouseholdFlowEntityResponse
+	}{
+		{httpclient.GetHouseholdFlowReportParams{IncludeCategoryId: &[]int64{fixture.categories[0].CategoryId}}, categoryLeaf},
+		{httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: &[]string{fixture.categoryGroupFQN}}, categoryGroup},
+		{httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: &[]string{fixture.mixedInactiveGroupFQN}}, mixedInactive},
+		{httpclient.GetHouseholdFlowReportParams{IncludeTagId: &[]int64{fixture.primaryTag.TagId}}, tagLeaf},
+		{httpclient.GetHouseholdFlowReportParams{IncludeTagPath: &[]string{fixture.tagGroupFQN}}, tagGroup},
+	} {
+		got := getHouseholdFlowReportWithParams(t, client, &pair.params)
+		if got.Configuration.Scope == nil || got.Configuration.Scope.CategoriesAvailable != (pair.params.IncludeCategoryId == nil) {
+			t.Fatalf("unexpected selection for %s: %+v", pair.detail.Scope.Fqn, got.Configuration.Scope)
+		}
+		got.Configuration.Scope = nil
+		if !reflect.DeepEqual(got, pair.detail.Dataset) {
+			t.Fatalf("selected %s differs from detail: %+v", pair.detail.Scope.Fqn, got)
+		}
+	}
 	accountsBreakdown := httpclient.HouseholdFlowBreakdownDimensionAccounts
 	yearGrain := httpclient.HouseholdFlowGrainYear
 	threeYears := 3
@@ -306,11 +326,21 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 		balanceRecord(semantic.checking.AccountId, "USD", "40.00"),
 		record(semantic.employer.AccountId, income.CategoryId, "USD", "-40.00"),
 	)
+	var folded string
 	for index, amount := range []string{"1.00", "2.00", "3.00", "4.00", "5.00", "6.00"} {
 		category := client.Scenario().Category(fmt.Sprintf("configurableflow:extra:%d", index+1))
+		if index == 0 {
+			folded = fmt.Sprintf("category:%d", category.CategoryId)
+		}
 		createOverviewSpend(t, client, semantic, "2026-08-06", category.CategoryId, amount)
 	}
 
+	putPage(t, client, "overview", fmt.Sprintf(`{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"economic_intent":"expense","excluded_contributor_id":["%s"]}}]}`, folded))
+	withFoldedKey := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{EconomicIntent: new(httpclient.CategoryEconomicIntentExpense), ExcludedContributorId: &[]string{folded}})
+	if !slices.Equal(withFoldedKey.Configuration.ExcludedContributorIds, []string{folded}) {
+		t.Fatalf("folded key = %+v", withFoldedKey.Configuration)
+	}
+	assertMonthlySeriesStack(t, withFoldedKey, "2026-08", "other", "net", "3.00000000")
 	defaults := getHouseholdFlowReport(t, client)
 	assertFlowConfiguration(t, defaults.Configuration, httpclient.HouseholdFlowBreakdownDimensionCategories, httpclient.HouseholdFlowGrainMonth, 12, 5, httpclient.HouseholdFlowTrendRollingAverage)
 	if defaults.Configuration.AnchorPeriod != "2026-08" {
@@ -424,7 +454,7 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 	createOverviewSpend(t, client, semantic, "2026-01-05", lookbackOnly.CategoryId, "9.00")
 	wideSeriesCount := 20
 	lookbackDataset := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{
-		Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount,
+		IncludeCategoryPath: &[]string{"configurableflow"}, Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount,
 	})
 	if !slices.ContainsFunc(lookbackDataset.Breakdown, func(series httpclient.HouseholdFlowBreakdownSeries) bool { return series.IsOther }) {
 		t.Fatalf("lookback breakdown = %+v, want Other for contributors active only before the visible range", lookbackDataset.Breakdown)
@@ -435,7 +465,7 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 		excludeLookbackDataset = append(excludeLookbackDataset, series.SeriesId)
 	}
 	fullyFilteredLookback := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{
-		Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount, ExcludedContributorId: &excludeLookbackDataset,
+		IncludeCategoryPath: &[]string{"configurableflow"}, Grain: &monthGrain, PeriodCount: &monthSix, NamedSeriesCount: &wideSeriesCount, ExcludedContributorId: &excludeLookbackDataset,
 	})
 	for _, period := range fullyFilteredLookback.Periods {
 		if amountText(period.Trend.AmountUsd) != "0.00000000" || period.Trend.UnconvertedCount != 0 {
@@ -1208,4 +1238,102 @@ func amountText(amount *string) string {
 		return "null"
 	}
 	return *amount
+}
+
+func TestSelectedExpenseReport(t *testing.T) {
+	client := newSharedClient(t, apptest.WithClock(apptest.NewFakeClock(time.Date(2026, time.August, 15, 12, 0, 0, 0, time.UTC))))
+	f := newSemanticFixture(t, client)
+	groceries := f.groceries
+	utilities := client.Scenario().Category("Housing:Utilities")
+	principal := f.mortgage[0]
+	for _, spend := range []struct{ date, amount string }{
+		{"2025-07-01", "30"}, {"2025-12-15", "12"}, {"2026-01-01", "18"}, {"2026-03-15", "15"}, {"2026-04-01", "9"},
+		{"2026-06-01", "60"}, {"2026-07-01", "90"}, {"2026-08-15", "100"}, {"2026-08-16", "500"},
+	} {
+		createOverviewTransaction(t, client, spend.date, balanceRecord(f.checking.AccountId, "USD", "-"+spend.amount), record(f.supermarket.AccountId, groceries.CategoryId, "USD", spend.amount))
+	}
+	createOverviewTransaction(t, client, "2026-08-01", balanceRecord(f.checking.AccountId, "USD", "-900"), record(f.mortgageBank.AccountId, principal.CategoryId, "USD", "900"))
+	createOverviewTransaction(t, client, "2026-05-01", balanceRecord(f.checking.AccountId, "USD", "-940"),
+		record(f.merchantA.AccountId, utilities.CategoryId, "USD", "40"), record(f.mortgageBank.AccountId, principal.CategoryId, "USD", "900"))
+	createOverviewTransaction(t, client, "2026-05-02", balanceRecord(f.checking.AccountId, "USD", "10"), record(f.merchantA.AccountId, utilities.CategoryId, "USD", "-10"))
+	createOverviewTransaction(t, client, "2026-05-03", balanceRecord(f.checking.AccountId, "USD", "1000"), record(f.employer.AccountId, f.salary.CategoryId, "USD", "-1000"))
+	params := &httpclient.GetHouseholdFlowReportParams{EconomicIntent: new(httpclient.CategoryEconomicIntentExpense), ExcludeCategoryPath: &[]string{"Housing:Mortgage"},
+		PeriodCount: new(6), NamedSeriesCount: new(10), Trend: new(httpclient.HouseholdFlowTrendRollingSum), AnchorDate: new(apptest.Date("2026-05-31"))}
+	report := getHouseholdFlowReportWithParams(t, client, params)
+	assertRankedBreakdown(t, report.Breakdown, groceries.Fqn, utilities.Fqn)
+	for i, want := range []struct{ net, sum int }{{12, 12}, {18, 30}, {0, 30}, {15, 45}, {9, 54}, {30, 84}} {
+		period := report.Periods[i]
+		assertMonthlyBarGroupTotal(t, report, period.Label, "net", fmt.Sprintf("%d.00000000", want.net))
+		assertPeriodTrend(t, report, period.Label, fmt.Sprintf("%d.00000000", want.sum))
+	}
+	cards := report.TopLine
+	assertEntityOverviewMetric(t, "August", cards.CurrentMonthTotal, "100.00000000", 0)
+	assertEntityOverviewMetric(t, "May to July", cards.TrailingThreeMonthAverage, "60.00000000", 0)
+	assertComparison(t, "month", cards.MonthOverMonth, "2026-07", "2026-06", "90.00000000", "60.00000000", "50.00000000")
+	assertComparison(t, "year", cards.YearOverYear, "2026-07", "2025-07", "90.00000000", "30.00000000", "200.00000000")
+	params.ExcludedContributorId = &[]string{report.Breakdown[1].SeriesId}
+	hidden := getHouseholdFlowReportWithParams(t, client, params)
+	assertStableBreakdown(t, report.Breakdown, hidden.Breakdown)
+	assertPeriodTrend(t, hidden, "2026-05", "54.00000000")
+	params.AnchorDate = nil
+	moved := getHouseholdFlowReportWithParams(t, client, params)
+	if !reflect.DeepEqual(hidden.TopLine, cards) || !reflect.DeepEqual(moved.TopLine, cards) {
+		t.Fatal("chart controls changed calendar cards")
+	}
+}
+
+func TestSelectedTagAttributionAndDisclosure(t *testing.T) {
+	client := newSharedClient(t, apptest.WithClock(apptest.NewFakeClock(time.Date(2026, time.August, 15, 12, 0, 0, 0, time.UTC))))
+	f := newClassificationFixture(t, client)
+	tag := client.Scenario().Tag("Home:Shared").TagId
+	veto := client.Scenario().Tag("Trips:Work").TagId
+	createOverviewTransaction(t, client, "2026-08-05",
+		withOverviewTags(balanceRecord(f.checking.AccountId, "USD", "-50"), tag),
+		record(f.merchant.AccountId, f.expenseCategory.CategoryId, "USD", "40"),
+		withOverviewTags(record(f.feeProvider.AccountId, f.feeCategory.CategoryId, "USD", "10"), tag, veto))
+	exchange := exchangeClassificationRequest(f)
+	exchange.Records[0] = withOverviewTags(exchange.Records[0], tag)
+	for _, date := range []string{"2025-08-31", "2025-09-01"} {
+		createOverviewTransaction(t, client, date, exchange.Records...)
+		createOverviewTransaction(t, client, date, withOverviewTags(balanceRecord(f.checking.AccountId, "USD", "-15"), tag),
+			record(f.merchant.AccountId, f.expenseCategory.CategoryId, "USD", "10"),
+			withOverviewTags(semanticRecordWithoutSettlement(f.correctionSystem.AccountId, "5", "USD", nil), tag))
+	}
+	params := &httpclient.GetHouseholdFlowReportParams{IncludeTagPath: &[]string{"Home"}}
+	tagged := getHouseholdFlowReportWithParams(t, client, params)
+	assertEntityOverviewMetric(t, "tagged split", tagged.TopLine.CurrentMonthTotal, "-50.00000000", 0)
+	if tagged.ExcludedActivity.AdjustmentTransactionCount != 1 || tagged.ExcludedActivity.ExchangeTransactionCount != 1 {
+		t.Fatalf("tag disclosure = %+v", tagged.ExcludedActivity)
+	}
+	params.EconomicIntent = new(httpclient.CategoryEconomicIntentExpense)
+	params.ExcludeCategoryId = &[]int64{f.feeCategory.CategoryId}
+	params.ExcludeTagId = &[]int64{veto}
+	filtered := getHouseholdFlowReportWithParams(t, client, params)
+	assertEntityOverviewMetric(t, "veto on excluded leg", filtered.TopLine.CurrentMonthTotal, "0.00000000", 0)
+	if filtered.ExcludedActivity.AdjustmentTransactionCount != 1 || filtered.ExcludedActivity.ExchangeTransactionCount != 0 {
+		t.Fatalf("expense disclosure = %+v", filtered.ExcludedActivity)
+	}
+	params.IncludeCategoryId = &[]int64{f.feeCategory.CategoryId}
+	empty := getHouseholdFlowReportWithParams(t, client, params)
+	if empty.Configuration.CoreMetric != "net_spend" || len(empty.Breakdown) != 0 || empty.ExcludedActivity.AdjustmentTransactionCount != 0 {
+		t.Fatalf("empty selection = %+v", empty)
+	}
+	params.Breakdown = new(httpclient.HouseholdFlowBreakdownDimensionCategories)
+	bad, err := client.REST().GetHouseholdFlowReportWithResponse(t.Context(), params)
+	requireNoTransportError(t, "fixed category", err)
+	requireRequestError(t, "fixed category", bad.StatusCode(), bad.Body, 400, "invalid_request", "breakdown")
+}
+
+func TestFlowSelectorQueryErrors(t *testing.T) {
+	client := newSharedClient(t)
+	for _, tc := range []struct{ query, name, reason string }{
+		{"include_category_path=Home&include_category_path=Home", "include_category_path", "duplicate"},
+		{"include_category_id=17&include_category_id=abc", "include_category_id", "abc"},
+		{"include_tag_path=Home&include_tag_path=", "include_tag_path", "must not be empty"},
+		{"period_count=6&period_count=7", "period_count", "at most once"},
+	} {
+		response, err := client.REST().GetHouseholdFlowReportWithResponse(t.Context(), nil, apptest.ReplaceRawQuery(tc.query))
+		requireNoTransportError(t, tc.query, err)
+		requireRequestError(t, tc.query, response.StatusCode(), response.Body, 400, "invalid_request", tc.name, tc.reason)
+	}
 }

@@ -138,6 +138,6 @@ Evidence:
 
 Add a flow-report scope that selects Category leaves and groups and excludes others, so the top line, breakdown and trend all describe the subset. `docs/household-flow-reporting.md` owns its semantics. This task needs only Task 6 and may move directly after it.
 
-- [ ] An agent stores an Overview whose flow report shows expenses excluding mortgage; the top line, breakdown and trend agree with the same subset computed from transactions.
-- [ ] A selected category that was renamed, moved or deleted behaves as `docs/hierarchy-semantics.md` and Task 6 define, with a notice in place when it no longer resolves.
-- [ ] `docs/household-flow-reporting.md` and `PROJECT_STATE.md` describe the scope.
+- [x] An agent stores an Overview whose flow report shows expenses excluding mortgage; the top line, breakdown and trend agree with the same subset computed from transactions.
+- [x] A selected category that was renamed, moved or deleted behaves as `docs/hierarchy-semantics.md` and Task 6 define, with a notice in place when it no longer resolves.
+- [x] `docs/household-flow-reporting.md` and `PROJECT_STATE.md` describe the scope.

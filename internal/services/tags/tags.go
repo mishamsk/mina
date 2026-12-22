@@ -172,6 +172,21 @@ func (s *Service) ValidateActiveReferences(ctx context.Context, ids []int64, opt
 	return refs, nil
 }
 
+// ActiveReferences returns all active leaves from the reference cache, including hidden leaves.
+func (s *Service) ActiveReferences(ctx context.Context) ([]Reference, error) {
+	states, err := s.cache.Snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]Reference, 0, len(states))
+	for _, state := range states {
+		if state.active {
+			refs = append(refs, state.reference)
+		}
+	}
+	return refs, nil
+}
+
 // ActiveReferenceByFQN returns one active tag reference by exact FQN.
 //
 // Hidden active tags are rejected unless opts.AllowHidden is true.

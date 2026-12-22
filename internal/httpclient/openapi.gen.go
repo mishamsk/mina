@@ -3349,6 +3349,12 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
+// FlowLeafIDs defines model for FlowLeafIDs.
+type FlowLeafIDs = []int64
+
+// FlowPaths defines model for FlowPaths.
+type FlowPaths = []string
+
 // FlowReportPageWidget The flow report; household unless it inherits a Category or Tag page scope.
 type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
@@ -3374,9 +3380,20 @@ type FlowReportWidgetConfig struct {
 	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
 	Breakdown  *HouseholdFlowBreakdownDimension `json:"breakdown,omitempty"`
 
+	// EconomicIntent Whether a category describes spending or income.
+	EconomicIntent      *CategoryEconomicIntent `json:"economic_intent,omitempty"`
+	ExcludeCategoryId   *FlowLeafIDs            `json:"exclude_category_id,omitempty"`
+	ExcludeCategoryPath *FlowPaths              `json:"exclude_category_path,omitempty"`
+	ExcludeTagId        *FlowLeafIDs            `json:"exclude_tag_id,omitempty"`
+	ExcludeTagPath      *FlowPaths              `json:"exclude_tag_path,omitempty"`
+
 	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
 	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
 	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
+	IncludeCategoryId     *FlowLeafIDs                      `json:"include_category_id,omitempty"`
+	IncludeCategoryPath   *FlowPaths                        `json:"include_category_path,omitempty"`
+	IncludeTagId          *FlowLeafIDs                      `json:"include_tag_id,omitempty"`
+	IncludeTagPath        *FlowPaths                        `json:"include_tag_path,omitempty"`
 	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
@@ -3388,6 +3405,24 @@ type FlowReportWidgetConfig struct {
 	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int                `json:"period_count,omitempty"`
 	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
+}
+
+// FlowSelection Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+type FlowSelection struct {
+	CategoriesAvailable bool `json:"categories_available"`
+
+	// EconomicIntent Whether a category describes spending or income.
+	EconomicIntent    *CategoryEconomicIntent `json:"economic_intent,omitempty"`
+	ExcludeCategories []FlowSelector          `json:"exclude_categories"`
+	ExcludeTags       []FlowSelector          `json:"exclude_tags"`
+	IncludeCategories []FlowSelector          `json:"include_categories"`
+	IncludeTags       []FlowSelector          `json:"include_tags"`
+}
+
+// FlowSelector defines model for FlowSelector.
+type FlowSelector struct {
+	Fqn string `json:"fqn"`
+	Id  *int64 `json:"id,omitempty"`
 }
 
 // GroupState defines model for GroupState.
@@ -3490,10 +3525,13 @@ type HouseholdFlowConfiguration struct {
 	InflationAdjustment    HouseholdFlowInflationAdjustment `json:"inflation_adjustment"`
 
 	// InflationBasePeriod Effective base month of a CPI-adjusted dataset, the requested month or otherwise the index's `last`; null for nominal datasets and for adjusted datasets with neither.
-	InflationBasePeriod *string            `json:"inflation_base_period"`
-	NamedSeriesCount    int                `json:"named_series_count"`
-	PeriodCount         int                `json:"period_count"`
-	Trend               HouseholdFlowTrend `json:"trend"`
+	InflationBasePeriod *string `json:"inflation_base_period"`
+	NamedSeriesCount    int     `json:"named_series_count"`
+	PeriodCount         int     `json:"period_count"`
+
+	// Scope Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+	Scope *FlowSelection     `json:"scope,omitempty"`
+	Trend HouseholdFlowTrend `json:"trend"`
 }
 
 // HouseholdFlowCoreMetric defines model for HouseholdFlowCoreMetric.
@@ -5200,7 +5238,7 @@ type GetCategoryGroupOverviewParams struct {
 	// Fqn Exact active implicit-group FQN prefix; hidden descendants remain included.
 	Fqn string `form:"fqn" json:"fqn"`
 
-	// Breakdown Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+	// Breakdown Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
 	Breakdown *HouseholdFlowBreakdown `form:"breakdown,omitempty" json:"breakdown,omitempty"`
 
 	// Grain Calendar period grain; defaults to month.
@@ -5253,7 +5291,7 @@ type GetCategoryParams struct {
 
 // GetCategoryOverviewParams defines parameters for GetCategoryOverview.
 type GetCategoryOverviewParams struct {
-	// Breakdown Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+	// Breakdown Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
 	Breakdown *HouseholdFlowBreakdown `form:"breakdown,omitempty" json:"breakdown,omitempty"`
 
 	// Grain Calendar period grain; defaults to month.
@@ -5405,7 +5443,17 @@ type GetMemberParams struct {
 
 // GetHouseholdFlowReportParams defines parameters for GetHouseholdFlowReport.
 type GetHouseholdFlowReportParams struct {
-	// Breakdown Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+	EconomicIntent      *CategoryEconomicIntent `form:"economic_intent,omitempty" json:"economic_intent,omitempty"`
+	IncludeCategoryId   *[]int64                `form:"include_category_id,omitempty" json:"include_category_id,omitempty"`
+	ExcludeCategoryId   *[]int64                `form:"exclude_category_id,omitempty" json:"exclude_category_id,omitempty"`
+	IncludeCategoryPath *[]string               `form:"include_category_path,omitempty" json:"include_category_path,omitempty"`
+	ExcludeCategoryPath *[]string               `form:"exclude_category_path,omitempty" json:"exclude_category_path,omitempty"`
+	IncludeTagId        *[]int64                `form:"include_tag_id,omitempty" json:"include_tag_id,omitempty"`
+	ExcludeTagId        *[]int64                `form:"exclude_tag_id,omitempty" json:"exclude_tag_id,omitempty"`
+	IncludeTagPath      *[]string               `form:"include_tag_path,omitempty" json:"include_tag_path,omitempty"`
+	ExcludeTagPath      *[]string               `form:"exclude_tag_path,omitempty" json:"exclude_tag_path,omitempty"`
+
+	// Breakdown Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
 	Breakdown *HouseholdFlowBreakdown `form:"breakdown,omitempty" json:"breakdown,omitempty"`
 
 	// Grain Calendar period grain; defaults to month.
@@ -5625,7 +5673,7 @@ type GetTagGroupOverviewParams struct {
 	// Fqn Exact active implicit-group FQN prefix; hidden descendants remain included.
 	Fqn string `form:"fqn" json:"fqn"`
 
-	// Breakdown Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+	// Breakdown Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
 	Breakdown *HouseholdFlowBreakdown `form:"breakdown,omitempty" json:"breakdown,omitempty"`
 
 	// Grain Calendar period grain; defaults to month.
@@ -5678,7 +5726,7 @@ type GetTagParams struct {
 
 // GetTagOverviewParams defines parameters for GetTagOverview.
 type GetTagOverviewParams struct {
-	// Breakdown Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+	// Breakdown Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
 	Breakdown *HouseholdFlowBreakdown `form:"breakdown,omitempty" json:"breakdown,omitempty"`
 
 	// Grain Calendar period grain; defaults to month.
@@ -13471,6 +13519,114 @@ func NewGetHouseholdFlowReportRequest(server string, params *GetHouseholdFlowRep
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.EconomicIntent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "economic_intent", *params.EconomicIntent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeCategoryId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_category_id", *params.IncludeCategoryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeCategoryId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_category_id", *params.ExcludeCategoryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeCategoryPath != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_category_path", *params.IncludeCategoryPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeCategoryPath != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_category_path", *params.ExcludeCategoryPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTagId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_tag_id", *params.IncludeTagId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeTagId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_tag_id", *params.ExcludeTagId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTagPath != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_tag_path", *params.IncludeTagPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeTagPath != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_tag_path", *params.ExcludeTagPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.Breakdown != nil {
 

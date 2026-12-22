@@ -135,7 +135,7 @@ const ordinalPeriod = (
 const anchorDateFromPeriod = (value: string): string =>
   value.length === 4 ? `${value}-01-01` : `${value}-01`;
 
-const metricLabel = (dataset: HouseholdFlowDataset): string =>
+export const metricLabel = (dataset: HouseholdFlowDataset): string =>
   ({
     net_income: "Net income",
     net_spend: "Net spend",
@@ -543,8 +543,9 @@ const BreakdownControl = ({
       </div>
       {categoriesUnavailable ? (
         <p className="text-muted-foreground mt-2 text-xs">
-          Categories is unavailable because this page already fixes one
-          category.
+          {dataset.configuration.scope
+            ? "Categories is unavailable because this report already fixes one category."
+            : "Categories is unavailable because this page already fixes one category."}
         </p>
       ) : null}
     </aside>
@@ -1440,7 +1441,7 @@ interface FlowReportVisualizationProps {
 }
 
 export const FlowReportVisualization = ({
-  categoriesUnavailable = false,
+  categoriesUnavailable,
   dataset,
   load,
   reportKey,
@@ -1452,7 +1453,10 @@ export const FlowReportVisualization = ({
     <FlowReportController
       key={reportKey}
       request={request}
-      categoriesUnavailable={categoriesUnavailable}
+      categoriesUnavailable={
+        categoriesUnavailable ??
+        dataset.configuration.scope?.categories_available === false
+      }
       dataset={dataset}
       load={load}
       onRetryReadiness={readiness.retry}

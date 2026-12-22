@@ -311,3 +311,100 @@ test("overview explains why real dollars are unavailable without an index", asyn
     .hover();
   await expect(page.getByRole("tooltip")).toHaveText(hint);
 });
+
+test("a selected report keeps its cards while filtering the chart and restores the saved selection on reload", async ({
+  page,
+}) => {
+  const categories = await page.request.get("/api/categories?q=Utilities");
+  expect(categories.ok(), await categories.text()).toBe(true);
+  const { categories: rows } = (await categories.json()) as {
+    categories: (CategoryFixture & { fqn: string })[];
+  };
+  const utilities = rows.find(
+    (row) => row.fqn === "Housing:Utilities",
+  )!.category_id;
+  const tag = async (fqn: string) => {
+    const response = await page.request.post("/api/tags", { data: { fqn } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return ((await response.json()) as { tag_id: number }).tag_id;
+  };
+  const housing = await tag("Housing");
+  await tag("Food, Home & Travel");
+  const work = await tag("Trips:Work");
+  const checking = await createAccount(page, "Report:Checking", "owned");
+  const merchant = await createAccount(page, "Report:Plumber", "flow");
+  const repair = await createCategory(page, "Housing:Repair");
+  const spend = await page.request.post("/api/transactions", {
+    data: {
+      initiated_date: "2026-05-15",
+      records: [
+        {
+          account_id: checking.account_id,
+          amount: "-42",
+          currency: "USD",
+          source: "manual",
+          settlement: { status: "posted" },
+          tag_ids: [housing],
+          reconciliation_status: "unreconciled",
+        },
+        {
+          account_id: merchant.account_id,
+          amount: "42",
+          category_id: repair.category_id,
+          currency: "USD",
+          source: "manual",
+          settlement: null,
+          reconciliation_status: "unreconciled",
+        },
+      ],
+    },
+  });
+  expect(spend.ok(), await spend.text()).toBe(true);
+  const saved = await page.request.put("/api/pages/overview", {
+    data: {
+      id: "overview",
+      title: "Overview",
+      widgets: [
+        {
+          id: "flow",
+          kind: "flow_report",
+          config: {
+            anchor_date: "2026-05-31",
+            economic_intent: "expense",
+            include_category_path: ["Housing"],
+            exclude_category_id: [utilities],
+            include_tag_path: ["Housing", "Food, Home & Travel"],
+            exclude_tag_id: [work],
+          },
+        },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("/overview");
+  const report = page.getByTestId("overview-flow-report");
+  await expect(
+    report.getByRole("heading", { name: /Net spend · Expenses/i }),
+  ).toBeVisible();
+  await expect(
+    report.getByRole("list", { name: "Included Categories" }),
+  ).toHaveText("Path Housing");
+  await expect(
+    report.getByRole("list", { name: "Excluded Categories" }),
+  ).toHaveText(`ID ${utilities} Housing:Utilities`);
+  await expect(
+    report.getByRole("list", { name: "Included Tags" }).getByRole("listitem"),
+  ).toHaveText(["Path Housing", "Path Food, Home & Travel"]);
+  await expect(report.getByRole("list", { name: "Excluded Tags" })).toHaveText(
+    `ID ${work} Trips:Work`,
+  );
+  await expect(report).toContainText("1 of 1 contributors included");
+  const cards = report.getByTestId("entity-overview-top-line");
+  const original = await cards.innerText();
+  await report.getByRole("button", { name: "None", exact: true }).click();
+  await expect(report).toContainText("0 of 1 contributors included");
+  await expect(cards).toHaveText(original, { useInnerText: true });
+  await page.reload();
+  await expect(report).toContainText("1 of 1 contributors included");
+  await expect(report.getByRole("link", { name: /Repair/ })).toBeVisible();
+});
