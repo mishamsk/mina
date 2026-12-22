@@ -17,7 +17,7 @@ import {
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { PageHeaderSlotsContext } from "@/features/app-shell";
-import { ReferenceToolbar } from "@/features/reference";
+import { referenceKeys, ReferenceToolbar } from "@/features/reference";
 import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   RecurringListWidgetConfig,
@@ -65,7 +65,9 @@ export const RecurringListWidget = ({
   const [searchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
   const defaultSearch = config.q?.trim() ?? "";
-  const search = widgetUrl.read(searchParams, "q", [defaultSearch])[0] ?? "";
+  const search =
+    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
+    "";
   const [searchToolbarGeneration, setSearchToolbarGeneration] = useState(0);
   const recurringDefinitions = useRecurringDefinitionsResource(search);
   const commandPaletteOpen = useCommandPaletteOpen();
@@ -96,7 +98,12 @@ export const RecurringListWidget = ({
   }, [search]);
 
   const writeSearch = (value: string) => {
-    const next = widgetUrl.write(searchParams, "q", [value], [defaultSearch]);
+    const next = widgetUrl.write(
+      searchParams,
+      referenceKeys.search,
+      [value],
+      [defaultSearch],
+    );
     void navigate({
       pathname: location.pathname,
       hash: location.hash,
@@ -109,7 +116,7 @@ export const RecurringListWidget = ({
     const params = createSearchParams(
       typeof init === "function" ? init(searchParams) : init,
     );
-    writeSearch(params.get("q") ?? "");
+    writeSearch(params.get(referenceKeys.search) ?? "");
   };
 
   useEffect(() => {

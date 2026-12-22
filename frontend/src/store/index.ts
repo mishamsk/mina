@@ -202,6 +202,7 @@ export {
   clearTransactionPageLoading,
   freshTransactionPage,
   getTransactionsSnapshot,
+  invalidateFeaturedBalances,
   invalidateTransactionPages,
   invalidateTransactionPagesPreservingSnapshots,
   markOtherTransactionPagesStale,

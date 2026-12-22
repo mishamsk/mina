@@ -41,6 +41,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/pages"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	settingservice "github.com/mishamsk/mina/internal/services/settings"
+	"github.com/mishamsk/mina/internal/services/shell"
 	"github.com/mishamsk/mina/internal/services/tags"
 	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/transactiontemplates"
@@ -170,11 +171,12 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 	if err != nil {
 		return dbvalidation.Report{}, err
 	}
+	catalog := pages.NewService(store.NewPageStore(appDB), nil, systemClock{})
 	return dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
-		pages.NewService(store.NewPageStore(appDB), nil, systemClock{}),
+		catalog, shell.NewService(householdConfig, catalog),
 	).Validate(ctx, level)
 }
 
@@ -204,16 +206,29 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 	if err != nil {
 		return err
 	}
+	catalog := pages.NewService(store.NewPageStore(appDB), nil, opts.clock())
 	report, err := dbvalidation.NewService(
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
-		pages.NewService(store.NewPageStore(appDB), nil, opts.clock()),
+		catalog, shell.NewService(householdConfig, catalog),
 	).Validate(ctx, level)
 	if err != nil {
 		return err
 	}
-	if !report.HasErrors() {
+	failed := report.HasErrors()
+	for i, finding := range report.Findings {
+		if finding.ShellField == "" {
+			continue
+		}
+		message := "shell " + finding.ShellField + ": missing page reference"
+		if failed {
+			report.Findings[i].Message = message
+		} else if opts.HTTP.ErrorLog != nil {
+			_, _ = fmt.Fprintln(opts.HTTP.ErrorLog, "warning:", message)
+		}
+	}
+	if !failed {
 		return nil
 	}
 
@@ -525,6 +540,7 @@ func newAccountingServices(
 	accountService.SetTypeChangeValidator(transactionService)
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
+	catalog := pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock())
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),
@@ -541,10 +557,10 @@ func newAccountingServices(
 			ExchangeRates:    exchangeRates,
 			Transactions:     transactionService,
 			DataAggregates:   dataAggregateService,
-			Pages:            pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock()),
-			Templates:        templateService,
-			Recurring:        recurringService,
-			Clock:            opts.clock(),
+			Pages:            catalog, Shell: shell.NewService(householdConfig, catalog),
+			Templates: templateService,
+			Recurring: recurringService,
+			Clock:     opts.clock(),
 		},
 		Backup:                     backupService,
 		ExchangeRateLoading:        exchangeRateLoading,
@@ -589,7 +605,8 @@ func transactionInflationService(tx *store.AppDB, opts Options) (*inflation.Serv
 }
 
 func newHouseholdConfigService(appDB *store.AppDB, extra []householdconfig.Definition) (*householdconfig.Service, error) {
-	definitions := append([]householdconfig.Definition{inflation.SectionDefinition()}, extra...)
+	definitions := append(shell.Definitions(), inflation.SectionDefinition())
+	definitions = append(definitions, extra...)
 	return householdconfig.NewService(store.NewHouseholdConfigStore(appDB), definitions)
 }
 

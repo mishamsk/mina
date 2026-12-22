@@ -267,7 +267,7 @@ paths:
       operationId: replaceHouseholdConfig
       tags:
         - household-config
-      summary: Replace a complete section value only at its observed revision.
+      summary: Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.
       requestBody:
         required: true
         content:
@@ -291,6 +291,123 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/shell:
+    get:
+      operationId: getShell
+      tags: [shell]
+      summary: Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+      responses:
+        "200":
+          description: Household shell
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellResponse"}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/shell/navigation:
+    put:
+      operationId: replaceNavigation
+      tags: [shell]
+      summary: Replace navigation at the observed revision. Include Transactions once. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NavigationReplacement"}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+    delete:
+      operationId: deleteNavigation
+      tags: [shell]
+      summary: Reset navigation to household defaults at the observed revision.
+      parameters:
+        - name: expected_revision
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+  /api/shell/default-page:
+    put:
+      operationId: replaceDefaultPage
+      tags: [shell]
+      summary: Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DefaultPageReplacement"}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+    delete:
+      operationId: deleteDefaultPage
+      tags: [shell]
+      summary: Reset default-page to household defaults at the observed revision.
+      parameters:
+        - name: expected_revision
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
   /api/pages:
     get:
       operationId: listPages
@@ -8279,7 +8396,83 @@ components:
         - override
         - custom
       x-enum-varnames: [PageSourceDefault, PageSourceOverride, PageSourceCustom]
+    ShellRevision:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+    ShellNotice:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field: {type: string}
+        message: {type: string}
+    NavigationItem:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [page, separator]}
+        page_id: {type: string}
+        label: {type: string}
+    Navigation:
+      type: object
+      additionalProperties: false
+      required: [order, hidden, show_featured_balances]
+      properties:
+        order: {type: array, items: {$ref: "#/components/schemas/NavigationItem"}}
+        hidden: {type: array, items: {type: string}}
+        show_featured_balances: {type: boolean}
+    DefaultPage:
+      type: object
+      additionalProperties: false
+      required: [target]
+      properties:
+        target: {type: string}
+    ShellResponse:
+      type: object
+      additionalProperties: false
+      required: [pages, navigation, default_page]
+      properties:
+        pages: {type: array, items: {$ref: "#/components/schemas/PageSummary"}}
+        navigation: {$ref: "#/components/schemas/NavigationSetting"}
+        default_page: {$ref: "#/components/schemas/DefaultPageSetting"}
+    NavigationSetting:
+      type: object
+      additionalProperties: false
+      required: [revision, effective, notices]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/Navigation"}
+        effective: {$ref: "#/components/schemas/Navigation"}
+        notices: {type: array, items: {$ref: "#/components/schemas/ShellNotice"}}
+    NavigationReplacement:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, value]
+      properties:
+        expected_revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/Navigation"}
+    DefaultPageSetting:
+      type: object
+      additionalProperties: false
+      required: [revision, effective, notices]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/DefaultPage"}
+        effective: {$ref: "#/components/schemas/DefaultPage"}
+        notices: {type: array, items: {$ref: "#/components/schemas/ShellNotice"}}
+    DefaultPageReplacement:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, value]
+      properties:
+        expected_revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/DefaultPage"}
     PageSummary:
+
       type: object
       additionalProperties: false
       required:
