@@ -1,12 +1,13 @@
 import { type ReactNode, type Ref, useMemo, useState } from "react";
 
-import type { PageFixedGroupScope, PageFixedLeafScope, PageScope } from "@/api";
+import type { PageScope } from "@/api";
 import {
   PageHeader,
   PageHeaderSlotsContext,
   PageTitleSlotContext,
 } from "@/features/app-shell";
 import type { PageResource } from "@/features/page-definitions";
+import type { ResolvedScope } from "@/models/page-definition";
 
 import { browserPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
@@ -16,10 +17,6 @@ import { browserPageClassName, StoredPageWidgets } from "./stored-page-widgets";
  * document flow.
  */
 export type PageLayout = "document" | "fixed";
-
-/** The entity a detail route validated from its address. */
-export type RouteEntity =
-  Omit<PageFixedGroupScope, "source"> | Omit<PageFixedLeafScope, "source">;
 
 const layoutClassName: Record<PageLayout, string> = {
   document: "flex flex-col gap-6",
@@ -127,7 +124,7 @@ export const StoredPage = ({
   ...frame
 }: Omit<PageFrameProps, "children" | "title"> & {
   /** A detail route's entity, which every widget bound to the shell resolves. */
-  readonly entity?: RouteEntity;
+  readonly entity?: ResolvedScope;
   /** Lets a header widget bound to the shell title the page with its entity's identity. */
   readonly entityTitle?: boolean;
   readonly fallbackTitle: string;
