@@ -117,10 +117,13 @@ func accountDetailPlacement(page decodedPage) error {
 	return requirePrimary(page, register)
 }
 
-// entityReportPlacement admits one flow_report and one scoped transactions preview in either order.
+// entityReportPlacement admits one flow_report and one primary scoped transactions preview in either order.
 func entityReportPlacement(page decodedPage) error {
-	_, _, err := pair(page, kindIs("flow_report"), scopedPreview, "one flow_report and one transactions preview without a filter")
-	return err
+	_, preview, err := pair(page, kindIs("flow_report"), scopedPreview, "one flow_report and one transactions preview without a filter")
+	if err != nil {
+		return err
+	}
+	return requirePrimary(page, preview)
 }
 
 // pair finds exactly one widget passing each test and nothing else.

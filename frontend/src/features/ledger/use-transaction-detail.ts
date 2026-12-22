@@ -39,6 +39,8 @@ interface ResponseLocalDetail {
 }
 
 interface UseTransactionDetailOptions {
+  /** The URL parameter holding the selected transaction; the unprefixed `transaction` unless a widget scopes it. */
+  readonly detailKey?: string;
   readonly lookupsLoaded: boolean;
   readonly onFetchedTransaction?: (transaction: Transaction) => void;
   readonly searchParams: URLSearchParams;
@@ -47,6 +49,7 @@ interface UseTransactionDetailOptions {
 }
 
 export const useTransactionDetail = ({
+  detailKey = "transaction",
   lookupsLoaded,
   onFetchedTransaction,
   searchParams,
@@ -57,8 +60,7 @@ export const useTransactionDetail = ({
   const [autoFocusOnTransactionChange, setAutoFocusOnTransactionChange] =
     useState(
       () =>
-        parseOptionalPositiveInteger(searchParams.get("transaction")) !==
-        undefined,
+        parseOptionalPositiveInteger(searchParams.get(detailKey)) !== undefined,
     );
   const [fetchedDetail, setFetchedDetail] =
     useState<FetchedTransactionDetail>();
@@ -73,7 +75,7 @@ export const useTransactionDetail = ({
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
   const selectedPersistedTransactionId = parseOptionalPositiveInteger(
-    searchParams.get("transaction"),
+    searchParams.get(detailKey),
   );
   let currentResponseLocalDetail = responseLocalDetail;
   if (
@@ -136,13 +138,13 @@ export const useTransactionDetail = ({
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
-          next.delete("transaction");
+          next.delete(detailKey);
           return next;
         },
         { replace: true },
       );
     },
-    [selectedPersistedTransactionId, setSearchParams],
+    [detailKey, selectedPersistedTransactionId, setSearchParams],
   );
 
   const openTransactionDetail = useCallback(
@@ -190,14 +192,14 @@ export const useTransactionDetail = ({
           transaction: nextTransaction,
         });
         const next = readLiveSearchParams();
-        next.delete("transaction");
+        next.delete(detailKey);
         setSearchParams(next, { replace: selectedTransactionId !== undefined });
         return;
       }
       if (selectedTransactionId === nextTransactionId) {
         const liveSearchParams = readLiveSearchParams();
         if (
-          parseOptionalPositiveInteger(liveSearchParams.get("transaction")) ===
+          parseOptionalPositiveInteger(liveSearchParams.get(detailKey)) ===
           nextTransactionId
         ) {
           return;
@@ -210,11 +212,12 @@ export const useTransactionDetail = ({
       detailRestoreFocusRef.current =
         opener ?? (activeElement instanceof HTMLElement ? activeElement : null);
       const next = readLiveSearchParams();
-      next.set("transaction", String(nextTransactionId));
+      next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, { replace: selectedTransactionId !== undefined });
     },
     [
       closeTransactionDetail,
+      detailKey,
       locationKey,
       selectedTransactionId,
       setSearchParams,

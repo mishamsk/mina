@@ -11,6 +11,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
+import { useWidgetUrl } from "@/features/widget-url";
 import {
   addRequiredTransactionFilterMembership,
   emptyTransactionFilters,
@@ -31,12 +32,18 @@ import {
 const noop = () => undefined;
 const noopAsync = () => Promise.resolve();
 
+/**
+ * A Category or Tag report's read-only preview. Its detail overlay key is scoped by widget, so only the page's primary
+ * preview owns the bare `transaction` parameter.
+ */
 export const ReportPreview = ({
   limit,
   report,
+  widgetId,
 }: {
   readonly limit: number;
   readonly report: HouseholdFlowEntityResponse;
+  readonly widgetId: string;
 }) => {
   const titleId = useId();
   const transactions = useMemo(
@@ -61,7 +68,9 @@ export const ReportPreview = ({
   const retryLookups = useCallback(() => {
     void refreshLedgerLookups();
   }, []);
+  const detailKey = useWidgetUrl(widgetId).key("transaction");
   const detail = useTransactionDetail({
+    detailKey,
     lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
     searchParams,
     setSearchParams,
