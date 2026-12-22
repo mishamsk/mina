@@ -76,7 +76,7 @@ GET /api/overview/flow?economic_intent=expense&exclude_category_path=Housing%3AM
 
 ## Verification
 
-Follow [Testing](../TESTING.md), [Backend Testing](../BACKEND-TESTING.md) and [Frontend Testing](../FRONTEND-TESTING.md). Extend realistic generated REST scenarios in `internal/apptest/runtime/{entity_overview,inflation_report,pages,native_pages}_test.go`. Keep process coverage to wiring and browser coverage to one journey. No unit tests, per-fix e2e tests, interception, timing tests or simulated partial failures.
+Follow [Testing](../../TESTING.md), [Backend Testing](../../BACKEND-TESTING.md) and [Frontend Testing](../../FRONTEND-TESTING.md). Extend realistic generated REST scenarios in `internal/apptest/runtime/{entity_overview,inflation_report,pages,native_pages}_test.go`. Keep process coverage to wiring and browser coverage to one journey. No unit tests, per-fix e2e tests, interception, timing tests or simulated partial failures.
 
 - **Split and trend.** Freeze server-local today at 2026-08-15. For the example add Groceries of 12 in December, 18 in January, 15 in March and 9 in April. In May split 40 Utilities and 900 Mortgage Principal, then refund 10 Utilities. Include income as a control. Expect ranks Groceries 54 then Utilities 50 by absolute activity, monthly nets 12, 18, 0, 15, 9, 30 and running totals 12, 30, 30, 45, 54, 84. Hide Utilities for 54 with unchanged ranks and cards.
 - **Calendar cards.** Add retained expenses of 30 in July 2025, 60 in June 2026, 90 in July and 100 through August 15 plus current mortgage and a future control. Assert exact decimals for August 100, May–July average 60, July over June +50% and July over prior July +200%. Moving the chart leaves all four unchanged.
