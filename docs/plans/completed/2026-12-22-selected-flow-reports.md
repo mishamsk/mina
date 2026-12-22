@@ -2,7 +2,7 @@
 
 ## Goal
 
-M9 completes [Task 9 of Agent-arranged pages](2026-12-12-agent-arranged-pages.md#task-9-the-flow-report-widget-covers-a-category-subset). An agent can preview and save six months of expenses excluding mortgage with ten named series on Overview or a custom page. Reconcile the cards, breakdown, totals and trend to the selected records.
+M9 completes [Task 9 of Agent-arranged pages](../2026-12-12-agent-arranged-pages.md#task-9-the-flow-report-widget-covers-a-category-subset). An agent can preview and save six months of expenses excluding mortgage with ten named series on Overview or a custom page. Reconcile the cards, breakdown, totals and trend to the selected records.
 
 ## Constraints
 
