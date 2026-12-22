@@ -75,6 +75,7 @@ export const useTransactionDetail = ({
     number | undefined
   >();
   const detailOpenerRef = useRef<OverlayOpener | undefined>(undefined);
+  const [sourceRowKey, setSourceRowKey] = useState<string>();
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
@@ -185,6 +186,7 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = opener
         ? captureOverlayOpener(opener)
         : undefined;
+      setSourceRowKey(detailOpenerRef.current?.rowKey);
       if (
         typeof nextTransaction !== "number" &&
         nextTransaction.transaction_id < 0 &&
@@ -216,6 +218,7 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = captureOverlayOpener(
         opener ?? document.activeElement,
       );
+      setSourceRowKey(detailOpenerRef.current.rowKey);
       const next = readLiveSearchParams();
       next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, { replace: selectedTransactionId !== undefined });
@@ -440,6 +443,7 @@ export const useTransactionDetail = ({
     refreshSelectedTransactionDetail,
     restoreDetailFocus,
     selectedTransactionId,
+    sourceRowKey,
     transaction,
   };
 };

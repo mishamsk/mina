@@ -316,6 +316,7 @@ const Register = ({
           }}
           onPost={registerDetail.postTransaction}
           onRestoreFocus={registerDetail.detail.restoreDetailFocus}
+          sourceRowKey={registerDetail.detail.sourceRowKey}
           onSplit={(transaction, opener) => {
             openEntry(transaction, "split", opener);
           }}

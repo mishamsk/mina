@@ -25,7 +25,7 @@ const busySelector =
   "[aria-busy='true'], [data-transaction-refresh-pending='true']";
 // Focus on one of these, outside the closing overlay, was moved there on purpose.
 const interactiveSelector =
-  "a[href], button, input, select, textarea, [contenteditable='true'], [tabindex]:not([tabindex='-1'])";
+  "a[href], button, input, select, summary, textarea, [contenteditable='true'], [tabindex]:not([tabindex='-1'])";
 
 /** Ends the latest restore's watch over its widget. */
 let stopFollowing: (() => void) | undefined;
