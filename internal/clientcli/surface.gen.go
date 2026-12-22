@@ -3426,7 +3426,7 @@ func Operations() []Operation {
 						{
 							Name:        "scope",
 							Type:        "",
-							Description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none.",
+							Description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.",
 							Required:    false,
 						},
 						{

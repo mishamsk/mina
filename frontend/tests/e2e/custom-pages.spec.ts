@@ -378,3 +378,42 @@ test("a custom page fixes its scope for one preview while another fixes its own"
       url.searchParams.get("filter") === 'category:"Food:*"',
   );
 });
+
+test("a custom page reads its scope from the page address", async ({
+  page,
+}) => {
+  await putPage(page, {
+    id: "custom_e2e_trip",
+    title: "E2E Trip",
+    scope: { source: "url", entity_kind: "tag", scope_kind: "group" },
+    widgets: [
+      {
+        id: "trip",
+        kind: "transactions",
+        width: "wide",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 3 },
+      },
+      { id: "balances", kind: "balances", width: "narrow", config: {} },
+    ],
+  });
+
+  await page.goto("/pages/custom_e2e_trip?prefix=Trips");
+  await expect(page.getByTestId("transactions-preview-scope")).toHaveText(
+    "Newest 3 for tag group Trips",
+  );
+  await expect(page.getByTestId("overview-recent-activity-link")).toHaveText([
+    /Tokyo transit card/,
+    /Tokyo transit card/,
+    /Lisbon cafe/,
+  ]);
+
+  await page.goto("/pages/custom_e2e_trip");
+  await expect(page.getByTestId("missing-scope-notice")).toHaveText(
+    "Add a tag group path to the page address as ?prefix= to show this widget.",
+  );
+  await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
+});

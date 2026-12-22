@@ -106,6 +106,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		page.Widgets = append(page.Widgets, widget)
 		page.configs = append(page.configs, config)
 	}
+	if err := checkURLInputs(page.Definition); err != nil {
+		return decodedPage{}, err
+	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
@@ -175,8 +178,8 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 }
 
 // decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,
-// compared with the catalog default for route eligibility only; Overview and custom pages may fix one entity; other
-// pages declare none.
+// compared with the catalog default for route eligibility only; Overview and custom pages may fix one entity or read
+// it from the URL; other pages declare none.
 func decodePageScope(root object, id string) (*Scope, error) {
 	value, ok, err := root.present("scope", false)
 	if err != nil {
@@ -191,7 +194,7 @@ func decodePageScope(root object, id string) (*Scope, error) {
 	case want == nil && !dashboard(id):
 		return nil, invalid("scope", fmt.Sprintf("is not supported on page %q", id))
 	}
-	sources := []string{scopeSourceFixed}
+	sources := []string{scopeSourceFixed, scopeSourceURL}
 	if want != nil {
 		sources = []string{scopeSourceURL}
 	}
@@ -286,7 +289,8 @@ func decodeScope(path string, value any, sources []string) (*Scope, error) {
 
 // decodeWidgetScope reads a widget's binding and returns the scope it resolves to. On a detail template every widget
 // whose kind accepts the page's entity must inherit it from the shell. On Overview and custom pages a widget may
-// inherit a fixed shell or fix its own scope, when its kind takes that entity; omitted means its domain default.
+// inherit the shell, fix its own scope or read its own URL input, when its kind takes that entity; omitted means its
+// domain default.
 func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID string, page *Scope) (*Scope, *Scope, error) {
 	value, ok, err := widget.present("scope", false)
 	if err != nil {
@@ -316,7 +320,7 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 	case !dashboard(pageID):
 		return nil, nil, invalid(field, fmt.Sprintf("is not supported on page %q", pageID))
 	}
-	binding, err := decodeScope(field, value, []string{scopeSourceShell, scopeSourceFixed})
+	binding, err := decodeScope(field, value, []string{scopeSourceShell, scopeSourceFixed, scopeSourceURL})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -328,9 +332,35 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		resolved = page
 	}
 	if !slices.Contains(spec.binds, resolved.EntityKind) {
-		return nil, nil, invalid(field, fmt.Sprintf("%s cannot take a fixed %s scope", kind, resolved.EntityKind))
+		return nil, nil, invalid(field, fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind))
 	}
 	return binding, resolved, nil
+}
+
+// checkURLInputs rejects group URL inputs of different entity kinds on one page, because every group input reads the
+// standard prefix key. Leaf inputs read a key named by their entity kind and never collide.
+func checkURLInputs(page Definition) error {
+	first := ""
+	check := func(field string, scope *Scope) error {
+		if scope == nil || scope.Source != scopeSourceURL || scope.ScopeKind != scopeGroup || detailTemplate(page.ID) {
+			return nil
+		}
+		if first == "" {
+			first = scope.EntityKind
+		} else if scope.EntityKind != first {
+			return invalid(field, fmt.Sprintf("must be %s; every group URL input on the page reads prefix", first))
+		}
+		return nil
+	}
+	if err := check("scope.entity_kind", page.Scope); err != nil {
+		return err
+	}
+	for index, widget := range page.Widgets {
+		if err := check(fmt.Sprintf("widgets[%d].scope.entity_kind", index), widget.Scope); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func invalid(field string, message string) error {

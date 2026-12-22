@@ -9,6 +9,7 @@ import type {
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
   PageScope,
+  PageScopeEntityKind,
   PageWidgetScope,
   SqlWidgetConfig,
   TransactionsPreviewWidgetConfig,
@@ -117,6 +118,19 @@ export interface PageDefinition {
   readonly primary_widget?: string;
   readonly widgets: readonly PageWidget[];
 }
+
+/** One entity input a widget resolved, from a fixed scope or the page address: a leaf or member by ID, or a group by path. */
+export type ResolvedScope =
+  | {
+      readonly entity_kind: PageScopeEntityKind;
+      readonly scope_kind: "leaf";
+      readonly id: number;
+    }
+  | {
+      readonly entity_kind: Exclude<PageScopeEntityKind, "member">;
+      readonly scope_kind: "group";
+      readonly path: string;
+    };
 
 /** Everything a widget receives. */
 export interface WidgetProps<TConfig> {

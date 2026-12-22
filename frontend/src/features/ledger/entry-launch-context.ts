@@ -8,7 +8,10 @@ import {
 } from "@/store";
 import { localTodayISODate } from "@/utils/date";
 
-import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
+import {
+  readLiveSearchParams,
+  readTransactionAnchorDateFromSearchParams,
+} from "./transaction-page-position";
 import {
   loadedTransactionPreviewTransactions,
   pagePreviewParams,
@@ -53,6 +56,7 @@ const currentRegisterRecords = () => {
 const storedPageRecentTransactions = (pageId: string) => {
   const previews = pagePreviewParams(
     getPagesSnapshot().records[pageId]?.record?.definition,
+    readLiveSearchParams(),
   );
   const seen = new Set<number>();
   return loadedTransactionPreviewTransactions(previews)

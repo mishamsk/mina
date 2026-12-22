@@ -7,8 +7,11 @@ import {
   fetchTransactionPage,
   type PageDefinition,
 } from "@/api";
-import { boundScope, type ResolvedScope } from "@/features/page-scope";
-import type { TransactionsPreviewConfig } from "@/models/page-definition";
+import { boundScope, isMissingScope } from "@/features/page-scope";
+import type {
+  ResolvedScope,
+  TransactionsPreviewConfig,
+} from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
@@ -27,6 +30,8 @@ import {
   widgetResourceNeedsLoad,
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
+
+import { readLiveSearchParams } from "./transaction-page-position";
 
 export type TransactionPreviewParams = Pick<
   TransactionsPreviewConfig,
@@ -121,17 +126,20 @@ export const transactionPreviewParams = (
   };
 };
 
-/** The requests of one page definition's compact previews in widget order; a binding that names no entity loads none. */
+/**
+ * The requests of one Overview or custom page's compact previews in widget order, with URL inputs read from
+ * `urlInputs`; a binding that names no entity loads none.
+ */
 export const pagePreviewParams = (
   definition: PageDefinition | undefined,
+  urlInputs: URLSearchParams,
 ): TransactionPreviewParams[] =>
   (definition?.widgets ?? []).flatMap((widget) => {
     if (widget.kind !== "transactions" || widget.config.form !== "preview")
       return [];
-    const scope = boundScope(widget.scope, definition?.scope);
-    return widget.scope && !scope
-      ? []
-      : [transactionPreviewParams(widget.config, scope)];
+    const scope = boundScope(widget.scope, definition?.scope, urlInputs);
+    if (isMissingScope(scope) || (widget.scope && !scope)) return [];
+    return [transactionPreviewParams(widget.config, scope)];
   });
 
 /**
@@ -142,7 +150,9 @@ export const refreshTransactionPreviews = async (): Promise<void> => {
   const previewed = new Set(
     Object.values(getPagesSnapshot().records).flatMap(({ record }) =>
       record?.source === "custom" || record?.definition.id === "overview"
-        ? pagePreviewParams(record.definition).map(transactionPreviewKey)
+        ? pagePreviewParams(record.definition, readLiveSearchParams()).map(
+            transactionPreviewKey,
+          )
         : [],
     ),
   );

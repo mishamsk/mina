@@ -2474,7 +2474,7 @@ type AccountRegisterPageWidget struct {
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2526,7 +2526,7 @@ type AccountSummaryPageWidget struct {
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3445,7 +3445,7 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4030,7 +4030,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageFixedGroupScope One fixed Account, Category or Tag group path, matching active leaves at or under it. It must have one when saved.
@@ -4079,7 +4079,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4087,7 +4087,7 @@ type PageRecord struct {
 	Source PageSource `json:"source"`
 }
 
-// PageScope The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none.
+// PageScope The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.
 type PageScope struct {
 	union json.RawMessage
 }
@@ -4115,7 +4115,7 @@ type PageSummary struct {
 	Title  string     `json:"title"`
 }
 
-// PageURLScope The entity a detail page's route supplies.
+// PageURLScope An entity read from the URL. A detail page's route supplies it. On Overview and custom pages a leaf ID comes from the query key named by `entity_kind` (`account`, `category`, `tag` or `member`) and a group path from `prefix`; a missing or invalid value stops only the widgets that need it.
 type PageURLScope struct {
 	EntityKind PageScopeEntityKind    `json:"entity_kind"`
 	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
@@ -4136,7 +4136,7 @@ type PageWidget struct {
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
-// PageWidgetScope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+// PageWidgetScope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 type PageWidgetScope struct {
 	union json.RawMessage
 }
@@ -4855,7 +4855,7 @@ type TransactionsPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -6563,6 +6563,32 @@ func (t *PageWidgetScope) FromPageShellScope(v PageShellScope) error {
 
 // MergePageShellScope performs a merge with any union data inside the PageWidgetScope, using the provided PageShellScope
 func (t *PageWidgetScope) MergePageShellScope(v PageShellScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageURLScope returns the union data inside the PageWidgetScope as a PageURLScope
+func (t PageWidgetScope) AsPageURLScope() (PageURLScope, error) {
+	var body PageURLScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageURLScope overwrites any union data inside the PageWidgetScope as the provided PageURLScope
+func (t *PageWidgetScope) FromPageURLScope(v PageURLScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageURLScope performs a merge with any union data inside the PageWidgetScope, using the provided PageURLScope
+func (t *PageWidgetScope) MergePageURLScope(v PageURLScope) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

@@ -4,6 +4,7 @@ import { Navigate, useParams, useSearchParams } from "react-router";
 import { PageHelp } from "@/components/page-help";
 import { PageHeader } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
+import { UrlInputsContext } from "@/features/page-scope";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -52,7 +53,9 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
         titleTabIndex={-1}
         eyebrow="Custom page"
       />
-      <StoredPageWidgets resource={page} />
+      <UrlInputsContext value>
+        <StoredPageWidgets resource={page} />
+      </UrlInputsContext>
     </section>
   );
 };

@@ -6,9 +6,14 @@ import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type ResolvedScope, useBoundScope } from "@/features/page-scope";
+import {
+  isMissingScope,
+  MissingScopeNotice,
+  useBoundScope,
+} from "@/features/page-scope";
 import { cn } from "@/lib/utils";
 import type {
+  ResolvedScope,
   TransactionsPreviewConfig,
   TransactionsWidgetConfig,
   WidgetProps,
@@ -315,10 +320,31 @@ export const ReportPreviewContext = createContext<
   HouseholdFlowEntityResponse | undefined
 >(undefined);
 
+/** A preview whose URL input is missing keeps its heading and shows only the notice naming that input. */
+const MissingScopePreview = ({
+  scope,
+}: {
+  readonly scope: Parameters<typeof MissingScopeNotice>[0]["scope"];
+}) => {
+  const titleId = useId();
+  return (
+    <section className="flex min-w-0 flex-col gap-3" aria-labelledby={titleId}>
+      <h2
+        id={titleId}
+        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
+      >
+        Recent activity
+      </h2>
+      <MissingScopeNotice scope={scope} />
+    </section>
+  );
+};
+
 /**
- * The `transactions` kind; mounts only the configured form and its data. A preview with a fixed scope, or a fixed page
- * scope it inherits, loads its own narrowed rows; other `shell` widgets read the route's member or report. A bound
- * widget without its entity renders nothing rather than unscoped rows.
+ * The `transactions` kind; mounts only the configured form and its data. A preview whose binding resolves to an
+ * entity, fixed or from the page address, its own or the page scope it inherits, loads its own narrowed rows; one
+ * missing its URL input shows a notice instead. Other `shell` widgets read the route's member or report. A bound
+ * widget without its entity never renders unscoped rows.
  */
 export const TransactionsWidget = ({
   config,
@@ -335,6 +361,7 @@ export const TransactionsWidget = ({
       <MemberTransactions config={config} member={member} />
     ) : null;
   }
+  if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;
   if (!props.scope || resolved)
     return (
       <TransactionsPreview config={config} resolved={resolved} {...props} />

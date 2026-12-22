@@ -5,6 +5,7 @@ import { PageHelp } from "@/components/page-help";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
+import { UrlInputsContext } from "@/features/page-scope";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -40,7 +41,9 @@ export const OverviewPage = () => {
         }
       />
 
-      <StoredPageWidgets resource={page} />
+      <UrlInputsContext value>
+        <StoredPageWidgets resource={page} />
+      </UrlInputsContext>
     </section>
   );
 };
