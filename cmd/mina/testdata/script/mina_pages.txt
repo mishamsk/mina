@@ -2,6 +2,13 @@
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food:Groceries","economic_intent":"expense"}'
+
+exec mina client --db $WORK/pages.duckdb --yes pages preview-sql --json '{"query":"SELECT 23 AS total","display":"table"}'
+stdout '"23"'
+exec mina client --db $WORK/pages.duckdb --yes pages put custom_sql --json '{"id":"custom_sql","title":"Report","widgets":[{"id":"counts","kind":"sql","config":{"query":"SELECT count(*) AS n FROM category","display":"table"}}]}'
+exec mina client --db $WORK/pages.duckdb --yes pages sql-data custom_sql counts
+stdout '"1"'
+
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food, Home & Travel:Dining","economic_intent":"expense"}'
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Housing:Utilities","economic_intent":"expense"}'
 exec mina client --db $WORK/pages.duckdb --yes overview flow --include_category_path 'Food, Home & Travel' --include_category_path Housing

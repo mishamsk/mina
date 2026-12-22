@@ -7,6 +7,7 @@ import type {
   AccountBalance,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
+  SqlWidgetResult,
   Transaction,
   TransactionMonthTotalsResponse,
 } from "@/api";
@@ -41,6 +42,7 @@ interface WidgetSnapshots {
   readonly balances: BalancesSnapshot;
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
+  readonly sql: SqlWidgetResult | null;
   readonly transactionPreview: TransactionPreviewSnapshot;
 }
 
@@ -82,6 +84,7 @@ const initialWidgetsState: WidgetsState = {
     balances: {},
     householdFlow: {},
     monthPulse: {},
+    sql: {},
     transactionPreview: {},
   },
 };

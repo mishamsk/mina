@@ -43,6 +43,7 @@ var widgetKinds = map[string]widgetKind{
 	"member_list":      {decode: decodeVisibleListConfig},
 	"month_pulse":      {decode: decodeEmptyConfig},
 	"recurring_list":   {decode: decodeSearchListConfig},
+	"sql":              {decode: decodeSQLConfig},
 	"tag_list":         {decode: decodeVisibleListConfig},
 	"template_list":    {decode: decodeSearchListConfig},
 	"transactions":     {decode: decodeTransactionsConfig, inherits: []string{entityCategory, entityTag, entityMember}},

@@ -58,9 +58,18 @@ client.interceptors.request.use((request) => {
   return request;
 });
 
-client.interceptors.response.use((response, request) => {
+client.interceptors.response.use((response, request, options) => {
   if (request.method !== "GET") {
-    window.dispatchEvent(new Event(apiMutationCompletedEvent));
+    // Generated SDK calls pass meta through, but the interceptor type omits it.
+    const { meta } = options as { meta?: { skipReportRefresh?: boolean } };
+    window.dispatchEvent(
+      new CustomEvent(apiMutationCompletedEvent, {
+        detail:
+          !response.ok || meta?.skipReportRefresh === true
+            ? "skip-reports"
+            : "write",
+      }),
+    );
   }
   return response;
 });
