@@ -531,9 +531,7 @@ export const refreshTransactionPageAfterSave = async (
   }
 
   if (options.pageRefreshMode !== "blocking") {
-    const pageStale = Boolean(
-      getTransactionsSnapshot().stalePageKeys[transactionPageKey(params)],
-    );
+    // The patch marks the page stale, so the mounted list rereads it before selection or bulk writes.
     if (transaction) {
       updateDisplayedTransactionPage(params, transaction);
     }
@@ -549,9 +547,6 @@ export const refreshTransactionPageAfterSave = async (
           ),
         );
       });
-    }
-    if (!pageStale) {
-      void refreshTransactionPageInBackground(params);
     }
     void Promise.all([refreshFeaturedBalances(), refreshOverview()]);
     return Boolean(

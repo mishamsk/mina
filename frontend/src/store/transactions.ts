@@ -300,7 +300,6 @@ export const updateDisplayedTransactionPage = (
       }
 
       const pageError = state.pageErrors[key];
-      const pageStale = state.stalePageKeys[key];
       const transactionDisplayed = page.transactions.some(
         (current) => current.transaction_id === transaction.transaction_id,
       );
@@ -321,7 +320,8 @@ export const updateDisplayedTransactionPage = (
         },
         pageErrors: pageError ? { [key]: pageError } : {},
         refreshFailedPageKeys: {},
-        stalePageKeys: pageStale ? { [key]: true } : {},
+        // A locally patched row never stands in for an authoritative list result; the mounted list rereads it.
+        stalePageKeys: { [key]: true },
       };
     },
     false,
