@@ -52,6 +52,7 @@ interface TransactionBrowserToolbarProps {
   readonly editMode: boolean;
   readonly dateJumpLoading: boolean;
   readonly dateJumpEnabled: boolean;
+  readonly dateJumpError?: string;
   readonly dateJumpValue: string;
   readonly extraControls?: ReactNode;
   readonly filterControls: ReactNode;
@@ -75,6 +76,8 @@ interface TransactionBrowserToolbarProps {
     classes: TransactionFilters["classes"],
   ) => void;
   readonly selectableCount: number;
+  /** Rows await a fresh result; Select page stays mounted but ignores activation. */
+  readonly selectPagePending?: boolean;
   readonly selectedCount: number;
   readonly sort: TransactionSort;
   readonly sortDirection: TransactionSortDirection;
@@ -87,6 +90,7 @@ export const TransactionBrowserToolbar = ({
   editMode,
   dateJumpLoading,
   dateJumpEnabled: dateSortEnabled,
+  dateJumpError,
   filterError,
   dateJumpValue,
   extraControls,
@@ -108,6 +112,7 @@ export const TransactionBrowserToolbar = ({
   onToggleAmountDisplayMode,
   onTransactionClassesChange,
   selectableCount,
+  selectPagePending = false,
   selectedCount,
   sort,
   sortDirection,
@@ -218,7 +223,7 @@ export const TransactionBrowserToolbar = ({
             </span>{" "}
             selected
           </span>
-          {selectableCount > 0 ? (
+          {selectableCount > 0 || selectPagePending ? (
             <AppTooltip
               asChild
               hoverOnly
@@ -229,7 +234,8 @@ export const TransactionBrowserToolbar = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={onSelectPage}
+                aria-disabled={selectPagePending || undefined}
+                onClick={selectPagePending ? undefined : onSelectPage}
               >
                 <Check aria-hidden="true" />
                 Select page
@@ -331,6 +337,10 @@ export const TransactionBrowserToolbar = ({
                   className="bg-card text-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] aria-disabled:cursor-not-allowed aria-disabled:border-[var(--muted-foreground)] aria-disabled:shadow-none"
                   value={dateJumpValue}
                   aria-busy={dateJumpLoading}
+                  aria-describedby={
+                    dateJumpError ? `${idPrefix}-date-jump-error` : undefined
+                  }
+                  aria-invalid={dateJumpError ? true : undefined}
                   aria-disabled={dateJumpDisabled || undefined}
                   readOnly={dateJumpDisabled}
                   onChange={(event) => {
@@ -377,6 +387,15 @@ export const TransactionBrowserToolbar = ({
                 </Button>
               </AppTooltip>
             </div>
+            {dateJumpError ? (
+              <p
+                id={`${idPrefix}-date-jump-error`}
+                className="text-destructive max-w-72 text-xs"
+                role="alert"
+              >
+                {dateJumpError}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1">
             <label

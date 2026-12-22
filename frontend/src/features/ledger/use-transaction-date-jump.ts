@@ -42,7 +42,8 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 interface UseTransactionDateJumpOptions {
   readonly blocked: boolean;
   readonly canChangeList: () => boolean;
-  readonly onJumpResult: (error?: string) => void;
+  /** Revalidates the current page after a rejected jump, so a stale query surfaces through the page's refresh rules. */
+  readonly onJumpRejected: () => void;
   readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
@@ -61,7 +62,7 @@ export const useTransactionDateJump = ({
   blocked,
   canChangeList,
   locationKey,
-  onJumpResult,
+  onJumpRejected,
   page,
   pageSize,
   params,
@@ -69,6 +70,8 @@ export const useTransactionDateJump = ({
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
   const [dateJumpLoading, setDateJumpLoading] = useState(false);
+  // A rejected jump stays explained beside the control until the next jump or list change.
+  const [dateJumpError, setDateJumpError] = useState<string>();
   const [renderedLocation, setRenderedLocation] = useState(locationKey);
   const [dateJumpAnchor, setDateJumpAnchor] = useState<
     TransactionDateJumpAnchor | undefined
@@ -90,6 +93,7 @@ export const useTransactionDateJump = ({
   if (renderedLocation !== locationKey) {
     setRenderedLocation(locationKey);
     setDateJumpValue(anchorDate ?? "");
+    setDateJumpError(undefined);
     setDateJumpAnchor((current) => {
       if (!anchorDate) {
         return undefined;
@@ -132,6 +136,7 @@ export const useTransactionDateJump = ({
       activeDateJumpIdRef.current = jumpId;
       let applied = false;
       setDateJumpLoading(true);
+      setDateJumpError(undefined);
       try {
         const result = await jumpToTransactionDatePage(
           {
@@ -146,10 +151,10 @@ export const useTransactionDateJump = ({
         }
 
         if ("error" in result) {
-          onJumpResult(result.error);
+          setDateJumpError(result.error);
+          onJumpRejected();
           return;
         }
-        onJumpResult();
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
         const next = readLiveSearchParams();
         next.set("page", String(landedPage));
@@ -165,7 +170,7 @@ export const useTransactionDateJump = ({
         }
       }
     },
-    [blocked, canChangeList, onJumpResult, pageSize, params, setSearchParams],
+    [blocked, canChangeList, onJumpRejected, pageSize, params, setSearchParams],
   );
 
   const jumpToAdjacentDate = useCallback(
@@ -189,6 +194,7 @@ export const useTransactionDateJump = ({
   return {
     cancelDateJump,
     dateJumpAnchor,
+    dateJumpError,
     dateJumpLoading,
     dateJumpValue,
     jumpToAdjacentDate,

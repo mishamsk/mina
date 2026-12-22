@@ -291,7 +291,10 @@ export const TransactionAmountInput = ({
           id={`${testIdPrefix}-amount`}
           inputMode="decimal"
           readOnly={saving || disabled}
-          data-roving-tab-index={disabled ? -1 : 0}
+          // A read-only input keeps a draft reachable so Escape can discard it.
+          data-roving-tab-index={
+            disabled && draftAmount === undefined && !errorMessage ? -1 : 0
+          }
           value={amount}
           onBlur={() => {
             if (skipNextBlurRef.current) {

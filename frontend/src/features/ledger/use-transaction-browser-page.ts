@@ -178,6 +178,7 @@ export const useTransactionBrowserPage = ({
   const {
     cancelDateJump,
     dateJumpAnchor,
+    dateJumpError,
     dateJumpLoading,
     dateJumpValue,
     jumpToAdjacentDate,
@@ -189,9 +190,8 @@ export const useTransactionBrowserPage = ({
     blocked: !ready || Boolean(filterError) || editMode,
     canChangeList,
     locationKey: listKey,
-    onJumpResult: (error) => {
-      if (error) showNotice(error, "warning");
-      else dismissNotice();
+    onJumpRejected: () => {
+      retryPage();
     },
     page,
     pageSize,
@@ -1184,6 +1184,7 @@ export const useTransactionBrowserPage = ({
     deferRecurringProjection,
     dateJumpAnchor: displayedAnchor,
     dateJumpEnabled,
+    dateJumpError,
     dateJumpLoading,
     dateJumpValue,
     deleteSelectedTransaction,
@@ -1222,6 +1223,12 @@ export const useTransactionBrowserPage = ({
       : new Set<number>(),
     selectedTransactions,
     selectableTransactions,
+    // Retained rows keep Select page mounted, but inert, until the fresh result makes them eligible.
+    selectPagePending:
+      editMode &&
+      !editablePage &&
+      !refreshErrorMessage &&
+      Boolean(transactions?.some((row) => row.lifecycle_status === "active")),
     amountEditPage: editablePage ? selectionPage : undefined,
     setPage,
     setPageSize,

@@ -818,8 +818,11 @@ export const TransactionBrowser = ({
       : undefined;
   }, [dateJumpAnchor, page, visibleTransactions]);
   const entryFocus = useTableEntryFocus({
+    // A stale page waits for revalidation so entry focus never lands on a row the refresh removes.
     initialResultReady:
-      !loading && (transactions !== undefined || errorMessage !== undefined),
+      !loading &&
+      (transactions !== undefined || errorMessage !== undefined) &&
+      (!pageStale || refreshErrorMessage !== undefined),
     rowIndex: entryFocusRowIndex === -1 ? undefined : entryFocusRowIndex,
   });
   const projectionConfirmErrorMessage = visibleTransactions.some(
