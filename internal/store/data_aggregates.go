@@ -250,43 +250,29 @@ func (s *DataAggregateStore) flowMatchedTransactions(query dataaggregates.Query)
 	  AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.db.accountingName("transaction_lifecycle_status") + `)
 	  AND tx.initiated_date <= ?`
 	args := []any{civilDateArg(query.Today)}
-	if query.Scope.EntityKind == dataaggregates.EntityKindHousehold {
-		return `SELECT tx.transaction_id, tx.initiated_date FROM ` + transactionTable + ` tx
-` + where, args
-	}
 	recordTable := s.db.accountingName("journal_record")
-	categoryTable := s.db.accountingName("category")
-	tagTable := s.db.accountingName("tag")
-	base := `SELECT DISTINCT tx.transaction_id, tx.initiated_date
-	FROM ` + transactionTable + ` tx
-	JOIN ` + recordTable + ` matched_record ON matched_record.transaction_id = tx.transaction_id
-`
-	where += "\n\t  AND matched_record.tombstoned_at IS NULL"
-	if query.Scope.EntityKind == dataaggregates.EntityKindCategory {
-		base += `	JOIN ` + categoryTable + ` matched_category ON matched_category.category_id = matched_record.category_id
-`
-		where += "\n\t  AND matched_category.tombstoned_at IS NULL"
-		if query.Scope.ScopeKind == dataaggregates.ScopeKindLeaf {
-			where += "\n\t  AND matched_category.category_id = ?"
-			args = append(args, *query.Scope.EntityID)
-		} else {
-			where += "\n\t  AND starts_with(matched_category.fqn, ? || ':')"
-			args = append(args, query.Scope.FQN)
-		}
-	} else {
-		base += `	CROSS JOIN unnest(matched_record.tag_ids) AS matched_tag_id(tag_id)
-	JOIN ` + tagTable + ` matched_tag ON matched_tag.tag_id = matched_tag_id.tag_id
-`
-		where += "\n\t  AND matched_tag.tombstoned_at IS NULL"
-		if query.Scope.ScopeKind == dataaggregates.ScopeKindLeaf {
-			where += "\n\t  AND matched_tag.tag_id = ?"
-			args = append(args, *query.Scope.EntityID)
-		} else {
-			where += "\n\t  AND starts_with(matched_tag.fqn, ? || ':')"
-			args = append(args, query.Scope.FQN)
-		}
+	if ids := query.Filter.CategoryIDs; ids != nil {
+		where += " AND EXISTS (SELECT 1 FROM " + recordTable + " jr WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL AND " + flowCategoryPredicate(ids) + ")"
+		args = append(args, int64Args(ids)...)
 	}
-	return base + where, args
+	for _, rule := range []struct {
+		ids      []int64
+		modifier string
+	}{{query.Filter.IncludeTagIDs, ""}, {query.Filter.ExcludeTagIDs, "NOT "}} {
+		if len(rule.ids) == 0 {
+			continue
+		}
+		where += " AND " + rule.modifier + "EXISTS (SELECT 1 FROM " + recordTable + " jr WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL AND list_has_any(jr.tag_ids, [" + placeholders(len(rule.ids)) + "]))"
+		args = append(args, int64Args(rule.ids)...)
+	}
+	return "SELECT tx.transaction_id, tx.initiated_date FROM " + transactionTable + " tx " + where, args
+}
+
+func flowCategoryPredicate(ids []int64) string {
+	if len(ids) == 0 {
+		return "FALSE"
+	}
+	return "jr.category_id IN (" + placeholders(len(ids)) + ")"
 }
 
 func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, matchedTransactions string) (string, []any) {
@@ -301,28 +287,22 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 	contributorCategoryID := "c.category_id"
 	where := ""
 	args := []any{}
-	whereArgs := []any{}
+
 	if query.Configuration.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
 		contributorKey = "'account:' || CAST(a.account_id AS VARCHAR)"
 		contributorFQN = "a.fqn"
 		contributorOverride = "a.display_label"
 		contributorCategoryID = "CAST(NULL AS BIGINT)"
-	} else if query.Scope.EntityKind == dataaggregates.EntityKindCategory && query.Scope.ScopeKind == dataaggregates.ScopeKindGroup {
+	} else if parent := query.Filter.CategoryParent; parent != "" {
 		contributorKey = "'category:' || ? || ':' || split_part(substr(c.fqn, length(?) + 2), ':', 1)"
 		contributorFQN = "? || ':' || split_part(substr(c.fqn, length(?) + 2), ':', 1)"
 		contributorCategoryID = "CASE WHEN c.fqn = ? || ':' || split_part(substr(c.fqn, length(?) + 2), ':', 1) THEN c.category_id ELSE NULL END"
-		args = append(args, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN, query.Scope.FQN)
+		args = append(args, parent, parent, parent, parent, parent, parent)
 	}
-	if query.Scope.EntityKind == dataaggregates.EntityKindCategory {
-		if query.Scope.ScopeKind == dataaggregates.ScopeKindLeaf {
-			where = " AND c.category_id = ?"
-			whereArgs = append(whereArgs, *query.Scope.EntityID)
-		} else {
-			where = " AND starts_with(c.fqn, ? || ':')"
-			whereArgs = append(whereArgs, query.Scope.FQN)
-		}
+	if ids := query.Filter.CategoryIDs; ids != nil {
+		where = " AND " + flowCategoryPredicate(ids)
+		args = append(args, int64Args(ids)...)
 	}
-	args = append(args, whereArgs...)
 
 	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"

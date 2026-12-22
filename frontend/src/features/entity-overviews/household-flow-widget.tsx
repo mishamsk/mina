@@ -10,14 +10,20 @@ import type {
 } from "@/models/page-definition";
 import { widgetStateKey } from "@/store";
 
-import { FlowReportTopLine, FlowReportVisualization } from "./flow-report";
+import {
+  FlowReportTopLine,
+  FlowReportVisualization,
+  metricLabel,
+} from "./flow-report";
 import { EntityFlowContext, entityReportQuery } from "./use-entity-overview";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
-const FlowReportSkeleton = () => (
+const FlowReportSkeleton = ({ selected }: { readonly selected: boolean }) => (
   <div
     className="@container space-y-3"
-    aria-label="Loading household flow report"
+    aria-label={
+      selected ? "Loading flow report" : "Loading household flow report"
+    }
   >
     <div className="bg-card grid border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] @xl:grid-cols-2 @4xl:grid-cols-4">
       {Array.from({ length: 4 }).map((_, index) => (
@@ -78,6 +84,43 @@ export const FlowReportWidget = (
   );
 };
 
+type FlowScope = NonNullable<HouseholdFlowDataset["configuration"]["scope"]>;
+
+const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
+  const lists = [
+    ["Included Categories", scope.include_categories],
+    ["Excluded Categories", scope.exclude_categories],
+    ["Included Tags", scope.include_tags],
+    ["Excluded Tags", scope.exclude_tags],
+  ] as const;
+  return (
+    <div className="flex flex-wrap gap-x-8 gap-y-2 font-mono text-sm text-[var(--frame-foreground)]">
+      {lists.map(([label, terms]) =>
+        terms.length ? (
+          <div key={label} className="min-w-0">
+            <h3 className="text-xs font-bold text-[var(--frame-muted)] uppercase">
+              {label}
+            </h3>
+            <ul aria-label={label}>
+              {terms.map(({ id, fqn }) => (
+                <li
+                  key={id === undefined ? `path:${fqn}` : `id:${id}`}
+                  className="wrap-anywhere"
+                >
+                  <span className="font-semibold">
+                    {id === undefined ? "Path" : `ID ${id}`}
+                  </span>{" "}
+                  {fqn}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+};
+
 const HouseholdFlowWidget = ({
   config,
   pageId,
@@ -86,6 +129,21 @@ const HouseholdFlowWidget = ({
   const titleId = useId();
   const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
   const dataset = flow.snapshot?.dataset;
+  const scope = dataset?.configuration.scope;
+  const selected = Object.keys(config).some(
+    (key) =>
+      key === "economic_intent" ||
+      key.startsWith("include_") ||
+      key.startsWith("exclude_"),
+  );
+  const intent = scope?.economic_intent;
+  const heading =
+    dataset && scope
+      ? metricLabel(dataset) +
+        (intent ? (intent === "expense" ? " · Expenses" : " · Income") : "")
+      : selected
+        ? "Flow report"
+        : "Household net flow";
 
   return (
     <section
@@ -97,8 +155,9 @@ const HouseholdFlowWidget = ({
         id={titleId}
         className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
       >
-        Household net flow
+        {heading}
       </h2>
+      {scope && <SelectionLists scope={scope} />}
       {flow.errorMessage ? (
         <div
           className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3"
@@ -106,7 +165,9 @@ const HouseholdFlowWidget = ({
         >
           <div>
             <p className="text-destructive font-semibold">
-              Household flow could not be refreshed.
+              {selected
+                ? "Flow report could not be refreshed."
+                : "Household flow could not be refreshed."}
             </p>
             <p className="text-muted-foreground mt-1 text-xs">
               {flow.errorMessage}
@@ -145,7 +206,7 @@ const HouseholdFlowWidget = ({
           />
         </>
       ) : flow.errorMessage ? null : (
-        <FlowReportSkeleton />
+        <FlowReportSkeleton selected={selected} />
       )}
     </section>
   );

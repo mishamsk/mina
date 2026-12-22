@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -57,16 +58,24 @@ func decodeEmptyConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, 
 
 // flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
 type flowReportConfig struct {
-	anchor       *values.CivilDate
-	contributors []reference
+	anchor *values.CivilDate
+	refs   []reference
 }
 
 func decodeFlowReportConfig(config object, scope *PageScope, _ time.Time) (widgetConfig, error) {
-	if err := config.only("breakdown", "grain", "period_count", "anchor_date", "named_series_count",
-		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"); err != nil {
+	keys := []string{"breakdown", "grain", "period_count", "anchor_date", "named_series_count",
+		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"}
+	var input dataaggregates.ReportConfigurationInput
+	decoded := flowReportConfig{}
+	if scope == nil {
+		keys = append(keys, "economic_intent", "include_category_id", "include_category_path", "exclude_category_id", "exclude_category_path", "include_tag_id", "include_tag_path", "exclude_tag_id", "exclude_tag_path")
+		if err := decoded.decodeSelection(config, &input.Selection); err != nil {
+			return nil, err
+		}
+	}
+	if err := config.only(keys...); err != nil {
 		return nil, err
 	}
-	var input dataaggregates.ReportConfigurationInput
 	breakdown, err := config.text("breakdown", false)
 	if err != nil {
 		return nil, err
@@ -130,7 +139,7 @@ func decodeFlowReportConfig(config object, scope *PageScope, _ time.Time) (widge
 	if err != nil {
 		return nil, err
 	}
-	decoded := flowReportConfig{anchor: input.AnchorDate}
+	decoded.anchor = input.AnchorDate
 	kind := referenceCategory
 	if resolved.BreakdownDimension == dataaggregates.BreakdownDimensionAccounts {
 		kind = referenceAccount
@@ -144,24 +153,93 @@ func decodeFlowReportConfig(config object, scope *PageScope, _ time.Time) (widge
 		}
 		field := fmt.Sprintf("excluded_contributor_id[%d]", index)
 		text, ok := strings.CutPrefix(identity, string(kind)+":")
+		if parent := input.Selection.CategoryParent(); ok && kind == referenceCategory && parent != "" && services.SearchFQNInScope(text, &parent) && services.ValidateFQN(text) == nil {
+			decoded.refs = append(decoded.refs, reference{field: field, kind: kind, name: text, scoped: true})
+			continue
+		}
 		if childPaths {
 			if !ok || !strings.Contains(text, ":") || slices.Contains(strings.Split(text, ":"), "") {
 				return nil, invalid(config.field(field), "must be other or a category:<group path>:<child> contributor identity")
 			}
-			decoded.contributors = append(decoded.contributors, reference{field: field, kind: kind, name: text, scoped: true})
+			decoded.refs = append(decoded.refs, reference{field: field, kind: kind, name: text, scoped: true})
 			continue
 		}
 		id, err := strconv.ParseInt(text, 10, 64)
 		if !ok || err != nil || id < 1 || strconv.FormatInt(id, 10) != text {
 			return nil, invalid(config.field(field), fmt.Sprintf("must be other or a %s contributor identity", kind))
 		}
-		decoded.contributors = append(decoded.contributors, reference{field: field, kind: kind, id: id})
+		decoded.refs = append(decoded.refs, reference{field: field, kind: kind, id: id})
 	}
 	return decoded, nil
 }
 
+func (c *flowReportConfig) decodeSelection(config object, input *dataaggregates.SelectionInput) error {
+	intent, err := config.text("economic_intent", false)
+	if err != nil {
+		return err
+	}
+	if intent != nil {
+		input.EconomicIntent = new(categories.CategoryEconomicIntent(*intent))
+		if !categories.ValidCategoryEconomicIntent(*input.EconomicIntent) {
+			return invalid(config.field("economic_intent"), "must be expense or income")
+		}
+	}
+	for _, group := range []struct {
+		prefix string
+		kind   referenceKind
+		terms  *dataaggregates.Terms
+	}{
+		{"include_category", referenceCategory, &input.IncludeCategories},
+		{"exclude_category", referenceCategory, &input.ExcludeCategories},
+		{"include_tag", referenceTag, &input.IncludeTags},
+		{"exclude_tag", referenceTag, &input.ExcludeTags},
+	} {
+		for _, suffix := range []string{"_id", "_path"} {
+			key := group.prefix + suffix
+			if _, ok := config.values[key]; !ok {
+				continue
+			}
+			items, err := config.array(key)
+			if err != nil {
+				return err
+			}
+			if len(items) == 0 {
+				return invalid(config.field(key), "must not be empty")
+			}
+			for i, item := range items {
+				field := fmt.Sprintf("%s[%d]", key, i)
+				ref := reference{field: field, kind: group.kind}
+				if suffix == "_id" {
+					number, ok := item.(json.Number)
+					id, err := number.Int64()
+					if !ok || err != nil || id <= 0 {
+						return invalid(config.field(field), "must be a positive integer")
+					}
+					if slices.Contains(group.terms.IDs, id) {
+						return invalid(config.field(field), "must be unique")
+					}
+					group.terms.IDs = append(group.terms.IDs, id)
+					ref.id = id
+				} else {
+					path, ok := item.(string)
+					if !ok || services.ValidateFQN(path) != nil {
+						return invalid(config.field(field), "must be a valid path")
+					}
+					if slices.Contains(group.terms.Paths, path) {
+						return invalid(config.field(field), "must be unique")
+					}
+					group.terms.Paths = append(group.terms.Paths, path)
+					ref.name, ref.scoped = path, true
+				}
+				c.refs = append(c.refs, ref)
+			}
+		}
+	}
+	return nil
+}
+
 func (c flowReportConfig) references() []reference {
-	return c.contributors
+	return c.refs
 }
 
 // checkSavedAnchor rejects a future anchor when the configuration is saved.

@@ -1813,7 +1813,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "categories", Name: "group_overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -1826,7 +1826,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -1896,7 +1896,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "categories", Name: "overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"category_id\":{\"description\":\"Category leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"category_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"category_id\":{\"description\":\"Category leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"category_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -1911,7 +1911,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -2118,19 +2118,90 @@ func Operations() []Operation {
 			ID:          "getHouseholdFlowReport",
 			Method:      "GET",
 			Path:        "/api/overview/flow",
-			Summary:     "Get the household flow report dataset.",
-			Description: "Returns the backend-computed configurable Household flow dataset with selected grain, range, breakdown, contributor filters, period totals, and trend; transfer movement is excluded.",
+			Summary:     "Get a household or selected flow report.",
+			Description: "Read household net flow or select a report by economic intent and included or excluded Category and Tag IDs or paths. Categories filter records. Any included Tag qualifies a transaction and any excluded Tag vetoes it. Returns net spend, net income or net flow with ranked contributors, period totals and trend. Selection affects the whole report. Contributor exclusions affect only the chart. Transfer movement is excluded.",
 			MCP: MCPOperation{
 				Group: "overview", Name: "flow",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"economic_intent\":{\"description\":\"Whether a category describes spending or income.\",\"enum\":[\"expense\",\"income\"],\"type\":\"string\"},\"exclude_category_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_category_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_tag_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_tag_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"include_category_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_category_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_tag_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_tag_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
 					{
+						Name:        "economic_intent",
+						Type:        "string",
+						Description: "",
+						Required:    false,
+						Enum:        []string{"expense", "income"},
+					},
+					{
+						Name:        "include_category_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "exclude_category_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "include_category_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "exclude_category_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "include_tag_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "exclude_tag_id",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "integer",
+					},
+					{
+						Name:        "include_tag_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
+						Name:        "exclude_tag_path",
+						Type:        "array",
+						Description: "",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -2434,7 +2505,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "tags", Name: "group_overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"fqn\":{\"description\":\"Exact active implicit-group FQN prefix; hidden descendants remain included.\",\"minLength\":1,\"type\":\"string\"},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"fqn\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -2447,7 +2518,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -2517,7 +2588,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "tags", Name: "overview",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension; defaults by scope. Categories is invalid for Category leaves.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"tag_id\":{\"description\":\"Tag leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"tag_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"description\":\"Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.\",\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Stable named or Other contributor identities excluded from chart values after ranking.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"description\":\"Calendar period grain; defaults to month.\",\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"description\":\"`none` (default) reports nominal USD. `cpi` reports USD of the base month by the household's chosen CPI index; every amount that covers a month without a CPI value is null.\",\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`; defaults to the index's `last`. Any `YYYY-MM` month is accepted, and a base month without a CPI value makes every amount null.\",\"type\":\"string\"},\"named_series_count\":{\"default\":5,\"description\":\"Number of individually named contributors before Other; defaults to 5 with no product maximum.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.\",\"minimum\":3,\"type\":\"integer\"},\"tag_id\":{\"description\":\"Tag leaf identifier to report.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"trend\":{\"description\":\"Selected backend-computed trend; defaults to rolling average for month and rolling sum for year.\",\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"required\":[\"tag_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -2532,7 +2603,7 @@ func Operations() []Operation {
 					{
 						Name:        "breakdown",
 						Type:        "string",
-						Description: "Contributor dimension; defaults by scope. Categories is invalid for Category leaves.",
+						Description: "Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.",
 						Required:    false,
 						Enum:        []string{"accounts", "categories"},
 					},
@@ -3561,7 +3632,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "pages", Name: "put",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"description\":\"A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{\\\"source\\\":\\\"shell\\\"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.\",\"properties\":{\"id\":{\"description\":\"Must equal the path page ID.\",\"minLength\":1,\"type\":\"string\"},\"primary_widget\":{\"description\":\"ID of a widget on the page that owns the page's unprefixed URL parameters.\",\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.\",\"properties\":{\"entity_kind\":{\"enum\":[\"account\",\"category\",\"tag\",\"member\"],\"type\":\"string\"},\"scope_kind\":{\"enum\":[\"leaf\",\"group\"],\"type\":\"string\"},\"source\":{\"enum\":[\"url\"],\"type\":\"string\"}},\"required\":[\"entity_kind\",\"scope_kind\",\"source\"],\"type\":\"object\"},\"title\":{\"description\":\"Nonblank plain-text heading.\",\"minLength\":1,\"type\":\"string\"},\"widgets\":{\"items\":{\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The flow report; household unless it inherits a Category or Tag page scope.\",\"properties\":{\"config\":{\"description\":\"The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.\",\"properties\":{\"anchor_date\":{\"description\":\"Date whose month or year is the final visible period; cannot be in the future when saved.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"excluded_contributor_id\":{\"description\":\"Contributors excluded from chart values after ranking; `other`, `account:\\u003cid\\u003e` with the Accounts breakdown, or with Categories `category:\\u003cid\\u003e`, except `category:\\u003cgroup path\\u003e:\\u003cchild\\u003e` on the Category group page.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"inflation_adjustment\":{\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.\",\"type\":\"string\"},\"named_series_count\":{\"description\":\"Named contributors before Other; defaults to 5.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Month accepts 6–24 (default 12); year accepts 3 or more (default 6).\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"flow_report\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Current balance-account standings.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"balances\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The current month's flow pulse.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"month_pulse\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Transactions in one of its forms.\",\"properties\":{\"config\":{\"oneOf\":[{\"description\":\"A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.\",\"properties\":{\"filter\":{\"description\":\"Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.\",\"type\":\"string\"},\"form\":{\"enum\":[\"preview\"],\"type\":\"string\"},\"limit\":{\"description\":\"Number of rows.\",\"maximum\":8,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"form\",\"limit\"],\"type\":\"object\"},{\"description\":\"The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.\",\"properties\":{\"filter\":{\"description\":\"Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms.\",\"type\":\"string\"},\"form\":{\"enum\":[\"full\"],\"type\":\"string\"},\"search\":{\"description\":\"Default search text; see the transaction list `search` parameter. An empty search means no search.\",\"type\":\"string\"},\"sort\":{\"description\":\"Default sort field.\",\"enum\":[\"initiated_date\",\"created_at\",\"updated_at\"],\"type\":\"string\"},\"sort_dir\":{\"description\":\"Default sort direction.\",\"enum\":[\"asc\",\"desc\"],\"type\":\"string\"},\"transaction_class\":{\"description\":\"Default transaction classes.\",\"items\":{\"enum\":[\"spend\",\"income\",\"refund\",\"clawback\",\"transfer\",\"currency_exchange\",\"adjustment\",\"mixed\"],\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"form\"],\"type\":\"object\"}]},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"transactions\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Accounts list; the Accounts page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.\",\"properties\":{\"account_type\":{\"description\":\"Account types shown; an empty or omitted list shows every type.\",\"items\":{\"description\":\"Account semantic type. Owned and party accounts hold tracked household state; flow records carry categorized economic activity; system accounts are fixed Mina mechanics.\",\"enum\":[\"owned\",\"party\",\"flow\",\"system\"],\"type\":\"string\"},\"type\":\"array\"},\"hide_zero_balances\":{\"description\":\"Whether owned and party accounts whose primary native standings are all zero are hidden.\",\"type\":\"boolean\"},\"include_hidden\":{\"description\":\"Whether hidden accounts are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Categories list; the Categories page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"economic_intent\":{\"description\":\"Whether a category describes spending or income.\",\"enum\":[\"expense\",\"income\"],\"type\":\"string\"},\"include_hidden\":{\"description\":\"Whether hidden categories are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"category_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Tags list; the Tags page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"include_hidden\":{\"description\":\"Whether hidden tags are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"tag_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Members list; the Members page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"include_hidden\":{\"description\":\"Whether hidden members are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Search text over member names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"member_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Templates list; the Templates page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.\",\"properties\":{\"q\":{\"description\":\"Search text over template names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"template_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Recurring list; the Recurring page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.\",\"properties\":{\"q\":{\"description\":\"Search text over recurring definition names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"recurring_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The account or account group summary on the Account and Account group pages.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_summary\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The account or account group register; the primary widget of the Account and Account group pages.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_register\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"}]},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"id\",\"title\",\"widgets\"],\"type\":\"object\"},\"page_id\":{\"description\":\"Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"body\",\"page_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"description\":\"A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{\\\"source\\\":\\\"shell\\\"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.\",\"properties\":{\"id\":{\"description\":\"Must equal the path page ID.\",\"minLength\":1,\"type\":\"string\"},\"primary_widget\":{\"description\":\"ID of a widget on the page that owns the page's unprefixed URL parameters.\",\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.\",\"properties\":{\"entity_kind\":{\"enum\":[\"account\",\"category\",\"tag\",\"member\"],\"type\":\"string\"},\"scope_kind\":{\"enum\":[\"leaf\",\"group\"],\"type\":\"string\"},\"source\":{\"enum\":[\"url\"],\"type\":\"string\"}},\"required\":[\"entity_kind\",\"scope_kind\",\"source\"],\"type\":\"object\"},\"title\":{\"description\":\"Nonblank plain-text heading.\",\"minLength\":1,\"type\":\"string\"},\"widgets\":{\"items\":{\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The flow report; household unless it inherits a Category or Tag page scope.\",\"properties\":{\"config\":{\"description\":\"The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.\",\"properties\":{\"anchor_date\":{\"description\":\"Date whose month or year is the final visible period; cannot be in the future when saved.\",\"format\":\"date\",\"type\":\"string\"},\"breakdown\":{\"enum\":[\"accounts\",\"categories\"],\"type\":\"string\"},\"economic_intent\":{\"description\":\"Whether a category describes spending or income.\",\"enum\":[\"expense\",\"income\"],\"type\":\"string\"},\"exclude_category_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_category_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_tag_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"exclude_tag_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"excluded_contributor_id\":{\"description\":\"Contributors excluded from chart values after ranking; `other`, `account:\\u003cid\\u003e` with the Accounts breakdown, or with Categories `category:\\u003cid\\u003e`, except `category:\\u003cgroup path\\u003e:\\u003cchild\\u003e` on the Category group page.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\",\"uniqueItems\":true},\"grain\":{\"enum\":[\"month\",\"year\"],\"type\":\"string\"},\"include_category_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_category_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_tag_id\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"include_tag_path\":{\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true},\"inflation_adjustment\":{\"enum\":[\"none\",\"cpi\"],\"type\":\"string\"},\"inflation_base_period\":{\"description\":\"Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.\",\"type\":\"string\"},\"named_series_count\":{\"description\":\"Named contributors before Other; defaults to 5.\",\"minimum\":5,\"type\":\"integer\"},\"period_count\":{\"description\":\"Month accepts 6–24 (default 12); year accepts 3 or more (default 6).\",\"minimum\":3,\"type\":\"integer\"},\"trend\":{\"enum\":[\"rolling_average\",\"rolling_sum\"],\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"flow_report\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Current balance-account standings.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"balances\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The current month's flow pulse.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"month_pulse\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Transactions in one of its forms.\",\"properties\":{\"config\":{\"oneOf\":[{\"description\":\"A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.\",\"properties\":{\"filter\":{\"description\":\"Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.\",\"type\":\"string\"},\"form\":{\"enum\":[\"preview\"],\"type\":\"string\"},\"limit\":{\"description\":\"Number of rows.\",\"maximum\":8,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"form\",\"limit\"],\"type\":\"object\"},{\"description\":\"The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.\",\"properties\":{\"filter\":{\"description\":\"Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms.\",\"type\":\"string\"},\"form\":{\"enum\":[\"full\"],\"type\":\"string\"},\"search\":{\"description\":\"Default search text; see the transaction list `search` parameter. An empty search means no search.\",\"type\":\"string\"},\"sort\":{\"description\":\"Default sort field.\",\"enum\":[\"initiated_date\",\"created_at\",\"updated_at\"],\"type\":\"string\"},\"sort_dir\":{\"description\":\"Default sort direction.\",\"enum\":[\"asc\",\"desc\"],\"type\":\"string\"},\"transaction_class\":{\"description\":\"Default transaction classes.\",\"items\":{\"enum\":[\"spend\",\"income\",\"refund\",\"clawback\",\"transfer\",\"currency_exchange\",\"adjustment\",\"mixed\"],\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"form\"],\"type\":\"object\"}]},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"transactions\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Accounts list; the Accounts page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.\",\"properties\":{\"account_type\":{\"description\":\"Account types shown; an empty or omitted list shows every type.\",\"items\":{\"description\":\"Account semantic type. Owned and party accounts hold tracked household state; flow records carry categorized economic activity; system accounts are fixed Mina mechanics.\",\"enum\":[\"owned\",\"party\",\"flow\",\"system\"],\"type\":\"string\"},\"type\":\"array\"},\"hide_zero_balances\":{\"description\":\"Whether owned and party accounts whose primary native standings are all zero are hidden.\",\"type\":\"boolean\"},\"include_hidden\":{\"description\":\"Whether hidden accounts are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Categories list; the Categories page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"economic_intent\":{\"description\":\"Whether a category describes spending or income.\",\"enum\":[\"expense\",\"income\"],\"type\":\"string\"},\"include_hidden\":{\"description\":\"Whether hidden categories are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"category_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Tags list; the Tags page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"include_hidden\":{\"description\":\"Whether hidden tags are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"tag_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Members list; the Members page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.\",\"properties\":{\"include_hidden\":{\"description\":\"Whether hidden members are shown.\",\"type\":\"boolean\"},\"q\":{\"description\":\"Search text over member names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"member_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Templates list; the Templates page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.\",\"properties\":{\"q\":{\"description\":\"Search text over template names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"template_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Recurring list; the Recurring page's only widget and its primary widget.\",\"properties\":{\"config\":{\"description\":\"Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.\",\"properties\":{\"q\":{\"description\":\"Search text over recurring definition names.\",\"type\":\"string\"}},\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"recurring_list\"],\"type\":\"string\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The account or account group summary on the Account and Account group pages.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_summary\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The account or account group register; the primary widget of the Account and Account group pages.\",\"properties\":{\"config\":{\"description\":\"Exactly `{}`.\",\"type\":\"object\"},\"id\":{\"description\":\"Unique within the page; keys the widget's state, URL parameters and notices.\",\"pattern\":\"^[a-z][a-z0-9_]*$\",\"type\":\"string\"},\"kind\":{\"enum\":[\"account_register\"],\"type\":\"string\"},\"scope\":{\"additionalProperties\":false,\"description\":\"`{\\\"source\\\":\\\"shell\\\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.\",\"properties\":{\"source\":{\"enum\":[\"shell\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"width\":{\"description\":\"`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.\",\"enum\":[\"full\",\"narrow\",\"wide\"],\"type\":\"string\"}},\"required\":[\"config\",\"id\",\"kind\"],\"type\":\"object\"}]},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"id\",\"title\",\"widgets\"],\"type\":\"object\"},\"page_id\":{\"description\":\"Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"body\",\"page_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -6645,122 +6716,318 @@ func invokeGetHouseholdConfig(ctx context.Context, client httpclient.ClientWithR
 }
 
 func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "excluded_contributor_id", "grain", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "breakdown", "economic_intent", "exclude_category_id", "exclude_category_path", "exclude_tag_id", "exclude_tag_path", "excluded_contributor_id", "grain", "include_category_id", "include_category_path", "include_tag_id", "include_tag_path", "inflation_adjustment", "inflation_base_period", "named_series_count", "period_count", "trend"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.GetHouseholdFlowReportParams{}
-	queryValues0, querySupplied0 := input.Query["breakdown"]
+	queryValues0, querySupplied0 := input.Query["economic_intent"]
 	if querySupplied0 {
 		if len(queryValues0) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "breakdown",
+				Name:     "economic_intent",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
 			}
 		}
-		var queryValue0 httpclient.HouseholdFlowBreakdown
+		var queryValue0 httpclient.CategoryEconomicIntent
 		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "breakdown",
+				Name:     "economic_intent",
 				Value:    queryValues0[0],
 				Err:      err,
 			}
 		}
-		params.Breakdown = &queryValue0
+		params.EconomicIntent = &queryValue0
 	}
-	queryValues1, querySupplied1 := input.Query["grain"]
+	queryValues1, querySupplied1 := input.Query["include_category_id"]
 	if querySupplied1 {
-		if len(queryValues1) != 1 {
+		if len(queryValues1) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "grain",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+				Name:     "include_category_id",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue1 httpclient.HouseholdFlowGrain
-		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "grain",
-				Value:    queryValues1[0],
-				Err:      err,
+		queryValue1 := make([]int64, len(queryValues1))
+		for valueIndex, raw := range queryValues1 {
+			if err := parseInvocationValue(raw, false, &queryValue1[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_category_id",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.Grain = &queryValue1
+		params.IncludeCategoryId = &queryValue1
 	}
-	queryValues2, querySupplied2 := input.Query["period_count"]
+	queryValues2, querySupplied2 := input.Query["exclude_category_id"]
 	if querySupplied2 {
-		if len(queryValues2) != 1 {
+		if len(queryValues2) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "period_count",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues2)),
+				Name:     "exclude_category_id",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue2 httpclient.HouseholdFlowPeriodCount
-		if err := parseInvocationValue(queryValues2[0], false, &queryValue2); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "period_count",
-				Value:    queryValues2[0],
-				Err:      err,
+		queryValue2 := make([]int64, len(queryValues2))
+		for valueIndex, raw := range queryValues2 {
+			if err := parseInvocationValue(raw, false, &queryValue2[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_category_id",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.PeriodCount = &queryValue2
+		params.ExcludeCategoryId = &queryValue2
 	}
-	queryValues3, querySupplied3 := input.Query["anchor_date"]
+	queryValues3, querySupplied3 := input.Query["include_category_path"]
 	if querySupplied3 {
-		if len(queryValues3) != 1 {
+		if len(queryValues3) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "anchor_date",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
+				Name:     "include_category_path",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue3 httpclient.HouseholdFlowAnchorDate
-		if err := parseInvocationValue(queryValues3[0], true, &queryValue3); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "anchor_date",
-				Value:    queryValues3[0],
-				Err:      err,
+		queryValue3 := make([]string, len(queryValues3))
+		for valueIndex, raw := range queryValues3 {
+			if err := parseInvocationValue(raw, true, &queryValue3[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_category_path",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.AnchorDate = &queryValue3
+		params.IncludeCategoryPath = &queryValue3
 	}
-	queryValues4, querySupplied4 := input.Query["named_series_count"]
+	queryValues4, querySupplied4 := input.Query["exclude_category_path"]
 	if querySupplied4 {
-		if len(queryValues4) != 1 {
+		if len(queryValues4) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "named_series_count",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
+				Name:     "exclude_category_path",
+				Err:      errors.New("value is required"),
 			}
 		}
-		var queryValue4 httpclient.HouseholdFlowNamedSeriesCount
-		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
-			return InvocationResult{}, &InvocationInputError{
-				Location: "query",
-				Name:     "named_series_count",
-				Value:    queryValues4[0],
-				Err:      err,
+		queryValue4 := make([]string, len(queryValues4))
+		for valueIndex, raw := range queryValues4 {
+			if err := parseInvocationValue(raw, true, &queryValue4[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_category_path",
+					Value:    raw,
+					Err:      err,
+				}
 			}
 		}
-		params.NamedSeriesCount = &queryValue4
+		params.ExcludeCategoryPath = &queryValue4
 	}
-	queryValues5, querySupplied5 := input.Query["excluded_contributor_id"]
+	queryValues5, querySupplied5 := input.Query["include_tag_id"]
 	if querySupplied5 {
 		if len(queryValues5) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "include_tag_id",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue5 := make([]int64, len(queryValues5))
+		for valueIndex, raw := range queryValues5 {
+			if err := parseInvocationValue(raw, false, &queryValue5[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_tag_id",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.IncludeTagId = &queryValue5
+	}
+	queryValues6, querySupplied6 := input.Query["exclude_tag_id"]
+	if querySupplied6 {
+		if len(queryValues6) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "exclude_tag_id",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue6 := make([]int64, len(queryValues6))
+		for valueIndex, raw := range queryValues6 {
+			if err := parseInvocationValue(raw, false, &queryValue6[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_tag_id",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.ExcludeTagId = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["include_tag_path"]
+	if querySupplied7 {
+		if len(queryValues7) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "include_tag_path",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue7 := make([]string, len(queryValues7))
+		for valueIndex, raw := range queryValues7 {
+			if err := parseInvocationValue(raw, true, &queryValue7[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "include_tag_path",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.IncludeTagPath = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["exclude_tag_path"]
+	if querySupplied8 {
+		if len(queryValues8) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "exclude_tag_path",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue8 := make([]string, len(queryValues8))
+		for valueIndex, raw := range queryValues8 {
+			if err := parseInvocationValue(raw, true, &queryValue8[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "exclude_tag_path",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.ExcludeTagPath = &queryValue8
+	}
+	queryValues9, querySupplied9 := input.Query["breakdown"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "breakdown",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
+			}
+		}
+		var queryValue9 httpclient.HouseholdFlowBreakdown
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "breakdown",
+				Value:    queryValues9[0],
+				Err:      err,
+			}
+		}
+		params.Breakdown = &queryValue9
+	}
+	queryValues10, querySupplied10 := input.Query["grain"]
+	if querySupplied10 {
+		if len(queryValues10) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "grain",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues10)),
+			}
+		}
+		var queryValue10 httpclient.HouseholdFlowGrain
+		if err := parseInvocationValue(queryValues10[0], true, &queryValue10); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "grain",
+				Value:    queryValues10[0],
+				Err:      err,
+			}
+		}
+		params.Grain = &queryValue10
+	}
+	queryValues11, querySupplied11 := input.Query["period_count"]
+	if querySupplied11 {
+		if len(queryValues11) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "period_count",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues11)),
+			}
+		}
+		var queryValue11 httpclient.HouseholdFlowPeriodCount
+		if err := parseInvocationValue(queryValues11[0], false, &queryValue11); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "period_count",
+				Value:    queryValues11[0],
+				Err:      err,
+			}
+		}
+		params.PeriodCount = &queryValue11
+	}
+	queryValues12, querySupplied12 := input.Query["anchor_date"]
+	if querySupplied12 {
+		if len(queryValues12) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "anchor_date",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues12)),
+			}
+		}
+		var queryValue12 httpclient.HouseholdFlowAnchorDate
+		if err := parseInvocationValue(queryValues12[0], true, &queryValue12); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "anchor_date",
+				Value:    queryValues12[0],
+				Err:      err,
+			}
+		}
+		params.AnchorDate = &queryValue12
+	}
+	queryValues13, querySupplied13 := input.Query["named_series_count"]
+	if querySupplied13 {
+		if len(queryValues13) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "named_series_count",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues13)),
+			}
+		}
+		var queryValue13 httpclient.HouseholdFlowNamedSeriesCount
+		if err := parseInvocationValue(queryValues13[0], false, &queryValue13); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "named_series_count",
+				Value:    queryValues13[0],
+				Err:      err,
+			}
+		}
+		params.NamedSeriesCount = &queryValue13
+	}
+	queryValues14, querySupplied14 := input.Query["excluded_contributor_id"]
+	if querySupplied14 {
+		if len(queryValues14) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "excluded_contributor_id",
 				Err:      errors.New("value is required"),
 			}
 		}
-		queryValue5 := make([]string, len(queryValues5))
-		for valueIndex, raw := range queryValues5 {
-			if err := parseInvocationValue(raw, true, &queryValue5[valueIndex]); err != nil {
+		queryValue14 := make([]string, len(queryValues14))
+		for valueIndex, raw := range queryValues14 {
+			if err := parseInvocationValue(raw, true, &queryValue14[valueIndex]); err != nil {
 				return InvocationResult{}, &InvocationInputError{
 					Location: "query",
 					Name:     "excluded_contributor_id",
@@ -6769,67 +7036,67 @@ func invokeGetHouseholdFlowReport(ctx context.Context, client httpclient.ClientW
 				}
 			}
 		}
-		params.ExcludedContributorId = &queryValue5
+		params.ExcludedContributorId = &queryValue14
 	}
-	queryValues6, querySupplied6 := input.Query["trend"]
-	if querySupplied6 {
-		if len(queryValues6) != 1 {
+	queryValues15, querySupplied15 := input.Query["trend"]
+	if querySupplied15 {
+		if len(queryValues15) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "trend",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues6)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues15)),
 			}
 		}
-		var queryValue6 httpclient.HouseholdFlowTrend
-		if err := parseInvocationValue(queryValues6[0], true, &queryValue6); err != nil {
+		var queryValue15 httpclient.HouseholdFlowTrend
+		if err := parseInvocationValue(queryValues15[0], true, &queryValue15); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "trend",
-				Value:    queryValues6[0],
+				Value:    queryValues15[0],
 				Err:      err,
 			}
 		}
-		params.Trend = &queryValue6
+		params.Trend = &queryValue15
 	}
-	queryValues7, querySupplied7 := input.Query["inflation_adjustment"]
-	if querySupplied7 {
-		if len(queryValues7) != 1 {
+	queryValues16, querySupplied16 := input.Query["inflation_adjustment"]
+	if querySupplied16 {
+		if len(queryValues16) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_adjustment",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues16)),
 			}
 		}
-		var queryValue7 httpclient.HouseholdFlowInflationAdjustment
-		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+		var queryValue16 httpclient.HouseholdFlowInflationAdjustment
+		if err := parseInvocationValue(queryValues16[0], true, &queryValue16); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_adjustment",
-				Value:    queryValues7[0],
+				Value:    queryValues16[0],
 				Err:      err,
 			}
 		}
-		params.InflationAdjustment = &queryValue7
+		params.InflationAdjustment = &queryValue16
 	}
-	queryValues8, querySupplied8 := input.Query["inflation_base_period"]
-	if querySupplied8 {
-		if len(queryValues8) != 1 {
+	queryValues17, querySupplied17 := input.Query["inflation_base_period"]
+	if querySupplied17 {
+		if len(queryValues17) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_base_period",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues8)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues17)),
 			}
 		}
-		var queryValue8 httpclient.HouseholdFlowInflationBasePeriod
-		if err := parseInvocationValue(queryValues8[0], true, &queryValue8); err != nil {
+		var queryValue17 httpclient.HouseholdFlowInflationBasePeriod
+		if err := parseInvocationValue(queryValues17[0], true, &queryValue17); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "inflation_base_period",
-				Value:    queryValues8[0],
+				Value:    queryValues17[0],
 				Err:      err,
 			}
 		}
-		params.InflationBasePeriod = &queryValue8
+		params.InflationBasePeriod = &queryValue17
 	}
 	response, err := client.GetHouseholdFlowReportWithResponse(ctx, params)
 	if err != nil {

@@ -331,21 +331,19 @@ func (s *Service) GroupStates(ctx context.Context, includeHidden bool) ([]GroupS
 	return services.DeriveFQNGroupStates(leaves, includeHidden), nil
 }
 
-// DescendantEconomicIntents returns the declared intents of every active leaf
-// below an implicit category group, including hidden leaves.
-func (s *Service) DescendantEconomicIntents(ctx context.Context, groupFQN string) ([]CategoryEconomicIntent, error) {
+// ActiveReferences returns all active leaves from the reference cache, including hidden leaves.
+func (s *Service) ActiveReferences(ctx context.Context) ([]Reference, error) {
 	states, err := s.cache.Snapshot(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	intents := make([]CategoryEconomicIntent, 0)
+	refs := make([]Reference, 0, len(states))
 	for _, state := range states {
-		if state.active && services.FQNAtOrUnder(state.fqn, groupFQN) {
-			intents = append(intents, state.reference.EconomicIntent)
+		if state.active {
+			refs = append(refs, state.reference)
 		}
 	}
-	return intents, nil
+	return refs, nil
 }
 
 // UpdateMutable validates and updates mutable category fields.

@@ -252,9 +252,9 @@ export const getAccountingHistoryRange = <ThrowOnError extends boolean = false>(
 });
 
 /**
- * Get the household flow report dataset.
+ * Get a household or selected flow report.
  *
- * Returns the configured Household net-flow dataset. Net flow is the checkbook-accounting change in Mina's tracked household position, not exact household net worth; transfer movement is excluded.
+ * Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded.
  */
 export const getHouseholdFlowReport = <ThrowOnError extends boolean = false>(options?: Options<GetHouseholdFlowReportData, ThrowOnError>): RequestResult<GetHouseholdFlowReportResponses, GetHouseholdFlowReportErrors, ThrowOnError> => (options?.client ?? client).get<GetHouseholdFlowReportResponses, GetHouseholdFlowReportErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

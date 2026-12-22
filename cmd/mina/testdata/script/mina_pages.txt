@@ -2,11 +2,16 @@
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food:Groceries","economic_intent":"expense"}'
+exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food, Home & Travel:Dining","economic_intent":"expense"}'
+exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Housing:Utilities","economic_intent":"expense"}'
+exec mina client --db $WORK/pages.duckdb --yes overview flow --include_category_path 'Food, Home & Travel' --include_category_path Housing
+stdout '"include_categories":\[\{"fqn":"Food, Home (\\u0026|&) Travel"\},\{"fqn":"Housing"\}\]'
 exec mina client --db $WORK/pages.duckdb --yes pages put custom_review --json @review.json
 stdout '"source":"custom"'
 
 exec mina client --db $WORK/pages.duckdb --yes pages get custom_review
 stdout '"title":"Review"'
+stdout '"include_category_path":\["Food, Home (\\u0026|&) Travel","Housing"\]'
 stdout '"notices":\[\]'
 exec mina client --db $WORK/pages.duckdb --yes pages list
 stdout '"id":"overview","source":"default"'
@@ -27,4 +32,4 @@ exec mina client --db $WORK/pages.duckdb --yes pages delete custom_review
 stderr '"code":"not_found"'
 
 -- review.json --
-{"id":"custom_review","title":"Review","widgets":[{"id":"flow","kind":"flow_report","width":"wide","config":{}},{"id":"recent","kind":"transactions","width":"narrow","config":{"form":"preview","limit":8,"filter":"category:\"Food:*\""}}]}
+{"id":"custom_review","title":"Review","widgets":[{"id":"flow","kind":"flow_report","width":"wide","config":{"include_category_path":["Food, Home & Travel","Housing"]}},{"id":"recent","kind":"transactions","width":"narrow","config":{"form":"preview","limit":8,"filter":"category:\"Food:*\""}}]}

@@ -523,6 +523,10 @@ func TestCPIGapsAcrossScopesAndGrains(t *testing.T) {
 		}
 	}
 	assertPeriodTrend(t, monthly, "2025-10", "-33.33333333")
+	selected := getHouseholdFlowReportWithParams(t, f.client, &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, PeriodCount: &count, IncludeCategoryPath: &[]string{"Food"}, ExcludeCategoryId: &[]int64{early}, IncludeTagId: &[]int64{tag}})
+	assertEmptyCPIPeriod(t, selected.Periods[1], 1)
+	assertMonthlyBarGroupTotal(t, selected, "2025-07", "net", "0.00000000")
+	assertMonthlyBarGroupTotal(t, selected, "2026-07", "net", "9.00000000")
 
 	year, three := httpclient.HouseholdFlowGrainYear, 3
 	params := &httpclient.GetHouseholdFlowReportParams{InflationAdjustment: &cpi, Grain: &year, PeriodCount: &three}

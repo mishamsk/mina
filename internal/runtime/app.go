@@ -494,6 +494,7 @@ func newAccountingServices(
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
 		flowReportSnapshot(appDB, opts),
+		leases.references,
 		categoryService,
 		tagService,
 		transactionService,

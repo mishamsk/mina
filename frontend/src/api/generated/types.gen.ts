@@ -1036,7 +1036,29 @@ export type HouseholdFlowInflationDisclosure = {
     retrieved_at: string | null;
 };
 
+export type FlowLeafIds = Array<number>;
+
+export type FlowPaths = Array<string>;
+
+export type FlowSelector = {
+    id?: number;
+    fqn: string;
+};
+
+/**
+ * Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+ */
+export type FlowSelection = {
+    economic_intent?: CategoryEconomicIntent;
+    categories_available: boolean;
+    include_categories: Array<FlowSelector>;
+    exclude_categories: Array<FlowSelector>;
+    include_tags: Array<FlowSelector>;
+    exclude_tags: Array<FlowSelector>;
+};
+
 export type HouseholdFlowConfiguration = {
+    scope?: FlowSelection;
     core_metric: HouseholdFlowCoreMetric;
     breakdown_dimension: HouseholdFlowBreakdownDimension;
     bar_groups: Array<HouseholdFlowBarGroup>;
@@ -1653,6 +1675,15 @@ export type EmptyWidgetConfig = {
  * The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
  */
 export type FlowReportWidgetConfig = {
+    economic_intent?: CategoryEconomicIntent;
+    include_category_id?: FlowLeafIds;
+    exclude_category_id?: FlowLeafIds;
+    include_category_path?: FlowPaths;
+    exclude_category_path?: FlowPaths;
+    include_tag_id?: FlowLeafIds;
+    exclude_tag_id?: FlowLeafIds;
+    include_tag_path?: FlowPaths;
+    exclude_tag_path?: FlowPaths;
     breakdown?: HouseholdFlowBreakdownDimension;
     grain?: HouseholdFlowGrain;
     /**
@@ -2573,7 +2604,7 @@ export type PageId = string;
 export type PageView = PageViewMode;
 
 /**
- * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+ * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
  */
 export type HouseholdFlowBreakdown = HouseholdFlowBreakdownDimension;
 
@@ -3272,8 +3303,17 @@ export type GetHouseholdFlowReportData = {
     body?: never;
     path?: never;
     query?: {
+        economic_intent?: CategoryEconomicIntent;
+        include_category_id?: Array<number>;
+        exclude_category_id?: Array<number>;
+        include_category_path?: Array<string>;
+        exclude_category_path?: Array<string>;
+        include_tag_id?: Array<number>;
+        exclude_tag_id?: Array<number>;
+        include_tag_path?: Array<string>;
+        exclude_tag_path?: Array<string>;
         /**
-         * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+         * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
          */
         breakdown?: HouseholdFlowBreakdownDimension;
         /**
@@ -3331,7 +3371,7 @@ export type GetHouseholdFlowReportError = GetHouseholdFlowReportErrors[keyof Get
 
 export type GetHouseholdFlowReportResponses = {
     /**
-     * Presentation-ready household flow dataset.
+     * Presentation-ready household or selected flow dataset.
      */
     200: HouseholdFlowDataset;
 };
@@ -4197,7 +4237,7 @@ export type GetCategoryGroupOverviewData = {
          */
         fqn: string;
         /**
-         * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+         * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
          */
         breakdown?: HouseholdFlowBreakdownDimension;
         /**
@@ -4440,7 +4480,7 @@ export type GetCategoryOverviewData = {
     };
     query?: {
         /**
-         * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+         * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
          */
         breakdown?: HouseholdFlowBreakdownDimension;
         /**
@@ -4761,7 +4801,7 @@ export type GetTagGroupOverviewData = {
          */
         fqn: string;
         /**
-         * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+         * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
          */
         breakdown?: HouseholdFlowBreakdownDimension;
         /**
@@ -5004,7 +5044,7 @@ export type GetTagOverviewData = {
     };
     query?: {
         /**
-         * Contributor dimension; defaults by scope. Categories is invalid for Category leaves.
+         * Contributor dimension. Category leaf details and selections whose only included Category term is an ID require Accounts. All other reports default to Categories and allow Accounts.
          */
         breakdown?: HouseholdFlowBreakdownDimension;
         /**

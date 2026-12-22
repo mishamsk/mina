@@ -101,6 +101,7 @@ type Scope struct {
 
 // ReportConfigurationInput carries optional caller-selected report controls.
 type ReportConfigurationInput struct {
+	Selection              SelectionInput
 	BreakdownDimension     *BreakdownDimension
 	Grain                  *Grain
 	PeriodCount            *int
@@ -115,6 +116,7 @@ type ReportConfigurationInput struct {
 
 // Configuration is the effective report configuration echoed to clients.
 type Configuration struct {
+	Scope                  *Selection
 	CoreMetric             CoreMetric
 	BreakdownDimension     BreakdownDimension
 	BarGroups              []BarGroup
@@ -235,7 +237,7 @@ type Report struct {
 
 // Query identifies one validated report request for persistence.
 type Query struct {
-	Scope               Scope
+	Filter              FlowFilter
 	Configuration       Configuration
 	Today               values.CivilDate
 	CurrentMonth        values.CivilDate
@@ -264,15 +266,17 @@ type Repository interface {
 
 // CategoryReader resolves active Category identity and implicit groups.
 type CategoryReader interface {
-	Get(context.Context, int64, bool) (categories.Category, error)
-	GroupStates(context.Context, bool) ([]categories.GroupState, error)
-	DescendantEconomicIntents(context.Context, string) ([]categories.CategoryEconomicIntent, error)
+	ActiveReferences(context.Context) ([]categories.Reference, error)
 }
 
-// TagReader resolves active Tag identity and implicit groups.
+// TagReader resolves active Tag leaves, including hidden leaves.
 type TagReader interface {
-	Get(context.Context, int64, bool) (tags.Tag, error)
-	GroupStates(context.Context, bool) ([]tags.GroupState, error)
+	ActiveReferences(context.Context) ([]tags.Reference, error)
+}
+
+// ReferenceCoordinator keeps the resolved names and membership stable through the report and preview.
+type ReferenceCoordinator interface {
+	WithSharedLease(context.Context, func(context.Context) error) error
 }
 
 // TransactionLister supplies classified transaction previews.
@@ -302,6 +306,7 @@ type Clock interface {
 
 // Service owns backend-generated aggregate dataset configuration and scope.
 type Service struct {
+	refs         ReferenceCoordinator
 	repo         Repository
 	categories   CategoryReader
 	tags         TagReader
@@ -311,78 +316,34 @@ type Service struct {
 }
 
 // NewService creates the aggregate dataset service; flow reports read through snapshot, history ranges through repo.
-func NewService(repo Repository, snapshot Snapshot, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
-	return &Service{repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
+func NewService(repo Repository, snapshot Snapshot, refs ReferenceCoordinator, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
+	return &Service{refs: refs, repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
 }
 
 // Category returns an active Category leaf report.
 func (s *Service) Category(ctx context.Context, id int64, input ReportConfigurationInput) (Report, error) {
-	category, err := s.categories.Get(ctx, id, false)
-	if err != nil {
-		return Report{}, err
-	}
-	metric := CoreMetricNetSpend
-	if category.EconomicIntent == categories.CategoryEconomicIntentIncome {
-		metric = CoreMetricNetIncome
-	}
-	entityID := category.ID
-	return s.report(ctx, Scope{EntityKind: EntityKindCategory, ScopeKind: ScopeKindLeaf, EntityID: &entityID, FQN: category.FQN}, metric, BreakdownDimensionAccounts, input)
+	return s.report(ctx, Scope{EntityKind: EntityKindCategory, ScopeKind: ScopeKindLeaf, EntityID: &id}, input)
 }
 
 // CategoryGroup returns an implicit Category group report.
 func (s *Service) CategoryGroup(ctx context.Context, fqn string, input ReportConfigurationInput) (Report, error) {
-	if err := services.ValidateFQN(fqn); err != nil {
-		return Report{}, err
-	}
-	groups, err := s.categories.GroupStates(ctx, true)
-	if err != nil {
-		return Report{}, err
-	}
-	if !slices.ContainsFunc(groups, func(group categories.GroupState) bool { return group.FQN == fqn }) {
-		return Report{}, services.NotFound("category group not found")
-	}
-	intents, err := s.categories.DescendantEconomicIntents(ctx, fqn)
-	if err != nil {
-		return Report{}, err
-	}
-	metric := CoreMetricNetFlow
-	if slices.Contains(intents, categories.CategoryEconomicIntentExpense) && !slices.Contains(intents, categories.CategoryEconomicIntentIncome) {
-		metric = CoreMetricNetSpend
-	} else if slices.Contains(intents, categories.CategoryEconomicIntentIncome) && !slices.Contains(intents, categories.CategoryEconomicIntentExpense) {
-		metric = CoreMetricNetIncome
-	}
-	return s.report(ctx, Scope{EntityKind: EntityKindCategory, ScopeKind: ScopeKindGroup, FQN: fqn}, metric, BreakdownDimensionCategories, input)
+	return s.report(ctx, Scope{EntityKind: EntityKindCategory, ScopeKind: ScopeKindGroup, FQN: fqn}, input)
 }
 
 // Tag returns an active Tag leaf report.
 func (s *Service) Tag(ctx context.Context, id int64, input ReportConfigurationInput) (Report, error) {
-	tag, err := s.tags.Get(ctx, id, false)
-	if err != nil {
-		return Report{}, err
-	}
-	entityID := tag.ID
-	return s.report(ctx, Scope{EntityKind: EntityKindTag, ScopeKind: ScopeKindLeaf, EntityID: &entityID, FQN: tag.FQN}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
+	return s.report(ctx, Scope{EntityKind: EntityKindTag, ScopeKind: ScopeKindLeaf, EntityID: &id}, input)
 }
 
 // TagGroup returns an implicit Tag group report.
 func (s *Service) TagGroup(ctx context.Context, fqn string, input ReportConfigurationInput) (Report, error) {
-	if err := services.ValidateFQN(fqn); err != nil {
-		return Report{}, err
-	}
-	groups, err := s.tags.GroupStates(ctx, true)
-	if err != nil {
-		return Report{}, err
-	}
-	if !slices.ContainsFunc(groups, func(group tags.GroupState) bool { return group.FQN == fqn }) {
-		return Report{}, services.NotFound("tag group not found")
-	}
-	return s.report(ctx, Scope{EntityKind: EntityKindTag, ScopeKind: ScopeKindGroup, FQN: fqn}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
+	return s.report(ctx, Scope{EntityKind: EntityKindTag, ScopeKind: ScopeKindGroup, FQN: fqn}, input)
 }
 
-// Household returns the unfiltered Household report dataset.
+// Household returns the household or selected dataset without an entity preview.
 func (s *Service) Household(ctx context.Context, input ReportConfigurationInput) (Dataset, error) {
-	_, dataset, err := s.flowReport(ctx, Scope{EntityKind: EntityKindHousehold}, CoreMetricNetFlow, BreakdownDimensionCategories, input)
-	return dataset, err
+	report, err := s.report(ctx, Scope{EntityKind: EntityKindHousehold}, input)
+	return report.Dataset, err
 }
 
 // AccountingHistoryRange returns the inclusive active-accounting window through today.
@@ -391,11 +352,33 @@ func (s *Service) AccountingHistoryRange(ctx context.Context) (AccountingHistory
 	return s.repo.AccountingHistoryRange(ctx, today)
 }
 
-func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Report, error) {
-	query, dataset, err := s.flowReport(ctx, scope, metric, defaultBreakdown, input)
-	if err != nil {
-		return Report{}, err
+func (s *Service) report(ctx context.Context, scope Scope, input ReportConfigurationInput) (Report, error) {
+	var result Report
+	read := func(ctx context.Context) error {
+		resolved, err := s.resolveSelection(ctx, scope, input.Selection)
+		if err != nil {
+			return err
+		}
+		query, dataset, err := s.flowReport(ctx, resolved, input)
+		if err != nil {
+			return err
+		}
+		result = Report{Scope: resolved.entity, Dataset: dataset}
+		if scope.EntityKind != EntityKindHousehold {
+			result.Transactions, err = s.preview(ctx, resolved.entity, query.Today)
+		}
+		return err
 	}
+	var err error
+	if scope.EntityKind == EntityKindHousehold && input.Selection.empty() {
+		err = read(ctx)
+	} else {
+		err = s.refs.WithSharedLease(ctx, read)
+	}
+	return result, err
+}
+
+func (s *Service) preview(ctx context.Context, scope Scope, today values.CivilDate) ([]transactions.Transaction, error) {
 	previewPageLimit := previewLimit
 	field := transactions.FilterFieldCategory
 	if scope.EntityKind == EntityKindTag {
@@ -410,24 +393,21 @@ func (s *Service) report(ctx context.Context, scope Scope, metric CoreMetric, de
 		Filter: &transactions.ResolvedFilter{Expression: &transactions.FilterAnd{Terms: []transactions.FilterExpression{
 			entityFilter,
 			&transactions.FilterEnumTerm{Field: transactions.FilterFieldLifecycle, Value: string(transactions.LifecycleStatusActive)},
-			&transactions.FilterDateTerm{Op: transactions.FilterCompareAtMost, Date: query.Today},
+			&transactions.FilterDateTerm{Op: transactions.FilterCompareAtMost, Date: today},
 		}}},
 	}
 	preview, err := s.transactions.List(ctx, listOptions)
-	if err != nil {
-		return Report{}, err
-	}
-	return Report{Scope: scope, Dataset: dataset, Transactions: preview.Items}, nil
+	return preview.Items, err
 }
 
 // flowReport resolves the configuration, the CPI basis, and the dataset inside one snapshot.
-func (s *Service) flowReport(ctx context.Context, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, Dataset, error) {
+func (s *Service) flowReport(ctx context.Context, resolved resolvedSelection, input ReportConfigurationInput) (Query, Dataset, error) {
 	var query Query
 	var dataset Dataset
 	err := s.snapshot(ctx, func(ctx context.Context, readers SnapshotReaders) error {
 		var disclosure *InflationDisclosure
 		var err error
-		query, disclosure, err = s.query(ctx, readers.Inflation, scope, metric, defaultBreakdown, input)
+		query, disclosure, err = s.query(ctx, readers.Inflation, resolved, input)
 		if err != nil {
 			return err
 		}
@@ -441,8 +421,8 @@ func (s *Service) flowReport(ctx context.Context, scope Scope, metric CoreMetric
 	return query, dataset, err
 }
 
-func (s *Service) query(ctx context.Context, index InflationIndexReader, scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Query, *InflationDisclosure, error) {
-	configuration, basePeriod, err := resolveConfiguration(scope, metric, defaultBreakdown, input)
+func (s *Service) query(ctx context.Context, index InflationIndexReader, resolved resolvedSelection, input ReportConfigurationInput) (Query, *InflationDisclosure, error) {
+	configuration, basePeriod, err := resolveConfiguration(resolved, input)
 	if err != nil {
 		return Query{}, nil, err
 	}
@@ -468,7 +448,7 @@ func (s *Service) query(ctx context.Context, index InflationIndexReader, scope S
 		visibleEndExclusiveTime = visibleEndTime.AddDate(1, 0, 0)
 	}
 	query := Query{
-		Scope: scope, Configuration: configuration, Today: today,
+		Filter: resolved.filter, Configuration: configuration, Today: today,
 		CurrentMonth: values.CivilDateFromTime(currentMonthTime), CurrentPeriod: values.CivilDateFromTime(currentPeriodTime),
 		VisibleEnd: values.CivilDateFromTime(visibleEndTime), VisibleEndExclusive: values.CivilDateFromTime(visibleEndExclusiveTime),
 	}
@@ -529,8 +509,8 @@ func monthText(month values.CivilDate) string {
 	return month.Time().Format(basePeriodLayout)
 }
 
-func resolveConfiguration(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Configuration, *values.CivilDate, error) {
-	configuration, err := resolveChartConfiguration(scope, metric, defaultBreakdown, input)
+func resolveConfiguration(resolved resolvedSelection, input ReportConfigurationInput) (Configuration, *values.CivilDate, error) {
+	configuration, err := resolveChartConfiguration(resolved, input)
 	if err != nil {
 		return Configuration{}, nil, err
 	}
@@ -555,15 +535,18 @@ func resolveConfiguration(scope Scope, metric CoreMetric, defaultBreakdown Break
 	return configuration, &base, nil
 }
 
-func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown BreakdownDimension, input ReportConfigurationInput) (Configuration, error) {
-	breakdown := defaultBreakdown
+func resolveChartConfiguration(resolved resolvedSelection, input ReportConfigurationInput) (Configuration, error) {
+	breakdown := BreakdownDimensionCategories
+	if resolved.accountsOnly() {
+		breakdown = BreakdownDimensionAccounts
+	}
 	if input.BreakdownDimension != nil {
 		breakdown = *input.BreakdownDimension
 	}
 	if breakdown != BreakdownDimensionAccounts && breakdown != BreakdownDimensionCategories {
 		return Configuration{}, fieldError("breakdown", "breakdown must be accounts or categories")
 	}
-	if scope.EntityKind == EntityKindCategory && scope.ScopeKind == ScopeKindLeaf && breakdown == BreakdownDimensionCategories {
+	if resolved.accountsOnly() && breakdown == BreakdownDimensionCategories {
 		return Configuration{}, fieldError("breakdown", "categories breakdown is unavailable for category leaves")
 	}
 	grain := GrainMonth
@@ -607,11 +590,11 @@ func resolveChartConfiguration(scope Scope, metric CoreMetric, defaultBreakdown 
 		return Configuration{}, fieldError("excluded_contributor_id", "excluded_contributor_id values must be unique")
 	}
 	barGroups := []BarGroup{BarGroupInflow, BarGroupOutflow}
-	if metric != CoreMetricNetFlow {
+	if resolved.metric != CoreMetricNetFlow {
 		barGroups = []BarGroup{BarGroupNet}
 	}
 	return Configuration{
-		CoreMetric: metric, BreakdownDimension: breakdown, BarGroups: barGroups,
+		Scope: resolved.echo, CoreMetric: resolved.metric, BreakdownDimension: breakdown, BarGroups: barGroups,
 		Grain: grain, PeriodCount: periodCount,
 		NamedSeriesCount: namedSeriesCount, ExcludedContributorIDs: slices.Clone(input.ExcludedContributorIDs), Trend: trend,
 	}, nil
@@ -657,11 +640,11 @@ func fieldError(field string, message string) error {
 // as report requests except the future-anchor check, which depends on the day. It returns the resolved configuration,
 // or a *FieldError when the configuration is invalid.
 func CheckConfiguration(scope Scope, input ReportConfigurationInput) (Configuration, error) {
-	defaultBreakdown := BreakdownDimensionCategories
-	if scope.EntityKind == EntityKindCategory && scope.ScopeKind == ScopeKindLeaf {
-		defaultBreakdown = BreakdownDimensionAccounts
+	resolved := resolvedSelection{entity: scope, metric: CoreMetricNetFlow}
+	if !input.Selection.empty() {
+		resolved.echo = &Selection{CategoriesAvailable: input.Selection.categoriesAvailable()}
 	}
-	configuration, _, err := resolveConfiguration(scope, CoreMetricNetFlow, defaultBreakdown, input)
+	configuration, _, err := resolveConfiguration(resolved, input)
 	if err != nil {
 		return Configuration{}, err
 	}
