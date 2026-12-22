@@ -8,15 +8,15 @@ import (
 // dashboardKinds may appear in any combination on Overview and custom pages.
 var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions", "sql"}
 
-// checkPlacement applies the page's composition rule after the separate one-editor rule. Scoped detail pages compose by
+// checkPlacement applies the page's composition rule after the separate one-editor rule. Detail templates compose by
 // their declared entity and native list pages by ID, both full width; Overview and custom pages take any combination
-// of the dashboard kinds, with transactions only as compact previews.
+// of the dashboard kinds, with transactions only as compact previews, whatever their scope.
 func checkPlacement(page decodedPage) error {
 	if err := checkEditors(page); err != nil {
 		return err
 	}
 	rule, ok := nativePlacement[page.ID]
-	if page.Scope != nil {
+	if detailTemplate(page.ID) {
 		rule, ok = detailPlacement[page.Scope.EntityKind]
 	}
 	if ok {

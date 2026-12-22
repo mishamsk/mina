@@ -38,7 +38,7 @@ type SQLConfig struct {
 
 func (SQLConfig) references() []reference { return nil }
 
-func decodeSQLConfig(o object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := o.only("query", "display"); err != nil {
 		return nil, err
 	}

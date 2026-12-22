@@ -21,9 +21,11 @@ const maxPreviewLimit = 8
 
 // widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
-	decode func(config object, scope *PageScope, now time.Time) (widgetConfig, error)
-	// inherits lists the page entity kinds whose shell scope the kind may inherit.
+	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
+	// inherits lists the entity kinds a detail template's widgets of the kind inherit from the shell.
 	inherits []string
+	// binds lists the entity kinds the kind takes on Overview and custom pages, from a fixed shell or its own binding.
+	binds []string
 }
 
 // widgetConfig is a decoded configuration; references lists the stored entities it names.
@@ -46,14 +48,18 @@ var widgetKinds = map[string]widgetKind{
 	"sql":              {decode: decodeSQLConfig},
 	"tag_list":         {decode: decodeVisibleListConfig},
 	"template_list":    {decode: decodeSearchListConfig},
-	"transactions":     {decode: decodeTransactionsConfig, inherits: []string{entityCategory, entityTag, entityMember}},
+	"transactions": {
+		decode:   decodeTransactionsConfig,
+		inherits: []string{entityCategory, entityTag, entityMember},
+		binds:    []string{entityAccount, entityCategory, entityTag, entityMember},
+	},
 }
 
 type emptyConfig struct{}
 
 func (emptyConfig) references() []reference { return nil }
 
-func decodeEmptyConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
 }
 
@@ -63,7 +69,7 @@ type flowReportConfig struct {
 	refs   []reference
 }
 
-func decodeFlowReportConfig(config object, scope *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetConfig, error) {
 	keys := []string{"breakdown", "grain", "period_count", "anchor_date", "named_series_count",
 		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"}
 	var input dataaggregates.ReportConfigurationInput
@@ -256,7 +262,7 @@ type transactionsPreviewConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsConfig(config object, scope *PageScope, now time.Time) (widgetConfig, error) {
+func decodeTransactionsConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
 	form, err := config.text("form", true)
 	if err != nil {
 		return nil, err
@@ -295,7 +301,7 @@ func (c transactionsPreviewConfig) references() []reference {
 	return filterReferences("filter", c.expression, false)
 }
 
-func decodeAccountListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeAccountListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("account_type", "include_hidden", "hide_zero_balances", "q"); err != nil {
 		return nil, err
 	}
@@ -311,7 +317,7 @@ func decodeAccountListConfig(config object, _ *PageScope, _ time.Time) (widgetCo
 	return emptyConfig{}, config.flagsAndSearch("include_hidden", "hide_zero_balances")
 }
 
-func decodeCategoryListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeCategoryListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden", "economic_intent"); err != nil {
 		return nil, err
 	}
@@ -326,7 +332,7 @@ func decodeCategoryListConfig(config object, _ *PageScope, _ time.Time) (widgetC
 }
 
 // decodeVisibleListConfig decodes the Tags and Members lists.
-func decodeVisibleListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeVisibleListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden"); err != nil {
 		return nil, err
 	}
@@ -334,7 +340,7 @@ func decodeVisibleListConfig(config object, _ *PageScope, _ time.Time) (widgetCo
 }
 
 // decodeSearchListConfig decodes the Templates and Recurring lists.
-func decodeSearchListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
+func decodeSearchListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q"); err != nil {
 		return nil, err
 	}
@@ -362,7 +368,7 @@ type transactionsFullConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsFullConfig(config object, scope *PageScope, now time.Time) (widgetConfig, error) {
+func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}

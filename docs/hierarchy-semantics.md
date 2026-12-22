@@ -13,7 +13,7 @@ Hierarchy is encoded only in the colon-separated FQN string of each stored row. 
 - An account, category, or tag may store a non-unique display-label override for presentation. `name` remains the final FQN segment; without an override, the effective display label is the final one or two FQN segments. Restructure preserves overrides and recalculates only fallback labels from rewritten FQNs.
 - Entity-owned ranked search uses effective labels, complete FQNs, and individual segments for discovery; services derive navigation-only groups from eligible leaves, while picker forms keep selected leaves locally and use FQNs and stable leaf IDs as authoritative identity.
 
-Three sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, page widget configuration, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
+Three sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, page shell and widget configuration, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
 
 ## Operations and Enforcement
 
@@ -40,7 +40,7 @@ Rename and move are one primitive: atomically rewrite the FQN path prefix `from`
 
 ### Leaf-to-Group and Group-to-Leaf
 
-- A leaf becomes a group by renaming the leaf to a path under itself (restructure `A:B` to `A:B:Other`). The old path remains as an implicit group and siblings can then be created under it. References by id follow the renamed leaf; nothing dangles.
+- A leaf becomes a group by renaming the leaf to a path under itself (restructure `A:B` to `A:B:Other`). The old path remains as an implicit group and siblings can then be created under it. References by ID follow the renamed leaf. A saved exact FQN no longer resolves, while a saved scope at the old path still matches descendants.
 - A group becomes a leaf by creating a row at its path, which the prefix-free rule allows only after the group has no active leaves left (the group no longer exists). While a group is occupied, a leaf cannot be created at its path.
 
 ### Delete

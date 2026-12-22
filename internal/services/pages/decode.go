@@ -96,7 +96,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	}
 	page := decodedPage{Definition: Definition{ID: *id, Title: *title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}}
 	for index, item := range items {
-		widget, config, err := decodeWidget(fmt.Sprintf("widgets[%d]", index), item, scope, now)
+		widget, config, err := decodeWidget(fmt.Sprintf("widgets[%d]", index), item, *id, scope, now)
 		if err != nil {
 			return decodedPage{}, err
 		}
@@ -125,7 +125,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	return page, nil
 }
 
-func decodeWidget(path string, item any, pageScope *PageScope, now time.Time) (Widget, widgetConfig, error) {
+func decodeWidget(path string, item any, pageID string, pageScope *Scope, now time.Time) (Widget, widgetConfig, error) {
 	values, ok := item.(map[string]any)
 	if item == nil {
 		return Widget{}, nil, invalid(path, "must not be null")
@@ -159,7 +159,7 @@ func decodeWidget(path string, item any, pageScope *PageScope, now time.Time) (W
 	if width != nil && !slices.Contains(widgetWidths, *width) {
 		return Widget{}, nil, invalid(widget.field("width"), "must be full, narrow or wide")
 	}
-	binding, scope, err := decodeWidgetScope(widget, *kind, spec, pageScope)
+	binding, scope, err := decodeWidgetScope(widget, *kind, spec, pageID, pageScope)
 	if err != nil {
 		return Widget{}, nil, err
 	}
@@ -174,45 +174,35 @@ func decodeWidget(path string, item any, pageScope *PageScope, now time.Time) (W
 	return Widget{ID: *id, Kind: *kind, Width: width, Scope: binding}, decoded, nil
 }
 
-// decodePageScope reads the optional shell scope and holds it to the catalog default for route eligibility: a detail
-// template declares exactly the URL scope its route supplies, and every other page declares none.
-func decodePageScope(root object, id string) (*PageScope, error) {
+// decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,
+// compared with the catalog default for route eligibility only; Overview and custom pages may fix one entity; other
+// pages declare none.
+func decodePageScope(root object, id string) (*Scope, error) {
 	value, ok, err := root.present("scope", false)
 	if err != nil {
 		return nil, err
 	}
 	want := builtinDefinitions[id].Scope
 	switch {
-	case !ok && want == nil:
-		return nil, nil
-	case !ok:
+	case !ok && want != nil:
 		return nil, invalid("scope", fmt.Sprintf("is required on page %q; use %s", id, scopeText(want)))
-	case want == nil:
+	case !ok:
+		return nil, nil
+	case want == nil && !dashboard(id):
 		return nil, invalid("scope", fmt.Sprintf("is not supported on page %q", id))
 	}
-	values, isObject := value.(map[string]any)
-	if !isObject {
-		return nil, invalid("scope", "must be an object")
+	sources := []string{scopeSourceFixed}
+	if want != nil {
+		sources = []string{scopeSourceURL}
 	}
-	scope := object{path: "scope", values: values}
-	if err := scope.only("source", "entity_kind", "scope_kind"); err != nil {
+	scope, err := decodeScope("scope", value, sources)
+	if err != nil {
 		return nil, err
 	}
-	declared := PageScope{}
-	for _, field := range []struct {
-		key    string
-		target *string
-	}{{"source", &declared.Source}, {"entity_kind", &declared.EntityKind}, {"scope_kind", &declared.ScopeKind}} {
-		text, err := scope.text(field.key, true)
-		if err != nil {
-			return nil, err
-		}
-		*field.target = *text
-	}
-	if declared != *want {
+	if want != nil && (scope.EntityKind != want.EntityKind || scope.ScopeKind != want.ScopeKind) {
 		return nil, invalid("scope", fmt.Sprintf("must be %s on page %q", scopeText(want), id))
 	}
-	return &declared, nil
+	return scope, nil
 }
 
 func scopeText(scope any) string {
@@ -220,42 +210,127 @@ func scopeText(scope any) string {
 	return string(text)
 }
 
-// decodeWidgetScope reads a widget's binding and returns the scope it resolves to. On a scoped page every widget whose
-// kind accepts the page's entity must inherit it from the shell; without a page scope no widget declares one.
-func decodeWidgetScope(widget object, kind string, spec widgetKind, page *PageScope) (*WidgetScope, *PageScope, error) {
+// decodeScope reads one closed scope object whose source is one of sources. shell names nothing; url names an entity
+// kind and leaf or group; fixed also names a leaf by positive ID or a group by path. Members are always leaves.
+func decodeScope(path string, value any, sources []string) (*Scope, error) {
+	values, isObject := value.(map[string]any)
+	if !isObject {
+		return nil, invalid(path, "must be an object")
+	}
+	scope := object{path: path, values: values}
+	source, err := scope.text("source", true)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(sources, *source) {
+		return nil, invalid(scope.field("source"), "must be "+strings.Join(sources, " or "))
+	}
+	allowed := map[string][]string{
+		scopeSourceShell: {"source"},
+		scopeSourceURL:   {"source", "entity_kind", "scope_kind"},
+		scopeSourceFixed: {"source", "entity_kind", "scope_kind", "id", "path"},
+	}[*source]
+	if err := scope.only(allowed...); err != nil {
+		return nil, err
+	}
+	decoded := &Scope{Source: *source}
+	if *source == scopeSourceShell {
+		return decoded, nil
+	}
+	entityKind, err := scope.text("entity_kind", true)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains([]string{entityAccount, entityCategory, entityTag, entityMember}, *entityKind) {
+		return nil, invalid(scope.field("entity_kind"), "must be account, category, tag or member")
+	}
+	scopeKind, err := scope.text("scope_kind", true)
+	if err != nil {
+		return nil, err
+	}
+	if *scopeKind != scopeLeaf && *scopeKind != scopeGroup {
+		return nil, invalid(scope.field("scope_kind"), "must be leaf or group")
+	}
+	if *entityKind == entityMember && *scopeKind != scopeLeaf {
+		return nil, invalid(scope.field("scope_kind"), "must be leaf for a member")
+	}
+	decoded.EntityKind, decoded.ScopeKind = *entityKind, *scopeKind
+	if *source == scopeSourceURL {
+		return decoded, nil
+	}
+	if *scopeKind == scopeLeaf {
+		if _, ok := values["path"]; ok {
+			return nil, invalid(scope.field("path"), "is not supported on a leaf scope; use id")
+		}
+		id, err := scope.integer("id", true)
+		if err != nil {
+			return nil, err
+		}
+		if *id < 1 {
+			return nil, invalid(scope.field("id"), "must be a positive ID")
+		}
+		decoded.ID = new(int64(*id))
+		return decoded, nil
+	}
+	if _, ok := values["id"]; ok {
+		return nil, invalid(scope.field("id"), "is not supported on a group scope; use path")
+	}
+	if decoded.Path, err = scope.text("path", true); err != nil {
+		return nil, err
+	}
+	if services.ValidateFQN(*decoded.Path) != nil {
+		return nil, invalid(scope.field("path"), "must be a colon-separated path with non-empty segments")
+	}
+	return decoded, nil
+}
+
+// decodeWidgetScope reads a widget's binding and returns the scope it resolves to. On a detail template every widget
+// whose kind accepts the page's entity must inherit it from the shell. On Overview and custom pages a widget may
+// inherit a fixed shell or fix its own scope, when its kind takes that entity; omitted means its domain default.
+func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID string, page *Scope) (*Scope, *Scope, error) {
 	value, ok, err := widget.present("scope", false)
 	if err != nil {
 		return nil, nil, err
 	}
 	field := widget.field("scope")
-	accepts := page != nil && slices.Contains(spec.inherits, page.EntityKind)
+	if detailTemplate(pageID) {
+		accepts := slices.Contains(spec.inherits, page.EntityKind)
+		switch {
+		case !ok && accepts:
+			return nil, nil, invalid(field, fmt.Sprintf("is required on a %s page; use %s", page.EntityKind, scopeText(shellScope)))
+		case !ok:
+			return nil, nil, nil
+		}
+		binding, err := decodeScope(field, value, []string{scopeSourceShell})
+		if err != nil {
+			return nil, nil, err
+		}
+		if !accepts {
+			return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))
+		}
+		return binding, page, nil
+	}
 	switch {
-	case !ok && accepts:
-		return nil, nil, invalid(field, fmt.Sprintf("is required on a %s page; use %s", page.EntityKind, scopeText(shellScope)))
 	case !ok:
 		return nil, nil, nil
-	case page == nil:
-		return nil, nil, invalid(field, "is not supported on a page without scope")
+	case !dashboard(pageID):
+		return nil, nil, invalid(field, fmt.Sprintf("is not supported on page %q", pageID))
 	}
-	values, isObject := value.(map[string]any)
-	if !isObject {
-		return nil, nil, invalid(field, "must be an object")
-	}
-	binding := object{path: field, values: values}
-	if err := binding.only("source"); err != nil {
-		return nil, nil, err
-	}
-	source, err := binding.text("source", true)
+	binding, err := decodeScope(field, value, []string{scopeSourceShell, scopeSourceFixed})
 	if err != nil {
 		return nil, nil, err
 	}
-	if *source != scopeSourceShell {
-		return nil, nil, invalid(binding.field("source"), "must be shell")
+	resolved := binding
+	if binding.Source == scopeSourceShell {
+		if page == nil {
+			return nil, nil, invalid(field, fmt.Sprintf("inherits nothing; page %q declares no scope", pageID))
+		}
+		resolved = page
 	}
-	if !accepts {
-		return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))
+	if !slices.Contains(spec.binds, resolved.EntityKind) {
+		return nil, nil, invalid(field, fmt.Sprintf("%s cannot take a fixed %s scope", kind, resolved.EntityKind))
 	}
-	return &WidgetScope{Source: *source}, page, nil
+	return binding, resolved, nil
 }
 
 func invalid(field string, message string) error {

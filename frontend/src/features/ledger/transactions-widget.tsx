@@ -6,12 +6,14 @@ import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { type ResolvedScope, useBoundScope } from "@/features/page-scope";
 import { cn } from "@/lib/utils";
 import type {
   TransactionsPreviewConfig,
   TransactionsWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
 import {
@@ -31,8 +33,10 @@ import { ReportPreview } from "./report-preview";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
 import {
   retryTransactionPreview,
+  transactionPreviewParams,
   useTransactionPreviewResource,
 } from "./use-transaction-preview-resource";
+import { useLedgerLookupsResource } from "./use-transactions-resource";
 
 const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
   <Card aria-label="Loading recent activity">
@@ -163,19 +167,47 @@ const RecentActivityLine = ({
   );
 };
 
-/** The preview form lists the newest lines compactly, linking into Transactions. */
+/** The scope's current name from the shared lookups, falling back to its ID, or its group path. */
+const useScopeLabel = (scope: ResolvedScope | undefined): string => {
+  const lookups = useLedgerLookupsResource(scope?.scope_kind === "leaf");
+  if (!scope) return "";
+  if (scope.scope_kind === "group") return scope.path;
+  const snapshot = lookups.snapshot;
+  const id = scope.id;
+  const name =
+    scope.entity_kind === "account"
+      ? snapshot?.accounts.find((account) => account.account_id === id)?.fqn
+      : scope.entity_kind === "category"
+        ? snapshot?.categories.find((category) => category.category_id === id)
+            ?.fqn
+        : scope.entity_kind === "tag"
+          ? snapshot?.tags.find((tag) => tag.tag_id === id)?.fqn
+          : snapshot?.members.find((member) => member.member_id === id)?.name;
+  return name ?? `#${id}`;
+};
+
+/**
+ * The preview form lists the newest lines compactly, linking into Transactions. A resolved scope narrows the
+ * configured filter, and View all carries both.
+ */
 const TransactionsPreview = ({
   config,
   pageId,
+  resolved,
   widgetId,
-}: WidgetProps<TransactionsPreviewConfig>) => {
+}: WidgetProps<TransactionsPreviewConfig> & {
+  readonly resolved?: ResolvedScope;
+}) => {
   const { filter, limit } = config;
   const titleId = useId();
-  const preview = useTransactionPreviewResource(
-    { filter, limit },
-    pageId,
-    widgetId,
-  );
+  const params = transactionPreviewParams(config, resolved);
+  const preview = useTransactionPreviewResource(params, pageId, widgetId);
+  const scopeLabel = useScopeLabel(resolved);
+  const scopeTerm = resolved && transactionFilterScopeTerm(resolved);
+  const viewAllFilter =
+    scopeTerm === undefined || filter === undefined
+      ? (scopeTerm ?? filter)
+      : `${scopeTerm} and (${filter})`;
   const snapshot = preview.snapshot;
   const accountsById = useMemo(
     () =>
@@ -200,31 +232,47 @@ const TransactionsPreview = ({
         </h2>
         <Link
           to={
-            filter === undefined
+            viewAllFilter === undefined
               ? "/transactions"
-              : `/transactions?${new URLSearchParams({ filter }).toString()}`
+              : `/transactions?${new URLSearchParams({ filter: viewAllFilter }).toString()}`
           }
           className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
         >
           View all
         </Link>
       </div>
-      {filter === undefined ? null : (
+      {resolved || filter !== undefined ? (
         <p
           className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
           data-testid="transactions-preview-scope"
         >
-          Newest {limit} matching{" "}
-          <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
-            {filter}
-          </code>
+          Newest {limit}
+          {resolved ? (
+            <>
+              {" "}
+              for {resolved.entity_kind}
+              {resolved.scope_kind === "group" ? " group" : ""}{" "}
+              <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
+                {scopeLabel}
+              </code>
+            </>
+          ) : null}
+          {filter === undefined ? null : (
+            <>
+              {" "}
+              matching{" "}
+              <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
+                {filter}
+              </code>
+            </>
+          )}
         </p>
-      )}
+      ) : null}
       {preview.errorMessage ? (
         <ErrorState
           message="Recent activity could not be loaded."
           details={preview.errorMessage}
-          onRetry={() => void retryTransactionPreview({ filter, limit })}
+          onRetry={() => void retryTransactionPreview(params)}
         />
       ) : null}
       {snapshot ? (
@@ -246,9 +294,11 @@ const TransactionsPreview = ({
               </ul>
             ) : (
               <p className="text-muted-foreground">
-                {filter === undefined
-                  ? "No activity yet."
-                  : "No transactions match this filter."}
+                {filter !== undefined
+                  ? "No transactions match this filter."
+                  : resolved
+                    ? "No activity in this scope yet."
+                    : "No activity yet."}
               </p>
             )}
           </CardContent>
@@ -266,8 +316,9 @@ export const ReportPreviewContext = createContext<
 >(undefined);
 
 /**
- * The `transactions` kind; mounts only the configured form and its data. Only a `shell` widget reads the route's member
- * or report, and without it renders nothing rather than unscoped rows.
+ * The `transactions` kind; mounts only the configured form and its data. A preview with a fixed scope, or a fixed page
+ * scope it inherits, loads its own narrowed rows; other `shell` widgets read the route's member or report. A bound
+ * widget without its entity renders nothing rather than unscoped rows.
  */
 export const TransactionsWidget = ({
   config,
@@ -275,6 +326,7 @@ export const TransactionsWidget = ({
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const member = useContext(MemberScopeContext);
   const report = useContext(ReportPreviewContext);
+  const resolved = useBoundScope(props.scope);
   const inherited = props.scope?.source === "shell";
   if (config.form === "full") {
     if (!inherited)
@@ -283,6 +335,11 @@ export const TransactionsWidget = ({
       <MemberTransactions config={config} member={member} />
     ) : null;
   }
-  if (!inherited) return <TransactionsPreview config={config} {...props} />;
-  return report ? <ReportPreview report={report} limit={config.limit} /> : null;
+  if (!props.scope || resolved)
+    return (
+      <TransactionsPreview config={config} resolved={resolved} {...props} />
+    );
+  return inherited && report ? (
+    <ReportPreview report={report} limit={config.limit} />
+  ) : null;
 };
