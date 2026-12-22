@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Only root resolves the household destination. Matched routes update the bookmark on navigation and persisted browser history restores. Only decoded scope and list parameters survive, excluding overlays, fragments and Status state.
+- Only root resolves the household destination. Matched routes update the bookmark on navigation and persisted browser history restores. Only decoded scope and list parameters survive, including the standard URL input keys of Overview and custom pages, excluding overlays, fragments and Status state.
 
 - Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. Overview and custom routes let their widgets read URL inputs from standard query keys. Account and group routes reserve their default summary while definitions load. The account identity header shares the summary read. Group routes with a summary defer register presentation until the chart has a snapshot, without delaying the register read. Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read.
 

@@ -4,6 +4,7 @@ export {
   isMissingScope,
   type MissingScope,
   scopeUrlKey,
+  scopeUrlKeys,
   ShellScopeContext,
   UrlInputsContext,
   useBoundScope,

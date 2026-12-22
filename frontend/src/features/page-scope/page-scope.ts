@@ -29,6 +29,15 @@ export const ShellScopeContext = createContext<PageScope | undefined>(
  */
 export const UrlInputsContext = createContext(false);
 
+/** Every standard query key a URL input may read: leaf IDs by entity kind, then the shared group path key. */
+export const scopeUrlKeys: readonly string[] = [
+  "account",
+  "category",
+  "tag",
+  "member",
+  "prefix",
+] satisfies readonly (PageScopeEntityKind | "prefix")[];
+
 /** The standard query key a URL input reads: the entity kind for a leaf ID, `prefix` for a group path. */
 export const scopeUrlKey = (
   scope: Pick<PageUrlScope, "entity_kind" | "scope_kind">,
