@@ -1,21 +1,13 @@
 import {
   Archive,
-  Calendar,
-  CardText,
   Chart,
   Close,
-  Folder,
-  Hash,
-  Home,
-  ListBox,
   Logout,
   Menu,
-  Notes,
   Reload,
   Search,
   SettingsCog2,
-  User,
-  Wallet,
+  WarningDiamond,
 } from "pixelarticons/react";
 import type { ComponentType, Ref, SVGProps } from "react";
 import {
@@ -36,6 +28,7 @@ import {
 } from "react-router";
 
 import { apiErrorMessage, fetchTransactionById } from "@/api";
+import { ErrorState } from "@/components/error-state";
 import { isPlainLinkClick } from "@/components/link-activation";
 import {
   MobileTableControlsProvider,
@@ -54,7 +47,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { CommandPalette } from "@/features/command-palette";
 import { BalanceStrip } from "@/features/featured-balances";
 import {
@@ -68,10 +60,7 @@ import {
   transactionRowFallback,
   useLedgerLookupsResource,
 } from "@/features/ledger";
-import {
-  refreshPageNotices,
-  usePageSummaries,
-} from "@/features/page-definitions";
+import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   type DefinitionNavigationGuard,
@@ -120,6 +109,7 @@ import {
   resolveVisibleListSearchInput,
 } from "./global-shortcuts";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
+import { pageDestination, pageIcon, useShell } from "./shell-context";
 
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -130,13 +120,6 @@ interface NavItem {
   readonly label: string;
   readonly to: To;
 }
-
-const referenceNavItems: readonly NavItem[] = [
-  { icon: Folder, label: "Categories", to: "/categories" },
-  { icon: Hash, label: "Tags", to: "/tags" },
-  { icon: User, label: "Members", to: "/members" },
-  { icon: CardText, label: "Templates", to: "/templates" },
-];
 
 const utilityNavItems: readonly NavItem[] = [
   { icon: Chart, label: "Status", to: "/status" },
@@ -310,55 +293,46 @@ const navLinkClass = ({ collapsed }: { collapsed: boolean }) =>
     collapsed && "justify-center px-0",
   );
 
-const SidebarNav = ({
+const SidebarLink = ({
   collapsed,
-  items,
+  item,
   onNavigate,
 }: {
   readonly collapsed: boolean;
-  readonly items: readonly NavItem[];
+  readonly item: NavItem;
   readonly onNavigate?: () => void;
-}) => (
-  <nav className="flex flex-col gap-1">
-    {items.map((item) => {
-      const navLink = (
-        <NavLink
-          className={navLinkClass({ collapsed })}
-          data-entry-modal-restore-target={
-            item.entryModalRestoreTarget ? "" : undefined
-          }
-          key={typeof item.to === "string" ? item.to : item.label}
-          to={item.to}
-          onClick={(event) => {
-            if (isPlainLinkClick(event)) onNavigate?.();
-          }}
-        >
-          <item.icon className="size-4 shrink-0" aria-hidden="true" />
-          <span
-            className={cn(
-              collapsed && "sr-only",
-              item.customTitle && "min-w-0 truncate normal-case",
-            )}
-          >
-            {item.label}
-          </span>
-        </NavLink>
-      );
+}) => {
+  const navLink = (
+    <NavLink
+      className={navLinkClass({ collapsed })}
+      data-entry-modal-restore-target={
+        item.entryModalRestoreTarget ? "" : undefined
+      }
+      to={item.to}
+      onClick={(event) => {
+        if (isPlainLinkClick(event)) onNavigate?.();
+      }}
+    >
+      <item.icon className="size-4 shrink-0" aria-hidden="true" />
+      <span
+        className={cn(
+          collapsed && "sr-only",
+          item.customTitle && "min-w-0 truncate normal-case",
+        )}
+      >
+        {item.label}
+      </span>
+    </NavLink>
+  );
 
-      return collapsed || item.customTitle ? (
-        <Tooltip
-          key={typeof item.to === "string" ? item.to : item.label}
-          label={item.label}
-          asChild
-        >
-          {navLink}
-        </Tooltip>
-      ) : (
-        navLink
-      );
-    })}
-  </nav>
-);
+  return collapsed || item.customTitle ? (
+    <Tooltip label={item.label} asChild>
+      {navLink}
+    </Tooltip>
+  ) : (
+    navLink
+  );
+};
 
 const CommandPaletteButton = ({
   collapsed,
@@ -367,6 +341,7 @@ const CommandPaletteButton = ({
   readonly collapsed: boolean;
   readonly onOpen?: () => void;
 }) => {
+  const { data } = useShell();
   const [hovered, setHovered] = useState(false);
   const button = (
     <Button
@@ -374,6 +349,7 @@ const CommandPaletteButton = ({
       variant="outline"
       className={cn("w-full", collapsed && "px-0")}
       aria-label="Command palette"
+      data-entry-modal-restore-target={!data ? "" : undefined}
       onClick={onOpen}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -437,91 +413,105 @@ const LogoutButton = ({
   );
 };
 
-/** Custom pages after the Reference group; a failed discovery leaves every built-in link usable. */
-interface PageNavigation {
-  readonly errorMessage: string | undefined;
-  readonly items: readonly NavItem[];
-  readonly loading: boolean;
-  readonly retry: () => void;
-}
-
-const PageNavigationSkeleton = ({
+const HouseholdNavigation = ({
   collapsed,
-}: {
-  readonly collapsed: boolean;
-}) => (
-  <div
-    aria-hidden="true"
-    className={cn(
-      "flex h-9 items-center gap-3 px-2",
-      collapsed && "justify-center px-0",
-    )}
-    data-testid="page-navigation-skeleton"
-  >
-    <Skeleton className="size-4 shrink-0 bg-[var(--frame-muted)]" />
-    {collapsed ? null : (
-      <Skeleton className="h-4 w-24 bg-[var(--frame-muted)]" />
-    )}
-  </div>
-);
-
-const PageNavigationSection = ({
-  collapsed,
-  navigation,
   onNavigate,
 }: {
-  readonly collapsed: boolean;
-  readonly navigation: PageNavigation;
-  readonly onNavigate?: () => void;
-}) =>
-  navigation.items.length > 0 ||
-  navigation.errorMessage !== undefined ||
-  navigation.loading ? (
-    <section
-      className="flex flex-col gap-2"
-      aria-busy={navigation.loading ? "true" : undefined}
-      aria-label="Pages"
-    >
-      <p
-        className={cn(
-          "text-pixel text-muted-foreground px-2 text-xs",
-          "text-[var(--frame-muted)]",
-          collapsed && "sr-only",
-        )}
-      >
-        Pages
-      </p>
-      {navigation.loading &&
-      navigation.items.length === 0 &&
-      navigation.errorMessage === undefined ? (
-        <PageNavigationSkeleton collapsed={collapsed} />
-      ) : (
-        <SidebarNav
-          collapsed={collapsed}
-          items={navigation.items}
-          onNavigate={onNavigate}
-        />
-      )}
-      {navigation.errorMessage !== undefined ? (
-        <Tooltip
-          label={`Pages could not be loaded: ${navigation.errorMessage}`}
-          asChild
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) => {
+  const { data, errorDetails, pending, retry } = useShell();
+  const search = useLastTransactionsPageSearch();
+  if (!data && !collapsed)
+    return (
+      <ErrorState
+        details={errorDetails ?? "Unknown error"}
+        message="Navigation could not be loaded."
+        onRetry={retry}
+        pending={pending}
+      />
+    );
+  if (!data)
+    return (
+      <Tooltip label="Navigation could not be loaded. Retry navigation" asChild>
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={retry}
+          aria-label="Retry navigation"
         >
-          <Button
-            type="button"
-            variant="outline"
-            className={cn("w-full", collapsed && "px-0")}
-            disabled={navigation.loading}
-            onClick={navigation.retry}
-          >
-            <Reload aria-hidden="true" />
-            <span className={cn(collapsed && "sr-only")}>Retry pages</span>
-          </Button>
-        </Tooltip>
-      ) : null}
-    </section>
-  ) : null;
-
+          <Reload aria-hidden="true" />
+        </Button>
+      </Tooltip>
+    );
+  const nav = data.navigation.effective;
+  return (
+    <>
+      <nav className="flex flex-col gap-1">
+        {nav.order.map((item, index) => {
+          if (item.kind === "separator") {
+            return item.label && !collapsed ? (
+              <p
+                key={index}
+                className={cn(
+                  "text-pixel px-2 pt-3 pb-1 text-xs break-words text-[var(--frame-muted)]",
+                  data.navigation.value && "normal-case",
+                )}
+              >
+                {item.label}
+              </p>
+            ) : (
+              <div key={index} className="py-2">
+                <Separator className="bg-[var(--frame-muted)]" />
+                {item.label && <span className="sr-only">{item.label}</span>}
+              </div>
+            );
+          }
+          const page = data.pages.find((p) => p.id === item.page_id);
+          if (!page) {
+            const message = "Missing page: " + item.page_id;
+            return collapsed ? (
+              <Tooltip key={item.page_id} label={message} asChild>
+                <span
+                  tabIndex={0}
+                  className="text-destructive flex h-9 shrink-0 items-center justify-center"
+                >
+                  <WarningDiamond className="size-4" aria-hidden="true" />
+                  <span className="sr-only">{message}</span>
+                </span>
+              </Tooltip>
+            ) : (
+              <p
+                key={item.page_id}
+                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold break-all"
+              >
+                {message}
+              </p>
+            );
+          }
+          const transactions = page.id === "transactions";
+          return (
+            <SidebarLink
+              key={page.id}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+              item={{
+                icon: pageIcon(page.id),
+                label: page.title,
+                customTitle: page.source !== "default",
+                entryModalRestoreTarget: transactions,
+                to: pageDestination(page, search),
+              }}
+            />
+          );
+        })}
+      </nav>
+      {nav.show_featured_balances && (
+        <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+      )}
+    </>
+  );
+};
 const NavigationSections = ({
   collapsed,
   logoutButtonRef,
@@ -529,8 +519,6 @@ const NavigationSections = ({
   onLogout,
   onNavigate,
   onOpenCommandPalette,
-  pageNavigation,
-  primaryNavItems,
   showLogout,
 }: {
   readonly collapsed: boolean;
@@ -539,8 +527,6 @@ const NavigationSections = ({
   readonly onLogout: () => void;
   readonly onNavigate?: () => void;
   readonly onOpenCommandPalette?: () => void;
-  readonly pageNavigation: PageNavigation;
-  readonly primaryNavItems: readonly NavItem[];
   readonly showLogout: boolean;
 }) => (
   <div className="flex min-h-0 flex-1 flex-col">
@@ -552,36 +538,7 @@ const NavigationSections = ({
         />
       </div>
 
-      <SidebarNav
-        collapsed={collapsed}
-        items={primaryNavItems}
-        onNavigate={onNavigate}
-      />
-
-      <section className="flex flex-col gap-2">
-        <p
-          className={cn(
-            "text-pixel text-muted-foreground px-2 text-xs",
-            "text-[var(--frame-muted)]",
-            collapsed && "sr-only",
-          )}
-        >
-          Reference
-        </p>
-        <SidebarNav
-          collapsed={collapsed}
-          items={referenceNavItems}
-          onNavigate={onNavigate}
-        />
-      </section>
-
-      <PageNavigationSection
-        collapsed={collapsed}
-        navigation={pageNavigation}
-        onNavigate={onNavigate}
-      />
-
-      <BalanceStrip collapsed={collapsed} onNavigate={onNavigate} />
+      <HouseholdNavigation collapsed={collapsed} onNavigate={onNavigate} />
     </div>
     <div
       className={cn(
@@ -591,11 +548,16 @@ const NavigationSections = ({
       )}
     >
       <Separator className="col-span-full" />
-      <SidebarNav
-        collapsed={collapsed}
-        items={utilityNavItems}
-        onNavigate={onNavigate}
-      />
+      <nav className="flex flex-col gap-1">
+        {utilityNavItems.map((item) => (
+          <SidebarLink
+            key={item.label}
+            item={item}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </nav>
       {showLogout ? (
         <LogoutButton
           buttonRef={logoutButtonRef}
@@ -686,7 +648,8 @@ export const AppShell = () => {
     }
   }, [definitionOriginPathname, location.pathname]);
   const [searchParams, setSearchParams] = useSearchParams();
-  const entryParam = searchParams.get("entry");
+  const entryParam =
+    location.pathname === "/" ? null : searchParams.get("entry");
   const previousEntryParamRef = useRef(entryParam);
   const closingEntryRef = useRef(false);
   const openingEntryUrlRef = useRef(false);
@@ -695,7 +658,6 @@ export const AppShell = () => {
   const entryDetailParamRef = useRef(
     entryParam ? searchParams.get("transaction") : null,
   );
-  const lastTransactionsPageSearch = useLastTransactionsPageSearch();
 
   useEffect(() => {
     let compactNavigationWasVisible = Boolean(
@@ -823,36 +785,6 @@ export const AppShell = () => {
       focusWithoutTooltip(target, { preventScroll: true });
     }
   }, [commandPaletteOpen, logoutError, logoutPending]);
-
-  const pageSummaries = usePageSummaries();
-  const pageNavigation: PageNavigation = {
-    errorMessage: pageSummaries.errorMessage,
-    items: (pageSummaries.summaries ?? [])
-      .filter((page) => page.source === "custom")
-      .map((page) => ({
-        icon: Notes,
-        customTitle: true,
-        label: page.title,
-        to: `/pages/${page.id}`,
-      })),
-    loading: pageSummaries.loading,
-    retry: pageSummaries.retry,
-  };
-
-  const primaryNavItems: readonly NavItem[] = [
-    { icon: Home, label: "Overview", to: "/overview" },
-    {
-      icon: ListBox,
-      entryModalRestoreTarget: true,
-      label: "Transactions",
-      to: {
-        pathname: "/transactions",
-        search: lastTransactionsPageSearch,
-      },
-    },
-    { icon: Calendar, label: "Recurring", to: "/recurring" },
-    { icon: Wallet, label: "Accounts", to: "/accounts" },
-  ];
 
   const handleLogout = () => {
     setLogoutPending(true);
@@ -1240,8 +1172,6 @@ export const AppShell = () => {
           logoutButtonRef={desktopLogoutButtonRef}
           logoutPending={logoutPending}
           onLogout={handleLogout}
-          pageNavigation={pageNavigation}
-          primaryNavItems={primaryNavItems}
           showLogout={authentication.phase === "authenticated"}
         />
 
@@ -1361,8 +1291,6 @@ export const AppShell = () => {
                     onOpenCommandPalette={
                       openCommandPaletteFromMobileNavigation
                     }
-                    pageNavigation={pageNavigation}
-                    primaryNavItems={primaryNavItems}
                     showLogout={authentication.phase === "authenticated"}
                   />
                 </PopoverContent>

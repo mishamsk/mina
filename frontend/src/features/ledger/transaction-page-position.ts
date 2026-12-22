@@ -204,7 +204,7 @@ export const writeTransactionFiltersToSearchParams = (
 };
 
 /** Every list parameter of the Transactions browser; overlay parameters such as `transaction` and `entry` are not among them. */
-const transactionListParamNames = [
+export const transactionListParamNames = [
   "filter",
   "class",
   "q",

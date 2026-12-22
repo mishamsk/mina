@@ -1932,6 +1932,61 @@ export type PageViewMode = 'default';
  */
 export type PageSource = 'default' | 'override' | 'custom';
 
+export type ShellRevision = {
+    revision: number;
+};
+
+export type ShellNotice = {
+    field: string;
+    message: string;
+};
+
+export type NavigationItem = {
+    kind: 'page' | 'separator';
+    page_id?: string;
+    label?: string;
+};
+
+export type Navigation = {
+    order: Array<NavigationItem>;
+    hidden: Array<string>;
+    show_featured_balances: boolean;
+};
+
+export type DefaultPage = {
+    target: string;
+};
+
+export type ShellResponse = {
+    pages: Array<PageSummary>;
+    navigation: NavigationSetting;
+    default_page: DefaultPageSetting;
+};
+
+export type NavigationSetting = {
+    revision: number;
+    value?: Navigation;
+    effective: Navigation;
+    notices: Array<ShellNotice>;
+};
+
+export type NavigationReplacement = {
+    expected_revision: number;
+    value: Navigation;
+};
+
+export type DefaultPageSetting = {
+    revision: number;
+    value?: DefaultPage;
+    effective: DefaultPage;
+    notices: Array<ShellNotice>;
+};
+
+export type DefaultPageReplacement = {
+    expected_revision: number;
+    value: DefaultPage;
+};
+
 export type PageSummary = {
     id: string;
     title: string;
@@ -3039,6 +3094,203 @@ export type ReplaceHouseholdConfigResponses = {
 };
 
 export type ReplaceHouseholdConfigResponse = ReplaceHouseholdConfigResponses[keyof ReplaceHouseholdConfigResponses];
+
+export type GetShellData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/shell';
+};
+
+export type GetShellErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetShellError = GetShellErrors[keyof GetShellErrors];
+
+export type GetShellResponses = {
+    /**
+     * Household shell
+     */
+    200: ShellResponse;
+};
+
+export type GetShellResponse = GetShellResponses[keyof GetShellResponses];
+
+export type DeleteNavigationData = {
+    body?: never;
+    path?: never;
+    query: {
+        expected_revision: number;
+    };
+    url: '/api/shell/navigation';
+};
+
+export type DeleteNavigationErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type DeleteNavigationError = DeleteNavigationErrors[keyof DeleteNavigationErrors];
+
+export type DeleteNavigationResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type DeleteNavigationResponse = DeleteNavigationResponses[keyof DeleteNavigationResponses];
+
+export type ReplaceNavigationData = {
+    body: NavigationReplacement;
+    path?: never;
+    query?: never;
+    url: '/api/shell/navigation';
+};
+
+export type ReplaceNavigationErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplaceNavigationError = ReplaceNavigationErrors[keyof ReplaceNavigationErrors];
+
+export type ReplaceNavigationResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type ReplaceNavigationResponse = ReplaceNavigationResponses[keyof ReplaceNavigationResponses];
+
+export type DeleteDefaultPageData = {
+    body?: never;
+    path?: never;
+    query: {
+        expected_revision: number;
+    };
+    url: '/api/shell/default-page';
+};
+
+export type DeleteDefaultPageErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type DeleteDefaultPageError = DeleteDefaultPageErrors[keyof DeleteDefaultPageErrors];
+
+export type DeleteDefaultPageResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type DeleteDefaultPageResponse = DeleteDefaultPageResponses[keyof DeleteDefaultPageResponses];
+
+export type ReplaceDefaultPageData = {
+    body: DefaultPageReplacement;
+    path?: never;
+    query?: never;
+    url: '/api/shell/default-page';
+};
+
+export type ReplaceDefaultPageErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplaceDefaultPageError = ReplaceDefaultPageErrors[keyof ReplaceDefaultPageErrors];
+
+export type ReplaceDefaultPageResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type ReplaceDefaultPageResponse = ReplaceDefaultPageResponses[keyof ReplaceDefaultPageResponses];
 
 export type ListPagesData = {
     body?: never;

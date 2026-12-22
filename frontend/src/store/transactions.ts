@@ -554,6 +554,18 @@ export const setLedgerLookupsError = (errorMessage: string): void => {
   );
 };
 
+export const invalidateFeaturedBalances = (): void => {
+  useTransactionsStore.setState(
+    {
+      featuredBalances: undefined,
+      featuredBalancesErrorMessage: undefined,
+      featuredBalancesLoading: false,
+    },
+    false,
+    "TransactionsStore/invalidateFeaturedBalances",
+  );
+};
+
 export const setFeaturedBalancesLoading = (): void => {
   useTransactionsStore.setState(
     {

@@ -54,16 +54,16 @@ export const AccountRegisterWidget = ({
   const slots = useContext(PageHeaderSlotsContext);
   const primary = useContext(PrimaryWidgetContext);
   const page = parsePositiveInteger(
-    url.read(searchParams, "page", [])[0] ?? null,
+    url.read(searchParams, pageKey, [])[0] ?? null,
     1,
   );
   const pageSize = normalizeTransactionPageSize(
-    Number(url.read(searchParams, "pageSize", [])[0]),
+    Number(url.read(searchParams, pageSizeKey, [])[0]),
   );
   const setPage = (page: number, size?: number) => {
-    let next = url.write(readLiveSearchParams(), "page", [String(page)], []);
+    let next = url.write(readLiveSearchParams(), pageKey, [String(page)], []);
     if (size !== undefined)
-      next = url.write(next, "pageSize", [String(size)], []);
+      next = url.write(next, pageSizeKey, [String(size)], []);
     setSearchParams(next);
   };
   const paging = { page, pageSize, setPage };
@@ -326,3 +326,6 @@ const Register = ({
     </div>
   );
 };
+const pageKey = "page";
+const pageSizeKey = "pageSize";
+export const registerParamNames = [pageKey, pageSizeKey];

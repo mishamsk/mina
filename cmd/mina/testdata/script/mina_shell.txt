@@ -1,0 +1,15 @@
+env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+exec mina client --db $WORK/shell.duckdb --yes pages put custom_review --json '{"id":"custom_review","title":"Review","widgets":[{"id":"funds","kind":"balances","config":{}}]}'
+exec mina client --db $WORK/shell.duckdb --yes shell set-default-page --json '{"expected_revision":1,"value":{"target":"custom_review"}}'
+stdout '"revision":2'
+exec mina client --db $WORK/shell.duckdb --yes shell get
+stdout '"target":"custom_review"'
+exec mina client --db $WORK/shell.duckdb --yes pages delete custom_review
+exec mina db validate --db $WORK/shell.duckdb --schema main
+stdout 'warning: referential: shell value.target: page "custom_review" is missing'
+
+env MINA_STARTUP_VALIDATION=full
+exec mina migrate --db $WORK/shell.duckdb --schema main --yes
+stderr 'warning: shell value.target: missing page reference'
+! stderr 'custom_review'

@@ -26,6 +26,7 @@
 - Template editor launches are route-independent; recurring-definition launches capture their origin pathname. Both retain their opener and source defaults or edited definition only in transient memory; an open recurring editor rejects replacement launches, and closing it clears its payload. The Recurring route owns fragment resolution for restored history entries.
 - Widget snapshots and session state are keyed as the [page and widget contract](../../../docs/frontend-architecture.md#pages-and-widgets) states; each snapshot key carries its own load generation, loading flag and error, and a failed load keeps the retained snapshot. SQL snapshots use the page and widget IDs, with null for a removed widget, and refresh on every mount. A mounting widget reloads a `widgets.ts` resource snapshot loaded in an earlier local month; account charts follow their own invalidation instead.
 - Shareable Status state stays in the route URL and has no Zustand persistence lifecycle.
+- Featured balances survive shell remounts until a refresh or invalidation, including changes made while the strip is hidden.
 - Page definition records are transient REST snapshots tagged with the visit that requested them. Ledger launch contexts read loaded records outside React. A missing page is recorded separately from a failed read so routes can offer Overview instead of Retry.
 
 ## Boundaries
