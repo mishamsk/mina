@@ -24,8 +24,10 @@ type widgetKind struct {
 	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
 	// inherits lists the entity kinds a detail template's widgets of the kind inherit from the shell.
 	inherits []string
-	// binds lists the entity kinds the kind takes on Overview and custom pages, from a fixed shell or its own binding.
+	// binds lists the entity kinds the kind takes on Overview and custom pages, from the shell or its own binding.
 	binds []string
+	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
+	fixedHint string
 }
 
 // widgetConfig is a decoded configuration; references lists the stored entities it names.
@@ -41,13 +43,17 @@ var widgetKinds = map[string]widgetKind{
 	"account_summary":  {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
-	"flow_report":      {decode: decodeFlowReportConfig, inherits: []string{entityCategory, entityTag}},
-	"member_list":      {decode: decodeVisibleListConfig},
-	"month_pulse":      {decode: decodeEmptyConfig},
-	"recurring_list":   {decode: decodeSearchListConfig},
-	"sql":              {decode: decodeSQLConfig},
-	"tag_list":         {decode: decodeVisibleListConfig},
-	"template_list":    {decode: decodeSearchListConfig},
+	"flow_report": {
+		decode:    decodeFlowReportConfig,
+		inherits:  []string{entityCategory, entityTag},
+		fixedHint: "fix its selection with its include and exclude Category and Tag selectors",
+	},
+	"member_list":    {decode: decodeVisibleListConfig},
+	"month_pulse":    {decode: decodeEmptyConfig},
+	"recurring_list": {decode: decodeSearchListConfig},
+	"sql":            {decode: decodeSQLConfig},
+	"tag_list":       {decode: decodeVisibleListConfig},
+	"template_list":  {decode: decodeSearchListConfig},
 	"transactions": {
 		decode:   decodeTransactionsConfig,
 		inherits: []string{entityCategory, entityTag, entityMember},

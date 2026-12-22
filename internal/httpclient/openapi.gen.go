@@ -3436,7 +3436,7 @@ type FlowLeafIDs = []int64
 // FlowPaths defines model for FlowPaths.
 type FlowPaths = []string
 
-// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag page scope.
+// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag detail page scope. On Overview and custom pages it takes no scope binding, and its selectors fix a selection.
 type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`

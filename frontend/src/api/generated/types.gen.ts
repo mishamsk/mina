@@ -1655,7 +1655,7 @@ export type PageWidgetId = string;
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * The flow report; household unless it inherits a Category or Tag page scope.
+ * The flow report; household unless it inherits a Category or Tag detail page scope. On Overview and custom pages it takes no scope binding, and its selectors fix a selection.
  */
 export type FlowReportPageWidget = {
     id: PageWidgetId;

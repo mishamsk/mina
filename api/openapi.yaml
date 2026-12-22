@@ -7954,7 +7954,7 @@ components:
     FlowReportPageWidget:
       type: object
       additionalProperties: false
-      description: The flow report; household unless it inherits a Category or Tag page scope.
+      description: The flow report; household unless it inherits a Category or Tag detail page scope. On Overview and custom pages it takes no scope binding, and its selectors fix a selection.
       required:
         - id
         - kind

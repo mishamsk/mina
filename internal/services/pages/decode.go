@@ -332,7 +332,11 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		resolved = page
 	}
 	if !slices.Contains(spec.binds, resolved.EntityKind) {
-		return nil, nil, invalid(field, fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind))
+		message := fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind)
+		if resolved.Source == scopeSourceFixed && spec.fixedHint != "" {
+			message += "; " + spec.fixedHint
+		}
+		return nil, nil, invalid(field, message)
 	}
 	return binding, resolved, nil
 }
