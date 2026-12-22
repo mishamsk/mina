@@ -16,6 +16,7 @@ import type {
   MemberListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { canLaunchEditor } from "@/store";
 
 import { MembersPageContent } from "./members-page-content";
 import { MembersSidePanel } from "./members-side-panel";
@@ -77,6 +78,7 @@ export const MemberListWidget = ({
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     panelOpenerRef.current = opener;
     setSelectedMemberId(undefined);
     setOpenedMember(undefined);
@@ -84,6 +86,7 @@ export const MemberListWidget = ({
   };
 
   const openEditPanel = (member: Member, opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     panelOpenerRef.current = opener;
     setSelectedMemberId(member.member_id);
     setOpenedMember(member);

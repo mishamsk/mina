@@ -154,6 +154,12 @@ export const readTransactionFiltersFromSearchParams = (
 export const readLiveSearchParams = (): URLSearchParams =>
   new URLSearchParams(window.location.search);
 
+/** Transaction detail is exclusive across the page's primary and scoped widget keys. */
+export const transactionDetailParams = (params: URLSearchParams) =>
+  Array.from(params).filter(([key]) =>
+    /^(?:[a-z][a-z0-9_]*\.)?transaction$/.test(key),
+  );
+
 /** Back dismisses the top overlay onto the updated list. Keep both writes synchronous. */
 export const pushTransactionList = (
   next: URLSearchParams,
@@ -161,9 +167,7 @@ export const pushTransactionList = (
 ) => {
   const overlay = next.has("entry")
     ? "entry"
-    : next.has("transaction")
-      ? "transaction"
-      : undefined;
+    : transactionDetailParams(next)[0]?.[0];
   if (overlay) {
     const background = new URLSearchParams(next);
     background.delete(overlay);

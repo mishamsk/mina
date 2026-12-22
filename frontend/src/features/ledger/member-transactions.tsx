@@ -11,6 +11,7 @@ import {
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
+import { useWidgetUrl } from "@/features/widget-url";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   addTransactionFilterMembership,
@@ -48,8 +49,10 @@ const withoutMemberScope = (filters: TransactionFilters): TransactionFilters =>
 
 export const MemberTransactions = ({
   config,
+  widgetId,
   member,
 }: {
+  readonly widgetId: string;
   readonly config: TransactionsFullConfig;
   readonly member: Member;
 }) => {
@@ -75,7 +78,9 @@ export const MemberTransactions = ({
     () => withMemberScope(memberId, urlFilters),
     [memberId, urlFilters],
   );
+  const detailKey = useWidgetUrl(widgetId).key("transaction");
   const browser = useTransactionBrowserPage({
+    detailKey,
     ready,
     memberName,
     memberScope,
@@ -104,7 +109,7 @@ export const MemberTransactions = ({
           current,
           nextFilters,
         );
-        next.delete("transaction");
+        next.delete(detailKey);
         next.set("pageSize", String(browser.pageSize));
         void navigate({
           pathname: `/members/${id}`,
@@ -155,6 +160,7 @@ export const MemberTransactions = ({
       beginEntityFilterRequest,
       browser,
       completeEntityFilterRequest,
+      detailKey,
       navigate,
       setSearchParams,
     ],

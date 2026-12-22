@@ -24,6 +24,7 @@ import type {
   AccountListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { canLaunchEditor } from "@/store";
 
 import { readAccountListFilters } from "./account-list-filters";
 import { AccountsSidePanel } from "./accounts-side-panel";
@@ -111,6 +112,7 @@ export const AccountListWidget = ({
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;
@@ -121,6 +123,7 @@ export const AccountListWidget = ({
   };
 
   const openEditPanel = (account: Account, opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;

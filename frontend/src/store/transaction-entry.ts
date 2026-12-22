@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { Transaction, TransactionTemplate } from "@/api";
 import type { TransactionEntryType } from "@/models/ui-state";
 
+import { canLaunchEditor } from "./editor-guard";
 import {
   cancelDeferredTransactionEntryOpen,
   exitTransactionEditModeForEntry,
@@ -100,6 +101,7 @@ export const openTransactionEntryPanel = (
   initialTab?: TransactionEntryType,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
+  if (!canLaunchEditor("entry")) return;
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
@@ -125,6 +127,7 @@ export const openTransactionEntryLaunch = (
   launch: TransactionEntryLaunch,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
+  if (!canLaunchEditor("entry")) return;
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
@@ -229,6 +232,7 @@ export const openTransactionEntryTemplate = (
   template: TransactionTemplate,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
+  if (!canLaunchEditor("entry")) return;
   prepareEntryOpen(() => {
     const initialTab =
       template.compatible_shorthands.length === 1

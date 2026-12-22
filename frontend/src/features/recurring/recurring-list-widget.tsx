@@ -27,11 +27,13 @@ import type {
   WidgetProps,
 } from "@/models/page-definition";
 import {
+  canLaunchEditor,
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   useCommandPaletteOpen,
   useRecurringDefinitionEditorView,
   useTemplateEditorView,
+  useTransactionEntryPanelStore,
 } from "@/store";
 
 import {
@@ -73,6 +75,7 @@ export const RecurringListWidget = ({
   const recurringDefinitions = useRecurringDefinitionsResource(search);
   const commandPaletteOpen = useCommandPaletteOpen();
   const recurringDefinitionEditor = useRecurringDefinitionEditorView();
+  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   const templateEditor = useTemplateEditorView();
   const [notice, setNotice] = useState<Notice | undefined>();
   const [fragmentLookupFailure, setFragmentLookupFailure] =
@@ -132,6 +135,7 @@ export const RecurringListWidget = ({
       return;
     }
     if (
+      entryOpen ||
       commandPaletteOpen ||
       recurringDefinitionEditor.open ||
       templateEditor.open
@@ -227,6 +231,7 @@ export const RecurringListWidget = ({
       }
     };
   }, [
+    entryOpen,
     commandPaletteOpen,
     location.hash,
     location.key,
@@ -322,6 +327,7 @@ export const RecurringListWidget = ({
             setSearchToolbarGeneration((current) => current + 1);
           }}
           onEdit={(definition, opener) => {
+            if (!canLaunchEditor("definition")) return;
             clearDefinitionFragment();
             openEditRecurringDefinitionEditor(definition, opener);
           }}

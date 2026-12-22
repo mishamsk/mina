@@ -21,6 +21,7 @@ import type {
   TagListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { canLaunchEditor } from "@/store";
 
 import { TagsPageContent } from "./tags-page-content";
 import { TagsSidePanel } from "./tags-side-panel";
@@ -82,6 +83,7 @@ export const TagListWidget = ({
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;
@@ -92,6 +94,7 @@ export const TagListWidget = ({
   };
 
   const openEditPanel = (tag: Tag, opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;

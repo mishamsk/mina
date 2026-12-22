@@ -7,6 +7,7 @@ import {
   Reload,
   Search,
   SettingsCog2,
+  Trash,
   WarningDiamond,
 } from "pixelarticons/react";
 import type { ComponentType, Ref, SVGProps } from "react";
@@ -28,6 +29,7 @@ import {
 } from "react-router";
 
 import { apiErrorMessage, fetchTransactionById } from "@/api";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ErrorState } from "@/components/error-state";
 import { isPlainLinkClick } from "@/components/link-activation";
 import {
@@ -56,6 +58,7 @@ import {
   invalidateAccountRegistersForTransaction,
   refreshLedgerLookups,
   refreshViewsAfterEntrySave,
+  transactionDetailParams,
   transactionEntrySavedEvent,
   useLedgerLookupsResource,
 } from "@/features/ledger";
@@ -78,6 +81,7 @@ import {
   closeTransactionEntryPanel,
   failTransactionEntryRoute,
   getCommandPaletteSnapshot,
+  getEditorGuardSnapshot,
   loadTransactionEntryRoute,
   logoutAuthentication,
   openCommandPalette,
@@ -91,6 +95,7 @@ import {
   upsertTransactionTemplate,
   useAuthenticationView,
   useCommandPaletteOpen,
+  useDirtyPanel,
   useLastTransactionsPageSearch,
   usePreferencesView,
   useRecurringDefinitionEditorView,
@@ -459,11 +464,12 @@ export const AppShell = () => {
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
-  const definitionBlocker = useBlocker(
-    ({ nextLocation }) =>
-      definitionOriginPathname !== undefined &&
-      nextLocation.pathname !== definitionOriginPathname &&
+  const dirtyPanel = useDirtyPanel();
+  const editorBlocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      nextLocation.pathname !== currentLocation.pathname &&
       Boolean(
+        getEditorGuardSnapshot().editor?.dirtyPanel ||
         definitionNavigationGuardRef.current?.dirty ||
         definitionNavigationGuardRef.current?.saving,
       ),
@@ -471,16 +477,16 @@ export const AppShell = () => {
 
   useLayoutEffect(() => {
     const guard = definitionNavigationGuardRef.current;
-    if (definitionBlocker.state !== "blocked") {
+    if (editorBlocker.state !== "blocked") {
       guard?.clearPendingNavigation();
       return;
     }
     if (!guard) {
-      definitionBlocker.proceed();
+      if (!dirtyPanel) editorBlocker.proceed();
       return;
     }
-    guard.requestDiscard(definitionBlocker.proceed, definitionBlocker.reset);
-  }, [definitionBlocker, recurringDefinitionEditor.launch]);
+    guard.requestDiscard(editorBlocker.proceed, editorBlocker.reset);
+  }, [editorBlocker, dirtyPanel, recurringDefinitionEditor.launch]);
 
   useLayoutEffect(() => {
     if (
@@ -506,7 +512,7 @@ export const AppShell = () => {
   const historyEntryClosePendingRef = useRef(false);
   const entryCloseRequestRef = useRef<(() => void) | null>(null);
   const entryDetailParamRef = useRef(
-    entryParam ? searchParams.get("transaction") : null,
+    entryParam ? transactionDetailParams(searchParams)[0] : null,
   );
 
   useEffect(() => {
@@ -691,7 +697,7 @@ export const AppShell = () => {
       openingEntryUrlRef.current = false;
     }
     if (entryParam && entryParam !== previousEntryParam) {
-      entryDetailParamRef.current = searchParams.get("transaction");
+      entryDetailParamRef.current = transactionDetailParams(searchParams)[0];
     }
     if (!entryParam) {
       if (historyEntryClosePendingRef.current) {
@@ -801,8 +807,11 @@ export const AppShell = () => {
       () => {
         const next = new URLSearchParams(window.location.search);
         next.delete("entry");
-        if (entryDetailParamRef.current && !next.has("transaction")) {
-          next.set("transaction", entryDetailParamRef.current);
+        if (
+          entryDetailParamRef.current &&
+          !transactionDetailParams(next).length
+        ) {
+          next.set(...entryDetailParamRef.current);
         }
         return next;
       },
@@ -907,14 +916,14 @@ export const AppShell = () => {
     };
     const open = (tab: TransactionEntryType | undefined) => {
       cancel();
-      if (hasActiveOverlay() || isEditableTarget(document.activeElement))
+      if (hasActiveOverlay("entry") || isEditableTarget(document.activeElement))
         return;
       openTransactionEntryPanel(tab, captureTransactionEntryLaunchContext());
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (timer !== undefined) {
         if (["Meta", "Control", "Alt", "Shift"].includes(event.key)) return;
-        if (hasActiveOverlay() || isEditableTarget(event.target)) {
+        if (hasActiveOverlay("entry") || isEditableTarget(event.target)) {
           cancel();
           return;
         }
@@ -946,7 +955,7 @@ export const AppShell = () => {
         event.ctrlKey ||
         event.altKey ||
         event.shiftKey ||
-        hasActiveOverlay() ||
+        hasActiveOverlay("entry") ||
         isEditableTarget(event.target)
       ) {
         return;
@@ -1153,6 +1162,30 @@ export const AppShell = () => {
       </main>
       <CommandPalette />
       <KeyboardShortcutsDialog />
+      {dirtyPanel && editorBlocker.state === "blocked" && (
+        <ConfirmationDialog
+          confirmIcon={<Trash aria-hidden="true" />}
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          errorMessage={undefined}
+          open
+          pending={false}
+          pendingLabel="Saving"
+          title={`Discard ${dirtyPanel} changes?`}
+          onConfirm={editorBlocker.proceed}
+          onOpenChange={(open) => {
+            if (open) return;
+            editorBlocker.reset();
+            const editor = getEditorGuardSnapshot().editor;
+            if (editor)
+              window.requestAnimationFrame(() =>
+                window.requestAnimationFrame(editor.focus),
+              );
+          }}
+        >
+          <p>Your unsaved {dirtyPanel} changes will be lost.</p>
+        </ConfirmationDialog>
+      )}
       {recurringDefinitionEditor.launch ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
@@ -1174,7 +1207,8 @@ export const AppShell = () => {
           onNotice={(message, tone = "success") => {
             entrySaveNoticeIdRef.current += 1;
             setEntrySaveNotice({
-              avoidDetailActions: searchParams.has("transaction"),
+              avoidDetailActions:
+                transactionDetailParams(searchParams).length > 0,
               id: entrySaveNoticeIdRef.current,
               message,
               tone,
@@ -1186,7 +1220,7 @@ export const AppShell = () => {
               refreshMountedRecurringDefinitions,
             );
           }}
-          open={recurringDefinitionEditor.open}
+          open={recurringDefinitionEditor.open && !entryModal.open}
           opener={recurringDefinitionEditor.launch.opener}
         />
       ) : null}
@@ -1197,11 +1231,12 @@ export const AppShell = () => {
           loadingLookups={lookups.loading}
           lookups={lookups.snapshot}
           lookupsErrorMessage={lookups.errorMessage}
-          open={templateEditor.open}
+          open={templateEditor.open && !entryModal.open}
           onClose={closeTemplateEditor}
           onLookupsRetry={refreshLedgerLookups}
           onSaved={(message, template) => {
-            const avoidDetailActions = searchParams.has("transaction");
+            const avoidDetailActions =
+              transactionDetailParams(searchParams).length > 0;
             upsertTransactionTemplate(template);
             const noticeId = ++entrySaveNoticeIdRef.current;
             setEntrySaveNotice({

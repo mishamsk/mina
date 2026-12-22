@@ -33,6 +33,7 @@ import {
 import {
   captureOverlayOpener,
   restoreOverlayOpener,
+  useEditor,
 } from "@/features/overlay-focus";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import {
@@ -221,6 +222,7 @@ export const TemplateEditorModal = ({
   );
   const addRecordButtonRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  useEditor("template", contentRef, open);
   const discardRestoreTargetRef = useRef<HTMLElement | null>(null);
   const [opener] = useState(() => captureOverlayOpener(launch.opener));
   const fqnRef = useRef<HTMLInputElement | null>(null);

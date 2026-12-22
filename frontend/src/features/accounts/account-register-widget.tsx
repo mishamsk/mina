@@ -39,6 +39,7 @@ import {
 import { useAccountRegisterTransactionDetail } from "./use-account-register-transaction-detail";
 
 interface RegisterProps {
+  readonly detailKey: string;
   readonly page: number;
   readonly pageSize: number;
   readonly setPage: (page: number, size?: number) => void;
@@ -64,7 +65,7 @@ export const AccountRegisterWidget = ({
       next = url.write(next, pageSizeKey, [String(size)], []);
     setSearchParams(next);
   };
-  const paging = { page, pageSize, setPage };
+  const paging = { detailKey: url.key("transaction"), page, pageSize, setPage };
   if ("prefix" in scope) return <GroupRegister {...scope} {...paging} />;
   const account = scope.header.snapshot?.account;
   const action =
@@ -144,6 +145,7 @@ const GroupRegister = ({
 };
 
 const Register = ({
+  detailKey,
   page,
   pageSize,
   setPage,
@@ -163,6 +165,7 @@ const Register = ({
     useEntityFilterRequestGuard();
 
   const registerDetail = useAccountRegisterTransactionDetail({
+    detailKey,
     lookupsLoaded: Boolean(
       resource.lookups.snapshot || resource.lookups.errorMessage,
     ),

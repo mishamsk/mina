@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- The account panel registers its widget and compares the account form and credit-limit draft with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
 - The account list and register expose their separate URL keys for browser return navigation.
 
 - Account trees and account/group registers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md); a group prefix extends the route identity. The account tree includes saved list defaults in its focus identity and waits for the matching result. Register roving focus keeps an open detail panel following the walked record, including Home/End; Enter and Space share pointer activation.
@@ -34,7 +35,7 @@
 - The `nonzero` chart filter follows the [Accounts toolbar rules](../../../../docs/webui-design.md#accounts).
 - Register snapshots are keyed by their account or group request. An exact cache miss may keep the last snapshot for that target visible while fetching; request-backed header and register writes must reject results from an invalidated generation.
 - Account and group registers load records directly; transaction listing is non-mutating, while register queries exclude expected transactions from accounting views.
-- Register paging uses `widget-url`. Next and Previous write `page` and preserve `pageSize`, including its absence. Changing size writes `pageSize` and resets `page` to 1. Ledger owns the composable `transaction` detail parameter. Pointer interaction with register pagination closes detail before changing page state.
+- Register paging and the detail key use `widget-url`. Next and Previous write `page` and preserve `pageSize`, including its absence. Changing size writes `pageSize` and resets `page` to 1. Ledger owns the composable `transaction` detail parameter. Pointer interaction with register pagination closes detail before changing page state.
 - Account/group register pagination joins the shared compact Controls surface; in the compact shell, register rows grow with the document without a vertical table scroller, keyboard row walks keep their target above the fixed app toolbar, and loading skeletons stay horizontally clipped, while roomy layouts retain the bounded sticky-header register.
 - Account mutations use `refreshAccountsAfterMutation`: mark the chart stale and reload it if it has loaded, then refresh featured balances, Overview, and ledger lookups before success feedback. Bulk mutations also discard account/group registers and cached transactions; type or currency changes additionally discard template compatibility.
 - Register-detail lifecycle mutations seed the returned transaction before invalidating register caches so the open panel remains complete during refresh; expected-transaction confirmation forwards the dialog's actual date and reloads the resulting transaction, and successful fallback detail fetches seed the transaction cache.

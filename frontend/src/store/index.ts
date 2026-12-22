@@ -84,6 +84,7 @@ export {
   useCommandPaletteStore,
   useCommandPaletteView,
 } from "./command-palette";
+export * from "./editor-guard";
 export * from "./keyboard-shortcuts";
 export {
   clearMembersPageLoading,

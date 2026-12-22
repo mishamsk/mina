@@ -34,6 +34,7 @@ import type {
   CategoryListWidgetConfig,
   WidgetProps,
 } from "@/models/page-definition";
+import { canLaunchEditor } from "@/store";
 
 import { CategoriesPageContent } from "./categories-page-content";
 import { CategoriesSidePanel } from "./categories-side-panel";
@@ -177,6 +178,7 @@ export const CategoryListWidget = ({
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;
@@ -186,6 +188,7 @@ export const CategoryListWidget = ({
   };
 
   const openEditPanel = (category: Category, opener: HTMLElement) => {
+    if (!canLaunchEditor(`widget:${widgetId}`)) return;
     setRestructurePath(undefined);
     setRestructureError(undefined);
     restructureOpenerRef.current = null;

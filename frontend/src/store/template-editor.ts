@@ -7,6 +7,8 @@ import type {
   TransactionTemplateRecordRequest,
 } from "@/api";
 
+import { canLaunchEditor } from "./editor-guard";
+
 export interface TemplateEditorLaunch {
   readonly initialRecords: readonly TransactionTemplateRecordRequest[];
   readonly key: number;
@@ -43,6 +45,7 @@ export const openNewTemplateEditor = (
   opener?: HTMLElement,
   initialRecords: readonly TransactionTemplateRecordRequest[] = [],
 ): void => {
+  if (!canLaunchEditor("template")) return;
   nextTemplateEditorLaunchKey += 1;
   useTemplateEditorStore.setState(
     {
@@ -63,6 +66,7 @@ export const openEditTemplateEditor = (
   template: TransactionTemplate,
   opener?: HTMLElement,
 ): void => {
+  if (!canLaunchEditor("template")) return;
   nextTemplateEditorLaunchKey += 1;
   useTemplateEditorStore.setState(
     {

@@ -17,6 +17,7 @@ import {
   WidgetActions,
   WidgetToolbar,
 } from "@/features/app-shell";
+import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TransactionsFullConfig,
   WidgetProps,
@@ -56,6 +57,7 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
  */
 export const TransactionsBrowserWidget = ({
   config,
+  widgetId,
 }: WidgetProps<TransactionsFullConfig>) => {
   const { searchParams, setSearchParams, ready } =
     useTransactionListUrl(config);
@@ -66,7 +68,9 @@ export const TransactionsBrowserWidget = ({
   );
   const filterRowsEditable =
     ready && transactionFilterRows(filters) !== undefined;
+  const detailKey = useWidgetUrl(widgetId).key("transaction");
   const browser = useTransactionBrowserPage({
+    detailKey,
     ready,
     filters,
     searchParams,
@@ -79,7 +83,6 @@ export const TransactionsBrowserWidget = ({
   } = useEntityFilterRequestGuard();
 
   const openEntryPanel = useCallback(() => {
-    browser.setEditMode(false);
     openTransactionEntryPanel(
       undefined,
       captureTransactionEntryLaunchContext(),

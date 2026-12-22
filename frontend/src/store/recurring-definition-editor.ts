@@ -7,6 +7,8 @@ import type {
   RecurringDefinitionRecordRequest,
 } from "@/api";
 
+import { canLaunchEditor } from "./editor-guard";
+
 export interface RecurringDefinitionEditorLaunch {
   readonly definition: RecurringDefinition | undefined;
   readonly originPathname: string;
@@ -47,6 +49,7 @@ export const openNewRecurringDefinitionEditor = (
   opener?: HTMLElement,
   initialRecords: readonly RecurringDefinitionRecordRequest[] = [],
 ): void => {
+  if (!canLaunchEditor("definition")) return;
   if (useRecurringDefinitionEditorStore.getState().launch !== undefined) {
     return;
   }

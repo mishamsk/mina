@@ -48,6 +48,7 @@ import {
 import {
   captureOverlayOpener,
   restoreOverlayOpener,
+  useEditor,
 } from "@/features/overlay-focus";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
@@ -250,6 +251,7 @@ export const DefinitionEditorPanel = ({
   );
   const lookups = useLedgerLookupsResource();
   const panelRef = useRef<HTMLElement | null>(null);
+  useEditor("definition", panelRef, open);
   const [draft, setDraft] = useState<DefinitionDraft>(() =>
     definitionDraft(definition, initialRecords),
   );

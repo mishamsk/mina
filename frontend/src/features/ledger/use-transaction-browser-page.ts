@@ -128,6 +128,7 @@ const pruneSelection = (
 };
 
 interface UseTransactionBrowserPageOptions {
+  readonly detailKey: string;
   readonly ready: boolean;
   readonly memberName?: string;
   readonly memberScope?: string;
@@ -138,6 +139,7 @@ interface UseTransactionBrowserPageOptions {
 }
 
 export const useTransactionBrowserPage = ({
+  detailKey,
   ready,
   memberName,
   memberScope,
@@ -377,6 +379,7 @@ export const useTransactionBrowserPage = ({
   };
 
   const detail = useTransactionDetail({
+    detailKey,
     lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
     searchParams,
     setSearchParams,
@@ -1178,9 +1181,9 @@ export const useTransactionBrowserPage = ({
       next.set("page", String(defaultTransactionPage));
       next.set("sort", nextSort);
       next.set("sortDir", sortDirection);
-      if (current.has("transaction")) {
+      if (current.has(detailKey)) {
         const background = new URLSearchParams(next);
-        background.delete("transaction");
+        background.delete(detailKey);
         setSearchParams(background, { replace: true });
       }
       setSearchParams(next);
@@ -1189,6 +1192,7 @@ export const useTransactionBrowserPage = ({
       cancelDateJump,
       clearTransactionSelection,
       canChangeList,
+      detailKey,
       setSearchParams,
       sort,
       sortDirection,
@@ -1208,9 +1212,9 @@ export const useTransactionBrowserPage = ({
       next.set("page", String(defaultTransactionPage));
       next.set("sort", sort);
       next.set("sortDir", nextSortDirection);
-      if (current.has("transaction")) {
+      if (current.has(detailKey)) {
         const background = new URLSearchParams(next);
-        background.delete("transaction");
+        background.delete(detailKey);
         setSearchParams(background, { replace: true });
       }
       setSearchParams(next);
@@ -1219,6 +1223,7 @@ export const useTransactionBrowserPage = ({
       cancelDateJump,
       clearTransactionSelection,
       canChangeList,
+      detailKey,
       setSearchParams,
       sort,
       sortDirection,

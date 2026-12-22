@@ -9,3 +9,4 @@ export {
   useWidgetShortcutGroup,
   WidgetIdContext,
 } from "./use-widget-shortcut-group";
+export { useEditor } from "./use-editor";
