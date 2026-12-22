@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,6 +16,45 @@ import (
 var builtinPageCatalog = []string{
 	"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates",
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
+}
+
+// detailPageScopes is the URL scope each detail template declares; every widget on it inherits that scope from the shell.
+var detailPageScopes = map[string]string{
+	"account":        `{"source":"url","entity_kind":"account","scope_kind":"leaf"}`,
+	"account_group":  `{"source":"url","entity_kind":"account","scope_kind":"group"}`,
+	"category":       `{"source":"url","entity_kind":"category","scope_kind":"leaf"}`,
+	"category_group": `{"source":"url","entity_kind":"category","scope_kind":"group"}`,
+	"tag":            `{"source":"url","entity_kind":"tag","scope_kind":"leaf"}`,
+	"tag_group":      `{"source":"url","entity_kind":"tag","scope_kind":"group"}`,
+	"member":         `{"source":"url","entity_kind":"member","scope_kind":"leaf"}`,
+}
+
+// requireDeclaredScopes checks that a read returns the page's declared scope and a shell binding on each widget, or
+// neither on unscoped pages.
+func requireDeclaredScopes(t *testing.T, id string, definition json.RawMessage) {
+	t.Helper()
+	var page struct {
+		Scope   json.RawMessage `json:"scope"`
+		Widgets []struct {
+			Scope json.RawMessage `json:"scope"`
+		} `json:"widgets"`
+	}
+	if err := json.Unmarshal(definition, &page); err != nil {
+		t.Fatal(err)
+	}
+	want, scoped := detailPageScopes[id]
+	if scoped {
+		requireDefinition(t, id+" scope", page.Scope, want)
+	} else if page.Scope != nil {
+		t.Fatalf("%s scope = %s, want none", id, page.Scope)
+	}
+	for index, widget := range page.Widgets {
+		if scoped {
+			requireDefinition(t, fmt.Sprintf("%s widgets[%d].scope", id, index), widget.Scope, `{"source":"shell"}`)
+		} else if widget.Scope != nil {
+			t.Fatalf("%s widgets[%d].scope = %s, want none", id, index, widget.Scope)
+		}
+	}
 }
 
 func TestBuiltinPagesRoundTripAsFrozenOverrides(t *testing.T) {
@@ -33,6 +73,7 @@ func TestBuiltinPagesRoundTripAsFrozenOverrides(t *testing.T) {
 
 	for _, id := range builtinPageCatalog {
 		original := getPage(t, client, id, nil)
+		requireDeclaredScopes(t, id, original.Definition)
 		putPage(t, client, id, string(original.Definition))
 		stored := getPage(t, client, id, nil)
 		if stored.Source != httpclient.PageSourceOverride {
@@ -58,9 +99,13 @@ func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 		`{"id":"accounts","title":"Owned and party","primary_widget":"list","widgets":[{"id":"list","kind":"account_list","config":{"account_type":["owned","party"],"hide_zero_balances":true,"q":""}}]}`,
 		`{"id":"categories","title":"Categories","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","width":"full","config":{"economic_intent":"expense","include_hidden":false}}]}`,
 		`{"id":"transactions","title":"Review","primary_widget":"browser","widgets":[{"id":"browser","kind":"transactions","config":{"form":"full","filter":"not category:* and initiated>=-29d","transaction_class":[],"search":"","sort":"updated_at","sort_dir":"asc"}}]}`,
-		`{"id":"account_group","title":"Account group","primary_widget":"register","widgets":[{"id":"register","kind":"account_register","config":{}},{"id":"summary","kind":"account_summary","config":{}}]}`,
-		`{"id":"category_group","title":"Category group","widgets":[{"id":"recent","kind":"transactions","config":{"form":"preview","limit":5}},{"id":"flow","kind":"flow_report","config":{"breakdown":"categories","excluded_contributor_id":["category:Food:Groceries"]}}]}`,
-		`{"id":"category","title":"Category","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"accounts","grain":"year"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
+		`{"id":"account_group","title":"Account group","scope":{"source":"url","entity_kind":"account","scope_kind":"group"},"primary_widget":"register","widgets":[{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"summary","kind":"account_summary","scope":{"source":"shell"},"config":{}}]}`,
+		`{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories","excluded_contributor_id":["category:Food:Groceries"]}}]}`,
+		`{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts","grain":"year"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+		`{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"ledger","widgets":[{"id":"ledger","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"chart","kind":"account_summary","width":"full","scope":{"source":"shell"},"config":{}}]}`,
+		`{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories"}}]}`,
+		`{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"grain":"year","trend":"rolling_sum"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+		`{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"tag:*","sort":"created_at"}}]}`,
 	} {
 		var page struct {
 			ID string `json:"id"`
@@ -118,25 +163,25 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 		{
 			name:     "missing scoped preview",
 			id:       "tag",
-			body:     `{"id":"tag","title":"Tag","widgets":[{"id":"flow","kind":"flow_report","config":{}}]}`,
+			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}]}`,
 			fragment: "widgets: must hold exactly",
 		},
 		{
 			name:     "duplicate scoped preview",
 			id:       "tag_group",
-			body:     `{"id":"tag_group","title":"Tag group","widgets":[{"id":"flow","kind":"flow_report","config":{}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}},{"id":"older","kind":"transactions","config":{"form":"preview","limit":4}}]}`,
+			body:     `{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}},{"id":"older","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":4}}]}`,
 			fragment: "widgets[2]",
 		},
 		{
 			name:     "fixed filter on a scoped preview",
 			id:       "category",
-			body:     `{"id":"category","title":"Category","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8,"filter":"tag:*"}}]}`,
+			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"filter":"tag:*"}}]}`,
 			fragment: "widgets[1]",
 		},
 		{
 			name:     "second account chart",
 			id:       "account",
-			body:     `{"id":"account","title":"Account","primary_widget":"register","widgets":[{"id":"summary","kind":"account_summary","config":{}},{"id":"register","kind":"account_register","config":{}},{"id":"again","kind":"account_summary","config":{}}]}`,
+			body:     `{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"register","widgets":[{"id":"summary","kind":"account_summary","scope":{"source":"shell"},"config":{}},{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"again","kind":"account_summary","scope":{"source":"shell"},"config":{}}]}`,
 			fragment: "widgets[2]",
 		},
 		{
@@ -148,20 +193,68 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 		{
 			name:     "member term on the member template",
 			id:       "member",
-			body:     `{"id":"member","title":"Member","primary_widget":"list","widgets":[{"id":"list","kind":"transactions","config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
+			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
 			fragment: "widgets[0].config.filter",
 		},
 		{
 			name:     "category leaf by categories",
 			id:       "category",
-			body:     `{"id":"category","title":"Category","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"categories"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
+			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 			fragment: "widgets[0].config.breakdown",
 		},
 		{
 			name:     "group exclusion without a child segment",
 			id:       "category_group",
-			body:     `{"id":"category_group","title":"Category group","widgets":[{"id":"flow","kind":"flow_report","config":{"breakdown":"categories","excluded_contributor_id":["category:Food"]}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
+			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories","excluded_contributor_id":["category:Food"]}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 			fragment: "widgets[0].config.excluded_contributor_id[0]",
+		},
+		{
+			name:     "missing page scope",
+			id:       "category_group",
+			body:     `{"id":"category_group","title":"Category group","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+			fragment: "scope: is required",
+		},
+		{
+			name:     "wrong page scope",
+			id:       "category_group",
+			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+			fragment: "scope: must be",
+		},
+		{
+			name:     "member group scope",
+			id:       "member",
+			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"group"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
+			fragment: "scope: must be",
+		},
+		{
+			name:     "page scope on an unscoped page",
+			id:       "overview",
+			body:     `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","config":{}}]}`,
+			fragment: "scope: is not supported",
+		},
+		{
+			name:     "missing widget binding",
+			id:       "category",
+			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
+			fragment: "widgets[1].scope: is required",
+		},
+		{
+			name:     "wrong widget binding",
+			id:       "category_group",
+			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"url"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+			fragment: "widgets[0].scope.source",
+		},
+		{
+			name:     "widget binding on an unscoped page",
+			id:       "overview",
+			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}]}`,
+			fragment: "widgets[0].scope: is not supported",
+		},
+		{
+			name:     "unsupported widget binding",
+			id:       "account",
+			body:     `{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"register","widgets":[{"id":"summary","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}}]}`,
+			fragment: "widgets[0].scope: flow_report cannot inherit account scope",
 		},
 		{
 			name:     "unknown list field",

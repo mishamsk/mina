@@ -75,7 +75,12 @@ const HostedWidget = ({
     WidgetProps<PageWidget["config"]>
   >;
   const rendered = (
-    <Widget config={widget.config} pageId={pageId} widgetId={widget.id} />
+    <Widget
+      config={widget.config}
+      pageId={pageId}
+      scope={widget.scope}
+      widgetId={widget.id}
+    />
   );
   if (!notices) return rendered;
   const widgetNotices = notices.filter(

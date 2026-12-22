@@ -3247,6 +3247,12 @@ func Operations() []Operation {
 							Required:    false,
 						},
 						{
+							Name:        "scope",
+							Type:        "object",
+							Description: "The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.",
+							Required:    false,
+						},
+						{
 							Name:        "title",
 							Type:        "string",
 							Description: "Nonblank plain-text heading.",

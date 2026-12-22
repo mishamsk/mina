@@ -8,6 +8,8 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  PageScope,
+  PageWidgetScope,
   TransactionsPreviewWidgetConfig,
 } from "@/api";
 
@@ -22,6 +24,8 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
   readonly id: string;
   readonly kind: TKind;
   readonly width?: WidgetWidth;
+  /** `shell` inherits the page scope; omitted on unscoped widgets. */
+  readonly scope?: PageWidgetScope;
   readonly config: TConfig;
 }
 
@@ -101,10 +105,12 @@ export type WidgetConfig<TKind extends WidgetKind> = Extract<
   { readonly kind: TKind }
 >["config"];
 
-/** A page as plain JSON data: an identity, a heading and an ordered list of widgets. */
+/** A page as plain JSON data: an identity, a heading, an optional URL scope and an ordered list of widgets. */
 export interface PageDefinition {
   readonly id: string;
   readonly title: string;
+  /** The entity a detail page takes from its URL; other pages omit it. */
+  readonly scope?: PageScope;
   /** Id of the widget that owns the page's unprefixed URL parameters. */
   readonly primary_widget?: string;
   readonly widgets: readonly PageWidget[];
@@ -114,5 +120,7 @@ export interface PageDefinition {
 export interface WidgetProps<TConfig> {
   readonly config: TConfig;
   readonly pageId: string;
+  /** The declared binding; only a `shell` widget reads its scope from the route context, and never widens without it. */
+  readonly scope?: PageWidgetScope;
   readonly widgetId: string;
 }

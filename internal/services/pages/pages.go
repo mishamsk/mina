@@ -18,20 +18,35 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// Definition is one page document: an identity, a plain-text title, an optional primary widget and ordered widgets.
+// Definition is one page document: an identity, a plain-text title, an optional shell scope, an optional primary
+// widget and ordered widgets. Scope is nil on pages without one.
 type Definition struct {
-	ID            string   `json:"id"`
-	Title         string   `json:"title"`
-	PrimaryWidget *string  `json:"primary_widget,omitempty"`
-	Widgets       []Widget `json:"widgets"`
+	ID            string     `json:"id"`
+	Title         string     `json:"title"`
+	Scope         *PageScope `json:"scope,omitempty"`
+	PrimaryWidget *string    `json:"primary_widget,omitempty"`
+	Widgets       []Widget   `json:"widgets"`
+}
+
+// PageScope is the entity a page's shell takes from its source; a detail template declares exactly its catalog scope.
+type PageScope struct {
+	Source     string `json:"source"`
+	EntityKind string `json:"entity_kind"`
+	ScopeKind  string `json:"scope_kind"`
+}
+
+// WidgetScope binds a widget to a scope source; shell inherits the page scope.
+type WidgetScope struct {
+	Source string `json:"source"`
 }
 
 // Widget is one placed widget. Config is the stored configuration text, kept as written so omitted fields stay
-// omitted; Width is nil when omitted, which renders full.
+// omitted; Width is nil when omitted, which renders full; Scope is nil for an unscoped widget.
 type Widget struct {
 	ID     string          `json:"id"`
 	Kind   string          `json:"kind"`
 	Width  *string         `json:"width,omitempty"`
+	Scope  *WidgetScope    `json:"scope,omitempty"`
 	Config json.RawMessage `json:"config"`
 }
 

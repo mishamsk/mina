@@ -11,8 +11,27 @@ var builtinPageIDs = []string{
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
 }
 
-// builtinDefinitions holds Mina's default definition of each catalogued built-in page. Detail templates take their
-// entity from the route.
+// Scope vocabulary: a detail page's shell takes one entity from the URL, and its widgets inherit it from the shell.
+// A member is always a single entity, so its scope kind is leaf.
+const (
+	scopeSourceURL   = "url"
+	scopeSourceShell = "shell"
+	entityAccount    = "account"
+	entityCategory   = "category"
+	entityTag        = "tag"
+	entityMember     = "member"
+	scopeLeaf        = "leaf"
+	scopeGroup       = "group"
+)
+
+var shellScope = WidgetScope{Source: scopeSourceShell}
+
+func urlScope(entityKind, scopeKind string) *PageScope {
+	return &PageScope{Source: scopeSourceURL, EntityKind: entityKind, ScopeKind: scopeKind}
+}
+
+// builtinDefinitions holds Mina's default definition of each catalogued built-in page. Detail templates declare the
+// URL scope their route supplies, and every widget on them inherits it from the shell.
 var builtinDefinitions = map[string]Definition{
 	"overview": {
 		ID:    "overview",
@@ -53,51 +72,38 @@ var builtinDefinitions = map[string]Definition{
 		Widgets: []Widget{{ID: "list", Kind: "template_list", Config: json.RawMessage(`{}`)}},
 	},
 	"account": {
-		ID: "account", Title: "Account", PrimaryWidget: new("register"),
+		ID: "account", Title: "Account", Scope: urlScope(entityAccount, scopeLeaf), PrimaryWidget: new("register"),
 		Widgets: []Widget{
-			{ID: "summary", Kind: "account_summary", Config: json.RawMessage(`{}`)},
-			{ID: "register", Kind: "account_register", Config: json.RawMessage(`{}`)},
+			{ID: "summary", Kind: "account_summary", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "register", Kind: "account_register", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 		},
 	},
 	"account_group": {
-		ID: "account_group", Title: "Account group", PrimaryWidget: new("register"),
+		ID: "account_group", Title: "Account group", Scope: urlScope(entityAccount, scopeGroup), PrimaryWidget: new("register"),
 		Widgets: []Widget{
-			{ID: "summary", Kind: "account_summary", Config: json.RawMessage(`{}`)},
-			{ID: "register", Kind: "account_register", Config: json.RawMessage(`{}`)},
+			{ID: "summary", Kind: "account_summary", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "register", Kind: "account_register", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 		},
 	},
-	"category": {
-		ID: "category", Title: "Category",
-		Widgets: []Widget{
-			{ID: "flow", Kind: "flow_report", Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Config: json.RawMessage(`{"form":"preview","limit":8}`)},
-		},
-	},
-	"category_group": {
-		ID: "category_group", Title: "Category group",
-		Widgets: []Widget{
-			{ID: "flow", Kind: "flow_report", Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Config: json.RawMessage(`{"form":"preview","limit":8}`)},
-		},
-	},
-	"tag": {
-		ID: "tag", Title: "Tag",
-		Widgets: []Widget{
-			{ID: "flow", Kind: "flow_report", Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Config: json.RawMessage(`{"form":"preview","limit":8}`)},
-		},
-	},
-	"tag_group": {
-		ID: "tag_group", Title: "Tag group",
-		Widgets: []Widget{
-			{ID: "flow", Kind: "flow_report", Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Config: json.RawMessage(`{"form":"preview","limit":8}`)},
-		},
-	},
+	"category":       entityReport("category", "Category", urlScope(entityCategory, scopeLeaf)),
+	"category_group": entityReport("category_group", "Category group", urlScope(entityCategory, scopeGroup)),
+	"tag":            entityReport("tag", "Tag", urlScope(entityTag, scopeLeaf)),
+	"tag_group":      entityReport("tag_group", "Tag group", urlScope(entityTag, scopeGroup)),
 	"member": {
-		ID: "member", Title: "Member", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "transactions", Config: json.RawMessage(`{"form":"full"}`)}},
+		ID: "member", Title: "Member", Scope: urlScope(entityMember, scopeLeaf), PrimaryWidget: new("list"),
+		Widgets: []Widget{{ID: "list", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)}},
 	},
+}
+
+// entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope.
+func entityReport(id, title string, scope *PageScope) Definition {
+	return Definition{
+		ID: id, Title: title, Scope: scope,
+		Widgets: []Widget{
+			{ID: "flow", Kind: "flow_report", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8}`)},
+		},
+	}
 }
 
 // catalogued reports whether id is a built-in page with a default.

@@ -18,9 +18,11 @@ import (
 
 const maxPreviewLimit = 8
 
-// widgetKind decodes one kind's closed configuration on a page.
+// widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
-	decode func(config object, pageID string, now time.Time) (widgetConfig, error)
+	decode func(config object, scope *PageScope, now time.Time) (widgetConfig, error)
+	// inherits lists the page entity kinds whose shell scope the kind may inherit.
+	inherits []string
 }
 
 // widgetConfig is a decoded configuration; references lists the stored entities it names.
@@ -32,42 +34,34 @@ type widgetConfig interface {
 // layouts and the table stay unchanged.
 var widgetKinds = map[string]widgetKind{
 	"account_list":     {decode: decodeAccountListConfig},
-	"account_register": {decode: decodeEmptyConfig},
-	"account_summary":  {decode: decodeEmptyConfig},
+	"account_register": {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
+	"account_summary":  {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
-	"flow_report":      {decode: decodeFlowReportConfig},
+	"flow_report":      {decode: decodeFlowReportConfig, inherits: []string{entityCategory, entityTag}},
 	"member_list":      {decode: decodeVisibleListConfig},
 	"month_pulse":      {decode: decodeEmptyConfig},
 	"recurring_list":   {decode: decodeSearchListConfig},
 	"tag_list":         {decode: decodeVisibleListConfig},
 	"template_list":    {decode: decodeSearchListConfig},
-	"transactions":     {decode: decodeTransactionsConfig},
+	"transactions":     {decode: decodeTransactionsConfig, inherits: []string{entityCategory, entityTag, entityMember}},
 }
 
 type emptyConfig struct{}
 
 func (emptyConfig) references() []reference { return nil }
 
-func decodeEmptyConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeEmptyConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
 }
 
-// flowReportScopes are the report scopes of detail pages; every other page reports on the household.
-var flowReportScopes = map[string]dataaggregates.Scope{
-	"category":       {EntityKind: dataaggregates.EntityKindCategory, ScopeKind: dataaggregates.ScopeKindLeaf},
-	"category_group": {EntityKind: dataaggregates.EntityKindCategory, ScopeKind: dataaggregates.ScopeKindGroup},
-	"tag":            {EntityKind: dataaggregates.EntityKindTag, ScopeKind: dataaggregates.ScopeKindLeaf},
-	"tag_group":      {EntityKind: dataaggregates.EntityKindTag, ScopeKind: dataaggregates.ScopeKindGroup},
-}
-
-// flowReportConfig is a stored flow report request for the household or, on a detail page, the route's entity.
+// flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
 type flowReportConfig struct {
 	anchor       *values.CivilDate
 	contributors []reference
 }
 
-func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetConfig, error) {
+func decodeFlowReportConfig(config object, scope *PageScope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("breakdown", "grain", "period_count", "anchor_date", "named_series_count",
 		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"); err != nil {
 		return nil, err
@@ -124,11 +118,11 @@ func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetCo
 	if input.InflationBasePeriod, err = config.text("inflation_base_period", false); err != nil {
 		return nil, err
 	}
-	scope, ok := flowReportScopes[pageID]
-	if !ok {
-		scope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}
+	reportScope := dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}
+	if scope != nil {
+		reportScope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKind(scope.EntityKind), ScopeKind: dataaggregates.ScopeKind(scope.ScopeKind)}
 	}
-	resolved, err := dataaggregates.CheckConfiguration(scope, input)
+	resolved, err := dataaggregates.CheckConfiguration(reportScope, input)
 	var fieldErr *dataaggregates.FieldError
 	if errors.As(err, &fieldErr) {
 		return nil, invalid(config.field(fieldErr.Field), fieldErr.Err.Message)
@@ -143,7 +137,7 @@ func decodeFlowReportConfig(config object, pageID string, _ time.Time) (widgetCo
 	}
 	// A Category group report names each child category by its full path, a group path plus at least one child segment;
 	// the shared template is valid while any active category lies at or under that path.
-	childPaths := kind == referenceCategory && pageID == "category_group"
+	childPaths := kind == referenceCategory && scope != nil && scope.EntityKind == entityCategory && scope.ScopeKind == scopeGroup
 	for index, identity := range input.ExcludedContributorIDs {
 		if identity == "other" {
 			continue
@@ -183,13 +177,13 @@ type transactionsPreviewConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsConfig(config object, pageID string, now time.Time) (widgetConfig, error) {
+func decodeTransactionsConfig(config object, scope *PageScope, now time.Time) (widgetConfig, error) {
 	form, err := config.text("form", true)
 	if err != nil {
 		return nil, err
 	}
 	if *form == "full" {
-		return decodeTransactionsFullConfig(config, pageID, now)
+		return decodeTransactionsFullConfig(config, scope, now)
 	}
 	if *form != "preview" {
 		return nil, invalid(config.field("form"), "must be preview or full")
@@ -222,7 +216,7 @@ func (c transactionsPreviewConfig) references() []reference {
 	return filterReferences("filter", c.expression, false)
 }
 
-func decodeAccountListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeAccountListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("account_type", "include_hidden", "hide_zero_balances", "q"); err != nil {
 		return nil, err
 	}
@@ -238,7 +232,7 @@ func decodeAccountListConfig(config object, _ string, _ time.Time) (widgetConfig
 	return emptyConfig{}, config.flagsAndSearch("include_hidden", "hide_zero_balances")
 }
 
-func decodeCategoryListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeCategoryListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden", "economic_intent"); err != nil {
 		return nil, err
 	}
@@ -253,7 +247,7 @@ func decodeCategoryListConfig(config object, _ string, _ time.Time) (widgetConfi
 }
 
 // decodeVisibleListConfig decodes the Tags and Members lists.
-func decodeVisibleListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeVisibleListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden"); err != nil {
 		return nil, err
 	}
@@ -261,7 +255,7 @@ func decodeVisibleListConfig(config object, _ string, _ time.Time) (widgetConfig
 }
 
 // decodeSearchListConfig decodes the Templates and Recurring lists.
-func decodeSearchListConfig(config object, _ string, _ time.Time) (widgetConfig, error) {
+func decodeSearchListConfig(config object, _ *PageScope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("q"); err != nil {
 		return nil, err
 	}
@@ -289,7 +283,7 @@ type transactionsFullConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsFullConfig(config object, pageID string, now time.Time) (widgetConfig, error) {
+func decodeTransactionsFullConfig(config object, scope *PageScope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}
@@ -333,10 +327,10 @@ func decodeTransactionsFullConfig(config object, pageID string, now time.Time) (
 		return nil, invalid(config.field("filter"), err.Error())
 	}
 	decoded := transactionsFullConfig{expression: expression}
-	if pageID == "member" {
+	if scope != nil && scope.EntityKind == entityMember {
 		for _, ref := range decoded.references() {
 			if ref.kind == referenceMember {
-				return nil, invalid(config.field("filter"), "must not name a member on the Member page, which takes its member from the route")
+				return nil, invalid(config.field("filter"), "must not name a member when the browser inherits its member from the page scope")
 			}
 		}
 	}

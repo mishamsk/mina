@@ -265,23 +265,24 @@ export const ReportPreviewContext = createContext<
   HouseholdFlowEntityResponse | undefined
 >(undefined);
 
-/** The `transactions` kind; mounts only the configured form and its data. */
+/**
+ * The `transactions` kind; mounts only the configured form and its data. Only a `shell` widget reads the route's member
+ * or report, and without it renders nothing rather than unscoped rows.
+ */
 export const TransactionsWidget = ({
   config,
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const member = useContext(MemberScopeContext);
   const report = useContext(ReportPreviewContext);
+  const inherited = props.scope?.source === "shell";
   if (config.form === "full") {
-    return member === undefined ? (
-      <TransactionsBrowserWidget config={config} {...props} />
-    ) : (
+    if (!inherited)
+      return <TransactionsBrowserWidget config={config} {...props} />;
+    return member ? (
       <MemberTransactions config={config} member={member} />
-    );
+    ) : null;
   }
-  return report ? (
-    <ReportPreview report={report} limit={config.limit} />
-  ) : (
-    <TransactionsPreview config={config} {...props} />
-  );
+  if (!inherited) return <TransactionsPreview config={config} {...props} />;
+  return report ? <ReportPreview report={report} limit={config.limit} /> : null;
 };

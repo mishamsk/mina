@@ -8,14 +8,18 @@ import (
 // dashboardKinds may appear in any combination on Overview and custom pages.
 var dashboardKinds = []string{"balances", "flow_report", "month_pulse", "transactions"}
 
-// checkPlacement applies the page's composition rule after the separate one-editor rule. Native list and detail pages
-// keep their own full-width composition; Overview and custom pages take any combination of the dashboard kinds, with
-// transactions only as compact previews.
+// checkPlacement applies the page's composition rule after the separate one-editor rule. Scoped detail pages compose by
+// their declared entity and native list pages by ID, both full width; Overview and custom pages take any combination
+// of the dashboard kinds, with transactions only as compact previews.
 func checkPlacement(page decodedPage) error {
 	if err := checkEditors(page); err != nil {
 		return err
 	}
-	if rule, ok := nativePlacement[page.ID]; ok {
+	rule, ok := nativePlacement[page.ID]
+	if page.Scope != nil {
+		rule, ok = detailPlacement[page.Scope.EntityKind]
+	}
+	if ok {
 		if err := checkFullWidth(page); err != nil {
 			return err
 		}
@@ -55,22 +59,24 @@ func checkEditors(page decodedPage) error {
 	return nil
 }
 
-// nativePlacement is the composition rule of each native list and detail page.
+// nativePlacement is the composition rule of each native list page.
 var nativePlacement = map[string]func(decodedPage) error{
-	"transactions":   solePrimary(fullTransactions, "one full transactions widget"),
-	"member":         solePrimary(fullTransactions, "one full transactions widget"),
-	"recurring":      solePrimary(kindIs("recurring_list"), "one recurring_list widget"),
-	"accounts":       solePrimary(kindIs("account_list"), "one account_list widget"),
-	"categories":     solePrimary(kindIs("category_list"), "one category_list widget"),
-	"tags":           solePrimary(kindIs("tag_list"), "one tag_list widget"),
-	"members":        solePrimary(kindIs("member_list"), "one member_list widget"),
-	"templates":      solePrimary(kindIs("template_list"), "one template_list widget"),
-	"account":        accountDetailPlacement,
-	"account_group":  accountDetailPlacement,
-	"category":       entityReportPlacement,
-	"category_group": entityReportPlacement,
-	"tag":            entityReportPlacement,
-	"tag_group":      entityReportPlacement,
+	"transactions": solePrimary(fullTransactions, "one full transactions widget"),
+	"recurring":    solePrimary(kindIs("recurring_list"), "one recurring_list widget"),
+	"accounts":     solePrimary(kindIs("account_list"), "one account_list widget"),
+	"categories":   solePrimary(kindIs("category_list"), "one category_list widget"),
+	"tags":         solePrimary(kindIs("tag_list"), "one tag_list widget"),
+	"members":      solePrimary(kindIs("member_list"), "one member_list widget"),
+	"templates":    solePrimary(kindIs("template_list"), "one template_list widget"),
+}
+
+// detailPlacement is the composition rule of a scoped detail page by its declared entity. Decoding already bound every
+// widget whose kind accepts that entity to the shell scope.
+var detailPlacement = map[string]func(decodedPage) error{
+	entityAccount:  accountDetailPlacement,
+	entityCategory: entityReportPlacement,
+	entityTag:      entityReportPlacement,
+	entityMember:   solePrimary(fullTransactions, "one full transactions widget"),
 }
 
 type widgetTest func(page decodedPage, index int) bool
@@ -84,7 +90,7 @@ func fullTransactions(page decodedPage, index int) bool {
 	return ok
 }
 
-// scopedPreview is a preview without a fixed filter; the route supplies its scope.
+// scopedPreview is a preview without a fixed filter; it inherits the page scope.
 func scopedPreview(page decodedPage, index int) bool {
 	preview, ok := page.configs[index].(transactionsPreviewConfig)
 	return ok && preview.expression == nil

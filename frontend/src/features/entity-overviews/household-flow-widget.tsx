@@ -43,7 +43,10 @@ export const FlowReportWidget = (
   props: WidgetProps<FlowReportWidgetConfig>,
 ) => {
   const entity = useContext(EntityFlowContext);
-  if (!entity) return <HouseholdFlowWidget {...props} />;
+  if (props.scope?.source !== "shell")
+    return <HouseholdFlowWidget {...props} />;
+  // An inherited report without its route scope renders nothing rather than the household.
+  if (!entity) return null;
   const { query, request, report, setFlowReportDataset } = entity;
   return (
     <div className="@container min-w-0 space-y-6">

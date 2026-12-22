@@ -1553,7 +1553,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1564,6 +1564,7 @@ export type PageDefinition = {
      * Nonblank plain-text heading.
      */
     title: string;
+    scope?: PageScope;
     /**
      * ID of a widget on the page that owns the page's unprefixed URL parameters.
      */
@@ -1572,6 +1573,22 @@ export type PageDefinition = {
 };
 
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget;
+
+/**
+ * The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.
+ */
+export type PageScope = {
+    source: 'url';
+    entity_kind: 'account' | 'category' | 'tag' | 'member';
+    scope_kind: HouseholdFlowScopeKind;
+};
+
+/**
+ * `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+ */
+export type PageWidgetScope = {
+    source: 'shell';
+};
 
 /**
  * Unique within the page; keys the widget's state, URL parameters and notices.
@@ -1584,12 +1601,13 @@ export type PageWidgetId = string;
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * The flow report; household on Overview and custom pages, the route's category or tag on their detail pages.
+ * The flow report; household unless it inherits a Category or Tag page scope.
  */
 export type FlowReportPageWidget = {
     id: PageWidgetId;
     kind: 'flow_report';
     width?: PageWidgetWidth;
+    scope?: PageWidgetScope;
     config: FlowReportWidgetConfig;
 };
 
@@ -1620,6 +1638,7 @@ export type TransactionsPageWidget = {
     id: PageWidgetId;
     kind: 'transactions';
     width?: PageWidgetWidth;
+    scope?: PageWidgetScope;
     config: TransactionsWidgetConfig;
 };
 
@@ -1663,7 +1682,7 @@ export type FlowReportWidgetConfig = {
 export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
- * A read-only list of the newest matching lines; a fixed filter is accepted only outside Category and Tag pages, whose route supplies the scope.
+ * A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
  */
 export type TransactionsPreviewWidgetConfig = {
     form: 'preview';
@@ -1829,6 +1848,7 @@ export type AccountSummaryPageWidget = {
     id: PageWidgetId;
     kind: 'account_summary';
     width?: PageWidgetWidth;
+    scope?: PageWidgetScope;
     config: EmptyWidgetConfig;
 };
 
@@ -1839,6 +1859,7 @@ export type AccountRegisterPageWidget = {
     id: PageWidgetId;
     kind: 'account_register';
     width?: PageWidgetWidth;
+    scope?: PageWidgetScope;
     config: EmptyWidgetConfig;
 };
 

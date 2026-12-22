@@ -880,6 +880,45 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	}
 }
 
+// Defines values for PageScopeEntityKind.
+const (
+	PageScopeEntityKindAccount  PageScopeEntityKind = "account"
+	PageScopeEntityKindCategory PageScopeEntityKind = "category"
+	PageScopeEntityKindMember   PageScopeEntityKind = "member"
+	PageScopeEntityKindTag      PageScopeEntityKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PageScopeEntityKind enum.
+func (e PageScopeEntityKind) Valid() bool {
+	switch e {
+	case PageScopeEntityKindAccount:
+		return true
+	case PageScopeEntityKindCategory:
+		return true
+	case PageScopeEntityKindMember:
+		return true
+	case PageScopeEntityKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageScopeSource.
+const (
+	PageScopeSourceUrl PageScopeSource = "url"
+)
+
+// Valid indicates whether the value is a known member of the PageScopeSource enum.
+func (e PageScopeSource) Valid() bool {
+	switch e {
+	case PageScopeSourceUrl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageSource.
 const (
 	PageSourceCustom   PageSource = "custom"
@@ -910,6 +949,21 @@ const (
 func (e PageViewMode) Valid() bool {
 	switch e {
 	case PageViewModeDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageWidgetScopeSource.
+const (
+	PageWidgetScopeSourceShell PageWidgetScopeSource = "shell"
+)
+
+// Valid indicates whether the value is a known member of the PageWidgetScopeSource enum.
+func (e PageWidgetScopeSource) Valid() bool {
+	switch e {
+	case PageWidgetScopeSourceShell:
 		return true
 	default:
 		return false
@@ -2258,6 +2312,9 @@ type AccountRegisterPageWidget struct {
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
+
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
 }
@@ -2306,6 +2363,9 @@ type AccountSummaryPageWidget struct {
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
+
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -3189,7 +3249,7 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
-// FlowReportPageWidget The flow report; household on Overview and custom pages, the route's category or tag on their detail pages.
+// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag page scope.
 type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
@@ -3197,6 +3257,9 @@ type FlowReportPageWidget struct {
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
+
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -3717,7 +3780,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageListResponse defines model for PageListResponse.
@@ -3735,13 +3798,26 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
 	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 	Source PageSource `json:"source"`
 }
+
+// PageScope The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.
+type PageScope struct {
+	EntityKind PageScopeEntityKind    `json:"entity_kind"`
+	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
+	Source     PageScopeSource        `json:"source"`
+}
+
+// PageScopeEntityKind defines model for PageScope.EntityKind.
+type PageScopeEntityKind string
+
+// PageScopeSource defines model for PageScope.Source.
+type PageScopeSource string
 
 // PageSource `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 type PageSource string
@@ -3765,6 +3841,14 @@ type PageWidget struct {
 
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
+
+// PageWidgetScope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+type PageWidgetScope struct {
+	Source PageWidgetScopeSource `json:"source"`
+}
+
+// PageWidgetScopeSource defines model for PageWidgetScope.Source.
+type PageWidgetScopeSource string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
@@ -4419,6 +4503,9 @@ type TransactionsPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
+
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
 }
@@ -4426,7 +4513,7 @@ type TransactionsPageWidget struct {
 // TransactionsPageWidgetKind defines model for TransactionsPageWidget.Kind.
 type TransactionsPageWidgetKind string
 
-// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines; a fixed filter is accepted only outside Category and Tag pages, whose route supplies the scope.
+// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
 type TransactionsPreviewWidgetConfig struct {
 	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
 	Filter *string                             `json:"filter,omitempty"`

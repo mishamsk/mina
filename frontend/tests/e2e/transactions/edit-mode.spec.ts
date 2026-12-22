@@ -343,11 +343,13 @@ test("returning to the same saved Member filter keeps an invalid amount editable
     data: {
       id: "member",
       title: "Member",
+      scope: { source: "url", entity_kind: "member", scope_kind: "leaf" },
       primary_widget: "list",
       widgets: [
         {
           id: "list",
           kind: "transactions",
+          scope: { source: "shell" },
           config: { form: "full", filter: "amount<50" },
         },
       ],
