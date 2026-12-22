@@ -915,30 +915,18 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult, selectedTransactions],
   );
 
-  // Settlement targets owned and party records and shows no prediction, so an account created elsewhere is read first.
-  const writeAccountsById = useCallback(
-    async (rows: readonly Transaction[]) => {
-      const known = () =>
-        new Map(
-          (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
-            account.account_id,
-            account,
-          ]),
-        );
-      const accountsById = known();
-      if (
-        rows.every((row) =>
-          row.records.every((record) => accountsById.has(record.account_id)),
-        )
-      )
-        return accountsById;
-      await refreshLedgerLookups();
-      if (!isCurrentResult())
-        throw new Error("The transaction selection is no longer current.");
-      return known();
-    },
-    [isCurrentResult],
-  );
+  // Settlement targets owned and party records and shows no prediction, so it reads current account types first.
+  const settlementAccountsById = useCallback(async () => {
+    await refreshLedgerLookups();
+    if (!isCurrentResult())
+      throw new Error("The transaction selection is no longer current.");
+    return new Map(
+      (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
+        account.account_id,
+        account,
+      ]),
+    );
+  }, [isCurrentResult]);
 
   const updateTransactionsEditReferences = useCallback(
     async (transactions: readonly Transaction[], update: EditDockUpdate) => {
@@ -1063,7 +1051,7 @@ export const useTransactionBrowserPage = ({
       requireCurrentSelection(selected);
       const accountsById =
         update.kind === "settlement"
-          ? await writeAccountsById(selected)
+          ? await settlementAccountsById()
           : undefined;
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
@@ -1110,7 +1098,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       displayedPageParams,
-      writeAccountsById,
+      settlementAccountsById,
       requireCurrentSelection,
       showNotice,
     ],

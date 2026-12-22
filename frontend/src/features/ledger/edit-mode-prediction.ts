@@ -4,6 +4,7 @@ export type EditModeField = "category" | "member" | "tags";
 
 export type EditModeSkipReason =
   | "mixed records"
+  | "new accounts"
   | "no active records"
   | "no categorizable records"
   | "partially attributed members";
@@ -26,6 +27,7 @@ const reasonOrder: readonly EditModeSkipReason[] = [
   "no active records",
   "partially attributed members",
   "no categorizable records",
+  "new accounts",
 ];
 
 const sameTagIds = (left: readonly number[], right: readonly number[]) =>
@@ -59,6 +61,10 @@ export const predictEditMode = (
   }
 
   if (field === "category") {
+    // Categorizable records follow account types, so a split with an account the lookups do not know waits for full edit.
+    if (records.some((record) => !accountsById.has(record.account_id))) {
+      return { reason: "new accounts", skip: true };
+    }
     const categorizedRecords = records.filter(
       (record) => record.category_id !== null,
     );
