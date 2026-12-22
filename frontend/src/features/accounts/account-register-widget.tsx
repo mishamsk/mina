@@ -1,5 +1,4 @@
-import { useCallback, useContext, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import {
@@ -10,7 +9,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { PageHeaderSlotsContext } from "@/features/app-shell";
+import { useControlsInHeader, WidgetActions } from "@/features/app-shell";
 import {
   accountTransactionsUrl,
   buildLookupMaps,
@@ -24,7 +23,7 @@ import {
   useEntityFilterRequestGuard,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
-import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
+import { useWidgetUrl } from "@/features/widget-url";
 import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch } from "@/store";
@@ -51,8 +50,7 @@ export const AccountRegisterWidget = ({
   const scope = useAccountDetail();
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);
-  const slots = useContext(PageHeaderSlotsContext);
-  const primary = useContext(PrimaryWidgetContext);
+  const controlsInHeader = useControlsInHeader();
   const page = parsePositiveInteger(
     url.read(searchParams, pageKey, [])[0] ?? null,
     1,
@@ -76,10 +74,10 @@ export const AccountRegisterWidget = ({
       </Button>
     ) : null;
   const register = <AccountRegister accountId={scope.accountId} {...paging} />;
-  if (primary === widgetId && slots) {
+  if (controlsInHeader) {
     return (
       <>
-        {slots.actions && createPortal(action, slots.actions)}
+        <WidgetActions>{action}</WidgetActions>
         {register}
       </>
     );

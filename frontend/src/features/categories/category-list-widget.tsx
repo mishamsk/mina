@@ -266,7 +266,7 @@ export const CategoryListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Categories"
-      widgetId={widgetId}
+
       action={
         <Button
           ref={createCategoryButtonRef}

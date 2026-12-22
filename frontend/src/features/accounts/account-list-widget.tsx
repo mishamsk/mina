@@ -1,6 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useContext, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -11,12 +10,16 @@ import {
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
-import { PageHeaderSlotsContext } from "@/features/app-shell";
+import {
+  useControlsInHeader,
+  WidgetActions,
+  WidgetToolbar,
+} from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
+import { useWidgetUrl } from "@/features/widget-url";
 import type {
   AccountListWidgetConfig,
   WidgetProps,
@@ -39,9 +42,8 @@ interface Notice {
 
 /**
  * The chart of accounts as a page widget: toolbar, tree, editor, restructure
- * dialog and notices. As the page's primary widget it renders its New account
- * action and toolbar into the route's header slots when offered, otherwise
- * inline in its own block.
+ * dialog and notices. Its New account action and toolbar go to the page
+ * header when it is offered the slots, otherwise inline in its own block.
  */
 export const AccountListWidget = ({
   config,
@@ -49,12 +51,7 @@ export const AccountListWidget = ({
 }: WidgetProps<AccountListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
-  const offeredHeaderSlots = useContext(PageHeaderSlotsContext);
-  // Only the primary widget on a page that offers slots renders into the header; a slot still null waits for its first commit.
-  const headerSlots =
-    useContext(PrimaryWidgetContext) === widgetId
-      ? offeredHeaderSlots
-      : undefined;
+  const controlsInHeader = useControlsInHeader();
   const filters = readAccountListFilters(searchParams, widgetUrl, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({
@@ -277,18 +274,16 @@ export const AccountListWidget = ({
     </>
   );
 
-  return headerSlots ? (
+  return controlsInHeader ? (
     <>
-      {headerSlots.actions
-        ? createPortal(newAccountAction, headerSlots.actions)
-        : null}
-      {headerSlots.toolbar ? createPortal(toolbar, headerSlots.toolbar) : null}
+      <WidgetActions>{newAccountAction}</WidgetActions>
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
       {body}
     </>
   ) : (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {toolbar}
+        <WidgetToolbar>{toolbar}</WidgetToolbar>
         {newAccountAction}
       </div>
       {body}

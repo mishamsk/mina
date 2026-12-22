@@ -1,6 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useCallback, useContext, useMemo } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useMemo } from "react";
 
 import {
   apiErrorMessage,
@@ -10,11 +9,14 @@ import {
   type JournalRecord,
   type Transaction,
 } from "@/api";
-import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
-import { PageHeaderSlotsContext } from "@/features/app-shell";
+import {
+  useControlsInHeader,
+  WidgetActions,
+  WidgetToolbar,
+} from "@/features/app-shell";
 import type {
   TransactionsFullConfig,
   WidgetProps,
@@ -49,16 +51,15 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
  * date jump, Edit mode, inline amounts and detail, on the bare Transactions
- * list parameters. It renders New transaction and its toolbar into the route's
- * header slots when offered, otherwise inline in its own block.
+ * list parameters. Its New transaction action and toolbar go to the page header
+ * when it is offered the slots, otherwise inline in its own block.
  */
 export const TransactionsBrowserWidget = ({
   config,
 }: WidgetProps<TransactionsFullConfig>) => {
   const { searchParams, setSearchParams, ready } =
     useTransactionListUrl(config);
-  // A slot still null waits for its first commit.
-  const headerSlots = useContext(PageHeaderSlotsContext);
+  const controlsInHeader = useControlsInHeader();
   const filters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -459,18 +460,16 @@ export const TransactionsBrowserWidget = ({
     </div>
   );
 
-  return headerSlots ? (
+  return controlsInHeader ? (
     <>
-      {headerSlots.actions
-        ? createPortal(newTransactionAction, headerSlots.actions)
-        : null}
-      {headerSlots.toolbar ? createPortal(toolbar, headerSlots.toolbar) : null}
+      <WidgetActions>{newTransactionAction}</WidgetActions>
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
       {body}
     </>
   ) : (
     <div className="roomy-shell:overflow-y-auto flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <MobileTableControls>{toolbar}</MobileTableControls>
+        <WidgetToolbar>{toolbar}</WidgetToolbar>
         {newTransactionAction}
       </div>
       {body}
