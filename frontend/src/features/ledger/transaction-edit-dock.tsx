@@ -488,11 +488,16 @@ const AccountReplaceEditor = ({
           id="edit-dock-account-source"
           label="Common source account"
           loadKey={sourceLoadKey}
-          loadOptions={accountPickerLoader({
-            context: "bulk_source",
-            include_hidden: includeHidden,
-            transaction_ids: transactionIds,
-          })}
+          // An emptied selection closes the editor on the next frame; search nothing meanwhile.
+          loadOptions={
+            transactionIds.length === 0
+              ? undefined
+              : accountPickerLoader({
+                  context: "bulk_source",
+                  include_hidden: includeHidden,
+                  transaction_ids: transactionIds,
+                })
+          }
           options={[
             ...[...maps.accountsById.values()].map(accountPickerOption),
             ...(sourcePickerOption ? [sourcePickerOption] : []),
@@ -512,7 +517,7 @@ const AccountReplaceEditor = ({
           label="Compatible replacement account"
           loadKey={replacementLoadKey}
           loadOptions={
-            sourceAccountId === undefined
+            sourceAccountId === undefined || transactionIds.length === 0
               ? undefined
               : accountPickerLoader({
                   context: "bulk_replacement",

@@ -182,7 +182,8 @@ export const ReportPreview = ({
         onRetryRefresh={retryLookups}
         onPostTransaction={noopAsync}
         onSetEditMode={noop}
-        onSelectRange={noop}
+        onExtendSelection={noop}
+        onSelectPage={noop}
         onTogglePageSelection={noop}
         onToggleSelection={noop}
         onUpdateTransactionAmount={() => Promise.resolve(false)}

@@ -76,8 +76,6 @@ interface TransactionBrowserToolbarProps {
     classes: TransactionFilters["classes"],
   ) => void;
   readonly selectableCount: number;
-  /** Rows await a fresh result; Select page stays mounted but ignores activation. */
-  readonly selectPagePending?: boolean;
   readonly selectedCount: number;
   readonly sort: TransactionSort;
   readonly sortDirection: TransactionSortDirection;
@@ -112,7 +110,6 @@ export const TransactionBrowserToolbar = ({
   onToggleAmountDisplayMode,
   onTransactionClassesChange,
   selectableCount,
-  selectPagePending = false,
   selectedCount,
   sort,
   sortDirection,
@@ -223,25 +220,28 @@ export const TransactionBrowserToolbar = ({
             </span>{" "}
             selected
           </span>
-          {selectableCount > 0 || selectPagePending ? (
-            <AppTooltip
-              asChild
-              hoverOnly
-              label="Select page · Cmd/Ctrl+A (outside text fields, in the transaction table or dock)"
+          {/* Stays mounted so focus survives a reread that leaves nothing selectable. */}
+          <AppTooltip
+            asChild
+            hoverOnly
+            label={
+              selectableCount > 0
+                ? "Select page · Cmd/Ctrl+A (outside text fields, in the transaction table or dock)"
+                : "No selectable transactions on this page"
+            }
+          >
+            <Button
+              ref={selectPageButtonRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-disabled={selectableCount === 0 || undefined}
+              onClick={selectableCount > 0 ? onSelectPage : undefined}
             >
-              <Button
-                ref={selectPageButtonRef}
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-disabled={selectPagePending || undefined}
-                onClick={selectPagePending ? undefined : onSelectPage}
-              >
-                <Check aria-hidden="true" />
-                Select page
-              </Button>
-            </AppTooltip>
-          ) : null}
+              <Check aria-hidden="true" />
+              Select page
+            </Button>
+          </AppTooltip>
           {selectedCount > 0 ? (
             <AppTooltip
               asChild

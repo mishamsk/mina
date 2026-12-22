@@ -101,6 +101,29 @@ interface Notice {
 
 export type TransactionAmountDisplayMode = "native" | "usd";
 
+/** Selected row IDs and the range anchor, which is the last toggled row. */
+interface TransactionSelection {
+  readonly anchor?: number;
+  readonly ids: ReadonlySet<number>;
+}
+
+const emptySelection: TransactionSelection = { ids: new Set() };
+
+// Keeps only rows of the editable result; the anchor goes with an empty selection.
+const pruneSelection = (
+  selection: TransactionSelection,
+  selectable: ReadonlyMap<number, Transaction>,
+): TransactionSelection => {
+  const ids = Array.from(selection.ids).filter((id) => selectable.has(id));
+  const anchor =
+    selection.anchor !== undefined && selectable.has(selection.anchor)
+      ? selection.anchor
+      : undefined;
+  if (ids.length === selection.ids.size && anchor === selection.anchor)
+    return selection;
+  return ids.length ? { anchor, ids: new Set(ids) } : emptySelection;
+};
+
 interface UseTransactionBrowserPageOptions {
   readonly ready: boolean;
   readonly memberScope?: string;
@@ -137,21 +160,10 @@ export const useTransactionBrowserPage = ({
   const [notice, setNotice] = useState<Notice | undefined>();
   const [amountDisplayMode, setAmountDisplayMode] =
     useState<TransactionAmountDisplayMode>("native");
-  const [selectedTransactionIds, setSelectedTransactionIds] = useState<
-    ReadonlySet<number>
-  >(() => new Set());
+  const [selection, setSelection] =
+    useState<TransactionSelection>(emptySelection);
   const clearTransactionSelection = useCallback(() => {
-    setSelectedTransactionIds(new Set());
-  }, []);
-  const removeSelectedTransaction = useCallback((transactionId: number) => {
-    setSelectedTransactionIds((current) => {
-      if (!current.has(transactionId)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.delete(transactionId);
-      return next;
-    });
+    setSelection(emptySelection);
   }, []);
   const pendingProjectionConfirmationIds = useSyncExternalStore(
     subscribePendingPostedRecurringDefinitionConfirmations,
@@ -269,7 +281,8 @@ export const useTransactionBrowserPage = ({
   useEffect(() => {
     if (editRequestKey) revalidatePage();
   }, [editRequestKey, revalidatePage]);
-  // Retained rows provide continuity only. Recheck the same revision at event time.
+  // The editable result is the live request's server result read after Edit reached it, with no local patch, pending
+  // reread or failure since. Only its active rows are selectable or written; every event rechecks it.
   const editablePage =
     editMode &&
     displayedSnapshot === pageResource.freshSnapshot &&
@@ -294,24 +307,23 @@ export const useTransactionBrowserPage = ({
       ),
     [editablePage],
   );
-  const selectedTransactions = useMemo(
-    () =>
-      Array.from(selectedTransactionIds).flatMap((id) => {
-        const row = selectableTransactions.get(id);
-        return row ? [row] : [];
-      }),
-    [selectedTransactionIds, selectableTransactions],
-  );
+  // Between editable results the selection stays visible, but nothing can be selected or written.
+  const selectedTransactions = useMemo(() => {
+    const rows = new Map(
+      (transactions ?? []).map((row) => [row.transaction_id, row]),
+    );
+    return Array.from(selection.ids).flatMap((id) => {
+      const row = rows.get(id);
+      return row ? [row] : [];
+    });
+  }, [selection.ids, transactions]);
+  // A list change clears the selection; each editable result of the same list prunes it and its anchor.
   if (selectionPage !== previousSelectionPage) {
     setPreviousSelectionPage(selectionPage);
-    if (selectedTransactionIds.size) setSelectedTransactionIds(new Set());
-  } else if (
-    editablePage &&
-    selectedTransactions.length !== selectedTransactionIds.size
-  ) {
-    setSelectedTransactionIds(
-      new Set(selectedTransactions.map((row) => row.transaction_id)),
-    );
+    if (selection !== emptySelection) setSelection(emptySelection);
+  } else if (editablePage) {
+    const pruned = pruneSelection(selection, selectableTransactions);
+    if (pruned !== selection) setSelection(pruned);
   }
   // Projected lists echo every explicit offset, even beyond the last row.
   // A corrected offset means the server now treats this anchor as historical.
@@ -427,36 +439,54 @@ export const useTransactionBrowserPage = ({
   const toggleTransactionSelection = useCallback(
     (id: number) => {
       if (!isCurrentResult() || !selectableTransactions.has(id)) return;
-      setSelectedTransactionIds((current) => {
-        const next = new Set(current);
-        if (!next.delete(id)) next.add(id);
-        return next;
+      setSelection((current) => {
+        const ids = new Set(current.ids);
+        if (!ids.delete(id)) ids.add(id);
+        return ids.size ? { anchor: id, ids } : emptySelection;
       });
     },
     [isCurrentResult, selectableTransactions],
   );
   const selectPageTransactions = useCallback(() => {
-    if (isCurrentResult())
-      setSelectedTransactionIds(new Set(selectableTransactions.keys()));
+    if (!isCurrentResult() || !selectableTransactions.size) return;
+    setSelection((current) => ({
+      anchor: current.anchor,
+      ids: new Set(selectableTransactions.keys()),
+    }));
   }, [isCurrentResult, selectableTransactions]);
-  const selectTransactionRange = useCallback(
-    (ids: readonly number[]) => {
+  // Selects the selectable rows between the anchor and the target; without an anchor the fallback row starts the range.
+  const extendTransactionSelection = useCallback(
+    (id: number, fallbackAnchor?: number) => {
       if (!isCurrentResult()) return;
-      setSelectedTransactionIds(
-        new Set(ids.filter((id) => selectableTransactions.has(id))),
-      );
+      const rows = Array.from(selectableTransactions.keys());
+      setSelection((current) => {
+        const anchor = [current.anchor, fallbackAnchor].find(
+          (candidate) =>
+            candidate !== undefined && selectableTransactions.has(candidate),
+        );
+        // Walking onto a row that cannot be selected keeps where the range started.
+        if (!selectableTransactions.has(id))
+          return anchor === current.anchor ? current : { ...current, anchor };
+        if (anchor === undefined) return { anchor: id, ids: new Set([id]) };
+        const from = rows.indexOf(anchor);
+        const to = rows.indexOf(id);
+        return {
+          anchor,
+          ids: new Set(rows.slice(Math.min(from, to), Math.max(from, to) + 1)),
+        };
+      });
     },
     [isCurrentResult, selectableTransactions],
   );
   const togglePageTransactionSelection = useCallback(() => {
-    if (selectedTransactionIds.size === selectableTransactions.size)
+    if (selection.ids.size === selectableTransactions.size)
       clearTransactionSelection();
     else selectPageTransactions();
   }, [
     clearTransactionSelection,
     selectPageTransactions,
     selectableTransactions,
-    selectedTransactionIds,
+    selection.ids,
   ]);
 
   const deleteTransactionFromRow = useCallback(
@@ -847,25 +877,15 @@ export const useTransactionBrowserPage = ({
         transaction.transaction_id,
         result.data,
         [transaction],
-        {
-          onPageRefresh: (visible) => {
-            if (!visible) {
-              removeSelectedTransaction(transaction.transaction_id);
-            }
-            onPageRefresh?.(visible);
-          },
-        },
+        { onPageRefresh },
       );
-      if (!rowRemainsVisible) {
-        removeSelectedTransaction(transaction.transaction_id);
-      }
       await detail.refreshSelectedTransactionDetail(
         transaction.transaction_id,
         result.data,
       );
       return rowRemainsVisible;
     },
-    [detail, displayedPageParams, removeSelectedTransaction],
+    [detail, displayedPageParams],
   );
 
   const discardTransactionAmountConflict = useCallback(
@@ -875,17 +895,10 @@ export const useTransactionBrowserPage = ({
         transaction.transaction_id,
         transaction,
         [],
-        {
-          onPageRefresh: (rowRemainsVisible) => {
-            if (!rowRemainsVisible) {
-              removeSelectedTransaction(transaction.transaction_id);
-            }
-            onPageRefresh?.(rowRemainsVisible);
-          },
-        },
+        { onPageRefresh },
       );
     },
-    [displayedPageParams, removeSelectedTransaction],
+    [displayedPageParams],
   );
 
   const requireCurrentSelection = useCallback(
@@ -916,17 +929,6 @@ export const useTransactionBrowserPage = ({
           [update.replacementAccountId],
         );
         if (!pageRefresh.refreshed) {
-          const replacedTransactionIds = new Set(
-            transactions.map((transaction) => transaction.transaction_id),
-          );
-          setSelectedTransactionIds(
-            (current) =>
-              new Set(
-                Array.from(current).filter(
-                  (id) => !replacedTransactionIds.has(id),
-                ),
-              ),
-          );
           showNotice(
             `${result.data.updated_transaction_count} transaction${result.data.updated_transaction_count === 1 ? "" : "s"} updated · ${result.data.updated_record_count} record${result.data.updated_record_count === 1 ? "" : "s"} replaced`,
           );
@@ -996,7 +998,6 @@ export const useTransactionBrowserPage = ({
         noLongerVisibleCount = qualifyingTransactions.filter(
           (transaction) => !visibleIds.has(transaction.transaction_id),
         ).length;
-        if (!pageRefresh.refreshed) setSelectedTransactionIds(new Set());
       }
 
       showNotice(
@@ -1070,11 +1071,10 @@ export const useTransactionBrowserPage = ({
           return refreshed.data;
         }),
       );
-      const pageRefresh = await refreshTransactionPageAfterEditModeSave(
+      await refreshTransactionPageAfterEditModeSave(
         displayedPageParams,
         updatedTransactions,
       );
-      if (!pageRefresh.refreshed) setSelectedTransactionIds(new Set());
       showNotice(
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
@@ -1238,22 +1238,12 @@ export const useTransactionBrowserPage = ({
         ? retryPage
         : undefined,
     pageStale: pageResource.stale,
+    extendTransactionSelection,
     selectPageTransactions,
-    selectTransactionRange,
-    selectedTransactionIds: editablePage
-      ? selectedTransactionIds
-      : new Set<number>(),
-    // A retained selection awaiting a fresh result keeps its anchor and dock editor; writes stay blocked meanwhile.
-    selectionSuspended:
-      editMode && !editablePage && selectedTransactionIds.size > 0,
+    selectedTransactionIds: selection.ids,
     selectedTransactions,
     selectableTransactions,
-    // Retained rows keep Select page mounted, but inert, until the fresh result makes them eligible.
-    selectPagePending:
-      editMode &&
-      !editablePage &&
-      !refreshErrorMessage &&
-      Boolean(transactions?.some((row) => row.lifecycle_status === "active")),
+    selectionAnchorId: selection.anchor,
     amountEditPage: editablePage ? selectionPage : undefined,
     setPage,
     setPageSize,

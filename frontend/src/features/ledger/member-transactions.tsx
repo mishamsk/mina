@@ -269,7 +269,6 @@ export const MemberTransactions = ({
           onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
           onTransactionClassesChange={setTransactionClassFilters}
           selectableCount={browser.selectableTransactions.size}
-          selectPagePending={browser.selectPagePending}
           selectedCount={browser.selectedTransactionIds.size}
           sort={browser.sort}
           sortDirection={browser.sortDirection}
@@ -365,7 +364,8 @@ export const MemberTransactions = ({
               captureTransactionEntryLaunchContext(),
             );
           }}
-          onSelectRange={browser.selectTransactionRange}
+          onExtendSelection={browser.extendTransactionSelection}
+          onSelectPage={browser.selectPageTransactions}
           onTogglePageSelection={browser.togglePageTransactionSelection}
           onToggleSelection={browser.toggleTransactionSelection}
           onUpdateTransactionAmount={browser.updateTransactionAmount}
@@ -378,13 +378,13 @@ export const MemberTransactions = ({
           page={browser.page}
           pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
-          selectionSuspended={browser.selectionSuspended}
           pageSize={browser.pageSize}
           onRetryRefresh={browser.retryPageLoad}
           refreshErrorMessage={browser.refreshErrorMessage}
           selectableTransactions={browser.selectableTransactions}
           selectedTransactionIds={browser.selectedTransactionIds}
           selectedTransactions={browser.selectedTransactions}
+          selectionAnchorId={browser.selectionAnchorId}
           totalCount={browser.totalCount}
           transactions={browser.transactions}
         />

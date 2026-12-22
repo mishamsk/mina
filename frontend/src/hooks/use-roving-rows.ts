@@ -22,6 +22,17 @@ export interface RovingRowsEntryFocus {
   readonly rowIndex?: number;
 }
 
+/** Scrolls a table row into view below its sticky header, honoring the row's own scroll margins. */
+export const scrollRowIntoView = (row: HTMLTableRowElement): void => {
+  const header = row.closest("table")?.tHead;
+  const scrollMarginTop = row.style.scrollMarginTop;
+  if (header && getComputedStyle(header).position === "sticky") {
+    row.style.scrollMarginTop = `${header.getBoundingClientRect().height}px`;
+  }
+  row.scrollIntoView({ block: "nearest" });
+  row.style.scrollMarginTop = scrollMarginTop;
+};
+
 export function useRovingRows({
   containerRef,
   rowSelector,
@@ -177,13 +188,7 @@ export function useRovingRows({
       const row = rows[nextIndex];
       if (!row) return;
       setActiveIndex(nextIndex);
-      const header = row.closest("table")?.tHead;
-      const scrollMarginTop = row.style.scrollMarginTop;
-      if (header && getComputedStyle(header).position === "sticky") {
-        row.style.scrollMarginTop = `${header.getBoundingClientRect().height}px`;
-      }
-      row.scrollIntoView({ block: "nearest" });
-      row.style.scrollMarginTop = scrollMarginTop;
+      scrollRowIntoView(row);
       row.focus({ preventScroll: true });
       onActiveChange?.(nextIndex, row, event);
     },

@@ -329,6 +329,20 @@ export const updateDisplayedTransactionPage = (
   );
 };
 
+const transactionPageChanged = (
+  previous: TransactionPageSnapshot | undefined,
+  totalCount: number | undefined,
+  transactions: readonly Transaction[],
+): boolean =>
+  !previous ||
+  previous.totalCount !== totalCount ||
+  previous.transactions.length !== transactions.length ||
+  previous.transactions.some(
+    (row, index) =>
+      row.transaction_id !== transactions[index]?.transaction_id ||
+      row.etag !== transactions[index]?.etag,
+  );
+
 export const setRefreshedTransactionPage = (
   params: TransactionsPageParams,
   offset: number,
@@ -358,6 +372,14 @@ export const setRefreshedTransactionPage = (
       }
       delete refreshFailedPageKeys[key];
       delete stalePageKeys[key];
+      // A changed result means the ledger moved, so other cached pages reread before they are shown as current.
+      if (
+        transactionPageChanged(pageAtRefreshStart, totalCount, transactions)
+      ) {
+        for (const otherKey of Object.keys(state.pages)) {
+          if (otherKey !== key) stalePageKeys[otherKey] = true;
+        }
+      }
       const lastLoadedPageKey = state.lastLoadedPageKey ?? key;
 
       return {

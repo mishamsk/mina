@@ -146,6 +146,7 @@ export const useTransactionsResource = (
   }
   const lookups = useLedgerLookupsView();
   const [pageRetryToken, setPageRetryToken] = useState(0);
+  const [revalidateToken, setRevalidateToken] = useState(0);
   // The server's civil day decides whether paging needs the projected sequence.
   const anchorDate =
     pending || params.filterError ? undefined : params.anchorDate;
@@ -299,6 +300,7 @@ export const useTransactionsResource = (
     page.stale,
     pageRetryToken,
     requestKey,
+    revalidateToken,
   ]);
 
   useEffect(() => {
@@ -319,12 +321,16 @@ export const useTransactionsResource = (
     setPageRetryToken((current) => current + 1);
   }, [anchor?.error, pageKey, params]);
 
-  // Rereads a loaded page through the ordinary stale refresh, keeping its rows on screen meanwhile.
+  // Rereads a loaded page through the ordinary stale refresh, keeping its rows on screen meanwhile. A page whose reread
+  // already failed reads again.
   const revalidatePage = useCallback(() => {
     const snapshot = getTransactionsSnapshot();
     const currentPage = snapshot.pages[pageKey];
-    if (currentPage && !snapshot.stalePageKeys[pageKey]) {
+    if (!currentPage) return;
+    if (!snapshot.stalePageKeys[pageKey]) {
       markTransactionPageStale(params, currentPage);
+    } else if (snapshot.pageErrors[pageKey]) {
+      setRevalidateToken((current) => current + 1);
     }
   }, [pageKey, params]);
 

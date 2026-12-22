@@ -55,7 +55,7 @@ import {
 } from "@/features/recurring";
 import { transactionTemplateRecordsFromTransaction } from "@/features/templates";
 import { useElementOverflow } from "@/hooks/use-element-overflow";
-import { useRovingRows } from "@/hooks/use-roving-rows";
+import { scrollRowIntoView, useRovingRows } from "@/hooks/use-roving-rows";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import type { LedgerLookupsSnapshot } from "@/store";
@@ -201,7 +201,12 @@ interface TransactionBrowserProps {
     transaction: Transaction,
     opener?: HTMLElement,
   ) => void;
-  readonly onSelectRange: (transactionIds: readonly number[]) => void;
+  /** Selects the selectable rows from the anchor, or from the fallback row without one, to the target. */
+  readonly onExtendSelection: (
+    transactionId: number,
+    fallbackAnchorId?: number,
+  ) => void;
+  readonly onSelectPage: () => void;
   readonly onTogglePageSelection: () => void;
   readonly onToggleSelection: (transactionId: number) => void;
   readonly onUpdateTransactionAmount: (
@@ -224,14 +229,13 @@ interface TransactionBrowserProps {
   ) => Promise<void>;
   readonly page: number;
   readonly pageStale?: boolean;
-  /** A retained selection awaits a fresh result; its anchor and dock editor survive. */
-  readonly selectionSuspended?: boolean;
   readonly pageSize: number;
   readonly refreshErrorMessage: string | undefined;
   readonly amountEditPage?: string;
   readonly selectableTransactions: ReadonlyMap<number, Transaction>;
   readonly selectedTransactionIds: ReadonlySet<number>;
   readonly selectedTransactions: readonly Transaction[];
+  readonly selectionAnchorId?: number;
   readonly totalCount: number | undefined;
   readonly transactions: readonly Transaction[] | undefined;
 }
@@ -657,7 +661,8 @@ export const TransactionBrowser = ({
   onRecoverTransactionAmountConflict,
   onSetEditMode,
   onSplitTransaction,
-  onSelectRange,
+  onExtendSelection,
+  onSelectPage,
   onTogglePageSelection,
   onToggleSelection,
   onUpdateTransactionAmount,
@@ -665,13 +670,13 @@ export const TransactionBrowser = ({
   onUpdateTransactionsEditRecordState,
   page,
   pageStale = false,
-  selectionSuspended = false,
   pageSize,
   refreshErrorMessage,
   amountEditPage,
   selectableTransactions,
   selectedTransactionIds,
   selectedTransactions,
+  selectionAnchorId,
   totalCount,
   transactions,
 }: TransactionBrowserProps) => {
@@ -767,7 +772,6 @@ export const TransactionBrowser = ({
   }
   const previousEditModeRef = useRef(editMode);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const selectionAnchorIdRef = useRef<number | null>(null);
   const deletedRowFocusIndexRef = useRef<number | undefined>(undefined);
   const retainedRowFocusTransactionIdRef = useRef<number | undefined>(
     undefined,
@@ -948,47 +952,6 @@ export const TransactionBrowser = ({
       ? "indeterminate"
       : false;
 
-  const rangeTransactionIds = useCallback(
-    (targetTransactionId: number): readonly number[] => {
-      const anchorTransactionId = selectionAnchorIdRef.current;
-      const anchorIndex = visibleTransactions.findIndex(
-        (transaction) => transaction.transaction_id === anchorTransactionId,
-      );
-      const targetIndex = visibleTransactions.findIndex(
-        (transaction) => transaction.transaction_id === targetTransactionId,
-      );
-      if (targetIndex < 0) {
-        return [];
-      }
-      if (anchorIndex < 0) {
-        selectionAnchorIdRef.current = targetTransactionId;
-        return [targetTransactionId];
-      }
-
-      const start = Math.min(anchorIndex, targetIndex);
-      const end = Math.max(anchorIndex, targetIndex);
-      return visibleTransactions
-        .slice(start, end + 1)
-        .map((transaction) => transaction.transaction_id);
-    },
-    [visibleTransactions],
-  );
-
-  const toggleRowSelection = useCallback(
-    (transactionId: number) => {
-      selectionAnchorIdRef.current = transactionId;
-      onToggleSelection(transactionId);
-    },
-    [onToggleSelection],
-  );
-
-  const selectRowRange = useCallback(
-    (transactionId: number) => {
-      onSelectRange(rangeTransactionIds(transactionId));
-    },
-    [onSelectRange, rangeTransactionIds],
-  );
-
   const rowProps = useRovingRows({
     containerRef: rootRef,
     rowSelector: transactionRowSelector,
@@ -1029,8 +992,8 @@ export const TransactionBrowser = ({
       if (!editMode) onOpenTransaction(transaction, row);
       else if (selectableTransactions.has(transaction.transaction_id)) {
         if (event.key === " " && event.shiftKey)
-          selectRowRange(transaction.transaction_id);
-        else toggleRowSelection(transaction.transaction_id);
+          onExtendSelection(transaction.transaction_id);
+        else onToggleSelection(transaction.transaction_id);
       }
     },
     onActiveChange: (index, _row, event) => {
@@ -1046,14 +1009,8 @@ export const TransactionBrowser = ({
           event.currentTarget.dataset.transactionId,
       );
       const next = visibleTransactions[index];
-      if (
-        selectionAnchorIdRef.current === null &&
-        previous &&
-        selectableTransactions.has(previous.transaction_id)
-      )
-        selectionAnchorIdRef.current = previous.transaction_id;
-      if (next && selectableTransactions.has(next.transaction_id))
-        selectRowRange(next.transaction_id);
+      if (next)
+        onExtendSelection(next.transaction_id, previous?.transaction_id);
     },
   });
 
@@ -1082,7 +1039,7 @@ export const TransactionBrowser = ({
         (rootRef.current?.contains(activeElement) || editControlsFocused)
       ) {
         event.preventDefault();
-        onSelectRange(Array.from(selectableTransactions.keys()));
+        onSelectPage();
         return;
       }
       if (event.key === "Escape" && !event.defaultPrevented) {
@@ -1095,10 +1052,10 @@ export const TransactionBrowser = ({
               transactionRowSelector,
             );
             const selectionAnchorRow =
-              selectionAnchorIdRef.current === null
+              selectionAnchorId === undefined
                 ? null
                 : rootRef.current?.querySelector<HTMLTableRowElement>(
-                    `[data-transaction-id="${selectionAnchorIdRef.current}"]`,
+                    `[data-transaction-id="${selectionAnchorId}"]`,
                   );
             const focusTarget =
               activeRow ??
@@ -1121,18 +1078,13 @@ export const TransactionBrowser = ({
     activeEditDock,
     onClearSelection,
     onSetEditMode,
-    onSelectRange,
-    selectableTransactions,
+    onSelectPage,
     selectedCount,
+    selectionAnchorId,
   ]);
 
   useEffect(() => {
-    selectionAnchorIdRef.current = null;
-  }, [page, pageSize]);
-
-  useEffect(() => {
-    if (selectedCount === 0 && !selectionSuspended) {
-      selectionAnchorIdRef.current = null;
+    if (selectedCount === 0) {
       const frame = window.requestAnimationFrame(() => {
         setActiveEditDock(undefined);
       });
@@ -1140,20 +1092,19 @@ export const TransactionBrowser = ({
         window.cancelAnimationFrame(frame);
       };
     }
-  }, [selectedCount, selectionSuspended]);
+  }, [selectedCount]);
 
-  // A reread can move a focused invalid draft, such as a conflict that left the filter; keep it and its warning in view.
+  // A reread can move the focused amount, such as a conflict that left the filter or a retry that returned; keep its
+  // row, warning included, in view and clear of the compact toolbar.
   useLayoutEffect(() => {
     const active = document.activeElement;
-    if (
+    const row =
       active instanceof HTMLInputElement &&
-      active.getAttribute("aria-invalid") === "true" &&
+      active.matches("input[data-testid$='-amount-input']") &&
       rootRef.current?.contains(active)
-    ) {
-      active
-        .closest("[data-testid$='-amount-input-wrap']")
-        ?.scrollIntoView({ block: "nearest" });
-    }
+        ? active.closest<HTMLTableRowElement>(transactionRowSelector)
+        : null;
+    if (row) scrollRowIntoView(row);
   }, [visibleTransactions]);
 
   const closeDeleteConfirmation = () => {
@@ -1565,7 +1516,12 @@ export const TransactionBrowser = ({
       <TransactionEditDock
         activeEditor={activeEditDock}
         accountReplaceBlocked={amountDraftRetained}
-        blocked={amountSaveBlocksDock || pendingDockTransactionIds.size > 0}
+        // Nothing is selectable until an editable result exists, so a visible selection waits for it.
+        blocked={
+          amountSaveBlocksDock ||
+          pendingDockTransactionIds.size > 0 ||
+          selectableTransactions.size === 0
+        }
         maps={maps}
         onApply={applyEditDockUpdate}
         onEditorChange={changeActiveEditDock}
@@ -2029,9 +1985,9 @@ export const TransactionBrowser = ({
                             return;
                           }
                           if (event.shiftKey) {
-                            selectRowRange(transaction.transaction_id);
+                            onExtendSelection(transaction.transaction_id);
                           } else {
-                            toggleRowSelection(transaction.transaction_id);
+                            onToggleSelection(transaction.transaction_id);
                           }
                           return;
                         }
@@ -2049,11 +2005,9 @@ export const TransactionBrowser = ({
                               onClick={(event) => {
                                 event.stopPropagation();
                                 if (event.shiftKey) {
-                                  selectRowRange(transaction.transaction_id);
+                                  onExtendSelection(transaction.transaction_id);
                                 } else {
-                                  toggleRowSelection(
-                                    transaction.transaction_id,
-                                  );
+                                  onToggleSelection(transaction.transaction_id);
                                 }
                               }}
                             />
