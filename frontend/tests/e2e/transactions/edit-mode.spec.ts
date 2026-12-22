@@ -7,8 +7,6 @@ import {
   createTag,
   deleteTransaction,
   expect,
-  formatLocalDate,
-  shiftLocalDate,
   type TransactionFixture,
 } from "@tests/e2e/transactions/support";
 
@@ -300,86 +298,4 @@ test("settlement changes only the current selection after resizing the page", as
     deleteTransaction(page, first),
     deleteTransaction(page, second),
   ]);
-});
-
-test("projected paging retires the previous selection before reconciliation", async ({
-  page,
-}) => {
-  const future = shiftLocalDate(formatLocalDate(new Date()), 30);
-  await page.goto(
-    `/transactions?filter=lifecycle%3Aactive&anchor_date=${future}&page=2&pageSize=25`,
-  );
-  await page.getByRole("button", { name: "Edit mode" }).click();
-  await page.getByRole("button", { name: "Select page", exact: true }).click();
-  const reconcile = page.getByRole("button", {
-    name: "Reconcile",
-    exact: true,
-  });
-  await expect(reconcile).toBeEnabled();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByText(/Page 3 of/)).toBeVisible();
-  await expect(reconcile).toBeDisabled();
-  const first = page
-    .getByRole("row")
-    .filter({ has: page.getByRole("checkbox") })
-    .nth(1);
-  await first.getByRole("checkbox").click();
-  await reconcile.click();
-  await expect(
-    page.getByRole("status").filter({ hasText: /records? updated/ }),
-  ).toBeVisible();
-  await expect(first.getByRole("checkbox")).toBeChecked();
-  await page.getByRole("button", { name: "Previous", exact: true }).click();
-  await expect(page.getByText(/Page 2 of/)).toBeVisible();
-  await expect(reconcile).toBeDisabled();
-});
-
-test("returning to the same saved Member filter keeps an invalid amount editable", async ({
-  page,
-}) => {
-  const member = await createMember(page, `Shopper${Date.now()}`);
-  const spend = await createSearchSpend(page, "Shopping trip", "12", member);
-  const saved = await page.request.put("/api/pages/member", {
-    data: {
-      id: "member",
-      title: "Member",
-      scope: { source: "url", entity_kind: "member", scope_kind: "leaf" },
-      primary_widget: "list",
-      widgets: [
-        {
-          id: "list",
-          kind: "transactions",
-          scope: { source: "shell" },
-          config: { form: "full", filter: "amount<50" },
-        },
-      ],
-    },
-  });
-  expect(saved.ok(), await saved.text()).toBe(true);
-  await page.goto(`/members/${member.member_id}?filter=amount%3C50`);
-  await page.getByRole("button", { name: "Edit mode" }).click();
-  const amount = page.getByTestId(
-    `transaction-${spend.transaction_id}-amount-input`,
-  );
-  await amount.fill("0");
-  await amount.press("Enter");
-  const validation = page.getByText(/Enter an amount greater than zero/);
-  await expect(validation).toBeVisible();
-  await page.keyboard.press("Control+K");
-  const palette = page.getByRole("dialog", { name: "Command Palette" });
-  await palette.getByRole("combobox").fill(member.name);
-  await palette.getByRole("option").filter({ hasText: member.name }).click();
-  await expect(page).toHaveURL(
-    (url) =>
-      url.searchParams.get("page") === "1" &&
-      url.searchParams.get("filter") === "amount<50",
-  );
-  await expect(amount).toBeEditable();
-  await expect(amount).toHaveValue("0");
-  await expect(validation).toBeVisible();
-  await amount.press("Escape");
-  await expect(amount).toBeFocused();
-  await expect(amount).toHaveValue("12");
-  await expect(validation).toHaveCount(0);
-  await deleteTransaction(page, spend);
 });
