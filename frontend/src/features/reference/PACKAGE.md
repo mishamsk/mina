@@ -10,7 +10,7 @@
 
 - A mounted reference tree registers row-activation help under its caller-supplied group title only when its caller supplies a destination or activation handler.
 
-- Roomy reference trees use the shared reference table frame and bounded loading/error/empty surfaces; callers provide a shrinking flex slot beneath page headers and banners, and the inner viewport alone scrolls loaded rows. Loading/error wrappers reserve shadow padding without shifting their cards.
+- Roomy reference trees use the shared reference table frame and bounded loading/error/empty surfaces; callers provide a shrinking flex slot beneath page headers and banners, and the inner viewport alone scrolls loaded rows; it is the containing block for absolutely positioned screen-reader labels, so they never extend the page. Loading/error wrappers reserve shadow padding without shifting their cards.
 - Reference lists use the first URL value for scoped search and hidden filters under the [page and widget contract](../../../../docs/frontend-architecture.md#pages-and-widgets). Toolbar writes start from the live browser query so consecutive actions preserve changes made before the router renders.
 - The toolbar pushes a trimmed search on input and retains the typed draft until blur or an explicit reset. Focus and blur alone never write the URL. Widgets supply scoped URL access and defaults so clearing a configured filter sticks. Other callers use bare keys and omit empty search and disabled hidden visibility.
 - The toolbar search field marks its native input for app-shell list-search shortcut resolution, registers List search help for exactly its mounted lifetime, and opts out of browser value-history suggestions so Mina's server-filtered search remains the only search experience.

@@ -224,6 +224,8 @@ interface TransactionBrowserProps {
   ) => Promise<void>;
   readonly page: number;
   readonly pageStale?: boolean;
+  /** A retained selection awaits a fresh result; its anchor and dock editor survive. */
+  readonly selectionSuspended?: boolean;
   readonly pageSize: number;
   readonly refreshErrorMessage: string | undefined;
   readonly amountEditPage?: string;
@@ -663,6 +665,7 @@ export const TransactionBrowser = ({
   onUpdateTransactionsEditRecordState,
   page,
   pageStale = false,
+  selectionSuspended = false,
   pageSize,
   refreshErrorMessage,
   amountEditPage,
@@ -1128,7 +1131,7 @@ export const TransactionBrowser = ({
   }, [page, pageSize]);
 
   useEffect(() => {
-    if (selectedCount === 0) {
+    if (selectedCount === 0 && !selectionSuspended) {
       selectionAnchorIdRef.current = null;
       const frame = window.requestAnimationFrame(() => {
         setActiveEditDock(undefined);
@@ -1137,7 +1140,21 @@ export const TransactionBrowser = ({
         window.cancelAnimationFrame(frame);
       };
     }
-  }, [selectedCount]);
+  }, [selectedCount, selectionSuspended]);
+
+  // A reread can move a focused invalid draft, such as a conflict that left the filter; keep it and its warning in view.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLInputElement &&
+      active.getAttribute("aria-invalid") === "true" &&
+      rootRef.current?.contains(active)
+    ) {
+      active
+        .closest("[data-testid$='-amount-input-wrap']")
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [visibleTransactions]);
 
   const closeDeleteConfirmation = () => {
     if (deleting) {
@@ -1598,6 +1615,98 @@ export const TransactionBrowser = ({
     );
   }
 
+  const paginationFooter = !preview ? (
+    <MobileTableControls order="pagination">
+      <div
+        className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
+        data-testid="transactions-pagination-footer"
+        tabIndex={-1}
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor="transactions-page-size" className="font-medium">
+            Rows
+          </label>
+          <Tooltip {...paginationTooltip}>
+            <Select
+              disabled={amountDraftRetained}
+              value={String(pageSize)}
+              onValueChange={(value) => {
+                if (ready) onPageSizeChange(Number(value));
+              }}
+            >
+              <SelectTrigger
+                aria-disabled={!ready || undefined}
+                className="aria-disabled:border-muted-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0"
+                onPointerDown={(event) => {
+                  if (!ready) event.preventDefault();
+                }}
+                onClick={(event) => {
+                  if (!ready) event.preventDefault();
+                }}
+                onKeyDown={(event) => {
+                  if (!ready && event.key !== "Tab" && event.key !== "Escape")
+                    event.preventDefault();
+                }}
+                id="transactions-page-size"
+                size="compact"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {transactionPageSizeOptions.map((option) => (
+                  <SelectItem key={option} value={String(option)}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Tooltip>
+        </div>
+        <div className="flex items-center gap-3">
+          {loading ? (
+            <span
+              className="text-muted-foreground font-mono text-xs"
+              data-testid="transactions-page-busy"
+              role="status"
+            >
+              Loading
+            </span>
+          ) : null}
+          <span className="text-muted-foreground font-mono text-sm">
+            Page {page}
+            {totalCount === undefined
+              ? ""
+              : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
+          </span>
+          <Tooltip {...pageButtonTooltip}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={pagingPending ? undefined : onPreviousPage}
+              aria-disabled={pagingPending || undefined}
+              disabled={amountDraftRetained || (!pagingPending && page <= 1)}
+            >
+              Previous
+            </Button>
+          </Tooltip>
+          <Tooltip {...pageButtonTooltip}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={pagingPending ? undefined : onNextPage}
+              aria-disabled={pagingPending || undefined}
+              disabled={amountDraftRetained || (!pagingPending && !hasNextPage)}
+            >
+              Next
+            </Button>
+          </Tooltip>
+        </div>
+      </div>
+    </MobileTableControls>
+  ) : null;
+
   if (loading && !transactions) {
     return (
       <div className={stateClassName}>
@@ -1662,6 +1771,8 @@ export const TransactionBrowser = ({
               </Tooltip>
             ) : null}
           </div>
+          {/* A reread can leave a later page past the end; Previous still leads back. */}
+          {page > 1 ? paginationFooter : null}
         </div>
         {editDockSurface}
       </div>
@@ -2604,108 +2715,7 @@ export const TransactionBrowser = ({
             </div>
           ) : null}
 
-          {!preview ? (
-            <MobileTableControls order="pagination">
-              <div
-                className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
-                data-testid="transactions-pagination-footer"
-                tabIndex={-1}
-              >
-                <div className="flex items-center gap-2 text-sm">
-                  <label
-                    htmlFor="transactions-page-size"
-                    className="font-medium"
-                  >
-                    Rows
-                  </label>
-                  <Tooltip {...paginationTooltip}>
-                    <Select
-                      disabled={amountDraftRetained}
-                      value={String(pageSize)}
-                      onValueChange={(value) => {
-                        if (ready) onPageSizeChange(Number(value));
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-disabled={!ready || undefined}
-                        className="aria-disabled:border-muted-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0"
-                        onPointerDown={(event) => {
-                          if (!ready) event.preventDefault();
-                        }}
-                        onClick={(event) => {
-                          if (!ready) event.preventDefault();
-                        }}
-                        onKeyDown={(event) => {
-                          if (
-                            !ready &&
-                            event.key !== "Tab" &&
-                            event.key !== "Escape"
-                          )
-                            event.preventDefault();
-                        }}
-                        id="transactions-page-size"
-                        size="compact"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {transactionPageSizeOptions.map((option) => (
-                          <SelectItem key={option} value={String(option)}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Tooltip>
-                </div>
-                <div className="flex items-center gap-3">
-                  {loading ? (
-                    <span
-                      className="text-muted-foreground font-mono text-xs"
-                      data-testid="transactions-page-busy"
-                      role="status"
-                    >
-                      Loading
-                    </span>
-                  ) : null}
-                  <span className="text-muted-foreground font-mono text-sm">
-                    Page {page}
-                    {totalCount === undefined
-                      ? ""
-                      : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
-                  </span>
-                  <Tooltip {...pageButtonTooltip}>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={pagingPending ? undefined : onPreviousPage}
-                      aria-disabled={pagingPending || undefined}
-                      disabled={
-                        amountDraftRetained || (!pagingPending && page <= 1)
-                      }
-                    >
-                      Previous
-                    </Button>
-                  </Tooltip>
-                  <Tooltip {...pageButtonTooltip}>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={pagingPending ? undefined : onNextPage}
-                      aria-disabled={pagingPending || undefined}
-                      disabled={
-                        amountDraftRetained || (!pagingPending && !hasNextPage)
-                      }
-                    >
-                      Next
-                    </Button>
-                  </Tooltip>
-                </div>
-              </div>
-            </MobileTableControls>
-          ) : null}
+          {paginationFooter}
         </div>
         {editDockSurface}
       </div>

@@ -436,7 +436,7 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto min-h-0 flex-1 overflow-visible"
+        className="reference-table-scroll roomy-shell:overflow-auto relative min-h-0 flex-1 overflow-visible"
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

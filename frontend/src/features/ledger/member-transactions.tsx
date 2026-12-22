@@ -53,7 +53,7 @@ export const MemberTransactions = ({
   readonly config: TransactionsFullConfig;
   readonly member: Member;
 }) => {
-  const memberName = member.name;
+  const memberId = member.member_id;
   const { searchParams, setSearchParams, ready, memberScope } =
     useTransactionListUrl(config, member);
   const urlFilters = useMemo(
@@ -72,8 +72,8 @@ export const MemberTransactions = ({
   const filterRowsEditable =
     ready && transactionFilterRows(pageFilters) !== undefined;
   const filters = useMemo(
-    () => withMemberScope(memberName, urlFilters),
-    [memberName, urlFilters],
+    () => withMemberScope(memberId, urlFilters),
+    [memberId, urlFilters],
   );
   const browser = useTransactionBrowserPage({
     ready,
@@ -378,6 +378,7 @@ export const MemberTransactions = ({
           page={browser.page}
           pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
+          selectionSuspended={browser.selectionSuspended}
           pageSize={browser.pageSize}
           onRetryRefresh={browser.retryPageLoad}
           refreshErrorMessage={browser.refreshErrorMessage}

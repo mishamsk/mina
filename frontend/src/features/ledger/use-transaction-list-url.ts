@@ -17,11 +17,16 @@ import {
   readTransactionFiltersFromSearchParams,
 } from "./transaction-page-position";
 
-export const withMemberScope = (name: string, filters: TransactionFilters) =>
+/** Scopes every request to the route's Member by stable ID, so a rename or reused name never changes its rows. */
+export const withMemberScope = (
+  memberId: number,
+  filters: TransactionFilters,
+) =>
   addRequiredTransactionFilterMembership(
     withoutTransactionFilterMembership(filters, "member"),
     "member",
-    name,
+    `#${memberId}`,
+    true,
   );
 
 export const useTransactionListUrl = (
@@ -48,7 +53,7 @@ export const useTransactionListUrl = (
       const filters = readTransactionFiltersFromSearchParams(prefilled);
       if (filters.filterText) {
         const { filterText } = member
-          ? withMemberScope(member.name, filters)
+          ? withMemberScope(member.member_id, filters)
           : filters;
         if (filterText)
           markTransactionFilterPagesStale(filterText, memberScope);

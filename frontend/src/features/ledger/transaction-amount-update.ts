@@ -6,7 +6,15 @@ import type {
 
 export type AmountSavePageRefresh = (rowRemainsVisible: boolean) => void;
 
-export class TransactionAmountConflictError extends Error {}
+/** A save rejected for a stale revision; latest is the winning revision, when it could be read, that an intentional retry adopts. */
+export class TransactionAmountConflictError extends Error {
+  readonly latest?: Transaction;
+
+  constructor(message: string, latest?: Transaction) {
+    super(message);
+    this.latest = latest;
+  }
+}
 
 const amountWithRecordSign = (record: JournalRecord, amount: string): string =>
   `${record.amount.startsWith("-") ? "-" : ""}${amount}`;

@@ -119,6 +119,8 @@ export const TransactionAmountInput = ({
   const savingRef = useRef(false);
   const skipNextBlurRef = useRef(false);
   const staleConflictRef = useRef(false);
+  // A draft keeps the revision it started from until discard or success; only a genuine conflict adopts its winner.
+  const draftBaseRef = useRef<Transaction | undefined>(undefined);
   const errorId = useId();
   const amount = draftAmount ?? amountFromRecords;
 
@@ -138,6 +140,7 @@ export const TransactionAmountInput = ({
   );
 
   const restore = () => {
+    draftBaseRef.current = undefined;
     onInvalidChange?.(false);
     setDraftAmount(undefined);
     setErrorMessage(undefined);
@@ -180,6 +183,7 @@ export const TransactionAmountInput = ({
           }
         });
       }
+      draftBaseRef.current = undefined;
       onInvalidChange?.(false);
       setDraftAmount(undefined);
       setErrorMessage(undefined);
@@ -208,7 +212,7 @@ export const TransactionAmountInput = ({
     let conflictRetained = staleConflict;
     try {
       const rowRemainsVisible = await onSave(
-        transaction,
+        draftBaseRef.current ?? transaction,
         normalizedAmount,
         (visible) => {
           if (!visible) {
@@ -217,6 +221,7 @@ export const TransactionAmountInput = ({
         },
       );
       successful = true;
+      draftBaseRef.current = undefined;
       setDraftAmount(undefined);
       setStaleConflict(false);
       staleConflictRef.current = false;
@@ -228,6 +233,7 @@ export const TransactionAmountInput = ({
       }
     } catch (error) {
       const conflicted = error instanceof TransactionAmountConflictError;
+      if (conflicted && error.latest) draftBaseRef.current = error.latest;
       conflictRetained = conflictRetained || conflicted;
       setStaleConflict(conflictRetained);
       staleConflictRef.current = conflictRetained;
@@ -307,6 +313,7 @@ export const TransactionAmountInput = ({
             void save();
           }}
           onChange={(event) => {
+            draftBaseRef.current ??= transaction;
             onInvalidChange?.(false);
             setDraftAmount(event.target.value);
             setErrorMessage(undefined);

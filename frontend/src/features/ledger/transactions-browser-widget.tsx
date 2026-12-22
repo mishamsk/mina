@@ -401,6 +401,7 @@ export const TransactionsBrowserWidget = ({
           page={browser.page}
           pagingDisabledReason={browser.pagingDisabledReason}
           pageStale={browser.pageStale}
+          selectionSuspended={browser.selectionSuspended}
           pageSize={browser.pageSize}
           refreshErrorMessage={browser.refreshErrorMessage}
           selectableTransactions={browser.selectableTransactions}

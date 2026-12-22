@@ -1340,16 +1340,19 @@ export const withoutTransactionFilterMembership = (
   );
 };
 
+/** Requires one membership value in every alternative; entityId treats the value as a `#<id>` literal. */
 export const addRequiredTransactionFilterMembership = (
   filters: TransactionFilters,
   field: "account" | "category" | "member" | "tag",
   value: string,
+  entityId = false,
 ): TransactionFilters => {
   const requiredChip = {
     field,
     kind: "membership",
     mode: "any",
     values: [value],
+    ...(entityId ? { entityIdValues: [value] } : {}),
   } as const;
   const rows = transactionFilterRows(filters);
   if (rows) {
@@ -1362,6 +1365,7 @@ export const addRequiredTransactionFilterMembership = (
             chip.field === field &&
             chip.mode !== "none" &&
             chip.values.includes(value) &&
+            (chip.entityIdValues?.includes(value) ?? false) === entityId &&
             !chip.scopedValues?.includes(value) &&
             (chip.mode === "all" || chip.values.length === 1),
         );
@@ -1374,7 +1378,7 @@ export const addRequiredTransactionFilterMembership = (
   if (!filters.expression) return filters;
   return withTransactionFilterExpression(filters, {
     kind: "and",
-    terms: [filters.expression, term(field, ":", value)],
+    terms: [filters.expression, term(field, ":", value, false, entityId)],
   });
 };
 

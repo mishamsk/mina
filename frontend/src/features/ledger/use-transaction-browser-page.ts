@@ -832,6 +832,7 @@ export const useTransactionBrowserPage = ({
             }
             throw new TransactionAmountConflictError(
               "This transaction changed elsewhere. The latest version is shown; review the amount and save again.",
+              refreshed.data,
             );
           }
           throw new TransactionAmountConflictError(
@@ -1242,6 +1243,9 @@ export const useTransactionBrowserPage = ({
     selectedTransactionIds: editablePage
       ? selectedTransactionIds
       : new Set<number>(),
+    // A retained selection awaiting a fresh result keeps its anchor and dock editor; writes stay blocked meanwhile.
+    selectionSuspended:
+      editMode && !editablePage && selectedTransactionIds.size > 0,
     selectedTransactions,
     selectableTransactions,
     // Retained rows keep Select page mounted, but inert, until the fresh result makes them eligible.
