@@ -174,6 +174,20 @@ test("category leaf opens its report and scoped transactions", async ({
       .filter({ hasText: unrelatedMemo }),
   ).toHaveCount(0);
 
+  await preview
+    .locator("[data-transaction-row='true']")
+    .filter({ hasText: memo })
+    .press("Enter");
+  await expect(page).toHaveURL(/[?&]transaction=\d+/);
+  await page.reload();
+  const detail = page.getByTestId("transaction-detail-panel");
+  await expect(
+    detail.getByTestId("transaction-detail-summary-memo"),
+  ).toContainText(memo);
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(page).not.toHaveURL(/transaction=/);
+
   await preview.getByRole("link", { name: "Transactions" }).click();
 
   await expect(page).toHaveURL(/\/transactions\?/);

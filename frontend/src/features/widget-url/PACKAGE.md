@@ -9,7 +9,7 @@
 - The widget host supplies the primary widget id through `PrimaryWidgetContext`; outside a host every widget is prefixed. Kinds may read the same context to decide where their header controls render.
 - Kinds pass canonical values and defaults, element order included, and own normalization and clear encodings, such as one empty value for a cleared selection or search; there is no universal empty-value rule.
 - During a native list definition refresh, `WidgetDefaultsPendingContext` keeps control edits explicit, even clears matching the cached default. Once fresh, writes omit defaults as usual.
-- Neither operation navigates: callers choose push or replace and keep overlay history policy.
+- Neither operation navigates: callers choose push or replace and keep overlay history policy. Callers that manage a key themselves, such as a detail overlay, take its scoped name from `key`.
 
 ## Boundaries
 

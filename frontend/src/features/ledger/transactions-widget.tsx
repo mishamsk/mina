@@ -340,6 +340,10 @@ export const TransactionsWidget = ({
       <TransactionsPreview config={config} resolved={resolved} {...props} />
     );
   return inherited && report ? (
-    <ReportPreview report={report} limit={config.limit} />
+    <ReportPreview
+      report={report}
+      limit={config.limit}
+      widgetId={props.widgetId}
+    />
   ) : null;
 };

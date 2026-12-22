@@ -100,11 +100,11 @@ func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 		`{"id":"categories","title":"Categories","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","width":"full","config":{"economic_intent":"expense","include_hidden":false}}]}`,
 		`{"id":"transactions","title":"Review","primary_widget":"browser","widgets":[{"id":"browser","kind":"transactions","config":{"form":"full","filter":"not category:* and initiated>=-29d","transaction_class":[],"search":"","sort":"updated_at","sort_dir":"asc"}}]}`,
 		`{"id":"account_group","title":"Account group","scope":{"source":"url","entity_kind":"account","scope_kind":"group"},"primary_widget":"register","widgets":[{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"summary","kind":"account_summary","scope":{"source":"shell"},"config":{}}]}`,
-		`{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories","excluded_contributor_id":["category:Food:Groceries"]}}]}`,
-		`{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts","grain":"year"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+		`{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"primary_widget":"recent","widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories","excluded_contributor_id":["category:Food:Groceries"]}}]}`,
+		`{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"primary_widget":"recent","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts","grain":"year"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 		`{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"ledger","widgets":[{"id":"ledger","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"chart","kind":"account_summary","width":"full","scope":{"source":"shell"},"config":{}}]}`,
-		`{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories"}}]}`,
-		`{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"grain":"year","trend":"rolling_sum"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+		`{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"recent","widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories"}}]}`,
+		`{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"primary_widget":"recent","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"grain":"year","trend":"rolling_sum"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 		`{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"tag:*","sort":"created_at"}}]}`,
 	} {
 		var page struct {
@@ -212,6 +212,12 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			id:       "category_group",
 			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories","excluded_contributor_id":["category:Food"]}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 			fragment: "widgets[0].config.excluded_contributor_id[0]",
+		},
+		{
+			name:     "report primary",
+			id:       "tag",
+			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"flow","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+			fragment: `primary_widget: must be "recent" on page "tag"`,
 		},
 		{
 			name:     "missing page scope",

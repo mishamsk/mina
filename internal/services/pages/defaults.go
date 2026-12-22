@@ -96,10 +96,11 @@ var builtinDefinitions = map[string]Definition{
 	},
 }
 
-// entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope.
+// entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope, and the
+// preview is primary so a bare transaction parameter opens its detail.
 func entityReport(id, title string, scope *Scope) Definition {
 	return Definition{
-		ID: id, Title: title, Scope: scope,
+		ID: id, Title: title, Scope: scope, PrimaryWidget: new("recent"),
 		Widgets: []Widget{
 			{ID: "flow", Kind: "flow_report", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8}`)},
