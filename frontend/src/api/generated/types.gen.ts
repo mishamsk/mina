@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1597,17 +1597,17 @@ export type PageDefinition = {
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget;
 
 /**
- * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none.
+ * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.
  */
 export type PageScope = PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
 /**
- * Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+ * Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
  */
-export type PageWidgetScope = PageShellScope | PageFixedLeafScope | PageFixedGroupScope;
+export type PageWidgetScope = PageShellScope | PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
 /**
- * The entity a detail page's route supplies.
+ * An entity read from the URL. A detail page's route supplies it. On Overview and custom pages a leaf ID comes from the query key named by `entity_kind` (`account`, `category`, `tag` or `member`) and a group path from `prefix`; a missing or invalid value stops only the widgets that need it.
  */
 export type PageUrlScope = {
     source: 'url';
@@ -1655,7 +1655,7 @@ export type PageWidgetId = string;
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * The flow report; household unless it inherits a Category or Tag page scope.
+ * The flow report; household unless it inherits a Category or Tag detail page scope. On Overview and custom pages it takes no scope binding, and its selectors fix a selection.
  */
 export type FlowReportPageWidget = {
     id: PageWidgetId;

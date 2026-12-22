@@ -1,6 +1,11 @@
+export { MissingScopeNotice } from "./missing-scope-notice";
 export {
   boundScope,
-  type ResolvedScope,
+  isMissingScope,
+  type MissingScope,
+  scopeUrlKey,
+  scopeUrlKeys,
   ShellScopeContext,
+  UrlInputsContext,
   useBoundScope,
 } from "./page-scope";

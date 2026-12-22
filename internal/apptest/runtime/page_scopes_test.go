@@ -41,6 +41,22 @@ func TestFixedPageScopesRoundTripBesideInheritedAndHouseholdWidgets(t *testing.T
 	requireDefinition(t, "overview with a fixed shell", getPage(t, client, "overview", nil).Definition, overview)
 }
 
+func TestURLPageScopesRoundTripWithoutStoredTargets(t *testing.T) {
+	client := apptest.New(t)
+	definition := `{"id":"custom_trip","title":"Trip",` +
+		`"scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"widgets":[` +
+		`{"id":"trip","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}},` +
+		`{"id":"meals","kind":"transactions","width":"narrow","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"config":{"form":"preview","limit":3,"filter":"class:spend"}},` +
+		`{"id":"companion","kind":"transactions","width":"wide","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"config":{"form":"preview","limit":3}},` +
+		`{"id":"balances","kind":"balances","config":{}}]}`
+	putPage(t, client, "custom_trip", definition)
+	stored := getPage(t, client, "custom_trip", nil)
+	requireDefinition(t, "custom page with URL scopes", stored.Definition, definition)
+	if len(stored.Notices) != 0 {
+		t.Fatalf("notices = %+v, want none: URL inputs name no stored entity", stored.Notices)
+	}
+}
+
 func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
@@ -64,7 +80,8 @@ func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 		body     string
 		fragment string
 	}{
-		{name: "URL shell on a custom page", body: page(`{"source":"url","entity_kind":"category","scope_kind":"group"}`, preview(`{"source":"shell"}`)), fragment: "scope.source: must be fixed"},
+		{name: "group URL inputs of two kinds", body: page(`{"source":"url","entity_kind":"tag","scope_kind":"group"}`, preview(`{"source":"url","entity_kind":"category","scope_kind":"group"}`)), fragment: "widgets[0].scope.entity_kind: must be tag; every group URL input on the page reads prefix"},
+		{name: "URL flow report", body: page("", `{"id":"w","kind":"flow_report","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"config":{}}`), fragment: "widgets[0].scope: flow_report cannot take a url tag scope"},
 		{name: "member group", body: page(`{"source":"fixed","entity_kind":"member","scope_kind":"group","path":"Avery"}`, preview(`{"source":"shell"}`)), fragment: "scope.scope_kind: must be leaf for a member"},
 		{name: "leaf by path", body: page(`{"source":"fixed","entity_kind":"category","scope_kind":"leaf","path":"Food:Groceries"}`, preview(`{"source":"shell"}`)), fragment: "scope.path: is not supported on a leaf scope; use id"},
 		{name: "group by ID", body: page(`{"source":"fixed","entity_kind":"tag","scope_kind":"group","id":1}`, preview(`{"source":"shell"}`)), fragment: "scope.id: is not supported on a group scope; use path"},
@@ -72,8 +89,8 @@ func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 		{name: "malformed path", body: page(`{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food::Groceries"}`, preview(`{"source":"shell"}`)), fragment: "scope.path: must be a colon-separated path"},
 		{name: "unknown scope property", body: page(`{"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips","label":"Trips"}`, preview(`{"source":"shell"}`)), fragment: "scope.label: is not a supported property"},
 		{name: "inherit without a page scope", body: page("", preview(`{"source":"shell"}`)), fragment: `widgets[0].scope: inherits nothing; page "custom_scoped" declares no scope`},
-		{name: "fixed flow report", body: page("", `{"id":"w","kind":"flow_report","scope":`+fixedFood+`,"config":{}}`), fragment: "widgets[0].scope: flow_report cannot take a fixed category scope"},
-		{name: "flow report inheriting a fixed shell", body: page(fixedFood, `{"id":"w","kind":"flow_report","scope":{"source":"shell"},"config":{}}`), fragment: "widgets[0].scope: flow_report cannot take a fixed category scope"},
+		{name: "fixed flow report", body: page("", `{"id":"w","kind":"flow_report","scope":`+fixedFood+`,"config":{}}`), fragment: "widgets[0].scope: flow_report cannot take a fixed category scope; fix its selection with its include and exclude Category and Tag selectors"},
+		{name: "flow report inheriting a fixed shell", body: page(fixedFood, `{"id":"w","kind":"flow_report","scope":{"source":"shell"},"config":{}}`), fragment: "widgets[0].scope: flow_report cannot take a fixed category scope; fix its selection with its include and exclude Category and Tag selectors"},
 		{name: "fixed SQL", body: page(fixedFood, `{"id":"w","kind":"sql","scope":{"source":"shell"},"config":{"display":"table","query":"SELECT 1"}}`), fragment: "widgets[0].scope: sql cannot take a fixed category scope"},
 		{name: "fixed balances", body: page("", `{"id":"w","kind":"balances","scope":`+fixedFood+`,"config":{}}`), fragment: "widgets[0].scope: balances cannot take a fixed category scope"},
 		{name: "unresolved page scope ID", body: page(`{"source":"fixed","entity_kind":"category","scope_kind":"leaf","id":999}`, preview(`{"source":"shell"}`)), fragment: "scope.id: category #999 is not active"},

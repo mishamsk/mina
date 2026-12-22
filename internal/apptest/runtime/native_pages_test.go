@@ -238,12 +238,6 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "scope.scope_kind: must be leaf for a member",
 		},
 		{
-			name:     "URL scope on Overview",
-			id:       "overview",
-			body:     `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","config":{}}]}`,
-			fragment: "scope.source: must be fixed",
-		},
-		{
 			name:     "missing widget binding",
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,

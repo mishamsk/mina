@@ -1,12 +1,12 @@
 import type {
-  PageFixedGroupScope,
-  PageFixedLeafScope,
   RecordRole,
   TransactionClass,
   TransactionLifecycleStatus,
   TransactionSettlement,
   TransactionShapeType,
 } from "@/api/generated";
+
+import type { ResolvedScope } from "./page-definition";
 
 export const transactionLifecycleStatuses = [
   "active",
@@ -1246,9 +1246,7 @@ export const withTransactionFilterEntityScope = (
   );
 
 /** The filter term naming one fixed scope: a leaf or member by stable ID, or a group path and everything under it. */
-export const transactionFilterScopeTerm = (
-  scope: PageFixedGroupScope | PageFixedLeafScope,
-): string =>
+export const transactionFilterScopeTerm = (scope: ResolvedScope): string =>
   serializeTransactionFilterExpression(
     scope.scope_kind === "leaf"
       ? term(scope.entity_kind, ":", `#${scope.id}`, false, true)

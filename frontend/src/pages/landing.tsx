@@ -5,6 +5,7 @@ import type { ShellResponse } from "@/api";
 import { accountListParamNames, registerParamNames } from "@/features/accounts";
 import { pagePath, useShell } from "@/features/app-shell";
 import { transactionListParamNames } from "@/features/ledger";
+import { scopeUrlKeys } from "@/features/page-scope";
 import {
   categoryParamNames,
   referenceParamNames,
@@ -27,6 +28,9 @@ const listKeys = (route: string, scope?: string): readonly string[] => {
     case "recurring":
     case "templates":
       return searchParamNames;
+    case "overview":
+    case "pages":
+      return scopeUrlKeys;
     default:
       return [];
   }
@@ -99,16 +103,19 @@ const restore = (visit: Visit | undefined, shell: ShellResponse) => {
   const { route, scope, prefix, params } = visit;
   if (!validScope(route, scope, prefix) || !Array.isArray(params))
     return "/overview";
+  const query = new URLSearchParams(
+    selected(new URLSearchParams(params), route, scope),
+  );
   if (route === "pages") {
     const page = shell.pages.find(
       (p) => p.source === "custom" && p.id === scope,
     );
-    return page ? pagePath(page) : "/overview";
+    if (!page) return "/overview";
+    return query.size > 0
+      ? `${pagePath(page)}?${query.toString()}`
+      : pagePath(page);
   }
 
-  const query = new URLSearchParams(
-    selected(new URLSearchParams(params), route, scope),
-  );
   // Match group links exactly so reselecting the command preserves history.
   const search = [
     scope === "group" && prefix ? "prefix=" + encodeURIComponent(prefix) : "",
