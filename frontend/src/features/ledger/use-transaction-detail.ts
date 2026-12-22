@@ -79,6 +79,9 @@ export const useTransactionDetail = ({
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
+  const previousSelectedTransactionIdRef = useRef<number | undefined>(
+    undefined,
+  );
   const selectedPersistedTransactionId = parseOptionalPositiveInteger(
     searchParams.get(detailKey),
   );
@@ -399,6 +402,8 @@ export const useTransactionDetail = ({
   ]);
 
   useEffect(() => {
+    const panelWasOpen = previousSelectedTransactionIdRef.current !== undefined;
+    previousSelectedTransactionIdRef.current = selectedTransactionId;
     if (suppressNextTransactionChangeAutoFocusRef.current) {
       suppressNextTransactionChangeAutoFocusRef.current = false;
       return;
@@ -411,9 +416,12 @@ export const useTransactionDetail = ({
       rowOpenedTransactionIdRef.current = undefined;
       return;
     }
-    // The URL opened this detail, from the palette, a link or history, so no row opened it.
-    detailOpenerRef.current = undefined;
-    setSourceRowKey(undefined);
+    // The URL changed the selection, from the palette, a link or history. An open panel keeps the row that opened it;
+    // a panel the URL opens has no row opener.
+    if (!panelWasOpen) {
+      detailOpenerRef.current = undefined;
+      setSourceRowKey(undefined);
+    }
     setAutoFocusOnTransactionChange(true);
   }, [selectedTransactionId]);
 
