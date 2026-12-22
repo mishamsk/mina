@@ -51,6 +51,7 @@ import type {
 } from "@/models/transaction-sorting";
 import {
   freshTransactionPage,
+  getTransactionsSnapshot,
   invalidateTransactionPages,
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
@@ -87,6 +88,7 @@ import { useTransactionDetail } from "./use-transaction-detail";
 import {
   invalidateAccountRegistersForTransaction,
   publishTransactionConflictWinner,
+  refreshLedgerLookups,
   refreshTransactionPageAfterEditModeSave,
   refreshTransactionPageAfterSave,
   refreshTransactionPagePreservingSnapshot,
@@ -910,6 +912,31 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult, selectedTransactions],
   );
 
+  // Account types decide which records a write targets, so an account created elsewhere is read before the write.
+  const writeAccountsById = useCallback(
+    async (rows: readonly Transaction[]) => {
+      const known = () =>
+        new Map(
+          (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
+            account.account_id,
+            account,
+          ]),
+        );
+      const accountsById = known();
+      if (
+        rows.every((row) =>
+          row.records.every((record) => accountsById.has(record.account_id)),
+        )
+      )
+        return accountsById;
+      await refreshLedgerLookups();
+      if (!isCurrentResult())
+        throw new Error("The transaction selection is no longer current.");
+      return known();
+    },
+    [isCurrentResult],
+  );
+
   const updateTransactionsEditReferences = useCallback(
     async (transactions: readonly Transaction[], update: EditDockUpdate) => {
       requireCurrentSelection(transactions);
@@ -947,12 +974,7 @@ export const useTransactionBrowserPage = ({
         return;
       }
 
-      const accountsById = new Map(
-        (lookups.snapshot?.accounts ?? []).map((account) => [
-          account.account_id,
-          account,
-        ]),
-      );
+      const accountsById = await writeAccountsById(transactions);
       const skipSummary = summarizeEditModeSkips(
         transactions,
         update.kind,
@@ -1013,7 +1035,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       displayedPageParams,
-      lookups.snapshot?.accounts,
+      writeAccountsById,
       requireCurrentSelection,
       showNotice,
     ],
@@ -1030,12 +1052,7 @@ export const useTransactionBrowserPage = ({
         | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
     ) => {
       requireCurrentSelection(selected);
-      const accountsById = new Map(
-        lookups.snapshot?.accounts.map((account) => [
-          account.account_id,
-          account,
-        ]),
-      );
+      const accountsById = await writeAccountsById(selected);
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
           .filter((record) => {
@@ -1081,7 +1098,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       displayedPageParams,
-      lookups.snapshot?.accounts,
+      writeAccountsById,
       requireCurrentSelection,
       showNotice,
     ],

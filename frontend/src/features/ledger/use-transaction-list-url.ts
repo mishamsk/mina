@@ -33,7 +33,8 @@ export const useTransactionListUrl = (
   config: TransactionsFullConfig,
   member?: Member,
 ) => {
-  const memberScope = member && JSON.stringify([member.member_id, member.name]);
+  // Requests scope by ID, so a rename keeps the same cached results and retained rows.
+  const memberScope = member && String(member.member_id);
   const pending = useContext(WidgetDefaultsPendingContext);
   const [locationSearchParams, setSearchParams] = useSearchParams();
   // Wait through the replacement so every list action starts from the same live URL.

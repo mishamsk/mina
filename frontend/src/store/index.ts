@@ -209,6 +209,7 @@ export {
   setFeaturedBalances,
   setFeaturedBalancesError,
   setFeaturedBalancesLoading,
+  setLastLoadedTransactionPageKey,
   setLastTransactionsPageSearch,
   setLedgerLookups,
   setLedgerLookupsError,

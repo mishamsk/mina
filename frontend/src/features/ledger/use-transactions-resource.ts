@@ -28,6 +28,7 @@ import {
   markOtherTransactionPagesStale,
   markTransactionPageStale,
   seedAccountTransactionCache,
+  setLastLoadedTransactionPageKey,
   setLedgerLookups,
   setLedgerLookupsError,
   setLedgerLookupsLoading,
@@ -144,6 +145,10 @@ export const useTransactionsResource = (
   if (page.snapshot && !params.filterError && displayedKey !== pageKey) {
     setDisplayedKey(pageKey);
   }
+  // Saves made outside this browser refresh the page it shows, even one restored from the cache.
+  useEffect(() => {
+    if (displayedKey) setLastLoadedTransactionPageKey(displayedKey);
+  }, [displayedKey]);
   const lookups = useLedgerLookupsView();
   const [pageRetryToken, setPageRetryToken] = useState(0);
   const [revalidateToken, setRevalidateToken] = useState(0);
@@ -689,14 +694,17 @@ export const jumpToTransactionDatePage = async (
       transactions: result.data.transactions,
     };
     // Anchor responses must return a page-aligned offset so this effective key satisfies the URL page without a second fetch.
+    const effectiveParams = { ...params, offset: loadedPage.offset };
     setTransactionPage(
-      { ...params, offset: loadedPage.offset },
+      effectiveParams,
       loadedPage.offset,
       loadedPage.totalCount,
       loadedPage.transactions,
       snapshotAtRequestStart.pageErrors,
       false,
     );
+    // A jump is a fresh read under another key, so the pages Back and Forward restore reread first.
+    markOtherTransactionPagesStale(effectiveParams);
     return loadedPage;
   }
 

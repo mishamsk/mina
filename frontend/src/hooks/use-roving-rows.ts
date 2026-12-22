@@ -75,7 +75,14 @@ export function useRovingRows({
     const reconcile = () => {
       restore();
       const rows = container.querySelectorAll<HTMLTableRowElement>(rowSelector);
-      const clamped = Math.min(activeIndex, Math.max(0, rows.length - 1));
+      // A focused row that moved, such as after a reorder, stays the active row.
+      const focusedIndex = Array.from(rows).findIndex((row) =>
+        row.contains(document.activeElement),
+      );
+      const clamped =
+        focusedIndex >= 0
+          ? focusedIndex
+          : Math.min(activeIndex, Math.max(0, rows.length - 1));
       if (clamped !== activeIndex) setActiveIndex(clamped);
       // Only the active row's nested controls participate in sequential focus.
       rows.forEach((row, index) => {

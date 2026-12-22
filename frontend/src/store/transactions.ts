@@ -287,6 +287,18 @@ export const setTransactionPage = (
   );
 };
 
+/** Records the page the mounted browser shows, including one restored from the cache, for saves made elsewhere. */
+export const setLastLoadedTransactionPageKey = (key: string): void => {
+  useTransactionsStore.setState(
+    (state) =>
+      state.lastLoadedPageKey === key || !state.pages[key]
+        ? state
+        : { lastLoadedPageKey: key },
+    false,
+    "TransactionsStore/setLastLoadedTransactionPageKey",
+  );
+};
+
 export const updateDisplayedTransactionPage = (
   params: TransactionsPageParams,
   transaction: Transaction,

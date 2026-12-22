@@ -240,6 +240,9 @@ interface TransactionBrowserProps {
   readonly transactions: readonly Transaction[] | undefined;
 }
 
+const unavailableCheckboxClassName =
+  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none";
+
 const dateJumpTargetTransaction = (
   transactions: readonly Transaction[],
   anchorDate: string,
@@ -812,6 +815,16 @@ export const TransactionBrowser = ({
     }
     return current;
   }, [amountEditorRecords, transactions]);
+  // Every active row of the displayed result keeps its checkbox in Edit; it works only while the row is selectable.
+  const checkableTransactionIds = useMemo(
+    () =>
+      new Set(
+        (transactions ?? [])
+          .filter((transaction) => transaction.lifecycle_status === "active")
+          .map((transaction) => transaction.transaction_id),
+      ),
+    [transactions],
+  );
   const entryFocusRowIndex = useMemo(() => {
     const entryFocusTransaction =
       dateJumpAnchor?.page === page
@@ -1501,15 +1514,22 @@ export const TransactionBrowser = ({
         transactionId: transaction.transaction_id,
       });
     });
-    const timeout = window.setTimeout(() => {
-      setDateJumpHighlight(undefined);
-    }, 2_000);
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(timeout);
     };
   }, [dateJumpAnchor, page, transactions]);
+
+  // The outline expires on its own clock, so a reread of the same rows cannot keep it.
+  useEffect(() => {
+    if (!dateJumpHighlight) return;
+    const timeout = window.setTimeout(() => {
+      setDateJumpHighlight(undefined);
+    }, 2_000);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [dateJumpHighlight]);
 
   const editDockSurface = editMode ? (
     <MobileTableEditPanel>
@@ -1521,6 +1541,11 @@ export const TransactionBrowser = ({
           amountSaveBlocksDock ||
           pendingDockTransactionIds.size > 0 ||
           selectableTransactions.size === 0
+        }
+        blockedReason={
+          selectableTransactions.size === 0 && refreshErrorMessage
+            ? "Transactions could not be refreshed"
+            : undefined
         }
         maps={maps}
         onApply={applyEditDockUpdate}
@@ -1806,11 +1831,19 @@ export const TransactionBrowser = ({
                 <tr className="font-heading text-foreground border-b-2 border-[var(--border-ink)] text-left text-xs font-semibold uppercase">
                   {editMode ? (
                     <th className="transactions-selection-column px-3 py-2">
-                      {selectableTransactions.size > 0 ? (
+                      {checkableTransactionIds.size > 0 ? (
                         <Checkbox
+                          aria-disabled={
+                            selectableTransactions.size === 0 || undefined
+                          }
                           aria-label="Select page transactions"
+                          className={unavailableCheckboxClassName}
                           checked={headerSelectionState}
-                          onCheckedChange={onTogglePageSelection}
+                          onCheckedChange={
+                            selectableTransactions.size > 0
+                              ? onTogglePageSelection
+                              : undefined
+                          }
                         />
                       ) : null}
                     </th>
@@ -1996,14 +2029,17 @@ export const TransactionBrowser = ({
                     >
                       {editMode ? (
                         <td className="transactions-selection-column px-3 py-2">
-                          {selectable ? (
+                          {checkableTransactionIds.has(
+                            transaction.transaction_id,
+                          ) ? (
                             <Checkbox
+                              aria-disabled={!selectable || undefined}
                               aria-label={`Select ${title}`}
-                              checked={selectedTransactionIds.has(
-                                transaction.transaction_id,
-                              )}
+                              className={unavailableCheckboxClassName}
+                              checked={selected}
                               onClick={(event) => {
                                 event.stopPropagation();
+                                if (!selectable) return;
                                 if (event.shiftKey) {
                                   onExtendSelection(transaction.transaction_id);
                                 } else {
