@@ -877,7 +877,7 @@ export const AppShell = () => {
       ) {
         return;
       }
-      const input = resolveVisibleListSearchInput();
+      const input = resolveVisibleListSearchInput(document.activeElement);
       if (!input) return;
 
       event.preventDefault();

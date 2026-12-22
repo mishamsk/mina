@@ -824,6 +824,7 @@ export const TransactionDetailContent = ({
 };
 
 const detailShortcuts: ShortcutGroup = {
+  owner: { overlay: "panel" },
   id: "transaction-detail",
   title: "Transaction detail",
   order: 15,

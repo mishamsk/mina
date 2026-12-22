@@ -8,6 +8,7 @@ import {
   PageHeaderSlotsContext,
   PageTitleSlotContext,
 } from "@/features/app-shell";
+import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
 import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
@@ -120,7 +121,7 @@ const HostedWidget = ({
       {widgetNotices.length > 0 ? (
         <WidgetNotices notices={widgetNotices} />
       ) : null}
-      {rendered}
+      <WidgetIdContext value={widget.id}>{rendered}</WidgetIdContext>
     </div>
   );
 };

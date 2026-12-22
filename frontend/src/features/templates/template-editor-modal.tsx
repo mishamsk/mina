@@ -34,7 +34,22 @@ import {
   captureOverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import type { LedgerLookupsSnapshot, TemplateEditorLaunch } from "@/store";
+import { useShortcutGroup } from "@/hooks/use-shortcut-group";
+import {
+  type LedgerLookupsSnapshot,
+  registerShortcutGroup,
+  type ShortcutGroup,
+  type TemplateEditorLaunch,
+  unregisterShortcutGroup,
+} from "@/store";
+
+const templateShortcuts: ShortcutGroup = {
+  id: "template-editor",
+  owner: { overlay: "modal" },
+  title: "Template editor",
+  order: 2,
+  shortcuts: [{ id: "save", keys: ["Mod", "Enter"], label: "Save template" }],
+};
 
 interface TemplateRecordDraft {
   readonly accountId: number | undefined;
@@ -193,6 +208,12 @@ export const TemplateEditorModal = ({
   onSaved,
   open,
 }: TemplateEditorModalProps) => {
+  useShortcutGroup(
+    templateShortcuts,
+    registerShortcutGroup,
+    unregisterShortcutGroup,
+    open,
+  );
   const initialDraft = useMemo(() => draftForLaunch(launch), [launch]);
   const initialDraftSignature = useMemo(
     () => JSON.stringify(initialDraft),

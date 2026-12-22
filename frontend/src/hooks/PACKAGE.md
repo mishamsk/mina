@@ -10,7 +10,7 @@
 
 - Accelerator observation listens only while enabled, clears on blur or visibility changes, and supports Meta-only picker presentation; activation decisions belong to event handlers.
 
-- Shortcut registration requires a stable group identity and unregisters when disabled or unmounted; each mounted owner supplies a unique group ID and stable registration callbacks, keeping the hook independent of stores.
+- Shortcut registration passes the same group to both callbacks so cleanup can identify its owner. Keep the group and callbacks stable until registration changes.
 
 - `useElementOverflow` tracks the attached element through layout, child, and content changes; a detached ref is not overflowing. The default tolerance is one pixel. Pass zero to detect single-pixel clipping.
 - `useOutsidePointerClose` closes on capture-phase outside `pointerdown` but treats the referenced panel and standard portaled overlays as inside. Callers add selectors for their own portaled controls.

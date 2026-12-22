@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
@@ -56,17 +57,14 @@ import {
 import { transactionTemplateRecordsFromTransaction } from "@/features/templates";
 import { useElementOverflow } from "@/hooks/use-element-overflow";
 import { scrollRowIntoView, useRovingRows } from "@/hooks/use-roving-rows";
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import type { LedgerLookupsSnapshot } from "@/store";
 import {
   openNewRecurringDefinitionEditor,
   openNewTemplateEditor,
-  registerShortcutGroup,
   setTransactionAmountDraftInvalid,
   setTransactionAmountSavePending,
   type ShortcutGroup,
-  unregisterShortcutGroup,
   useTransactionEditModeStore,
 } from "@/store";
 import { localTodayISODate } from "@/utils/date";
@@ -683,17 +681,9 @@ export const TransactionBrowser = ({
   totalCount,
   transactions,
 }: TransactionBrowserProps) => {
-  useShortcutGroup(
-    transactionEditShortcuts,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    editMode,
-  );
-  useShortcutGroup(
+  useWidgetShortcutGroup(transactionEditShortcuts, editMode);
+  useWidgetShortcutGroup(
     editMode ? transactionRowShortcuts : transactionBrowseShortcuts,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    true,
   );
   const openMobileTableEditPanel = useOpenMobileTableEditPanel();
   const [deleteDialog, setDeleteDialog] = useState<{

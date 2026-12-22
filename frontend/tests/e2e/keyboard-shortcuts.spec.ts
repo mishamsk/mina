@@ -105,6 +105,10 @@ test("keyboard help shows route shortcuts, restores focus, and respects entry co
     dialog.getByRole("heading", { name: "Transaction entry", exact: true }),
   ).toBeVisible();
   await expect(
+    dialog.getByRole("heading", { name: "Transactions", exact: true }),
+  ).toBeHidden();
+  await expect(dialog.getByText("List search", { exact: true })).toBeHidden();
+  await expect(
     dialog.getByText("Ctrl is the physical Control key, including on Mac."),
   ).toBeVisible();
   await page.keyboard.press("Escape");

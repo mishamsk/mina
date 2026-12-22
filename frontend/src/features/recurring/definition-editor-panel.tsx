@@ -218,6 +218,7 @@ const FieldError = ({ message }: { readonly message: string | undefined }) =>
   message ? <p className="text-destructive mt-1 text-xs">{message}</p> : null;
 
 const definitionShortcuts: ShortcutGroup = {
+  owner: { overlay: "panel" },
   id: "recurring-editor",
   title: "Recurring editor",
   order: 20,

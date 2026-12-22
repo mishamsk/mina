@@ -11,6 +11,8 @@ export interface KeyboardShortcut {
 
 export interface ShortcutGroup {
   readonly id: string;
+  readonly owner?:
+    { readonly widgetId: string } | { readonly overlay: "modal" | "panel" };
   readonly title: string;
   readonly order: number;
   readonly shortcuts: readonly KeyboardShortcut[];
@@ -42,18 +44,27 @@ export const useKeyboardShortcutsView = () =>
 export const getKeyboardShortcutsSnapshot = (): KeyboardShortcutsState =>
   useKeyboardShortcutsStore.getState();
 
+export const shortcutGroupKey = ({ owner, id }: ShortcutGroup): string => {
+  if (!owner) return `page:${id}`;
+  return "widgetId" in owner
+    ? `widget:${owner.widgetId}:${id}`
+    : `${owner.overlay}:${id}`;
+};
+
 export const registerShortcutGroup = (group: ShortcutGroup): void => {
   useKeyboardShortcutsStore.setState(
-    (state) => ({ groups: new Map(state.groups).set(group.id, group) }),
+    (state) => ({
+      groups: new Map(state.groups).set(shortcutGroupKey(group), group),
+    }),
     false,
     "KeyboardShortcutsStore/registerShortcutGroup",
   );
 };
-export const unregisterShortcutGroup = (id: string): void => {
+export const unregisterShortcutGroup = (group: ShortcutGroup): void => {
   useKeyboardShortcutsStore.setState(
     (state) => {
       const groups = new Map(state.groups);
-      groups.delete(id);
+      groups.delete(shortcutGroupKey(group));
       return { groups };
     },
     false,
