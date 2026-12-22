@@ -56,13 +56,21 @@ export const TransactionsPage = () => {
         }
         actions={
           offersHeaderSlots ? (
-            <div ref={setActionsSlot} className="contents" />
+            <div
+              ref={setActionsSlot}
+              className="contents"
+              data-widget-slot-for={definition?.primary_widget}
+            />
           ) : undefined
         }
         toolbarLoading={page.status === "loading"}
         toolbar={
           offersHeaderSlots ? (
-            <div ref={setToolbarSlot} className="contents" />
+            <div
+              ref={setToolbarSlot}
+              className="contents"
+              data-widget-slot-for={definition?.primary_widget}
+            />
           ) : undefined
         }
       />

@@ -49,7 +49,11 @@ const AccountPageContent = ({
       <PageHeader
         actions={
           account && !account.tombstoned_at && definition?.primary_widget ? (
-            <div className="contents" ref={setActions} />
+            <div
+              className="contents"
+              data-widget-slot-for={definition.primary_widget}
+              ref={setActions}
+            />
           ) : undefined
         }
         title={

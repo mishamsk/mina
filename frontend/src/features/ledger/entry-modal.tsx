@@ -14,6 +14,11 @@ import { Toast } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import type { TransactionEntryType } from "@/models/ui-state";
 import { deleteTransactionEntryDraft } from "@/services/indexeddb";
 import {
@@ -170,7 +175,7 @@ export const EntryModal = ({
   const datalistPointerTargetRef = useRef<HTMLInputElement | null>(null);
   const pointerLaunchAtRef = useRef(0);
   const pointerLaunchTargetRef = useRef<HTMLElement | null>(null);
-  const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef<OverlayOpener | undefined>(undefined);
   const statusCloseButtonRef = useRef<HTMLButtonElement>(null);
   const clearDraftButtonRef = useRef<HTMLButtonElement>(null);
   const lookupsRetryButtonRef = useRef<HTMLButtonElement>(null);
@@ -289,21 +294,18 @@ export const EntryModal = ({
               return;
             }
             setDraftCleared(false);
-            const fallback =
-              visibleRestoreTarget(listRestoreSelector) ??
-              visibleRestoreTarget(appShellRestoreSelector);
-            const restoreFocusTarget = restoreFocusTargetRef.current;
+            const opener = openerRef.current;
+            const overlay = contentRef.current;
             pointerLaunchAtRef.current = 0;
             pointerLaunchTargetRef.current = null;
-            restoreFocusTargetRef.current = null;
+            openerRef.current = undefined;
             window.requestAnimationFrame(() => {
-              const target = restoreFocusTarget?.isConnected
-                ? restoreFocusTarget
-                : fallback;
-              focusWithoutTooltip(target, { preventScroll: true });
-              // A fallback may sit outside a scrolled sidebar; reveal it so keyboard focus stays visible.
-              if (target === fallback)
-                fallback?.scrollIntoView({ block: "nearest" });
+              restoreOverlayOpener(opener, {
+                fallback: () =>
+                  visibleRestoreTarget(listRestoreSelector) ??
+                  visibleRestoreTarget(appShellRestoreSelector),
+                overlay,
+              });
             });
           }}
           onEscapeKeyDown={(event) => {
@@ -425,14 +427,11 @@ export const EntryModal = ({
               pointerLaunchTargetRef.current?.isConnected
                 ? pointerLaunchTargetRef.current
                 : null;
-            restoreFocusTargetRef.current =
+            openerRef.current = captureOverlayOpener(
               (returnFocusTo?.isConnected ? returnFocusTo : null) ??
-              recentPointerTarget ??
-              (activeElement instanceof HTMLElement &&
-              activeElement !== document.body &&
-              activeElement.isConnected
-                ? activeElement
-                : null);
+                recentPointerTarget ??
+                activeElement,
+            );
             focusWithoutTooltip(contentRef.current, { preventScroll: true });
           }}
         >

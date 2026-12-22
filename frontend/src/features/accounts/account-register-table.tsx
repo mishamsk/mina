@@ -435,7 +435,7 @@ export const AccountRegisterTable = ({
                     "cursor-pointer hover:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)] data-[active=true]:focus-within:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
                     inactive && "text-muted-foreground line-through",
                   )}
-                  {...rowProps(index)}
+                  {...rowProps(index, record.transaction_id)}
                   onClick={(event) => {
                     if (
                       isInteractiveTarget(event.target, event.currentTarget)

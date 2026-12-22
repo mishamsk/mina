@@ -45,6 +45,10 @@ import {
   useLedgerLookupsResource,
   useResolvedEntityOptions,
 } from "@/features/ledger";
+import {
+  captureOverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
@@ -102,7 +106,8 @@ interface DefinitionEditorPanelProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onSaved: () => unknown;
   readonly open: boolean;
-  readonly resolveReturnFocusTo: () => HTMLElement | undefined;
+  /** Where the launch came from, recorded when the editor mounts. */
+  readonly opener: HTMLElement | undefined;
 }
 
 let nextDraftRecordId = 0;
@@ -233,8 +238,9 @@ export const DefinitionEditorPanel = ({
   onNotice,
   onSaved,
   open,
-  resolveReturnFocusTo,
+  opener: openerElement,
 }: DefinitionEditorPanelProps) => {
+  const [opener] = useState(() => captureOverlayOpener(openerElement));
   useShortcutGroup(
     definitionShortcuts,
     registerShortcutGroup,
@@ -313,91 +319,13 @@ export const DefinitionEditorPanel = ({
     };
   }, [definition]);
 
-  const closeEditor = useCallback(
-    (monitorSavedTransaction = false) => {
-      const closingPanel = panelRef.current;
-      onClose();
-      window.requestAnimationFrame(() => {
-        let restoredTarget: HTMLElement | undefined;
-        function stopMonitoring() {
-          observer.disconnect();
-          window.removeEventListener("focusin", stopAfterFocusMoves, true);
-        }
-        function stopAfterFocusMoves() {
-          if (
-            document.activeElement !== document.body &&
-            document.activeElement !== restoredTarget
-          ) {
-            stopMonitoring();
-          }
-        }
-        const restoreFocus = (): boolean => {
-          if (
-            document.activeElement !== document.body &&
-            document.activeElement !== restoredTarget &&
-            !closingPanel?.contains(document.activeElement)
-          ) {
-            return false;
-          }
-          if (restoredTarget?.isConnected) {
-            return true;
-          }
-          const target = resolveReturnFocusTo();
-          if (!target?.isConnected) {
-            return true;
-          }
-          restoredTarget = target;
-          focusWithoutTooltip(target, { preventScroll: true });
-          return true;
-        };
-        const initialTarget = resolveReturnFocusTo();
-        if (!initialTarget) {
-          return;
-        }
-        const monitorTransactionTarget = Boolean(
-          initialTarget.closest(
-            "[data-transaction-row='true'], [data-testid='transaction-detail-panel']",
-          ),
-        );
-        if (initialTarget.isConnected && !monitorTransactionTarget) {
-          restoreFocus();
-          return;
-        }
-        const observer = new MutationObserver(() => {
-          const transactionRefreshPending = Boolean(
-            document.querySelector("[data-transaction-refresh-pending='true']"),
-          );
-          if (
-            !restoreFocus() ||
-            (restoredTarget?.isConnected &&
-              document.activeElement === restoredTarget &&
-              (!monitorSavedTransaction || !transactionRefreshPending))
-          ) {
-            stopMonitoring();
-          }
-        });
-        observer.observe(document.body, {
-          attributeFilter: ["data-transaction-refresh-pending"],
-          attributes: true,
-          childList: true,
-          subtree: true,
-        });
-        window.addEventListener("focusin", stopAfterFocusMoves, true);
-        const transactionRefreshPending = Boolean(
-          document.querySelector("[data-transaction-refresh-pending='true']"),
-        );
-        if (
-          !restoreFocus() ||
-          (restoredTarget?.isConnected &&
-            document.activeElement === restoredTarget &&
-            (!monitorSavedTransaction || !transactionRefreshPending))
-        ) {
-          stopMonitoring();
-        }
-      });
-    },
-    [onClose, resolveReturnFocusTo],
-  );
+  const closeEditor = useCallback(() => {
+    const closingPanel = panelRef.current;
+    onClose();
+    window.requestAnimationFrame(() => {
+      restoreOverlayOpener(opener, { overlay: closingPanel });
+    });
+  }, [onClose, opener]);
 
   useEffect(() => {
     if (!open) {
@@ -734,7 +662,7 @@ export const DefinitionEditorPanel = ({
       setDiscardRequest(undefined);
       completeNavigation();
     } else {
-      closeEditor(true);
+      closeEditor();
     }
   };
 

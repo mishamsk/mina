@@ -129,6 +129,12 @@ Rules:
 - `frontend/src/features/widget-url` divides URL work: the host supplies `primary_widget`, the helper scopes names and reads or writes one key against its defaults, and the kind owns parsing, normalization, and clear encodings.
 - URL-owned state has no second copy: a widget derives it from the location on every change, keeps its screen's push-or-replace choice, and preserves parameters it does not own. State not in the URL stays session state.
 
+## Overlays and Focus
+
+- The widget host wraps each widget in a `display: contents` element carrying `data-widget-id`, and a route's header slots carry the primary's id in `data-widget-slot-for`. Keyboard table rows carry a stable `data-focus-row` key, and a panel opened from a row carries that key in `data-focus-row-source`.
+- `frontend/src/features/overlay-focus` records each overlay's opener at launch and returns focus to it on close. The opener is its pathname, widget, row and control. Modals, popups and panels that the shell, ledger and recurring own use it instead of their own fallback chains.
+- A widget marks its no-row fallback with `data-widget-restore-target`, and an overlay may add a last fallback before the page heading.
+
 ## Zustand Stores
 
 - Store modules export a `useXStore` hook, narrow selector hooks, snapshot getters, and named action helpers.

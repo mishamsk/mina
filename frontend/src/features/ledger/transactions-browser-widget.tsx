@@ -88,9 +88,9 @@ export const TransactionsBrowserWidget = ({
   }, [browser]);
 
   const editTransaction = useCallback(
-    (transaction: Transaction) => {
+    (transaction: Transaction, opener?: HTMLElement) => {
       openTransactionEntryLaunch(
-        { transaction, type: "edit" },
+        { opener, transaction, type: "edit" },
         captureTransactionEntryLaunchContext(),
       );
       browser.dismissNotice();
@@ -99,9 +99,9 @@ export const TransactionsBrowserWidget = ({
   );
 
   const duplicateTransaction = useCallback(
-    (transaction: Transaction) => {
+    (transaction: Transaction, opener?: HTMLElement) => {
       openTransactionEntryLaunch(
-        { transaction, type: "duplicate" },
+        { opener, transaction, type: "duplicate" },
         captureTransactionEntryLaunchContext(),
       );
       browser.dismissNotice();

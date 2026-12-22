@@ -380,7 +380,7 @@ const MembersList = ({
                 aria-description="Press Enter or Space to open."
                 aria-keyshortcuts="ArrowUp ArrowDown Home End Enter Space"
                 aria-label={`Open member ${member.name}`}
-                {...rowProps(index)}
+                {...rowProps(index, member.member_id)}
                 onClick={activateRowLink}
               >
                 <td className="min-w-0 px-3 py-2">

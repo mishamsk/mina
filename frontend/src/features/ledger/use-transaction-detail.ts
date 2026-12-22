@@ -9,7 +9,11 @@ import { type SetURLSearchParams, useLocation } from "react-router";
 
 import type { Transaction } from "@/api";
 import { apiErrorMessage, fetchTransactionById } from "@/api";
-import { focusWithoutTooltip } from "@/components/tooltip";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { readLiveSearchParams } from "./transaction-page-position";
 
@@ -70,7 +74,7 @@ export const useTransactionDetail = ({
   const [suppressedDetailFetchId, setSuppressedDetailFetchId] = useState<
     number | undefined
   >();
-  const detailRestoreFocusRef = useRef<HTMLElement | null>(null);
+  const detailOpenerRef = useRef<OverlayOpener | undefined>(undefined);
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
@@ -165,12 +169,11 @@ export const useTransactionDetail = ({
         options.toggle !== false
       ) {
         closeTransactionDetail();
-        const restoreTarget = opener ?? detailRestoreFocusRef.current;
+        const restoreOpener = opener
+          ? captureOverlayOpener(opener)
+          : detailOpenerRef.current;
         window.requestAnimationFrame(() => {
-          focusWithoutTooltip(
-            restoreTarget?.isConnected ? restoreTarget : undefined,
-            { preventScroll: true },
-          );
+          restoreOverlayOpener(restoreOpener);
         });
         return;
       }
@@ -179,7 +182,9 @@ export const useTransactionDetail = ({
         options.autoFocusOnTransactionChange ?? false,
       );
       rowOpenedTransactionIdRef.current = nextTransactionId;
-      detailRestoreFocusRef.current = opener ?? null;
+      detailOpenerRef.current = opener
+        ? captureOverlayOpener(opener)
+        : undefined;
       if (
         typeof nextTransaction !== "number" &&
         nextTransaction.transaction_id < 0 &&
@@ -208,9 +213,9 @@ export const useTransactionDetail = ({
 
       setSuppressedDetailFetchId(undefined);
       setResponseLocalDetail(undefined);
-      const activeElement = document.activeElement;
-      detailRestoreFocusRef.current =
-        opener ?? (activeElement instanceof HTMLElement ? activeElement : null);
+      detailOpenerRef.current = captureOverlayOpener(
+        opener ?? document.activeElement,
+      );
       const next = readLiveSearchParams();
       next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, { replace: selectedTransactionId !== undefined });
@@ -326,14 +331,9 @@ export const useTransactionDetail = ({
       return;
     }
     suppressNextRestoreFocusRef.current = false;
-    const fallback = document.querySelector<HTMLElement>(
-      restoreFallbackSelector,
-    );
-    const target = detailRestoreFocusRef.current?.isConnected
-      ? detailRestoreFocusRef.current
-      : fallback;
-    focusWithoutTooltip(target, {
-      preventScroll: true,
+    restoreOverlayOpener(detailOpenerRef.current, {
+      fallback: () =>
+        document.querySelector<HTMLElement>(restoreFallbackSelector),
     });
   }, []);
 

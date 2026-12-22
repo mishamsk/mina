@@ -155,9 +155,11 @@ export function useRovingRows({
     return () => window.cancelAnimationFrame(frame);
   }, [activeIndex, containerRef, entryFocus, rowSelector]);
 
-  return (index: number) => ({
+  // A row key lets a closing overlay find this row again, or the row now at its index; see features/overlay-focus.
+  return (index: number, rowKey?: number | string) => ({
     tabIndex: index === activeIndex ? 0 : -1,
     "data-active": index === activeIndex,
+    "data-focus-row": rowKey === undefined ? undefined : String(rowKey),
     onFocus: () => setActiveIndex(index),
     onKeyDown: (event: RowEvent) => {
       if (

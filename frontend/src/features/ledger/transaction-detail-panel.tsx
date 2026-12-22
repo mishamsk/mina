@@ -1455,7 +1455,7 @@ export const TransactionDetailPanel = ({
       role="dialog"
       aria-labelledby="transaction-detail-title"
       className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-50 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
-      data-source-transaction-id={transaction?.transaction_id}
+      data-focus-row-source={transaction?.transaction_id}
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >

@@ -226,9 +226,10 @@ const Register = ({
   const openEntry = (
     transaction: Transaction,
     type: "duplicate" | "edit" | "split",
+    opener?: HTMLElement,
   ) => {
     openTransactionEntryLaunch(
-      { transaction, type },
+      { opener, transaction, type },
       captureTransactionEntryLaunchContext(),
     );
   };
@@ -236,6 +237,7 @@ const Register = ({
     <div
       className="min-h-0 flex-1"
       data-transaction-detail-restore-target
+      data-widget-restore-target
       tabIndex={-1}
     >
       <AccountRegisterTable
@@ -303,19 +305,19 @@ const Register = ({
           onConfirmExpected={registerDetail.confirmExpectedTransaction}
           onDelete={registerDetail.deleteTransaction}
           onDismissExpected={registerDetail.dismissExpectedTransaction}
-          onDuplicate={(transaction) => {
-            openEntry(transaction, "duplicate");
+          onDuplicate={(transaction, opener) => {
+            openEntry(transaction, "duplicate", opener);
           }}
-          onEdit={(transaction) => {
-            openEntry(transaction, "edit");
+          onEdit={(transaction, opener) => {
+            openEntry(transaction, "edit", opener);
           }}
           onFilterCategory={(categoryId) => {
             void openTransactionsEntityFilter(categoryId);
           }}
           onPost={registerDetail.postTransaction}
           onRestoreFocus={registerDetail.detail.restoreDetailFocus}
-          onSplit={(transaction) => {
-            openEntry(transaction, "split");
+          onSplit={(transaction, opener) => {
+            openEntry(transaction, "split", opener);
           }}
           transaction={registerDetail.detail.transaction}
           transactionId={registerDetail.detail.selectedTransactionId}
