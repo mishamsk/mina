@@ -42,6 +42,7 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 interface UseTransactionDateJumpOptions {
   readonly blocked: boolean;
   readonly canChangeList: () => boolean;
+  readonly onJumpResult: (error?: string) => void;
   readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
@@ -60,6 +61,7 @@ export const useTransactionDateJump = ({
   blocked,
   canChangeList,
   locationKey,
+  onJumpResult,
   page,
   pageSize,
   params,
@@ -143,6 +145,11 @@ export const useTransactionDateJump = ({
           return;
         }
 
+        if ("error" in result) {
+          onJumpResult(result.error);
+          return;
+        }
+        onJumpResult();
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
         const next = readLiveSearchParams();
         next.set("page", String(landedPage));
@@ -158,7 +165,7 @@ export const useTransactionDateJump = ({
         }
       }
     },
-    [blocked, canChangeList, pageSize, params, setSearchParams],
+    [blocked, canChangeList, onJumpResult, pageSize, params, setSearchParams],
   );
 
   const jumpToAdjacentDate = useCallback(

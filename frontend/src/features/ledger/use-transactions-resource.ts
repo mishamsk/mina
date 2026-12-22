@@ -661,7 +661,7 @@ export const refreshTransactionPageAfterEditModeSave = async (
 export const jumpToTransactionDatePage = async (
   params: TransactionPageParams & { readonly anchorDate: string },
   isActive: () => boolean = () => true,
-): Promise<LoadedTransactionPage | undefined> => {
+): Promise<LoadedTransactionPage | { error: string } | undefined> => {
   const snapshotAtRequestStart = getTransactionsSnapshot();
   const result = await fetchTransactionPage(params);
   if (
@@ -689,10 +689,5 @@ export const jumpToTransactionDatePage = async (
     return loadedPage;
   }
 
-  setTransactionPageError(
-    { ...params, anchorDate: undefined },
-    apiErrorMessage(result.error),
-    false,
-  );
-  return undefined;
+  return { error: apiErrorMessage(result.error) };
 };

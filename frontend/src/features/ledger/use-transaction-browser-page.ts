@@ -189,6 +189,10 @@ export const useTransactionBrowserPage = ({
     blocked: !ready || Boolean(filterError) || editMode,
     canChangeList,
     locationKey: listKey,
+    onJumpResult: (error) => {
+      if (error) showNotice(error, "warning");
+      else dismissNotice();
+    },
     page,
     pageSize,
     params: unanchoredParams,

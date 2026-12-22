@@ -291,7 +291,7 @@ export const TransactionAmountInput = ({
           id={`${testIdPrefix}-amount`}
           inputMode="decimal"
           readOnly={saving || disabled}
-          tabIndex={disabled ? -1 : undefined}
+          data-roving-tab-index={disabled ? -1 : 0}
           value={amount}
           onBlur={() => {
             if (skipNextBlurRef.current) {

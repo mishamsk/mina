@@ -75,7 +75,13 @@ export function useRovingRows({
           .forEach((control) => {
             const original = control.getAttribute("tabindex");
             // Explicit indexes also make native links and buttons tabbable in WebKit.
-            control.tabIndex = index === clamped ? control.tabIndex : -1;
+            const tabIndex = control.dataset.rovingTabIndex;
+            control.tabIndex =
+              index === clamped
+                ? tabIndex === undefined
+                  ? control.tabIndex
+                  : Number(tabIndex)
+                : -1;
             restored.push(() => {
               if (original === null) control.removeAttribute("tabindex");
               else control.setAttribute("tabindex", original);
@@ -86,7 +92,11 @@ export function useRovingRows({
     reconcile();
     // Action clusters can replace their controls without rerendering the list.
     const observer = new MutationObserver(reconcile);
-    observer.observe(container, { childList: true, subtree: true });
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["data-roving-tab-index"],
+    });
     return () => {
       observer.disconnect();
       restore();
