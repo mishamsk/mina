@@ -15,6 +15,7 @@ import {
 } from "react-router";
 
 import {
+  type Account,
   apiErrorMessage,
   cancelTransactionById,
   confirmExpectedTransactionById,
@@ -977,16 +978,38 @@ export const useTransactionBrowserPage = ({
         update.kind,
         accountsById,
       );
-      const qualifyingTransactions = transactions.filter(
-        (transaction) =>
-          !predictEditMode(transaction, update.kind, accountsById).skip,
-      );
-      const recordIds = qualifyingTransactions.flatMap((transaction) =>
-        (update.kind === "category"
-          ? editModeCategoryTargetRecords(transaction, accountsById)
-          : activeEditModeRecords(transaction)
-        ).map((record) => record.record_id),
-      );
+      const targets = (accounts: ReadonlyMap<number, Account>) => {
+        const qualifying = transactions.filter(
+          (transaction) =>
+            !predictEditMode(transaction, update.kind, accounts).skip,
+        );
+        const ids = qualifying.flatMap((transaction) =>
+          (update.kind === "category"
+            ? editModeCategoryTargetRecords(transaction, accounts)
+            : activeEditModeRecords(transaction)
+          ).map((record) => record.record_id),
+        );
+        return { ids, qualifying };
+      };
+      const { ids: recordIds, qualifying: qualifyingTransactions } =
+        targets(accountsById);
+      // Category targets follow account types, so current types must still pick the predicted records.
+      if (update.kind === "category") {
+        await refreshLedgerLookups();
+        if (!isCurrentResult())
+          throw new Error("The transaction selection is no longer current.");
+        const current = targets(
+          new Map(
+            (getTransactionsSnapshot().lookups?.accounts ?? []).map(
+              (account) => [account.account_id, account],
+            ),
+          ),
+        ).ids;
+        if (current.join(",") !== recordIds.join(","))
+          throw new Error(
+            "Accounts changed elsewhere; review the update again.",
+          );
+      }
 
       if (recordIds.length > 0) {
         const result =
@@ -1032,6 +1055,7 @@ export const useTransactionBrowserPage = ({
     },
     [
       displayedPageParams,
+      isCurrentResult,
       lookups.snapshot?.accounts,
       requireCurrentSelection,
       showNotice,
