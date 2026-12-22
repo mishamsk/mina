@@ -11,11 +11,12 @@ var builtinPageIDs = []string{
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
 }
 
-// Scope vocabulary: a detail page's shell takes one entity from the URL, and its widgets inherit it from the shell.
-// A member is always a single entity, so its scope kind is leaf.
+// Scope vocabulary: a detail page's shell takes one entity from the URL and an Overview or custom page's shell may fix
+// one; widgets inherit the shell or fix their own. A member is always a single entity, so its scope kind is leaf.
 const (
 	scopeSourceURL   = "url"
 	scopeSourceShell = "shell"
+	scopeSourceFixed = "fixed"
 	entityAccount    = "account"
 	entityCategory   = "category"
 	entityTag        = "tag"
@@ -24,10 +25,10 @@ const (
 	scopeGroup       = "group"
 )
 
-var shellScope = WidgetScope{Source: scopeSourceShell}
+var shellScope = Scope{Source: scopeSourceShell}
 
-func urlScope(entityKind, scopeKind string) *PageScope {
-	return &PageScope{Source: scopeSourceURL, EntityKind: entityKind, ScopeKind: scopeKind}
+func urlScope(entityKind, scopeKind string) *Scope {
+	return &Scope{Source: scopeSourceURL, EntityKind: entityKind, ScopeKind: scopeKind}
 }
 
 // builtinDefinitions holds Mina's default definition of each catalogued built-in page. Detail templates declare the
@@ -96,7 +97,7 @@ var builtinDefinitions = map[string]Definition{
 }
 
 // entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope.
-func entityReport(id, title string, scope *PageScope) Definition {
+func entityReport(id, title string, scope *Scope) Definition {
 	return Definition{
 		ID: id, Title: title, Scope: scope,
 		Widgets: []Widget{
@@ -104,6 +105,16 @@ func entityReport(id, title string, scope *PageScope) Definition {
 			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8}`)},
 		},
 	}
+}
+
+// detailTemplate reports whether id is a built-in detail page, whose shell takes its route's entity.
+func detailTemplate(id string) bool {
+	return builtinDefinitions[id].Scope != nil
+}
+
+// dashboard reports whether id is Overview or a custom page, which compose dashboard widgets and may fix a scope.
+func dashboard(id string) bool {
+	return id == "overview" || customPageIDPattern.MatchString(id)
 }
 
 // catalogued reports whether id is a built-in page with a default.

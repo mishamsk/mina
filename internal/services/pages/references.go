@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
@@ -34,8 +35,8 @@ const (
 	referenceRecurring referenceKind = "recurring definition"
 )
 
-// reference is one entity a widget configuration names: by ID, by exact name or FQN, or by an FQN path matched at or
-// under. Negated references sit under a filter's not.
+// reference is one entity a scope or widget configuration names: by ID, by exact name or FQN, or by an FQN path
+// matched at or under. Negated references sit under a filter's not.
 type reference struct {
 	field   string
 	kind    referenceKind
@@ -45,11 +46,20 @@ type reference struct {
 	negated bool
 }
 
-// problem is one configuration reference that does not resolve.
+// problem is one reference that does not resolve, in the page scope (widget -1) or in a widget's binding or
+// configuration; field is relative to the page or widget, such as scope.path or config.filter.
 type problem struct {
 	widget  int
 	field   string
 	message string
+}
+
+// path is the problem's indexed field in the page document.
+func (p problem) path() string {
+	if p.widget < 0 {
+		return p.field
+	}
+	return fmt.Sprintf("widgets[%d].%s", p.widget, p.field)
 }
 
 var filterReferenceKinds = map[transactions.FilterField]referenceKind{
@@ -87,22 +97,69 @@ func termReferences(field string, terms []transactions.FilterExpression, negated
 	return result
 }
 
-// problems checks every widget's references against one read of stored entities, in widget then field order.
+// scopeReference is the entity a fixed scope names under field: a leaf by ID or a group path matched at or under.
+func scopeReference(scope *Scope, field string) *reference {
+	switch {
+	case scope == nil || scope.Source != scopeSourceFixed:
+		return nil
+	case scope.ID != nil:
+		return &reference{field: field + ".id", kind: referenceKind(scope.EntityKind), id: *scope.ID}
+	default:
+		return &reference{field: field + ".path", kind: referenceKind(scope.EntityKind), name: *scope.Path, scoped: true}
+	}
+}
+
+// problems checks the page scope, then each widget's binding and configuration, against one read of stored entities.
 func (p decodedPage) problems(refs References) []problem {
 	result := []problem{}
 	seen := make(map[problem]bool)
+	add := func(widget int, field string, ref reference) {
+		message, ok := refs.check(ref)
+		issue := problem{widget: widget, field: field, message: message}
+		if !ok && !seen[issue] {
+			seen[issue] = true
+			result = append(result, issue)
+		}
+	}
+	if ref := scopeReference(p.Scope, "scope"); ref != nil {
+		add(-1, ref.field, *ref)
+	}
 	for index, config := range p.configs {
+		if ref := scopeReference(p.Widgets[index].Scope, "scope"); ref != nil {
+			add(index, ref.field, *ref)
+		}
 		for _, ref := range config.references() {
-			if message, ok := refs.check(ref); !ok {
-				issue := problem{widget: index, field: ref.field, message: message}
-				if !seen[issue] {
-					seen[issue] = true
-					result = append(result, issue)
-				}
-			}
+			add(index, "config."+ref.field, ref)
 		}
 	}
 	return result
+}
+
+// notices reports each problem on the widgets it stops: a widget's own problem on that widget, and a page scope
+// problem on every widget that inherits the shell. Configuration fields drop their config prefix.
+func (p decodedPage) notices(problems []problem) []Notice {
+	notices := []Notice{}
+	for _, issue := range problems {
+		if issue.widget >= 0 {
+			field := strings.TrimPrefix(issue.field, "config.")
+			notices = append(notices, Notice{WidgetID: p.Widgets[issue.widget].ID, Field: field, Message: issue.message})
+			continue
+		}
+		for _, widget := range p.Widgets {
+			if widget.Scope != nil && widget.Scope.Source == scopeSourceShell {
+				notices = append(notices, Notice{WidgetID: widget.ID, Field: "scope", Message: issue.message})
+			}
+		}
+	}
+	return notices
+}
+
+// findingField names a problem's field for full validation, by widget ID when it lies in a widget.
+func (p decodedPage) findingField(issue problem) string {
+	if issue.widget < 0 {
+		return issue.field
+	}
+	return fmt.Sprintf("widget %q %s", p.Widgets[issue.widget].ID, issue.field)
 }
 
 func (r References) entities(kind referenceKind) []Entity {

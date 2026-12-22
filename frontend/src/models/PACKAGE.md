@@ -8,7 +8,7 @@
 
 - Transaction-entry drafts own their active tab; UI preferences contain only theme and sidebar state.
 
-- Account, Category, and Tag hierarchy scopes share canonical descendant-filter construction.
+- Account, Category, and Tag hierarchy scopes share canonical descendant-filter construction; a fixed page scope serializes to the same stable-ID or descendant term.
 
 - Recurring-definition membership chips share entity FQN, scope, and string ID-literal handling and expose only any-of and none-of operators.
 - Transaction filters retain the original DSL text, including an explicitly empty invalid value, require explicit boolean operators, tokenize on space, tab, CR and LF and trim Unicode whitespace at keyword, field, value and membership boundaries like the service, accept complete quoted values and nonempty comparison operands before editable canonicalization, decode DSL quote, backslash, and literal-asterisk escapes, distinguish unquoted entity-ID literals from quoted human-readable `#` values, stop structural parsing at the backend's nesting cap, parse the row-renderable subset into ORed rows of ANDed membership, initiated-date range, and amount-condition chips, and serialize frontend-built expressions canonically with explicit grouping for each OR row; unsupported expressions keep their exact source for read-only Advanced display, REST and URL state share that source, and structured cache signatures distinguish every field and an absent filter from an explicitly empty one.

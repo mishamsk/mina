@@ -898,6 +898,87 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	}
 }
 
+// Defines values for PageFixedGroupScopeEntityKind.
+const (
+	PageFixedGroupScopeEntityKindAccount  PageFixedGroupScopeEntityKind = "account"
+	PageFixedGroupScopeEntityKindCategory PageFixedGroupScopeEntityKind = "category"
+	PageFixedGroupScopeEntityKindTag      PageFixedGroupScopeEntityKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PageFixedGroupScopeEntityKind enum.
+func (e PageFixedGroupScopeEntityKind) Valid() bool {
+	switch e {
+	case PageFixedGroupScopeEntityKindAccount:
+		return true
+	case PageFixedGroupScopeEntityKindCategory:
+		return true
+	case PageFixedGroupScopeEntityKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageFixedGroupScopeScopeKind.
+const (
+	PageFixedGroupScopeScopeKindGroup PageFixedGroupScopeScopeKind = "group"
+)
+
+// Valid indicates whether the value is a known member of the PageFixedGroupScopeScopeKind enum.
+func (e PageFixedGroupScopeScopeKind) Valid() bool {
+	switch e {
+	case PageFixedGroupScopeScopeKindGroup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageFixedGroupScopeSource.
+const (
+	PageFixedGroupScopeSourceFixed PageFixedGroupScopeSource = "fixed"
+)
+
+// Valid indicates whether the value is a known member of the PageFixedGroupScopeSource enum.
+func (e PageFixedGroupScopeSource) Valid() bool {
+	switch e {
+	case PageFixedGroupScopeSourceFixed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageFixedLeafScopeScopeKind.
+const (
+	PageFixedLeafScopeScopeKindLeaf PageFixedLeafScopeScopeKind = "leaf"
+)
+
+// Valid indicates whether the value is a known member of the PageFixedLeafScopeScopeKind enum.
+func (e PageFixedLeafScopeScopeKind) Valid() bool {
+	switch e {
+	case PageFixedLeafScopeScopeKindLeaf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageFixedLeafScopeSource.
+const (
+	PageFixedLeafScopeSourceFixed PageFixedLeafScopeSource = "fixed"
+)
+
+// Valid indicates whether the value is a known member of the PageFixedLeafScopeSource enum.
+func (e PageFixedLeafScopeSource) Valid() bool {
+	switch e {
+	case PageFixedLeafScopeSourceFixed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageScopeEntityKind.
 const (
 	PageScopeEntityKindAccount  PageScopeEntityKind = "account"
@@ -922,15 +1003,15 @@ func (e PageScopeEntityKind) Valid() bool {
 	}
 }
 
-// Defines values for PageScopeSource.
+// Defines values for PageShellScopeSource.
 const (
-	PageScopeSourceUrl PageScopeSource = "url"
+	PageShellScopeSourceShell PageShellScopeSource = "shell"
 )
 
-// Valid indicates whether the value is a known member of the PageScopeSource enum.
-func (e PageScopeSource) Valid() bool {
+// Valid indicates whether the value is a known member of the PageShellScopeSource enum.
+func (e PageShellScopeSource) Valid() bool {
 	switch e {
-	case PageScopeSourceUrl:
+	case PageShellScopeSourceShell:
 		return true
 	default:
 		return false
@@ -958,6 +1039,21 @@ func (e PageSource) Valid() bool {
 	}
 }
 
+// Defines values for PageURLScopeSource.
+const (
+	PageURLScopeSourceUrl PageURLScopeSource = "url"
+)
+
+// Valid indicates whether the value is a known member of the PageURLScopeSource enum.
+func (e PageURLScopeSource) Valid() bool {
+	switch e {
+	case PageURLScopeSourceUrl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageViewMode.
 const (
 	PageViewModeDefault PageViewMode = "default"
@@ -967,21 +1063,6 @@ const (
 func (e PageViewMode) Valid() bool {
 	switch e {
 	case PageViewModeDefault:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageWidgetScopeSource.
-const (
-	PageWidgetScopeSourceShell PageWidgetScopeSource = "shell"
-)
-
-// Valid indicates whether the value is a known member of the PageWidgetScopeSource enum.
-func (e PageWidgetScopeSource) Valid() bool {
-	switch e {
-	case PageWidgetScopeSourceShell:
 		return true
 	default:
 		return false
@@ -2393,7 +2474,7 @@ type AccountRegisterPageWidget struct {
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
-	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2445,7 +2526,7 @@ type AccountSummaryPageWidget struct {
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
 
-	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3364,7 +3445,7 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
-	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3949,8 +4030,39 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 type PageDefinition = json.RawMessage
+
+// PageFixedGroupScope One fixed Account, Category or Tag group path, matching active leaves at or under it. It must have one when saved.
+type PageFixedGroupScope struct {
+	EntityKind PageFixedGroupScopeEntityKind `json:"entity_kind"`
+	Path       string                        `json:"path"`
+	ScopeKind  PageFixedGroupScopeScopeKind  `json:"scope_kind"`
+	Source     PageFixedGroupScopeSource     `json:"source"`
+}
+
+// PageFixedGroupScopeEntityKind defines model for PageFixedGroupScope.EntityKind.
+type PageFixedGroupScopeEntityKind string
+
+// PageFixedGroupScopeScopeKind defines model for PageFixedGroupScope.ScopeKind.
+type PageFixedGroupScopeScopeKind string
+
+// PageFixedGroupScopeSource defines model for PageFixedGroupScope.Source.
+type PageFixedGroupScopeSource string
+
+// PageFixedLeafScope One fixed leaf or member by stable ID, which follows renames and moves. It must be active when saved.
+type PageFixedLeafScope struct {
+	EntityKind PageScopeEntityKind         `json:"entity_kind"`
+	Id         int64                       `json:"id"`
+	ScopeKind  PageFixedLeafScopeScopeKind `json:"scope_kind"`
+	Source     PageFixedLeafScopeSource    `json:"source"`
+}
+
+// PageFixedLeafScopeScopeKind defines model for PageFixedLeafScope.ScopeKind.
+type PageFixedLeafScopeScopeKind string
+
+// PageFixedLeafScopeSource defines model for PageFixedLeafScope.Source.
+type PageFixedLeafScopeSource string
 
 // PageListResponse defines model for PageListResponse.
 type PageListResponse struct {
@@ -3959,7 +4071,7 @@ type PageListResponse struct {
 
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
-	// Field Configuration field, such as `filter`.
+	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
 	Field    string `json:"field"`
 	Message  string `json:"message"`
 	WidgetId string `json:"widget_id"`
@@ -3967,7 +4079,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -3975,18 +4087,21 @@ type PageRecord struct {
 	Source PageSource `json:"source"`
 }
 
-// PageScope The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.
+// PageScope The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none.
 type PageScope struct {
-	EntityKind PageScopeEntityKind    `json:"entity_kind"`
-	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
-	Source     PageScopeSource        `json:"source"`
+	union json.RawMessage
 }
 
-// PageScopeEntityKind defines model for PageScope.EntityKind.
+// PageScopeEntityKind defines model for PageScopeEntityKind.
 type PageScopeEntityKind string
 
-// PageScopeSource defines model for PageScope.Source.
-type PageScopeSource string
+// PageShellScope Inherits the page scope.
+type PageShellScope struct {
+	Source PageShellScopeSource `json:"source"`
+}
+
+// PageShellScopeSource defines model for PageShellScope.Source.
+type PageShellScopeSource string
 
 // PageSource `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 type PageSource string
@@ -4000,6 +4115,16 @@ type PageSummary struct {
 	Title  string     `json:"title"`
 }
 
+// PageURLScope The entity a detail page's route supplies.
+type PageURLScope struct {
+	EntityKind PageScopeEntityKind    `json:"entity_kind"`
+	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
+	Source     PageURLScopeSource     `json:"source"`
+}
+
+// PageURLScopeSource defines model for PageURLScope.Source.
+type PageURLScopeSource string
+
 // PageViewMode `default` reads Mina's built-in definition.
 type PageViewMode string
 
@@ -4011,13 +4136,10 @@ type PageWidget struct {
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
-// PageWidgetScope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+// PageWidgetScope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
 type PageWidgetScope struct {
-	Source PageWidgetScopeSource `json:"source"`
+	union json.RawMessage
 }
-
-// PageWidgetScopeSource defines model for PageWidgetScope.Source.
-type PageWidgetScopeSource string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
@@ -4733,7 +4855,7 @@ type TransactionsPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
-	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4743,7 +4865,7 @@ type TransactionsPageWidget struct {
 // TransactionsPageWidgetKind defines model for TransactionsPageWidget.Kind.
 type TransactionsPageWidgetKind string
 
-// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
+// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
 type TransactionsPreviewWidgetConfig struct {
 	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
 	Filter *string                             `json:"filter,omitempty"`
@@ -5989,6 +6111,94 @@ type ReplaceTransactionJSONRequestBody = UpdateTransactionRequest
 // ConfirmExpectedTransactionJSONRequestBody defines body for ConfirmExpectedTransaction for application/json ContentType.
 type ConfirmExpectedTransactionJSONRequestBody = ExpectedTransactionConfirmRequest
 
+// AsPageURLScope returns the union data inside the PageScope as a PageURLScope
+func (t PageScope) AsPageURLScope() (PageURLScope, error) {
+	var body PageURLScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageURLScope overwrites any union data inside the PageScope as the provided PageURLScope
+func (t *PageScope) FromPageURLScope(v PageURLScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageURLScope performs a merge with any union data inside the PageScope, using the provided PageURLScope
+func (t *PageScope) MergePageURLScope(v PageURLScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageFixedLeafScope returns the union data inside the PageScope as a PageFixedLeafScope
+func (t PageScope) AsPageFixedLeafScope() (PageFixedLeafScope, error) {
+	var body PageFixedLeafScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageFixedLeafScope overwrites any union data inside the PageScope as the provided PageFixedLeafScope
+func (t *PageScope) FromPageFixedLeafScope(v PageFixedLeafScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageFixedLeafScope performs a merge with any union data inside the PageScope, using the provided PageFixedLeafScope
+func (t *PageScope) MergePageFixedLeafScope(v PageFixedLeafScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageFixedGroupScope returns the union data inside the PageScope as a PageFixedGroupScope
+func (t PageScope) AsPageFixedGroupScope() (PageFixedGroupScope, error) {
+	var body PageFixedGroupScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageFixedGroupScope overwrites any union data inside the PageScope as the provided PageFixedGroupScope
+func (t *PageScope) FromPageFixedGroupScope(v PageFixedGroupScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageFixedGroupScope performs a merge with any union data inside the PageScope, using the provided PageFixedGroupScope
+func (t *PageScope) MergePageFixedGroupScope(v PageFixedGroupScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageScope) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsFlowReportPageWidget returns the union data inside the PageWidget as a FlowReportPageWidget
 func (t PageWidget) AsFlowReportPageWidget() (FlowReportPageWidget, error) {
 	var body FlowReportPageWidget
@@ -6333,6 +6543,94 @@ func (t PageWidget) MarshalJSON() ([]byte, error) {
 }
 
 func (t *PageWidget) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPageShellScope returns the union data inside the PageWidgetScope as a PageShellScope
+func (t PageWidgetScope) AsPageShellScope() (PageShellScope, error) {
+	var body PageShellScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageShellScope overwrites any union data inside the PageWidgetScope as the provided PageShellScope
+func (t *PageWidgetScope) FromPageShellScope(v PageShellScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageShellScope performs a merge with any union data inside the PageWidgetScope, using the provided PageShellScope
+func (t *PageWidgetScope) MergePageShellScope(v PageShellScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageFixedLeafScope returns the union data inside the PageWidgetScope as a PageFixedLeafScope
+func (t PageWidgetScope) AsPageFixedLeafScope() (PageFixedLeafScope, error) {
+	var body PageFixedLeafScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageFixedLeafScope overwrites any union data inside the PageWidgetScope as the provided PageFixedLeafScope
+func (t *PageWidgetScope) FromPageFixedLeafScope(v PageFixedLeafScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageFixedLeafScope performs a merge with any union data inside the PageWidgetScope, using the provided PageFixedLeafScope
+func (t *PageWidgetScope) MergePageFixedLeafScope(v PageFixedLeafScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageFixedGroupScope returns the union data inside the PageWidgetScope as a PageFixedGroupScope
+func (t PageWidgetScope) AsPageFixedGroupScope() (PageFixedGroupScope, error) {
+	var body PageFixedGroupScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageFixedGroupScope overwrites any union data inside the PageWidgetScope as the provided PageFixedGroupScope
+func (t *PageWidgetScope) FromPageFixedGroupScope(v PageFixedGroupScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageFixedGroupScope performs a merge with any union data inside the PageWidgetScope, using the provided PageFixedGroupScope
+func (t *PageWidgetScope) MergePageFixedGroupScope(v PageFixedGroupScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageWidgetScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageWidgetScope) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

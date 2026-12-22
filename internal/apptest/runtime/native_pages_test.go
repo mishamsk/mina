@@ -229,13 +229,13 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "member group scope",
 			id:       "member",
 			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"group"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
-			fragment: "scope: must be",
+			fragment: "scope.scope_kind: must be leaf for a member",
 		},
 		{
-			name:     "page scope on an unscoped page",
+			name:     "URL scope on Overview",
 			id:       "overview",
 			body:     `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","config":{}}]}`,
-			fragment: "scope: is not supported",
+			fragment: "scope.source: must be fixed",
 		},
 		{
 			name:     "missing widget binding",
@@ -250,10 +250,10 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "widgets[0].scope.source",
 		},
 		{
-			name:     "widget binding on an unscoped page",
+			name:     "inheriting binding on an unscoped Overview",
 			id:       "overview",
 			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}]}`,
-			fragment: "widgets[0].scope: is not supported",
+			fragment: "widgets[0].scope: inherits nothing",
 		},
 		{
 			name:     "unsupported widget binding",

@@ -2,6 +2,7 @@ import { WarningDiamond } from "pixelarticons/react";
 import type { ComponentType } from "react";
 
 import type { PageNotice } from "@/api";
+import { ShellScopeContext } from "@/features/page-scope";
 import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
   PageDefinition,
@@ -144,7 +145,7 @@ const WidgetRows = ({
     );
   });
 
-/** Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices above it, and tells them which widget is primary. */
+/** Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices above it, and tells them which widget is primary and what the shell scope is. */
 export const WidgetHost = ({
   definition,
   notices,
@@ -153,6 +154,8 @@ export const WidgetHost = ({
   readonly notices?: readonly PageNotice[];
 }) => (
   <PrimaryWidgetContext value={definition.primary_widget}>
-    <WidgetRows definition={definition} notices={notices} />
+    <ShellScopeContext value={definition.scope}>
+      <WidgetRows definition={definition} notices={notices} />
+    </ShellScopeContext>
   </PrimaryWidgetContext>
 );

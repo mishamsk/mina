@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1597,20 +1597,52 @@ export type PageDefinition = {
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget;
 
 /**
- * The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.
+ * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none.
  */
-export type PageScope = {
+export type PageScope = PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
+
+/**
+ * Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there.
+ */
+export type PageWidgetScope = PageShellScope | PageFixedLeafScope | PageFixedGroupScope;
+
+/**
+ * The entity a detail page's route supplies.
+ */
+export type PageUrlScope = {
     source: 'url';
-    entity_kind: 'account' | 'category' | 'tag' | 'member';
+    entity_kind: PageScopeEntityKind;
     scope_kind: HouseholdFlowScopeKind;
 };
 
 /**
- * `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+ * Inherits the page scope.
  */
-export type PageWidgetScope = {
+export type PageShellScope = {
     source: 'shell';
 };
+
+/**
+ * One fixed leaf or member by stable ID, which follows renames and moves. It must be active when saved.
+ */
+export type PageFixedLeafScope = {
+    source: 'fixed';
+    entity_kind: PageScopeEntityKind;
+    scope_kind: 'leaf';
+    id: number;
+};
+
+/**
+ * One fixed Account, Category or Tag group path, matching active leaves at or under it. It must have one when saved.
+ */
+export type PageFixedGroupScope = {
+    source: 'fixed';
+    entity_kind: 'account' | 'category' | 'tag';
+    scope_kind: 'group';
+    path: string;
+};
+
+export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 
 /**
  * Unique within the page; keys the widget's state, URL parameters and notices.
@@ -1745,7 +1777,7 @@ export type FlowReportWidgetConfig = {
 export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
- * A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
+ * A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
  */
 export type TransactionsPreviewWidgetConfig = {
     form: 'preview';
@@ -2034,7 +2066,7 @@ export type PageListResponse = {
 export type PageNotice = {
     widget_id: string;
     /**
-     * Configuration field, such as `filter`.
+     * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
      */
     field: string;
     message: string;

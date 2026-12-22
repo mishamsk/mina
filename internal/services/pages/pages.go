@@ -21,32 +21,30 @@ import (
 // Definition is one page document: an identity, a plain-text title, an optional shell scope, an optional primary
 // widget and ordered widgets. Scope is nil on pages without one.
 type Definition struct {
-	ID            string     `json:"id"`
-	Title         string     `json:"title"`
-	Scope         *PageScope `json:"scope,omitempty"`
-	PrimaryWidget *string    `json:"primary_widget,omitempty"`
-	Widgets       []Widget   `json:"widgets"`
+	ID            string   `json:"id"`
+	Title         string   `json:"title"`
+	Scope         *Scope   `json:"scope,omitempty"`
+	PrimaryWidget *string  `json:"primary_widget,omitempty"`
+	Widgets       []Widget `json:"widgets"`
 }
 
-// PageScope is the entity a page's shell takes from its source; a detail template declares exactly its catalog scope.
-type PageScope struct {
-	Source     string `json:"source"`
-	EntityKind string `json:"entity_kind"`
-	ScopeKind  string `json:"scope_kind"`
-}
-
-// WidgetScope binds a widget to a scope source; shell inherits the page scope.
-type WidgetScope struct {
-	Source string `json:"source"`
+// Scope is where one entity input comes from. A shell takes its detail route's entity (url) or one fixed entity; a
+// widget inherits the shell (shell) or fixes its own. A fixed scope names a leaf by ID or a group by path.
+type Scope struct {
+	Source     string  `json:"source"`
+	EntityKind string  `json:"entity_kind,omitempty"`
+	ScopeKind  string  `json:"scope_kind,omitempty"`
+	ID         *int64  `json:"id,omitempty"`
+	Path       *string `json:"path,omitempty"`
 }
 
 // Widget is one placed widget. Config is the stored configuration text, kept as written so omitted fields stay
-// omitted; Width is nil when omitted, which renders full; Scope is nil for an unscoped widget.
+// omitted; Width is nil when omitted, which renders full; Scope is nil when the widget takes its domain default.
 type Widget struct {
 	ID     string          `json:"id"`
 	Kind   string          `json:"kind"`
 	Width  *string         `json:"width,omitempty"`
-	Scope  *WidgetScope    `json:"scope,omitempty"`
+	Scope  *Scope          `json:"scope,omitempty"`
 	Config json.RawMessage `json:"config"`
 }
 
@@ -192,11 +190,7 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	if err != nil {
 		return Record{}, err
 	}
-	notices := []Notice{}
-	for _, problem := range page.problems(refs) {
-		notices = append(notices, Notice{WidgetID: page.Widgets[problem.widget].ID, Field: problem.field, Message: problem.message})
-	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: notices}, nil
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(page.problems(refs))}, nil
 }
 
 // Put validates a complete definition for id and creates or replaces its stored document. The last successful write
@@ -233,7 +227,7 @@ func (s *Service) Put(ctx context.Context, id string, document json.RawMessage) 
 			return err
 		}
 		if problems := page.problems(refs); len(problems) > 0 {
-			return invalid(fmt.Sprintf("widgets[%d].config.%s", problems[0].widget, problems[0].field), problems[0].message)
+			return invalid(problems[0].path(), problems[0].message)
 		}
 		return s.repo.Put(ctx, id, stored)
 	})
@@ -274,7 +268,7 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityWarning,
 				Layer:    "referential",
-				Message:  fmt.Sprintf("page %q widget %q config.%s: %s", row.ID, page.Widgets[problem.widget].ID, problem.field, problem.message),
+				Message:  fmt.Sprintf("page %q %s: %s", row.ID, page.findingField(problem), problem.message),
 			})
 		}
 	}

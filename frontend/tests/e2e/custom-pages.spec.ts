@@ -321,3 +321,60 @@ test("direct custom page entry closes onto navigation", async ({ page }) => {
     page.getByRole("link", { name: "Transactions", exact: true }),
   ).toBeFocused();
 });
+
+test("a custom page fixes its scope for one preview while another fixes its own", async ({
+  page,
+}) => {
+  await putPage(page, {
+    id: "custom_e2e_trips",
+    title: "E2E Trips",
+    scope: {
+      source: "fixed",
+      entity_kind: "tag",
+      scope_kind: "group",
+      path: "Trips",
+    },
+    widgets: [
+      {
+        id: "trips",
+        kind: "transactions",
+        width: "wide",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 3 },
+      },
+      {
+        id: "food",
+        kind: "transactions",
+        width: "narrow",
+        scope: {
+          source: "fixed",
+          entity_kind: "category",
+          scope_kind: "group",
+          path: "Food",
+        },
+        config: { form: "preview", limit: 2 },
+      },
+    ],
+  });
+
+  await page.goto("/pages/custom_e2e_trips");
+  const previews = page.getByRole("region", { name: "Recent activity" });
+  const trips = previews.filter({ hasText: "Newest 3 for tag group Trips" });
+  const food = previews.filter({
+    hasText: "Newest 2 for category group Food",
+  });
+  await expect(trips.getByTestId("overview-recent-activity-link")).toHaveText([
+    /Tokyo transit card/,
+    /Tokyo transit card/,
+    /Lisbon cafe/,
+  ]);
+  await expect(food.getByTestId("overview-recent-activity-link")).toHaveCount(
+    2,
+  );
+  await food.getByRole("link", { name: "View all" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      url.searchParams.get("filter") === 'category:"Food:*"',
+  );
+});

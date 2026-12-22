@@ -1,4 +1,6 @@
 import type {
+  PageFixedGroupScope,
+  PageFixedLeafScope,
   RecordRole,
   TransactionClass,
   TransactionLifecycleStatus,
@@ -1241,6 +1243,16 @@ export const withTransactionFilterEntityScope = (
   withTransactionFilterExpression(
     filters,
     term(field, ":", scoped ? `${fqn}:*` : fqn, scoped),
+  );
+
+/** The filter term naming one fixed scope: a leaf or member by stable ID, or a group path and everything under it. */
+export const transactionFilterScopeTerm = (
+  scope: PageFixedGroupScope | PageFixedLeafScope,
+): string =>
+  serializeTransactionFilterExpression(
+    scope.scope_kind === "leaf"
+      ? term(scope.entity_kind, ":", `#${scope.id}`, false, true)
+      : term(scope.entity_kind, ":", `${scope.path}:*`, true),
   );
 
 export const addTransactionFilterMembership = (

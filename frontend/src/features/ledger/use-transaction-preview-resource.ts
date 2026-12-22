@@ -7,7 +7,9 @@ import {
   fetchTransactionPage,
   type PageDefinition,
 } from "@/api";
+import { boundScope, type ResolvedScope } from "@/features/page-scope";
 import type { TransactionsPreviewConfig } from "@/models/page-definition";
+import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
@@ -100,15 +102,37 @@ const loadTransactionPreview = async (
   );
 };
 
-/** The compact previews of one page definition in widget order. */
+/**
+ * The request a compact preview sends: its configured filter, narrowed to the fixed scope it resolves to. Without a
+ * configured filter a scoped request keeps leaving out expected transactions, as an unfiltered one does.
+ */
+export const transactionPreviewParams = (
+  config: TransactionsPreviewConfig,
+  scope: ResolvedScope | undefined,
+): TransactionPreviewParams => {
+  if (!scope) return { filter: config.filter, limit: config.limit };
+  const term = transactionFilterScopeTerm(scope);
+  return {
+    filter:
+      config.filter === undefined
+        ? `${term} and not lifecycle:expected`
+        : `${term} and (${config.filter})`,
+    limit: config.limit,
+  };
+};
+
+/** The requests of one page definition's compact previews in widget order; a binding that names no entity loads none. */
 export const pagePreviewParams = (
   definition: PageDefinition | undefined,
 ): TransactionPreviewParams[] =>
-  (definition?.widgets ?? []).flatMap((widget) =>
-    widget.kind === "transactions" && widget.config.form === "preview"
-      ? [{ filter: widget.config.filter, limit: widget.config.limit }]
-      : [],
-  );
+  (definition?.widgets ?? []).flatMap((widget) => {
+    if (widget.kind !== "transactions" || widget.config.form !== "preview")
+      return [];
+    const scope = boundScope(widget.scope, definition?.scope);
+    return widget.scope && !scope
+      ? []
+      : [transactionPreviewParams(widget.config, scope)];
+  });
 
 /**
  * Mutation refresh fan-out: reloads loaded previews and never bootstraps one. A snapshot that no loaded page definition

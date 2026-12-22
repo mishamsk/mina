@@ -7792,7 +7792,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` and bind previews to it or to their own fixed scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
       x-go-type: json.RawMessage
       required:
         - id
@@ -7833,9 +7833,21 @@ components:
         - $ref: "#/components/schemas/AccountRegisterPageWidget"
         - $ref: "#/components/schemas/SQLPageWidget"
     PageScope:
+      description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`. Other pages take none."
+      oneOf:
+        - $ref: "#/components/schemas/PageURLScope"
+        - $ref: "#/components/schemas/PageFixedLeafScope"
+        - $ref: "#/components/schemas/PageFixedGroupScope"
+    PageWidgetScope:
+      description: "Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{\"source\":\"shell\"}`. On Overview and custom pages a compact `transactions` preview may inherit a fixed page scope with `shell` or fix its own; other kinds take none there."
+      oneOf:
+        - $ref: "#/components/schemas/PageShellScope"
+        - $ref: "#/components/schemas/PageFixedLeafScope"
+        - $ref: "#/components/schemas/PageFixedGroupScope"
+    PageURLScope:
       type: object
       additionalProperties: false
-      description: "The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page."
+      description: The entity a detail page's route supplies.
       required:
         - source
         - entity_kind
@@ -7845,21 +7857,15 @@ components:
           type: string
           enum:
             - url
-          x-enum-varnames: [PageScopeSourceUrl]
+          x-enum-varnames: [PageURLScopeSourceUrl]
         entity_kind:
-          type: string
-          enum:
-            - account
-            - category
-            - tag
-            - member
-          x-enum-varnames: [PageScopeEntityKindAccount, PageScopeEntityKindCategory, PageScopeEntityKindTag, PageScopeEntityKindMember]
+          $ref: "#/components/schemas/PageScopeEntityKind"
         scope_kind:
           $ref: "#/components/schemas/HouseholdFlowScopeKind"
-    PageWidgetScope:
+    PageShellScope:
       type: object
       additionalProperties: false
-      description: "`{\"source\":\"shell\"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one."
+      description: Inherits the page scope.
       required:
         - source
       properties:
@@ -7867,7 +7873,71 @@ components:
           type: string
           enum:
             - shell
-          x-enum-varnames: [PageWidgetScopeSourceShell]
+          x-enum-varnames: [PageShellScopeSourceShell]
+    PageFixedLeafScope:
+      type: object
+      additionalProperties: false
+      description: One fixed leaf or member by stable ID, which follows renames and moves. It must be active when saved.
+      required:
+        - source
+        - entity_kind
+        - scope_kind
+        - id
+      properties:
+        source:
+          type: string
+          enum:
+            - fixed
+          x-enum-varnames: [PageFixedLeafScopeSourceFixed]
+        entity_kind:
+          $ref: "#/components/schemas/PageScopeEntityKind"
+        scope_kind:
+          type: string
+          enum:
+            - leaf
+          x-enum-varnames: [PageFixedLeafScopeScopeKindLeaf]
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+    PageFixedGroupScope:
+      type: object
+      additionalProperties: false
+      description: One fixed Account, Category or Tag group path, matching active leaves at or under it. It must have one when saved.
+      required:
+        - source
+        - entity_kind
+        - scope_kind
+        - path
+      properties:
+        source:
+          type: string
+          enum:
+            - fixed
+          x-enum-varnames: [PageFixedGroupScopeSourceFixed]
+        entity_kind:
+          type: string
+          enum:
+            - account
+            - category
+            - tag
+          x-enum-varnames: [PageFixedGroupScopeEntityKindAccount, PageFixedGroupScopeEntityKindCategory, PageFixedGroupScopeEntityKindTag]
+        scope_kind:
+          type: string
+          enum:
+            - group
+          x-enum-varnames: [PageFixedGroupScopeScopeKindGroup]
+        path:
+          type: string
+          minLength: 1
+    PageScopeEntityKind:
+      type: string
+      enum:
+        - account
+        - category
+        - tag
+        - member
+      x-enum-varnames: [PageScopeEntityKindAccount, PageScopeEntityKindCategory, PageScopeEntityKindTag, PageScopeEntityKindMember]
     PageWidgetID:
       type: string
       pattern: ^[a-z][a-z0-9_]*$
@@ -8092,7 +8162,7 @@ components:
     TransactionsPreviewWidgetConfig:
       type: object
       additionalProperties: false
-      description: A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
+      description: A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
       required:
         - form
         - limit
@@ -8509,7 +8579,7 @@ components:
           type: string
         field:
           type: string
-          description: Configuration field, such as `filter`.
+          description: "Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves."
         message:
           type: string
     PageRecord:
