@@ -34,6 +34,29 @@ import {
   unregisterShortcutGroup,
 } from "@/store";
 
+export interface ReferenceListEntry {
+  readonly identity: string;
+  readonly initialResultReady: boolean;
+}
+
+/** Saved defaults change entry identity. URL edits do not. Wait for rows or an error for the requested filters. */
+export const referenceListEntry = (
+  config: object,
+  page: {
+    readonly key: string;
+    readonly requestKey?: string;
+    readonly snapshot?: { readonly key: string };
+    readonly loading: boolean;
+    readonly errorMessage?: string;
+  },
+): ReferenceListEntry => ({
+  identity: JSON.stringify(config),
+  initialResultReady:
+    !page.loading &&
+    (page.snapshot?.key === page.key ||
+      (page.requestKey === page.key && page.errorMessage !== undefined)),
+});
+
 export interface ReferenceLeaf {
   readonly fqn: string;
   readonly is_hidden: boolean;
@@ -213,6 +236,7 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly emptyFilteredDescription: string;
   readonly emptySprite?: ReactNode;
   readonly emptyTitle: string;
+  readonly entry?: ReferenceListEntry;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly groups: readonly TGroup[] | undefined;
@@ -270,6 +294,7 @@ export const ReferenceTree = <
   emptyFilteredDescription,
   emptySprite,
   emptyTitle,
+  entry,
   errorMessage,
   filtered,
   groups,
@@ -302,10 +327,12 @@ export const ReferenceTree = <
   );
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const entryFocus = useTableEntryFocus({
-    initialResultReady:
-      !loading && (leaves !== undefined || errorMessage !== undefined),
-  });
+  const entryFocus = useTableEntryFocus(
+    entry ?? {
+      initialResultReady:
+        !loading && (leaves !== undefined || errorMessage !== undefined),
+    },
+  );
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",
@@ -409,7 +436,7 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto min-h-0 flex-1 overflow-visible"
+        className="reference-table-scroll roomy-shell:overflow-auto relative min-h-0 flex-1 overflow-visible"
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

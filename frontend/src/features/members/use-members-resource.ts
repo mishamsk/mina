@@ -175,5 +175,5 @@ export const useMembersResource = (
     membersPage.stale,
   ]);
 
-  return membersPage;
+  return { ...membersPage, key };
 };

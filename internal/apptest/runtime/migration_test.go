@@ -418,8 +418,13 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 	ctx := context.Background()
 	pages, err := client.REST().ListPagesWithResponse(ctx)
 	requireClientResponse(t, "list pages after migration", err, pages.StatusCode(), http.StatusOK, pages.Body)
-	if !reflect.DeepEqual(pages.JSON200.Pages, []httpclient.PageSummary{{Id: "overview", Title: "Overview", Source: httpclient.PageSourceDefault}}) {
-		t.Fatalf("pages after migration = %+v, want only Mina's Overview", pages.JSON200.Pages)
+	if len(pages.JSON200.Pages) != len(builtinPageCatalog) {
+		t.Fatalf("pages after migration = %+v, want only Mina's built-in pages", pages.JSON200.Pages)
+	}
+	for index, page := range pages.JSON200.Pages {
+		if page.Id != builtinPageCatalog[index] || page.Source != httpclient.PageSourceDefault {
+			t.Fatalf("pages after migration = %+v, want only Mina's built-in pages", pages.JSON200.Pages)
+		}
 	}
 	overview, err := client.REST().GetPageWithResponse(ctx, "overview", nil)
 	requireClientResponse(t, "read Overview after migration", err, overview.StatusCode(), http.StatusOK, overview.Body)

@@ -11,12 +11,14 @@ import {
   useEntityOverview,
 } from "@/features/entity-overviews";
 import { FqnPath, ReportPreviewContext } from "@/features/ledger";
+import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownNotFound } from "@/features/reference";
-import { WidgetHost } from "@/features/widget-host";
-import type { PageDefinition } from "@/models/page-definition";
+import { WidgetNotices } from "@/features/widget-host";
+
+import { StoredPageWidgets } from "./stored-page-widgets";
 
 interface EntityOverviewPageProps {
-  readonly definition: PageDefinition;
+  readonly pageId: string;
   readonly backHref: string;
   readonly entityKindLabel: "Category" | "Tag";
   readonly request?: EntityOverviewRequest;
@@ -31,28 +33,36 @@ const OverviewSkeleton = () => (
 );
 
 export const EntityOverviewPage = ({
-  definition,
+  pageId,
   backHref,
   entityKindLabel,
   request,
 }: EntityOverviewPageProps) => {
-  const flow = definition.widgets.find(
-    (widget) => widget.kind === "flow_report",
-  );
+  const page = usePageDefinition(pageId);
+  const flow =
+    page.status === "ready"
+      ? page.definition.widgets.find((widget) => widget.kind === "flow_report")
+      : undefined;
+  const definitionRequest = page.status === "ready" ? request : undefined;
   const {
     errorMessage,
     loading,
     notFound,
+    query,
     report,
     retry,
+    showNominal,
     setFlowReportDataset,
-  } = useEntityOverview(request, flow?.config);
+  } = useEntityOverview(definitionRequest, flow?.config, flow?.id);
 
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
 
   return (
-    <section className="space-y-6 pb-8" aria-labelledby="entity-overview-title">
+    <section
+      className="flex flex-col gap-6 pb-8"
+      aria-labelledby="entity-overview-title"
+    >
       <PageHeader
         title={
           report ? (
@@ -85,7 +95,16 @@ export const EntityOverviewPage = ({
           </Button>
         </div>
       ) : null}
+      {request && page.status !== "ready" ? (
+        <StoredPageWidgets resource={page} skeleton={<OverviewSkeleton />} />
+      ) : null}
       {loading && !report ? <OverviewSkeleton /> : null}
+      {!report &&
+      (notFound || errorMessage) &&
+      page.status === "ready" &&
+      page.notices.length > 0 ? (
+        <WidgetNotices notices={page.notices} />
+      ) : null}
       {notFound ? (
         <ReferenceDrilldownNotFound
           backHref={backHref}
@@ -102,11 +121,16 @@ export const EntityOverviewPage = ({
             {entityKindLabel} overview could not be loaded.
           </p>
           <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex flex-wrap gap-3">
             <Button type="button" onClick={retry}>
               <Reload aria-hidden="true" />
               Retry
             </Button>
+            {showNominal ? (
+              <Button type="button" variant="outline" onClick={showNominal}>
+                Show Nominal
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link to={backHref}>Back</Link>
             </Button>
@@ -129,10 +153,12 @@ export const EntityOverviewPage = ({
         </div>
       ) : null}
 
-      {report && request ? (
-        <EntityFlowContext value={{ request, report, setFlowReportDataset }}>
+      {report && query && request ? (
+        <EntityFlowContext
+          value={{ query, request, report, setFlowReportDataset }}
+        >
           <ReportPreviewContext value={report}>
-            <WidgetHost definition={definition} />
+            <StoredPageWidgets resource={page} />
           </ReportPreviewContext>
         </EntityFlowContext>
       ) : null}

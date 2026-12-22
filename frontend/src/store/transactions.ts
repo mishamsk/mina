@@ -23,6 +23,10 @@ import type {
 import { createSelectors } from "./selectors";
 
 export interface TransactionsPageParams {
+  /** The route Member's ID; retained rows and saved-filter staleness follow it. */
+  readonly memberScope?: string;
+  /** The Member's current name, part of the snapshot key because a search can match it. */
+  readonly memberName?: string;
   readonly anchorDate?: string;
   readonly filters?: Partial<TransactionFilters>;
   readonly includeExpectedByDefault?: boolean;
@@ -33,6 +37,7 @@ export interface TransactionsPageParams {
 }
 
 export interface TransactionPageSnapshot {
+  readonly offset: number;
   readonly loadedAt: string;
   readonly params: TransactionsPageParams;
   readonly totalCount: number | undefined;
@@ -106,6 +111,8 @@ export const useTransactionsStore = createSelectors(transactionsStore);
 export const transactionPageKey = (params: TransactionsPageParams): string => {
   const filterSignature = transactionFilterSignature(params.filters);
   return JSON.stringify([
+    params.memberScope,
+    params.memberName,
     params.limit,
     params.offset,
     params.sort,
@@ -120,24 +127,40 @@ export const transactionPageRequestKey = (
   params: TransactionsPageParams,
 ): string => transactionPageKey(params);
 
-export const useTransactionPageView = (params: TransactionsPageParams) => {
-  const key = transactionPageKey(params);
+export const freshTransactionPage = (
+  key: string,
+  state = getTransactionsSnapshot(),
+) =>
+  state.stalePageKeys[key] ||
+  state.pageErrors[key] ||
+  state.loadingPageKey === key
+    ? undefined
+    : state.pages[key];
+
+export const useTransactionPageView = (
+  params: TransactionsPageParams,
+  displayedKey: string | undefined,
+  pending: boolean,
+) => {
+  const key = pending ? undefined : transactionPageKey(params);
   return useTransactionsStore(
     useShallow((state) => {
-      const snapshot = state.pages[key];
-      const fallbackSnapshot = state.lastLoadedPageKey
-        ? state.pages[state.lastLoadedPageKey]
-        : undefined;
-      const requestKey = transactionPageRequestKey(params);
-
+      const snapshot = key ? state.pages[key] : undefined;
+      const retained = displayedKey ? state.pages[displayedKey] : undefined;
       return {
-        displayedSnapshot: snapshot ?? fallbackSnapshot,
-        errorMessage: state.pageErrors[key]?.message,
+        freshSnapshot: key ? freshTransactionPage(key, state) : undefined,
+        displayedSnapshot:
+          snapshot ??
+          (retained?.params.memberScope === params.memberScope
+            ? retained
+            : undefined),
+        errorMessage: key ? state.pageErrors[key]?.message : undefined,
         generation: state.pageGeneration,
-        loading: state.loadingPageKey === requestKey,
-        refreshFailed: state.refreshFailedPageKeys[key] ?? false,
+        loading:
+          pending || state.loadingPageKey === transactionPageRequestKey(params),
+        refreshFailed: Boolean(key && state.refreshFailedPageKeys[key]),
         snapshot,
-        stale: state.stalePageKeys[key] ?? false,
+        stale: Boolean(key && state.stalePageKeys[key]),
       };
     }),
   );
@@ -215,17 +238,19 @@ export const clearTransactionPageLoading = (
 
 export const setTransactionPage = (
   params: TransactionsPageParams,
+  offset: number,
   totalCount: number | undefined,
   transactions: readonly Transaction[],
-  loadingParams: TransactionsPageParams,
   pageErrorsAtRequestStart: TransactionsState["pageErrors"],
+  ownsLoading = true,
 ): void => {
   const key = transactionPageKey({
     ...params,
     filters: normalizeTransactionFilters(params.filters),
   });
-  const sourceKey = transactionPageKey(loadingParams);
-  const loadingKey = transactionPageRequestKey(loadingParams);
+  const loadingKey = ownsLoading
+    ? transactionPageRequestKey(params)
+    : undefined;
   useTransactionsStore.setState(
     (state) => {
       const pageErrors = { ...state.pageErrors };
@@ -233,9 +258,6 @@ export const setTransactionPage = (
       const stalePageKeys = { ...state.stalePageKeys };
       if (pageErrors[key] === pageErrorsAtRequestStart[key]) {
         delete pageErrors[key];
-      }
-      if (pageErrors[sourceKey] === pageErrorsAtRequestStart[sourceKey]) {
-        delete pageErrors[sourceKey];
       }
       delete refreshFailedPageKeys[key];
       delete stalePageKeys[key];
@@ -254,6 +276,7 @@ export const setTransactionPage = (
           ...state.pages,
           [key]: {
             loadedAt: new Date().toISOString(),
+            offset,
             params,
             totalCount,
             transactions,
@@ -265,6 +288,18 @@ export const setTransactionPage = (
     },
     false,
     "TransactionsStore/setTransactionPage",
+  );
+};
+
+/** Records the page the mounted browser shows, including one restored from the cache, for saves made elsewhere. */
+export const setLastLoadedTransactionPageKey = (key: string): void => {
+  useTransactionsStore.setState(
+    (state) =>
+      state.lastLoadedPageKey === key || !state.pages[key]
+        ? state
+        : { lastLoadedPageKey: key },
+    false,
+    "TransactionsStore/setLastLoadedTransactionPageKey",
   );
 };
 
@@ -281,7 +316,6 @@ export const updateDisplayedTransactionPage = (
       }
 
       const pageError = state.pageErrors[key];
-      const pageStale = state.stalePageKeys[key];
       const transactionDisplayed = page.transactions.some(
         (current) => current.transaction_id === transaction.transaction_id,
       );
@@ -302,7 +336,8 @@ export const updateDisplayedTransactionPage = (
         },
         pageErrors: pageError ? { [key]: pageError } : {},
         refreshFailedPageKeys: {},
-        stalePageKeys: pageStale ? { [key]: true } : {},
+        // A locally patched row never stands in for an authoritative list result; the mounted list rereads it.
+        stalePageKeys: { [key]: true },
       };
     },
     false,
@@ -310,8 +345,19 @@ export const updateDisplayedTransactionPage = (
   );
 };
 
+// Whole rows compare, since projections and display titles change without a new revision.
+const transactionPageChanged = (
+  previous: TransactionPageSnapshot | undefined,
+  totalCount: number | undefined,
+  transactions: readonly Transaction[],
+): boolean =>
+  !previous ||
+  previous.totalCount !== totalCount ||
+  JSON.stringify(previous.transactions) !== JSON.stringify(transactions);
+
 export const setRefreshedTransactionPage = (
   params: TransactionsPageParams,
+  offset: number,
   totalCount: number | undefined,
   transactions: readonly Transaction[],
   pageAtRefreshStart: TransactionPageSnapshot | undefined,
@@ -338,6 +384,14 @@ export const setRefreshedTransactionPage = (
       }
       delete refreshFailedPageKeys[key];
       delete stalePageKeys[key];
+      // A changed result means the ledger moved, so other cached pages reread before they are shown as current.
+      if (
+        transactionPageChanged(pageAtRefreshStart, totalCount, transactions)
+      ) {
+        for (const otherKey of Object.keys(state.pages)) {
+          if (otherKey !== key) stalePageKeys[otherKey] = true;
+        }
+      }
       const lastLoadedPageKey = state.lastLoadedPageKey ?? key;
 
       return {
@@ -347,6 +401,7 @@ export const setRefreshedTransactionPage = (
           ...state.pages,
           [key]: {
             loadedAt: new Date().toISOString(),
+            offset,
             params: normalizedParams,
             totalCount,
             transactions,
@@ -426,9 +481,12 @@ export const markOtherTransactionPagesStale = (
 export const setTransactionPageError = (
   params: TransactionsPageParams,
   errorMessage: string,
+  ownsLoading = true,
 ): void => {
   const pageKey = transactionPageKey(params);
-  const requestKey = transactionPageRequestKey(params);
+  const requestKey = ownsLoading
+    ? transactionPageRequestKey(params)
+    : undefined;
   useTransactionsStore.setState(
     (state) => ({
       pageErrors: {
@@ -532,6 +590,36 @@ export const setFeaturedBalancesError = (errorMessage: string): void => {
     },
     false,
     "TransactionsStore/setFeaturedBalancesError",
+  );
+};
+
+/** Automatic saved-filter prefill invalidates every cached offset for that filter in this scope. */
+export const markTransactionFilterPagesStale = (
+  filterText: string,
+  memberScope?: string,
+): void => {
+  useTransactionsStore.setState(
+    (state) => {
+      const pages = { ...state.pages };
+      const pageErrors = { ...state.pageErrors };
+      const stalePageKeys = { ...state.stalePageKeys };
+      const refreshFailedPageKeys = { ...state.refreshFailedPageKeys };
+      for (const [key, page] of Object.entries(pages)) {
+        if (
+          page.params.memberScope !== memberScope ||
+          page.params.filters?.filterText !== filterText
+        )
+          continue;
+        // Give this visit a distinct snapshot so an older refresh cannot certify it.
+        pages[key] = { ...page };
+        stalePageKeys[key] = true;
+        delete pageErrors[key];
+        delete refreshFailedPageKeys[key];
+      }
+      return { pages, pageErrors, stalePageKeys, refreshFailedPageKeys };
+    },
+    false,
+    "TransactionsStore/markTransactionFilterPagesStale",
   );
 };
 

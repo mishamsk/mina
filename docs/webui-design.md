@@ -270,6 +270,13 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - A deleted page reads `This page no longer exists.` with a Back to Overview link.
 - A widget whose saved configuration names an entity or path that no longer resolves still loads and shows a warning above its usual result or error naming the saved field.
 
+### Stored list and detail pages
+
+- Transactions, Recurring, Accounts, Categories, Tags, Members, Templates and every detail page also render from the backend definition; with nothing stored they look and behave as described below. Headers render before the definition read and keep the built-in title until it loads; a stored title replaces it on list pages, while detail headers keep the entity's identity.
+- Management lists use saved defaults for omitted parameters. Clearing a default writes an explicit value such as `nonzero=false` or `type=`. Transactions and Member wait for the current definition and apply browser defaults only when the URL carries no list parameter. Clearing a filter removes it and keeps the list explicit with `page=1` so reload, Back and Forward preserve the clear.
+- Account and Account group templates may swap their summary and register. Category and Tag templates may swap and reconfigure their report and preview. The Member template configures its browser. The route supplies the entity on every detail page.
+- Saved-reference warnings appear as on custom pages; on table pages a long list of them scrolls within a capped height so rows and paging stay reachable.
+
 ### Transactions
 
 - Purpose: scan, search, slice, and edit all activity.

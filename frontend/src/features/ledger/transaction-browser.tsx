@@ -55,7 +55,7 @@ import {
 } from "@/features/recurring";
 import { transactionTemplateRecordsFromTransaction } from "@/features/templates";
 import { useElementOverflow } from "@/hooks/use-element-overflow";
-import { useRovingRows } from "@/hooks/use-roving-rows";
+import { scrollRowIntoView, useRovingRows } from "@/hooks/use-roving-rows";
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import type { LedgerLookupsSnapshot } from "@/store";
@@ -112,7 +112,10 @@ import {
   type EditDockUpdate,
   TransactionEditDock,
 } from "./transaction-edit-dock";
-import { transactionPageSizeOptions } from "./transaction-page-position";
+import {
+  transactionDefaultsLoadingLabel,
+  transactionPageSizeOptions,
+} from "./transaction-page-position";
 import { TransactionPostDialog } from "./transaction-post-dialog";
 import {
   focusTransactionRowFallback,
@@ -130,6 +133,7 @@ interface TransactionBrowserProps {
     readonly page: number;
   };
   readonly errorMessage: string | undefined;
+  readonly filterError?: string;
   readonly hasNextPage: boolean;
   readonly loading: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
@@ -174,6 +178,8 @@ interface TransactionBrowserProps {
     transaction: Transaction,
     opener?: HTMLElement,
   ) => void;
+  readonly ready?: boolean;
+  readonly pagingDisabledReason?: string;
   readonly onPageSizeChange: (pageSize: number) => void;
   readonly onPreviousPage: () => void;
   readonly onRetryRefresh?: () => void;
@@ -195,7 +201,12 @@ interface TransactionBrowserProps {
     transaction: Transaction,
     opener?: HTMLElement,
   ) => void;
-  readonly onSelectRange: (transactionIds: readonly number[]) => void;
+  /** Selects the selectable rows from the anchor, or from the fallback row without one, to the target. */
+  readonly onExtendSelection: (
+    transactionId: number,
+    fallbackAnchorId?: number,
+  ) => void;
+  readonly onSelectPage: () => void;
   readonly onTogglePageSelection: () => void;
   readonly onToggleSelection: (transactionId: number) => void;
   readonly onUpdateTransactionAmount: (
@@ -220,11 +231,17 @@ interface TransactionBrowserProps {
   readonly pageStale?: boolean;
   readonly pageSize: number;
   readonly refreshErrorMessage: string | undefined;
+  readonly amountEditPage?: string;
+  readonly selectableTransactions: ReadonlyMap<number, Transaction>;
   readonly selectedTransactionIds: ReadonlySet<number>;
   readonly selectedTransactions: readonly Transaction[];
+  readonly selectionAnchorId?: number;
   readonly totalCount: number | undefined;
   readonly transactions: readonly Transaction[] | undefined;
 }
+
+const unavailableCheckboxClassName =
+  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0";
 
 const dateJumpTargetTransaction = (
   transactions: readonly Transaction[],
@@ -511,6 +528,7 @@ const TagChipsLine = ({
 };
 
 interface AmountEditorRetention {
+  readonly page: string | undefined;
   readonly records: readonly [JournalRecord, JournalRecord];
   readonly transaction: Transaction;
 }
@@ -616,6 +634,7 @@ export const TransactionBrowser = ({
   editMode,
   dateJumpAnchor,
   errorMessage,
+  filterError,
   hasNextPage,
   loading,
   lookups,
@@ -635,6 +654,8 @@ export const TransactionBrowser = ({
   onEditTransaction,
   onNextPage,
   onOpenTransaction,
+  ready = true,
+  pagingDisabledReason,
   onPageSizeChange,
   onPreviousPage,
   onRetryRefresh,
@@ -643,7 +664,8 @@ export const TransactionBrowser = ({
   onRecoverTransactionAmountConflict,
   onSetEditMode,
   onSplitTransaction,
-  onSelectRange,
+  onExtendSelection,
+  onSelectPage,
   onTogglePageSelection,
   onToggleSelection,
   onUpdateTransactionAmount,
@@ -653,8 +675,11 @@ export const TransactionBrowser = ({
   pageStale = false,
   pageSize,
   refreshErrorMessage,
+  amountEditPage,
+  selectableTransactions,
   selectedTransactionIds,
   selectedTransactions,
+  selectionAnchorId,
   totalCount,
   transactions,
 }: TransactionBrowserProps) => {
@@ -750,7 +775,6 @@ export const TransactionBrowser = ({
   }
   const previousEditModeRef = useRef(editMode);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const selectionAnchorIdRef = useRef<number | null>(null);
   const deletedRowFocusIndexRef = useRef<number | undefined>(undefined);
   const retainedRowFocusTransactionIdRef = useRef<number | undefined>(
     undefined,
@@ -761,6 +785,24 @@ export const TransactionBrowser = ({
 
   const maps = useMemo(() => buildLookupMaps(lookups), [lookups]);
   const amountDraftRetained = amountEditorRecords.size > 0;
+  const paginationTooltip = {
+    disabled: ready && !amountDraftRetained,
+    focusable: amountDraftRetained,
+    label: ready
+      ? "Resolve or discard the inline amount conflict before changing pagination."
+      : transactionDefaultsLoadingLabel,
+    redispatchEscape: !amountDraftRetained,
+  };
+  const pagingPending = !ready || Boolean(pagingDisabledReason);
+  const pageButtonTooltip = {
+    ...paginationTooltip,
+    asChild: !amountDraftRetained,
+    disabled: !pagingPending && !amountDraftRetained,
+    label:
+      paginationTooltip.disabled && pagingDisabledReason
+        ? pagingDisabledReason
+        : paginationTooltip.label,
+  };
   const visibleTransactions = useMemo(() => {
     const current = [...(transactions ?? [])];
     const currentIDs = new Set(
@@ -773,6 +815,16 @@ export const TransactionBrowser = ({
     }
     return current;
   }, [amountEditorRecords, transactions]);
+  // Every active row of the displayed result keeps its checkbox in Edit; it works only while the row is selectable.
+  const checkableTransactionIds = useMemo(
+    () =>
+      new Set(
+        (transactions ?? [])
+          .filter((transaction) => transaction.lifecycle_status === "active")
+          .map((transaction) => transaction.transaction_id),
+      ),
+    [transactions],
+  );
   const entryFocusRowIndex = useMemo(() => {
     const entryFocusTransaction =
       dateJumpAnchor?.page === page
@@ -786,8 +838,11 @@ export const TransactionBrowser = ({
       : undefined;
   }, [dateJumpAnchor, page, visibleTransactions]);
   const entryFocus = useTableEntryFocus({
+    // A stale page waits for revalidation so entry focus never lands on a row the refresh removes.
     initialResultReady:
-      !loading && (transactions !== undefined || errorMessage !== undefined),
+      !loading &&
+      (transactions !== undefined || errorMessage !== undefined) &&
+      (!pageStale || refreshErrorMessage !== undefined),
     rowIndex: entryFocusRowIndex === -1 ? undefined : entryFocusRowIndex,
   });
   const projectionConfirmErrorMessage = visibleTransactions.some(
@@ -820,13 +875,6 @@ export const TransactionBrowser = ({
   ]);
 
   const today = localTodayISODate();
-  const selectableTransactions = useMemo(
-    () =>
-      visibleTransactions.filter(
-        (transaction) => transaction.lifecycle_status === "active",
-      ),
-    [visibleTransactions],
-  );
   const selectedCount = selectedTransactionIds.size;
   const [selectedRowFocusIndex, setSelectedRowFocusIndex] = useState(-1);
   const currentSelectedRowIndex = visibleTransactions.findIndex((transaction) =>
@@ -908,58 +956,17 @@ export const TransactionBrowser = ({
       state.pendingAmountTransactionIds.has(transaction.transaction_id),
     ),
   );
-  const allSelectableTransactionsSelected =
-    selectableTransactions.length > 0 &&
-    selectableTransactions.every((transaction) =>
-      selectedTransactionIds.has(transaction.transaction_id),
+  // The checkmark follows the displayed rows; availability follows the editable result.
+  const allCheckableTransactionsSelected =
+    checkableTransactionIds.size > 0 &&
+    Array.from(checkableTransactionIds).every((id) =>
+      selectedTransactionIds.has(id),
     );
-  const headerSelectionState = allSelectableTransactionsSelected
+  const headerSelectionState = allCheckableTransactionsSelected
     ? true
     : selectedCount > 0
       ? "indeterminate"
       : false;
-
-  const rangeTransactionIds = useCallback(
-    (targetTransactionId: number): readonly number[] => {
-      const anchorTransactionId = selectionAnchorIdRef.current;
-      const anchorIndex = visibleTransactions.findIndex(
-        (transaction) => transaction.transaction_id === anchorTransactionId,
-      );
-      const targetIndex = visibleTransactions.findIndex(
-        (transaction) => transaction.transaction_id === targetTransactionId,
-      );
-      if (targetIndex < 0) {
-        return [];
-      }
-      if (anchorIndex < 0) {
-        selectionAnchorIdRef.current = targetTransactionId;
-        return [targetTransactionId];
-      }
-
-      const start = Math.min(anchorIndex, targetIndex);
-      const end = Math.max(anchorIndex, targetIndex);
-      return visibleTransactions
-        .slice(start, end + 1)
-        .filter((transaction) => transaction.lifecycle_status === "active")
-        .map((transaction) => transaction.transaction_id);
-    },
-    [visibleTransactions],
-  );
-
-  const toggleRowSelection = useCallback(
-    (transactionId: number) => {
-      selectionAnchorIdRef.current = transactionId;
-      onToggleSelection(transactionId);
-    },
-    [onToggleSelection],
-  );
-
-  const selectRowRange = useCallback(
-    (transactionId: number) => {
-      onSelectRange(rangeTransactionIds(transactionId));
-    },
-    [onSelectRange, rangeTransactionIds],
-  );
 
   const rowProps = useRovingRows({
     containerRef: rootRef,
@@ -999,10 +1006,10 @@ export const TransactionBrowser = ({
       const transaction = visibleTransactions[index];
       if (!transaction) return;
       if (!editMode) onOpenTransaction(transaction, row);
-      else if (transaction.lifecycle_status === "active") {
+      else if (selectableTransactions.has(transaction.transaction_id)) {
         if (event.key === " " && event.shiftKey)
-          selectRowRange(transaction.transaction_id);
-        else toggleRowSelection(transaction.transaction_id);
+          onExtendSelection(transaction.transaction_id);
+        else onToggleSelection(transaction.transaction_id);
       }
     },
     onActiveChange: (index, _row, event) => {
@@ -1018,13 +1025,8 @@ export const TransactionBrowser = ({
           event.currentTarget.dataset.transactionId,
       );
       const next = visibleTransactions[index];
-      if (
-        selectionAnchorIdRef.current === null &&
-        previous?.lifecycle_status === "active"
-      )
-        selectionAnchorIdRef.current = previous.transaction_id;
-      if (next?.lifecycle_status === "active")
-        selectRowRange(next.transaction_id);
+      if (next)
+        onExtendSelection(next.transaction_id, previous?.transaction_id);
     },
   });
 
@@ -1053,11 +1055,7 @@ export const TransactionBrowser = ({
         (rootRef.current?.contains(activeElement) || editControlsFocused)
       ) {
         event.preventDefault();
-        onSelectRange(
-          selectableTransactions.map(
-            (transaction) => transaction.transaction_id,
-          ),
-        );
+        onSelectPage();
         return;
       }
       if (event.key === "Escape" && !event.defaultPrevented) {
@@ -1070,10 +1068,10 @@ export const TransactionBrowser = ({
               transactionRowSelector,
             );
             const selectionAnchorRow =
-              selectionAnchorIdRef.current === null
+              selectionAnchorId === undefined
                 ? null
                 : rootRef.current?.querySelector<HTMLTableRowElement>(
-                    `[data-transaction-id="${selectionAnchorIdRef.current}"]`,
+                    `[data-transaction-id="${selectionAnchorId}"]`,
                   );
             const focusTarget =
               activeRow ??
@@ -1096,18 +1094,13 @@ export const TransactionBrowser = ({
     activeEditDock,
     onClearSelection,
     onSetEditMode,
-    onSelectRange,
-    selectableTransactions,
+    onSelectPage,
     selectedCount,
+    selectionAnchorId,
   ]);
 
   useEffect(() => {
-    selectionAnchorIdRef.current = null;
-  }, [page, pageSize]);
-
-  useEffect(() => {
     if (selectedCount === 0) {
-      selectionAnchorIdRef.current = null;
       const frame = window.requestAnimationFrame(() => {
         setActiveEditDock(undefined);
       });
@@ -1116,6 +1109,19 @@ export const TransactionBrowser = ({
       };
     }
   }, [selectedCount]);
+
+  // A reread can move the focused amount, such as a conflict that left the filter or a retry that returned; keep its
+  // row, warning included, in view and clear of the compact toolbar.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const row =
+      active instanceof HTMLInputElement &&
+      active.matches("input[data-testid$='-amount-input']") &&
+      rootRef.current?.contains(active)
+        ? active.closest<HTMLTableRowElement>(transactionRowSelector)
+        : null;
+    if (row) scrollRowIntoView(row);
+  }, [visibleTransactions]);
 
   const closeDeleteConfirmation = () => {
     if (deleting) {
@@ -1511,22 +1517,39 @@ export const TransactionBrowser = ({
         transactionId: transaction.transaction_id,
       });
     });
-    const timeout = window.setTimeout(() => {
-      setDateJumpHighlight(undefined);
-    }, 2_000);
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(timeout);
     };
   }, [dateJumpAnchor, page, transactions]);
+
+  // The outline expires on its own clock, so a reread of the same rows cannot keep it.
+  useEffect(() => {
+    if (!dateJumpHighlight) return;
+    const timeout = window.setTimeout(() => {
+      setDateJumpHighlight(undefined);
+    }, 2_000);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [dateJumpHighlight]);
 
   const editDockSurface = editMode ? (
     <MobileTableEditPanel>
       <TransactionEditDock
         activeEditor={activeEditDock}
         accountReplaceBlocked={amountDraftRetained}
-        blocked={amountSaveBlocksDock || pendingDockTransactionIds.size > 0}
+        // Nothing is selectable until an editable result exists, so a visible selection waits for it.
+        blocked={
+          amountSaveBlocksDock ||
+          pendingDockTransactionIds.size > 0 ||
+          selectableTransactions.size === 0
+        }
+        blockedReason={
+          selectableTransactions.size === 0 && refreshErrorMessage
+            ? "Transactions could not be refreshed"
+            : undefined
+        }
         maps={maps}
         onApply={applyEditDockUpdate}
         onEditorChange={changeActiveEditDock}
@@ -1555,15 +1578,122 @@ export const TransactionBrowser = ({
     </MobileTableEditPanel>
   ) : null;
 
+  const browserSize =
+    !preview && "roomy-shell:h-full roomy-shell:min-h-48 h-auto";
+  const stateClassName = cn(
+    "grid h-auto min-h-0 min-w-0 gap-3 overflow-auto",
+    browserSize,
+    editMode && "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
+  );
+  if (filterError) {
+    return (
+      <div className={stateClassName}>
+        <div
+          className="border-destructive bg-card self-start border-2 p-4"
+          role="alert"
+        >
+          {filterError}
+        </div>
+        {editDockSurface}
+      </div>
+    );
+  }
+
+  const paginationFooter = !preview ? (
+    <MobileTableControls order="pagination">
+      <div
+        className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
+        data-testid="transactions-pagination-footer"
+        tabIndex={-1}
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor="transactions-page-size" className="font-medium">
+            Rows
+          </label>
+          <Tooltip {...paginationTooltip}>
+            <Select
+              disabled={amountDraftRetained}
+              value={String(pageSize)}
+              onValueChange={(value) => {
+                if (ready) onPageSizeChange(Number(value));
+              }}
+            >
+              <SelectTrigger
+                aria-disabled={!ready || undefined}
+                className="aria-disabled:border-muted-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0"
+                onPointerDown={(event) => {
+                  if (!ready) event.preventDefault();
+                }}
+                onClick={(event) => {
+                  if (!ready) event.preventDefault();
+                }}
+                onKeyDown={(event) => {
+                  if (!ready && event.key !== "Tab" && event.key !== "Escape")
+                    event.preventDefault();
+                }}
+                id="transactions-page-size"
+                size="compact"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {transactionPageSizeOptions.map((option) => (
+                  <SelectItem key={option} value={String(option)}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Tooltip>
+        </div>
+        <div className="flex items-center gap-3">
+          {loading ? (
+            <span
+              className="text-muted-foreground font-mono text-xs"
+              data-testid="transactions-page-busy"
+              role="status"
+            >
+              Loading
+            </span>
+          ) : null}
+          <span className="text-muted-foreground font-mono text-sm">
+            Page {page}
+            {totalCount === undefined
+              ? ""
+              : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
+          </span>
+          <Tooltip {...pageButtonTooltip}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={pagingPending ? undefined : onPreviousPage}
+              aria-disabled={pagingPending || undefined}
+              disabled={amountDraftRetained || (!pagingPending && page <= 1)}
+            >
+              Previous
+            </Button>
+          </Tooltip>
+          <Tooltip {...pageButtonTooltip}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={pagingPending ? undefined : onNextPage}
+              aria-disabled={pagingPending || undefined}
+              disabled={amountDraftRetained || (!pagingPending && !hasNextPage)}
+            >
+              Next
+            </Button>
+          </Tooltip>
+        </div>
+      </div>
+    </MobileTableControls>
+  ) : null;
+
   if (loading && !transactions) {
     return (
-      <div
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div className={stateClassName}>
         <div className="min-h-0 min-w-0">
           <LoadingRows />
         </div>
@@ -1574,13 +1704,7 @@ export const TransactionBrowser = ({
 
   if (errorMessage) {
     return (
-      <div
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div className={stateClassName}>
         <div className="min-h-0 min-w-0">
           <TransactionErrorCard
             heading="Transactions could not be loaded."
@@ -1596,14 +1720,7 @@ export const TransactionBrowser = ({
 
   if (visibleTransactions.length === 0) {
     return (
-      <div
-        ref={rootRef}
-        className={cn(
-          "roomy-shell:h-full grid h-auto min-h-0 min-w-0 gap-3 overflow-x-auto",
-          editMode &&
-            "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-        )}
-      >
+      <div ref={rootRef} className={stateClassName}>
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {refreshErrorMessage ? (
             <TransactionErrorCard
@@ -1638,6 +1755,8 @@ export const TransactionBrowser = ({
               </Tooltip>
             ) : null}
           </div>
+          {/* A reread can leave a later page past the end; Previous still leads back. */}
+          {page > 1 ? paginationFooter : null}
         </div>
         {editDockSurface}
       </div>
@@ -1647,10 +1766,7 @@ export const TransactionBrowser = ({
   return (
     <div
       ref={rootRef}
-      className={cn(
-        "flex min-h-0 flex-col gap-3",
-        !preview && "roomy-shell:h-full h-auto",
-      )}
+      className={cn("flex min-h-0 flex-col gap-3", browserSize)}
       aria-busy={loading ? "true" : undefined}
       data-transaction-browser="true"
       data-transaction-refresh-pending={
@@ -1718,11 +1834,19 @@ export const TransactionBrowser = ({
                 <tr className="font-heading text-foreground border-b-2 border-[var(--border-ink)] text-left text-xs font-semibold uppercase">
                   {editMode ? (
                     <th className="transactions-selection-column px-3 py-2">
-                      {selectableTransactions.length > 0 ? (
+                      {checkableTransactionIds.size > 0 ? (
                         <Checkbox
+                          aria-disabled={
+                            selectableTransactions.size === 0 || undefined
+                          }
                           aria-label="Select page transactions"
+                          className={unavailableCheckboxClassName}
                           checked={headerSelectionState}
-                          onCheckedChange={onTogglePageSelection}
+                          onCheckedChange={
+                            selectableTransactions.size > 0
+                              ? onTogglePageSelection
+                              : undefined
+                          }
                         />
                       ) : null}
                     </th>
@@ -1803,10 +1927,16 @@ export const TransactionBrowser = ({
                   const lifecycleBusyAction = lifecycleActionsBusy.get(
                     transaction.transaction_id,
                   );
-                  const selectable = transaction.lifecycle_status === "active";
+                  const selectable = selectableTransactions.has(
+                    transaction.transaction_id,
+                  );
                   const selected = selectedTransactionIds.has(
                     transaction.transaction_id,
                   );
+                  const canRetryAmount =
+                    amountEditPage !== undefined &&
+                    retainedAmountEditorRecords?.page === amountEditPage &&
+                    transaction.lifecycle_status === "active";
                   const amountEditable =
                     editableAmountRecords !== undefined &&
                     (retainedAmountEditorRecords !== undefined ||
@@ -1891,9 +2021,9 @@ export const TransactionBrowser = ({
                             return;
                           }
                           if (event.shiftKey) {
-                            selectRowRange(transaction.transaction_id);
+                            onExtendSelection(transaction.transaction_id);
                           } else {
-                            toggleRowSelection(transaction.transaction_id);
+                            onToggleSelection(transaction.transaction_id);
                           }
                           return;
                         }
@@ -1902,20 +2032,21 @@ export const TransactionBrowser = ({
                     >
                       {editMode ? (
                         <td className="transactions-selection-column px-3 py-2">
-                          {selectable ? (
+                          {checkableTransactionIds.has(
+                            transaction.transaction_id,
+                          ) ? (
                             <Checkbox
+                              aria-disabled={!selectable || undefined}
                               aria-label={`Select ${title}`}
-                              checked={selectedTransactionIds.has(
-                                transaction.transaction_id,
-                              )}
+                              className={unavailableCheckboxClassName}
+                              checked={selected}
                               onClick={(event) => {
                                 event.stopPropagation();
+                                if (!selectable) return;
                                 if (event.shiftKey) {
-                                  selectRowRange(transaction.transaction_id);
+                                  onExtendSelection(transaction.transaction_id);
                                 } else {
-                                  toggleRowSelection(
-                                    transaction.transaction_id,
-                                  );
+                                  onToggleSelection(transaction.transaction_id);
                                 }
                               }}
                             />
@@ -2052,7 +2183,7 @@ export const TransactionBrowser = ({
                           {editMode && amountEditable ? (
                             <TransactionAmountInput
                               disabled={
-                                transaction.lifecycle_status !== "active" ||
+                                (!selectable && !canRetryAmount) ||
                                 simpleAmountRecords === undefined ||
                                 pendingDockTransactionIds.has(
                                   transaction.transaction_id,
@@ -2078,6 +2209,7 @@ export const TransactionBrowser = ({
                                     next.delete(transaction.transaction_id);
                                   } else if (pending && simpleAmountRecords) {
                                     next.set(transaction.transaction_id, {
+                                      page: amountEditPage,
                                       records: simpleAmountRecords,
                                       transaction,
                                     });
@@ -2576,98 +2708,7 @@ export const TransactionBrowser = ({
             </div>
           ) : null}
 
-          {!preview ? (
-            <MobileTableControls order="pagination">
-              <div
-                className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
-                data-testid="transactions-pagination-footer"
-                tabIndex={-1}
-              >
-                <div className="flex items-center gap-2 text-sm">
-                  <label
-                    htmlFor="transactions-page-size"
-                    className="font-medium"
-                  >
-                    Rows
-                  </label>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
-                    <Select
-                      disabled={amountDraftRetained}
-                      value={String(pageSize)}
-                      onValueChange={(value) => {
-                        onPageSizeChange(Number(value));
-                      }}
-                    >
-                      <SelectTrigger id="transactions-page-size" size="compact">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {transactionPageSizeOptions.map((option) => (
-                          <SelectItem key={option} value={String(option)}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Tooltip>
-                </div>
-                <div className="flex items-center gap-3">
-                  {loading ? (
-                    <span
-                      className="text-muted-foreground font-mono text-xs"
-                      data-testid="transactions-page-busy"
-                      role="status"
-                    >
-                      Loading
-                    </span>
-                  ) : null}
-                  <span className="text-muted-foreground font-mono text-sm">
-                    Page {page}
-                    {totalCount === undefined
-                      ? ""
-                      : ` of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
-                  </span>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={onPreviousPage}
-                      disabled={amountDraftRetained || page <= 1}
-                    >
-                      Previous
-                    </Button>
-                  </Tooltip>
-                  <Tooltip
-                    disabled={!amountDraftRetained}
-                    focusable={amountDraftRetained}
-                    label="Resolve or discard the inline amount conflict before changing pagination."
-                    redispatchEscape={false}
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={onNextPage}
-                      disabled={amountDraftRetained || !hasNextPage}
-                    >
-                      Next
-                    </Button>
-                  </Tooltip>
-                </div>
-              </div>
-            </MobileTableControls>
-          ) : null}
+          {paginationFooter}
         </div>
         {editDockSurface}
       </div>

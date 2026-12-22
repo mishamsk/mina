@@ -11,7 +11,7 @@
 
 - The keyboard-help action captures the pre-palette focus target before palette close restoration clears it, so closing help returns to the original invoker. The open palette suppresses `?`; its command hints stay in the palette without contributing a help group.
 
-- Navigation targets matching the current pathname and search close the palette without navigating or leaving Edit mode, and restore opener focus.
+- Navigation targets matching the current pathname and search close the palette without navigating or leaving Edit mode, and restore opener focus. Returning to the same bare path commits with palette closure so the previous query’s controls cannot take input.
 
 - Keyboard hints use the shared Kbd primitive and do not affect command matching; all six entry commands advertise their tab-specific `n` chords, while template commands have no shortcut hints.
 

@@ -182,7 +182,8 @@ export const ReportPreview = ({
         onRetryRefresh={retryLookups}
         onPostTransaction={noopAsync}
         onSetEditMode={noop}
-        onSelectRange={noop}
+        onExtendSelection={noop}
+        onSelectPage={noop}
         onTogglePageSelection={noop}
         onToggleSelection={noop}
         onUpdateTransactionAmount={() => Promise.resolve(false)}
@@ -190,6 +191,7 @@ export const ReportPreview = ({
         page={1}
         pageSize={limit}
         refreshErrorMessage={lookups.errorMessage}
+        selectableTransactions={new Map()}
         selectedTransactionIds={new Set()}
         selectedTransactions={selectedTransactions}
         totalCount={transactions.length}

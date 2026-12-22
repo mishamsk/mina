@@ -22,6 +22,17 @@ export interface RovingRowsEntryFocus {
   readonly rowIndex?: number;
 }
 
+/** Scrolls a table row into view below its sticky header, honoring the row's own scroll margins. */
+export const scrollRowIntoView = (row: HTMLTableRowElement): void => {
+  const header = row.closest("table")?.tHead;
+  const scrollMarginTop = row.style.scrollMarginTop;
+  if (header && getComputedStyle(header).position === "sticky") {
+    row.style.scrollMarginTop = `${header.getBoundingClientRect().height}px`;
+  }
+  row.scrollIntoView({ block: "nearest" });
+  row.style.scrollMarginTop = scrollMarginTop;
+};
+
 export function useRovingRows({
   containerRef,
   rowSelector,
@@ -64,7 +75,14 @@ export function useRovingRows({
     const reconcile = () => {
       restore();
       const rows = container.querySelectorAll<HTMLTableRowElement>(rowSelector);
-      const clamped = Math.min(activeIndex, Math.max(0, rows.length - 1));
+      // A focused row that moved, such as after a reorder, stays the active row.
+      const focusedIndex = Array.from(rows).findIndex((row) =>
+        row.contains(document.activeElement),
+      );
+      const clamped =
+        focusedIndex >= 0
+          ? focusedIndex
+          : Math.min(activeIndex, Math.max(0, rows.length - 1));
       if (clamped !== activeIndex) setActiveIndex(clamped);
       // Only the active row's nested controls participate in sequential focus.
       rows.forEach((row, index) => {
@@ -75,7 +93,13 @@ export function useRovingRows({
           .forEach((control) => {
             const original = control.getAttribute("tabindex");
             // Explicit indexes also make native links and buttons tabbable in WebKit.
-            control.tabIndex = index === clamped ? control.tabIndex : -1;
+            const tabIndex = control.dataset.rovingTabIndex;
+            control.tabIndex =
+              index === clamped
+                ? tabIndex === undefined
+                  ? control.tabIndex
+                  : Number(tabIndex)
+                : -1;
             restored.push(() => {
               if (original === null) control.removeAttribute("tabindex");
               else control.setAttribute("tabindex", original);
@@ -86,7 +110,11 @@ export function useRovingRows({
     reconcile();
     // Action clusters can replace their controls without rerendering the list.
     const observer = new MutationObserver(reconcile);
-    observer.observe(container, { childList: true, subtree: true });
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["data-roving-tab-index"],
+    });
     return () => {
       observer.disconnect();
       restore();
@@ -167,13 +195,7 @@ export function useRovingRows({
       const row = rows[nextIndex];
       if (!row) return;
       setActiveIndex(nextIndex);
-      const header = row.closest("table")?.tHead;
-      const scrollMarginTop = row.style.scrollMarginTop;
-      if (header && getComputedStyle(header).position === "sticky") {
-        row.style.scrollMarginTop = `${header.getBoundingClientRect().height}px`;
-      }
-      row.scrollIntoView({ block: "nearest" });
-      row.style.scrollMarginTop = scrollMarginTop;
+      scrollRowIntoView(row);
       row.focus({ preventScroll: true });
       onActiveChange?.(nextIndex, row, event);
     },

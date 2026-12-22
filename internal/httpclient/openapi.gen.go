@@ -109,6 +109,36 @@ func (e AccountCreationAvailabilityResponseReason) Valid() bool {
 	}
 }
 
+// Defines values for AccountListPageWidgetKind.
+const (
+	AccountListPageWidgetKindAccountList AccountListPageWidgetKind = "account_list"
+)
+
+// Valid indicates whether the value is a known member of the AccountListPageWidgetKind enum.
+func (e AccountListPageWidgetKind) Valid() bool {
+	switch e {
+	case AccountListPageWidgetKindAccountList:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountRegisterPageWidgetKind.
+const (
+	AccountRegisterPageWidgetKindAccountRegister AccountRegisterPageWidgetKind = "account_register"
+)
+
+// Valid indicates whether the value is a known member of the AccountRegisterPageWidgetKind enum.
+func (e AccountRegisterPageWidgetKind) Valid() bool {
+	switch e {
+	case AccountRegisterPageWidgetKindAccountRegister:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccountSearchItemKind.
 const (
 	AccountSearchItemKindGroup AccountSearchItemKind = "group"
@@ -121,6 +151,21 @@ func (e AccountSearchItemKind) Valid() bool {
 	case AccountSearchItemKindGroup:
 		return true
 	case AccountSearchItemKindLeaf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountSummaryPageWidgetKind.
+const (
+	AccountSummaryPageWidgetKindAccountSummary AccountSummaryPageWidgetKind = "account_summary"
+)
+
+// Valid indicates whether the value is a known member of the AccountSummaryPageWidgetKind enum.
+func (e AccountSummaryPageWidgetKind) Valid() bool {
+	switch e {
+	case AccountSummaryPageWidgetKindAccountSummary:
 		return true
 	default:
 		return false
@@ -301,6 +346,21 @@ func (e CategoryEconomicIntent) Valid() bool {
 	case CategoryEconomicIntentExpense:
 		return true
 	case CategoryEconomicIntentIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CategoryListPageWidgetKind.
+const (
+	CategoryListPageWidgetKindCategoryList CategoryListPageWidgetKind = "category_list"
+)
+
+// Valid indicates whether the value is a known member of the CategoryListPageWidgetKind enum.
+func (e CategoryListPageWidgetKind) Valid() bool {
+	switch e {
+	case CategoryListPageWidgetKindCategoryList:
 		return true
 	default:
 		return false
@@ -763,6 +823,21 @@ func (e InflationIndexReadiness) Valid() bool {
 	}
 }
 
+// Defines values for MemberListPageWidgetKind.
+const (
+	MemberListPageWidgetKindMemberList MemberListPageWidgetKind = "member_list"
+)
+
+// Valid indicates whether the value is a known member of the MemberListPageWidgetKind enum.
+func (e MemberListPageWidgetKind) Valid() bool {
+	switch e {
+	case MemberListPageWidgetKindMemberList:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonthPulsePageWidgetKind.
 const (
 	MonthPulsePageWidgetKindMonthPulse MonthPulsePageWidgetKind = "month_pulse"
@@ -805,6 +880,45 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	}
 }
 
+// Defines values for PageScopeEntityKind.
+const (
+	PageScopeEntityKindAccount  PageScopeEntityKind = "account"
+	PageScopeEntityKindCategory PageScopeEntityKind = "category"
+	PageScopeEntityKindMember   PageScopeEntityKind = "member"
+	PageScopeEntityKindTag      PageScopeEntityKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PageScopeEntityKind enum.
+func (e PageScopeEntityKind) Valid() bool {
+	switch e {
+	case PageScopeEntityKindAccount:
+		return true
+	case PageScopeEntityKindCategory:
+		return true
+	case PageScopeEntityKindMember:
+		return true
+	case PageScopeEntityKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageScopeSource.
+const (
+	PageScopeSourceUrl PageScopeSource = "url"
+)
+
+// Valid indicates whether the value is a known member of the PageScopeSource enum.
+func (e PageScopeSource) Valid() bool {
+	switch e {
+	case PageScopeSourceUrl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageSource.
 const (
 	PageSourceCustom   PageSource = "custom"
@@ -835,6 +949,21 @@ const (
 func (e PageViewMode) Valid() bool {
 	switch e {
 	case PageViewModeDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageWidgetScopeSource.
+const (
+	PageWidgetScopeSourceShell PageWidgetScopeSource = "shell"
+)
+
+// Valid indicates whether the value is a known member of the PageWidgetScopeSource enum.
+func (e PageWidgetScopeSource) Valid() bool {
+	switch e {
+	case PageWidgetScopeSourceShell:
 		return true
 	default:
 		return false
@@ -1003,6 +1132,21 @@ func (e RecurringDefinitionSearchItemKind) Valid() bool {
 	}
 }
 
+// Defines values for RecurringListPageWidgetKind.
+const (
+	RecurringListPageWidgetKindRecurringList RecurringListPageWidgetKind = "recurring_list"
+)
+
+// Valid indicates whether the value is a known member of the RecurringListPageWidgetKind enum.
+func (e RecurringListPageWidgetKind) Valid() bool {
+	switch e {
+	case RecurringListPageWidgetKindRecurringList:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecurringScheduleClass.
 const (
 	DateRule RecurringScheduleClass = "date_rule"
@@ -1108,6 +1252,21 @@ func (e Source) Valid() bool {
 	}
 }
 
+// Defines values for TagListPageWidgetKind.
+const (
+	TagListPageWidgetKindTagList TagListPageWidgetKind = "tag_list"
+)
+
+// Valid indicates whether the value is a known member of the TagListPageWidgetKind enum.
+func (e TagListPageWidgetKind) Valid() bool {
+	switch e {
+	case TagListPageWidgetKindTagList:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TagSearchItemKind.
 const (
 	TagSearchItemKindGroup TagSearchItemKind = "group"
@@ -1120,6 +1279,21 @@ func (e TagSearchItemKind) Valid() bool {
 	case TagSearchItemKindGroup:
 		return true
 	case TagSearchItemKindLeaf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemplateListPageWidgetKind.
+const (
+	TemplateListPageWidgetKindTemplateList TemplateListPageWidgetKind = "template_list"
+)
+
+// Valid indicates whether the value is a known member of the TemplateListPageWidgetKind enum.
+func (e TemplateListPageWidgetKind) Valid() bool {
+	switch e {
+	case TemplateListPageWidgetKindTemplateList:
 		return true
 	default:
 		return false
@@ -1276,6 +1450,60 @@ func (e TransactionTemplateShorthandType) Valid() bool {
 	case Spend:
 		return true
 	case Transfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionsFullWidgetConfigForm.
+const (
+	TransactionsFullWidgetConfigFormFull TransactionsFullWidgetConfigForm = "full"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsFullWidgetConfigForm enum.
+func (e TransactionsFullWidgetConfigForm) Valid() bool {
+	switch e {
+	case TransactionsFullWidgetConfigFormFull:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionsFullWidgetConfigSort.
+const (
+	TransactionsFullWidgetConfigSortCreatedAt     TransactionsFullWidgetConfigSort = "created_at"
+	TransactionsFullWidgetConfigSortInitiatedDate TransactionsFullWidgetConfigSort = "initiated_date"
+	TransactionsFullWidgetConfigSortUpdatedAt     TransactionsFullWidgetConfigSort = "updated_at"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsFullWidgetConfigSort enum.
+func (e TransactionsFullWidgetConfigSort) Valid() bool {
+	switch e {
+	case TransactionsFullWidgetConfigSortCreatedAt:
+		return true
+	case TransactionsFullWidgetConfigSortInitiatedDate:
+		return true
+	case TransactionsFullWidgetConfigSortUpdatedAt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionsFullWidgetConfigSortDir.
+const (
+	TransactionsFullWidgetConfigSortDirAsc  TransactionsFullWidgetConfigSortDir = "asc"
+	TransactionsFullWidgetConfigSortDirDesc TransactionsFullWidgetConfigSortDir = "desc"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsFullWidgetConfigSortDir enum.
+func (e TransactionsFullWidgetConfigSortDir) Valid() bool {
+	switch e {
+	case TransactionsFullWidgetConfigSortDirAsc:
+		return true
+	case TransactionsFullWidgetConfigSortDirDesc:
 		return true
 	default:
 		return false
@@ -2036,6 +2264,22 @@ type AccountCreationAvailabilityResponse struct {
 // AccountCreationAvailabilityResponseReason Stable false reason; absent when available.
 type AccountCreationAvailabilityResponseReason string
 
+// AccountListPageWidget The Accounts list; the Accounts page's only widget and its primary widget.
+type AccountListPageWidget struct {
+	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+	Config AccountListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID              `json:"id"`
+	Kind AccountListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// AccountListPageWidgetKind defines model for AccountListPageWidget.Kind.
+type AccountListPageWidgetKind string
+
 // AccountListResponse defines model for AccountListResponse.
 type AccountListResponse struct {
 	Accounts []Account `json:"accounts"`
@@ -2043,6 +2287,40 @@ type AccountListResponse struct {
 	// TotalCount Count of matching accounts before limit and offset are applied.
 	TotalCount int64 `json:"total_count"`
 }
+
+// AccountListWidgetConfig Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+type AccountListWidgetConfig struct {
+	// AccountType Account types shown; an empty or omitted list shows every type.
+	AccountType *[]AccountType `json:"account_type,omitempty"`
+
+	// HideZeroBalances Whether owned and party accounts whose primary native standings are all zero are hidden.
+	HideZeroBalances *bool `json:"hide_zero_balances,omitempty"`
+
+	// IncludeHidden Whether hidden accounts are shown.
+	IncludeHidden *bool `json:"include_hidden,omitempty"`
+
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+	Q *string `json:"q,omitempty"`
+}
+
+// AccountRegisterPageWidget The account or account group register; the primary widget of the Account and Account group pages.
+type AccountRegisterPageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID                  `json:"id"`
+	Kind AccountRegisterPageWidgetKind `json:"kind"`
+
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// AccountRegisterPageWidgetKind defines model for AccountRegisterPageWidget.Kind.
+type AccountRegisterPageWidgetKind string
 
 // AccountSearchItem defines model for AccountSearchItem.
 type AccountSearchItem struct {
@@ -2076,6 +2354,25 @@ type AccountSearchResponse struct {
 	HasMore bool                `json:"has_more"`
 	Items   []AccountSearchItem `json:"items"`
 }
+
+// AccountSummaryPageWidget The account or account group summary on the Account and Account group pages.
+type AccountSummaryPageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID                 `json:"id"`
+	Kind AccountSummaryPageWidgetKind `json:"kind"`
+
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// AccountSummaryPageWidgetKind defines model for AccountSummaryPageWidget.Kind.
+type AccountSummaryPageWidgetKind string
 
 // AccountType Account semantic type. Owned and party accounts hold tracked household state; flow records carry categorized economic activity; system accounts are fixed Mina mechanics.
 type AccountType string
@@ -2332,12 +2629,40 @@ type Category struct {
 // CategoryEconomicIntent Whether a category describes spending or income.
 type CategoryEconomicIntent string
 
+// CategoryListPageWidget The Categories list; the Categories page's only widget and its primary widget.
+type CategoryListPageWidget struct {
+	// Config Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
+	Config CategoryListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID               `json:"id"`
+	Kind CategoryListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// CategoryListPageWidgetKind defines model for CategoryListPageWidget.Kind.
+type CategoryListPageWidgetKind string
+
 // CategoryListResponse defines model for CategoryListResponse.
 type CategoryListResponse struct {
 	Categories []Category `json:"categories"`
 
 	// TotalCount Count of matching categories before limit and offset are applied.
 	TotalCount int64 `json:"total_count"`
+}
+
+// CategoryListWidgetConfig Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
+type CategoryListWidgetConfig struct {
+	// EconomicIntent Whether a category describes spending or income.
+	EconomicIntent *CategoryEconomicIntent `json:"economic_intent,omitempty"`
+
+	// IncludeHidden Whether hidden categories are shown.
+	IncludeHidden *bool `json:"include_hidden,omitempty"`
+
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+	Q *string `json:"q,omitempty"`
 }
 
 // CategorySearchItem defines model for CategorySearchItem.
@@ -2924,14 +3249,17 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
-// FlowReportPageWidget The Household flow report.
+// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag page scope.
 type FlowReportPageWidget struct {
-	// Config The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+	// Config The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
+
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -2940,13 +3268,13 @@ type FlowReportPageWidget struct {
 // FlowReportPageWidgetKind defines model for FlowReportPageWidget.Kind.
 type FlowReportPageWidgetKind string
 
-// FlowReportWidgetConfig The Household flow report request, field for field; omitted fields take the report defaults. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+// FlowReportWidgetConfig The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 type FlowReportWidgetConfig struct {
 	// AnchorDate Date whose month or year is the final visible period; cannot be in the future when saved.
 	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
 	Breakdown  *HouseholdFlowBreakdownDimension `json:"breakdown,omitempty"`
 
-	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or `category:<id>` with Categories.
+	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on the Category group page.
 	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
 	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
 	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
@@ -3379,12 +3707,37 @@ type Member struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
+// MemberListPageWidget The Members list; the Members page's only widget and its primary widget.
+type MemberListPageWidget struct {
+	// Config Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
+	Config MemberListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID             `json:"id"`
+	Kind MemberListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// MemberListPageWidgetKind defines model for MemberListPageWidget.Kind.
+type MemberListPageWidgetKind string
+
 // MemberListResponse defines model for MemberListResponse.
 type MemberListResponse struct {
 	Members []Member `json:"members"`
 
 	// TotalCount Count of matching members before limit and offset are applied.
 	TotalCount int64 `json:"total_count"`
+}
+
+// MemberListWidgetConfig Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
+type MemberListWidgetConfig struct {
+	// IncludeHidden Whether hidden members are shown.
+	IncludeHidden *bool `json:"include_hidden,omitempty"`
+
+	// Q Search text over member names.
+	Q *string `json:"q,omitempty"`
 }
 
 // MemberSearchItem defines model for MemberSearchItem.
@@ -3427,7 +3780,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageListResponse defines model for PageListResponse.
@@ -3445,13 +3798,26 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Omitted configuration fields mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`; other pages omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
 	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 	Source PageSource `json:"source"`
 }
+
+// PageScope The entity a detail page takes from its URL. Required on and exactly equal to the default of `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf, a single member); rejected on every other page.
+type PageScope struct {
+	EntityKind PageScopeEntityKind    `json:"entity_kind"`
+	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
+	Source     PageScopeSource        `json:"source"`
+}
+
+// PageScopeEntityKind defines model for PageScope.EntityKind.
+type PageScopeEntityKind string
+
+// PageScopeSource defines model for PageScope.Source.
+type PageScopeSource string
 
 // PageSource `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 type PageSource string
@@ -3475,6 +3841,14 @@ type PageWidget struct {
 
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
+
+// PageWidgetScope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+type PageWidgetScope struct {
+	Source PageWidgetScopeSource `json:"source"`
+}
+
+// PageWidgetScopeSource defines model for PageWidgetScope.Source.
+type PageWidgetScopeSource string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
@@ -3673,6 +4047,28 @@ type RecurringDefinitionWriteRequest struct {
 	TemplateId *int64 `json:"template_id,omitempty"`
 }
 
+// RecurringListPageWidget The Recurring list; the Recurring page's only widget and its primary widget.
+type RecurringListPageWidget struct {
+	// Config Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
+	Config RecurringListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID                `json:"id"`
+	Kind RecurringListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// RecurringListPageWidgetKind defines model for RecurringListPageWidget.Kind.
+type RecurringListPageWidgetKind string
+
+// RecurringListWidgetConfig Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
+type RecurringListWidgetConfig struct {
+	// Q Search text over recurring definition names.
+	Q *string `json:"q,omitempty"`
+}
+
 // RecurringScheduleClass defines model for RecurringScheduleClass.
 type RecurringScheduleClass string
 
@@ -3789,12 +4185,37 @@ type Tag struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
+// TagListPageWidget The Tags list; the Tags page's only widget and its primary widget.
+type TagListPageWidget struct {
+	// Config Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
+	Config TagListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID          `json:"id"`
+	Kind TagListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// TagListPageWidgetKind defines model for TagListPageWidget.Kind.
+type TagListPageWidgetKind string
+
 // TagListResponse defines model for TagListResponse.
 type TagListResponse struct {
 	Tags []Tag `json:"tags"`
 
 	// TotalCount Count of matching tags before limit and offset are applied.
 	TotalCount int64 `json:"total_count"`
+}
+
+// TagListWidgetConfig Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
+type TagListWidgetConfig struct {
+	// IncludeHidden Whether hidden tags are shown.
+	IncludeHidden *bool `json:"include_hidden,omitempty"`
+
+	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
+	Q *string `json:"q,omitempty"`
 }
 
 // TagSearchItem defines model for TagSearchItem.
@@ -3822,6 +4243,28 @@ type TagSearchResponse struct {
 	// HasMore Whether more ranked candidates matched beyond the caller's limit.
 	HasMore bool            `json:"has_more"`
 	Items   []TagSearchItem `json:"items"`
+}
+
+// TemplateListPageWidget The Templates list; the Templates page's only widget and its primary widget.
+type TemplateListPageWidget struct {
+	// Config Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
+	Config TemplateListWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID               `json:"id"`
+	Kind TemplateListPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// TemplateListPageWidgetKind defines model for TemplateListPageWidget.Kind.
+type TemplateListPageWidgetKind string
+
+// TemplateListWidgetConfig Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
+type TemplateListWidgetConfig struct {
+	// Q Search text over template names.
+	Q *string `json:"q,omitempty"`
 }
 
 // Transaction defines model for Transaction.
@@ -4024,6 +4467,34 @@ type TransactionTemplateWriteRequest struct {
 	Records []TransactionTemplateRecordRequest `json:"records"`
 }
 
+// TransactionsFullWidgetConfig The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.
+type TransactionsFullWidgetConfig struct {
+	// Filter Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms.
+	Filter *string                          `json:"filter,omitempty"`
+	Form   TransactionsFullWidgetConfigForm `json:"form"`
+
+	// Search Default search text; see the transaction list `search` parameter. An empty search means no search.
+	Search *string `json:"search,omitempty"`
+
+	// Sort Default sort field.
+	Sort *TransactionsFullWidgetConfigSort `json:"sort,omitempty"`
+
+	// SortDir Default sort direction.
+	SortDir *TransactionsFullWidgetConfigSortDir `json:"sort_dir,omitempty"`
+
+	// TransactionClass Default transaction classes.
+	TransactionClass *[]TransactionClass `json:"transaction_class,omitempty"`
+}
+
+// TransactionsFullWidgetConfigForm defines model for TransactionsFullWidgetConfig.Form.
+type TransactionsFullWidgetConfigForm string
+
+// TransactionsFullWidgetConfigSort Default sort field.
+type TransactionsFullWidgetConfigSort string
+
+// TransactionsFullWidgetConfigSortDir Default sort direction.
+type TransactionsFullWidgetConfigSortDir string
+
 // TransactionsPageWidget Transactions in one of its forms.
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
@@ -4032,6 +4503,9 @@ type TransactionsPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
+	// Scope `{"source":"shell"}` inherits the page scope. Required on every widget of a scoped page and rejected on pages without one.
+	Scope *PageWidgetScope `json:"scope,omitempty"`
+
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
 }
@@ -4039,7 +4513,7 @@ type TransactionsPageWidget struct {
 // TransactionsPageWidgetKind defines model for TransactionsPageWidget.Kind.
 type TransactionsPageWidgetKind string
 
-// TransactionsPreviewWidgetConfig A compact read-only list of the newest matching lines.
+// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines; a fixed filter is accepted only on previews that do not inherit a Category or Tag page scope.
 type TransactionsPreviewWidgetConfig struct {
 	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
 	Filter *string                             `json:"filter,omitempty"`
@@ -5360,6 +5834,214 @@ func (t *PageWidget) MergeTransactionsPageWidget(v TransactionsPageWidget) error
 	return err
 }
 
+// AsAccountListPageWidget returns the union data inside the PageWidget as a AccountListPageWidget
+func (t PageWidget) AsAccountListPageWidget() (AccountListPageWidget, error) {
+	var body AccountListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAccountListPageWidget overwrites any union data inside the PageWidget as the provided AccountListPageWidget
+func (t *PageWidget) FromAccountListPageWidget(v AccountListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAccountListPageWidget performs a merge with any union data inside the PageWidget, using the provided AccountListPageWidget
+func (t *PageWidget) MergeAccountListPageWidget(v AccountListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCategoryListPageWidget returns the union data inside the PageWidget as a CategoryListPageWidget
+func (t PageWidget) AsCategoryListPageWidget() (CategoryListPageWidget, error) {
+	var body CategoryListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCategoryListPageWidget overwrites any union data inside the PageWidget as the provided CategoryListPageWidget
+func (t *PageWidget) FromCategoryListPageWidget(v CategoryListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCategoryListPageWidget performs a merge with any union data inside the PageWidget, using the provided CategoryListPageWidget
+func (t *PageWidget) MergeCategoryListPageWidget(v CategoryListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTagListPageWidget returns the union data inside the PageWidget as a TagListPageWidget
+func (t PageWidget) AsTagListPageWidget() (TagListPageWidget, error) {
+	var body TagListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTagListPageWidget overwrites any union data inside the PageWidget as the provided TagListPageWidget
+func (t *PageWidget) FromTagListPageWidget(v TagListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTagListPageWidget performs a merge with any union data inside the PageWidget, using the provided TagListPageWidget
+func (t *PageWidget) MergeTagListPageWidget(v TagListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMemberListPageWidget returns the union data inside the PageWidget as a MemberListPageWidget
+func (t PageWidget) AsMemberListPageWidget() (MemberListPageWidget, error) {
+	var body MemberListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMemberListPageWidget overwrites any union data inside the PageWidget as the provided MemberListPageWidget
+func (t *PageWidget) FromMemberListPageWidget(v MemberListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMemberListPageWidget performs a merge with any union data inside the PageWidget, using the provided MemberListPageWidget
+func (t *PageWidget) MergeMemberListPageWidget(v MemberListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTemplateListPageWidget returns the union data inside the PageWidget as a TemplateListPageWidget
+func (t PageWidget) AsTemplateListPageWidget() (TemplateListPageWidget, error) {
+	var body TemplateListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTemplateListPageWidget overwrites any union data inside the PageWidget as the provided TemplateListPageWidget
+func (t *PageWidget) FromTemplateListPageWidget(v TemplateListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTemplateListPageWidget performs a merge with any union data inside the PageWidget, using the provided TemplateListPageWidget
+func (t *PageWidget) MergeTemplateListPageWidget(v TemplateListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRecurringListPageWidget returns the union data inside the PageWidget as a RecurringListPageWidget
+func (t PageWidget) AsRecurringListPageWidget() (RecurringListPageWidget, error) {
+	var body RecurringListPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRecurringListPageWidget overwrites any union data inside the PageWidget as the provided RecurringListPageWidget
+func (t *PageWidget) FromRecurringListPageWidget(v RecurringListPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRecurringListPageWidget performs a merge with any union data inside the PageWidget, using the provided RecurringListPageWidget
+func (t *PageWidget) MergeRecurringListPageWidget(v RecurringListPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAccountSummaryPageWidget returns the union data inside the PageWidget as a AccountSummaryPageWidget
+func (t PageWidget) AsAccountSummaryPageWidget() (AccountSummaryPageWidget, error) {
+	var body AccountSummaryPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAccountSummaryPageWidget overwrites any union data inside the PageWidget as the provided AccountSummaryPageWidget
+func (t *PageWidget) FromAccountSummaryPageWidget(v AccountSummaryPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAccountSummaryPageWidget performs a merge with any union data inside the PageWidget, using the provided AccountSummaryPageWidget
+func (t *PageWidget) MergeAccountSummaryPageWidget(v AccountSummaryPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAccountRegisterPageWidget returns the union data inside the PageWidget as a AccountRegisterPageWidget
+func (t PageWidget) AsAccountRegisterPageWidget() (AccountRegisterPageWidget, error) {
+	var body AccountRegisterPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAccountRegisterPageWidget overwrites any union data inside the PageWidget as the provided AccountRegisterPageWidget
+func (t *PageWidget) FromAccountRegisterPageWidget(v AccountRegisterPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAccountRegisterPageWidget performs a merge with any union data inside the PageWidget, using the provided AccountRegisterPageWidget
+func (t *PageWidget) MergeAccountRegisterPageWidget(v AccountRegisterPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t PageWidget) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -5386,6 +6068,32 @@ func (t *TransactionsWidgetConfig) FromTransactionsPreviewWidgetConfig(v Transac
 
 // MergeTransactionsPreviewWidgetConfig performs a merge with any union data inside the TransactionsWidgetConfig, using the provided TransactionsPreviewWidgetConfig
 func (t *TransactionsWidgetConfig) MergeTransactionsPreviewWidgetConfig(v TransactionsPreviewWidgetConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTransactionsFullWidgetConfig returns the union data inside the TransactionsWidgetConfig as a TransactionsFullWidgetConfig
+func (t TransactionsWidgetConfig) AsTransactionsFullWidgetConfig() (TransactionsFullWidgetConfig, error) {
+	var body TransactionsFullWidgetConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTransactionsFullWidgetConfig overwrites any union data inside the TransactionsWidgetConfig as the provided TransactionsFullWidgetConfig
+func (t *TransactionsWidgetConfig) FromTransactionsFullWidgetConfig(v TransactionsFullWidgetConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTransactionsFullWidgetConfig performs a merge with any union data inside the TransactionsWidgetConfig, using the provided TransactionsFullWidgetConfig
+func (t *TransactionsWidgetConfig) MergeTransactionsFullWidgetConfig(v TransactionsFullWidgetConfig) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

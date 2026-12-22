@@ -1,7 +1,5 @@
 import { useParams } from "react-router";
 
-import { categoryPageDefinition } from "@/models/page-definition";
-
 import { EntityOverviewPage } from "./entity-overview-page";
 
 const parsePositiveInteger = (
@@ -16,7 +14,7 @@ export const CategoryPage = () => {
   const categoryId = parsePositiveInteger(categoryIdParam);
   return (
     <EntityOverviewPage
-      definition={categoryPageDefinition}
+      pageId="category"
       backHref="/categories"
       entityKindLabel="Category"
       request={

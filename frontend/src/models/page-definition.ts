@@ -8,6 +8,8 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  PageScope,
+  PageWidgetScope,
   TransactionsPreviewWidgetConfig,
 } from "@/api";
 
@@ -22,6 +24,8 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
   readonly id: string;
   readonly kind: TKind;
   readonly width?: WidgetWidth;
+  /** `shell` inherits the page scope; omitted on unscoped widgets. */
+  readonly scope?: PageWidgetScope;
   readonly config: TConfig;
 }
 
@@ -101,10 +105,12 @@ export type WidgetConfig<TKind extends WidgetKind> = Extract<
   { readonly kind: TKind }
 >["config"];
 
-/** A page as plain JSON data: an identity, a heading and an ordered list of widgets. */
+/** A page as plain JSON data: an identity, a heading, an optional URL scope and an ordered list of widgets. */
 export interface PageDefinition {
   readonly id: string;
   readonly title: string;
+  /** The entity a detail page takes from its URL; other pages omit it. */
+  readonly scope?: PageScope;
   /** Id of the widget that owns the page's unprefixed URL parameters. */
   readonly primary_widget?: string;
   readonly widgets: readonly PageWidget[];
@@ -114,136 +120,7 @@ export interface PageDefinition {
 export interface WidgetProps<TConfig> {
   readonly config: TConfig;
   readonly pageId: string;
+  /** The declared binding; only a `shell` widget reads its scope from the route context, and never widens without it. */
+  readonly scope?: PageWidgetScope;
   readonly widgetId: string;
 }
-
-/** Mina's default Accounts. */
-export const accountsPageDefinition: PageDefinition = {
-  id: "accounts",
-  title: "Accounts",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "account_list", config: {} }],
-};
-
-export const categoriesPageDefinition: PageDefinition = {
-  id: "categories",
-  title: "Categories",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "category_list", config: {} }],
-};
-
-export const tagsPageDefinition: PageDefinition = {
-  id: "tags",
-  title: "Tags",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "tag_list", config: {} }],
-};
-
-export const membersPageDefinition: PageDefinition = {
-  id: "members",
-  title: "Members",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "member_list", config: {} }],
-};
-
-export const templatesPageDefinition: PageDefinition = {
-  id: "templates",
-  title: "Templates",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "template_list", config: {} }],
-};
-
-/** Mina's default Transactions. */
-export const transactionsPageDefinition: PageDefinition = {
-  id: "transactions",
-  title: "Transactions",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "transactions", config: { form: "full" } }],
-};
-
-/** Mina's default Recurring page. */
-export const recurringPageDefinition: PageDefinition = {
-  id: "recurring",
-  title: "Recurring",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "recurring_list", config: {} }],
-};
-
-export const accountPageDefinition: PageDefinition = {
-  id: "account",
-  title: "Account",
-  primary_widget: "register",
-  widgets: [
-    { id: "summary", kind: "account_summary", config: {} },
-    { id: "register", kind: "account_register", config: {} },
-  ],
-};
-
-export const accountGroupPageDefinition: PageDefinition = {
-  id: "account_group",
-  title: "Account group",
-  primary_widget: "register",
-  widgets: [
-    { id: "summary", kind: "account_summary", config: {} },
-    { id: "register", kind: "account_register", config: {} },
-  ],
-};
-
-export const categoryPageDefinition: PageDefinition = {
-  id: "category",
-  title: "Category",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    {
-      id: "recent",
-      kind: "transactions",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
-
-export const categoryGroupPageDefinition: PageDefinition = {
-  id: "category_group",
-  title: "Category group",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    {
-      id: "recent",
-      kind: "transactions",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
-
-export const tagPageDefinition: PageDefinition = {
-  id: "tag",
-  title: "Tag",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    {
-      id: "recent",
-      kind: "transactions",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
-
-export const tagGroupPageDefinition: PageDefinition = {
-  id: "tag_group",
-  title: "Tag group",
-  widgets: [
-    { id: "flow", kind: "flow_report", config: {} },
-    {
-      id: "recent",
-      kind: "transactions",
-      config: { form: "preview", limit: 8 },
-    },
-  ],
-};
-
-export const memberPageDefinition: PageDefinition = {
-  id: "member",
-  title: "Member",
-  primary_widget: "list",
-  widgets: [{ id: "list", kind: "transactions", config: { form: "full" } }],
-};

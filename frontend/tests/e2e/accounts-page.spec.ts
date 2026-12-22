@@ -507,6 +507,79 @@ test("hidden account can be included", async ({ page }) => {
   await expect(row.getByLabel("Hidden account")).toBeVisible();
 });
 
+test("stored account defaults clear explicitly across reload and history", async ({
+  page,
+}) => {
+  const prefix = "e2e:stored-accounts";
+  const funded = await createAccount(page, `${prefix}:Funded`);
+  const merchant = await createAccount(page, `${prefix}:Grocer`, "flow");
+  await createAccount(page, `${prefix}:Empty`);
+  const category = await createCategory(page, "E2E:StoredAccounts:Food");
+  await createSpend(page, {
+    amount: "12.50",
+    categoryId: category.category_id,
+    fundingAccountId: funded.account_id,
+    memo: "E2E stored accounts",
+    merchantAccountId: merchant.account_id,
+  });
+  const stored = await page.request.put("/api/pages/accounts", {
+    data: {
+      id: "accounts",
+      title: "Accounts",
+      primary_widget: "list",
+      widgets: [
+        {
+          id: "list",
+          kind: "account_list",
+          config: {
+            account_type: ["owned", "party"],
+            hide_zero_balances: true,
+          },
+        },
+      ],
+    },
+  });
+  expect(stored.ok(), await stored.text()).toBe(true);
+
+  const row = (name: string) =>
+    page.getByRole("row", { name: `Open account ${prefix}:${name}` });
+  const zeroToggle = page.getByRole("button", {
+    name: "Hide zero-standing accounts",
+  });
+  const typePicker = page.getByRole("button", { name: /^Type: / });
+
+  await page.goto("/accounts");
+  await expect(row("Funded")).toBeVisible();
+  await expect(row("Empty")).toHaveCount(0);
+  await expect(row("Grocer")).toHaveCount(0);
+  await expect(zeroToggle).toHaveAttribute("aria-pressed", "true");
+
+  await zeroToggle.click();
+  await expect(page).toHaveURL((url) => url.search === "?nonzero=false");
+  await expect(row("Empty")).toBeVisible();
+  await expect(typePicker).toHaveAccessibleName("Type: Owned, Party");
+
+  await page.reload();
+  await expect(row("Empty")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.search === "");
+  await expect(row("Funded")).toBeVisible();
+  await expect(row("Empty")).toHaveCount(0);
+  await expect(zeroToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(typePicker).toHaveAccessibleName("Type: Owned, Party");
+  await page.goForward();
+  await expect(page).toHaveURL((url) => url.search === "?nonzero=false");
+  await expect(row("Empty")).toBeVisible();
+
+  await typePicker.click();
+  await page.getByRole("checkbox", { name: "Owned" }).click();
+  await page.getByRole("checkbox", { name: "Party" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL((url) => url.search === "?nonzero=false&type=");
+  await expect(typePicker).toHaveAccessibleName("Type: All types");
+  await expect(row("Grocer")).toBeVisible();
+});
+
 test("legacy credit limit locks a party account currency until deletion", async ({
   page,
 }) => {

@@ -22,10 +22,15 @@ import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import type { TagsPageSnapshot } from "@/store";
 
-import { ReferenceTree, type ReferenceTreeRow } from "../reference";
+import {
+  type ReferenceListEntry,
+  ReferenceTree,
+  type ReferenceTreeRow,
+} from "../reference";
 import { refreshTagsAfterMutation, refreshTagsPage } from "./use-tags-resource";
 
 interface TagsPageContentProps {
+  readonly entry: ReferenceListEntry;
   readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
   readonly onTagDeleted: (tagId: number) => void;
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
@@ -45,6 +50,7 @@ type TagDeleteTarget = {
 };
 
 export const TagsPageContent = ({
+  entry,
   onEditTag,
   onTagDeleted,
   onNotice,
@@ -320,6 +326,7 @@ export const TagsPageContent = ({
       ) : null}
       <div className="min-h-0 flex-1">
         <ReferenceTree
+          entry={entry}
           shortcutGroupTitle="Tags"
           compact
           emptyDescription="The tag tree will show tag paths and hidden state once tags exist."

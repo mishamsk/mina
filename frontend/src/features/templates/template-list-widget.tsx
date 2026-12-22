@@ -138,6 +138,7 @@ export const TemplateListWidget = ({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
+          defaultSearch={defaultSearch}
           searchInputId={searchInputId}
           onCreateTemplate={openNewTemplateEditor}
           onEditTemplate={(template, opener) => {

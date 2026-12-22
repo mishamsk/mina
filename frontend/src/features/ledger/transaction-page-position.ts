@@ -1,3 +1,5 @@
+import type { SetURLSearchParams } from "react-router";
+
 import type { TransactionClass } from "@/api";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
@@ -152,6 +154,24 @@ export const readTransactionFiltersFromSearchParams = (
 export const readLiveSearchParams = (): URLSearchParams =>
   new URLSearchParams(window.location.search);
 
+/** Back dismisses the top overlay onto the updated list. Keep both writes synchronous. */
+export const pushTransactionList = (
+  next: URLSearchParams,
+  setSearchParams: SetURLSearchParams,
+) => {
+  const overlay = next.has("entry")
+    ? "entry"
+    : next.has("transaction")
+      ? "transaction"
+      : undefined;
+  if (overlay) {
+    const background = new URLSearchParams(next);
+    background.delete(overlay);
+    setSearchParams(background, { replace: true });
+  }
+  setSearchParams(next);
+};
+
 export const writeTransactionFiltersToSearchParams = (
   searchParams: URLSearchParams,
   filters: Partial<TransactionFilters>,
@@ -176,6 +196,7 @@ export const writeTransactionFiltersToSearchParams = (
   setIfPresent("q", normalized.search);
 
   if (options.resetPage ?? true) {
+    next.delete("anchor_date");
     next.set("page", String(defaultTransactionPage));
   }
 
@@ -194,6 +215,15 @@ const transactionListParamNames = [
   "anchor_date",
 ] as const;
 
+export const transactionListKey = (params: URLSearchParams): string =>
+  JSON.stringify(transactionListParamNames.map((name) => params.getAll(name)));
+
+export const transactionDefaultsLoadingLabel = "Loading transaction defaults";
+
+/** Whether a location carries any Transactions browser list parameter, present-but-empty ones included. */
+export const hasTransactionListParams = (params: URLSearchParams): boolean =>
+  transactionListParamNames.some((name) => params.has(name));
+
 /**
  * Adds a full Transactions widget's configured list state to a URL that
  * carries none of the list parameters, present-but-empty ones included,
@@ -204,7 +234,7 @@ export const prefillTransactionListUrl = (
   params: URLSearchParams,
   config: TransactionsFullConfig,
 ): URLSearchParams => {
-  if (transactionListParamNames.some((name) => params.has(name))) {
+  if (hasTransactionListParams(params)) {
     return params;
   }
   const filters = normalizeTransactionFilters({

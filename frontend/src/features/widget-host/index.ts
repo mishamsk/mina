@@ -1,1 +1,1 @@
-export { WidgetHost } from "./widget-host";
+export { WidgetHost, WidgetNotices } from "./widget-host";

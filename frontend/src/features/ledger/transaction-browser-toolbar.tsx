@@ -11,7 +11,13 @@ import {
   Coins,
   Filter,
 } from "pixelarticons/react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   focusWithoutTooltip,
@@ -35,18 +41,22 @@ import {
 } from "@/models/transaction-sorting";
 
 import { transactionClassLabel } from "./format";
+import { transactionDefaultsLoadingLabel } from "./transaction-page-position";
 import { TransactionSearchInput } from "./transaction-search-input";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
 interface TransactionBrowserToolbarProps {
+  readonly ready: boolean;
   readonly amountDisplayMode: TransactionAmountDisplayMode;
   readonly amountSavePending: boolean;
   readonly editMode: boolean;
   readonly dateJumpLoading: boolean;
   readonly dateJumpEnabled: boolean;
+  readonly dateJumpError?: string;
   readonly dateJumpValue: string;
   readonly extraControls?: ReactNode;
   readonly filterControls: ReactNode;
+  readonly filterError?: string;
   readonly hasActiveFilterChips: boolean;
   readonly filters: TransactionFilters;
   readonly idPrefix: string;
@@ -72,11 +82,14 @@ interface TransactionBrowserToolbarProps {
 }
 
 export const TransactionBrowserToolbar = ({
+  ready,
   amountDisplayMode,
   amountSavePending,
   editMode,
   dateJumpLoading,
-  dateJumpEnabled,
+  dateJumpEnabled: dateSortEnabled,
+  dateJumpError,
+  filterError,
   dateJumpValue,
   extraControls,
   filterControls,
@@ -113,11 +126,24 @@ export const TransactionBrowserToolbar = ({
     filters.classes.length === 0
       ? "All classes"
       : filters.classes.map(transactionClassLabel).join(", ");
-  const dateJumpDisabledReason = !dateJumpEnabled
-    ? "Date jumping requires Date sorting with newest first"
-    : dateJumpLoading
-      ? "A date jump is in progress"
-      : null;
+  const pendingProps = ready
+    ? {}
+    : {
+        "aria-disabled": true,
+        onClickCapture: (event: MouseEvent<HTMLButtonElement>) => {
+          event.preventDefault();
+          event.stopPropagation();
+        },
+      };
+  const dateJumpDisabledReason = !ready
+    ? transactionDefaultsLoadingLabel
+    : (filterError ??
+      (!dateSortEnabled
+        ? "Date jumping requires Date sorting with newest first"
+        : dateJumpLoading
+          ? "A date jump is in progress"
+          : null));
+  const dateJumpDisabled = dateJumpDisabledReason !== null;
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
@@ -137,6 +163,7 @@ export const TransactionBrowserToolbar = ({
   useLayoutEffect(() => {
     const previousEditMode = previousEditModeRef.current;
     previousEditModeRef.current = editMode;
+    if (previousEditMode === editMode) return;
     if (editMode) {
       const frame = window.requestAnimationFrame(() => {
         setFilterBarOpen(false);
@@ -193,24 +220,28 @@ export const TransactionBrowserToolbar = ({
             </span>{" "}
             selected
           </span>
-          {selectableCount > 0 ? (
-            <AppTooltip
-              asChild
-              hoverOnly
-              label="Select page · Cmd/Ctrl+A (outside text fields, in the transaction table or dock)"
+          {/* Stays mounted so focus survives a reread that leaves nothing selectable. */}
+          <AppTooltip
+            asChild
+            hoverOnly
+            label={
+              selectableCount > 0
+                ? "Select page · Cmd/Ctrl+A (outside text fields, in the transaction table or dock)"
+                : "No selectable transactions on this page"
+            }
+          >
+            <Button
+              ref={selectPageButtonRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-disabled={selectableCount === 0 || undefined}
+              onClick={selectableCount > 0 ? onSelectPage : undefined}
             >
-              <Button
-                ref={selectPageButtonRef}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onSelectPage}
-              >
-                <Check aria-hidden="true" />
-                Select page
-              </Button>
-            </AppTooltip>
-          ) : null}
+              <Check aria-hidden="true" />
+              Select page
+            </Button>
+          </AppTooltip>
           {selectedCount > 0 ? (
             <AppTooltip
               asChild
@@ -264,6 +295,7 @@ export const TransactionBrowserToolbar = ({
               Search
             </label>
             <TransactionSearchInput
+              ready={ready}
               id={`${idPrefix}-search`}
               onSearchChange={onSearchChange}
               value={filters.search ?? ""}
@@ -278,22 +310,17 @@ export const TransactionBrowserToolbar = ({
             </label>
             <div className="flex items-center gap-1">
               <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
+                asChild
                 label={dateJumpDisabledReason ?? "Previous day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Previous day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
               >
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
                   aria-label="Previous day"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
+                    if (dateJumpDisabled) return;
                     onDateJumpPrevious(event.currentTarget);
                   }}
                 >
@@ -301,28 +328,26 @@ export const TransactionBrowserToolbar = ({
                 </Button>
               </AppTooltip>
               <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={!dateJumpEnabled}
+                asChild
                 label={dateJumpDisabledReason ?? "Choose a day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Choose a day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
               >
                 <input
                   id={`${idPrefix}-date-jump`}
                   type="date"
-                  className="bg-card text-foreground disabled:bg-muted disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] disabled:cursor-not-allowed disabled:border-[var(--muted-foreground)] disabled:shadow-none"
+                  className="bg-card text-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] aria-disabled:cursor-not-allowed aria-disabled:border-[var(--muted-foreground)] aria-disabled:shadow-none"
                   value={dateJumpValue}
                   aria-busy={dateJumpLoading}
-                  disabled={!dateJumpEnabled}
-                  readOnly={dateJumpLoading}
+                  aria-describedby={
+                    dateJumpError ? `${idPrefix}-date-jump-error` : undefined
+                  }
+                  aria-invalid={dateJumpError ? true : undefined}
+                  aria-disabled={dateJumpDisabled || undefined}
+                  readOnly={dateJumpDisabled}
                   onChange={(event) => {
                     onDateJumpValueChange(event.target.value);
                   }}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter" || dateJumpLoading) {
+                    if (event.key !== "Enter" || dateJumpDisabled) {
                       return;
                     }
                     event.preventDefault();
@@ -330,46 +355,30 @@ export const TransactionBrowserToolbar = ({
                   }}
                 />
               </AppTooltip>
-              <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
-                label={dateJumpDisabledReason ?? "Next day"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Next day unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
-              >
+              <AppTooltip asChild label={dateJumpDisabledReason ?? "Next day"}>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
                   aria-label="Next day"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
+                    if (dateJumpDisabled) return;
                     onDateJumpNext(event.currentTarget);
                   }}
                 >
                   <ChevronRight aria-hidden="true" />
                 </Button>
               </AppTooltip>
-              <AppTooltip
-                asChild={dateJumpEnabled}
-                focusable={dateJumpDisabledReason !== null}
-                label={dateJumpDisabledReason ?? "Today"}
-                triggerLabel={
-                  dateJumpDisabledReason
-                    ? `Today unavailable: ${dateJumpDisabledReason}`
-                    : undefined
-                }
-              >
+              <AppTooltip asChild label={dateJumpDisabledReason ?? "Today"}>
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
                   aria-label="Today"
-                  disabled={dateJumpLoading || !dateJumpEnabled}
+                  aria-disabled={dateJumpDisabled || undefined}
                   onClick={(event) => {
+                    if (dateJumpDisabled) return;
                     onDateJumpToday(event.currentTarget);
                   }}
                 >
@@ -378,6 +387,15 @@ export const TransactionBrowserToolbar = ({
                 </Button>
               </AppTooltip>
             </div>
+            {dateJumpError ? (
+              <p
+                id={`${idPrefix}-date-jump-error`}
+                className="bg-card text-destructive border-destructive max-w-72 border-2 px-2 py-1 text-xs"
+                role="alert"
+              >
+                {dateJumpError}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -387,10 +405,16 @@ export const TransactionBrowserToolbar = ({
               Class
             </label>
             <Popover modal>
-              <AppTooltip label={classFilterLabel} asChild>
+              <AppTooltip
+                label={
+                  ready ? classFilterLabel : transactionDefaultsLoadingLabel
+                }
+                asChild
+              >
                 <PopoverTrigger asChild>
                   <Button
                     ref={classTriggerRef}
+                    {...pendingProps}
                     id={`${idPrefix}-class`}
                     type="button"
                     variant="outline"
@@ -459,11 +483,14 @@ export const TransactionBrowserToolbar = ({
               <AppTooltip
                 asChild
                 disabled={sortPopoverOpen}
-                label="Sort transactions"
+                label={
+                  ready ? "Sort transactions" : transactionDefaultsLoadingLabel
+                }
               >
                 <PopoverTrigger asChild>
                   <Button
                     ref={sortTriggerRef}
+                    {...pendingProps}
                     type="button"
                     variant="outline"
                     size="icon-lg"
@@ -605,25 +632,39 @@ export const TransactionBrowserToolbar = ({
                 )}
               </Button>
             </AppTooltip>
-            <Button
-              ref={editModeButtonRef}
-              type="button"
-              variant="outline"
-              size="lg"
-              aria-pressed="false"
-              onClick={() => onSetEditMode(true)}
-            >
-              <Check aria-hidden="true" />
-              Edit mode
-            </Button>
             <AppTooltip
               asChild
-              label={showFilterBar ? "Close filters" : "Open filters"}
+              disabled={ready}
+              label={transactionDefaultsLoadingLabel}
+            >
+              <Button
+                ref={editModeButtonRef}
+                {...pendingProps}
+                type="button"
+                variant="outline"
+                size="lg"
+                aria-pressed="false"
+                onClick={() => onSetEditMode(true)}
+              >
+                <Check aria-hidden="true" />
+                Edit mode
+              </Button>
+            </AppTooltip>
+            <AppTooltip
+              asChild
+              label={
+                !ready
+                  ? transactionDefaultsLoadingLabel
+                  : showFilterBar
+                    ? "Close filters"
+                    : "Open filters"
+              }
             >
               <Button
                 type="button"
                 variant="outline"
                 size="icon-lg"
+                {...pendingProps}
                 aria-label={showFilterBar ? "Close filters" : "Open filters"}
                 onClick={() => {
                   if (showFilterBar) {
@@ -650,9 +691,19 @@ export const TransactionBrowserToolbar = ({
       {showFilterBar ? (
         <div
           data-testid="transaction-browser-filter-bar"
-          className="bg-card text-foreground max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
+          className="bg-card text-foreground relative max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
         >
-          {filterControls}
+          <div inert={!ready} className={ready ? undefined : "invisible"}>
+            {filterControls}
+          </div>
+          {!ready ? (
+            <span
+              role="status"
+              className="text-muted-foreground absolute inset-3 flex items-center text-sm"
+            >
+              {transactionDefaultsLoadingLabel}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>

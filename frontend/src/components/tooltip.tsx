@@ -2,6 +2,7 @@ import {
   type FocusEvent,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -76,6 +77,7 @@ export const Tooltip = ({
     source: forceOpen,
   });
   const forwardEscapeTargetRef = useRef<EventTarget | null>(null);
+  const wrapperRef = useRef<HTMLSpanElement>(null);
   const suppressNextOpenRef = useRef(false);
   if (forcedOpenState.source !== forceOpen) {
     setForcedOpenState({ dismissed: false, source: forceOpen });
@@ -109,6 +111,33 @@ export const Tooltip = ({
       window.clearTimeout(timeout);
     };
   }, [effectiveOpen]);
+
+  // A focused wrapper that stops being focusable hands focus to the control it wraps.
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const handOff = (event: globalThis.FocusEvent) => {
+      if (
+        event.target !== wrapper ||
+        event.relatedTarget !== null ||
+        wrapper.hasAttribute("tabindex")
+      )
+        return;
+      // The wrapped control may be enabled in the same update, so hand off once it settles.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return;
+        wrapper
+          .querySelector<HTMLElement>(
+            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])",
+          )
+          ?.focus({ preventScroll: true });
+      });
+    };
+    wrapper.addEventListener("focusout", handOff);
+    return () => {
+      wrapper.removeEventListener("focusout", handOff);
+    };
+  }, [asChild]);
 
   const handleFocusCapture = (event: FocusEvent<HTMLElement>) => {
     if (hoverOnly) return;
@@ -175,6 +204,7 @@ export const Tooltip = ({
           onFocus={hoverOnly ? (event) => event.preventDefault() : undefined}
         >
           <span
+            ref={wrapperRef}
             aria-label={triggerLabel}
             className={cn("inline-flex max-w-full min-w-0", className)}
             tabIndex={focusable ? 0 : undefined}

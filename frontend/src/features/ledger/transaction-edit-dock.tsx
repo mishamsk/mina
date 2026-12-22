@@ -48,6 +48,7 @@ export type EditDockUpdate =
 interface EditDockEditorProps {
   readonly action: ReferenceEditDockAction;
   readonly blocked: boolean;
+  readonly blockedLabel: string;
   readonly onApply: (update: EditDockUpdate) => Promise<void>;
   readonly onCancel: () => void;
   readonly selectedCount: number;
@@ -64,6 +65,7 @@ const actionTitle: Record<EditDockAction, string> = {
 const EditDockEditor = ({
   action,
   blocked,
+  blockedLabel,
   onApply,
   onCancel,
   selectedCount,
@@ -304,11 +306,13 @@ const EditDockEditor = ({
         <div className="flex gap-2">
           <Tooltip
             label={
-              saving || blocked
+              saving
                 ? "Wait for the update to finish"
-                : update
-                  ? "Apply · Ctrl+Enter (in this editor)"
-                  : "Complete the editor first"
+                : blocked
+                  ? blockedLabel
+                  : update
+                    ? "Apply · Ctrl+Enter (in this editor)"
+                    : "Complete the editor first"
             }
             hoverOnly={!saving && !blocked && Boolean(update)}
             focusable={saving || blocked || !update}
@@ -352,6 +356,7 @@ const EditDockEditor = ({
 
 interface AccountReplaceEditorProps {
   readonly blocked: boolean;
+  readonly blockedLabel: string;
   readonly maps: LookupMaps;
   readonly onApply: (update: EditDockUpdate) => Promise<void>;
   readonly onCancel: () => void;
@@ -360,12 +365,16 @@ interface AccountReplaceEditorProps {
 
 const AccountReplaceEditor = ({
   blocked,
+  blockedLabel,
   maps,
   onApply,
   onCancel,
   selectedTransactions,
 }: AccountReplaceEditorProps) => {
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reviewed, setReviewed] = useState<readonly Transaction[]>();
+  const confirmOpen = reviewed === selectedTransactions;
+  const setConfirmOpen = (open: boolean) =>
+    setReviewed(open ? selectedTransactions : undefined);
   const [errorMessage, setErrorMessage] = useState<string>();
   const [includeHidden, setIncludeHidden] = useState(false);
   const [replacementAccountId, setReplacementAccountId] = useState<number>();
@@ -408,6 +417,7 @@ const AccountReplaceEditor = ({
 
   const confirm = async () => {
     if (
+      !confirmOpen ||
       !canReview ||
       sourceAccountId === undefined ||
       replacementAccountId === undefined
@@ -484,11 +494,16 @@ const AccountReplaceEditor = ({
           id="edit-dock-account-source"
           label="Common source account"
           loadKey={sourceLoadKey}
-          loadOptions={accountPickerLoader({
-            context: "bulk_source",
-            include_hidden: includeHidden,
-            transaction_ids: transactionIds,
-          })}
+          // An emptied selection closes the editor on the next frame; search nothing meanwhile.
+          loadOptions={
+            transactionIds.length === 0
+              ? undefined
+              : accountPickerLoader({
+                  context: "bulk_source",
+                  include_hidden: includeHidden,
+                  transaction_ids: transactionIds,
+                })
+          }
           options={[
             ...[...maps.accountsById.values()].map(accountPickerOption),
             ...(sourcePickerOption ? [sourcePickerOption] : []),
@@ -508,7 +523,7 @@ const AccountReplaceEditor = ({
           label="Compatible replacement account"
           loadKey={replacementLoadKey}
           loadOptions={
-            sourceAccountId === undefined
+            sourceAccountId === undefined || transactionIds.length === 0
               ? undefined
               : accountPickerLoader({
                   context: "bulk_replacement",
@@ -545,13 +560,15 @@ const AccountReplaceEditor = ({
       <div className="mt-3 flex gap-2">
         <Tooltip
           label={
-            blocked || saving
+            saving
               ? "Wait for the update to finish"
-              : sourceAccountId === undefined
-                ? "Choose an account common to every selected transaction"
-                : canReview
-                  ? "Review replacement · Ctrl+Enter (in this editor)"
-                  : "Choose a replacement compatible with every affected record"
+              : blocked
+                ? blockedLabel
+                : sourceAccountId === undefined
+                  ? "Choose an account common to every selected transaction"
+                  : canReview
+                    ? "Review replacement · Ctrl+Enter (in this editor)"
+                    : "Choose a replacement compatible with every affected record"
           }
           hoverOnly={canReview}
           focusable={!canReview}
@@ -653,6 +670,8 @@ interface TransactionEditDockProps {
   readonly accountReplaceBlocked: boolean;
   readonly activeEditor: EditDockAction | undefined;
   readonly blocked: boolean;
+  /** Explains a block other than a pending update, such as a failed refresh. */
+  readonly blockedReason?: string;
   readonly maps: LookupMaps;
   readonly onApply: (update: EditDockUpdate) => Promise<void>;
   readonly onEditorChange: (editor: EditDockAction | undefined) => void;
@@ -673,6 +692,7 @@ export const TransactionEditDock = ({
   accountReplaceBlocked,
   activeEditor,
   blocked,
+  blockedReason,
   maps,
   onApply,
   onEditorChange,
@@ -694,9 +714,11 @@ export const TransactionEditDock = ({
   const disabledReason =
     selectedCount === 0
       ? "Select one or more transactions"
-      : blocked || statusSaving
+      : statusSaving
         ? "Wait for the update to finish"
-        : undefined;
+        : blocked
+          ? (blockedReason ?? "Wait for the update to finish")
+          : undefined;
 
   const openEditor = (action: EditDockAction) => onEditorChange(action);
   const closeEditor = () => {
@@ -874,6 +896,9 @@ export const TransactionEditDock = ({
       {activeEditor === "account" ? (
         <AccountReplaceEditor
           blocked={blocked || accountReplaceBlocked}
+          blockedLabel={
+            (blocked && blockedReason) || "Wait for the update to finish"
+          }
           maps={maps}
           onApply={onApply}
           onCancel={closeEditor}
@@ -884,6 +909,7 @@ export const TransactionEditDock = ({
           key={activeEditor}
           action={activeEditor}
           blocked={blocked}
+          blockedLabel={blockedReason ?? "Wait for the update to finish"}
           onApply={onApply}
           onCancel={closeEditor}
           selectedCount={selectedCount}
