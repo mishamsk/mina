@@ -36,6 +36,15 @@ type Options struct {
 	HTTP             HTTPConfig
 	Operations       OperationConfig
 	Dependencies     Dependencies
+	// BeforeMigrate, when set, inspects the opened database before migration.
+	// An error stops startup and closes the database before anything is written.
+	BeforeMigrate func(context.Context, DatabaseState) error
+}
+
+// DatabaseState describes the opened accounting database before migration.
+type DatabaseState struct {
+	SchemaExists      bool
+	PendingMigrations bool
 }
 
 // ExecutionProfile selects the runtime lifecycle policy used by an app.

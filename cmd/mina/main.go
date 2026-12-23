@@ -135,15 +135,11 @@ func newLocalClientSessionFactory(stdin io.Reader, stderr io.Writer) clientcli.L
 		if err != nil {
 			return clientcli.LocalSession{}, err
 		}
-		if !created {
-			if err := confirmPendingMigrations(cmd.Context(), stdin, stderr, cfg, false, assumeYes); err != nil {
-				return clientcli.LocalSession{}, err
-			}
-		}
 
 		appInstance, err := runtime.New(cmd.Context(), cfg, runtime.Options{
 			ExecutionProfile: runtime.ExecutionProfileOneShot,
 			HTTP:             runtime.HTTPConfig{ErrorLog: stderr},
+			BeforeMigrate:    startupGate(stdin, stderr, cfg, created, assumeYes, false),
 		})
 		if err != nil {
 			return clientcli.LocalSession{}, fmt.Errorf("startup error: %w", err)
@@ -493,20 +489,7 @@ func serve(
 	if err != nil {
 		return err
 	}
-	if seedDemo && cfg.DatabasePath != "" {
-		exists, err := runtime.AccountingSchemaExists(ctx, cfg, runtimeOpts.Operations.Enabled)
-		if err != nil {
-			return fmt.Errorf("check demo schema: %w", err)
-		}
-		if exists {
-			return fmt.Errorf("demo seeding requires schema %q to not already exist", runtime.AccountingLocationConfig(cfg).Schema)
-		}
-	}
-	if !created {
-		if err := confirmPendingMigrations(ctx, stdin, stderr, cfg, runtimeOpts.Operations.Enabled, assumeYes); err != nil {
-			return err
-		}
-	}
+	runtimeOpts.BeforeMigrate = startupGate(stdin, stderr, cfg, created, assumeYes, seedDemo)
 	listener, err := net.Listen("tcp", net.JoinHostPort(cfg.Serve.Host, strconv.Itoa(cfg.Serve.Port)))
 	if err != nil {
 		return fmt.Errorf("listen error: %w", err)
@@ -583,14 +566,10 @@ func migrate(ctx context.Context, stdin io.Reader, stderr io.Writer, cfg appconf
 	if err != nil {
 		return err
 	}
-	if !created {
-		if err := confirmPendingMigrations(ctx, stdin, stderr, cfg, false, assumeYes); err != nil {
-			return err
-		}
-	}
 	appInstance, err := runtime.New(ctx, cfg, runtime.Options{
 		ExecutionProfile: runtime.ExecutionProfileMigration,
 		HTTP:             runtime.HTTPConfig{ErrorLog: stderr},
+		BeforeMigrate:    startupGate(stdin, stderr, cfg, created, assumeYes, false),
 	})
 	if err != nil {
 		return fmt.Errorf("startup error: %w", err)
@@ -666,45 +645,45 @@ func confirmDatabaseCreation(
 	return false, errors.New("database creation not confirmed")
 }
 
-func confirmPendingMigrations(
-	ctx context.Context,
+// startupGate guards a database file that existed before this command: it
+// refuses demo seeding into an existing accounting schema and asks before
+// applying pending migrations.
+func startupGate(
 	stdin io.Reader,
 	stderr io.Writer,
 	cfg appconfig.Config,
-	operationsEnabled bool,
+	created bool,
 	assumeYes bool,
-) error {
-	if cfg.DatabasePath == "" {
-		return nil
-	}
+	seedDemo bool,
+) func(context.Context, runtime.DatabaseState) error {
+	return func(ctx context.Context, state runtime.DatabaseState) error {
+		if cfg.DatabasePath == "" || created {
+			return nil
+		}
+		if seedDemo && state.SchemaExists {
+			return fmt.Errorf("demo seeding requires schema %q to not already exist", runtime.AccountingLocationConfig(cfg).Schema)
+		}
+		if !state.PendingMigrations || assumeYes {
+			return nil
+		}
 
-	pending, err := runtime.HasPendingMigrations(ctx, cfg, operationsEnabled)
-	if err != nil {
-		return fmt.Errorf("check pending migrations: %w", err)
-	}
-	if !pending {
-		return nil
-	}
-	if assumeYes {
-		return nil
-	}
+		if _, err := fmt.Fprintf(
+			stderr,
+			"pending database migrations for %s; apply before continuing? [y/N]: ",
+			cfg.DatabasePath,
+		); err != nil {
+			return err
+		}
+		confirmed, err := readConfirmation(ctx, stdin)
+		if err != nil {
+			return err
+		}
+		if confirmed {
+			return nil
+		}
 
-	if _, err := fmt.Fprintf(
-		stderr,
-		"pending database migrations for %s; apply before continuing? [y/N]: ",
-		cfg.DatabasePath,
-	); err != nil {
-		return err
+		return errors.New("database migrations not confirmed")
 	}
-	confirmed, err := readConfirmation(ctx, stdin)
-	if err != nil {
-		return err
-	}
-	if confirmed {
-		return nil
-	}
-
-	return errors.New("database migrations not confirmed")
 }
 
 func readConfirmation(ctx context.Context, stdin io.Reader) (bool, error) {

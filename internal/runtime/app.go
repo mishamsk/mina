@@ -126,6 +126,15 @@ func newApp(
 		return nil, err
 	}
 
+	if opts.BeforeMigrate != nil {
+		state, err := inspectDatabase(ctx, appDB)
+		if err != nil {
+			return nil, closeAppDBAfterError(appDB, err)
+		}
+		if err := opts.BeforeMigrate(ctx, state); err != nil {
+			return nil, closeAppDBAfterError(appDB, err)
+		}
+	}
 	if err := store.Migrate(ctx, appDB); err != nil {
 		return nil, closeAppDBAfterError(appDB, fmt.Errorf("migrate database: %w", err))
 	}
@@ -238,79 +247,6 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 	}
 
 	return fmt.Errorf("database validation failed:\n%s", strings.TrimSpace(buffer.String()))
-}
-
-// HasPendingMigrations reports whether the configured accounting database would be migrated at startup.
-func HasPendingMigrations(ctx context.Context, cfg appconfig.Config, operationsEnabled bool) (bool, error) {
-	if err := Validate(cfg, operationsEnabled); err != nil {
-		return false, err
-	}
-	if cfg.DatabasePath != "" {
-		exists, err := databasePathExists(cfg.DatabasePath)
-		if err != nil {
-			return false, err
-		}
-		if !exists {
-			return true, nil
-		}
-	}
-
-	openRequest, err := appDBOpenRequest(cfg, false)
-	if err != nil {
-		return false, err
-	}
-	appDB, err := store.OpenAppDBReadOnly(ctx, openRequest)
-	if err != nil {
-		return false, err
-	}
-	defer func() {
-		_ = appDB.Close()
-	}()
-
-	return store.HasPendingMigrations(ctx, appDB)
-}
-
-// AccountingSchemaExists reports whether the configured file-backed accounting schema exists.
-func AccountingSchemaExists(ctx context.Context, cfg appconfig.Config, operationsEnabled bool) (bool, error) {
-	if err := Validate(cfg, operationsEnabled); err != nil {
-		return false, err
-	}
-	if cfg.DatabasePath == "" {
-		return false, nil
-	}
-	exists, err := databasePathExists(cfg.DatabasePath)
-	if err != nil {
-		return false, err
-	}
-	if !exists {
-		return false, nil
-	}
-
-	openRequest, err := appDBOpenRequest(cfg, false)
-	if err != nil {
-		return false, err
-	}
-	appDB, err := store.OpenAppDBReadOnly(ctx, openRequest)
-	if err != nil {
-		return false, err
-	}
-	defer func() {
-		_ = appDB.Close()
-	}()
-
-	return store.AccountingLocationExists(ctx, appDB)
-}
-
-// NewWithAppDB wires services and the composed HTTP handler around an already-opened migrated AppDB.
-func NewWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config, opts Options) (*App, error) {
-	if err := opts.validateExecutionProfile(); err != nil {
-		return nil, err
-	}
-	authenticationService, err := resolveAuthentication(cfg, opts.ExecutionProfile)
-	if err != nil {
-		return nil, err
-	}
-	return newWithAppDB(ctx, appDB, resolveRuntimeDefaults(cfg), opts, authenticationService)
 }
 
 func newWithAppDB(ctx context.Context, appDB *store.AppDB, cfg appconfig.Config, opts Options, authenticationService *authentication.Service) (*App, error) {
@@ -1045,16 +981,17 @@ func prepareDatabasePath(path string) error {
 	return nil
 }
 
-func databasePathExists(path string) (bool, error) {
-	_, err := os.Stat(path)
-	if err == nil {
-		return true, nil
+func inspectDatabase(ctx context.Context, appDB *store.AppDB) (DatabaseState, error) {
+	schemaExists, err := store.AccountingLocationExists(ctx, appDB)
+	if err != nil {
+		return DatabaseState{}, err
 	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("stat database path: %w", err)
+	pending, err := store.HasPendingMigrations(ctx, appDB)
+	if err != nil {
+		return DatabaseState{}, err
 	}
 
-	return false, nil
+	return DatabaseState{SchemaExists: schemaExists, PendingMigrations: pending}, nil
 }
 
 func closeAppDBAfterError(appDB *store.AppDB, err error) error {
