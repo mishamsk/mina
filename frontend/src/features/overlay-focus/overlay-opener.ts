@@ -21,6 +21,7 @@ interface RestoreOptions {
 }
 
 const rowSelector = "[data-focus-row]";
+const headingSelector = "main h1[tabindex='-1']";
 const busySelector =
   "[aria-busy='true'], [data-transaction-refresh-pending='true']";
 // Focus on one of these, outside the closing overlay, was moved there on purpose.
@@ -125,13 +126,13 @@ export const resolveOverlayOpener = (
   }
   const fallbackTarget = fallback?.();
   if (isFocusable(fallbackTarget)) return fallbackTarget ?? undefined;
-  return (
-    document.querySelector<HTMLElement>("main h1[tabindex='-1']") ?? undefined
-  );
+  return document.querySelector<HTMLElement>(headingSelector) ?? undefined;
 };
 
 const focusTarget = (target: HTMLElement) => {
   focusWithoutTooltip(target, { preventScroll: true });
+  // The heading is a resting place, not a destination: reaching it never scrolls the page.
+  if (target.matches(headingSelector)) return;
   const row = target.closest("tr");
   if (row) scrollRowIntoView(row);
   else target.scrollIntoView({ block: "nearest" });
