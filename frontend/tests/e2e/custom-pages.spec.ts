@@ -328,6 +328,7 @@ test("a custom page fixes its scope for one preview while another fixes its own"
   await putPage(page, {
     id: "custom_e2e_trips",
     title: "E2E Trips",
+    header: { entity_title: true },
     scope: {
       source: "fixed",
       entity_kind: "tag",
@@ -358,6 +359,7 @@ test("a custom page fixes its scope for one preview while another fixes its own"
   });
 
   await page.goto("/pages/custom_e2e_trips");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trips");
   const previews = page.getByRole("region", { name: "Recent activity" });
   const trips = previews.filter({ hasText: "Newest 3 for tag group Trips" });
   const food = previews.filter({
