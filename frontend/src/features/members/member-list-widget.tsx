@@ -9,7 +9,7 @@ import {
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
-import { findWidgetAddControl, WidgetFrame } from "@/features/widget-frame";
+import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
@@ -67,9 +67,7 @@ export const MemberListWidget = ({
   const restorePanelOpenerFocus = () => {
     const opener = panelOpenerRef.current;
     panelOpenerRef.current = null;
-    const target = opener?.isConnected
-      ? opener
-      : findWidgetAddControl(widgetId);
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         target.focus({ preventScroll: true });

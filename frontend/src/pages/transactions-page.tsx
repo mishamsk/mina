@@ -7,7 +7,6 @@ import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import { PageCommandsContext, usePageCommands } from "@/features/widget-frame";
 import { setLastTransactionsPageSearch } from "@/store";
 
-import { PageHeaderAction } from "./page-header-action";
 import {
   screenPageClassName,
   StoredPageWidgets,
@@ -21,7 +20,6 @@ export const TransactionsPage = () => {
     new URLSearchParams(location.search),
   );
   const definition = page.status === "ready" ? page.definition : undefined;
-  const action = definition?.header?.action;
   // The toolbar slot exists only for a primary widget to fill; without one the widgets render their controls inline.
   const offersHeaderSlots = definition?.primary_widget !== undefined;
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
@@ -29,7 +27,7 @@ export const TransactionsPage = () => {
     () => ({ actions: null, toolbar: toolbarSlot }),
     [toolbarSlot],
   );
-  const { commands, registry } = usePageCommands();
+  const [commands, setCommands] = usePageCommands();
 
   useEffect(() => {
     setLastTransactionsPageSearch(location.search);
@@ -57,11 +55,8 @@ export const TransactionsPage = () => {
             Space. Edit mode adds quick changes and eligible amount inputs.
           </PageHelp>
         }
-        actions={
-          action ? (
-            <PageHeaderAction action={action} commands={commands} />
-          ) : undefined
-        }
+        action={definition?.header?.action}
+        commands={commands}
         toolbarLoading={page.status === "loading"}
         toolbar={
           offersHeaderSlots ? (
@@ -74,7 +69,7 @@ export const TransactionsPage = () => {
         }
       />
 
-      <PageCommandsContext value={registry}>
+      <PageCommandsContext value={setCommands}>
         <PageHeaderSlotsContext
           value={offersHeaderSlots ? headerSlots : undefined}
         >

@@ -11,7 +11,6 @@ import {
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
 
-import { PageHeaderAction } from "./page-header-action";
 import {
   screenPageClassName,
   StoredPageWidgets,
@@ -76,12 +75,12 @@ const MemberDetail = ({
   }, [memberId, memberReady, retryToken, visit]);
 
   const member = current?.member;
-  const action =
-    page.status === "ready" ? page.definition.header?.action : undefined;
   return (
     <section className={screenPageClassName} aria-labelledby="member-title">
       <PageHeader
-        actions={action ? <PageHeaderAction action={action} /> : undefined}
+        action={
+          page.status === "ready" ? page.definition.header?.action : undefined
+        }
         title={member?.name ?? "Member"}
         titleId="member-title"
         titleClassName="normal-case"

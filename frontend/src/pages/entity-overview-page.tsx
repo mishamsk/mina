@@ -15,7 +15,6 @@ import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownNotFound } from "@/features/reference";
 import { WidgetNotices } from "@/features/widget-host";
 
-import { PageHeaderAction } from "./page-header-action";
 import { StoredPageWidgets } from "./stored-page-widgets";
 
 interface EntityOverviewPageProps {
@@ -65,10 +64,8 @@ export const EntityOverviewPage = ({
       aria-labelledby="entity-overview-title"
     >
       <PageHeader
-        actions={
-          page.status === "ready" && page.definition.header?.action ? (
-            <PageHeaderAction action={page.definition.header.action} />
-          ) : undefined
+        action={
+          page.status === "ready" ? page.definition.header?.action : undefined
         }
         title={
           report ? (

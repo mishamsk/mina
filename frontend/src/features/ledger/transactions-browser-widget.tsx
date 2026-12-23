@@ -443,7 +443,6 @@ export const TransactionsBrowserWidget = ({
     <WidgetFrame
       title="Transactions"
       add={{
-        hint: "New transaction · n (outside text fields and overlays)",
         label: "New transaction",
         onAdd: openEntryPanel,
       }}

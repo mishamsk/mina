@@ -55,11 +55,9 @@ export const FlowReportWidget = (
   // An inherited report without its route scope renders nothing rather than the household.
   if (!entity) return null;
   const { query, request, report, setFlowReportDataset } = entity;
-  // The page title already names the entity, so this form draws no heading.
   return (
     <WidgetFrame
-      title="Flow report"
-      heading={null}
+      title={metricLabel(report.dataset)}
       className="@container min-w-0 space-y-6"
     >
       <FlowReportTopLine dataset={report.dataset} />

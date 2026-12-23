@@ -19,7 +19,6 @@ import {
 } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
-import { PageHeaderAction } from "./page-header-action";
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 const parsePositiveInteger = (
@@ -45,23 +44,14 @@ const AccountPageContent = ({
   return (
     <section className={screenPageClassName} aria-labelledby="account-title">
       <PageHeader
+        action={definition?.header?.action}
         actions={
-          definition?.header?.action ||
-          (account && !account.tombstoned_at && definition?.primary_widget) ? (
-            <>
-              {definition?.header?.action ? (
-                <PageHeaderAction action={definition.header.action} />
-              ) : null}
-              {account &&
-              !account.tombstoned_at &&
-              definition?.primary_widget ? (
-                <div
-                  className="contents"
-                  data-widget-slot-for={definition.primary_widget}
-                  ref={setActions}
-                />
-              ) : null}
-            </>
+          account && !account.tombstoned_at && definition?.primary_widget ? (
+            <div
+              className="contents"
+              data-widget-slot-for={definition.primary_widget}
+              ref={setActions}
+            />
           ) : undefined
         }
         title={

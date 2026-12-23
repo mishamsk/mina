@@ -10,7 +10,7 @@ import {
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
-import { WidgetFrame } from "@/features/widget-frame";
+import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TemplateListWidgetConfig,
@@ -61,20 +61,11 @@ export const TemplateListWidget = ({
   const restoreRestructureFocus = () => {
     const opener = restructureOpenerRef.current;
     restructureOpenerRef.current = null;
-    const searchField = document.getElementById(searchInputId);
-    const controlsTrigger = document.querySelector<HTMLElement>(
-      "[data-mobile-table-controls-trigger]",
-    );
     window.requestAnimationFrame(() => {
       focusWithoutTooltip(
         opener?.isConnected && opener.getClientRects().length
           ? opener
-          : searchField instanceof HTMLElement &&
-              searchField.getClientRects().length
-            ? searchField
-            : controlsTrigger?.getClientRects().length
-              ? controlsTrigger
-              : null,
+          : widgetFocusFallback(widgetId),
         { preventScroll: true },
       );
     });

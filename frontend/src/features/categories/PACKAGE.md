@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - The category panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
-- The list draws its heading and New action through [widget-frame](../widget-frame/PACKAGE.md), and its add action is the page's `create` command. Its content flexes within its `fill` wrapper, reserving room for refresh banners; tree layout follows the [reference package contract](../reference/PACKAGE.md).
+- The management content flexes within its `fill` wrapper, reserving room for refresh banners; tree layout follows the [reference package contract](../reference/PACKAGE.md).
 - The `category_list` widget owns scoped search, hidden visibility and economic intent. Only the first intent value counts, and an empty or unknown value selects All. One current request serves the list, so mount at most one category list per page.
 - An empty intent-filtered response uses the filtered-empty explanation even when the ledger contains categories under another intent.
 - Category resource snapshots are keyed by normalized search, hidden visibility, and economic intent; loads follow every filtered page, derive ancestors only from returned leaves, and keep the last loaded tree visible while a different key loads.

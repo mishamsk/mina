@@ -11,7 +11,6 @@ import { PageCommandsContext, usePageCommands } from "@/features/widget-frame";
 import { fillsScreen } from "@/features/widget-host";
 import type { ResolvedScope } from "@/models/page-definition";
 
-import { PageHeaderAction } from "./page-header-action";
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 interface PageFrameProps {
@@ -50,7 +49,7 @@ const PageFrame = ({
 }) => {
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [titleSlot, setTitleSlot] = useState<HTMLSpanElement | null>(null);
-  const { commands, registry } = usePageCommands();
+  const [commands, setCommands] = usePageCommands();
   const headerSlots = useMemo(
     () => ({ actions: null, toolbar: toolbarSlot }),
     [toolbarSlot],
@@ -61,11 +60,8 @@ const PageFrame = ({
       aria-labelledby={titleId}
     >
       <PageHeader
-        actions={
-          action ? (
-            <PageHeaderAction action={action} commands={commands} />
-          ) : undefined
-        }
+        action={action}
+        commands={commands}
         title={title}
         titleClassName={titleClassName}
         titleId={titleId}
@@ -77,7 +73,7 @@ const PageFrame = ({
         toolbarSlot={primary === undefined ? undefined : setToolbarSlot}
         toolbarLoading={toolbarLoading}
       />
-      <PageCommandsContext value={registry}>
+      <PageCommandsContext value={setCommands}>
         <PageHeaderSlotsContext
           value={primary === undefined ? undefined : headerSlots}
         >

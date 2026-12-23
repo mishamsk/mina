@@ -13,7 +13,7 @@ import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { findWidgetAddControl, WidgetFrame } from "@/features/widget-frame";
+import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   AccountListWidgetConfig,
@@ -90,9 +90,7 @@ export const AccountListWidget = ({
   const restorePanelOpenerFocus = () => {
     const opener = panelOpenerRef.current;
     panelOpenerRef.current = null;
-    const target = opener?.isConnected
-      ? opener
-      : findWidgetAddControl(widgetId);
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         target.focus({ preventScroll: true });

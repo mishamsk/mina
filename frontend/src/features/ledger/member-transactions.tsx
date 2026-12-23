@@ -243,7 +243,6 @@ export const MemberTransactions = ({
     <WidgetFrame
       title="Transactions"
       add={{
-        hint: "New transaction · n (outside text fields and overlays)",
         label: "New transaction",
         onAdd: () => {
           openTransactionEntryPanel(

@@ -113,7 +113,7 @@ test("command palette offers filtered Transactions and register account actions"
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/accounts\/\d+$/);
   await expect(
-    page.getByRole("heading", { name: /joint_checking/ }),
+    page.getByRole("heading", { level: 1, name: /joint_checking/ }),
   ).toBeVisible();
   const accountId = new URL(page.url()).pathname.split("/").at(-1);
 

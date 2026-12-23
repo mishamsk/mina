@@ -1,10 +1,17 @@
 import type { ReactNode, Ref } from "react";
 
+import type { PageHeaderAction as Action } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { CreateCommand } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 
+import { PageHeaderAction } from "./page-header-action";
+
 interface PageHeaderProps {
+  /** The page definition's header button, pressing widget targets through `commands`. */
+  readonly action?: Action;
   readonly actions?: ReactNode;
+  readonly commands?: ReadonlyMap<string, CreateCommand>;
   readonly eyebrow?: string;
   readonly help?: ReactNode;
   /** The primary widget's id, carried by the offered toolbar slot. */
@@ -27,7 +34,9 @@ const toolbarRowClassName =
   "roomy-shell:border-t-2 roomy-shell:border-[var(--border-ink)] roomy-shell:pt-4";
 
 export const PageHeader = ({
+  action,
   actions,
+  commands,
   eyebrow,
   help,
   slotsFor,
@@ -68,7 +77,14 @@ export const PageHeader = ({
           {help}
         </div>
       </div>
-      {actions ? <div className={actionsClassName}>{actions}</div> : null}
+      {action || actions ? (
+        <div className={actionsClassName}>
+          {action ? (
+            <PageHeaderAction action={action} commands={commands} />
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
     </div>
     <div
       className={cn(

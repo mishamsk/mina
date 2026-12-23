@@ -2462,22 +2462,22 @@ type AccountCreationAvailabilityResponse struct {
 // AccountCreationAvailabilityResponseReason Stable false reason; absent when available.
 type AccountCreationAvailabilityResponseReason string
 
-// AccountListPageWidget The Accounts list; the Accounts page's only widget and its primary widget. Its add button and `create` command start a new account.
+// AccountListPageWidget The Accounts list; the Accounts page's only widget and its primary widget.
 type AccountListPageWidget struct {
 	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID              `json:"id"`
 	Kind AccountListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2510,12 +2510,12 @@ type AccountListWidgetConfig struct {
 	Q *string `json:"q,omitempty"`
 }
 
-// AccountRegisterPageWidget The account or account group register; the primary widget of the Account and Account group pages. It may `fill` the screen.
+// AccountRegisterPageWidget The account or account group register; the primary widget of the Account and Account group pages.
 type AccountRegisterPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -2525,7 +2525,7 @@ type AccountRegisterPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2580,7 +2580,7 @@ type AccountSummaryPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2710,7 +2710,7 @@ type BalancesPageWidget struct {
 	Id   PageWidgetID           `json:"id"`
 	Kind BalancesPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2848,22 +2848,22 @@ type Category struct {
 // CategoryEconomicIntent Whether a category describes spending or income.
 type CategoryEconomicIntent string
 
-// CategoryListPageWidget The Categories list; the Categories page's only widget and its primary widget. Its add button and `create` command start a new category.
+// CategoryListPageWidget The Categories list; the Categories page's only widget and its primary widget.
 type CategoryListPageWidget struct {
 	// Config Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
 	Config CategoryListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID               `json:"id"`
 	Kind CategoryListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3514,7 +3514,7 @@ type FlowReportPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3995,22 +3995,22 @@ type Member struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
-// MemberListPageWidget The Members list; the Members page's only widget and its primary widget. Its add button and `create` command start a new member.
+// MemberListPageWidget The Members list; the Members page's only widget and its primary widget.
 type MemberListPageWidget struct {
 	// Config Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
 	Config MemberListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID             `json:"id"`
 	Kind MemberListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4060,7 +4060,7 @@ type MonthPulsePageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind MonthPulsePageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4111,10 +4111,10 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Every widget may hide its heading with `show_header`; lists and the full browser may hide their add button with `show_add`; they and `account_register` may `fill` the screen. `header.action` gives the header one button. Omitted configuration fields and switches mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
-// PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does, on any page.
+// PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
 type PageEditorActionTarget struct {
 	Editor PageEditorActionTargetEditor `json:"editor"`
 }
@@ -4155,25 +4155,23 @@ type PageFixedLeafScopeSource string
 
 // PageHeader The page header beside its title.
 type PageHeader struct {
-	// Action The header's one button. Editor and widget targets draw as a New button and a link as an outline link.
+	// Action The header's one button. Editor and widget targets draw as a New button, a link as an outline link.
 	Action *PageHeaderAction `json:"action,omitempty"`
 }
 
-// PageHeaderAction The header's one button. Editor and widget targets draw as a New button and a link as an outline link.
+// PageHeaderAction The header's one button. Editor and widget targets draw as a New button, a link as an outline link.
 type PageHeaderAction struct {
-	// Label Nonblank plain-text button label.
-	Label string `json:"label"`
-
-	// Target What the button does; exactly one of an editor, a widget command or a link.
+	// Label Nonblank plain text.
+	Label  string                 `json:"label"`
 	Target PageHeaderActionTarget `json:"target"`
 }
 
-// PageHeaderActionTarget What the button does; exactly one of an editor, a widget command or a link.
+// PageHeaderActionTarget defines model for PageHeaderActionTarget.
 type PageHeaderActionTarget struct {
 	union json.RawMessage
 }
 
-// PageLinkActionTarget A real link to an in-app path starting with `/`, opened in place, or an `https` URL.
+// PageLinkActionTarget An in-app path starting with `/` or an `https` URL.
 type PageLinkActionTarget struct {
 	Link string `json:"link"`
 }
@@ -4193,7 +4191,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Every widget may hide its heading with `show_header`; lists and the full browser may hide their add button with `show_add`; they and `account_register` may `fill` the screen. `header.action` gives the header one button. Omitted configuration fields and switches mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4247,7 +4245,7 @@ type PageWidget struct {
 	union json.RawMessage
 }
 
-// PageWidgetActionTarget Presses a widget's command exactly as its own add button does, one-editor rule included. Only the six management lists have `create`. The button stays disabled until that widget has loaded.
+// PageWidgetActionTarget Does what a management list's own add button does; disabled until that widget has loaded.
 type PageWidgetActionTarget struct {
 	Command PageWidgetActionTargetCommand `json:"command"`
 
@@ -4258,7 +4256,7 @@ type PageWidgetActionTarget struct {
 // PageWidgetActionTargetCommand defines model for PageWidgetActionTarget.Command.
 type PageWidgetActionTargetCommand string
 
-// PageWidgetFill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+// PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
 
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4269,10 +4267,10 @@ type PageWidgetScope struct {
 	union json.RawMessage
 }
 
-// PageWidgetShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+// PageWidgetShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 type PageWidgetShowAdd = bool
 
-// PageWidgetShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+// PageWidgetShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 type PageWidgetShowHeader = bool
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4472,22 +4470,22 @@ type RecurringDefinitionWriteRequest struct {
 	TemplateId *int64 `json:"template_id,omitempty"`
 }
 
-// RecurringListPageWidget The Recurring list; the Recurring page's only widget and its primary widget. Its add button and `create` command start a new recurring definition.
+// RecurringListPageWidget The Recurring list; the Recurring page's only widget and its primary widget.
 type RecurringListPageWidget struct {
 	// Config Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
 	Config RecurringListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID                `json:"id"`
 	Kind RecurringListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4531,7 +4529,7 @@ type SQLPageWidget struct {
 	Id   PageWidgetID      `json:"id"`
 	Kind SQLPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4683,22 +4681,22 @@ type Tag struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
-// TagListPageWidget The Tags list; the Tags page's only widget and its primary widget. Its add button and `create` command start a new tag.
+// TagListPageWidget The Tags list; the Tags page's only widget and its primary widget.
 type TagListPageWidget struct {
 	// Config Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
 	Config TagListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID          `json:"id"`
 	Kind TagListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4752,22 +4750,22 @@ type TagSearchResponse struct {
 	Items   []TagSearchItem `json:"items"`
 }
 
-// TemplateListPageWidget The Templates list; the Templates page's only widget and its primary widget. Its add button and `create` command start a new template.
+// TemplateListPageWidget The Templates list; the Templates page's only widget and its primary widget.
 type TemplateListPageWidget struct {
 	// Config Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
 	Config TemplateListWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID               `json:"id"`
 	Kind TemplateListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5011,11 +5009,11 @@ type TransactionsFullWidgetConfigSort string
 // TransactionsFullWidgetConfigSortDir Default sort direction.
 type TransactionsFullWidgetConfigSortDir string
 
-// TransactionsPageWidget Transactions in one of its forms. Only the full browser takes `show_add`, for its New transaction button, and `fill`.
+// TransactionsPageWidget Transactions in one of its forms; only the full browser takes `show_add` and `fill`.
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
 
-	// Fill Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -5025,10 +5023,10 @@ type TransactionsPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowAdd Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
