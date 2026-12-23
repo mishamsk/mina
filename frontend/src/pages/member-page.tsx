@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { type Location, useParams, useSearchParams } from "react-router";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
-import { PageHelp } from "@/components/page-help";
-import { PageHeader } from "@/features/app-shell";
+import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { MemberScopeContext } from "@/features/ledger";
 import {
   ReferenceDrilldownError,
@@ -75,21 +74,20 @@ const MemberDetail = ({
   }, [memberId, memberReady, retryToken, visit]);
 
   const member = current?.member;
+  const definition = page.status === "ready" ? page.definition : undefined;
   return (
     <section className={screenPageClassName} aria-labelledby="member-title">
       <PageHeader
-        action={
-          page.status === "ready" ? page.definition.header?.action : undefined
+        {...pageHeaderProps(definition?.header, definition?.title)}
+        reserveEyebrow={page.status === "loading"}
+        scopeId={memberId}
+        title={
+          definition && !definition.header?.entity_title
+            ? definition.title
+            : (member?.name ?? "Member")
         }
-        title={member?.name ?? "Member"}
         titleId="member-title"
         titleClassName="normal-case"
-        eyebrow="Reference drill-down"
-        help={
-          <PageHelp label="Member help">
-            Member pages show transactions attributed to that household member.
-          </PageHelp>
-        }
       />
 
       {memberId && !current ? <ReferenceDrilldownSkeleton /> : null}

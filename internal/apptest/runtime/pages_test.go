@@ -16,7 +16,8 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 )
 
-const defaultOverviewDefinition = `{"id":"overview","title":"Overview","widgets":[` +
+const defaultOverviewDefinition = `{"id":"overview","title":"Overview",` +
+	`"header":{"eyebrow":"Household pulse","help":"Current balance-account standing and the newest ledger activity."},"widgets":[` +
 	`{"id":"flow","kind":"flow_report","config":{}},` +
 	`{"id":"balances","kind":"balances","config":{}},` +
 	`{"id":"month_pulse","kind":"month_pulse","width":"narrow","config":{}},` +

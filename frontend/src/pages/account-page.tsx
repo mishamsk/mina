@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 
-import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Toast, toastDurationMs } from "@/components/toast";
 import {
@@ -11,7 +10,7 @@ import {
   type ToggleNotice,
   useAccountHeaderResource,
 } from "@/features/accounts";
-import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
+import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { AccountDisplayLabel } from "@/features/ledger";
 import {
   type PageResource,
@@ -38,42 +37,27 @@ const AccountPageContent = ({
   const definition = page.status === "ready" ? page.definition : undefined;
   const header = useAccountHeaderResource(accountId);
   const account = header.snapshot?.account;
-  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [toggleNotice, setToggleNotice] = useState<ToggleNotice | undefined>();
 
   return (
     <section className={screenPageClassName} aria-labelledby="account-title">
       <PageHeader
-        action={definition?.header?.action}
-        actions={
-          account && !account.tombstoned_at && definition?.primary_widget ? (
-            <div
-              className="contents"
-              data-widget-slot-for={definition.primary_widget}
-              ref={setActions}
-            />
-          ) : undefined
-        }
+        {...pageHeaderProps(definition?.header, definition?.title)}
+        reserveEyebrow={page.status === "loading"}
+        scopeId={accountId}
         title={
-          account ? (
+          account && (!definition || definition.header?.entity_title) ? (
             <AccountDisplayLabel
               account={account}
               className="text-2xl font-bold text-[var(--frame-foreground)]"
               focusable={false}
             />
           ) : (
-            "Account"
+            (definition?.title ?? "Account")
           )
         }
         titleClassName="normal-case!"
         titleId="account-title"
-        eyebrow="Register"
-        help={
-          <PageHelp label="Account help">
-            Account registers show the account's records with signed amounts,
-            running balances, and the containing transaction one action away.
-          </PageHelp>
-        }
       />
 
       <AccountDetailContext
@@ -84,21 +68,15 @@ const AccountPageContent = ({
           setNotice: setToggleNotice,
         }}
       >
-        <PageHeaderSlotsContext
-          value={
-            definition?.primary_widget ? { actions, toolbar: null } : undefined
+        <StoredPageWidgets
+          resource={page}
+          skeleton={
+            <>
+              <AccountHeaderSkeleton />
+              <ReferenceDrilldownSkeleton />
+            </>
           }
-        >
-          <StoredPageWidgets
-            resource={page}
-            skeleton={
-              <>
-                <AccountHeaderSkeleton />
-                <ReferenceDrilldownSkeleton />
-              </>
-            }
-          />
-        </PageHeaderSlotsContext>
+        />
       </AccountDetailContext>
       <Toast
         key={
@@ -131,7 +109,14 @@ export const AccountPage = () => {
   if (!accountId) {
     return (
       <section className={fixedPageClassName}>
-        <PageHeader title="Account" eyebrow="Register" />
+        <PageHeader
+          title="Account"
+          {...pageHeaderProps(
+            page.status === "ready" ? page.definition.header : undefined,
+            page.status === "ready" ? page.definition.title : undefined,
+          )}
+          reserveEyebrow={page.status === "loading"}
+        />
         <AccountPageError message="The account id in the URL is invalid." />
       </section>
     );

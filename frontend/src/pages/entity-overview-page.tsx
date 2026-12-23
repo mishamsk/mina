@@ -2,10 +2,9 @@ import { Reload } from "pixelarticons/react";
 import { Link } from "react-router";
 
 import type { EntityOverviewRequest } from "@/api";
-import { PageHelp } from "@/components/page-help";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "@/features/app-shell";
+import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import {
   EntityFlowContext,
   useEntityOverview,
@@ -55,6 +54,7 @@ export const EntityOverviewPage = ({
     setFlowReportDataset,
   } = useEntityOverview(definitionRequest, flow?.config, flow?.id);
 
+  const definition = page.status === "ready" ? page.definition : undefined;
   const entityKindPluralLabel =
     entityKindLabel === "Category" ? "categories" : "tags";
 
@@ -64,11 +64,15 @@ export const EntityOverviewPage = ({
       aria-labelledby="entity-overview-title"
     >
       <PageHeader
-        action={
-          page.status === "ready" ? page.definition.header?.action : undefined
+        {...pageHeaderProps(definition?.header, definition?.title)}
+        reserveEyebrow={page.status === "loading"}
+        scopeId={
+          request && "entityId" in request ? request.entityId : undefined
         }
         title={
-          report ? (
+          definition && !definition.header?.entity_title ? (
+            definition.title
+          ) : report ? (
             <FqnPath
               value={report.scope.fqn}
               ancestorClassName="text-[var(--frame-muted)]"
@@ -81,12 +85,6 @@ export const EntityOverviewPage = ({
         }
         titleId="entity-overview-title"
         titleClassName="normal-case"
-        eyebrow={`${entityKindLabel} overview`}
-        help={
-          <PageHelp label={`${entityKindLabel} overview help`}>
-            {`This overview summarizes flow activity across the selected report range and recent transactions for the selected ${entityKindLabel.toLowerCase()} scope.`}
-          </PageHelp>
-        }
       />
       {!request ? (
         <div className="bg-card border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">

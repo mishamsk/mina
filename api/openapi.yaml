@@ -7957,8 +7957,19 @@ components:
     PageHeader:
       type: object
       additionalProperties: false
-      description: The page header beside its title.
+      description: The page header beside its title. A page shows an eyebrow, help and button only when its definition sets them.
       properties:
+        eyebrow:
+          type: string
+          minLength: 1
+          description: Nonblank plain text above the title.
+        help:
+          type: string
+          minLength: 1
+          description: Nonblank plain text the header's help button reveals.
+        entity_title:
+          type: boolean
+          description: Whether the title shows the page scope entity's name, falling back to `title` until it resolves or when unknown; needs a page `scope`.
         action:
           $ref: "#/components/schemas/PageHeaderAction"
     PageHeaderAction:
@@ -8003,7 +8014,7 @@ components:
     PageLinkActionTarget:
       type: object
       additionalProperties: false
-      description: An in-app path starting with `/` or an `https` URL.
+      description: An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
       required: [link]
       properties:
         link:

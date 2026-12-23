@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 
-import { PageHelp } from "@/components/page-help";
 import { usePageDefinition } from "@/features/page-definitions";
 import { UrlInputsContext } from "@/features/page-scope";
 
@@ -36,13 +35,6 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
         titleClassName="wrap-anywhere normal-case!"
         titleId="custom-page-title"
         titleRef={heading}
-        eyebrow="Custom page"
-        help={
-          <PageHelp label="Custom page help">
-            This page shows a saved layout of household widgets. Reload to see
-            changes made through the API, CLI or MCP.
-          </PageHelp>
-        }
       />
     </UrlInputsContext>
   );

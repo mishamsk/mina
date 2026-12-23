@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -8,10 +8,7 @@ import {
   type Transaction,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { Button } from "@/components/ui/button";
-import { WidgetActions } from "@/features/app-shell";
 import {
-  accountTransactionsUrl,
   buildLookupMaps,
   captureTransactionEntryLaunchContext,
   normalizeTransactionPageSize,
@@ -72,18 +69,8 @@ export const AccountRegisterWidget = ({
         <GroupRegister {...scope} {...paging} />
       </WidgetFrame>
     );
-  const account = scope.header.snapshot?.account;
   return (
     <WidgetFrame title="Register" className={frameClassName}>
-      {account && !account.tombstoned_at ? (
-        <WidgetActions>
-          <Button asChild variant="outline">
-            <Link to={accountTransactionsUrl(scope.accountId)}>
-              Transactions
-            </Link>
-          </Button>
-        </WidgetActions>
-      ) : null}
       <AccountRegister accountId={scope.accountId} {...paging} />
     </WidgetFrame>
   );

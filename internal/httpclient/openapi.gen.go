@@ -4153,10 +4153,19 @@ type PageFixedLeafScopeScopeKind string
 // PageFixedLeafScopeSource defines model for PageFixedLeafScope.Source.
 type PageFixedLeafScopeSource string
 
-// PageHeader The page header beside its title.
+// PageHeader The page header beside its title. A page shows an eyebrow, help and button only when its definition sets them.
 type PageHeader struct {
 	// Action The header's one button. Editor and widget targets draw as a New button, a link as an outline link.
 	Action *PageHeaderAction `json:"action,omitempty"`
+
+	// EntityTitle Whether the title shows the page scope entity's name, falling back to `title` until it resolves or when unknown; needs a page `scope`.
+	EntityTitle *bool `json:"entity_title,omitempty"`
+
+	// Eyebrow Nonblank plain text above the title.
+	Eyebrow *string `json:"eyebrow,omitempty"`
+
+	// Help Nonblank plain text the header's help button reveals.
+	Help *string `json:"help,omitempty"`
 }
 
 // PageHeaderAction The header's one button. Editor and widget targets draw as a New button, a link as an outline link.
@@ -4171,7 +4180,7 @@ type PageHeaderActionTarget struct {
 	union json.RawMessage
 }
 
-// PageLinkActionTarget An in-app path starting with `/` or an `https` URL.
+// PageLinkActionTarget An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
 type PageLinkActionTarget struct {
 	Link string `json:"link"`
 }

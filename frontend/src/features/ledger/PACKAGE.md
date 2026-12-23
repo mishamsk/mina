@@ -69,6 +69,7 @@
 - Currency filters offer active account currencies plus typed codes, serialize canonical values into the DSL expression, and leave definitive code validation to REST. Deselecting a currency restores its surviving checkbox or moves focus to code entry when that checkbox disappears.
 - Transaction filter controls follow the owning [filter-bar interaction and display contract](../../../../docs/webui-design.md#tables-and-filtering); their hosts own their URL semantics.
 - Repeated amount conditions edit and remove by their own row position, which also identifies the chip to focus after browser history closes its editor.
+- `ScopeTitle` names a page scope entity with the detail pages' labels from the shared lookups, hidden and deleted entities included, and shows its fallback while they load or when the entity is unknown.
 
 ## Boundaries
 

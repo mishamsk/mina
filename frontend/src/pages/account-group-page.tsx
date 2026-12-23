@@ -1,21 +1,36 @@
 import { useSearchParams } from "react-router";
 
-import { PageHelp } from "@/components/page-help";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import {
   AccountDetailContext,
   GroupSubtotalsSkeleton,
 } from "@/features/accounts";
-import { PageHeader } from "@/features/app-shell";
+import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
-import { usePageDefinition } from "@/features/page-definitions";
+import {
+  type PageResource,
+  usePageDefinition,
+} from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
-const AccountGroupPageError = ({ message }: { readonly message: string }) => (
+const AccountGroupPageError = ({
+  message,
+  page,
+}: {
+  readonly message: string;
+  readonly page: PageResource;
+}) => (
   <section className={fixedPageClassName}>
-    <PageHeader title="Account group" eyebrow="Group register" />
+    <PageHeader
+      title="Account group"
+      {...pageHeaderProps(
+        page.status === "ready" ? page.definition.header : undefined,
+        page.status === "ready" ? page.definition.title : undefined,
+      )}
+      reserveEyebrow={page.status === "loading"}
+    />
     <div
       className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
       role="alert"
@@ -31,41 +46,42 @@ export const AccountGroupPage = () => {
   const prefix = searchParams.get("prefix")?.trim() ?? "";
 
   if (!prefix) {
-    return <AccountGroupPageError message="The group prefix is missing." />;
+    return (
+      <AccountGroupPageError
+        message="The group prefix is missing."
+        page={page}
+      />
+    );
   }
 
+  const definition = page.status === "ready" ? page.definition : undefined;
   return (
     <section
       className={screenPageClassName}
       aria-labelledby="account-group-title"
     >
       <PageHeader
-        action={
-          page.status === "ready" ? page.definition.header?.action : undefined
-        }
+        {...pageHeaderProps(definition?.header, definition?.title)}
+        reserveEyebrow={page.status === "loading"}
         title={
-          <FqnPath
-            value={prefix}
-            ancestorClassName="text-[var(--frame-muted)]"
-            className="text-2xl"
-            collapseAncestors={false}
-            leafClassName={
-              prefix.includes(":")
-                ? "max-w-[calc(100%-2ch)] shrink-0 text-[var(--frame-foreground)]"
-                : "text-[var(--frame-foreground)]"
-            }
-          />
+          definition && !definition.header?.entity_title ? (
+            definition.title
+          ) : (
+            <FqnPath
+              value={prefix}
+              ancestorClassName="text-[var(--frame-muted)]"
+              className="text-2xl"
+              collapseAncestors={false}
+              leafClassName={
+                prefix.includes(":")
+                  ? "max-w-[calc(100%-2ch)] shrink-0 text-[var(--frame-foreground)]"
+                  : "text-[var(--frame-foreground)]"
+              }
+            />
+          )
         }
         titleId="account-group-title"
         titleClassName="normal-case"
-        eyebrow="Group register"
-        help={
-          <PageHelp label="Group help">
-            Group registers show records for every account under this FQN
-            prefix, including balance and flow accounts. Subtotals show each
-            account separately.
-          </PageHelp>
-        }
       />
 
       <AccountDetailContext value={{ prefix }}>
