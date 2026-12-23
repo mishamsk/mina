@@ -76,6 +76,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { TransactionEntryType } from "@/models/ui-state";
 import {
+  closeCommandPalette,
   closeRecurringDefinitionEditor,
   closeTemplateEditor,
   closeTransactionEntryPanel,
@@ -1176,6 +1177,7 @@ export const AppShell = () => {
           onOpenChange={(open) => {
             if (open) return;
             editorBlocker.reset();
+            if (commandPaletteOpen) closeCommandPalette();
             const editor = getEditorGuardSnapshot().editor;
             if (editor)
               window.requestAnimationFrame(() =>
