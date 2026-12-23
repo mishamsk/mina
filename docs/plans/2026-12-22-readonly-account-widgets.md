@@ -23,6 +23,7 @@ This is group 2b of the M12 fan-out (mina#6bcz). The pages contract gains the ho
   - This contract PR merges before mina#55ma.
 - Docs: edit only these.
   - The Account bullets of `docs/frontend-architecture.md` and `docs/webui-design.md`, and the "Account and group pages" section of `docs/webui-design.md`.
+  - In the shared scope sentence of `docs/frontend-architecture.md`, replace "every widget on it binds" with "each widget it requires binds". Change nothing else in shared sentences.
   - The Account bullet of `frontend/src/pages/PACKAGE.md`, only where it becomes false.
   - `internal/services/pages/PACKAGE.md`, and the package docs of other touched packages: the summary and register bullets of `features/accounts/PACKAGE.md`, the preview refresh sentence of `features/ledger/PACKAGE.md`, the account sentence of `models/PACKAGE.md`.
   - Use the `write-package-docs` skill. `PROJECT_STATE.md` belongs to the x4vd PR.
@@ -102,7 +103,7 @@ This is group 2b of the M12 fan-out (mina#6bcz). The pages contract gains the ho
 - [ ] One ready pull request, never a draft, titled `feat(pages): place read-only account widgets beside a page's primary`.
   - It states the intent, the validation run and the decisions in [rules](#rules-this-pr-lands).
   - It states `UI impact: yes` and attaches the Task 4 screenshots, served by `just ui-evidence` with demo data only.
-- [ ] Record the pull request on mina#b580 and leave the issue open. Whoever started the implementer closes it after the merge.
+- [ ] Return the pull request URL to the PR owner as soon as it is open; do not write to Kata.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
@@ -154,7 +155,7 @@ Land the [read-only presentation](#read-only-presentation).
   - A mounted preview keeps its snapshot visible while it reloads and never goes blank.
   - A refresh still never bootstraps a snapshot that never loaded, and any other snapshot retires as today.
   - Keep any bookkeeping inside this file. `pagePreviewParams` keeps its signature for `entry-launch-context.ts`.
-- Update the Account bullets of the two docs, the "Account and group pages" section and the package docs named in [Constraints](#constraints).
+- Update the Account bullets of the two docs, the "Account and group pages" section, the one phrase of the shared scope sentence and the package docs named in [Constraints](#constraints).
 
 Add one journey in `frontend/tests/e2e/account-widgets.spec.ts`.
 
