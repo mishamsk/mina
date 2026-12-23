@@ -1,7 +1,13 @@
 import { WarningDiamond } from "pixelarticons/react";
-import type { ComponentType } from "react";
+import { type ComponentType, useContext } from "react";
 
-import type { PageNotice } from "@/api";
+import type { PageNotice, PageScope } from "@/api";
+import { InPlaceTableControlsContext } from "@/components/mobile-table-controls";
+import {
+  type PageHeaderSlots,
+  PageHeaderSlotsContext,
+  PageTitleSlotContext,
+} from "@/features/app-shell";
 import { ShellScopeContext } from "@/features/page-scope";
 import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
@@ -57,7 +63,15 @@ export const WidgetNotices = ({
   </ul>
 );
 
+/** What the page offers its widgets: header slots for the primary, the title slot for shell-bound widgets. */
+interface HostSlots {
+  readonly header: PageHeaderSlots | undefined;
+  readonly primary: string | undefined;
+  readonly title: HTMLElement | null | undefined;
+}
+
 /**
+ * Only the primary gets the header slots and live compact Controls; every other widget keeps its controls in place.
  * On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never
  * remounts it. A full-width wrapper leaves layout to the page, so fixed-height pages still size their table.
  */
@@ -65,23 +79,34 @@ const HostedWidget = ({
   notices,
   pageId,
   shared = false,
+  slots,
   widget,
 }: {
   readonly shared?: boolean;
   readonly notices: readonly PageNotice[] | undefined;
   readonly pageId: string;
+  readonly slots: HostSlots;
   readonly widget: PageWidget;
 }) => {
   const Widget = widgetRegistry[widget.kind] as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
+  const primary = widget.id === slots.primary;
   const rendered = (
-    <Widget
-      config={widget.config}
-      pageId={pageId}
-      scope={widget.scope}
-      widgetId={widget.id}
-    />
+    <PageHeaderSlotsContext value={primary ? slots.header : undefined}>
+      <PageTitleSlotContext
+        value={widget.scope?.source === "shell" ? slots.title : undefined}
+      >
+        <InPlaceTableControlsContext value={!primary}>
+          <Widget
+            config={widget.config}
+            pageId={pageId}
+            scope={widget.scope}
+            widgetId={widget.id}
+          />
+        </InPlaceTableControlsContext>
+      </PageTitleSlotContext>
+    </PageHeaderSlotsContext>
   );
   if (!notices) return rendered;
   const widgetNotices = notices.filter(
@@ -91,6 +116,7 @@ const HostedWidget = ({
     <div
       className={shared ? "flex min-w-0 flex-col gap-3" : "contents"}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
+      data-widget-primary={primary ? "" : undefined}
     >
       {widgetNotices.length > 0 ? (
         <WidgetNotices notices={widgetNotices} />
@@ -103,9 +129,11 @@ const HostedWidget = ({
 const WidgetRows = ({
   definition,
   notices,
+  slots,
 }: {
   readonly definition: PageDefinition;
   readonly notices: readonly PageNotice[] | undefined;
+  readonly slots: HostSlots;
 }) =>
   widgetRows(definition.widgets).map((row) => {
     const [first] = row;
@@ -115,6 +143,7 @@ const WidgetRows = ({
           key={first.id}
           notices={notices}
           pageId={definition.id}
+          slots={slots}
           widget={first}
         />
       );
@@ -137,6 +166,7 @@ const WidgetRows = ({
               notices={notices}
               pageId={definition.id}
               shared
+              slots={slots}
               widget={widget}
             />
           </div>
@@ -145,17 +175,30 @@ const WidgetRows = ({
     );
   });
 
-/** Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices above it, and tells them which widget is primary and what the shell scope is. */
+/**
+ * Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices
+ * above it. Tells them which widget is primary and what the shell scope is: the route's effective scope when given,
+ * otherwise the declared one.
+ */
 export const WidgetHost = ({
   definition,
   notices,
+  shellScope,
 }: {
   readonly definition: PageDefinition;
   readonly notices?: readonly PageNotice[];
-}) => (
-  <PrimaryWidgetContext value={definition.primary_widget}>
-    <ShellScopeContext value={definition.scope}>
-      <WidgetRows definition={definition} notices={notices} />
-    </ShellScopeContext>
-  </PrimaryWidgetContext>
-);
+  readonly shellScope?: PageScope;
+}) => {
+  const slots = {
+    header: useContext(PageHeaderSlotsContext),
+    primary: definition.primary_widget,
+    title: useContext(PageTitleSlotContext),
+  };
+  return (
+    <PrimaryWidgetContext value={definition.primary_widget}>
+      <ShellScopeContext value={shellScope ?? definition.scope}>
+        <WidgetRows definition={definition} notices={notices} slots={slots} />
+      </ShellScopeContext>
+    </PrimaryWidgetContext>
+  );
+};

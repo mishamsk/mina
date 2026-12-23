@@ -1,41 +1,36 @@
-import { type ReactNode, useContext } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 
-import { PageHeaderSlotsContext } from "@/features/app-shell";
-import { PrimaryWidgetContext } from "@/features/widget-url";
+import {
+  useControlsInHeader,
+  WidgetActions,
+  WidgetToolbar,
+} from "@/features/app-shell";
 
+/** A reference list widget's frame: its action and toolbar go to the page header when offered, otherwise beside its own heading. */
 export const ReferenceWidgetFrame = ({
   action,
   children,
   title,
   toolbar,
-  widgetId,
 }: {
   readonly action: ReactNode;
   readonly children: ReactNode;
   readonly title: string;
   readonly toolbar: ReactNode;
-  readonly widgetId: string;
-}) => {
-  const slots = useContext(PageHeaderSlotsContext);
-  const primary = useContext(PrimaryWidgetContext);
-  if (slots && widgetId === primary) {
-    return (
-      <>
-        {slots.actions && createPortal(action, slots.actions)}
-        {slots.toolbar && createPortal(toolbar, slots.toolbar)}
-        {children}
-      </>
-    );
-  }
-  return (
+}) =>
+  useControlsInHeader() ? (
+    <>
+      <WidgetActions>{action}</WidgetActions>
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
+      {children}
+    </>
+  ) : (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-heading">{title}</h2>
-        {toolbar}
+        <WidgetToolbar>{toolbar}</WidgetToolbar>
         {action}
       </div>
       {children}
     </div>
   );
-};

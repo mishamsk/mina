@@ -173,7 +173,7 @@ export const TagListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Tags"
-      widgetId={widgetId}
+
       action={
         <Button
           ref={createTagButtonRef}

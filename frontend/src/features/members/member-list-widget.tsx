@@ -105,7 +105,6 @@ export const MemberListWidget = ({
 
   return (
     <ReferenceWidgetFrame
-      widgetId={widgetId}
       title="Members"
       action={
         <Button

@@ -297,12 +297,28 @@ export const MobileTableControlsTrigger = () => {
   );
 };
 
+/** True inside content whose controls stay in place in every shell; there `MobileTableControls` registers nothing. */
+export const InPlaceTableControlsContext = createContext(false);
+
 export const MobileTableControls = ({
   children,
   order = "toolbar",
 }: {
   readonly children: ReactNode;
   readonly order?: "pagination" | "toolbar";
+}) =>
+  useContext(InPlaceTableControlsContext) ? (
+    children
+  ) : (
+    <RegisteredTableControls order={order}>{children}</RegisteredTableControls>
+  );
+
+const RegisteredTableControls = ({
+  children,
+  order,
+}: {
+  readonly children: ReactNode;
+  readonly order: "pagination" | "toolbar";
 }) => {
   const context = useContext(MobileTableControlsContext);
   const sourceId = useId();

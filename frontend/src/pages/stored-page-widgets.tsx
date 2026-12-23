@@ -7,6 +7,7 @@ import {
   useNavigationType,
 } from "react-router";
 
+import type { PageScope } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
@@ -50,12 +51,17 @@ export const browserPageClassName = cn(
   "roomy-shell:overflow-y-auto roomy-shell:[--list-min-height:12rem]",
 );
 
-/** A catalogued or custom page's widgets once its definition loads; never a default in its place. A route may supply its own loading skeleton. */
+/**
+ * A catalogued or custom page's widgets once its definition loads; never a default in its place. A route may supply its
+ * own loading skeleton and the effective shell scope.
+ */
 export const StoredPageWidgets = ({
   resource,
+  shellScope,
   skeleton,
 }: {
   readonly resource: PageResource;
+  readonly shellScope?: PageScope;
   readonly skeleton?: ReactNode;
 }) => {
   switch (resource.status) {
@@ -95,6 +101,7 @@ export const StoredPageWidgets = ({
           <WidgetHost
             definition={resource.definition}
             notices={resource.notices}
+            shellScope={shellScope}
           />
         </WidgetDefaultsPendingContext>
       );

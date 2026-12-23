@@ -115,7 +115,6 @@ export const TemplateListWidget = ({
 
   return (
     <ReferenceWidgetFrame
-      widgetId={widgetId}
       title="Templates"
       action={
         <Button

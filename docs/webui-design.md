@@ -64,7 +64,9 @@ Structure and navigation only; how any of it looks is owned by the theme specifi
 - The root path opens Overview by default. The household can choose a page or this browser's last location. A chosen page, including Overview on reset, cannot be hidden. A missing chosen page opens Overview, or Transactions if Overview is hidden. The last location can be hidden and falls back to Overview if missing. If shell settings cannot load, the root path opens Overview.
 - Generic "New transaction" buttons appear only in the Transactions page header and its empty state; the global `n` shortcut and command-palette entry commands remain available from every screen.
 - Content area is fluid; data tables may use the full content width.
-- Every page uses one header pattern: title (with optional breadcrumb for detail pages) on the left, primary actions on the right, filter/toolbar row beneath when applicable.
+- Every page uses one header pattern: title (with optional breadcrumb for detail pages) on the left, actions on the right, and a toolbar row beneath when applicable.
+- Every built-in page except Status and Settings, and every custom page, is one shared shell: that header, then independent widgets. Only the page's primary widget uses the header actions, toolbar row and compact Controls; every other widget keeps its controls in its own block. A header without toolbar content shows no toolbar row.
+- Status and Settings are fixed system pages outside page composition: they are not built from widgets, stored or modifiable.
 - Pages carry no standing description text. Each page header includes a small help icon button that reveals a short explanatory paragraph on demand (popover or collapsible); the explanation is hidden by default.
 - Overlays: side transaction detail panels, the route-bound recurring-definition editor side panel, the transaction editor modal for all transaction create/edit/split/duplicate, the template editor modal for template create/edit/capture, and centered dialogs for confirmations and keyboard shortcuts help.
 - Side detail panels are non-modal: no backdrop, no focus trap, no modal semantics; the underlying list stays interactive so row navigation can drive the panel. `Esc` closes the panel and returns focus to the originating row. Clicking outside the panel also closes it — the click still performs its normal action on the underlying content (a click that opens another record simply moves the panel). Transaction and template editor modals are true modals: focus traps, focus restoration to invokers, and no outside-interaction close; backdrop clicks are absorbed with a one-step outline flash and never activate underlying content. Centered dialogs remain modal and trap focus.
@@ -282,7 +284,10 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 
 - Transactions, Recurring, Accounts, Categories, Tags, Members, Templates and every detail page also render from the backend definition; with nothing stored they look and behave as described below. Headers render before the definition read and keep the built-in title until it loads; a stored title replaces it on list pages, while detail headers keep the entity's identity.
 - Management lists use saved defaults for omitted parameters. Clearing a default writes an explicit value such as `nonzero=false` or `type=`. Transactions and Member wait for the current definition and apply browser defaults only when the URL carries no list parameter. Clearing a filter removes it and keeps the list explicit with `page=1` so reload, Back and Forward preserve the clear.
-- Account and Account group templates may swap their summary and register. Category and Tag templates may swap and reconfigure their report and preview; the preview stays primary, so a bare `transaction` parameter opens its shared read-only detail. The Member template configures its browser. The route supplies the entity on every detail page.
+- The route supplies the entity on every detail page.
+  - Account and Account group templates may swap their summary and register.
+  - Category and Tag templates may swap and reconfigure their report and preview; the preview stays primary, so a bare `transaction` parameter opens its shared read-only detail.
+  - The Member template configures its browser.
 - Saved-reference warnings appear as on custom pages; on table pages a long list of them scrolls within a capped height so rows and paging stay reachable.
 
 ### Transactions

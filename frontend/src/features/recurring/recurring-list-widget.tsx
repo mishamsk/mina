@@ -1,6 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useContext, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import {
   createSearchParams,
   type SetURLSearchParams,
@@ -16,9 +15,13 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { PageHeaderSlotsContext } from "@/features/app-shell";
+import {
+  useControlsInHeader,
+  WidgetActions,
+  WidgetToolbar,
+} from "@/features/app-shell";
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
-import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
+import { useWidgetUrl } from "@/features/widget-url";
 import type {
   RecurringListWidgetConfig,
   WidgetProps,
@@ -57,9 +60,7 @@ export const RecurringListWidget = ({
   config,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
-  const slots = useContext(PageHeaderSlotsContext);
-  const headerSlots =
-    useContext(PrimaryWidgetContext) === widgetId ? slots : undefined;
+  const controlsInHeader = useControlsInHeader();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -345,18 +346,16 @@ export const RecurringListWidget = ({
     </>
   );
 
-  return headerSlots ? (
+  return controlsInHeader ? (
     <>
-      {headerSlots.actions
-        ? createPortal(newDefinitionAction, headerSlots.actions)
-        : null}
-      {headerSlots.toolbar ? createPortal(toolbar, headerSlots.toolbar) : null}
+      <WidgetActions>{newDefinitionAction}</WidgetActions>
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
       {body}
     </>
   ) : (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {toolbar}
+        <WidgetToolbar>{toolbar}</WidgetToolbar>
         {newDefinitionAction}
       </div>
       {body}
