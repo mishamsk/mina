@@ -54,7 +54,7 @@ Rules:
 - Components must stay presentational unless feature-owned.
 - shadcn/ui components stay in `components/ui`; app-specific wrappers stay in `components`.
 - Charts use Recharts through the shadcn/ui Chart wrapper in `components/ui/chart.tsx`; feature charts compose Recharts primitives inside that wrapper and do not introduce another chart library without an architecture update.
-- Markdown renders only through the Markdown widget's `markdown-to-jsx` setup in `features/layout-widgets`, with raw HTML parsing off; no code renders HTML strings into the DOM.
+- Markdown renders only through the Markdown widget's `markdown-to-jsx` setup in `features/layout-widgets`, with raw HTML parsing off, so household text never reaches the DOM as HTML.
 - Models stay data-focused; product behavior belongs in features or backend services.
 - Services own browser side effects such as IndexedDB.
 - Utils must stay pure.
