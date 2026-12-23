@@ -85,23 +85,10 @@ const PageFrame = ({
   );
 };
 
-/**
- * The shared frame for a page without a definition, such as Status, Settings or an invalid address. A static `primary`
- * id makes the children that page's primary: they get the header slots and live compact Controls.
- */
-export const PageShell = ({
-  children,
-  primary,
-  ...frame
-}: PageFrameProps & { readonly primary?: string }) => (
-  <PageFrame {...frame} primary={primary}>
-    {primary === undefined ? (
-      children
-    ) : (
-      <div className="contents" data-widget-id={primary} data-widget-primary="">
-        {children}
-      </div>
-    )}
+/** The shared frame for a route's content without a definition, such as an invalid-address message. */
+export const PageShell = ({ children, ...frame }: PageFrameProps) => (
+  <PageFrame {...frame} primary={undefined}>
+    {children}
   </PageFrame>
 );
 
