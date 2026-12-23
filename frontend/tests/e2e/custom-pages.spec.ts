@@ -417,3 +417,56 @@ test("a custom page reads its scope from the page address", async ({
   );
   await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
 });
+
+test("a custom page header action opens the transaction editor or follows its link", async ({
+  page,
+}) => {
+  const desk = {
+    id: "custom_e2e_desk",
+    title: "E2E Desk",
+    widgets: [
+      { id: "funds", kind: "balances", show_header: false, config: {} },
+    ],
+  };
+  await putPage(page, {
+    ...desk,
+    header: {
+      action: { label: "Record spend", target: { editor: "transaction" } },
+    },
+  });
+
+  await page.goto(`/pages/${desk.id}`);
+  await expect(
+    page.getByRole("region", { name: "Balances", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Balances" })).toHaveCount(0);
+  const launcher = page
+    .locator("header")
+    .getByRole("button", { name: "Record spend" });
+  await launcher.click();
+  const editor = page.getByRole("dialog", { name: "Transaction editor" });
+  await expect(editor).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+
+  await putPage(page, {
+    ...desk,
+    header: {
+      action: {
+        label: "Review spending",
+        target: { link: "/transactions?filter=class%3Aspend" },
+      },
+    },
+  });
+  await page.reload();
+  await page
+    .locator("header")
+    .getByRole("link", { name: "Review spending" })
+    .click();
+  await expect(page).toHaveURL(/\/transactions\?filter=class%3Aspend$/);
+  await expect(
+    page.getByRole("heading", { name: "Transactions", level: 1 }),
+  ).toBeVisible();
+  await deletePage(page, desk.id);
+});
