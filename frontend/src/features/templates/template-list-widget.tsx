@@ -151,6 +151,7 @@ export const TemplateListWidget = ({
           openEditTemplateEditor(template, opener);
         }}
         onNotice={showNotice}
+        primary={primary}
         onRestructurePath={(fqn, opener) => {
           restructureOpenerRef.current = opener;
           setRestructureError(undefined);

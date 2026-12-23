@@ -335,6 +335,7 @@ export const RecurringListWidget = ({
           openEditRecurringDefinitionEditor(definition, opener);
         }}
         onNotice={showNotice}
+        primary={primary}
         refresh={recurringDefinitions.refresh}
         snapshot={recurringDefinitions.snapshot}
       />

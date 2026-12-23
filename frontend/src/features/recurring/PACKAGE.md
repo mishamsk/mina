@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Definition rows opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); editor activation retains the row opener.
+- Definition rows follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); only a primary list's rows opt into the guarded [table-entry focus contract](../app-shell/PACKAGE.md). Editor activation retains the row opener.
 
 - Definition lists scope row help to the widget. The open editor registers draft-discard help as a panel.
 - The editor's hover-only close hint advertises draft-discard Escape only while idle and yields to modal and compact-toolbar surfaces.

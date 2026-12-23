@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - The member panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
-- Member rows opt into the shared guarded [reference-list focus contract](../reference/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
+- Member rows follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); only a primary list's rows opt into the guarded [reference-list entry focus](../reference/PACKAGE.md).
 
 - The `member_list` widget owns search and hidden visibility, panel focus recovery and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
 

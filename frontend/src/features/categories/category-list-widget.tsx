@@ -323,7 +323,7 @@ export const CategoryListWidget = ({
       }
     >
       <CategoriesPageContent
-        entry={referenceListEntry(config, categoriesPage)}
+        entry={primary ? referenceListEntry(config, categoriesPage) : undefined}
         searchInputId={searchInputId}
         categoriesPage={categoriesPage}
         economicIntent={economicIntent}

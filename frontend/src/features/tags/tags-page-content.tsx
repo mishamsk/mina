@@ -30,7 +30,7 @@ import {
 import { refreshTagsAfterMutation, refreshTagsPage } from "./use-tags-resource";
 
 interface TagsPageContentProps {
-  readonly entry: ReferenceListEntry;
+  readonly entry?: ReferenceListEntry;
   readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
   readonly onTagDeleted: (tagId: number) => void;
   readonly onNotice: (message: string, tone?: "error" | "success") => void;

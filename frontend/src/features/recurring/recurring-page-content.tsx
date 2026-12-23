@@ -77,6 +77,8 @@ interface RecurringPageContentProps {
     opener: HTMLElement,
   ) => void;
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
+  /** Only the page's primary list takes page-entry focus. */
+  readonly primary: boolean;
   readonly refresh: () => Promise<boolean>;
   readonly snapshot: RecurringDefinitionsSnapshot | undefined;
 }
@@ -351,6 +353,7 @@ export const RecurringPageContent = ({
   onClearFilter,
   onEdit,
   onNotice,
+  primary,
   refresh,
   snapshot,
 }: RecurringPageContentProps) => {
@@ -379,7 +382,7 @@ export const RecurringPageContent = ({
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",
-    entryFocus,
+    entryFocus: primary ? entryFocus : undefined,
     onActivate: (index, opener) => {
       const definition = definitions[index];
       if (definition) onEdit(definition, opener);

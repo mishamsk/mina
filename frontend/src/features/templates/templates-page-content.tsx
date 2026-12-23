@@ -51,6 +51,8 @@ interface TemplatesPageContentProps {
     opener: HTMLElement,
   ) => void;
   readonly onNotice: (message: string) => void;
+  /** Only the page's primary list takes page-entry focus. */
+  readonly primary: boolean;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
   readonly searchInputId: string;
@@ -130,6 +132,7 @@ export const TemplatesPageContent = ({
   onEditTemplate,
   onNotice,
   onRestructurePath,
+  primary,
   search,
   searchInputId,
 }: TemplatesPageContentProps) => {
@@ -427,16 +430,20 @@ export const TemplatesPageContent = ({
                 ? leaves
                 : undefined
           }
-          entry={{
-            identity: defaultSearch,
-            initialResultReady:
-              !loading &&
-              Boolean(
-                normalizedSearch ||
-                templatesResource.snapshot ||
-                loadErrorMessage,
-              ),
-          }}
+          entry={
+            primary
+              ? {
+                  identity: defaultSearch,
+                  initialResultReady:
+                    !loading &&
+                    Boolean(
+                      normalizedSearch ||
+                      templatesResource.snapshot ||
+                      loadErrorMessage,
+                    ),
+                }
+              : undefined
+          }
           loading={loading}
           loadErrorTitle="Templates could not be loaded."
           onRetry={retryTemplates}

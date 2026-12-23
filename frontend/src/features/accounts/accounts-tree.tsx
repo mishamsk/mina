@@ -43,6 +43,8 @@ import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 interface AccountsTreeProps {
   readonly focusIdentity: string;
+  /** Only the page's primary list takes page-entry focus. */
+  readonly primary: boolean;
   readonly resultReady: boolean;
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
@@ -305,6 +307,7 @@ export const AccountsTree = ({
   onNotice,
   onRestructurePath,
   onRetry,
+  primary,
   searchInputId,
 }: AccountsTreeProps) => {
   useWidgetShortcutGroup(accountsShortcuts);
@@ -323,7 +326,7 @@ export const AccountsTree = ({
   const rowProps = useRovingRows({
     containerRef: accountsTableScrollRef,
     rowSelector: "tr[data-active]",
-    entryFocus,
+    entryFocus: primary ? entryFocus : undefined,
     onActivate: (_index, _row, event) => activateRowLink(event),
   });
   const accountBalancesById = useMemo(

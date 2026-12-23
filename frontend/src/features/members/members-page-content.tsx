@@ -37,7 +37,7 @@ import {
 } from "./use-members-resource";
 
 interface MembersPageContentProps {
-  readonly entry: ReferenceListEntry;
+  readonly entry?: ReferenceListEntry;
   readonly includeHidden: boolean;
   readonly membersPage: {
     readonly errorMessage: string | undefined;
@@ -139,7 +139,7 @@ const MembersList = ({
   searchInputId,
 }: {
   readonly searchInputId: string;
-  readonly entry: ReferenceListEntry;
+  readonly entry?: ReferenceListEntry;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly includeHidden: boolean;
@@ -159,11 +159,11 @@ const MembersList = ({
   const [deleting, setDeleting] = useState(false);
   const rows = members ?? [];
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const entryFocus = useTableEntryFocus(entry);
+  const entryFocus = useTableEntryFocus(entry ?? { initialResultReady: false });
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",
-    entryFocus,
+    entryFocus: entry ? entryFocus : undefined,
     onActivate: (_index, _row, event) => activateRowLink(event),
   });
 

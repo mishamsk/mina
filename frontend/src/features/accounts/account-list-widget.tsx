@@ -240,6 +240,7 @@ export const AccountListWidget = ({
           onRetry={() => {
             void refreshAccountsPage();
           }}
+          primary={primary}
           searchInputId={searchInputId}
         />
       </div>

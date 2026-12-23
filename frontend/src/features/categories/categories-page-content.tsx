@@ -34,7 +34,7 @@ import {
 } from "./use-categories-resource";
 
 interface CategoriesPageContentProps {
-  readonly entry: ReferenceListEntry;
+  readonly entry?: ReferenceListEntry;
   readonly categoriesPage: {
     readonly errorMessage: string | undefined;
     readonly loading: boolean;

@@ -208,7 +208,7 @@ export const TagListWidget = ({
       }
     >
       <TagsPageContent
-        entry={referenceListEntry(config, tagsPage)}
+        entry={primary ? referenceListEntry(config, tagsPage) : undefined}
         searchInputId={searchInputId}
         onEditTag={openEditPanel}
         onTagDeleted={closeDeletedTagEditor}

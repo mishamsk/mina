@@ -8,7 +8,7 @@
 
 - Reference list keys are shared with return navigation. Economic intent applies only to Categories.
 
-- Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures. Members, Categories and Tags include saved defaults in the entry identity and wait for the matching list result or error.
+- Trees follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures. Only a primary list passes an `entry`, which opts its tree into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md). Members, Categories and Tags include saved defaults in the entry identity and wait for the matching list result or error.
 
 - Reference trees register row help for their widget under the caller’s title only with a destination or activation handler. Toolbar search shares the same owner across portals.
 

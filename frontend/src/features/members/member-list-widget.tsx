@@ -140,7 +140,7 @@ export const MemberListWidget = ({
       }
     >
       <MembersPageContent
-        entry={referenceListEntry(config, membersPage)}
+        entry={primary ? referenceListEntry(config, membersPage) : undefined}
         searchInputId={searchInputId}
         includeHidden={includeHidden}
         membersPage={membersPage}
