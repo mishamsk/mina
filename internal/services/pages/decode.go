@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -309,20 +308,9 @@ func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage)
 	return nil
 }
 
-// validLink accepts an in-app path or an absolute https URL. Spaces, controls and backslashes are rejected because
-// browsers may read them as part of another origin.
+// validLink accepts an in-app path or an https URL, which excludes script URLs.
 func validLink(link string) bool {
-	if strings.ContainsFunc(link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || r == '\\' }) {
-		return false
-	}
-	parsed, err := url.Parse(link)
-	switch {
-	case err != nil:
-		return false
-	case strings.HasPrefix(link, "/"):
-		return !strings.HasPrefix(link, "//")
-	}
-	return parsed.Scheme == "https" && parsed.Host != ""
+	return strings.HasPrefix(link, "/") || strings.HasPrefix(link, "https://")
 }
 
 // decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,

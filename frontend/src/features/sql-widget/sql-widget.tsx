@@ -18,7 +18,7 @@ import { loadReport } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
-  const heading = useRef<HTMLHeadingElement>(null);
+  const focusTarget = useRef<HTMLElement>(null);
   const key = widgetStateKey(pageId, widgetId);
   const {
     snapshot: result,
@@ -33,7 +33,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   return (
     <WidgetFrame
       title={title}
-      headingRef={heading}
+      focusRef={focusTarget}
       aria-busy={loading}
       className="@container flex min-w-0 flex-col gap-3"
       trailing={
@@ -58,7 +58,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
           }
           details={error}
           onRetry={() => {
-            heading.current?.focus();
+            focusTarget.current?.focus();
             void loadReport(key);
           }}
         />

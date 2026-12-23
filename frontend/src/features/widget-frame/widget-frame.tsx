@@ -75,7 +75,7 @@ export const WidgetFrame = ({
   children,
   description,
   heading,
-  headingRef,
+  focusRef,
   title,
   trailing,
   variant = "section",
@@ -87,7 +87,8 @@ export const WidgetFrame = ({
   readonly description?: ReactNode;
   /** Visible heading content when richer than the title. */
   readonly heading?: ReactNode;
-  readonly headingRef?: Ref<HTMLHeadingElement>;
+  /** Where the widget moves focus, such as after Retry: its heading, or its named section while that is hidden. */
+  readonly focusRef?: Ref<HTMLElement>;
   /** The heading text and the section's name while the heading is hidden or inside the content. */
   readonly title: string;
   readonly trailing?: ReactNode;
@@ -120,8 +121,9 @@ export const WidgetFrame = ({
   const headingElement = showHeader ? (
     <h2
       id={headingId}
-      ref={headingRef}
-      tabIndex={headingRef ? -1 : undefined}
+      // Callers read the target only as an HTMLElement.
+      ref={focusRef as Ref<HTMLHeadingElement> | undefined}
+      tabIndex={focusRef ? -1 : undefined}
       className={inline ? "min-w-0" : headingClassName[variant]}
     >
       {heading ?? title}
@@ -144,6 +146,10 @@ export const WidgetFrame = ({
   return (
     <section
       {...section}
+      ref={headingElement ? undefined : focusRef}
+      tabIndex={
+        section.tabIndex ?? (focusRef && !headingElement ? -1 : undefined)
+      }
       aria-label={headingElement && !inline ? undefined : title}
       aria-labelledby={headingElement && !inline ? headingId : undefined}
     >
