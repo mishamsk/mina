@@ -5,4 +5,5 @@ export {
   widgetFocusFallback,
   WidgetFrame,
   WidgetSwitchesContext,
+  widgetTitle,
 } from "./widget-frame";

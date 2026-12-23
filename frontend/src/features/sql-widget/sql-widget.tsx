@@ -9,7 +9,7 @@ import {
   ChartTooltip,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame, widgetTitle } from "@/features/widget-frame";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
 import { useWidgetResourceView, widgetStateKey } from "@/store";
@@ -28,8 +28,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   useEffect(() => {
     void loadReport(key);
   }, [key, config.query, config.display]);
-  const title =
-    widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
+  const title = widgetTitle(widgetId);
   return (
     <WidgetFrame
       title={title}
