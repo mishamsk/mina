@@ -1,5 +1,6 @@
 import { Check, Close, Trash } from "pixelarticons/react";
 import {
+  Activity,
   type ReactNode,
   useCallback,
   useEffect,
@@ -21,6 +22,8 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useEditor } from "@/features/overlay-focus";
+import { useTransactionEntryPanelStore } from "@/store";
 
 import { refreshTagsAfterMutation } from "./use-tags-resource";
 
@@ -136,6 +139,7 @@ const TagsSidePanelContent = ({
   const [form, setForm] = useState<TagFormState>(() =>
     mode === "create" ? blankForm() : formFromTag(tag),
   );
+  useEditor("tag", panelRef, true, form);
   const [fieldErrors, setFieldErrors] = useState<TagFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [tagDeleteOpen, setTagDeleteOpen] = useState(false);
@@ -472,11 +476,12 @@ const TagsSidePanelContent = ({
 };
 
 export const TagsSidePanel = (props: TagsSidePanelProps) => {
+  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   if (!props.open) {
     return null;
   }
 
-  return (
+  const content = (
     <TagsSidePanelContent
       key={`${props.mode}:${props.tag?.tag_id ?? "new"}`}
       mode={props.mode}
@@ -485,4 +490,5 @@ export const TagsSidePanel = (props: TagsSidePanelProps) => {
       tag={props.tag}
     />
   );
+  return <Activity mode={entryOpen ? "hidden" : "visible"}>{content}</Activity>;
 };

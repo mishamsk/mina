@@ -15,7 +15,10 @@ import {
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
 
-import { readLiveSearchParams } from "./transaction-page-position";
+import {
+  readLiveSearchParams,
+  transactionDetailParams,
+} from "./transaction-page-position";
 
 const parseOptionalPositiveInteger = (
   value: string | null,
@@ -44,7 +47,7 @@ interface ResponseLocalDetail {
 
 interface UseTransactionDetailOptions {
   /** The URL parameter holding the selected transaction; the unprefixed `transaction` unless a widget scopes it. */
-  readonly detailKey?: string;
+  readonly detailKey: string;
   readonly lookupsLoaded: boolean;
   readonly onFetchedTransaction?: (transaction: Transaction) => void;
   readonly searchParams: URLSearchParams;
@@ -53,7 +56,7 @@ interface UseTransactionDetailOptions {
 }
 
 export const useTransactionDetail = ({
-  detailKey = "transaction",
+  detailKey,
   lookupsLoaded,
   onFetchedTransaction,
   searchParams,
@@ -185,6 +188,9 @@ export const useTransactionDetail = ({
       setAutoFocusOnTransactionChange(
         options.autoFocusOnTransactionChange ?? false,
       );
+      const next = readLiveSearchParams();
+      const details = transactionDetailParams(next);
+      for (const [key] of details) next.delete(key);
       rowOpenedTransactionIdRef.current = nextTransactionId;
       detailOpenerRef.current = opener
         ? captureOverlayOpener(opener)
@@ -201,20 +207,16 @@ export const useTransactionDetail = ({
           navigationPending: true,
           transaction: nextTransaction,
         });
-        const next = readLiveSearchParams();
-        next.delete(detailKey);
         setSearchParams(next, { replace: selectedTransactionId !== undefined });
         return;
       }
-      if (selectedTransactionId === nextTransactionId) {
-        const liveSearchParams = readLiveSearchParams();
-        if (
-          parseOptionalPositiveInteger(liveSearchParams.get(detailKey)) ===
-          nextTransactionId
-        ) {
-          return;
-        }
-      }
+      if (
+        selectedTransactionId === nextTransactionId &&
+        details.length === 1 &&
+        details[0]?.[0] === detailKey &&
+        parseOptionalPositiveInteger(details[0][1]) === nextTransactionId
+      )
+        return;
 
       setSuppressedDetailFetchId(undefined);
       setResponseLocalDetail(undefined);
@@ -222,7 +224,6 @@ export const useTransactionDetail = ({
         opener ?? document.activeElement,
       );
       setSourceRowKey(detailOpenerRef.current.rowKey);
-      const next = readLiveSearchParams();
       next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, { replace: selectedTransactionId !== undefined });
     },

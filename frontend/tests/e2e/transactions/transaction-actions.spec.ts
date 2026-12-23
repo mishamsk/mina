@@ -136,6 +136,27 @@ test("cancelled transaction restores from its row", async ({
   await expect(row.getByRole("img", { name: "Pending" })).toBeVisible();
 });
 
+test("row Edit returns focus to an open recurring editor", async ({
+  page,
+}, testInfo) => {
+  const unique = uniqueKey(testInfo.project.name);
+  const row = await openTransactionRow(
+    page,
+    await createPendingSpend(page, unique),
+    unique,
+  );
+  await clickRowAction(page, row, "Create recurring");
+  const editor = page.getByRole("complementary", {
+    name: "New recurring definition",
+  });
+  await expect(editor).toBeVisible();
+  await row.getByRole("button", { name: "Edit transaction" }).press("Enter");
+  await expect(editor.getByLabel("Definition FQN")).toBeFocused();
+  await expect(
+    page.getByRole("dialog", { name: "Transaction editor" }),
+  ).toHaveCount(0);
+});
+
 test("row overflow opens a seeded recurring definition", async ({
   page,
 }, testInfo) => {

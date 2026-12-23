@@ -1,13 +1,17 @@
 import { useMemo } from "react";
 import { useLocation } from "react-router";
 
+import { transactionDetailParams } from "@/features/ledger/transaction-page-position";
 import type { RovingRowsEntryFocus } from "@/hooks/use-roving-rows";
 
 import { hasActiveOverlay } from "./global-shortcuts";
 
 const routeHasPendingFocusOwner = (): boolean => {
   const searchParams = new URLSearchParams(window.location.search);
-  return searchParams.has("entry") || searchParams.has("transaction");
+  return (
+    searchParams.has("entry") ||
+    transactionDetailParams(searchParams).length > 0
+  );
 };
 
 const isAppNavigationControl = (element: HTMLElement): boolean =>

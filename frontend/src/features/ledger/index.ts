@@ -81,6 +81,7 @@ export {
   readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
+  transactionDetailParams,
   transactionListParamNames,
   transactionOffsetFromPage,
   transactionPageFromOffset,

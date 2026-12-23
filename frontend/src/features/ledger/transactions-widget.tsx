@@ -358,7 +358,11 @@ export const TransactionsWidget = ({
     if (!inherited)
       return <TransactionsBrowserWidget config={config} {...props} />;
     return member ? (
-      <MemberTransactions config={config} member={member} />
+      <MemberTransactions
+        widgetId={props.widgetId}
+        config={config}
+        member={member}
+      />
     ) : null;
   }
   if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;

@@ -24,6 +24,7 @@ interface AccountRegisterDetailNotice {
 }
 
 interface UseAccountRegisterTransactionDetailOptions {
+  readonly detailKey: string;
   readonly lookupsLoaded: boolean;
   readonly searchParams: URLSearchParams;
   readonly setSearchParams: SetURLSearchParams;
@@ -31,6 +32,7 @@ interface UseAccountRegisterTransactionDetailOptions {
 }
 
 export const useAccountRegisterTransactionDetail = ({
+  detailKey,
   lookupsLoaded,
   searchParams,
   setSearchParams,
@@ -41,6 +43,7 @@ export const useAccountRegisterTransactionDetail = ({
     setNotice((current) => ({ id: (current?.id ?? 0) + 1, message }));
   };
   const detail = useTransactionDetail({
+    detailKey,
     lookupsLoaded,
     onFetchedTransaction: seedAccountTransactionCache,
     searchParams,

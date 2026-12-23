@@ -18,6 +18,7 @@ import {
   captureOverlayOpener,
   type OverlayOpener,
   restoreOverlayOpener,
+  useEditor,
 } from "@/features/overlay-focus";
 import type { TransactionEntryType } from "@/models/ui-state";
 import { deleteTransactionEntryDraft } from "@/services/indexeddb";
@@ -170,6 +171,7 @@ export const EntryModal = ({
   const [draftCleared, setDraftCleared] = useState(false);
   const closeRequestRef = useRef<(() => void) | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  useEditor("entry", contentRef, open);
   const datalistEscapePendingRef = useRef(false);
   const datalistKeyboardCommitTargetRef = useRef<HTMLInputElement | null>(null);
   const datalistPointerTargetRef = useRef<HTMLInputElement | null>(null);

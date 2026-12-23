@@ -5,6 +5,7 @@ export {
   restoreOverlayOpener,
 } from "./overlay-opener";
 export { resolveShortcutWidget, widgetIdFor } from "./shortcut-widget";
+export { useEditor } from "./use-editor";
 export {
   useWidgetShortcutGroup,
   WidgetIdContext,

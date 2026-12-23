@@ -7,9 +7,12 @@ export const modalOverlaySelector =
 export const isVisibleOverlay = (element: Element): boolean =>
   element instanceof HTMLElement && element.getClientRects().length > 0;
 
-export const hasActiveOverlay = (): boolean =>
+export const hasActiveOverlay = (shortcut?: "entry"): boolean =>
   Array.from(document.querySelectorAll(modalOverlaySelector)).some(
-    isVisibleOverlay,
+    (element) =>
+      (shortcut !== "entry" ||
+        !element.hasAttribute("data-recurring-definition-editor")) &&
+      isVisibleOverlay(element),
   );
 
 export const hasHelpBlockingOverlay = (): boolean =>

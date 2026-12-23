@@ -1,5 +1,6 @@
 import { Check, Close, Trash } from "pixelarticons/react";
 import {
+  Activity,
   type ReactNode,
   useCallback,
   useEffect,
@@ -29,6 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useEditor } from "@/features/overlay-focus";
+import { useTransactionEntryPanelStore } from "@/store";
 
 import { IntentBadge, intentLabel } from "./intent-badge";
 import { refreshCategoriesAfterMutation } from "./use-categories-resource";
@@ -173,6 +176,7 @@ const CategoriesSidePanelContent = ({
       ? blankForm(initialEconomicIntent)
       : formFromCategory(category),
   );
+  useEditor("category", panelRef, true, form);
   const [fieldErrors, setFieldErrors] = useState<CategoryFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [categoryDeleteOpen, setCategoryDeleteOpen] = useState(false);
@@ -573,11 +577,12 @@ const CategoriesSidePanelContent = ({
 };
 
 export const CategoriesSidePanel = (props: CategoriesSidePanelProps) => {
+  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   if (!props.open) {
     return null;
   }
 
-  return (
+  const content = (
     <CategoriesSidePanelContent
       key={`${props.mode}:${props.category?.category_id ?? "new"}`}
       category={props.category}
@@ -587,4 +592,5 @@ export const CategoriesSidePanel = (props: CategoriesSidePanelProps) => {
       onNotice={props.onNotice}
     />
   );
+  return <Activity mode={entryOpen ? "hidden" : "visible"}>{content}</Activity>;
 };
