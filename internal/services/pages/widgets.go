@@ -30,6 +30,9 @@ type widgetKind struct {
 	fixedHint string
 }
 
+// controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
+const controlsKind = "controls"
+
 // widgetConfig is a decoded configuration; references lists the stored entities it names.
 type widgetConfig interface {
 	references() []reference
@@ -43,6 +46,7 @@ var widgetKinds = map[string]widgetKind{
 	"account_summary":  {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
+	controlsKind:       {decode: decodeEmptyConfig},
 	"divider":          {decode: decodeEmptyConfig},
 	"flow_report": {
 		decode:    decodeFlowReportConfig,

@@ -1,1 +1,6 @@
-export { fillsScreen, WidgetHost, WidgetNotices } from "./widget-host";
+export {
+  fillsScreen,
+  hasHeaderArea,
+  WidgetHost,
+  WidgetNotices,
+} from "./widget-host";

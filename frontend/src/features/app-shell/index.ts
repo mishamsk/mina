@@ -1,10 +1,6 @@
 export { AppShell } from "./app-shell";
 export { PageHeader, pageHeaderProps } from "./page-header";
 export {
-  type PageHeaderSlots,
-  PageHeaderSlotsContext,
-} from "./page-header-slots";
-export {
   pagePath,
   ShellContext,
   type ShellView,

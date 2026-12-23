@@ -56,6 +56,7 @@ import {
   invalidateTransactionPages,
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
+  transactionEntryWillOpenEvent,
   transactionPageKey,
   type TransactionPageSnapshot,
   useTransactionEditModeView,
@@ -371,6 +372,13 @@ export const useTransactionBrowserPage = ({
   const dismissNotice = useCallback(() => {
     setNotice(undefined);
   }, []);
+  // Opening transaction entry from anywhere, the page header included, clears a stale notice.
+  useEffect(() => {
+    window.addEventListener(transactionEntryWillOpenEvent, dismissNotice);
+    return () => {
+      window.removeEventListener(transactionEntryWillOpenEvent, dismissNotice);
+    };
+  }, [dismissNotice]);
 
   const toggleAmountDisplayMode = () => {
     setAmountDisplayMode((current) =>

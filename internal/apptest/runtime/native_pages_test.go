@@ -29,13 +29,14 @@ var detailPageScopes = map[string]string{
 	"member":         `{"source":"url","entity_kind":"member","scope_kind":"leaf"}`,
 }
 
-// requireDeclaredScopes checks that a read returns the page's declared scope and a shell binding on each widget, or
-// neither on unscoped pages.
+// requireDeclaredScopes checks that a read returns the page's declared scope and a shell binding on each widget but a
+// controls widget, which takes no scope, or neither on unscoped pages.
 func requireDeclaredScopes(t *testing.T, id string, definition json.RawMessage) {
 	t.Helper()
 	var page struct {
 		Scope   json.RawMessage `json:"scope"`
 		Widgets []struct {
+			Kind  string          `json:"kind"`
 			Scope json.RawMessage `json:"scope"`
 		} `json:"widgets"`
 	}
@@ -49,7 +50,7 @@ func requireDeclaredScopes(t *testing.T, id string, definition json.RawMessage) 
 		t.Fatalf("%s scope = %s, want none", id, page.Scope)
 	}
 	for index, widget := range page.Widgets {
-		if scoped {
+		if scoped && widget.Kind != "controls" {
 			requireDefinition(t, fmt.Sprintf("%s widgets[%d].scope", id, index), widget.Scope, `{"source":"shell"}`)
 		} else if widget.Scope != nil {
 			t.Fatalf("%s widgets[%d].scope = %s, want none", id, index, widget.Scope)

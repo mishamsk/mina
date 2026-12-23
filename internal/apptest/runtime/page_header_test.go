@@ -13,9 +13,10 @@ import (
 
 func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 	client := apptest.New(t)
+	const headerControls = `{"id":"controls","kind":"controls","area":"header","show_header":false,"config":{}}`
 	list := func(id, title, kind, label string) string {
 		return `{"id":"` + id + `","title":"` + title + `","header":{"action":{"label":"` + label + `","target":{"widget":"list","command":"create"}}},` +
-			`"primary_widget":"list","widgets":[{"id":"list","kind":"` + kind + `","show_header":false,"show_add":false,"fill":true,"config":{}}]}`
+			`"primary_widget":"list","widgets":[` + headerControls + `,{"id":"list","kind":"` + kind + `","show_header":false,"show_add":false,"fill":true,"controls":"controls","config":{}}]}`
 	}
 	account := func(id, title, scopeKind, header, summary string) string {
 		return `{"id":"` + id + `","title":"` + title + `",` + header + `"scope":{"source":"url","entity_kind":"account","scope_kind":"` + scopeKind + `"},"primary_widget":"register","widgets":[` +
@@ -33,9 +34,10 @@ func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 			`"header":{"action":{"label":"Transactions","target":{"link":"/transactions?filter=account%3A%23{id}&page=1"}}},`, ""),
 		"account_group": account("account_group", "Account group", "group", "", `"show_header":false,`),
 		"transactions": `{"id":"transactions","title":"Transactions","header":{"action":{"label":"New transaction","target":{"editor":"transaction"}}},` +
-			`"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"config":{"form":"full"}}]}`,
+			`"primary_widget":"list","widgets":[` + headerControls + `,{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"controls":"controls","config":{"form":"full"}}]}`,
 		"member": `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list",` +
-			`"widgets":[{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"scope":{"source":"shell"},"config":{"form":"full"}}]}`,
+			`"widgets":[{"id":"controls","kind":"controls","show_header":false,"config":{}},` +
+			`{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"controls":"controls","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
 		"category": `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"primary_widget":"recent","widgets":[` +
 			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
 			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
@@ -94,7 +96,8 @@ func TestPageSwitchesAndHeaderActionsRoundTripAsWritten(t *testing.T) {
 		`{"id":"custom_trip","title":"Trip","header":{"eyebrow":"Travel","help":"Spending on this trip.","entity_title":true,"action":{"label":"All lines","target":{"link":"/transactions?filter=tag%3A%23{id}"}}},` +
 			`"scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}}]}`,
 		`{"id":"members","title":"People","header":{"action":{"label":"Add person","target":{"widget":"people","command":"create"}}},"primary_widget":"people",` +
-			`"widgets":[{"id":"people","kind":"member_list","show_header":true,"show_add":false,"fill":false,"config":{}}]}`,
+			`"widgets":[{"id":"people","kind":"member_list","show_header":true,"show_add":false,"fill":false,"controls":"search","config":{}},{"id":"search","kind":"controls","config":{}}]}`,
+		`{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"bar","kind":"controls","area":"header","config":{}},{"id":"list","kind":"tag_list","controls":"bar","config":{}}]}`,
 		`{"id":"transactions","title":"Transactions","header":{"action":{"label":"Guide","target":{"link":"https://example.com/guide?page=1#top"}}},"primary_widget":"list",` +
 			`"widgets":[{"id":"list","kind":"transactions","show_add":true,"fill":true,"config":{"form":"full"}}]}`,
 	} {
@@ -136,6 +139,12 @@ func TestPageSwitchesAndHeaderActionsRejectInvalidValues(t *testing.T) {
 		{name: "show_add without an add button", body: custom(`{"id":"funds","kind":"balances","show_add":false,"config":{}}`, ""), fragment: "widgets[0].show_add: is not supported by balances"},
 		{name: "fill on a preview", body: custom(`{"id":"recent","kind":"transactions","fill":true,"config":{"form":"preview","limit":3}}`, ""), fragment: "widgets[0].fill: is not supported by a transactions preview"},
 		{name: "narrow fill", id: "tags", body: tags(`{"id":"list","kind":"tag_list","width":"narrow","fill":true,"config":{}}`, `{"editor":"template"}`), fragment: "widgets[0].fill: needs full width"},
+		{name: "area on a table", id: "tags", body: `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","area":"header","config":{}}]}`, fragment: "widgets[0].area: is not supported by tag_list"},
+		{name: "controls on a kind without a row", body: custom(`{"id":"funds","kind":"balances","controls":"funds","config":{}}`, ""), fragment: "widgets[0].controls: balances has no search and filter row"},
+		{name: "controls naming another kind", id: "tags", body: `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","controls":"list","config":{}}]}`, fragment: "widgets[0].controls: must name a controls widget on the page"},
+		{name: "controls widget named twice", id: "tags", body: `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"bar","kind":"controls","config":{}},` +
+			`{"id":"list","kind":"tag_list","controls":"bar","config":{}},{"id":"more","kind":"tag_list","controls":"bar","config":{}}]}`, fragment: "widgets[2].controls: names the controls widget widgets[1] already names"},
+		{name: "controls widget named by none", id: "tags", body: `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"bar","kind":"controls","config":{}},{"id":"list","kind":"tag_list","config":{}}]}`, fragment: "widgets[0]: is a controls widget no table names"},
 		{name: "blank help", body: `{"id":"custom_desk","title":"Desk","header":{"help":" "},"widgets":[` + funds + `]}`, fragment: "header.help: must be nonblank plain text"},
 		{name: "entity title without a scope", body: `{"id":"custom_desk","title":"Desk","header":{"entity_title":true},"widgets":[` + funds + `]}`, fragment: "header.entity_title: needs a page scope"},
 		{name: "id link without a scope", body: custom(funds, `{"link":"/accounts/{id}"}`), fragment: "header.action.target.link: uses {id}, which needs a page scope naming one entity"},

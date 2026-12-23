@@ -64,7 +64,7 @@ export const EntityOverviewPage = ({
       aria-labelledby="entity-overview-title"
     >
       <PageHeader
-        {...pageHeaderProps(definition?.header, definition?.title)}
+        {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
         scopeId={
           request && "entityId" in request ? request.entityId : undefined

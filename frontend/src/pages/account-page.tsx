@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useParams } from "react-router";
 
 import { AccountHeaderSkeleton, AccountPageError } from "@/features/accounts";
+import { pageHeaderProps } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import type { ResolvedScope } from "@/models/page-definition";
@@ -28,11 +29,9 @@ export const AccountPage = () => {
   );
 
   if (!entity) {
-    const definition = page.status === "ready" ? page.definition : undefined;
     return (
       <PageShell
-        header={definition?.header}
-        name={definition?.title}
+        {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
         title="Account"
         titleId="account-title"
