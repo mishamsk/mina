@@ -10,7 +10,6 @@ import { PageHeader } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
-import { useAccountsPageView } from "@/store";
 
 import { StoredPageWidgets } from "./stored-page-widgets";
 
@@ -28,12 +27,8 @@ const AccountGroupPageError = ({ message }: { readonly message: string }) => (
 
 export const AccountGroupPage = () => {
   const page = usePageDefinition("account_group");
-  const { snapshot } = useAccountsPageView();
   const [searchParams] = useSearchParams();
   const prefix = searchParams.get("prefix")?.trim() ?? "";
-  const hasSummary =
-    page.status === "ready" &&
-    page.definition.widgets.some((widget) => widget.kind === "account_summary");
 
   if (!prefix) {
     return <AccountGroupPageError message="The group prefix is missing." />;
@@ -70,15 +65,13 @@ export const AccountGroupPage = () => {
         }
       />
 
-      <AccountDetailContext
-        value={{ prefix, showRegister: !hasSummary || Boolean(snapshot) }}
-      >
+      <AccountDetailContext value={{ prefix }}>
         <StoredPageWidgets
           resource={page}
           skeleton={
             <>
               <GroupSubtotalsSkeleton />
-              {snapshot ? <ReferenceDrilldownSkeleton /> : null}
+              <ReferenceDrilldownSkeleton />
             </>
           }
         />

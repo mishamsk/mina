@@ -23,6 +23,17 @@ export interface AccountsPageSnapshot {
   readonly loadedAt: string;
 }
 
+/** The Accounts list's current request, or the unfiltered chart that every group summary shares. */
+export type AccountChart = "list" | "unfiltered";
+
+export interface AccountChartState {
+  readonly errorMessage: string | undefined;
+  readonly loading: boolean;
+  readonly requestKey: string | undefined;
+  readonly snapshot: AccountsPageSnapshot | undefined;
+  readonly stale: boolean;
+}
+
 export interface AccountHeaderSnapshot {
   readonly account: Account;
   readonly balances: readonly AccountBalance[];
@@ -30,16 +41,11 @@ export interface AccountHeaderSnapshot {
   readonly loadedAt: string;
 }
 
-export interface AccountRegisterPageSnapshot {
+export interface RegisterPageSnapshot {
   readonly loadedAt: string;
-  readonly params: AccountRecordsPageParams & { readonly accountId: number };
-  readonly records: readonly JournalRecord[];
-  readonly totalCount: number | undefined;
-}
-
-export interface GroupRegisterPageSnapshot {
-  readonly loadedAt: string;
-  readonly params: GroupRecordsPageParams;
+  readonly params:
+    | (AccountRecordsPageParams & { readonly accountId: number })
+    | GroupRecordsPageParams;
   readonly records: readonly JournalRecord[];
   readonly totalCount: number | undefined;
 }
@@ -52,49 +58,40 @@ export interface AccountTransactionSnapshot {
 interface AccountsState {
   /** Advances on every chart invalidation; a chart load commits only if none happened since it started. */
   readonly chartInvalidation: number;
+  readonly charts: Readonly<Record<AccountChart, AccountChartState>>;
   readonly accountHeaderErrors: Readonly<Record<number, string>>;
   readonly accountHeaderGeneration: number;
   readonly accountHeaderLoading: Readonly<Record<number, boolean>>;
   readonly accountHeaders: Readonly<Record<number, AccountHeaderSnapshot>>;
-  readonly registerLastLoadedPageKeyByAccountId: Readonly<
-    Record<number, string>
-  >;
-  readonly registerLastLoadedPageKeyByGroupPrefix: Readonly<
-    Record<string, string>
-  >;
   readonly registerPageGeneration: number;
-  readonly registerLoadingPageKey: string | undefined;
   readonly registerPageErrors: Readonly<Record<string, string>>;
-  readonly registerPages: Readonly<
-    Record<string, AccountRegisterPageSnapshot | GroupRegisterPageSnapshot>
-  >;
-  readonly errorMessage: string | undefined;
-  readonly loading: boolean;
-  readonly requestKey: string | undefined;
-  readonly snapshot: AccountsPageSnapshot | undefined;
-  readonly stale: boolean;
+  /** Page keys with a read in flight. */
+  readonly registerPageLoading: Readonly<Record<string, boolean>>;
+  readonly registerPages: Readonly<Record<string, RegisterPageSnapshot>>;
   readonly transactionCache: Readonly<
     Record<number, AccountTransactionSnapshot>
   >;
 }
 
-const initialAccountsState: AccountsState = {
-  chartInvalidation: 0,
-  accountHeaderErrors: {},
-  accountHeaderGeneration: 1,
-  accountHeaderLoading: {},
-  accountHeaders: {},
-  registerLastLoadedPageKeyByAccountId: {},
-  registerLastLoadedPageKeyByGroupPrefix: {},
-  registerPageGeneration: 1,
-  registerLoadingPageKey: undefined,
-  registerPageErrors: {},
-  registerPages: {},
+const emptyChart: AccountChartState = {
   errorMessage: undefined,
   loading: false,
   requestKey: undefined,
   snapshot: undefined,
   stale: false,
+};
+
+const initialAccountsState: AccountsState = {
+  chartInvalidation: 0,
+  charts: { list: emptyChart, unfiltered: emptyChart },
+  accountHeaderErrors: {},
+  accountHeaderGeneration: 1,
+  accountHeaderLoading: {},
+  accountHeaders: {},
+  registerPageGeneration: 1,
+  registerPageErrors: {},
+  registerPageLoading: {},
+  registerPages: {},
   transactionCache: {},
 };
 
@@ -104,16 +101,8 @@ const accountsStore = create<AccountsState>()(
 
 export const useAccountsStore = createSelectors(accountsStore);
 
-export const useAccountsPageView = () =>
-  useAccountsStore(
-    useShallow((state) => ({
-      errorMessage: state.errorMessage,
-      loading: state.loading,
-      requestKey: state.requestKey,
-      snapshot: state.snapshot,
-      stale: state.stale,
-    })),
-  );
+export const useAccountChartView = (chart: AccountChart) =>
+  useAccountsStore(useShallow((state) => state.charts[chart]));
 
 export const accountRegisterPageKey = (
   params: AccountRecordsPageParams & { readonly accountId: number },
@@ -135,53 +124,16 @@ export const useAccountHeaderView = (accountId: number) =>
     })),
   );
 
-export const useAccountRegisterPageView = (
-  params: AccountRecordsPageParams & { readonly accountId: number },
-) => {
-  const key = accountRegisterPageKey(params);
-  return useAccountsStore(
-    useShallow((state) => {
-      const snapshot = state.registerPages[key];
-      const fallbackKey =
-        state.registerLastLoadedPageKeyByAccountId[params.accountId];
-      const fallbackSnapshot = fallbackKey
-        ? state.registerPages[fallbackKey]
-        : undefined;
-
-      return {
-        displayedSnapshot: snapshot ?? fallbackSnapshot,
-        errorMessage: state.registerPageErrors[key],
-        generation: state.registerPageGeneration,
-        loading: state.registerLoadingPageKey === key,
-        snapshot,
-      };
-    }),
+/** Exactly one page key's snapshot, loading flag and error, with the shared register generation. */
+export const useRegisterPageView = (key: string) =>
+  useAccountsStore(
+    useShallow((state) => ({
+      errorMessage: state.registerPageErrors[key],
+      generation: state.registerPageGeneration,
+      loading: state.registerPageLoading[key] ?? false,
+      snapshot: state.registerPages[key],
+    })),
   );
-};
-
-export const useGroupRegisterPageView = (params: GroupRecordsPageParams) => {
-  const key = groupRegisterPageKey(params);
-  return useAccountsStore(
-    useShallow((state) => {
-      const snapshot = state.registerPages[key] as
-        GroupRegisterPageSnapshot | undefined;
-      const fallbackKey =
-        state.registerLastLoadedPageKeyByGroupPrefix[params.accountFqnPrefix];
-      const fallbackSnapshot = fallbackKey
-        ? (state.registerPages[fallbackKey] as
-            GroupRegisterPageSnapshot | undefined)
-        : undefined;
-
-      return {
-        displayedSnapshot: snapshot ?? fallbackSnapshot,
-        errorMessage: state.registerPageErrors[key],
-        generation: state.registerPageGeneration,
-        loading: state.registerLoadingPageKey === key,
-        snapshot,
-      };
-    }),
-  );
-};
 
 export const useAccountTransactionCacheView = () =>
   useAccountsStore(
@@ -193,79 +145,95 @@ export const useAccountTransactionCacheView = () =>
 export const getAccountsSnapshot = (): AccountsState =>
   useAccountsStore.getState();
 
-export const setAccountsPageLoading = (key: string): void => {
-  useAccountsStore.setState(
-    {
-      errorMessage: undefined,
-      loading: true,
-      requestKey: key,
-    },
-    false,
-    "AccountsStore/setAccountsPageLoading",
-  );
-};
-
-export const clearAccountsPageLoading = (): void => {
-  useAccountsStore.setState(
-    {
-      loading: false,
-      requestKey: undefined,
-    },
-    false,
-    "AccountsStore/clearAccountsPageLoading",
-  );
-};
-
-export const setAccountsPageFromCache = (key: string): void => {
-  useAccountsStore.setState(
-    {
-      errorMessage: undefined,
-      loading: false,
-      requestKey: key,
-    },
-    false,
-    "AccountsStore/setAccountsPageFromCache",
-  );
-};
-
-export const setAccountsPage = (
-  snapshot: Omit<AccountsPageSnapshot, "loadedAt">,
+const setChart = (
+  chart: AccountChart,
+  update: Partial<AccountChartState>,
+  action: string,
 ): void => {
   useAccountsStore.setState(
+    (state) => ({
+      charts: {
+        ...state.charts,
+        [chart]: { ...state.charts[chart], ...update },
+      },
+    }),
+    false,
+    `AccountsStore/${action}`,
+  );
+};
+
+export const setAccountChartLoading = (
+  chart: AccountChart,
+  key: string,
+): void => {
+  setChart(
+    chart,
+    { errorMessage: undefined, loading: true, requestKey: key },
+    "setAccountChartLoading",
+  );
+};
+
+export const clearAccountChartLoading = (chart: AccountChart): void => {
+  setChart(
+    chart,
+    { loading: false, requestKey: undefined },
+    "clearAccountChartLoading",
+  );
+};
+
+export const setAccountChartFromCache = (
+  chart: AccountChart,
+  key: string,
+): void => {
+  setChart(
+    chart,
+    { errorMessage: undefined, loading: false, requestKey: key },
+    "setAccountChartFromCache",
+  );
+};
+
+export const setAccountChart = (
+  chart: AccountChart,
+  snapshot: Omit<AccountsPageSnapshot, "loadedAt">,
+): void => {
+  setChart(
+    chart,
     {
       errorMessage: undefined,
       loading: false,
       requestKey: snapshot.key,
-      snapshot: {
-        ...snapshot,
-        loadedAt: new Date().toISOString(),
-      },
+      snapshot: { ...snapshot, loadedAt: new Date().toISOString() },
       stale: false,
     },
-    false,
-    "AccountsStore/setAccountsPage",
+    "setAccountChart",
   );
 };
 
-export const setAccountsPageError = (errorMessage: string): void => {
-  useAccountsStore.setState(
-    {
-      errorMessage,
-      loading: false,
-    },
-    false,
-    "AccountsStore/setAccountsPageError",
-  );
+export const setAccountChartError = (
+  chart: AccountChart,
+  errorMessage: string,
+): void => {
+  setChart(chart, { errorMessage, loading: false }, "setAccountChartError");
 };
 
+/** Stales both charts. */
 export const invalidateAccountsPage = (): void => {
   useAccountsStore.setState(
-    (state) => ({
-      chartInvalidation: state.chartInvalidation + 1,
-      errorMessage: undefined,
-      loading: false,
-      stale: true,
-    }),
+    (state) => {
+      const stale = (chart: AccountChartState): AccountChartState => ({
+        ...chart,
+        errorMessage: undefined,
+        loading: false,
+        stale: true,
+      });
+      return {
+        chartInvalidation: state.chartInvalidation + 1,
+        charts: {
+          list: stale(state.charts.list),
+          unfiltered: stale(state.charts.unfiltered),
+        },
+      };
+    },
     false,
     "AccountsStore/invalidateAccountsPage",
   );
@@ -289,27 +257,6 @@ export const setAccountHeaderLoading = (accountId: number): number => {
     "AccountsStore/setAccountHeaderLoading",
   );
   return generation;
-};
-
-export const clearAccountHeaderLoading = (
-  accountId: number,
-  generation: number,
-): void => {
-  useAccountsStore.setState(
-    (state) => {
-      if (state.accountHeaderGeneration !== generation) {
-        return state;
-      }
-      return {
-        accountHeaderLoading: {
-          ...state.accountHeaderLoading,
-          [accountId]: false,
-        },
-      };
-    },
-    false,
-    "AccountsStore/clearAccountHeaderLoading",
-  );
 };
 
 export const setAccountHeader = (
@@ -424,303 +371,116 @@ export const mergeAccountHeaderAccount = (account: Account): void => {
   );
 };
 
-export const setAccountRegisterPageLoading = (
-  params: AccountRecordsPageParams & { readonly accountId: number },
-): number => {
+const withoutKeys = <Value>(
+  record: Readonly<Record<string, Value>>,
+  drop: (key: string) => boolean,
+): Record<string, Value> =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !drop(key)));
+
+/** Returns the generation that the read must still match when it commits. */
+export const setRegisterPageLoading = (key: string): number => {
   const generation = useAccountsStore.getState().registerPageGeneration;
-  const key = accountRegisterPageKey(params);
   useAccountsStore.setState(
-    (state) => {
-      const registerPageErrors = { ...state.registerPageErrors };
-      delete registerPageErrors[key];
-      return {
-        registerLoadingPageKey: key,
-        registerPageErrors,
-      };
-    },
+    (state) => ({
+      registerPageErrors: withoutKeys(
+        state.registerPageErrors,
+        (other) => other === key,
+      ),
+      registerPageLoading: { ...state.registerPageLoading, [key]: true },
+    }),
     false,
-    "AccountsStore/setAccountRegisterPageLoading",
+    "AccountsStore/setRegisterPageLoading",
   );
   return generation;
 };
 
-export const setGroupRegisterPageLoading = (
-  params: GroupRecordsPageParams,
-): number => {
-  const generation = useAccountsStore.getState().registerPageGeneration;
-  const key = groupRegisterPageKey(params);
-  useAccountsStore.setState(
-    (state) => {
-      const registerPageErrors = { ...state.registerPageErrors };
-      delete registerPageErrors[key];
-      return {
-        registerLoadingPageKey: key,
-        registerPageErrors,
-      };
-    },
-    false,
-    "AccountsStore/setGroupRegisterPageLoading",
-  );
-  return generation;
-};
-
-export const clearAccountRegisterPageLoading = (
-  params: AccountRecordsPageParams & { readonly accountId: number },
+export const setRegisterPage = (
+  key: string,
+  page: Omit<RegisterPageSnapshot, "loadedAt">,
   generation: number,
 ): void => {
-  const key = accountRegisterPageKey(params);
   useAccountsStore.setState(
     (state) => {
       if (state.registerPageGeneration !== generation) {
         return state;
       }
+      const isKey = (other: string) => other === key;
       return {
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
-      };
-    },
-    false,
-    "AccountsStore/clearAccountRegisterPageLoading",
-  );
-};
-
-export const clearGroupRegisterPageLoading = (
-  params: GroupRecordsPageParams,
-  generation: number,
-): void => {
-  const key = groupRegisterPageKey(params);
-  useAccountsStore.setState(
-    (state) => {
-      if (state.registerPageGeneration !== generation) {
-        return state;
-      }
-      return {
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
-      };
-    },
-    false,
-    "AccountsStore/clearGroupRegisterPageLoading",
-  );
-};
-
-export const setAccountRegisterPage = (
-  params: AccountRecordsPageParams & { readonly accountId: number },
-  totalCount: number | undefined,
-  records: readonly JournalRecord[],
-  generation: number,
-): void => {
-  const key = accountRegisterPageKey(params);
-  useAccountsStore.setState(
-    (state) => {
-      if (state.registerPageGeneration !== generation) {
-        return state;
-      }
-      const registerPageErrors = { ...state.registerPageErrors };
-      delete registerPageErrors[key];
-      return {
-        registerLastLoadedPageKeyByAccountId: {
-          ...state.registerLastLoadedPageKeyByAccountId,
-          [params.accountId]: key,
-        },
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
-        registerPageErrors,
+        registerPageErrors: withoutKeys(state.registerPageErrors, isKey),
+        registerPageLoading: withoutKeys(state.registerPageLoading, isKey),
         registerPages: {
           ...state.registerPages,
-          [key]: {
-            loadedAt: new Date().toISOString(),
-            params,
-            records,
-            totalCount,
-          },
+          [key]: { ...page, loadedAt: new Date().toISOString() },
         },
       };
     },
     false,
-    "AccountsStore/setAccountRegisterPage",
+    "AccountsStore/setRegisterPage",
   );
 };
 
-export const setGroupRegisterPage = (
-  params: GroupRecordsPageParams,
-  totalCount: number | undefined,
-  records: readonly JournalRecord[],
-  generation: number,
-): void => {
-  const key = groupRegisterPageKey(params);
-  useAccountsStore.setState(
-    (state) => {
-      if (state.registerPageGeneration !== generation) {
-        return state;
-      }
-      const registerPageErrors = { ...state.registerPageErrors };
-      delete registerPageErrors[key];
-      return {
-        registerLastLoadedPageKeyByGroupPrefix: {
-          ...state.registerLastLoadedPageKeyByGroupPrefix,
-          [params.accountFqnPrefix]: key,
-        },
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
-        registerPageErrors,
-        registerPages: {
-          ...state.registerPages,
-          [key]: {
-            loadedAt: new Date().toISOString(),
-            params,
-            records,
-            totalCount,
-          },
-        },
-      };
-    },
-    false,
-    "AccountsStore/setGroupRegisterPage",
-  );
-};
-
-export const setAccountRegisterPageError = (
-  params: AccountRecordsPageParams & { readonly accountId: number },
+export const setRegisterPageError = (
+  key: string,
   errorMessage: string,
   generation: number,
 ): void => {
-  const key = accountRegisterPageKey(params);
   useAccountsStore.setState(
     (state) => {
       if (state.registerPageGeneration !== generation) {
         return state;
       }
       return {
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
         registerPageErrors: {
           ...state.registerPageErrors,
           [key]: errorMessage,
         },
+        registerPageLoading: withoutKeys(
+          state.registerPageLoading,
+          (other) => other === key,
+        ),
       };
     },
     false,
-    "AccountsStore/setAccountRegisterPageError",
+    "AccountsStore/setRegisterPageError",
   );
 };
 
-export const setGroupRegisterPageError = (
-  params: GroupRecordsPageParams,
-  errorMessage: string,
-  generation: number,
+/**
+ * Drops the matching pages and errors. The new generation rejects every read in flight, so every loading flag is
+ * released and each mounted register reads its page again.
+ */
+const invalidateRegisterPages = (
+  drop: (key: string) => boolean,
+  action: string,
 ): void => {
-  const key = groupRegisterPageKey(params);
   useAccountsStore.setState(
-    (state) => {
-      if (state.registerPageGeneration !== generation) {
-        return state;
-      }
-      return {
-        registerLoadingPageKey:
-          state.registerLoadingPageKey === key
-            ? undefined
-            : state.registerLoadingPageKey,
-        registerPageErrors: {
-          ...state.registerPageErrors,
-          [key]: errorMessage,
-        },
-      };
-    },
+    (state) => ({
+      registerPageErrors: withoutKeys(state.registerPageErrors, drop),
+      registerPageGeneration: state.registerPageGeneration + 1,
+      registerPageLoading: {},
+      registerPages: withoutKeys(state.registerPages, drop),
+    }),
     false,
-    "AccountsStore/setGroupRegisterPageError",
+    `AccountsStore/${action}`,
   );
 };
 
 export const invalidateAccountRegisterPages = (accountId: number): void => {
-  useAccountsStore.setState(
-    (state) => {
-      const registerPages = Object.fromEntries(
-        Object.entries(state.registerPages).filter(
-          ([key]) => !key.startsWith(`${accountId}:`),
-        ),
-      );
-      const registerPageErrors = Object.fromEntries(
-        Object.entries(state.registerPageErrors).filter(
-          ([key]) => !key.startsWith(`${accountId}:`),
-        ),
-      );
-      const registerLastLoadedPageKeyByAccountId = {
-        ...state.registerLastLoadedPageKeyByAccountId,
-      };
-      delete registerLastLoadedPageKeyByAccountId[accountId];
-
-      return {
-        registerLastLoadedPageKeyByAccountId,
-        registerPageGeneration: state.registerPageGeneration + 1,
-        registerLoadingPageKey: state.registerLoadingPageKey?.startsWith(
-          `${accountId}:`,
-        )
-          ? undefined
-          : state.registerLoadingPageKey,
-        registerPageErrors,
-        registerPages,
-      };
-    },
-    false,
-    "AccountsStore/invalidateAccountRegisterPages",
+  invalidateRegisterPages(
+    (key) => key.startsWith(`${accountId}:`),
+    "invalidateAccountRegisterPages",
   );
 };
 
 export const invalidateGroupRegisterPages = (): void => {
-  useAccountsStore.setState(
-    (state) => {
-      const registerPages = Object.fromEntries(
-        Object.entries(state.registerPages).filter(
-          ([key]) => !key.startsWith("group:"),
-        ),
-      );
-      const registerPageErrors = Object.fromEntries(
-        Object.entries(state.registerPageErrors).filter(
-          ([key]) => !key.startsWith("group:"),
-        ),
-      );
-
-      return {
-        registerLastLoadedPageKeyByGroupPrefix: {},
-        registerPageGeneration: state.registerPageGeneration + 1,
-        registerLoadingPageKey: state.registerLoadingPageKey?.startsWith(
-          "group:",
-        )
-          ? undefined
-          : state.registerLoadingPageKey,
-        registerPageErrors,
-        registerPages,
-      };
-    },
-    false,
-    "AccountsStore/invalidateGroupRegisterPages",
+  invalidateRegisterPages(
+    (key) => key.startsWith("group:"),
+    "invalidateGroupRegisterPages",
   );
 };
 
 export const invalidateAllAccountRegisterPages = (): void => {
-  useAccountsStore.setState(
-    (state) => ({
-      registerLastLoadedPageKeyByAccountId: {},
-      registerLastLoadedPageKeyByGroupPrefix: {},
-      registerPageGeneration: state.registerPageGeneration + 1,
-      registerLoadingPageKey: undefined,
-      registerPageErrors: {},
-      registerPages: {},
-    }),
-    false,
-    "AccountsStore/invalidateAllAccountRegisterPages",
-  );
+  invalidateRegisterPages(() => true, "invalidateAllAccountRegisterPages");
 };
 
 export const invalidateAllAccountTransactionCache = (): void => {

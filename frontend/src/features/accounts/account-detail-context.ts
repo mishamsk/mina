@@ -8,7 +8,7 @@ export interface ToggleNotice {
 }
 
 export type AccountDetail =
-  | { readonly prefix: string; readonly showRegister: boolean }
+  | { readonly prefix: string }
   | {
       readonly accountId: number;
       readonly header: ReturnType<typeof useAccountHeaderResource>;

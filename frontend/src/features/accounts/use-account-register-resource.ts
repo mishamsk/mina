@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   type AccountRecordsPageParams,
@@ -6,39 +6,24 @@ import {
   fetchAccountHeader,
   fetchAccountRecordsPage,
   fetchGroupRecordsPage,
-  fetchLedgerLookups,
   type GroupRecordsPageParams,
-  type JournalRecord,
 } from "@/api";
+import { useLedgerLookupsResource } from "@/features/ledger";
 import {
   accountRegisterPageKey,
-  type AccountRegisterPageSnapshot,
-  clearAccountHeaderLoading,
-  clearAccountRegisterPageLoading,
-  clearGroupRegisterPageLoading,
-  clearLedgerLookupsLoading,
   getAccountsSnapshot,
-  getTransactionsSnapshot,
   groupRegisterPageKey,
-  type GroupRegisterPageSnapshot,
   invalidateAccountHeader,
   setAccountHeader,
   setAccountHeaderError,
   setAccountHeaderLoading,
-  setAccountRegisterPage,
-  setAccountRegisterPageError,
-  setAccountRegisterPageLoading,
-  setGroupRegisterPage,
-  setGroupRegisterPageError,
-  setGroupRegisterPageLoading,
-  setLedgerLookups,
-  setLedgerLookupsError,
-  setLedgerLookupsLoading,
+  setRegisterPage,
+  setRegisterPageError,
+  setRegisterPageLoading,
   useAccountHeaderView,
-  useAccountRegisterPageView,
+  useAccountsStore,
   useAccountTransactionCacheView,
-  useGroupRegisterPageView,
-  useLedgerLookupsView,
+  useRegisterPageView,
 } from "@/store";
 
 export type AccountRegisterParams = AccountRecordsPageParams & {
@@ -49,147 +34,66 @@ export type GroupRegisterParams = GroupRecordsPageParams;
 
 const emptyRecords: readonly { readonly transaction_id: number }[] = [];
 
-type RegisterPageSnapshot =
-  AccountRegisterPageSnapshot | GroupRegisterPageSnapshot;
-
-interface RegisterPageView {
-  readonly displayedSnapshot: RegisterPageSnapshot | undefined;
-  readonly errorMessage: string | undefined;
-  readonly generation: number;
-  readonly loading: boolean;
-  readonly snapshot: RegisterPageSnapshot | undefined;
-}
-
-type RegisterFetchResult =
-  | Awaited<ReturnType<typeof fetchAccountRecordsPage>>
-  | Awaited<ReturnType<typeof fetchGroupRecordsPage>>;
-
-interface RegisterResourceOptions<Params> {
-  readonly visible?: boolean;
-  readonly clearRegisterPageLoading: (
-    params: Params,
-    generation: number,
-  ) => void;
-  readonly fetchRegisterPage: (params: Params) => Promise<RegisterFetchResult>;
-  readonly params: Params;
-  readonly register: RegisterPageView;
-  readonly registerPageKey: (params: Params) => string;
-  readonly setRegisterPage: (
-    params: Params,
-    totalCount: number | undefined,
-    records: readonly JournalRecord[],
-    generation: number,
-  ) => void;
-  readonly setRegisterPageError: (
-    params: Params,
-    errorMessage: string,
-    generation: number,
-  ) => void;
-  readonly setRegisterPageLoading: (params: Params) => number;
-}
-
-const loadLedgerLookups = async (
-  shouldCommit: () => boolean = () => true,
+/** Reads one register page into the store, where every register showing that key shares it. */
+const loadRegisterPage = async (
+  key: string,
+  params: AccountRegisterParams | GroupRegisterParams,
+  fetchPage: () => ReturnType<
+    typeof fetchAccountRecordsPage | typeof fetchGroupRecordsPage
+  >,
 ): Promise<void> => {
-  setLedgerLookupsLoading();
-
-  const result = await fetchLedgerLookups();
-  if (!shouldCommit()) {
-    return;
-  }
-
-  if (
-    result.accounts.data &&
-    result.categories.data &&
-    result.tags.data &&
-    result.members.data
-  ) {
-    setLedgerLookups({
-      accounts: result.accounts.data.accounts,
-      categories: result.categories.data.categories,
-      members: result.members.data.members,
-      tags: result.tags.data.tags,
-    });
-    return;
-  }
-
-  setLedgerLookupsError(
-    apiErrorMessage(
-      result.accounts.error ??
-        result.categories.error ??
-        result.tags.error ??
-        result.members.error,
-    ),
-  );
-};
-
-export const refreshAccountRegisterPage = async (
-  params: AccountRegisterParams,
-): Promise<void> => {
-  const generation = setAccountRegisterPageLoading(params);
-
-  const result = await fetchAccountRecordsPage(params.accountId, params);
+  const generation = setRegisterPageLoading(key);
+  const result = await fetchPage();
   if (result.data) {
-    setAccountRegisterPage(
-      params,
-      result.data.total_count,
-      result.data.records,
+    setRegisterPage(
+      key,
+      {
+        params,
+        records: result.data.records,
+        totalCount: result.data.total_count,
+      },
       generation,
     );
     return;
   }
-
-  setAccountRegisterPageError(
-    params,
-    apiErrorMessage(result.error),
-    generation,
-  );
+  setRegisterPageError(key, apiErrorMessage(result.error), generation);
 };
 
-export const refreshGroupRegisterPage = async (
-  params: GroupRegisterParams,
-): Promise<void> => {
-  const generation = setGroupRegisterPageLoading(params);
-
-  const result = await fetchGroupRecordsPage(params);
-  if (result.data) {
-    setGroupRegisterPage(
-      params,
-      result.data.total_count,
-      result.data.records,
-      generation,
-    );
-    return;
-  }
-
-  setGroupRegisterPageError(params, apiErrorMessage(result.error), generation);
-};
-
-const fetchAccountRegisterPage = (
+export const refreshAccountRegisterPage = (
   params: AccountRegisterParams,
-): Promise<RegisterFetchResult> =>
-  fetchAccountRecordsPage(params.accountId, params);
+): Promise<void> =>
+  loadRegisterPage(accountRegisterPageKey(params), params, () =>
+    fetchAccountRecordsPage(params.accountId, params),
+  );
 
-const fetchGroupRegisterPage = (
+export const refreshGroupRegisterPage = (
   params: GroupRegisterParams,
-): Promise<RegisterFetchResult> => fetchGroupRecordsPage(params);
+): Promise<void> =>
+  loadRegisterPage(groupRegisterPageKey(params), params, () =>
+    fetchGroupRecordsPage(params),
+  );
 
-const useRegisterPageResource = <Params>({
-  clearRegisterPageLoading,
-  fetchRegisterPage,
-  params,
-  register,
-  registerPageKey,
-  setRegisterPage,
-  setRegisterPageError,
-  setRegisterPageLoading,
-  visible = true,
-}: RegisterResourceOptions<Params>) => {
-  const lookups = useLedgerLookupsView();
-  // Start both reads immediately. A failed hidden read resumes on first display.
-  const loadRecords = visible || !register.errorMessage;
-  const loadLookups = visible || !lookups.errorMessage;
-  const records = register.displayedSnapshot?.records ?? emptyRecords;
+/**
+ * One register instance. It reads its exact page unless that page is cached or already being read, and a read finishes
+ * even if this instance unmounts, so any other register showing the same key gets the result. While its page loads it
+ * keeps showing the page it last displayed for the same target, as long as that page stays cached.
+ */
+const useRegisterPageResource = <Params>(
+  params: Params,
+  key: string,
+  target: string,
+  refresh: (params: Params) => Promise<void>,
+) => {
+  const register = useRegisterPageView(key);
+  const [shown, setShown] = useState<{ key: string; target: string }>();
+  if (register.snapshot && shown?.key !== key) setShown({ key, target });
+  const fallbackKey = shown?.target === target ? shown.key : undefined;
+  const fallback = useAccountsStore((state) =>
+    fallbackKey === undefined ? undefined : state.registerPages[fallbackKey],
+  );
+  const displayedSnapshot = register.snapshot ?? fallback;
+  const lookups = useLedgerLookupsResource();
+  const records = displayedSnapshot?.records ?? emptyRecords;
   const transactionIds = useMemo(
     () => records.map((record) => record.transaction_id),
     [records],
@@ -205,92 +109,39 @@ const useRegisterPageResource = <Params>({
     [transactionCache.transactionCache, transactionIds],
   );
 
+  // An invalidation advances the generation and releases every loading flag, so each mounted register reads again.
   useEffect(() => {
-    if (!loadRecords) return;
     const snapshot = getAccountsSnapshot();
-    const key = registerPageKey(params);
-    if (
-      snapshot.registerPages[key] ||
-      snapshot.registerLoadingPageKey === key
-    ) {
+    if (snapshot.registerPages[key] || snapshot.registerPageLoading[key]) {
       return;
     }
-
-    let active = true;
-    const generation = setRegisterPageLoading(params);
-
-    void fetchRegisterPage(params).then((result) => {
-      if (!active) {
-        return;
-      }
-
-      if (result.data) {
-        setRegisterPage(
-          params,
-          result.data.total_count,
-          result.data.records,
-          generation,
-        );
-        return;
-      }
-
-      setRegisterPageError(params, apiErrorMessage(result.error), generation);
-    });
-
-    return () => {
-      active = false;
-      clearRegisterPageLoading(params, generation);
-    };
-  }, [
-    clearRegisterPageLoading,
-    fetchRegisterPage,
-    loadRecords,
-    params,
-    register.generation,
-    registerPageKey,
-    register.snapshot,
-    setRegisterPage,
-    setRegisterPageError,
-    setRegisterPageLoading,
-  ]);
-
-  useEffect(() => {
-    if (!loadLookups) return;
-    const snapshot = getTransactionsSnapshot();
-    if (snapshot.lookups || snapshot.lookupsLoading) {
-      return;
-    }
-
-    let active = true;
-    void loadLedgerLookups(() => active);
-
-    return () => {
-      active = false;
-      clearLedgerLookupsLoading();
-    };
-  }, [loadLookups]);
+    void refresh(params);
+  }, [key, params, refresh, register.generation]);
 
   return {
     lookups,
-    register,
+    register: { ...register, displayedSnapshot },
     transactions,
   };
 };
 
-export const useAccountRegisterResource = (params: AccountRegisterParams) => {
-  const register = useAccountRegisterPageView(params);
-  return useRegisterPageResource({
-    clearRegisterPageLoading: clearAccountRegisterPageLoading,
-    fetchRegisterPage: fetchAccountRegisterPage,
+export const useAccountRegisterResource = (params: AccountRegisterParams) =>
+  useRegisterPageResource(
     params,
-    register,
-    registerPageKey: accountRegisterPageKey,
-    setRegisterPage: setAccountRegisterPage,
-    setRegisterPageError: setAccountRegisterPageError,
-    setRegisterPageLoading: setAccountRegisterPageLoading,
-  });
-};
+    accountRegisterPageKey(params),
+    `account:${params.accountId}`,
+    refreshAccountRegisterPage,
+  );
 
+export const useGroupRegisterResource = (params: GroupRegisterParams) =>
+  useRegisterPageResource(
+    params,
+    groupRegisterPageKey(params),
+    `group:${params.accountFqnPrefix}`,
+    refreshGroupRegisterPage,
+  );
+
+/** The shared account header; a read finishes even if its reader unmounts, so another reader of that account gets it. */
 export const useAccountHeaderResource = (accountId: number) => {
   const header = useAccountHeaderView(accountId);
   useEffect(() => {
@@ -302,14 +153,8 @@ export const useAccountHeaderResource = (accountId: number) => {
       return;
     }
 
-    let active = true;
     const generation = setAccountHeaderLoading(accountId);
-
     void fetchAccountHeader(accountId).then((result) => {
-      if (!active) {
-        return;
-      }
-
       if (
         result.account.data &&
         result.balances.data &&
@@ -338,34 +183,10 @@ export const useAccountHeaderResource = (accountId: number) => {
         generation,
       );
     });
-
-    return () => {
-      active = false;
-      clearAccountHeaderLoading(accountId, generation);
-    };
   }, [header.generation, header.snapshot, accountId]);
 
   return {
     ...header,
     retry: () => invalidateAccountHeader(accountId),
   };
-};
-
-export const useGroupRegisterResource = (
-  params: GroupRegisterParams,
-  visible: boolean,
-) => {
-  const register = useGroupRegisterPageView(params);
-
-  return useRegisterPageResource({
-    clearRegisterPageLoading: clearGroupRegisterPageLoading,
-    fetchRegisterPage: fetchGroupRegisterPage,
-    params,
-    register,
-    registerPageKey: groupRegisterPageKey,
-    setRegisterPage: setGroupRegisterPage,
-    setRegisterPageError: setGroupRegisterPageError,
-    setRegisterPageLoading: setGroupRegisterPageLoading,
-    visible,
-  });
 };

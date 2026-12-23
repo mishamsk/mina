@@ -117,12 +117,8 @@ const AccountRegister = ({
 
 const GroupRegister = ({
   prefix,
-  showRegister,
   ...paging
-}: RegisterProps & {
-  readonly prefix: string;
-  readonly showRegister: boolean;
-}) => {
+}: RegisterProps & { readonly prefix: string }) => {
   const { page, pageSize } = paging;
   const params = useMemo(
     () => ({
@@ -132,9 +128,7 @@ const GroupRegister = ({
     }),
     [page, pageSize, prefix],
   );
-  const resource = useGroupRegisterResource(params, showRegister);
-  if (!showRegister) return null;
-
+  const resource = useGroupRegisterResource(params);
   return (
     <Register
       {...paging}

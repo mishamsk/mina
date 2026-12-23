@@ -14,8 +14,8 @@ import {
 } from "@/features/ledger";
 
 import {
-  refreshAccountsPage,
-  useAccountsResource,
+  refreshUnfilteredAccounts,
+  useUnfilteredAccountsResource,
 } from "./use-accounts-resource";
 
 const matchesPrefix = (account: Account, prefix: string): boolean =>
@@ -166,7 +166,7 @@ export const AccountGroupSummary = ({
 }: {
   readonly prefix: string;
 }) => {
-  const accountsResource = useAccountsResource();
+  const accountsResource = useUnfilteredAccountsResource();
   const matchingAccounts = useMemo(
     () =>
       accountsResource.snapshot?.accounts
@@ -197,7 +197,7 @@ export const AccountGroupSummary = ({
         <GroupPageError
           message="Account group data could not be loaded."
           action={() => {
-            void refreshAccountsPage();
+            void refreshUnfilteredAccounts();
           }}
         />
       ) : null}
