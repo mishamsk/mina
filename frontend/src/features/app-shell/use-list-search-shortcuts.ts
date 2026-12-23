@@ -1,10 +1,5 @@
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
-import {
-  type KeyboardShortcut,
-  registerShortcutGroup,
-  type ShortcutGroup,
-  unregisterShortcutGroup,
-} from "@/store";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
+import type { KeyboardShortcut, ShortcutGroup } from "@/store";
 
 const listSearchShortcuts: readonly KeyboardShortcut[] = [
   { id: "list-search-slash", keys: ["/"], label: "Focus list search" },
@@ -23,9 +18,5 @@ const listSearchShortcutGroup: ShortcutGroup = {
 };
 
 export const useListSearchShortcuts = (): void => {
-  useShortcutGroup(
-    listSearchShortcutGroup,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-  );
+  useWidgetShortcutGroup(listSearchShortcutGroup);
 };

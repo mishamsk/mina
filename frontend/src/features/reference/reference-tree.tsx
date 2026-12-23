@@ -25,14 +25,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
 import { FqnPath } from "@/features/ledger";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
 import { useRovingRows } from "@/hooks/use-roving-rows";
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
-import {
-  registerShortcutGroup,
-  type ShortcutGroup,
-  unregisterShortcutGroup,
-} from "@/store";
+import type { ShortcutGroup } from "@/store";
 
 export interface ReferenceListEntry {
   readonly identity: string;
@@ -314,12 +310,7 @@ export const ReferenceTree = <
     () => ({ ...referenceShortcuts, title: shortcutGroupTitle }),
     [shortcutGroupTitle],
   );
-  useShortcutGroup(
-    shortcutGroup,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    Boolean(rowHref || onRowClick),
-  );
+  useWidgetShortcutGroup(shortcutGroup, Boolean(rowHref || onRowClick));
   const hasBadgeColumn = Boolean(badgeHeader);
   const rows = useMemo(
     () => (leaves ? referenceTreeRows(leaves, groups ?? []) : []),

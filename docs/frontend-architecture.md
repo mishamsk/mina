@@ -133,6 +133,8 @@ Rules:
 
 - The widget host wraps each widget in one element carrying `data-widget-id`, and a route's header slots carry the primary's id in `data-widget-slot-for`. Keyboard table rows that open overlays carry a stable `data-focus-row` key, and transaction detail carries the key of the row that opened it, or else its own transaction's, in `data-focus-row-source`.
 - `frontend/src/features/overlay-focus` records each overlay's opener at launch and returns focus to it on close. The opener is its pathname, widget, row and control. Transaction entry, the template and recurring-definition editors, transaction detail, keyboard help and the command palette use it. Widget-local confirmations, panels and inline edits restore their own opener or a fallback inside the widget.
+- `overlay-focus` resolves shortcuts from the nearest widget wrapper or header slot, then the marked primary. The shell routes list search from current focus and help from the recorded help opener.
+- The host supplies each widget id through React context, including across portals. The shortcut store keys groups by owner and id. The shell orders and filters them per the [keyboard rules](webui-design.md#keyboard).
 - A widget marks its no-row fallback with `data-widget-restore-target`, and an overlay may add a last fallback before the page heading.
 
 ## Zustand Stores

@@ -13,5 +13,5 @@
 
 ## Boundaries
 
-- Owns: opener records, the restore order and the post-refresh watch.
+- Owns opener records, the restore order, the post-refresh watch and widget identity for shortcuts. Help registration follows React context through portals. Shortcut resolution uses DOM markers alone.
 - Does not own: when an overlay opens or closes (its owner), the DOM markers (widget host, route header slots and row owners) or inline-edit focus within Edit mode (ledger).

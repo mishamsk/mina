@@ -8,7 +8,7 @@
 
 - Member rows opt into the shared guarded [reference-list focus contract](../reference/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
 
-- The `member_list` widget owns search and hidden visibility, row-activation keyboard help and panel focus recovery. It keeps the opened member available when filtering removes its row.
+- The `member_list` widget owns search and hidden visibility, panel focus recovery and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
 
 - The list flexes within the route’s fixed-page slot beneath refresh banners; loaded rows use the shared reference table frame, and loading/error/empty surfaces use the shared state bound in roomy shells. Loading/error wrappers reserve shadow padding without shifting their cards.
 - The resource tracks one current request. Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.

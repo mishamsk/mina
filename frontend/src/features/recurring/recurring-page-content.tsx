@@ -46,9 +46,9 @@ import {
   MixedAmounts,
   refreshTransactionPreviews,
 } from "@/features/ledger";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
 import { refreshOverview } from "@/features/overview";
 import { useRovingRows } from "@/hooks/use-roving-rows";
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   invalidateAccountHeaders,
@@ -56,9 +56,7 @@ import {
   invalidateAllAccountRegisterPages,
   invalidateAllAccountTransactionCache,
   invalidateGroupRegisterPages,
-  registerShortcutGroup,
   type ShortcutGroup,
-  unregisterShortcutGroup,
 } from "@/store";
 import { formatLocalCivilDate } from "@/utils/date";
 
@@ -356,12 +354,7 @@ export const RecurringPageContent = ({
   refresh,
   snapshot,
 }: RecurringPageContentProps) => {
-  useShortcutGroup(
-    recurringShortcuts,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    true,
-  );
+  useWidgetShortcutGroup(recurringShortcuts);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>();
   const [deferTarget, setDeferTarget] = useState<DeferTarget>();

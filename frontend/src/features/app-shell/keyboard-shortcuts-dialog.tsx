@@ -8,23 +8,47 @@ import { Kbd } from "@/components/ui/kbd";
 import {
   captureOverlayOpener,
   type OverlayOpener,
+  resolveShortcutWidget,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import { closeKeyboardShortcuts, useKeyboardShortcutsView } from "@/store";
+import {
+  closeKeyboardShortcuts,
+  type ShortcutGroup,
+  shortcutGroupKey,
+  useKeyboardShortcutsView,
+} from "@/store";
 
 import { globalShortcutGroup } from "./global-shortcuts";
+
+const helpGroups = (
+  groups: ReadonlyMap<string, ShortcutGroup>,
+  opener: HTMLElement | undefined,
+) => {
+  const sorted = Array.from(groups.values()).sort(
+    (a, b) => a.order - b.order || a.title.localeCompare(b.title),
+  );
+  const modals = sorted.filter(
+    ({ owner }) => owner && "overlay" in owner && owner.overlay === "modal",
+  );
+  if (modals.length) return [globalShortcutGroup, ...modals];
+  const { widgetId } = resolveShortcutWidget(opener);
+  return [
+    globalShortcutGroup,
+    ...sorted.filter(({ owner }) => owner && "overlay" in owner),
+    ...sorted.filter(
+      ({ owner }) =>
+        owner && "widgetId" in owner && owner.widgetId === widgetId,
+    ),
+    ...sorted.filter(({ owner }) => !owner),
+  ];
+};
 
 export const KeyboardShortcutsDialog = () => {
   const catalogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<OverlayOpener | undefined>(undefined);
   const { groups, launch, open } = useKeyboardShortcutsView();
-  const orderedGroups = [
-    globalShortcutGroup,
-    ...Array.from(groups.values()).sort(
-      (a, b) => a.order - b.order || a.title.localeCompare(b.title),
-    ),
-  ];
+  const orderedGroups = open ? helpGroups(groups, launch?.opener) : [];
   return (
     <Dialog.Root
       open={open}
@@ -114,12 +138,12 @@ export const KeyboardShortcutsDialog = () => {
           >
             {orderedGroups.map((group) => (
               <section
-                key={group.id}
-                aria-labelledby={`shortcut-group-${group.id}`}
+                key={shortcutGroupKey(group)}
+                aria-labelledby={`shortcut-group-${shortcutGroupKey(group)}`}
                 className="mb-6 last:mb-0"
               >
                 <h3
-                  id={`shortcut-group-${group.id}`}
+                  id={`shortcut-group-${shortcutGroupKey(group)}`}
                   className="font-heading text-muted-foreground mb-2 text-xs font-bold uppercase"
                 >
                   {group.title}

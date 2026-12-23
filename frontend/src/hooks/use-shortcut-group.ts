@@ -1,15 +1,15 @@
 import { useEffect } from "react";
 
 // Callers memoize the group and supply stable registry actions.
-export const useShortcutGroup = <T extends { readonly id: string }>(
+export const useShortcutGroup = <T>(
   group: T,
   register: (group: T) => void,
-  unregister: (id: string) => void,
+  unregister: (group: T) => void,
   enabled = true,
 ): void => {
   useEffect(() => {
     if (!enabled) return;
     register(group);
-    return () => unregister(group.id);
+    return () => unregister(group);
   }, [enabled, group, register, unregister]);
 };

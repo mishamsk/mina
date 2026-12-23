@@ -1,3 +1,4 @@
+import { resolveShortcutWidget, widgetIdFor } from "@/features/overlay-focus";
 import type { ShortcutGroup } from "@/store";
 
 export const modalOverlaySelector =
@@ -33,16 +34,23 @@ export const matchesListSearchShortcut = (event: KeyboardEvent): boolean =>
     !event.altKey &&
     event.shiftKey);
 
-export const resolveVisibleListSearchInput = (): HTMLInputElement | undefined =>
-  Array.from(
+export const resolveVisibleListSearchInput = (
+  source: Element | null,
+): HTMLInputElement | undefined => {
+  const { widgetId, primary } = resolveShortcutWidget(source);
+  const inputs = Array.from(
     document.querySelectorAll<HTMLInputElement>("[data-list-search-input]"),
-  ).find(
+  ).filter(
     (input) =>
-      input.isConnected &&
-      !input.disabled &&
+      !input.matches(":disabled") &&
       !input.closest("[inert]") &&
-      input.getClientRects().length > 0,
+      input.checkVisibility({ visibilityProperty: true }),
   );
+  if (!document.querySelector("[data-widget-id]")) return inputs[0];
+  const searchFor = (id: string | undefined) =>
+    id ? inputs.find((input) => widgetIdFor(input) === id) : undefined;
+  return searchFor(widgetId) ?? searchFor(primary);
+};
 
 export const isListSearchFocusInsideDialog = (): boolean =>
   Boolean(document.activeElement?.closest("[role='dialog']"));

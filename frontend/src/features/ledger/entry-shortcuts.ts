@@ -42,6 +42,7 @@ export const transactionEntryShortcutGroup = ({
   readonly templateEligible: boolean;
 }): ShortcutGroup => ({
   id: "entry",
+  owner: { overlay: "modal" },
   title: "Transaction entry",
   order: 2,
   shortcuts: [

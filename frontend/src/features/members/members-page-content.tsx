@@ -24,16 +24,11 @@ import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
 import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
-import {
-  type MembersPageSnapshot,
-  registerShortcutGroup,
-  type ShortcutGroup,
-  unregisterShortcutGroup,
-} from "@/store";
+import type { MembersPageSnapshot, ShortcutGroup } from "@/store";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import {
@@ -154,12 +149,7 @@ const MembersList = ({
   readonly onMemberDeleted: (memberId: number) => void;
   readonly onNotice: (message: string) => void;
 }) => {
-  useShortcutGroup(
-    membersShortcuts,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    true,
-  );
+  useWidgetShortcutGroup(membersShortcuts);
   const [deleteTarget, setDeleteTarget] = useState<
     MemberDeleteTarget | undefined
   >();

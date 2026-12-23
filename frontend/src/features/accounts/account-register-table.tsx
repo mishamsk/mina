@@ -27,14 +27,10 @@ import {
   StatusIcon,
   transactionTitleAccountFqnContext,
 } from "@/features/ledger";
+import { useWidgetShortcutGroup } from "@/features/overlay-focus";
 import { useRovingRows } from "@/hooks/use-roving-rows";
-import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
-import {
-  registerShortcutGroup,
-  type ShortcutGroup,
-  unregisterShortcutGroup,
-} from "@/store";
+import type { ShortcutGroup } from "@/store";
 
 interface AccountRegisterTableProps {
   readonly entryIdentity?: string;
@@ -188,12 +184,7 @@ export const AccountRegisterTable = ({
   showRunningBalance = true,
   totalCount,
 }: AccountRegisterTableProps) => {
-  useShortcutGroup(
-    registerShortcuts,
-    registerShortcutGroup,
-    unregisterShortcutGroup,
-    true,
-  );
+  useWidgetShortcutGroup(registerShortcuts);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const entryFocus = useTableEntryFocus({
     identity: entryIdentity,

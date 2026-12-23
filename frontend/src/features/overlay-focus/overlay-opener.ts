@@ -1,6 +1,8 @@
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { scrollRowIntoView } from "@/hooks/use-roving-rows";
 
+import { widgetIdFor } from "./shortcut-widget";
+
 /** Where an overlay was opened from: the control plus the page, widget and row it sat in. */
 export interface OverlayOpener {
   /** The control's accessible label, used to find the same control in a re-rendered row. */
@@ -61,10 +63,7 @@ export const captureOverlayOpener = (
     row?.dataset.focusRow ??
     element?.closest<HTMLElement>("[data-focus-row-source]")?.dataset
       .focusRowSource;
-  const widgetId =
-    element?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId ??
-    element?.closest<HTMLElement>("[data-widget-slot-for]")?.dataset
-      .widgetSlotFor;
+  const widgetId = widgetIdFor(element);
   const widget = widgetId ? widgetElement(widgetId) : null;
   const rows = widget ? widgetRows(widget) : [];
   return {
