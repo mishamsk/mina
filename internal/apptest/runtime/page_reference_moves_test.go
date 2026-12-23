@@ -37,6 +37,7 @@ func TestPageReferencesAfterLeafToGroupAndPartialMoves(t *testing.T) {
 	if !reflect.DeepEqual(page.Notices, want) {
 		t.Fatalf("notices after leaf-to-group = %+v, want %+v", page.Notices, want)
 	}
+	assertTransactionIDs(t, listTransactionsWithDSLFilter(t, client, fmt.Sprintf("category:#%d", groceries)).JSON200.Transactions, []int64{bought})
 	assertTransactionIDs(t, listTransactionsWithDSLFilter(t, client, `category:"Food:Groceries:*"`).JSON200.Transactions, []int64{bought})
 	report := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: &[]string{"Food:Groceries"}})
 	assertRankedBreakdown(t, report.Breakdown, "Food:Groceries:Store")
@@ -44,8 +45,10 @@ func TestPageReferencesAfterLeafToGroupAndPartialMoves(t *testing.T) {
 	// Partial move: the page scope still resolves, so its selection shrinks without a warning.
 	assertTransactionIDs(t, listTransactionsWithDSLFilter(t, client, `category:"Food:*"`).JSON200.Transactions, []int64{dined, bought})
 	restructureCategories(t, client, "Food:Dining", "Meals:Dining")
-	if notices := getPage(t, client, "custom_food", nil).Notices; !reflect.DeepEqual(notices, want) {
-		t.Fatalf("notices after partial move = %+v, want %+v", notices, want)
+	page = getPage(t, client, "custom_food", nil)
+	requireDefinition(t, "definition after partial move", page.Definition, definition)
+	if !reflect.DeepEqual(page.Notices, want) {
+		t.Fatalf("notices after partial move = %+v, want %+v", page.Notices, want)
 	}
 	assertTransactionIDs(t, listTransactionsWithDSLFilter(t, client, `category:"Food:*"`).JSON200.Transactions, []int64{bought})
 }
