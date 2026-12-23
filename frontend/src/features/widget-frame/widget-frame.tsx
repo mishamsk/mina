@@ -46,8 +46,9 @@ const headingClassName = {
 
 /**
  * Draws a widget's own `h2` with its trailing links or status, and its add button, each hidden by the host's switches;
- * a hidden heading still names the section. A widget whose heading sits inside its content passes a function as
- * children and places the heading it receives. `heading={null}` means the form has no visible heading.
+ * a hidden heading still names the section. A widget whose heading sits inside its content, such as a label in a card,
+ * passes a function as children and places the labelling element it receives. `heading={null}` means the form has no
+ * visible heading.
  */
 export const WidgetFrame = ({
   add,
@@ -92,16 +93,21 @@ export const WidgetFrame = ({
   }, [commands, hasAdd, widgetId]);
 
   const shown = showHeader && heading !== null;
-  const headingElement = shown ? (
+  // A heading inside the content names its section without a second heading beside the page title.
+  const headingElement = !shown ? null : inline ? (
+    <span id={headingId} className="min-w-0">
+      {heading ?? title}
+    </span>
+  ) : (
     <h2
       id={headingId}
       ref={headingRef}
       tabIndex={headingRef ? -1 : undefined}
-      className={inline ? "min-w-0" : headingClassName[variant]}
+      className={headingClassName[variant]}
     >
       {heading ?? title}
     </h2>
-  ) : null;
+  );
   const button = add ? (
     <Button
       type="button"

@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - The host supplies `show_header` and `show_add` through `WidgetSwitchesContext`; widgets pass their title, trailing items and add action and never read the switches. A hidden heading names the section with `aria-label`, and a hidden heading row hides its trailing links and status too.
-- A kind whose heading sits inside its content passes a function as children and places the heading it receives; `heading={null}` marks a form with no visible heading.
+- A kind whose heading sits inside its content passes a function as children and places the labelling element it receives instead of a second heading; `heading={null}` marks a form with no visible heading.
 - Each mounted widget with an add action registers it under its widget id in the page's `PageCommandsContext`, whatever `show_add` says, so the header button is enabled only while that widget is mounted and runs exactly the widget's own handler with the header button as the opener.
 - `findWidgetAddControl` resolves a widget's add control for focus fallbacks from DOM markers: its own add button, else the header button marked `data-widget-create-for` with its id.
 
