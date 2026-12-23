@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { Member } from "@/api";
@@ -11,7 +11,7 @@ import {
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
-import { useWidgetUrl } from "@/features/widget-url";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
   WidgetProps,
@@ -34,6 +34,7 @@ export const MemberListWidget = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
   const widgetUrl = useWidgetUrl(widgetId);
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const defaultSearch = config.q?.trim() ?? "";
   const search =
     widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
@@ -109,6 +110,7 @@ export const MemberListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Members"
+      primary={primary}
       action={
         <Button
           ref={createMemberButtonRef}
@@ -137,18 +139,16 @@ export const MemberListWidget = ({
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <MembersPageContent
-          entry={referenceListEntry(config, membersPage)}
-          searchInputId={searchInputId}
-          includeHidden={includeHidden}
-          membersPage={membersPage}
-          onEditMember={openEditPanel}
-          onMemberDeleted={closeDeletedMemberEditor}
-          onNotice={showNotice}
-          search={search}
-        />
-      </div>
+      <MembersPageContent
+        entry={referenceListEntry(config, membersPage)}
+        searchInputId={searchInputId}
+        includeHidden={includeHidden}
+        membersPage={membersPage}
+        onEditMember={openEditPanel}
+        onMemberDeleted={closeDeletedMemberEditor}
+        onNotice={showNotice}
+        search={search}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className="text-[var(--color-money-in)]"

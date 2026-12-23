@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   createSearchParams,
   type SetURLSearchParams,
@@ -16,12 +16,11 @@ import {
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "@/features/app-shell";
-import { referenceKeys, ReferenceToolbar } from "@/features/reference";
-import { useWidgetUrl } from "@/features/widget-url";
+  referenceKeys,
+  ReferenceToolbar,
+  ReferenceWidgetFrame,
+} from "@/features/reference";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   RecurringListWidgetConfig,
   WidgetProps,
@@ -62,11 +61,11 @@ export const RecurringListWidget = ({
   config,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
-  const controlsInHeader = useControlsInHeader();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const defaultSearch = config.q?.trim() ?? "";
   const search =
     widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
@@ -288,8 +287,13 @@ export const RecurringListWidget = ({
       showIncludeHiddenToggle={false}
     />
   );
-  const body = (
-    <>
+  return (
+    <ReferenceWidgetFrame
+      title="Recurring"
+      primary={primary}
+      action={newDefinitionAction}
+      toolbar={toolbar}
+    >
       {fragmentLookupFailure?.fragmentNavigation ===
       `${location.key}:${location.hash}` ? (
         <div
@@ -316,26 +320,24 @@ export const RecurringListWidget = ({
           </Button>
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <RecurringPageContent
-          errorMessage={recurringDefinitions.errorMessage}
-          filtered={search.trim() !== ""}
-          loading={recurringDefinitions.loading}
-          onClearFilter={() => {
-            focusAfterClear.current = true;
-            writeSearch("");
-            setSearchToolbarGeneration((current) => current + 1);
-          }}
-          onEdit={(definition, opener) => {
-            if (!canLaunchEditor("definition")) return;
-            clearDefinitionFragment();
-            openEditRecurringDefinitionEditor(definition, opener);
-          }}
-          onNotice={showNotice}
-          refresh={recurringDefinitions.refresh}
-          snapshot={recurringDefinitions.snapshot}
-        />
-      </div>
+      <RecurringPageContent
+        errorMessage={recurringDefinitions.errorMessage}
+        filtered={search.trim() !== ""}
+        loading={recurringDefinitions.loading}
+        onClearFilter={() => {
+          focusAfterClear.current = true;
+          writeSearch("");
+          setSearchToolbarGeneration((current) => current + 1);
+        }}
+        onEdit={(definition, opener) => {
+          if (!canLaunchEditor("definition")) return;
+          clearDefinitionFragment();
+          openEditRecurringDefinitionEditor(definition, opener);
+        }}
+        onNotice={showNotice}
+        refresh={recurringDefinitions.refresh}
+        snapshot={recurringDefinitions.snapshot}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className={
@@ -349,22 +351,6 @@ export const RecurringListWidget = ({
           setNotice(undefined);
         }}
       />
-    </>
-  );
-
-  return controlsInHeader ? (
-    <>
-      <WidgetActions>{newDefinitionAction}</WidgetActions>
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
-      {body}
-    </>
-  ) : (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
-        {newDefinitionAction}
-      </div>
-      {body}
-    </div>
+    </ReferenceWidgetFrame>
   );
 };

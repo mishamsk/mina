@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { apiErrorMessage, restructureLedgerTransactionTemplates } from "@/api";
@@ -15,7 +15,7 @@ import {
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
-import { useWidgetUrl } from "@/features/widget-url";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   TemplateListWidgetConfig,
   WidgetProps,
@@ -45,6 +45,7 @@ export const TemplateListWidget = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
   const widgetUrl = useWidgetUrl(widgetId);
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const defaultSearch = config.q?.trim() ?? "";
   const search =
     widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
@@ -116,6 +117,7 @@ export const TemplateListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Templates"
+      primary={primary}
       action={
         <Button
           type="button"
@@ -141,23 +143,21 @@ export const TemplateListWidget = ({
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <TemplatesPageContent
-          defaultSearch={defaultSearch}
-          searchInputId={searchInputId}
-          onCreateTemplate={openNewTemplateEditor}
-          onEditTemplate={(template, opener) => {
-            openEditTemplateEditor(template, opener);
-          }}
-          onNotice={showNotice}
-          onRestructurePath={(fqn, opener) => {
-            restructureOpenerRef.current = opener;
-            setRestructureError(undefined);
-            setRestructurePath(fqn);
-          }}
-          search={search}
-        />
-      </div>
+      <TemplatesPageContent
+        defaultSearch={defaultSearch}
+        searchInputId={searchInputId}
+        onCreateTemplate={openNewTemplateEditor}
+        onEditTemplate={(template, opener) => {
+          openEditTemplateEditor(template, opener);
+        }}
+        onNotice={showNotice}
+        onRestructurePath={(fqn, opener) => {
+          restructureOpenerRef.current = opener;
+          setRestructureError(undefined);
+          setRestructurePath(fqn);
+        }}
+        search={search}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className="text-[var(--color-money-in)]"

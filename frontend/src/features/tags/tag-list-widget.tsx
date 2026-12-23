@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { apiErrorMessage, restructureLedgerTags, type Tag } from "@/api";
@@ -16,7 +16,7 @@ import {
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
-import { useWidgetUrl } from "@/features/widget-url";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   TagListWidgetConfig,
   WidgetProps,
@@ -42,6 +42,7 @@ export const TagListWidget = ({
 }: WidgetProps<TagListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
     readReferenceListFilters(searchParams, widgetUrl, config);
@@ -176,6 +177,7 @@ export const TagListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Tags"
+      primary={primary}
 
       action={
         <Button
@@ -205,18 +207,16 @@ export const TagListWidget = ({
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <TagsPageContent
-          entry={referenceListEntry(config, tagsPage)}
-          searchInputId={searchInputId}
-          onEditTag={openEditPanel}
-          onTagDeleted={closeDeletedTagEditor}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
-          search={search}
-          tagsPage={tagsPage}
-        />
-      </div>
+      <TagsPageContent
+        entry={referenceListEntry(config, tagsPage)}
+        searchInputId={searchInputId}
+        onEditTag={openEditPanel}
+        onTagDeleted={closeDeletedTagEditor}
+        onNotice={showNotice}
+        onRestructurePath={openRestructureDialog}
+        search={search}
+        tagsPage={tagsPage}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className={

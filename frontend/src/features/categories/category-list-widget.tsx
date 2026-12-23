@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -29,7 +29,7 @@ import {
   ReferenceToolbar,
   ReferenceWidgetFrame,
 } from "@/features/reference";
-import { useWidgetUrl } from "@/features/widget-url";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   CategoryListWidgetConfig,
   WidgetProps,
@@ -58,6 +58,7 @@ export const CategoryListWidget = ({
 }: WidgetProps<CategoryListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
     readReferenceListFilters(searchParams, widgetUrl, config);
@@ -269,7 +270,7 @@ export const CategoryListWidget = ({
   return (
     <ReferenceWidgetFrame
       title="Categories"
-
+      primary={primary}
       action={
         <Button
           ref={createCategoryButtonRef}
@@ -321,19 +322,17 @@ export const CategoryListWidget = ({
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <CategoriesPageContent
-          entry={referenceListEntry(config, categoriesPage)}
-          searchInputId={searchInputId}
-          categoriesPage={categoriesPage}
-          economicIntent={economicIntent}
-          onCategoryDeleted={closeDeletedCategoryEditor}
-          onEditCategory={openEditPanel}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
-          search={search}
-        />
-      </div>
+      <CategoriesPageContent
+        entry={referenceListEntry(config, categoriesPage)}
+        searchInputId={searchInputId}
+        categoriesPage={categoriesPage}
+        economicIntent={economicIntent}
+        onCategoryDeleted={closeDeletedCategoryEditor}
+        onEditCategory={openEditPanel}
+        onNotice={showNotice}
+        onRestructurePath={openRestructureDialog}
+        search={search}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className={

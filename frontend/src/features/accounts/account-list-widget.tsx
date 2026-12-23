@@ -1,5 +1,5 @@
 import { Plus } from "pixelarticons/react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useContext, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -11,15 +11,11 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "@/features/app-shell";
-import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import { useWidgetUrl } from "@/features/widget-url";
+import { ReferenceWidgetFrame } from "@/features/reference";
+import { PrimaryWidgetContext, useWidgetUrl } from "@/features/widget-url";
 import type {
   AccountListWidgetConfig,
   WidgetProps,
@@ -43,8 +39,7 @@ interface Notice {
 
 /**
  * The chart of accounts as a page widget: toolbar, tree, editor, restructure
- * dialog and notices. Its New account action and toolbar go to the page
- * header when it is offered the slots, otherwise inline in its own block.
+ * dialog and notices, framed by whether it is the page's primary.
  */
 export const AccountListWidget = ({
   config,
@@ -52,7 +47,7 @@ export const AccountListWidget = ({
 }: WidgetProps<AccountListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
-  const controlsInHeader = useControlsInHeader();
+  const primary = useContext(PrimaryWidgetContext) === widgetId;
   const filters = readAccountListFilters(searchParams, widgetUrl, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({
@@ -218,8 +213,13 @@ export const AccountListWidget = ({
     />
   );
 
-  const body = (
-    <>
+  return (
+    <ReferenceWidgetFrame
+      title="Accounts"
+      primary={primary}
+      action={newAccountAction}
+      toolbar={toolbar}
+    >
       <div className="min-h-0 flex-1">
         <AccountsTree
           focusIdentity={JSON.stringify(config)}
@@ -274,22 +274,6 @@ export const AccountListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </>
-  );
-
-  return controlsInHeader ? (
-    <>
-      <WidgetActions>{newAccountAction}</WidgetActions>
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
-      {body}
-    </>
-  ) : (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
-        {newAccountAction}
-      </div>
-      {body}
-    </div>
+    </ReferenceWidgetFrame>
   );
 };
