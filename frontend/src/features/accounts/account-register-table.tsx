@@ -1,5 +1,5 @@
 import { Reload } from "pixelarticons/react";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 
 import type { JournalRecord } from "@/api";
 import { isInteractiveTarget } from "@/components/link-activation";
@@ -186,6 +186,7 @@ export const AccountRegisterTable = ({
 }: AccountRegisterTableProps) => {
   useWidgetShortcutGroup(registerShortcuts);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const pageSizeId = useId();
   const entryFocus = useTableEntryFocus({
     identity: entryIdentity,
     initialResultReady:
@@ -584,7 +585,7 @@ export const AccountRegisterTable = ({
           data-testid="account-register-pagination-footer"
         >
           <div className="flex items-center gap-2 text-sm">
-            <label htmlFor="account-register-page-size" className="font-medium">
+            <label htmlFor={pageSizeId} className="font-medium">
               Rows
             </label>
             <Select
@@ -593,7 +594,7 @@ export const AccountRegisterTable = ({
                 onPageSizeChange(Number(value));
               }}
             >
-              <SelectTrigger id="account-register-page-size" size="compact">
+              <SelectTrigger id={pageSizeId} size="compact">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
