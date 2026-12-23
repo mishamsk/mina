@@ -492,7 +492,8 @@ test-frontend-e2e *playwright_args: frontend-install build
     set -euo pipefail
 
     playwright_install_args=(chromium webkit)
-    if [[ "$(uname -s)" == Linux ]]; then
+    # Playwright's official images set PLAYWRIGHT_BROWSERS_PATH and already include the browser system packages.
+    if [[ "$(uname -s)" == Linux && -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]]; then
         playwright_install_args=(--with-deps "${playwright_install_args[@]}")
     fi
     mise exec -- pnpm exec playwright install "${playwright_install_args[@]}"
