@@ -16,6 +16,8 @@
 - Every app submits the initial dense exchange-rate cache rebuild as unrecorded, best-effort runner work. Exchange-rate loads rebuild that cache and backfill missing transaction `amount_usd` after every non-canceled attempt.
 - Built-in Frankfurter-file startup gives the initial cache read 15 minutes and retains the ordinary two-minute allowance to load safe progress afterward; API-only, injected, manual, and scheduled loads keep the ordinary short deadline.
 - Runtime resolves the accounting location, encryption key, and connection limit before delegating database open, migration, and read-only inspection mechanics to `store`.
+- Startup opens the database once, read-write. `Options.BeforeMigrate` sees whether the file existed, whether the schema exists and whether migrations are pending on that handle; returning an error closes the database without migrating it or starting the app.
+- Offline validation attaches read-only and does not recover a write-ahead log; a database left by an unclean exit validates after its next normal start.
 - Runtime wires the shared reference lease for selected and entity flow reports. Each report reads aggregates, household config and the inflation index in one DuckDB transaction.
 - Runtime registers the production household config definitions, currently `inflation-index`, `navigation` and `default-page`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
 - Runtime connects recurring's reference resolver and read-only transaction projector after both services are constructed.
