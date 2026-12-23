@@ -16,7 +16,7 @@
 - Member reads the exact member by stable route ID before scoping transactions by that ID and displaying its current name; route changes abort obsolete reads and explicit list edits reuse the resolved identity. It waits for the current name and template together on bare re-entry.
 
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.
-- Overview and custom pages (`/pages/:pageId`) render through `StoredPage` and let their widgets read URL inputs from standard query keys; the definition supplies only the title and loading shows skeletons rather than a default.
+- Overview and custom pages (`/pages/:pageId`) render through `StoredPage` and let their widgets read URL inputs from standard query keys; the definition supplies the title and header, and loading shows skeletons rather than a default.
 - Accounts, Categories, Members, Recurring, Tags and Templates render through `StoredPage` and reserve the roomy toolbar while the definition loads. Native management lists keep control edits explicit while cached defaults refresh.
 - Transactions renders the definition title, falling back to the built-in title while it loads, draws the definition's header and offers the toolbar slot to a loaded definition's primary widget.
 - Native routes read their definition through `page-definitions`; headers render before it loads. Transactions and Member keep the browser mounted and defer bare-URL prefill and list reads until the definition refreshes. Overlay changes stay within the same list visit.
