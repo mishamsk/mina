@@ -131,15 +131,14 @@ func newLocalClientSessionFactory(stdin io.Reader, stderr io.Writer) clientcli.L
 		if err != nil {
 			return clientcli.LocalSession{}, err
 		}
-		created, err := confirmDatabaseCreation(cmd.Context(), stdin, stderr, cfg, assumeYes)
-		if err != nil {
+		if err := confirmDatabaseCreation(cmd.Context(), stdin, stderr, cfg, assumeYes); err != nil {
 			return clientcli.LocalSession{}, err
 		}
 
 		appInstance, err := runtime.New(cmd.Context(), cfg, runtime.Options{
 			ExecutionProfile: runtime.ExecutionProfileOneShot,
 			HTTP:             runtime.HTTPConfig{ErrorLog: stderr},
-			BeforeMigrate:    startupGate(stdin, stderr, cfg, created, assumeYes, false),
+			BeforeMigrate:    startupGate(stdin, stderr, cfg, assumeYes, false),
 		})
 		if err != nil {
 			return clientcli.LocalSession{}, fmt.Errorf("startup error: %w", err)
@@ -485,11 +484,10 @@ func serve(
 			ErrorLog:   stderr,
 		},
 	}
-	created, err := confirmDatabaseCreation(ctx, stdin, stderr, cfg, assumeYes)
-	if err != nil {
+	if err := confirmDatabaseCreation(ctx, stdin, stderr, cfg, assumeYes); err != nil {
 		return err
 	}
-	runtimeOpts.BeforeMigrate = startupGate(stdin, stderr, cfg, created, assumeYes, seedDemo)
+	runtimeOpts.BeforeMigrate = startupGate(stdin, stderr, cfg, assumeYes, seedDemo)
 	listener, err := net.Listen("tcp", net.JoinHostPort(cfg.Serve.Host, strconv.Itoa(cfg.Serve.Port)))
 	if err != nil {
 		return fmt.Errorf("listen error: %w", err)
@@ -562,14 +560,13 @@ func openAccessLog(stderr io.Writer, path string, quiet bool) (io.Writer, func()
 }
 
 func migrate(ctx context.Context, stdin io.Reader, stderr io.Writer, cfg appconfig.Config, assumeYes bool) error {
-	created, err := confirmDatabaseCreation(ctx, stdin, stderr, cfg, assumeYes)
-	if err != nil {
+	if err := confirmDatabaseCreation(ctx, stdin, stderr, cfg, assumeYes); err != nil {
 		return err
 	}
 	appInstance, err := runtime.New(ctx, cfg, runtime.Options{
 		ExecutionProfile: runtime.ExecutionProfileMigration,
 		HTTP:             runtime.HTTPConfig{ErrorLog: stderr},
-		BeforeMigrate:    startupGate(stdin, stderr, cfg, created, assumeYes, false),
+		BeforeMigrate:    startupGate(stdin, stderr, cfg, assumeYes, false),
 	})
 	if err != nil {
 		return fmt.Errorf("startup error: %w", err)
@@ -612,19 +609,19 @@ func confirmDatabaseCreation(
 	stderr io.Writer,
 	cfg appconfig.Config,
 	assumeYes bool,
-) (bool, error) {
+) error {
 	if cfg.DatabasePath == "" {
-		return false, nil
+		return nil
 	}
 	_, err := os.Stat(cfg.DatabasePath)
 	if err == nil {
-		return false, nil
+		return nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("stat database path: %w", err)
+		return fmt.Errorf("stat database path: %w", err)
 	}
 	if assumeYes {
-		return true, nil
+		return nil
 	}
 
 	if _, err := fmt.Fprintf(
@@ -632,32 +629,31 @@ func confirmDatabaseCreation(
 		"database %s does not exist; create it? [y/N]: ",
 		cfg.DatabasePath,
 	); err != nil {
-		return false, err
+		return err
 	}
 	answer, err := readConfirmation(ctx, stdin)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if answer {
-		return true, nil
+		return nil
 	}
 
-	return false, errors.New("database creation not confirmed")
+	return errors.New("database creation not confirmed")
 }
 
-// startupGate guards a database file that existed before this command: it
+// startupGate guards a database file that existed before startup opened it: it
 // refuses demo seeding into an existing accounting schema and asks before
 // applying pending migrations.
 func startupGate(
 	stdin io.Reader,
 	stderr io.Writer,
 	cfg appconfig.Config,
-	created bool,
 	assumeYes bool,
 	seedDemo bool,
 ) func(context.Context, runtime.DatabaseState) error {
 	return func(ctx context.Context, state runtime.DatabaseState) error {
-		if cfg.DatabasePath == "" || created {
+		if !state.ExistingFile {
 			return nil
 		}
 		if seedDemo && state.SchemaExists {

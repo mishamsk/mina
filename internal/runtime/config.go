@@ -37,12 +37,14 @@ type Options struct {
 	Operations       OperationConfig
 	Dependencies     Dependencies
 	// BeforeMigrate, when set, inspects the opened database before migration.
-	// An error stops startup and closes the database before anything is written.
+	// An error closes the database without migrating it or starting the app.
 	BeforeMigrate func(context.Context, DatabaseState) error
 }
 
 // DatabaseState describes the opened accounting database before migration.
 type DatabaseState struct {
+	// ExistingFile reports whether the database file existed before this open; it is false for in-memory state.
+	ExistingFile      bool
 	SchemaExists      bool
 	PendingMigrations bool
 }

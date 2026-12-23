@@ -115,7 +115,12 @@ func newApp(
 	if err != nil {
 		return nil, err
 	}
+	existingFile := false
 	if cfg.DatabasePath != "" {
+		existingFile, err = databaseFileExists(cfg.DatabasePath)
+		if err != nil {
+			return nil, err
+		}
 		if err := prepareDatabasePath(cfg.DatabasePath); err != nil {
 			return nil, err
 		}
@@ -127,7 +132,7 @@ func newApp(
 	}
 
 	if opts.BeforeMigrate != nil {
-		state, err := inspectDatabase(ctx, appDB)
+		state, err := inspectDatabase(ctx, appDB, existingFile)
 		if err != nil {
 			return nil, closeAppDBAfterError(appDB, err)
 		}
@@ -981,7 +986,19 @@ func prepareDatabasePath(path string) error {
 	return nil
 }
 
-func inspectDatabase(ctx context.Context, appDB *store.AppDB) (DatabaseState, error) {
+func databaseFileExists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("stat database path: %w", err)
+	}
+
+	return false, nil
+}
+
+func inspectDatabase(ctx context.Context, appDB *store.AppDB, existingFile bool) (DatabaseState, error) {
 	schemaExists, err := store.AccountingLocationExists(ctx, appDB)
 	if err != nil {
 		return DatabaseState{}, err
@@ -991,7 +1008,7 @@ func inspectDatabase(ctx context.Context, appDB *store.AppDB) (DatabaseState, er
 		return DatabaseState{}, err
 	}
 
-	return DatabaseState{SchemaExists: schemaExists, PendingMigrations: pending}, nil
+	return DatabaseState{ExistingFile: existingFile, SchemaExists: schemaExists, PendingMigrations: pending}, nil
 }
 
 func closeAppDBAfterError(appDB *store.AppDB, err error) error {
