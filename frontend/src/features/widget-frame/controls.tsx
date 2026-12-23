@@ -53,10 +53,7 @@ export const ControlsWidget = ({
     [setTargets, widgetId],
   );
   return (
-    <WidgetFrame
-      title="Search and filters"
-      className="flex min-w-0 flex-col gap-3"
-    >
+    <WidgetFrame title="Controls" className="flex min-w-0 flex-col gap-3">
       <div ref={register} />
     </WidgetFrame>
   );

@@ -588,9 +588,11 @@ test("stored account defaults clear explicitly across reload and history", async
       title: "Accounts",
       primary_widget: "list",
       widgets: [
+        { id: "controls", kind: "controls", area: "header", config: {} },
         {
           id: "list",
           kind: "account_list",
+          controls: "controls",
           config: {
             account_type: ["owned", "party"],
             hide_zero_balances: true,
