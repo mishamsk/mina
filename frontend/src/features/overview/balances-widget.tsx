@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 
 import { ErrorState } from "@/components/error-state";
@@ -11,6 +11,7 @@ import {
   ApproximateUsdAmount,
   sumDecimalStrings,
 } from "@/features/ledger";
+import { WidgetFrame } from "@/features/widget-frame";
 import type { BalanceRow as BalanceSnapshotRow } from "@/store";
 
 import { UnconvertedNote } from "./unconverted-note";
@@ -260,7 +261,6 @@ const BalanceGroups = ({
 
 /** The `balances` kind: owned and party balances grouped by account type and FQN root. */
 export const BalancesWidget = () => {
-  const titleId = useId();
   const balances = useBalancesResource();
   const snapshot = balances.snapshot;
   const groups = useMemo(
@@ -269,16 +269,10 @@ export const BalancesWidget = () => {
   );
 
   return (
-    <section
+    <WidgetFrame
+      title="Balances"
       className="@container flex min-w-0 flex-col gap-3"
-      aria-labelledby={titleId}
     >
-      <h2
-        id={titleId}
-        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
-      >
-        Balances
-      </h2>
       {balances.errorMessage ? (
         <ErrorState
           message="Balances could not be loaded."
@@ -291,6 +285,6 @@ export const BalancesWidget = () => {
       ) : balances.errorMessage ? null : (
         <BalancesSkeleton />
       )}
-    </section>
+    </WidgetFrame>
   );
 };

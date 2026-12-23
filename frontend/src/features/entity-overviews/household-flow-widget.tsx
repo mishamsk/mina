@@ -1,9 +1,10 @@
 import { Reload } from "pixelarticons/react";
-import { useContext, useId } from "react";
+import { useContext } from "react";
 
 import { fetchEntityOverview, type HouseholdFlowDataset } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WidgetFrame } from "@/features/widget-frame";
 import type {
   FlowReportWidgetConfig,
   WidgetProps,
@@ -55,7 +56,10 @@ export const FlowReportWidget = (
   if (!entity) return null;
   const { query, request, report, setFlowReportDataset } = entity;
   return (
-    <div className="@container min-w-0 space-y-6">
+    <WidgetFrame
+      title={metricLabel(report.dataset)}
+      className="@container min-w-0 space-y-6"
+    >
       <FlowReportTopLine dataset={report.dataset} />
       <FlowReportVisualization
         categoriesUnavailable={
@@ -80,7 +84,7 @@ export const FlowReportWidget = (
           report.scope.fqn,
         ])}
       />
-    </div>
+    </WidgetFrame>
   );
 };
 
@@ -126,7 +130,6 @@ const HouseholdFlowWidget = ({
   pageId,
   widgetId,
 }: WidgetProps<FlowReportWidgetConfig>) => {
-  const titleId = useId();
   const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
   const dataset = flow.snapshot?.dataset;
   const scope = dataset?.configuration.scope;
@@ -146,17 +149,11 @@ const HouseholdFlowWidget = ({
         : "Household net flow";
 
   return (
-    <section
+    <WidgetFrame
+      title={heading}
       className="@container flex flex-col gap-3"
-      aria-labelledby={titleId}
       data-testid="overview-flow-report"
     >
-      <h2
-        id={titleId}
-        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
-      >
-        {heading}
-      </h2>
       {scope && <SelectionLists scope={scope} />}
       {flow.errorMessage ? (
         <div
@@ -208,6 +205,6 @@ const HouseholdFlowWidget = ({
       ) : flow.errorMessage ? null : (
         <FlowReportSkeleton selected={selected} />
       )}
-    </section>
+    </WidgetFrame>
   );
 };

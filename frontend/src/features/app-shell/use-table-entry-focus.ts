@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { useLocation } from "react-router";
 
 import { transactionDetailParams } from "@/features/ledger/transaction-page-position";
+import { WidgetIdContext } from "@/features/overlay-focus";
+import { PrimaryWidgetContext } from "@/features/widget-url";
 import type { RovingRowsEntryFocus } from "@/hooks/use-roving-rows";
 
 import { hasActiveOverlay } from "./global-shortcuts";
@@ -33,6 +35,7 @@ const isTableEntryFocusEligible = (): boolean => {
   return false;
 };
 
+/** A table's page-entry focus attempt; a hosted table takes one only as its page's primary widget. */
 export const useTableEntryFocus = ({
   identity,
   initialResultReady,
@@ -41,19 +44,25 @@ export const useTableEntryFocus = ({
   readonly identity?: string;
   readonly initialResultReady: boolean;
   readonly rowIndex?: number;
-}): RovingRowsEntryFocus => {
+}): RovingRowsEntryFocus | undefined => {
   const location = useLocation();
+  const widgetId = useContext(WidgetIdContext);
+  const primary = useContext(PrimaryWidgetContext);
   const entryIdentity = identity
     ? `${location.pathname}:${identity}`
     : location.pathname;
+  const takesEntry = widgetId === undefined || widgetId === primary;
 
   return useMemo(
-    () => ({
-      identity: entryIdentity,
-      initialResultReady,
-      isEligible: isTableEntryFocusEligible,
-      rowIndex,
-    }),
-    [entryIdentity, initialResultReady, rowIndex],
+    () =>
+      takesEntry
+        ? {
+            identity: entryIdentity,
+            initialResultReady,
+            isEligible: isTableEntryFocusEligible,
+            rowIndex,
+          }
+        : undefined,
+    [entryIdentity, initialResultReady, rowIndex, takesEntry],
   );
 };

@@ -26,8 +26,8 @@ type decodedPage struct {
 	configs []widgetConfig
 }
 
-// Decode checks one complete page definition document — JSON shape, nulls, unknown properties, IDs, title, widget
-// kinds, configurations and composition — without consulting stored entities. Relative filter dates resolve against now.
+// Decode checks one complete page definition document — JSON shape, nulls, unknown properties, IDs, title, header,
+// widget kinds, switches, configurations and composition — without consulting stored entities. Relative filter dates resolve against now.
 // A rejection is an invalid request whose message starts with the indexed field, such as widgets[0].config.period_count.
 func Decode(data []byte, now time.Time) (Definition, error) {
 	page, err := decode(data, now)
@@ -54,7 +54,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
 	}
 	root := object{values: values}
-	if err := root.only("id", "title", "scope", "primary_widget", "widgets"); err != nil {
+	if err := root.only("id", "title", "header", "scope", "primary_widget", "widgets"); err != nil {
 		return decodedPage{}, err
 	}
 	id, err := root.text("id", true)
@@ -67,12 +67,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if slices.Contains(builtinPageIDs, *id) && !catalogued(*id) {
 		return decodedPage{}, invalid("id", fmt.Sprintf("page %q does not accept a stored definition", *id))
 	}
-	title, err := root.text("title", true)
+	title, err := root.plainText("title")
 	if err != nil {
 		return decodedPage{}, err
-	}
-	if strings.TrimSpace(*title) == "" || strings.ContainsFunc(*title, unicode.IsControl) {
-		return decodedPage{}, invalid("title", "must be nonblank plain text")
 	}
 	scope, err := decodePageScope(root, *id)
 	if err != nil {
@@ -94,7 +91,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 			Config json.RawMessage `json:"config"`
 		} `json:"widgets"`
 	}
-	page := decodedPage{Definition: Definition{ID: *id, Title: *title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}}
+	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}}
 	for index, item := range items {
 		widget, config, err := decodeWidget(fmt.Sprintf("widgets[%d]", index), item, *id, scope, now)
 		if err != nil {
@@ -113,6 +110,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
 	if err := checkPlacement(page); err != nil {
+		return decodedPage{}, err
+	}
+	if page.Header, err = decodeHeader(root, page); err != nil {
 		return decodedPage{}, err
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -137,7 +137,7 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 		return Widget{}, nil, invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
-	if err := widget.only("id", "kind", "width", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "show_header", "show_add", "fill", "scope", "config"); err != nil {
 		return Widget{}, nil, err
 	}
 	id, err := widget.text("id", true)
@@ -174,7 +174,143 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 	if err != nil {
 		return Widget{}, nil, err
 	}
-	return Widget{ID: *id, Kind: *kind, Width: width, Scope: binding}, decoded, nil
+	switches, err := decodeSwitches(widget, *kind, decoded, width)
+	if err != nil {
+		return Widget{}, nil, err
+	}
+	switches.ID, switches.Kind, switches.Width, switches.Scope = *id, *kind, width, binding
+	return switches, decoded, nil
+}
+
+// decodeSwitches reads show_header, which every kind takes, and show_add and fill, which only editors take; fill also
+// fits account_register and needs full width.
+func decodeSwitches(widget object, kind string, config widgetConfig, width *string) (Widget, error) {
+	var decoded Widget
+	var err error
+	for _, flag := range []struct {
+		key   string
+		value **bool
+		takes bool
+	}{
+		{"show_header", &decoded.ShowHeader, true},
+		{"show_add", &decoded.ShowAdd, editorKind(kind, config)},
+		{"fill", &decoded.Fill, editorKind(kind, config) || kind == "account_register"},
+	} {
+		if *flag.value, err = widget.boolean(flag.key); err != nil {
+			return Widget{}, err
+		}
+		if *flag.value != nil && !flag.takes {
+			return Widget{}, invalid(widget.field(flag.key), "is not supported by "+describeKind(kind, config))
+		}
+	}
+	if decoded.Fill != nil && *decoded.Fill && width != nil && *width != "full" {
+		return Widget{}, invalid(widget.field("fill"), "needs full width")
+	}
+	return decoded, nil
+}
+
+// describeKind names a widget's kind, and the form of a transactions widget, for messages.
+func describeKind(kind string, config widgetConfig) string {
+	if _, preview := config.(transactionsPreviewConfig); preview {
+		return "a transactions preview"
+	}
+	return kind
+}
+
+var headerEditors = []string{"transaction", "template", "recurring"}
+
+// decodeHeader reads the optional page header and its optional action.
+func decodeHeader(root object, page decodedPage) (*Header, error) {
+	header, ok, err := root.optionalObject("header")
+	if err != nil || !ok {
+		return nil, err
+	}
+	if err := header.only("action"); err != nil {
+		return nil, err
+	}
+	action, ok, err := header.optionalObject("action")
+	if err != nil || !ok {
+		return &Header{}, err
+	}
+	if err := action.only("label", "target"); err != nil {
+		return nil, err
+	}
+	label, err := action.plainText("label")
+	if err != nil {
+		return nil, err
+	}
+	target, err := action.object("target")
+	if err != nil {
+		return nil, err
+	}
+	decoded, err := decodeActionTarget(target, page)
+	if err != nil {
+		return nil, err
+	}
+	return &Header{Action: &HeaderAction{Label: label, Target: decoded}}, nil
+}
+
+// decodeActionTarget reads exactly one of an app editor, the create command of a management list on the page, or an
+// in-app path or https link; each takes only its own keys.
+func decodeActionTarget(target object, page decodedPage) (ActionTarget, error) {
+	named := slices.DeleteFunc([]string{"editor", "widget", "link"}, func(key string) bool { return target.values[key] == nil })
+	if len(named) != 1 {
+		return ActionTarget{}, invalid(target.path, "must name exactly one of editor, widget or link")
+	}
+	// text reads the target's only key and checks its value.
+	text := func(key string, valid func(string) bool, message string) (*string, error) {
+		if err := target.only(key); err != nil {
+			return nil, err
+		}
+		value, err := target.text(key, true)
+		if err == nil && !valid(*value) {
+			err = invalid(target.field(key), message)
+		}
+		return value, err
+	}
+	var decoded ActionTarget
+	var err error
+	switch named[0] {
+	case "editor":
+		decoded.Editor, err = text("editor", func(editor string) bool { return slices.Contains(headerEditors, editor) }, "must be transaction, template or recurring")
+	case "link":
+		decoded.Link, err = text("link", validLink, "must be an in-app path starting with / or an https URL")
+	default:
+		err = decoded.decodeWidgetTarget(target, page)
+	}
+	if err != nil {
+		return ActionTarget{}, err
+	}
+	return decoded, nil
+}
+
+func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage) error {
+	if err := target.only("widget", "command"); err != nil {
+		return err
+	}
+	var err error
+	if decoded.Widget, err = target.text("widget", true); err != nil {
+		return err
+	}
+	if decoded.Command, err = target.text("command", true); err != nil {
+		return err
+	}
+	if *decoded.Command != "create" {
+		return invalid(target.field("command"), "must be create")
+	}
+	index := slices.IndexFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *decoded.Widget })
+	if index < 0 {
+		return invalid(target.field("widget"), "must name a widget on the page")
+	}
+	if kind := page.Widgets[index].Kind; !slices.Contains(editorListKinds, kind) {
+		return invalid(target.field("widget"), describeKind(kind, page.configs[index])+" has no create command; only management lists do")
+	}
+	return nil
+}
+
+// validLink accepts an in-app path or an https URL, which excludes script URLs.
+func validLink(link string) bool {
+	return strings.HasPrefix(link, "/") || strings.HasPrefix(link, "https://")
 }
 
 // decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,
@@ -424,6 +560,40 @@ func (o object) text(key string, required bool) (*string, error) {
 		return nil, invalid(o.field(key), "must be a string")
 	}
 	return &text, nil
+}
+
+// plainText reads a required nonblank string without control characters.
+func (o object) plainText(key string) (string, error) {
+	text, err := o.text(key, true)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(*text) == "" || strings.ContainsFunc(*text, unicode.IsControl) {
+		return "", invalid(o.field(key), "must be nonblank plain text")
+	}
+	return *text, nil
+}
+
+// optionalObject reads an optional object property; ok reports whether it is present.
+func (o object) optionalObject(key string) (object, bool, error) {
+	if _, ok, err := o.present(key, false); err != nil || !ok {
+		return object{}, false, err
+	}
+	nested, err := o.object(key)
+	return nested, err == nil, err
+}
+
+// boolean reads an optional boolean property; nil means omitted.
+func (o object) boolean(key string) (*bool, error) {
+	value, ok, err := o.present(key, false)
+	if err != nil || !ok {
+		return nil, err
+	}
+	flag, isBool := value.(bool)
+	if !isBool {
+		return nil, invalid(o.field(key), "must be a boolean")
+	}
+	return &flag, nil
 }
 
 func (o object) integer(key string, required bool) (*int, error) {

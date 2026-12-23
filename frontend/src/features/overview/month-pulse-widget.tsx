@@ -2,6 +2,7 @@ import { ErrorState } from "@/components/error-state";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApproximateUsdAmount } from "@/features/ledger";
+import { WidgetFrame } from "@/features/widget-frame";
 import { localYearMonth } from "@/utils/date";
 
 import { UnconvertedNote } from "./unconverted-note";
@@ -66,10 +67,7 @@ export const MonthPulseWidget = () => {
   const snapshot = pulse.snapshot;
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase">
-        {monthLabel(month)}
-      </h2>
+    <WidgetFrame title={monthLabel(month)} className="flex flex-col gap-3">
       {pulse.errorMessage ? (
         <ErrorState
           message="Month totals could not be loaded."
@@ -93,6 +91,6 @@ export const MonthPulseWidget = () => {
       ) : pulse.errorMessage ? null : (
         <PulseSkeleton />
       )}
-    </div>
+    </WidgetFrame>
   );
 };

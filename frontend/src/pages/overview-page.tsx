@@ -11,7 +11,6 @@ export const OverviewPage = () => {
     <UrlInputsContext value>
       <StoredPage
         resource={page}
-        layout="document"
         fallbackTitle="Overview"
         titleId="overview-title"
         eyebrow="Household pulse"

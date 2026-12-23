@@ -175,7 +175,11 @@ test("overview balance opens the account standing", async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(`/accounts/${account.account_id}$`));
   await expect(
-    page.getByRole("heading", { exact: true, name: "Chase:Sapphire" }),
+    page.getByRole("heading", {
+      exact: true,
+      level: 1,
+      name: "Chase:Sapphire",
+    }),
   ).toBeVisible();
 });
 

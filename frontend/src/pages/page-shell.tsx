@@ -1,46 +1,39 @@
 import { type ReactNode, type Ref, useMemo, useState } from "react";
 
-import type { PageScope } from "@/api";
+import type { PageHeaderAction as Action, PageScope } from "@/api";
 import {
   PageHeader,
   PageHeaderSlotsContext,
   PageTitleSlotContext,
 } from "@/features/app-shell";
 import type { PageResource } from "@/features/page-definitions";
+import { PageCommandsContext, usePageCommands } from "@/features/widget-frame";
+import { fillsScreen } from "@/features/widget-host";
 import type { ResolvedScope } from "@/models/page-definition";
 
-import { browserPageClassName, StoredPageWidgets } from "./stored-page-widgets";
-
-/**
- * `document` grows with its content and scrolls the page. `fixed` bounds roomy shells to the canvas so the primary fills
- * the rest and scrolls inside itself, and scrolls the page only when too little room is left. Compact shells always use
- * document flow.
- */
-export type PageLayout = "document" | "fixed";
-
-const layoutClassName: Record<PageLayout, string> = {
-  document: "flex flex-col gap-6",
-  fixed: browserPageClassName,
-};
+import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 interface PageFrameProps {
   readonly children: ReactNode;
   readonly eyebrow?: string;
   readonly help?: ReactNode;
-  readonly layout: PageLayout;
   readonly title: ReactNode;
   readonly titleClassName?: string;
   readonly titleId: string;
   readonly titleRef?: Ref<HTMLHeadingElement>;
 }
 
-/** The header, with slots for the primary and a title slot when asked, above the page's content. */
+/**
+ * The header with its configured action, a toolbar slot for the primary and a title slot when asked, above the page's
+ * content. A page with a `fill` widget takes the roomy screen-height frame; any other scrolls as a document.
+ */
 const PageFrame = ({
+  action,
   children,
   entityTitle = false,
   eyebrow,
+  fills = false,
   help,
-  layout,
   primary,
   title,
   titleClassName,
@@ -48,20 +41,27 @@ const PageFrame = ({
   titleRef,
   toolbarLoading,
 }: PageFrameProps & {
+  readonly action?: Action;
   readonly entityTitle?: boolean;
+  readonly fills?: boolean;
   readonly primary: string | undefined;
   readonly toolbarLoading?: boolean;
 }) => {
-  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [titleSlot, setTitleSlot] = useState<HTMLSpanElement | null>(null);
+  const [commands, setCommands] = usePageCommands();
   const headerSlots = useMemo(
-    () => ({ actions: actionsSlot, toolbar: toolbarSlot }),
-    [actionsSlot, toolbarSlot],
+    () => ({ actions: null, toolbar: toolbarSlot }),
+    [toolbarSlot],
   );
   return (
-    <section className={layoutClassName[layout]} aria-labelledby={titleId}>
+    <section
+      className={fills ? screenPageClassName : "flex flex-col gap-6"}
+      aria-labelledby={titleId}
+    >
       <PageHeader
+        action={action}
+        commands={commands}
         title={title}
         titleClassName={titleClassName}
         titleId={titleId}
@@ -69,18 +69,19 @@ const PageFrame = ({
         titleSlot={entityTitle ? setTitleSlot : undefined}
         eyebrow={eyebrow}
         help={help}
-        actionsSlot={primary === undefined ? undefined : setActionsSlot}
         slotsFor={primary}
         toolbarSlot={primary === undefined ? undefined : setToolbarSlot}
         toolbarLoading={toolbarLoading}
       />
-      <PageHeaderSlotsContext
-        value={primary === undefined ? undefined : headerSlots}
-      >
-        <PageTitleSlotContext value={entityTitle ? titleSlot : undefined}>
-          {children}
-        </PageTitleSlotContext>
-      </PageHeaderSlotsContext>
+      <PageCommandsContext value={setCommands}>
+        <PageHeaderSlotsContext
+          value={primary === undefined ? undefined : headerSlots}
+        >
+          <PageTitleSlotContext value={entityTitle ? titleSlot : undefined}>
+            {children}
+          </PageTitleSlotContext>
+        </PageHeaderSlotsContext>
+      </PageCommandsContext>
     </section>
   );
 };
@@ -97,7 +98,8 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
 /**
  * A page rendered from its definition read: the shell shows the loading skeleton, the failed read with Retry, the
  * deleted page, or the widgets with their notices. The title is the definition's once loaded and the route's fallback
- * before that; a stored title renders verbatim. Only the definition's primary is offered the header slots.
+ * before that; a stored title renders verbatim. The header shows the definition's action, and only its primary is
+ * offered the toolbar slot.
  */
 export const StoredPage = ({
   entity,
@@ -129,7 +131,9 @@ export const StoredPage = ({
   return (
     <PageFrame
       {...frame}
+      action={ready?.definition.header?.action}
       entityTitle={entityTitle}
+      fills={ready ? fillsScreen(ready.definition) : false}
       primary={ready?.definition.primary_widget}
       title={
         ready

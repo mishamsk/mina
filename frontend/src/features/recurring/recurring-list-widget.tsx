@@ -1,4 +1,3 @@
-import { Plus } from "pixelarticons/react";
 import { useEffect, useRef, useState } from "react";
 import {
   createSearchParams,
@@ -15,12 +14,9 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "@/features/app-shell";
+import { WidgetToolbar } from "@/features/app-shell";
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   RecurringListWidgetConfig,
@@ -62,7 +58,6 @@ export const RecurringListWidget = ({
   config,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
-  const controlsInHeader = useControlsInHeader();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -265,18 +260,6 @@ export const RecurringListWidget = ({
     }));
   };
 
-  const newDefinitionAction = (
-    <Button
-      type="button"
-      onClick={(event) => {
-        clearDefinitionFragment();
-        openNewRecurringDefinitionEditor(event.currentTarget);
-      }}
-    >
-      <Plus aria-hidden="true" />
-      New definition
-    </Button>
-  );
   const toolbar = (
     <ReferenceToolbar
       includeHidden={false}
@@ -288,8 +271,19 @@ export const RecurringListWidget = ({
       showIncludeHiddenToggle={false}
     />
   );
-  const body = (
-    <>
+  return (
+    <WidgetFrame
+      title="Recurring"
+      add={{
+        label: "New definition",
+        onAdd: (opener) => {
+          clearDefinitionFragment();
+          openNewRecurringDefinitionEditor(opener);
+        },
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
       {fragmentLookupFailure?.fragmentNavigation ===
       `${location.key}:${location.hash}` ? (
         <div
@@ -349,22 +343,6 @@ export const RecurringListWidget = ({
           setNotice(undefined);
         }}
       />
-    </>
-  );
-
-  return controlsInHeader ? (
-    <>
-      <WidgetActions>{newDefinitionAction}</WidgetActions>
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
-      {body}
-    </>
-  ) : (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
-        {newDefinitionAction}
-      </div>
-      {body}
-    </div>
+    </WidgetFrame>
   );
 };

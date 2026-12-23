@@ -1,11 +1,10 @@
-import { Plus } from "pixelarticons/react";
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { apiErrorMessage, restructureLedgerTags, type Tag } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
-import { Button } from "@/components/ui/button";
+import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
@@ -14,8 +13,8 @@ import {
   readReferenceListFilters,
   referenceListEntry,
   ReferenceToolbar,
-  ReferenceWidgetFrame,
 } from "@/features/reference";
+import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TagListWidgetConfig,
@@ -54,7 +53,6 @@ export const TagListWidget = ({
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const createTagButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotTag = tagsPage.snapshot?.tags.find(
@@ -74,7 +72,7 @@ export const TagListWidget = ({
   const restorePanelOpenerFocus = () => {
     const opener = panelOpenerRef.current;
     panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : createTagButtonRef.current;
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         target.focus({ preventScroll: true });
@@ -130,7 +128,7 @@ export const TagListWidget = ({
   const restoreRestructureOpenerFocus = () => {
     const opener = restructureOpenerRef.current;
     restructureOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : createTagButtonRef.current;
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         focusWithoutTooltip(target, { preventScroll: true });
@@ -174,22 +172,15 @@ export const TagListWidget = ({
   };
 
   return (
-    <ReferenceWidgetFrame
+    <WidgetFrame
       title="Tags"
-
-      action={
-        <Button
-          ref={createTagButtonRef}
-          type="button"
-          onClick={(event) => {
-            openCreatePanel(event.currentTarget);
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New tag
-        </Button>
-      }
-      toolbar={
+      add={{
+        label: "New tag",
+        onAdd: openCreatePanel,
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>
         <ReferenceToolbar
           includeHidden={includeHidden}
           search={search}
@@ -203,8 +194,7 @@ export const TagListWidget = ({
           toggleOffTooltip="Include hidden tags"
           toggleOnTooltip="Hide hidden tags"
         />
-      }
-    >
+      </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <TagsPageContent
           entry={referenceListEntry(config, tagsPage)}
@@ -251,6 +241,6 @@ export const TagListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </ReferenceWidgetFrame>
+    </WidgetFrame>
   );
 };

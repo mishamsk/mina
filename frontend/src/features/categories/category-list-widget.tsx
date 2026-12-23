@@ -1,4 +1,3 @@
-import { Plus } from "pixelarticons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -10,7 +9,6 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -18,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
@@ -27,8 +26,8 @@ import {
   referenceKeys,
   referenceListEntry,
   ReferenceToolbar,
-  ReferenceWidgetFrame,
 } from "@/features/reference";
+import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   CategoryListWidgetConfig,
@@ -84,7 +83,6 @@ export const CategoryListWidget = ({
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const createCategoryButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const categoriesSnapshot = categoriesPage.snapshot;
@@ -162,9 +160,7 @@ export const CategoryListWidget = ({
   const restorePanelOpenerFocus = () => {
     const opener = panelOpenerRef.current;
     panelOpenerRef.current = null;
-    const target = opener?.isConnected
-      ? opener
-      : createCategoryButtonRef.current;
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         if (
@@ -221,9 +217,7 @@ export const CategoryListWidget = ({
   const restoreRestructureOpenerFocus = () => {
     const opener = restructureOpenerRef.current;
     restructureOpenerRef.current = null;
-    const target = opener?.isConnected
-      ? opener
-      : createCategoryButtonRef.current;
+    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         focusWithoutTooltip(target, { preventScroll: true });
@@ -267,22 +261,15 @@ export const CategoryListWidget = ({
   };
 
   return (
-    <ReferenceWidgetFrame
+    <WidgetFrame
       title="Categories"
-
-      action={
-        <Button
-          ref={createCategoryButtonRef}
-          type="button"
-          onClick={(event) => {
-            openCreatePanel(event.currentTarget);
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New category
-        </Button>
-      }
-      toolbar={
+      add={{
+        label: "New category",
+        onAdd: openCreatePanel,
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>
         <ReferenceToolbar
           extraControls={
             <div className="flex flex-col gap-1">
@@ -319,8 +306,7 @@ export const CategoryListWidget = ({
           toggleOffTooltip="Include hidden categories"
           toggleOnTooltip="Hide hidden categories"
         />
-      }
-    >
+      </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <CategoriesPageContent
           entry={referenceListEntry(config, categoriesPage)}
@@ -369,6 +355,6 @@ export const CategoryListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </ReferenceWidgetFrame>
+    </WidgetFrame>
   );
 };

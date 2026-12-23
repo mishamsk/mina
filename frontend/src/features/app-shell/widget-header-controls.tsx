@@ -5,10 +5,6 @@ import { MobileTableControls } from "@/components/mobile-table-controls";
 
 import { PageHeaderSlotsContext } from "./page-header-slots";
 
-/** Whether this widget's actions and toolbar render in the page header rather than in its own block. */
-export const useControlsInHeader = (): boolean =>
-  useContext(PageHeaderSlotsContext) !== undefined;
-
 /** A widget's header actions: in the page header when it is offered the slots, otherwise in place. */
 export const WidgetActions = ({
   children,

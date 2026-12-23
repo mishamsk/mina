@@ -417,3 +417,26 @@ test("a custom page reads its scope from the page address", async ({
   );
   await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
 });
+
+test("a custom page header action opens the transaction editor", async ({
+  page,
+}) => {
+  await putPage(page, {
+    id: "custom_e2e_desk",
+    title: "E2E Desk",
+    header: {
+      action: { label: "Record spend", target: { editor: "transaction" } },
+    },
+    widgets: [{ id: "funds", kind: "balances", config: {} }],
+  });
+  await page.goto("/pages/custom_e2e_desk");
+  const launcher = page
+    .locator("header")
+    .getByRole("button", { name: "Record spend" });
+  await launcher.click();
+  const editor = page.getByRole("dialog", { name: "Transaction editor" });
+  await expect(editor).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+});

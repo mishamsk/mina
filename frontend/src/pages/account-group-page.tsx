@@ -11,7 +11,7 @@ import { FqnPath } from "@/features/ledger";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 const AccountGroupPageError = ({ message }: { readonly message: string }) => (
   <section className={fixedPageClassName}>
@@ -36,10 +36,13 @@ export const AccountGroupPage = () => {
 
   return (
     <section
-      className={fixedPageClassName}
+      className={screenPageClassName}
       aria-labelledby="account-group-title"
     >
       <PageHeader
+        action={
+          page.status === "ready" ? page.definition.header?.action : undefined
+        }
         title={
           <FqnPath
             value={prefix}

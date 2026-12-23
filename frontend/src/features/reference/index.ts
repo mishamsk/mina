@@ -23,4 +23,3 @@ export {
   ReferenceTree,
   referenceTreeRows,
 } from "./reference-tree";
-export { ReferenceWidgetFrame } from "./reference-widget-frame";

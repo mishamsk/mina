@@ -12,7 +12,7 @@ import {
 } from "@/features/reference";
 
 import {
-  browserPageClassName,
+  screenPageClassName,
   StoredPageWidgets,
   useBrowserPageDefinition,
 } from "./stored-page-widgets";
@@ -76,8 +76,11 @@ const MemberDetail = ({
 
   const member = current?.member;
   return (
-    <section className={browserPageClassName} aria-labelledby="member-title">
+    <section className={screenPageClassName} aria-labelledby="member-title">
       <PageHeader
+        action={
+          page.status === "ready" ? page.definition.header?.action : undefined
+        }
         title={member?.name ?? "Member"}
         titleId="member-title"
         titleClassName="normal-case"

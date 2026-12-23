@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1586,6 +1586,7 @@ export type PageDefinition = {
      * Nonblank plain-text heading.
      */
     title: string;
+    header?: PageHeader;
     scope?: PageScope;
     /**
      * ID of a widget on the page that owns the page's unprefixed URL parameters.
@@ -1650,6 +1651,63 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
+ * Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+ */
+export type PageWidgetShowHeader = boolean;
+
+/**
+ * Whether a management list or the full browser draws its own add button; defaults to true.
+ */
+export type PageWidgetShowAdd = boolean;
+
+/**
+ * Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+ */
+export type PageWidgetFill = boolean;
+
+/**
+ * The page header beside its title.
+ */
+export type PageHeader = {
+    action?: PageHeaderAction;
+};
+
+/**
+ * The header's one button. Editor and widget targets draw as a New button, a link as an outline link.
+ */
+export type PageHeaderAction = {
+    /**
+     * Nonblank plain text.
+     */
+    label: string;
+    target: PageHeaderActionTarget;
+};
+
+export type PageHeaderActionTarget = PageEditorActionTarget | PageWidgetActionTarget | PageLinkActionTarget;
+
+/**
+ * Opens that app editor for a new item, as `n` or the command palette does.
+ */
+export type PageEditorActionTarget = {
+    editor: 'transaction' | 'template' | 'recurring';
+};
+
+/**
+ * Does what a management list's own add button does; disabled until that widget has loaded.
+ */
+export type PageWidgetActionTarget = {
+    widget: PageWidgetId;
+    command: 'create';
+};
+
+/**
+ * An in-app path starting with `/` or an `https` URL.
+ */
+export type PageLinkActionTarget = {
+    link: string;
+};
+
+/**
  * `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
  */
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
@@ -1661,6 +1719,7 @@ export type FlowReportPageWidget = {
     id: PageWidgetId;
     kind: 'flow_report';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
     scope?: PageWidgetScope;
     config: FlowReportWidgetConfig;
 };
@@ -1672,6 +1731,7 @@ export type BalancesPageWidget = {
     id: PageWidgetId;
     kind: 'balances';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
     config: EmptyWidgetConfig;
 };
 
@@ -1682,16 +1742,20 @@ export type MonthPulsePageWidget = {
     id: PageWidgetId;
     kind: 'month_pulse';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
     config: EmptyWidgetConfig;
 };
 
 /**
- * Transactions in one of its forms.
+ * Transactions in one of its forms; only the full browser takes `show_add` and `fill`.
  */
 export type TransactionsPageWidget = {
     id: PageWidgetId;
     kind: 'transactions';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     scope?: PageWidgetScope;
     config: TransactionsWidgetConfig;
 };
@@ -1703,6 +1767,7 @@ export type SqlPageWidget = {
     id: PageWidgetId;
     kind: 'sql';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
     config: SqlWidgetConfig;
 };
 
@@ -1798,6 +1863,9 @@ export type AccountListPageWidget = {
     id: PageWidgetId;
     kind: 'account_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: AccountListWidgetConfig;
 };
 
@@ -1830,6 +1898,9 @@ export type CategoryListPageWidget = {
     id: PageWidgetId;
     kind: 'category_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: CategoryListWidgetConfig;
 };
 
@@ -1855,6 +1926,9 @@ export type TagListPageWidget = {
     id: PageWidgetId;
     kind: 'tag_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: TagListWidgetConfig;
 };
 
@@ -1879,6 +1953,9 @@ export type MemberListPageWidget = {
     id: PageWidgetId;
     kind: 'member_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: MemberListWidgetConfig;
 };
 
@@ -1903,6 +1980,9 @@ export type TemplateListPageWidget = {
     id: PageWidgetId;
     kind: 'template_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: TemplateListWidgetConfig;
 };
 
@@ -1923,6 +2003,9 @@ export type RecurringListPageWidget = {
     id: PageWidgetId;
     kind: 'recurring_list';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    show_add?: PageWidgetShowAdd;
+    fill?: PageWidgetFill;
     config: RecurringListWidgetConfig;
 };
 
@@ -1943,6 +2026,7 @@ export type AccountSummaryPageWidget = {
     id: PageWidgetId;
     kind: 'account_summary';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
     scope?: PageWidgetScope;
     config: EmptyWidgetConfig;
 };
@@ -1954,6 +2038,8 @@ export type AccountRegisterPageWidget = {
     id: PageWidgetId;
     kind: 'account_register';
     width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    fill?: PageWidgetFill;
     scope?: PageWidgetScope;
     config: EmptyWidgetConfig;
 };

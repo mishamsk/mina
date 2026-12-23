@@ -1,0 +1,117 @@
+package runtime_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/mishamsk/mina/internal/apptest"
+	"github.com/mishamsk/mina/internal/httpclient"
+)
+
+func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
+	client := apptest.New(t)
+	list := func(id, title, kind, label string) string {
+		return `{"id":"` + id + `","title":"` + title + `","header":{"action":{"label":"` + label + `","target":{"widget":"list","command":"create"}}},` +
+			`"primary_widget":"list","widgets":[{"id":"list","kind":"` + kind + `","show_header":false,"show_add":false,"fill":true,"config":{}}]}`
+	}
+	account := func(id, title, scopeKind, summary string) string {
+		return `{"id":"` + id + `","title":"` + title + `","scope":{"source":"url","entity_kind":"account","scope_kind":"` + scopeKind + `"},"primary_widget":"register","widgets":[` +
+			`{"id":"summary","kind":"account_summary",` + summary + `"scope":{"source":"shell"},"config":{}},` +
+			`{"id":"register","kind":"account_register","show_header":false,"fill":true,"scope":{"source":"shell"},"config":{}}]}`
+	}
+	for id, want := range map[string]string{
+		"recurring":     list("recurring", "Recurring", "recurring_list", "New definition"),
+		"accounts":      list("accounts", "Accounts", "account_list", "New account"),
+		"categories":    list("categories", "Categories", "category_list", "New category"),
+		"tags":          list("tags", "Tags", "tag_list", "New tag"),
+		"members":       list("members", "Members", "member_list", "New member"),
+		"templates":     list("templates", "Templates", "template_list", "New template"),
+		"account":       account("account", "Account", "leaf", ""),
+		"account_group": account("account_group", "Account group", "group", `"show_header":false,`),
+		"transactions": `{"id":"transactions","title":"Transactions","header":{"action":{"label":"New transaction","target":{"editor":"transaction"}}},` +
+			`"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"config":{"form":"full"}}]}`,
+		"member": `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list",` +
+			`"widgets":[{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"scope":{"source":"shell"},"config":{"form":"full"}}]}`,
+		"category": `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"primary_widget":"recent","widgets":[` +
+			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
+			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
+	} {
+		requireDefinition(t, "default "+id, getPage(t, client, id, nil).Definition, want)
+	}
+}
+
+func TestPageSwitchesAndHeaderActionsRoundTripAsWritten(t *testing.T) {
+	client := apptest.New(t)
+	for _, definition := range []string{
+		`{"id":"custom_desk","title":"Desk","header":{"action":{"label":"Record spend","target":{"editor":"transaction"}}},"widgets":[` +
+			`{"id":"recent","kind":"transactions","show_header":false,"config":{"form":"preview","limit":3}}]}`,
+		`{"id":"members","title":"People","header":{"action":{"label":"Add person","target":{"widget":"people","command":"create"}}},"primary_widget":"people",` +
+			`"widgets":[{"id":"people","kind":"member_list","show_header":true,"show_add":false,"fill":false,"config":{}}]}`,
+		`{"id":"transactions","title":"Transactions","header":{"action":{"label":"Guide","target":{"link":"https://example.com/guide?page=1#top"}}},"primary_widget":"list",` +
+			`"widgets":[{"id":"list","kind":"transactions","show_add":true,"fill":true,"config":{"form":"full"}}]}`,
+	} {
+		var page struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(definition), &page); err != nil {
+			t.Fatal(err)
+		}
+		putPage(t, client, page.ID, definition)
+		requireDefinition(t, "read "+page.ID, getPage(t, client, page.ID, nil).Definition, definition)
+	}
+}
+
+func TestPageSwitchesAndHeaderActionsRejectInvalidValues(t *testing.T) {
+	client := apptest.New(t)
+	ctx := context.Background()
+	const valid = `{"id":"custom_desk","title":"Desk","widgets":[{"id":"funds","kind":"balances","config":{}}]}`
+	putPage(t, client, "custom_desk", valid)
+	custom := func(widget, target string) string {
+		header := ""
+		if target != "" {
+			header = `"header":{"action":{"label":"Go","target":` + target + `}},`
+		}
+		return `{"id":"custom_desk","title":"Desk",` + header + `"widgets":[` + widget + `]}`
+	}
+	const funds = `{"id":"funds","kind":"balances","config":{}}`
+	tags := func(widget, target string) string {
+		return `{"id":"tags","title":"Tags","header":{"action":{"label":"New tag","target":` + target + `}},"primary_widget":"list","widgets":[` + widget + `]}`
+	}
+	const tagList = `{"id":"list","kind":"tag_list","config":{}}`
+	for _, testCase := range []struct {
+		name     string
+		id       string
+		body     string
+		fragment string
+	}{
+		{name: "switch not a boolean", body: custom(`{"id":"funds","kind":"balances","show_header":"no","config":{}}`, ""), fragment: "widgets[0].show_header: must be a boolean"},
+		{name: "show_add without an add button", body: custom(`{"id":"funds","kind":"balances","show_add":false,"config":{}}`, ""), fragment: "widgets[0].show_add: is not supported by balances"},
+		{name: "fill on a preview", body: custom(`{"id":"recent","kind":"transactions","fill":true,"config":{"form":"preview","limit":3}}`, ""), fragment: "widgets[0].fill: is not supported by a transactions preview"},
+		{name: "narrow fill", id: "tags", body: tags(`{"id":"list","kind":"tag_list","width":"narrow","fill":true,"config":{}}`, `{"editor":"template"}`), fragment: "widgets[0].fill: needs full width"},
+		{name: "blank label", body: `{"id":"custom_desk","title":"Desk","header":{"action":{"label":" ","target":{"editor":"transaction"}}},"widgets":[` + funds + `]}`, fragment: "header.action.label: must be nonblank plain text"},
+		{name: "target naming nothing", body: custom(funds, `{}`), fragment: "header.action.target: must name exactly one of editor, widget or link"},
+		{name: "target naming two", body: custom(funds, `{"editor":"transaction","link":"/transactions"}`), fragment: "header.action.target: must name exactly one of editor, widget or link"},
+		{name: "unknown editor", body: custom(funds, `{"editor":"account"}`), fragment: "header.action.target.editor: must be transaction, template or recurring"},
+		{name: "command beside an editor", body: custom(funds, `{"editor":"transaction","command":"create"}`), fragment: "header.action.target.command: is not a supported property"},
+		{name: "widget not on the page", id: "tags", body: tags(tagList, `{"widget":"tags","command":"create"}`), fragment: "header.action.target.widget: must name a widget on the page"},
+		{name: "widget without create", body: custom(funds, `{"widget":"funds","command":"create"}`), fragment: "header.action.target.widget: balances has no create command"},
+		{name: "unknown command", id: "tags", body: tags(tagList, `{"widget":"list","command":"delete"}`), fragment: "header.action.target.command: must be create"},
+		{name: "script link", body: custom(funds, `{"link":"javascript:alert(1)"}`), fragment: "header.action.target.link: must be an in-app path starting with / or an https URL"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			id := testCase.id
+			if id == "" {
+				id = "custom_desk"
+			}
+			rejected, err := client.REST().PutPageWithBodyWithResponse(ctx, id, "application/json", strings.NewReader(testCase.body))
+			requireClientResponse(t, "reject "+testCase.name, err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
+			if rejected.JSON400 == nil || rejected.JSON400.Error.Code != httpclient.APIErrorCodeInvalidRequest || !strings.Contains(rejected.JSON400.Error.Message, testCase.fragment) {
+				t.Fatalf("rejection = %s, want invalid_request naming %q", rejected.Body, testCase.fragment)
+			}
+		})
+	}
+	requireDefinition(t, "custom page after rejected writes", getPage(t, client, "custom_desk", nil).Definition, valid)
+}

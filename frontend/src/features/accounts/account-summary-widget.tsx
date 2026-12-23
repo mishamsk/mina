@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { apiErrorMessage, updateLedgerAccount } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AccountDisplayLabel } from "@/features/ledger";
+import { WidgetFrame } from "@/features/widget-frame";
 
 import { type AccountDetail, useAccountDetail } from "./account-detail-context";
 import { AccountGroupSummary } from "./account-group-summary";
@@ -117,35 +119,51 @@ const AccountSummary = ({
   };
 
   if (!header.loading && !header.errorMessage && !header.snapshot) return null;
+  const shown =
+    header.snapshot && !account?.tombstoned_at ? header.snapshot : undefined;
+  // The account's label is the summary's heading, drawn inside its card.
   return (
-    <div
-      className="roomy-shell:-m-1 roomy-shell:max-h-[40%] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 roomy-shell:focus-visible:outline-offset-[-2px] grid auto-rows-max gap-6"
-      aria-label="Account summary"
-      role="region"
+    <WidgetFrame
+      title="Account summary"
+      heading={
+        shown ? (
+          <AccountDisplayLabel
+            account={shown.account}
+            className="text-lg font-semibold sm:text-xl"
+          />
+        ) : null
+      }
+      className="roomy-shell:-m-1 roomy-shell:max-h-[calc(40svh-1rem)] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 roomy-shell:focus-visible:outline-offset-[-2px] grid auto-rows-max gap-6"
       tabIndex={0}
     >
-      {header.loading && !header.snapshot ? <AccountHeaderSkeleton /> : null}
-      {header.errorMessage ? (
-        <AccountPageError
-          message={header.errorMessage}
-          onRetry={header.retry}
-        />
-      ) : null}
-      {account?.tombstoned_at ? (
-        <AccountPageError message="This account has been deleted." />
-      ) : null}
-
-      {header.snapshot && !account?.tombstoned_at ? (
-        <AccountHeader
-          account={header.snapshot.account}
-          balances={header.snapshot.balances}
-          creditLimitHistory={header.snapshot.creditLimitHistory}
-          featuredTogglePending={favoriteTogglePending}
-          onToggleFeatured={() => {
-            void toggleAccountFeatured();
-          }}
-        />
-      ) : null}
-    </div>
+      {(heading) => (
+        <>
+          {header.loading && !header.snapshot ? (
+            <AccountHeaderSkeleton />
+          ) : null}
+          {header.errorMessage ? (
+            <AccountPageError
+              message={header.errorMessage}
+              onRetry={header.retry}
+            />
+          ) : null}
+          {account?.tombstoned_at ? (
+            <AccountPageError message="This account has been deleted." />
+          ) : null}
+          {shown ? (
+            <AccountHeader
+              account={shown.account}
+              balances={shown.balances}
+              creditLimitHistory={shown.creditLimitHistory}
+              featuredTogglePending={favoriteTogglePending}
+              heading={heading}
+              onToggleFeatured={() => {
+                void toggleAccountFeatured();
+              }}
+            />
+          ) : null}
+        </>
+      )}
+    </WidgetFrame>
   );
 };

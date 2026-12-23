@@ -46,44 +46,27 @@ var builtinDefinitions = map[string]Definition{
 	},
 	"transactions": {
 		ID: "transactions", Title: "Transactions", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "transactions", Config: json.RawMessage(`{"form":"full"}`)}},
+		Header:  &Header{Action: &HeaderAction{Label: "New transaction", Target: ActionTarget{Editor: new("transaction")}}},
+		Widgets: []Widget{{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Config: json.RawMessage(`{"form":"full"}`)}},
 	},
-	"recurring": {
-		ID: "recurring", Title: "Recurring", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "recurring_list", Config: json.RawMessage(`{}`)}},
-	},
-	"accounts": {
-		ID: "accounts", Title: "Accounts", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "account_list", Config: json.RawMessage(`{}`)}},
-	},
-	"categories": {
-		ID: "categories", Title: "Categories", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "category_list", Config: json.RawMessage(`{}`)}},
-	},
-	"tags": {
-		ID: "tags", Title: "Tags", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "tag_list", Config: json.RawMessage(`{}`)}},
-	},
-	"members": {
-		ID: "members", Title: "Members", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "member_list", Config: json.RawMessage(`{}`)}},
-	},
-	"templates": {
-		ID: "templates", Title: "Templates", PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "template_list", Config: json.RawMessage(`{}`)}},
-	},
+	"recurring":  managementList("recurring", "Recurring", "recurring_list", "New definition"),
+	"accounts":   managementList("accounts", "Accounts", "account_list", "New account"),
+	"categories": managementList("categories", "Categories", "category_list", "New category"),
+	"tags":       managementList("tags", "Tags", "tag_list", "New tag"),
+	"members":    managementList("members", "Members", "member_list", "New member"),
+	"templates":  managementList("templates", "Templates", "template_list", "New template"),
 	"account": {
 		ID: "account", Title: "Account", Scope: urlScope(entityAccount, scopeLeaf), PrimaryWidget: new("register"),
 		Widgets: []Widget{
 			{ID: "summary", Kind: "account_summary", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
-			{ID: "register", Kind: "account_register", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "register", Kind: "account_register", ShowHeader: new(false), Fill: new(true), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 		},
 	},
 	"account_group": {
 		ID: "account_group", Title: "Account group", Scope: urlScope(entityAccount, scopeGroup), PrimaryWidget: new("register"),
 		Widgets: []Widget{
-			{ID: "summary", Kind: "account_summary", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
-			{ID: "register", Kind: "account_register", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "summary", Kind: "account_summary", ShowHeader: new(false), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "register", Kind: "account_register", ShowHeader: new(false), Fill: new(true), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 		},
 	},
 	"category":       entityReport("category", "Category", urlScope(entityCategory, scopeLeaf)),
@@ -92,17 +75,27 @@ var builtinDefinitions = map[string]Definition{
 	"tag_group":      entityReport("tag_group", "Tag group", urlScope(entityTag, scopeGroup)),
 	"member": {
 		ID: "member", Title: "Member", Scope: urlScope(entityMember, scopeLeaf), PrimaryWidget: new("list"),
-		Widgets: []Widget{{ID: "list", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)}},
+		Widgets: []Widget{{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)}},
 	},
 }
 
-// entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope, and the
-// preview is primary so a bare transaction parameter opens its detail.
+// managementList is a native list page: its list fills the page without its own heading or add button, and the page
+// header's button presses the list's create command.
+func managementList(id, title, kind, label string) Definition {
+	return Definition{
+		ID: id, Title: title, PrimaryWidget: new("list"),
+		Header:  &Header{Action: &HeaderAction{Label: label, Target: ActionTarget{Widget: new("list"), Command: new("create")}}},
+		Widgets: []Widget{{ID: "list", Kind: kind, ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Config: json.RawMessage(`{}`)}},
+	}
+}
+
+// entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope, the report
+// leaves naming the entity to the page title, and the preview is primary so a bare transaction parameter opens its detail.
 func entityReport(id, title string, scope *Scope) Definition {
 	return Definition{
 		ID: id, Title: title, Scope: scope, PrimaryWidget: new("recent"),
 		Widgets: []Widget{
-			{ID: "flow", Kind: "flow_report", Scope: new(shellScope), Config: json.RawMessage(`{}`)},
+			{ID: "flow", Kind: "flow_report", ShowHeader: new(false), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
 			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8}`)},
 		},
 	}

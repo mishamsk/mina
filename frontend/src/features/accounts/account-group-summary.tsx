@@ -12,6 +12,7 @@ import {
   FqnPath,
   sumDecimalStrings,
 } from "@/features/ledger";
+import { WidgetFrame } from "@/features/widget-frame";
 
 import {
   refreshUnfilteredAccounts,
@@ -189,7 +190,11 @@ export const AccountGroupSummary = ({
     ) ?? [];
 
   return (
-    <>
+    <WidgetFrame
+      title={prefix}
+      heading={<FqnPath value={prefix} />}
+      className="flex min-w-0 flex-col gap-6"
+    >
       {accountsResource.loading && !accountsResource.snapshot ? (
         <GroupSubtotalsSkeleton />
       ) : null}
@@ -203,7 +208,7 @@ export const AccountGroupSummary = ({
       ) : null}
       {ownedAccounts.length > 0 || partyAccounts.length > 0 ? (
         <div
-          className="roomy-shell:-m-1 roomy-shell:max-h-[40%] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 grid auto-rows-max gap-6"
+          className="roomy-shell:-m-1 roomy-shell:max-h-[calc(40svh-1rem)] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 grid auto-rows-max gap-6"
           data-testid="account-group-subtotals-scroll"
         >
           {ownedAccounts.length > 0 ? (
@@ -224,6 +229,6 @@ export const AccountGroupSummary = ({
           ) : null}
         </div>
       ) : null}
-    </>
+    </WidgetFrame>
   );
 };

@@ -1,0 +1,180 @@
+import { Plus } from "pixelarticons/react";
+import {
+  type ComponentProps,
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type Ref,
+  type SetStateAction,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { Button } from "@/components/ui/button";
+import { WidgetIdContext } from "@/features/overlay-focus";
+import { cn } from "@/lib/utils";
+
+/** A hosted widget's heading and add button switches; outside a host both show. */
+export const WidgetSwitchesContext = createContext({
+  showAdd: true,
+  showHeader: true,
+});
+
+/** Starts a widget's new item, as its own add button does, with the control that asked for it as the opener. */
+export type CreateCommand = (opener: HTMLElement) => void;
+type PageCommands = ReadonlyMap<string, CreateCommand>;
+
+/** Where a page's widgets register the create commands its header action presses. */
+export const PageCommandsContext = createContext<
+  Dispatch<SetStateAction<PageCommands>> | undefined
+>(undefined);
+
+/** A page's create commands by widget id, filled by its mounted widgets through `PageCommandsContext`. */
+export const usePageCommands = () => useState<PageCommands>(() => new Map());
+
+/** Marks the page header button that presses a widget's create command. */
+export const createCommandMarker = "data-widget-create-for";
+
+/**
+ * Where focus goes when a widget's opener is gone: its add control, its own button or the header button pressing its
+ * create command, then a surviving row, its list search, or the compact Controls trigger.
+ */
+export const widgetFocusFallback = (widgetId: string) => {
+  const id = CSS.escape(widgetId);
+  const widget = `[data-widget-id="${id}"]`;
+  return [
+    `${widget} [data-widget-add], [${createCommandMarker}="${id}"]`,
+    `${widget} [data-focus-row]`,
+    `${widget} [data-list-search-input], [data-widget-slot-for="${id}"] [data-list-search-input]`,
+    "[data-mobile-table-controls-trigger]",
+  ]
+    .flatMap((selector) => [
+      ...document.querySelectorAll<HTMLElement>(selector),
+    ])
+    .find((element) => element.getClientRects().length > 0);
+};
+
+const headingClassName = {
+  section:
+    "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase",
+  table:
+    "font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase",
+};
+
+/**
+ * Draws a widget's own `h2`, the links or status beside it, and its add button, each hidden by the host's switches; a
+ * hidden heading still names the section. A widget whose heading sits inside its content, such as a label in a card,
+ * passes a function as children and places the heading it receives. The add action is also the page's create command.
+ */
+export const WidgetFrame = ({
+  add,
+  children,
+  description,
+  heading,
+  focusRef,
+  title,
+  trailing,
+  variant = "section",
+  ...section
+}: Omit<ComponentProps<"section">, "children" | "title"> & {
+  readonly add?: { readonly label: string; readonly onAdd: CreateCommand };
+  readonly children: ReactNode | ((heading: ReactNode) => ReactNode);
+  /** A line under the heading. */
+  readonly description?: ReactNode;
+  /** Visible heading content when richer than the title. */
+  readonly heading?: ReactNode;
+  /** Where the widget moves focus, such as after Retry: its heading, or its named section while that is hidden. */
+  readonly focusRef?: Ref<HTMLElement>;
+  /** The heading text and the section's name while the heading is hidden or inside the content. */
+  readonly title: string;
+  readonly trailing?: ReactNode;
+  /** `table` is the compact heading above a full-width table. */
+  readonly variant?: keyof typeof headingClassName;
+}) => {
+  const { showAdd, showHeader } = useContext(WidgetSwitchesContext);
+  const widgetId = useContext(WidgetIdContext);
+  const setCommands = useContext(PageCommandsContext);
+  const headingId = useId();
+  const inline = typeof children === "function";
+  const onAdd = useRef(add?.onAdd);
+  useLayoutEffect(() => {
+    onAdd.current = add?.onAdd;
+  });
+  const hasAdd = add !== undefined;
+  useEffect(() => {
+    if (!hasAdd || !widgetId || !setCommands) return;
+    const create: CreateCommand = (opener) => onAdd.current?.(opener);
+    setCommands((current) => new Map(current).set(widgetId, create));
+    return () => {
+      setCommands((current) => {
+        const next = new Map(current);
+        next.delete(widgetId);
+        return next;
+      });
+    };
+  }, [hasAdd, setCommands, widgetId]);
+
+  const headingElement = showHeader ? (
+    <h2
+      id={headingId}
+      // Callers read the target only as an HTMLElement.
+      ref={focusRef as Ref<HTMLHeadingElement> | undefined}
+      tabIndex={focusRef ? -1 : undefined}
+      className={inline ? "min-w-0" : headingClassName[variant]}
+    >
+      {heading ?? title}
+    </h2>
+  ) : null;
+  const addButton =
+    add && showAdd ? (
+      <Button
+        type="button"
+        className="ml-auto"
+        data-widget-add=""
+        onClick={(event) => {
+          add.onAdd(event.currentTarget);
+        }}
+      >
+        <Plus aria-hidden="true" />
+        {add.label}
+      </Button>
+    ) : null;
+  return (
+    <section
+      {...section}
+      ref={headingElement ? undefined : focusRef}
+      tabIndex={
+        section.tabIndex ?? (focusRef && !headingElement ? -1 : undefined)
+      }
+      aria-label={headingElement && !inline ? undefined : title}
+      aria-labelledby={headingElement && !inline ? headingId : undefined}
+    >
+      {inline ? null : headingElement || addButton ? (
+        <div
+          className={cn(
+            "flex flex-wrap justify-between gap-3",
+            variant === "table" ? "items-end" : "items-center",
+          )}
+        >
+          {headingElement && description ? (
+            <div>
+              {headingElement}
+              <p className="mt-1 text-xs text-[var(--frame-muted)]">
+                {description}
+              </p>
+            </div>
+          ) : (
+            headingElement
+          )}
+          {headingElement ? trailing : null}
+          {addButton}
+        </div>
+      ) : null}
+      {inline ? children(headingElement) : children}
+    </section>
+  );
+};

@@ -153,6 +153,7 @@ test("transaction detail account label opens the account", async ({ page }) => {
   await expect(
     page.getByRole("heading", {
       exact: true,
+      level: 1,
       name: account.display_label,
     }),
   ).toBeVisible();

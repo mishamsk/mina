@@ -64,6 +64,9 @@ export const EntityOverviewPage = ({
       aria-labelledby="entity-overview-title"
     >
       <PageHeader
+        action={
+          page.status === "ready" ? page.definition.header?.action : undefined
+        }
         title={
           report ? (
             <FqnPath

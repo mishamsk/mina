@@ -13,8 +13,4 @@ export {
 } from "./shell-context";
 export { useListSearchShortcuts } from "./use-list-search-shortcuts";
 export { useTableEntryFocus } from "./use-table-entry-focus";
-export {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "./widget-header-controls";
+export { WidgetActions, WidgetToolbar } from "./widget-header-controls";

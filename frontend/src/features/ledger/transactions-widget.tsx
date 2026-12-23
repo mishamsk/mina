@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { Link } from "react-router";
 
 import type { HouseholdFlowEntityResponse, Member, Transaction } from "@/api";
@@ -11,6 +11,7 @@ import {
   MissingScopeNotice,
   useBoundScope,
 } from "@/features/page-scope";
+import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type {
   ResolvedScope,
@@ -204,7 +205,6 @@ const TransactionsPreview = ({
   readonly resolved?: ResolvedScope;
 }) => {
   const { filter, limit } = config;
-  const titleId = useId();
   const params = transactionPreviewParams(config, resolved);
   const preview = useTransactionPreviewResource(params, pageId, widgetId);
   const scopeLabel = useScopeLabel(resolved);
@@ -224,17 +224,10 @@ const TransactionsPreview = ({
   );
 
   return (
-    <section
+    <WidgetFrame
+      title="Recent activity"
       className="@container flex min-w-0 flex-col gap-3"
-      aria-labelledby={titleId}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          id={titleId}
-          className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
-        >
-          Recent activity
-        </h2>
+      trailing={
         <Link
           to={
             viewAllFilter === undefined
@@ -245,7 +238,8 @@ const TransactionsPreview = ({
         >
           View all
         </Link>
-      </div>
+      }
+    >
       {resolved || filter !== undefined ? (
         <p
           className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
@@ -311,7 +305,7 @@ const TransactionsPreview = ({
       ) : preview.errorMessage ? null : (
         <RecentSkeleton limit={limit} />
       )}
-    </section>
+    </WidgetFrame>
   );
 };
 
@@ -325,20 +319,11 @@ const MissingScopePreview = ({
   scope,
 }: {
   readonly scope: Parameters<typeof MissingScopeNotice>[0]["scope"];
-}) => {
-  const titleId = useId();
-  return (
-    <section className="flex min-w-0 flex-col gap-3" aria-labelledby={titleId}>
-      <h2
-        id={titleId}
-        className="font-heading text-base font-bold text-[var(--frame-foreground)] uppercase"
-      >
-        Recent activity
-      </h2>
-      <MissingScopeNotice scope={scope} />
-    </section>
-  );
-};
+}) => (
+  <WidgetFrame title="Recent activity" className="flex min-w-0 flex-col gap-3">
+    <MissingScopeNotice scope={scope} />
+  </WidgetFrame>
+);
 
 /**
  * The `transactions` kind; mounts only the configured form and its data. A preview whose binding resolves to an

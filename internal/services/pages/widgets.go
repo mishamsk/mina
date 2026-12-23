@@ -356,12 +356,8 @@ func decodeSearchListConfig(config object, _ *Scope, _ time.Time) (widgetConfig,
 // flagsAndSearch checks the optional boolean properties named and the optional q search text.
 func (o object) flagsAndSearch(flags ...string) error {
 	for _, key := range flags {
-		value, ok, err := o.present(key, false)
-		if err != nil {
+		if _, err := o.boolean(key); err != nil {
 			return err
-		}
-		if _, isBool := value.(bool); ok && !isBool {
-			return invalid(o.field(key), "must be a boolean")
 		}
 	}
 	_, err := o.text("q", false)

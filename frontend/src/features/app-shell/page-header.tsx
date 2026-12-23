@@ -1,15 +1,20 @@
 import type { ReactNode, Ref } from "react";
 
+import type { PageHeaderAction as Action } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { CreateCommand } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 
+import { PageHeaderAction } from "./page-header-action";
+
 interface PageHeaderProps {
+  /** The page definition's header button, pressing widget targets through `commands`. */
+  readonly action?: Action;
   readonly actions?: ReactNode;
-  /** An actions element a page shell offers its primary widget, drawing nothing while empty. */
-  readonly actionsSlot?: Ref<HTMLDivElement>;
+  readonly commands?: ReadonlyMap<string, CreateCommand>;
   readonly eyebrow?: string;
   readonly help?: ReactNode;
-  /** The primary widget's id, carried by the offered slots. */
+  /** The primary widget's id, carried by the offered toolbar slot. */
   readonly slotsFor?: string;
   readonly title: ReactNode;
   readonly titleClassName?: string;
@@ -29,8 +34,9 @@ const toolbarRowClassName =
   "roomy-shell:border-t-2 roomy-shell:border-[var(--border-ink)] roomy-shell:pt-4";
 
 export const PageHeader = ({
+  action,
   actions,
-  actionsSlot,
+  commands,
   eyebrow,
   help,
   slotsFor,
@@ -71,14 +77,13 @@ export const PageHeader = ({
           {help}
         </div>
       </div>
-      {actionsSlot ? (
-        <div
-          ref={actionsSlot}
-          className={cn(actionsClassName, "empty:hidden")}
-          data-widget-slot-for={slotsFor}
-        />
-      ) : actions ? (
-        <div className={actionsClassName}>{actions}</div>
+      {action || actions ? (
+        <div className={actionsClassName}>
+          {action ? (
+            <PageHeaderAction action={action} commands={commands} />
+          ) : null}
+          {actions}
+        </div>
       ) : null}
     </div>
     <div

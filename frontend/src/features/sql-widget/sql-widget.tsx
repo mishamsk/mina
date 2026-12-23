@@ -9,6 +9,7 @@ import {
   ChartTooltip,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
 import { useWidgetResourceView, widgetStateKey } from "@/store";
@@ -17,7 +18,7 @@ import { loadReport } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
-  const heading = useRef<HTMLHeadingElement>(null);
+  const focusTarget = useRef<HTMLElement>(null);
   const key = widgetStateKey(pageId, widgetId);
   const {
     snapshot: result,
@@ -30,30 +31,24 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   const title =
     widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
   return (
-    <section
-      aria-label={title}
+    <WidgetFrame
+      title={title}
+      focusRef={focusTarget}
       aria-busy={loading}
       className="@container flex min-w-0 flex-col gap-3"
-    >
-      <div className="flex items-center justify-between gap-2 text-[var(--frame-foreground)]">
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className="font-heading text-base font-bold wrap-anywhere uppercase"
-        >
-          {title}
-        </h2>
+      trailing={
         <span
           role="status"
           className={
             loading && result
-              ? "shrink-0 text-xs"
+              ? "shrink-0 text-xs text-[var(--frame-foreground)]"
               : "invisible shrink-0 text-xs"
           }
         >
           Refreshing report…
         </span>
-      </div>
+      }
+    >
       {error && (
         <ErrorState
           message={
@@ -63,7 +58,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
           }
           details={error}
           onRetry={() => {
-            heading.current?.focus();
+            focusTarget.current?.focus();
             void loadReport(key);
           }}
         />
@@ -101,7 +96,7 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
           )}
         </div>
       )}
-    </section>
+    </WidgetFrame>
   );
 };
 
