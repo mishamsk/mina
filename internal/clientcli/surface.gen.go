@@ -3414,7 +3414,7 @@ func Operations() []Operation {
 						{
 							Name:        "header",
 							Type:        "object",
-							Description: "The page header beside its title.",
+							Description: "The page header beside its title. A page shows an eyebrow, help and button only when its definition sets them.",
 							Required:    false,
 						},
 						{

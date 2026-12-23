@@ -1666,9 +1666,21 @@ export type PageWidgetShowAdd = boolean;
 export type PageWidgetFill = boolean;
 
 /**
- * The page header beside its title.
+ * The page header beside its title. A page shows an eyebrow, help and button only when its definition sets them.
  */
 export type PageHeader = {
+    /**
+     * Nonblank plain text above the title.
+     */
+    eyebrow?: string;
+    /**
+     * Nonblank plain text the header's help button reveals.
+     */
+    help?: string;
+    /**
+     * Whether the title shows the page scope entity's name, falling back to `title` until it resolves or when unknown; needs a page `scope`.
+     */
+    entity_title?: boolean;
     action?: PageHeaderAction;
 };
 
@@ -1701,7 +1713,7 @@ export type PageWidgetActionTarget = {
 };
 
 /**
- * An in-app path starting with `/` or an `https` URL.
+ * An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
  */
 export type PageLinkActionTarget = {
     link: string;

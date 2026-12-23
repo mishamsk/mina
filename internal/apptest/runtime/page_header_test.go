@@ -17,20 +17,21 @@ func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 		return `{"id":"` + id + `","title":"` + title + `","header":{"action":{"label":"` + label + `","target":{"widget":"list","command":"create"}}},` +
 			`"primary_widget":"list","widgets":[{"id":"list","kind":"` + kind + `","show_header":false,"show_add":false,"fill":true,"config":{}}]}`
 	}
-	account := func(id, title, scopeKind, summary string) string {
-		return `{"id":"` + id + `","title":"` + title + `","scope":{"source":"url","entity_kind":"account","scope_kind":"` + scopeKind + `"},"primary_widget":"register","widgets":[` +
+	account := func(id, title, scopeKind, header, summary string) string {
+		return `{"id":"` + id + `","title":"` + title + `",` + header + `"scope":{"source":"url","entity_kind":"account","scope_kind":"` + scopeKind + `"},"primary_widget":"register","widgets":[` +
 			`{"id":"summary","kind":"account_summary",` + summary + `"scope":{"source":"shell"},"config":{}},` +
 			`{"id":"register","kind":"account_register","show_header":false,"fill":true,"scope":{"source":"shell"},"config":{}}]}`
 	}
 	for id, want := range map[string]string{
-		"recurring":     list("recurring", "Recurring", "recurring_list", "New definition"),
-		"accounts":      list("accounts", "Accounts", "account_list", "New account"),
-		"categories":    list("categories", "Categories", "category_list", "New category"),
-		"tags":          list("tags", "Tags", "tag_list", "New tag"),
-		"members":       list("members", "Members", "member_list", "New member"),
-		"templates":     list("templates", "Templates", "template_list", "New template"),
-		"account":       account("account", "Account", "leaf", ""),
-		"account_group": account("account_group", "Account group", "group", `"show_header":false,`),
+		"recurring":  list("recurring", "Recurring", "recurring_list", "New definition"),
+		"accounts":   list("accounts", "Accounts", "account_list", "New account"),
+		"categories": list("categories", "Categories", "category_list", "New category"),
+		"tags":       list("tags", "Tags", "tag_list", "New tag"),
+		"members":    list("members", "Members", "member_list", "New member"),
+		"templates":  list("templates", "Templates", "template_list", "New template"),
+		"account": account("account", "Account", "leaf",
+			`"header":{"action":{"label":"Transactions","target":{"link":"/transactions?filter=account%3A%23{id}&page=1"}}},`, ""),
+		"account_group": account("account_group", "Account group", "group", "", `"show_header":false,`),
 		"transactions": `{"id":"transactions","title":"Transactions","header":{"action":{"label":"New transaction","target":{"editor":"transaction"}}},` +
 			`"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"config":{"form":"full"}}]}`,
 		"member": `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list",` +
@@ -39,7 +40,49 @@ func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
 			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 	} {
-		requireDefinition(t, "default "+id, getPage(t, client, id, nil).Definition, want)
+		requireDefinition(t, "default "+id, withoutHeaderText(t, getPage(t, client, id, nil).Definition), want)
+	}
+}
+
+// withoutHeaderText drops a definition's header eyebrow, help and entity title, keeping its action.
+func withoutHeaderText(t *testing.T, definition json.RawMessage) json.RawMessage {
+	t.Helper()
+	var page map[string]any
+	if err := json.Unmarshal(definition, &page); err != nil {
+		t.Fatal(err)
+	}
+	if header, ok := page["header"].(map[string]any); ok {
+		delete(header, "eyebrow")
+		delete(header, "help")
+		delete(header, "entity_title")
+		if len(header) == 0 {
+			delete(page, "header")
+		}
+	}
+	stripped, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stripped
+}
+
+func TestBuiltinPagesCarryEyebrowHelpAndEntityTitles(t *testing.T) {
+	client := apptest.New(t)
+	for _, id := range builtinPageCatalog {
+		var page struct {
+			Header struct {
+				Eyebrow     string `json:"eyebrow"`
+				Help        string `json:"help"`
+				EntityTitle *bool  `json:"entity_title"`
+			} `json:"header"`
+		}
+		if err := json.Unmarshal(getPage(t, client, id, nil).Definition, &page); err != nil {
+			t.Fatal(err)
+		}
+		_, detail := detailPageScopes[id]
+		if page.Header.Eyebrow == "" || page.Header.Help == "" || (page.Header.EntityTitle != nil) != detail || (detail && !*page.Header.EntityTitle) {
+			t.Fatalf("%s header = %+v, want eyebrow and help, and an entity title only on detail pages", id, page.Header)
+		}
 	}
 }
 
@@ -48,6 +91,8 @@ func TestPageSwitchesAndHeaderActionsRoundTripAsWritten(t *testing.T) {
 	for _, definition := range []string{
 		`{"id":"custom_desk","title":"Desk","header":{"action":{"label":"Record spend","target":{"editor":"transaction"}}},"widgets":[` +
 			`{"id":"recent","kind":"transactions","show_header":false,"config":{"form":"preview","limit":3}}]}`,
+		`{"id":"custom_trip","title":"Trip","header":{"eyebrow":"Travel","help":"Spending on this trip.","entity_title":true,"action":{"label":"All lines","target":{"link":"/transactions?filter=tag%3A%23{id}"}}},` +
+			`"scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}}]}`,
 		`{"id":"members","title":"People","header":{"action":{"label":"Add person","target":{"widget":"people","command":"create"}}},"primary_widget":"people",` +
 			`"widgets":[{"id":"people","kind":"member_list","show_header":true,"show_add":false,"fill":false,"config":{}}]}`,
 		`{"id":"transactions","title":"Transactions","header":{"action":{"label":"Guide","target":{"link":"https://example.com/guide?page=1#top"}}},"primary_widget":"list",` +
@@ -91,6 +136,10 @@ func TestPageSwitchesAndHeaderActionsRejectInvalidValues(t *testing.T) {
 		{name: "show_add without an add button", body: custom(`{"id":"funds","kind":"balances","show_add":false,"config":{}}`, ""), fragment: "widgets[0].show_add: is not supported by balances"},
 		{name: "fill on a preview", body: custom(`{"id":"recent","kind":"transactions","fill":true,"config":{"form":"preview","limit":3}}`, ""), fragment: "widgets[0].fill: is not supported by a transactions preview"},
 		{name: "narrow fill", id: "tags", body: tags(`{"id":"list","kind":"tag_list","width":"narrow","fill":true,"config":{}}`, `{"editor":"template"}`), fragment: "widgets[0].fill: needs full width"},
+		{name: "blank help", body: `{"id":"custom_desk","title":"Desk","header":{"help":" "},"widgets":[` + funds + `]}`, fragment: "header.help: must be nonblank plain text"},
+		{name: "entity title without a scope", body: `{"id":"custom_desk","title":"Desk","header":{"entity_title":true},"widgets":[` + funds + `]}`, fragment: "header.entity_title: needs a page scope"},
+		{name: "id link without a scope", body: custom(funds, `{"link":"/accounts/{id}"}`), fragment: "header.action.target.link: uses {id}, which needs a page scope naming one entity"},
+		{name: "id link on a group scope", body: `{"id":"custom_desk","title":"Desk","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"header":{"action":{"label":"Go","target":{"link":"/tags/{id}"}}},"widgets":[` + funds + `]}`, fragment: "header.action.target.link: uses {id}, which needs a page scope naming one entity"},
 		{name: "blank label", body: `{"id":"custom_desk","title":"Desk","header":{"action":{"label":" ","target":{"editor":"transaction"}}},"widgets":[` + funds + `]}`, fragment: "header.action.label: must be nonblank plain text"},
 		{name: "target naming nothing", body: custom(funds, `{}`), fragment: "header.action.target: must name exactly one of editor, widget or link"},
 		{name: "target naming two", body: custom(funds, `{"editor":"transaction","link":"/transactions"}`), fragment: "header.action.target: must name exactly one of editor, widget or link"},
