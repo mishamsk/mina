@@ -57,7 +57,6 @@ import {
   refreshLedgerLookups,
   refreshViewsAfterEntrySave,
   transactionEntrySavedEvent,
-  transactionRowFallback,
   useLedgerLookupsResource,
 } from "@/features/ledger";
 import { refreshPageNotices } from "@/features/page-definitions";
@@ -66,7 +65,6 @@ import {
   type DefinitionNavigationGuard,
   refreshAfterRecurringDefinitionMutation,
   refreshMountedRecurringDefinitions,
-  revealRecurringDefinitionActionRow,
 } from "@/features/recurring";
 import {
   refreshTransactionTemplates,
@@ -125,154 +123,6 @@ const utilityNavItems: readonly NavItem[] = [
   { icon: Chart, label: "Status", to: "/status" },
   { icon: SettingsCog2, label: "Settings", to: "/settings" },
 ];
-
-const isTransactionRowWithinViewport = (row: HTMLElement): boolean => {
-  const viewport = row.closest<HTMLElement>(
-    "[data-testid='transactions-table-scroll']",
-  );
-  if (!viewport) {
-    return true;
-  }
-
-  const rowBounds = row.getBoundingClientRect();
-  const viewportBounds = viewport.getBoundingClientRect();
-  const compactToolbar = document.querySelector<HTMLElement>(
-    "[data-mobile-app-toolbar]",
-  );
-  const compactToolbarTop = compactToolbar?.getClientRects().length
-    ? compactToolbar.getBoundingClientRect().top
-    : window.innerHeight;
-  const headerBottom =
-    viewport.querySelector("thead")?.getBoundingClientRect().bottom ??
-    viewportBounds.top;
-  return (
-    rowBounds.bottom > Math.max(viewportBounds.top, headerBottom, 0) &&
-    rowBounds.top < viewportBounds.bottom &&
-    rowBounds.bottom <= compactToolbarTop
-  );
-};
-
-const resolveRecurringDefinitionFocusTarget = (
-  opener: HTMLElement | undefined,
-): HTMLElement | undefined => {
-  const routeFallback =
-    document.querySelector<HTMLElement>("main h1") ?? undefined;
-  const recurringDefinitionId = opener?.closest<HTMLElement>(
-    "[data-recurring-definition-id]",
-  )?.dataset.recurringDefinitionId;
-  if (recurringDefinitionId) {
-    const liveRow = document.querySelector<HTMLElement>(
-      `[data-recurring-definition-id="${recurringDefinitionId}"]`,
-    );
-    if (liveRow) {
-      revealRecurringDefinitionActionRow(liveRow);
-      return opener?.isConnected && opener.getClientRects().length > 0
-        ? opener
-        : liveRow;
-    }
-    return routeFallback ?? opener;
-  }
-  const openerTransactionRow = opener?.closest<HTMLElement>(
-    "[data-transaction-row='true']",
-  );
-  if (
-    !opener ||
-    (opener.isConnected &&
-      opener.getClientRects().length > 0 &&
-      (!openerTransactionRow ||
-        isTransactionRowWithinViewport(openerTransactionRow)) &&
-      !opener.matches("tr"))
-  ) {
-    return opener;
-  }
-  const overflowTrigger = opener
-    .closest<HTMLElement>(".row-actions")
-    ?.querySelector<HTMLElement>(".row-actions-overflow");
-  if (
-    overflowTrigger?.isConnected &&
-    overflowTrigger.getClientRects().length > 0 &&
-    (!openerTransactionRow ||
-      isTransactionRowWithinViewport(openerTransactionRow))
-  ) {
-    return overflowTrigger;
-  }
-  const transactionSurfaceMounted = Boolean(
-    document.querySelector("[data-testid='transaction-browser-layout']"),
-  );
-  const transactionRouteMounted = window.location.pathname === "/transactions";
-  const transactionPageLoading = Boolean(
-    document.querySelector("[data-testid='transactions-page-busy']"),
-  );
-  const transactionRouteSettledWithoutRows = Boolean(
-    document.querySelector(
-      "[data-transaction-empty-action], main [role='alert']",
-    ),
-  );
-  const transactionId =
-    opener.closest<HTMLElement>(
-      "[data-transaction-row='true'][data-transaction-id]",
-    )?.dataset.transactionId ??
-    opener.closest<HTMLElement>("[data-source-transaction-id]")?.dataset
-      .sourceTransactionId;
-  if (!transactionId) {
-    const sourceRow = opener.closest<HTMLElement>("tr");
-    if (sourceRow?.isConnected && sourceRow.getClientRects().length > 0) {
-      const recurringAction = Array.from(
-        sourceRow.querySelectorAll<HTMLElement>(
-          "[aria-label='Create recurring']",
-        ),
-      ).find((action) => action.getClientRects().length > 0);
-      if (recurringAction) {
-        return recurringAction;
-      }
-      const rowOverflowTrigger = sourceRow.querySelector<HTMLElement>(
-        ".row-actions-overflow",
-      );
-      if (
-        rowOverflowTrigger &&
-        rowOverflowTrigger.getClientRects().length > 0
-      ) {
-        return rowOverflowTrigger;
-      }
-      return sourceRow;
-    }
-    return routeFallback ?? opener;
-  }
-  const liveRow = document.querySelector<HTMLElement>(
-    `[data-transaction-row='true'][data-transaction-id='${transactionId}']`,
-  );
-  const visibleTransactionFallback = () =>
-    Array.from(
-      document.querySelectorAll<HTMLElement>("[data-transaction-row='true']"),
-    ).find(isTransactionRowWithinViewport) ??
-    document.querySelector<HTMLElement>(
-      "[data-testid='transactions-pagination-footer']",
-    ) ??
-    routeFallback ??
-    opener;
-  if (!liveRow) {
-    if (!transactionSurfaceMounted && !transactionRouteMounted) {
-      return routeFallback ?? opener;
-    }
-    if (
-      transactionRouteMounted &&
-      !transactionSurfaceMounted &&
-      !transactionRouteSettledWithoutRows
-    ) {
-      return opener;
-    }
-    if (transactionPageLoading) {
-      return opener;
-    }
-    return visibleTransactionFallback();
-  }
-  if (!isTransactionRowWithinViewport(liveRow)) {
-    return visibleTransactionFallback();
-  }
-  return opener.classList.contains("row-actions-overflow")
-    ? (liveRow.querySelector<HTMLElement>(".row-actions-overflow") ?? opener)
-    : liveRow;
-};
 
 const createEntryTypes: Readonly<Record<string, TransactionEntryType>> = {
   exchange: "exchange",
@@ -1337,11 +1187,7 @@ export const AppShell = () => {
             );
           }}
           open={recurringDefinitionEditor.open}
-          resolveReturnFocusTo={() =>
-            resolveRecurringDefinitionFocusTarget(
-              recurringDefinitionEditor.launch?.opener,
-            )
-          }
+          opener={recurringDefinitionEditor.launch.opener}
         />
       ) : null}
       {templateEditor.launch ? (
@@ -1409,24 +1255,11 @@ export const AppShell = () => {
                   `[data-transaction-row='true'][data-transaction-id="${transaction.transaction_id}"]`,
                 )
               : null;
-          const restoreRowFocus = editedRow
-            ? transactionRowFallback(editedRow, transaction.transaction_id)
-            : undefined;
+          // The closing modal returns focus and follows this refresh if it removes the edited row.
           await refreshViewsAfterEntrySave(
             transaction,
             context.previousTransactions,
             {
-              onPageRefresh: (rowRemainsVisible) => {
-                window.requestAnimationFrame(() => {
-                  if (
-                    !rowRemainsVisible ||
-                    !editedRow?.isConnected ||
-                    !isTransactionRowWithinViewport(editedRow)
-                  ) {
-                    restoreRowFocus?.();
-                  }
-                });
-              },
               pageRefreshMode:
                 context.operation === "updated" &&
                 location.pathname === "/transactions" &&

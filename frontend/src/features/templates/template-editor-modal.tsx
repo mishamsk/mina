@@ -30,6 +30,10 @@ import {
   tagPickerOption,
   useResolvedEntityOptions,
 } from "@/features/ledger";
+import {
+  captureOverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import type { LedgerLookupsSnapshot, TemplateEditorLaunch } from "@/store";
 
 interface TemplateRecordDraft {
@@ -197,6 +201,7 @@ export const TemplateEditorModal = ({
   const addRecordButtonRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const discardRestoreTargetRef = useRef<HTMLElement | null>(null);
+  const [opener] = useState(() => captureOverlayOpener(launch.opener));
   const fqnRef = useRef<HTMLInputElement | null>(null);
   const lookupsRetryButtonRef = useRef<HTMLButtonElement | null>(null);
   const [draft, setDraft] = useState(initialDraft);
@@ -586,20 +591,17 @@ export const TemplateEditorModal = ({
             aria-describedby={undefined}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              focusWithoutTooltip(
-                launch.opener?.isConnected
-                  ? launch.opener
-                  : (document.querySelector<HTMLElement>(
-                      "main [data-template-editor-restore-target]",
-                    ) ??
-                      document.querySelector<HTMLElement>(
-                        "main [data-entry-modal-restore-target]",
-                      ) ??
-                      document.querySelector<HTMLElement>(
-                        "a[href='/templates']",
-                      )),
-                { preventScroll: true },
-              );
+              restoreOverlayOpener(opener, {
+                fallback: () =>
+                  document.querySelector<HTMLElement>(
+                    "main [data-template-editor-restore-target]",
+                  ) ??
+                  document.querySelector<HTMLElement>(
+                    "main [data-entry-modal-restore-target]",
+                  ) ??
+                  document.querySelector<HTMLElement>("a[href='/templates']"),
+                overlay: contentRef.current,
+              });
             }}
             onEscapeKeyDown={(event) => {
               if (

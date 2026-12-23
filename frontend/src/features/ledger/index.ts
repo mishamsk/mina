@@ -88,7 +88,6 @@ export {
   transactionPageSizes,
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
-export { transactionRowFallback } from "./transaction-row-focus";
 export { TransactionSearchInput } from "./transaction-search-input";
 export {
   MemberScopeContext,

@@ -715,7 +715,7 @@ export const AccountsTree = ({
                         ? `Open account ${accountTreeName(account)}`
                         : `Open account group ${row.fqn}`
                     }
-                    {...rowProps(index)}
+                    {...rowProps(index, row.fqn)}
                     className={cn(
                       index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
                       account ? "text-foreground" : "text-muted-foreground",

@@ -44,7 +44,7 @@ import {
   type TransactionTemplateSearchItem,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
+import { Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -74,6 +74,11 @@ import {
   transactionPartsLabel,
 } from "@/features/ledger";
 import { formatDecimalAmount } from "@/features/ledger/format";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import {
   startExchangeRateLoad,
   startInflationIndexLoad,
@@ -407,7 +412,7 @@ export const CommandPalette = () => {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const resultsViewportRef = useRef<HTMLDivElement | null>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const restoreFocusRef = useRef<OverlayOpener | null>(null);
   const openCycleRef = useRef(0);
   const wasOpenRef = useRef(false);
   const lookupRefreshCycleRef = useRef<number | undefined>(undefined);
@@ -999,7 +1004,7 @@ export const CommandPalette = () => {
       activationGenerationRef.current += 1;
 
       if (command.action) {
-        const opener = restoreFocusRef.current ?? undefined;
+        const opener = restoreFocusRef.current?.element;
         closeCommandPalette();
         command.action(opener);
         return;
@@ -1313,9 +1318,7 @@ export const CommandPalette = () => {
       return;
     }
 
-    const activeElement = document.activeElement;
-    restoreFocusRef.current =
-      activeElement instanceof HTMLElement ? activeElement : null;
+    restoreFocusRef.current = captureOverlayOpener();
 
     inputRef.current?.focus({ preventScroll: true });
   }, [open]);
@@ -1334,19 +1337,9 @@ export const CommandPalette = () => {
       return;
     }
 
-    const restoreTarget = restoreFocusRef.current;
+    const opener = restoreFocusRef.current ?? undefined;
     restoreFocusRef.current = null;
-    const focusTarget =
-      restoreTarget &&
-      restoreTarget !== document.body &&
-      document.contains(restoreTarget)
-        ? restoreTarget
-        : document.querySelector<HTMLElement>("main h1[tabindex='-1']");
-    if (!focusTarget) {
-      return;
-    }
-
-    focusWithoutTooltip(focusTarget, { preventScroll: true });
+    restoreOverlayOpener(opener);
   }, [open]);
 
   useEffect(() => {

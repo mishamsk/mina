@@ -278,6 +278,7 @@ export const MemberTransactions = ({
       <div
         className="min-h-0 flex-1"
         data-transaction-detail-restore-target
+        data-widget-restore-target
         tabIndex={-1}
       >
         <TransactionBrowser
@@ -334,15 +335,15 @@ export const MemberTransactions = ({
           onLoadRecurringDefinitionForProjection={
             browser.loadRecurringDefinitionForProjection
           }
-          onDuplicateTransaction={(transaction) => {
+          onDuplicateTransaction={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "duplicate" },
+              { opener, transaction, type: "duplicate" },
               captureTransactionEntryLaunchContext(),
             );
           }}
-          onEditTransaction={(transaction) => {
+          onEditTransaction={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "edit" },
+              { opener, transaction, type: "edit" },
               captureTransactionEntryLaunchContext(),
             );
           }}
@@ -359,9 +360,9 @@ export const MemberTransactions = ({
           onPostTransaction={browser.postTransaction}
           onRecoverTransactionAmountConflict={recoverTransactionAmountConflict}
           onSetEditMode={browser.setEditMode}
-          onSplitTransaction={(transaction) => {
+          onSplitTransaction={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "split" },
+              { opener, transaction, type: "split" },
               captureTransactionEntryLaunchContext(),
             );
           }}
@@ -412,15 +413,15 @@ export const MemberTransactions = ({
           onDeferProjection={browser.deferRecurringProjection}
           onDelete={browser.deleteSelectedTransaction}
           onDismissExpected={browser.dismissExpectedTransactionFromRow}
-          onDuplicate={(transaction) => {
+          onDuplicate={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "duplicate" },
+              { opener, transaction, type: "duplicate" },
               captureTransactionEntryLaunchContext(),
             );
           }}
-          onEdit={(transaction) => {
+          onEdit={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "edit" },
+              { opener, transaction, type: "edit" },
               captureTransactionEntryLaunchContext(),
             );
           }}
@@ -433,9 +434,9 @@ export const MemberTransactions = ({
               : undefined
           }
           onRestoreFocus={browser.detail.restoreDetailFocus}
-          onSplit={(transaction) => {
+          onSplit={(transaction, opener) => {
             openTransactionEntryLaunch(
-              { transaction, type: "split" },
+              { opener, transaction, type: "split" },
               captureTransactionEntryLaunchContext(),
             );
           }}

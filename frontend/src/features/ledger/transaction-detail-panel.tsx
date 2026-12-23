@@ -122,6 +122,8 @@ interface TransactionDetailPanelProps {
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;
   readonly onRestoreFocus: (force?: boolean) => void;
+  /** The focus key of the row that opened the panel, when rows are not keyed by transaction, such as register records. */
+  readonly sourceRowKey?: string;
   readonly transaction: Transaction | undefined;
   readonly transactionId: number;
 }
@@ -856,6 +858,7 @@ export const TransactionDetailPanel = ({
   onFilterMember,
   onFilterTag,
   onRestoreFocus,
+  sourceRowKey,
   transaction,
   transactionId,
 }: TransactionDetailPanelProps) => {
@@ -1455,7 +1458,7 @@ export const TransactionDetailPanel = ({
       role="dialog"
       aria-labelledby="transaction-detail-title"
       className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-50 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
-      data-source-transaction-id={transaction?.transaction_id}
+      data-focus-row-source={sourceRowKey ?? transaction?.transaction_id}
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >

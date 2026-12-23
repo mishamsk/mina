@@ -765,7 +765,7 @@ export const RecurringPageContent = ({
                       }
                       data-testid="recurring-definition-row"
                       id={`definition-${definition.recurring_definition_id}`}
-                      {...rowProps(index)}
+                      {...rowProps(index, definition.recurring_definition_id)}
                       onClick={(event) => {
                         if (
                           !isInteractiveTarget(

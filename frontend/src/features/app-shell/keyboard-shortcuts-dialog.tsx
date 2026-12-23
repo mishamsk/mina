@@ -5,12 +5,19 @@ import { useRef } from "react";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import { closeKeyboardShortcuts, useKeyboardShortcutsView } from "@/store";
 
 import { globalShortcutGroup } from "./global-shortcuts";
 
 export const KeyboardShortcutsDialog = () => {
   const catalogRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<OverlayOpener | undefined>(undefined);
   const { groups, launch, open } = useKeyboardShortcutsView();
   const orderedGroups = [
     globalShortcutGroup,
@@ -33,11 +40,13 @@ export const KeyboardShortcutsDialog = () => {
         <Dialog.Content
           data-testid="keyboard-shortcuts-dialog"
           key={launch?.key}
+          ref={contentRef}
           aria-modal="true"
           aria-describedby={undefined}
           className="bg-card text-foreground fixed top-1/2 left-1/2 z-[76] flex max-h-[calc(100svh-2rem)] w-[min(640px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
+            openerRef.current = captureOverlayOpener(launch?.opener ?? null);
             focusWithoutTooltip(catalogRef.current, { preventScroll: true });
           }}
           onKeyDown={(event) => {
@@ -71,20 +80,13 @@ export const KeyboardShortcutsDialog = () => {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const opener = launch?.opener;
-            focusWithoutTooltip(
-              opener?.isConnected &&
-                opener !== document.body &&
-                opener.getClientRects().length > 0
-                ? opener
-                : (document.querySelector<HTMLElement>(
-                    "[data-transaction-entry-modal][data-state='open']",
-                  ) ??
-                    document.querySelector<HTMLElement>(
-                      "main h1[tabindex='-1']",
-                    )),
-              { preventScroll: true },
-            );
+            restoreOverlayOpener(openerRef.current, {
+              fallback: () =>
+                document.querySelector<HTMLElement>(
+                  "[data-transaction-entry-modal][data-state='open']",
+                ),
+              overlay: contentRef.current,
+            });
           }}
         >
           <div className="flex shrink-0 items-center justify-between gap-4 border-b-2 border-[var(--border-ink)] p-4">

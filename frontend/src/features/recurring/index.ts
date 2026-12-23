@@ -17,7 +17,6 @@ export {
   invalidateRecurringDefinitionMutationCaches,
   refreshAfterRecurringDefinitionConfirmation,
   refreshAfterRecurringDefinitionMutation,
-  revealRecurringDefinitionActionRow,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "./recurring-page-content";
 export { refreshMountedRecurringDefinitions } from "./use-recurring-definitions-resource";

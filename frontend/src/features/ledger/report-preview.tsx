@@ -141,6 +141,7 @@ export const ReportPreview = ({
     <section
       aria-labelledby={titleId}
       data-transaction-detail-restore-target
+      data-widget-restore-target
       data-testid="entity-overview-transactions"
       tabIndex={-1}
     >

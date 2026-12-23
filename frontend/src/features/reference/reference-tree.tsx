@@ -500,7 +500,7 @@ export const ReferenceTree = <
                       ? (rowActivationLabel?.(row) ?? `Open ${row.fqn}`)
                       : undefined
                   }
-                  {...rowProps(index)}
+                  {...rowProps(index, row.fqn)}
                   onClick={(event) => {
                     if (href) {
                       activateRowLink(event);

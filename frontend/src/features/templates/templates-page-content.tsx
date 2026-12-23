@@ -316,7 +316,7 @@ export const TemplatesPageContent = ({
         label: "Create recurring",
         onSelect: (opener) => {
           openNewRecurringDefinitionEditor(
-            opener.closest<HTMLElement>("tr") ?? opener,
+            opener,
             recurringDefinitionRecordsFromTemplate(row.leaf!),
           );
         },

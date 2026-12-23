@@ -329,6 +329,66 @@ test("account register walks transaction detail by keyboard", async ({
   );
 });
 
+test("overlays opened from the register return focus to its rows", async ({
+  page,
+}) => {
+  const account = await createAccount(page, "e2e:focus-return:Checking");
+  const merchant = await createAccount(
+    page,
+    "e2e:focus-return-merchant:Books",
+    "flow",
+  );
+  const category = await createCategory(page, "E2E:FocusReturn:Books");
+  const middleMemo = "E2E focus return middle";
+  const oldestMemo = "E2E focus return oldest";
+  const memos = ["E2E focus return newest", middleMemo, oldestMemo];
+  for (const [index, memo] of memos.entries()) {
+    await createSpend(page, {
+      amount: "10.00",
+      categoryId: category.category_id,
+      fundingAccountId: account.account_id,
+      initiatedDate: `2026-08-${17 - index}`,
+      memo,
+      merchantAccountId: merchant.account_id,
+    });
+  }
+
+  await page.goto(`/accounts/${account.account_id}`);
+  const rows = page.getByTestId("account-register-row");
+  const middleRow = rows.filter({ hasText: middleMemo });
+  const oldestRow = rows.filter({ hasText: oldestMemo });
+  await expect(rows).toHaveCount(3);
+  await middleRow.focus();
+
+  await page.keyboard.press("Control+K");
+  const palette = page.getByRole("dialog", { name: "Command Palette" });
+  await palette
+    .getByRole("combobox", { name: "Command search" })
+    .fill("new spend");
+  await palette.getByRole("option", { name: "New spend" }).click();
+  const editor = page.getByRole("dialog", { name: "Transaction editor" });
+  await expect(editor).toBeVisible();
+  await editor
+    .getByRole("button", { name: "Close transaction editor" })
+    .click();
+  await expect(editor).toBeHidden();
+  await expect(middleRow).toBeFocused();
+
+  await middleRow.press("Enter");
+  const detail = page.getByTestId("transaction-detail-panel");
+  await expect(
+    detail.getByTestId("transaction-detail-summary-memo"),
+  ).toHaveText(middleMemo);
+  await detail.getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Delete transaction" })
+    .getByRole("button", { name: "Delete transaction" })
+    .click();
+  await expect(detail).toHaveCount(0);
+  await expect(middleRow).toHaveCount(0);
+  await expect(oldestRow).toBeFocused();
+});
+
 test("account group register shows its subtotal and combined activity", async ({
   page,
 }) => {

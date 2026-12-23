@@ -8,8 +8,8 @@
 
 - Mutations invalidate or refresh every affected feature snapshot and lookup consumer; browser snapshots are disposable views, never accounting truth.
 - URL-owned workflow state preserves unrelated query parameters so independently composed route and feature interactions coexist.
-- Closing or mutating an overlay restores focus to its opener or a surviving, package-defined fallback.
-- Successful transaction-entry edits from a mounted Transactions-page row keep that page mounted while the app shell coordinates its background refresh and restores a visible list fallback when the edited row leaves the page or retained viewport; other entry contexts await the authoritative refresh.
+- Closing or mutating an overlay restores focus to its opener or a surviving fallback; shell overlays and transaction detail use [overlay-focus](overlay-focus/PACKAGE.md).
+- Successful transaction-entry edits from a mounted Transactions-page row keep that page mounted while the app shell coordinates its background refresh, and the closing modal's focus return follows that refresh when it removes the edited row; other entry contexts await the authoritative refresh.
 
 ## Boundaries
 

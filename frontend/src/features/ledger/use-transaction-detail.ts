@@ -9,7 +9,11 @@ import { type SetURLSearchParams, useLocation } from "react-router";
 
 import type { Transaction } from "@/api";
 import { apiErrorMessage, fetchTransactionById } from "@/api";
-import { focusWithoutTooltip } from "@/components/tooltip";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { readLiveSearchParams } from "./transaction-page-position";
 
@@ -70,10 +74,14 @@ export const useTransactionDetail = ({
   const [suppressedDetailFetchId, setSuppressedDetailFetchId] = useState<
     number | undefined
   >();
-  const detailRestoreFocusRef = useRef<HTMLElement | null>(null);
+  const detailOpenerRef = useRef<OverlayOpener | undefined>(undefined);
+  const [sourceRowKey, setSourceRowKey] = useState<string>();
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
+  const previousSelectedTransactionIdRef = useRef<number | undefined>(
+    undefined,
+  );
   const selectedPersistedTransactionId = parseOptionalPositiveInteger(
     searchParams.get(detailKey),
   );
@@ -165,12 +173,11 @@ export const useTransactionDetail = ({
         options.toggle !== false
       ) {
         closeTransactionDetail();
-        const restoreTarget = opener ?? detailRestoreFocusRef.current;
+        const restoreOpener = opener
+          ? captureOverlayOpener(opener)
+          : detailOpenerRef.current;
         window.requestAnimationFrame(() => {
-          focusWithoutTooltip(
-            restoreTarget?.isConnected ? restoreTarget : undefined,
-            { preventScroll: true },
-          );
+          restoreOverlayOpener(restoreOpener);
         });
         return;
       }
@@ -179,7 +186,10 @@ export const useTransactionDetail = ({
         options.autoFocusOnTransactionChange ?? false,
       );
       rowOpenedTransactionIdRef.current = nextTransactionId;
-      detailRestoreFocusRef.current = opener ?? null;
+      detailOpenerRef.current = opener
+        ? captureOverlayOpener(opener)
+        : undefined;
+      setSourceRowKey(detailOpenerRef.current?.rowKey);
       if (
         typeof nextTransaction !== "number" &&
         nextTransaction.transaction_id < 0 &&
@@ -208,9 +218,10 @@ export const useTransactionDetail = ({
 
       setSuppressedDetailFetchId(undefined);
       setResponseLocalDetail(undefined);
-      const activeElement = document.activeElement;
-      detailRestoreFocusRef.current =
-        opener ?? (activeElement instanceof HTMLElement ? activeElement : null);
+      detailOpenerRef.current = captureOverlayOpener(
+        opener ?? document.activeElement,
+      );
+      setSourceRowKey(detailOpenerRef.current.rowKey);
       const next = readLiveSearchParams();
       next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, { replace: selectedTransactionId !== undefined });
@@ -326,14 +337,9 @@ export const useTransactionDetail = ({
       return;
     }
     suppressNextRestoreFocusRef.current = false;
-    const fallback = document.querySelector<HTMLElement>(
-      restoreFallbackSelector,
-    );
-    const target = detailRestoreFocusRef.current?.isConnected
-      ? detailRestoreFocusRef.current
-      : fallback;
-    focusWithoutTooltip(target, {
-      preventScroll: true,
+    restoreOverlayOpener(detailOpenerRef.current, {
+      fallback: () =>
+        document.querySelector<HTMLElement>(restoreFallbackSelector),
     });
   }, []);
 
@@ -396,6 +402,8 @@ export const useTransactionDetail = ({
   ]);
 
   useEffect(() => {
+    const panelWasOpen = previousSelectedTransactionIdRef.current !== undefined;
+    previousSelectedTransactionIdRef.current = selectedTransactionId;
     if (suppressNextTransactionChangeAutoFocusRef.current) {
       suppressNextTransactionChangeAutoFocusRef.current = false;
       return;
@@ -407,6 +415,12 @@ export const useTransactionDetail = ({
     if (rowOpenedTransactionIdRef.current === selectedTransactionId) {
       rowOpenedTransactionIdRef.current = undefined;
       return;
+    }
+    // The URL changed the selection, from the palette, a link or history. An open panel keeps the row that opened it;
+    // a panel the URL opens has no row opener.
+    if (!panelWasOpen) {
+      detailOpenerRef.current = undefined;
+      setSourceRowKey(undefined);
     }
     setAutoFocusOnTransactionChange(true);
   }, [selectedTransactionId]);
@@ -440,6 +454,7 @@ export const useTransactionDetail = ({
     refreshSelectedTransactionDetail,
     restoreDetailFocus,
     selectedTransactionId,
+    sourceRowKey,
     transaction,
   };
 };

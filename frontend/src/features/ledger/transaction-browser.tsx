@@ -1747,6 +1747,7 @@ export const TransactionBrowser = ({
                   type="button"
                   className="mt-5"
                   data-transaction-empty-action
+                  data-widget-restore-target
                   onClick={onNewTransaction}
                 >
                   <Plus aria-hidden="true" />
@@ -2009,7 +2010,10 @@ export const TransactionBrowser = ({
                         projectedRecurring ? "true" : undefined
                       }
                       data-transaction-row="true"
-                      {...rowProps(transactionIndex)}
+                      {...rowProps(
+                        transactionIndex,
+                        transaction.transaction_id,
+                      )}
                       onClick={(event) => {
                         if (
                           isInteractiveTarget(event.target, event.currentTarget)

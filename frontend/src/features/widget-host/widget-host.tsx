@@ -72,7 +72,7 @@ interface HostSlots {
 
 /**
  * Only the primary gets the header slots and live compact Controls; every other widget keeps its controls in place.
- * On a page with notices the widget always sits in the notices wrapper, so a warning appearing or clearing never
+ * Every widget sits in one wrapper that names it for overlay focus return, so a warning appearing or clearing never
  * remounts it. A full-width wrapper leaves layout to the page, so fixed-height pages still size their table.
  */
 const HostedWidget = ({
@@ -108,14 +108,13 @@ const HostedWidget = ({
       </PageTitleSlotContext>
     </PageHeaderSlotsContext>
   );
-  if (!notices) return rendered;
-  const widgetNotices = notices.filter(
-    (notice) => notice.widget_id === widget.id,
-  );
+  const widgetNotices =
+    notices?.filter((notice) => notice.widget_id === widget.id) ?? [];
   return (
     <div
       className={shared ? "flex min-w-0 flex-col gap-3" : "contents"}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
+      data-widget-id={widget.id}
       data-widget-primary={primary ? "" : undefined}
     >
       {widgetNotices.length > 0 ? (
