@@ -1,4 +1,3 @@
-import { PageHelp } from "@/components/page-help";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
@@ -10,13 +9,7 @@ export const RecurringPage = () => (
     reserveToolbar
     fallbackTitle="Recurring"
     titleId="recurring-title"
-    eyebrow="Ledger"
-    help={
-      <PageHelp label="Recurring help">
-        Manage recurring transaction definitions. Expected transactions appear
-        inline in Transactions.
-      </PageHelp>
-    }
+    reserveEyebrow
     skeleton={<ReferenceDrilldownSkeleton />}
   />
 );

@@ -33,7 +33,8 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   return (
     <WidgetFrame
       title={title}
-      focusRef={focusTarget}
+      ref={focusTarget}
+      tabIndex={-1}
       aria-busy={loading}
       className="@container flex min-w-0 flex-col gap-3"
       trailing={

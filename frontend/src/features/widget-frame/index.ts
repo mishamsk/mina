@@ -1,6 +1,5 @@
 export {
   type CreateCommand,
-  createCommandMarker,
   PageCommandsContext,
   usePageCommands,
   widgetFocusFallback,
