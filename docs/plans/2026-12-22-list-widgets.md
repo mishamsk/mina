@@ -92,7 +92,7 @@ Serve demo data with `just ui-evidence`, which rebuilds the binary, and capture 
 - Capture the six list pages, each as its page's primary.
 - Uncommitted variant:
   1. In `internal/services/pages/defaults.go`, change the `tags` default to a `month_pulse` widget followed by the tag list, with no `primary_widget`.
-  2. Capture `/tags`: the `Tags` heading, search, Include hidden and New tag in one row, no header toolbar row, and the page scrolling past the list. Typing a search writes `list.q`.
+  2. Capture `/tags`: the `Tags` heading above one row with search, Include hidden and New tag, no header toolbar row, and the page scrolling past the list. Typing a search writes `list.q`.
   3. Revert the edit and confirm `git status` shows nothing under `internal/`.
 
   If the service refuses the scratch default, instead drop `primary_widget` from the loaded definition in `frontend/src/pages/reference-list-page.tsx` for the capture, then revert that.

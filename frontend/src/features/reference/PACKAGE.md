@@ -20,7 +20,7 @@
 - Tree rows preserve the canonical order of server-filtered leaves and derive only their ancestors; group API data supplies group state only. Do not perform another substring match, render orphan groups, or use a group's hidden state to hide visible descendants.
 - Tree navigation uses caller-supplied `rowHref` destinations for name links and shared row shortcuts. Editor actions use `onRowClick`, whose caller guards leaf eligibility, and return the opener for focus recovery; embedded controls never activate the row.
 - Member drill-down loading and error cards own bounded roomy scrolling so expanded details retain access to Retry.
-- Management list trees scroll with the document in compact shells, and only a primary's toolbar joins compact Controls; report previews and bounded overlay tables do neither.
+- In compact shells management list trees grow with the document, as report previews do, while bounded overlay tables keep their own scrolling. Only a primary list's toolbar joins compact Controls; previews and overlay tables never do.
 
 ## Boundaries
 
