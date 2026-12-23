@@ -3412,6 +3412,12 @@ func Operations() []Operation {
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
 						{
+							Name:        "header",
+							Type:        "object",
+							Description: "The page header beside its title.",
+							Required:    false,
+						},
+						{
 							Name:        "id",
 							Type:        "string",
 							Description: "Must equal the path page ID.",

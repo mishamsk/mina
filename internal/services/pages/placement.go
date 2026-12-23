@@ -36,12 +36,18 @@ func checkPlacement(page decodedPage) error {
 	return nil
 }
 
-// editorListKinds are the management lists; with the full Transactions browser they are a page's editors.
+// editorListKinds are the management lists; with the full Transactions browser they are a page's editors. Only the
+// lists offer the create command a page header action may press.
 var editorListKinds = []string{"account_list", "category_list", "tag_list", "member_list", "template_list", "recurring_list"}
 
+// editorKind reports whether a widget edits: a management list or the full browser. Each has its own add button.
+func editorKind(kind string, config widgetConfig) bool {
+	_, full := config.(transactionsFullConfig)
+	return full || slices.Contains(editorListKinds, kind)
+}
+
 func editor(page decodedPage, index int) bool {
-	_, full := page.configs[index].(transactionsFullConfig)
-	return full || slices.Contains(editorListKinds, page.Widgets[index].Kind)
+	return editorKind(page.Widgets[index].Kind, page.configs[index])
 }
 
 // checkEditors rejects a second editable widget on any page, independently of which pages admit an editor at all.

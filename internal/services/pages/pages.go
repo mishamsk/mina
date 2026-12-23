@@ -18,14 +18,34 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// Definition is one page document: an identity, a plain-text title, an optional shell scope, an optional primary
-// widget and ordered widgets. Scope is nil on pages without one.
+// Definition is one page document: an identity, a plain-text title, an optional header, an optional shell scope, an
+// optional primary widget and ordered widgets. Header and Scope are nil on pages without one.
 type Definition struct {
 	ID            string   `json:"id"`
 	Title         string   `json:"title"`
+	Header        *Header  `json:"header,omitempty"`
 	Scope         *Scope   `json:"scope,omitempty"`
 	PrimaryWidget *string  `json:"primary_widget,omitempty"`
 	Widgets       []Widget `json:"widgets"`
+}
+
+// Header is the page header's configuration beside its title. Action is nil when the header has no button.
+type Header struct {
+	Action *HeaderAction `json:"action,omitempty"`
+}
+
+// HeaderAction is the page header's one button: a label and what pressing it does.
+type HeaderAction struct {
+	Label  string       `json:"label"`
+	Target ActionTarget `json:"target"`
+}
+
+// ActionTarget names exactly one target: an app editor to open for a new item, a widget command to press, or a link.
+type ActionTarget struct {
+	Editor  *string `json:"editor,omitempty"`
+	Widget  *string `json:"widget,omitempty"`
+	Command *string `json:"command,omitempty"`
+	Link    *string `json:"link,omitempty"`
 }
 
 // Scope is where one entity input comes from. A shell takes its detail route's entity (url) or one fixed entity; a
@@ -39,13 +59,17 @@ type Scope struct {
 }
 
 // Widget is one placed widget. Config is the stored configuration text, kept as written so omitted fields stay
-// omitted; Width is nil when omitted, which renders full; Scope is nil when the widget takes its domain default.
+// omitted; Width is nil when omitted, which renders full; the switches are nil when omitted, which shows the heading
+// and add button and does not fill; Scope is nil when the widget takes its domain default.
 type Widget struct {
-	ID     string          `json:"id"`
-	Kind   string          `json:"kind"`
-	Width  *string         `json:"width,omitempty"`
-	Scope  *Scope          `json:"scope,omitempty"`
-	Config json.RawMessage `json:"config"`
+	ID         string          `json:"id"`
+	Kind       string          `json:"kind"`
+	Width      *string         `json:"width,omitempty"`
+	ShowHeader *bool           `json:"show_header,omitempty"`
+	ShowAdd    *bool           `json:"show_add,omitempty"`
+	Fill       *bool           `json:"fill,omitempty"`
+	Scope      *Scope          `json:"scope,omitempty"`
+	Config     json.RawMessage `json:"config"`
 }
 
 // Source says where a served definition comes from.

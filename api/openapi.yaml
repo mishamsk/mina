@@ -7792,7 +7792,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields mean Mina's defaults.
+      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Every widget may hide its heading with `show_header`; lists and the full browser may hide their add button with `show_add`; they and `account_register` may `fill` the screen. `header.action` gives the header one button. Omitted configuration fields and switches mean Mina's defaults.
       x-go-type: json.RawMessage
       required:
         - id
@@ -7807,6 +7807,8 @@ components:
           type: string
           minLength: 1
           description: Nonblank plain-text heading.
+        header:
+          $ref: "#/components/schemas/PageHeader"
         scope:
           $ref: "#/components/schemas/PageScope"
         primary_widget:
@@ -7943,6 +7945,81 @@ components:
       type: string
       pattern: ^[a-z][a-z0-9_]*$
       description: Unique within the page; keys the widget's state, URL parameters and notices.
+    PageWidgetShowHeader:
+      type: boolean
+      description: Whether the widget shows its own heading, with the trailing links and status the kind draws beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+    PageWidgetShowAdd:
+      type: boolean
+      description: Whether a management list or the full `transactions` browser shows its own add button beside its heading; defaults to true. Rejected on other kinds and on previews.
+    PageWidgetFill:
+      type: boolean
+      description: Whether a management list, the full `transactions` browser or an `account_register` takes the leftover screen height and scrolls inside; defaults to false. A page with a fill widget is screen-height in roomy layouts, every fill widget shares the leftover equally and its table keeps at least 12rem, and other widgets keep their natural height. Requires full width; rejected on other kinds and on previews.
+    PageHeader:
+      type: object
+      additionalProperties: false
+      description: The page header beside its title.
+      properties:
+        action:
+          $ref: "#/components/schemas/PageHeaderAction"
+    PageHeaderAction:
+      type: object
+      additionalProperties: false
+      description: The header's one button. Editor and widget targets draw as a New button and a link as an outline link.
+      required:
+        - label
+        - target
+      properties:
+        label:
+          type: string
+          minLength: 1
+          description: Nonblank plain-text button label.
+        target:
+          $ref: "#/components/schemas/PageHeaderActionTarget"
+    PageHeaderActionTarget:
+      description: What the button does; exactly one of an editor, a widget command or a link.
+      oneOf:
+        - $ref: "#/components/schemas/PageEditorActionTarget"
+        - $ref: "#/components/schemas/PageWidgetActionTarget"
+        - $ref: "#/components/schemas/PageLinkActionTarget"
+    PageEditorActionTarget:
+      type: object
+      additionalProperties: false
+      description: Opens that app editor for a new item, as `n` or the command palette does, on any page.
+      required:
+        - editor
+      properties:
+        editor:
+          type: string
+          enum:
+            - transaction
+            - template
+            - recurring
+          x-enum-varnames: [PageEditorTransaction, PageEditorTemplate, PageEditorRecurring]
+    PageWidgetActionTarget:
+      type: object
+      additionalProperties: false
+      description: Presses a widget's command exactly as its own add button does, one-editor rule included. Only the six management lists have `create`. The button stays disabled until that widget has loaded.
+      required:
+        - widget
+        - command
+      properties:
+        widget:
+          $ref: "#/components/schemas/PageWidgetID"
+        command:
+          type: string
+          enum:
+            - create
+          x-enum-varnames: [PageWidgetCommandCreate]
+    PageLinkActionTarget:
+      type: object
+      additionalProperties: false
+      description: A real link to an in-app path starting with `/`, opened in place, or an `https` URL.
+      required:
+        - link
+      properties:
+        link:
+          type: string
+          minLength: 1
     PageWidgetWidth:
       type: string
       description: "`full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below."
@@ -7969,6 +8046,8 @@ components:
           x-enum-varnames: [FlowReportPageWidgetKindFlowReport]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
         config:
@@ -7991,6 +8070,8 @@ components:
           x-enum-varnames: [BalancesPageWidgetKindBalances]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
           $ref: "#/components/schemas/EmptyWidgetConfig"
     MonthPulsePageWidget:
@@ -8011,12 +8092,14 @@ components:
           x-enum-varnames: [MonthPulsePageWidgetKindMonthPulse]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
           $ref: "#/components/schemas/EmptyWidgetConfig"
     TransactionsPageWidget:
       type: object
       additionalProperties: false
-      description: Transactions in one of its forms.
+      description: Transactions in one of its forms. Only the full browser takes `show_add`, for its New transaction button, and `fill`.
       required:
         - id
         - kind
@@ -8031,6 +8114,12 @@ components:
           x-enum-varnames: [TransactionsPageWidgetKindTransactions]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
         config:
@@ -8053,6 +8142,8 @@ components:
           x-enum-varnames: [SQLPageWidgetKindSQL]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
           $ref: "#/components/schemas/SQLWidgetConfig"
     SQLWidgetConfig:
@@ -8182,7 +8273,7 @@ components:
           type: string
           description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
     AccountListPageWidget:
-      description: "The Accounts list; the Accounts page's only widget and its primary widget."
+      description: "The Accounts list; the Accounts page's only widget and its primary widget. Its add button and `create` command start a new account."
       type: object
       additionalProperties: false
       required:
@@ -8199,6 +8290,12 @@ components:
           x-enum-varnames: [AccountListPageWidgetKindAccountList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/AccountListWidgetConfig"
     AccountListWidgetConfig:
@@ -8221,7 +8318,7 @@ components:
           description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
     CategoryListPageWidget:
-      description: "The Categories list; the Categories page's only widget and its primary widget."
+      description: "The Categories list; the Categories page's only widget and its primary widget. Its add button and `create` command start a new category."
       type: object
       additionalProperties: false
       required:
@@ -8238,6 +8335,12 @@ components:
           x-enum-varnames: [CategoryListPageWidgetKindCategoryList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/CategoryListWidgetConfig"
     CategoryListWidgetConfig:
@@ -8254,7 +8357,7 @@ components:
         economic_intent:
           $ref: "#/components/schemas/CategoryEconomicIntent"
     TagListPageWidget:
-      description: "The Tags list; the Tags page's only widget and its primary widget."
+      description: "The Tags list; the Tags page's only widget and its primary widget. Its add button and `create` command start a new tag."
       type: object
       additionalProperties: false
       required:
@@ -8271,6 +8374,12 @@ components:
           x-enum-varnames: [TagListPageWidgetKindTagList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/TagListWidgetConfig"
     TagListWidgetConfig:
@@ -8285,7 +8394,7 @@ components:
           description: "Whether hidden tags are shown."
           type: boolean
     MemberListPageWidget:
-      description: "The Members list; the Members page's only widget and its primary widget."
+      description: "The Members list; the Members page's only widget and its primary widget. Its add button and `create` command start a new member."
       type: object
       additionalProperties: false
       required:
@@ -8302,6 +8411,12 @@ components:
           x-enum-varnames: [MemberListPageWidgetKindMemberList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/MemberListWidgetConfig"
     MemberListWidgetConfig:
@@ -8316,7 +8431,7 @@ components:
           description: "Whether hidden members are shown."
           type: boolean
     TemplateListPageWidget:
-      description: "The Templates list; the Templates page's only widget and its primary widget."
+      description: "The Templates list; the Templates page's only widget and its primary widget. Its add button and `create` command start a new template."
       type: object
       additionalProperties: false
       required:
@@ -8333,6 +8448,12 @@ components:
           x-enum-varnames: [TemplateListPageWidgetKindTemplateList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/TemplateListWidgetConfig"
     TemplateListWidgetConfig:
@@ -8344,7 +8465,7 @@ components:
           description: "Search text over template names."
           type: string
     RecurringListPageWidget:
-      description: "The Recurring list; the Recurring page's only widget and its primary widget."
+      description: "The Recurring list; the Recurring page's only widget and its primary widget. Its add button and `create` command start a new recurring definition."
       type: object
       additionalProperties: false
       required:
@@ -8361,6 +8482,12 @@ components:
           x-enum-varnames: [RecurringListPageWidgetKindRecurringList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        show_add:
+          $ref: "#/components/schemas/PageWidgetShowAdd"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         config:
           $ref: "#/components/schemas/RecurringListWidgetConfig"
     RecurringListWidgetConfig:
@@ -8389,12 +8516,14 @@ components:
           x-enum-varnames: [AccountSummaryPageWidgetKindAccountSummary]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
         config:
           $ref: "#/components/schemas/EmptyWidgetConfig"
     AccountRegisterPageWidget:
-      description: "The account or account group register; the primary widget of the Account and Account group pages."
+      description: "The account or account group register; the primary widget of the Account and Account group pages. It may `fill` the screen."
       type: object
       additionalProperties: false
       required:
@@ -8411,6 +8540,10 @@ components:
           x-enum-varnames: [AccountRegisterPageWidgetKindAccountRegister]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        fill:
+          $ref: "#/components/schemas/PageWidgetFill"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
         config:
