@@ -5,11 +5,9 @@ import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
   readonly actions?: ReactNode;
-  /** An actions element a page shell offers its primary widget, drawing nothing while empty. */
-  readonly actionsSlot?: Ref<HTMLDivElement>;
   readonly eyebrow?: string;
   readonly help?: ReactNode;
-  /** The primary widget's id, carried by the offered slots. */
+  /** The primary widget's id, carried by the offered toolbar slot. */
   readonly slotsFor?: string;
   readonly title: ReactNode;
   readonly titleClassName?: string;
@@ -30,7 +28,6 @@ const toolbarRowClassName =
 
 export const PageHeader = ({
   actions,
-  actionsSlot,
   eyebrow,
   help,
   slotsFor,
@@ -71,15 +68,7 @@ export const PageHeader = ({
           {help}
         </div>
       </div>
-      {actionsSlot ? (
-        <div
-          ref={actionsSlot}
-          className={cn(actionsClassName, "empty:hidden")}
-          data-widget-slot-for={slotsFor}
-        />
-      ) : actions ? (
-        <div className={actionsClassName}>{actions}</div>
-      ) : null}
+      {actions ? <div className={actionsClassName}>{actions}</div> : null}
     </div>
     <div
       className={cn(

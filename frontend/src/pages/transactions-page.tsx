@@ -4,10 +4,12 @@ import { useLocation } from "react-router";
 import { PageHelp } from "@/components/page-help";
 import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
+import { PageCommandsContext, usePageCommands } from "@/features/widget-frame";
 import { setLastTransactionsPageSearch } from "@/store";
 
+import { PageHeaderAction } from "./page-header-action";
 import {
-  browserPageClassName,
+  screenPageClassName,
   StoredPageWidgets,
   useBrowserPageDefinition,
 } from "./stored-page-widgets";
@@ -19,14 +21,15 @@ export const TransactionsPage = () => {
     new URLSearchParams(location.search),
   );
   const definition = page.status === "ready" ? page.definition : undefined;
-  // Header slots exist only for a primary widget to fill; without one the widgets render their controls inline.
+  const action = definition?.header?.action;
+  // The toolbar slot exists only for a primary widget to fill; without one the widgets render their controls inline.
   const offersHeaderSlots = definition?.primary_widget !== undefined;
-  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const headerSlots = useMemo(
-    () => ({ actions: actionsSlot, toolbar: toolbarSlot }),
-    [actionsSlot, toolbarSlot],
+    () => ({ actions: null, toolbar: toolbarSlot }),
+    [toolbarSlot],
   );
+  const { commands, registry } = usePageCommands();
 
   useEffect(() => {
     setLastTransactionsPageSearch(location.search);
@@ -34,7 +37,7 @@ export const TransactionsPage = () => {
 
   return (
     <section
-      className={browserPageClassName}
+      className={screenPageClassName}
       aria-labelledby="transactions-title"
       data-transaction-detail-restore-target
       tabIndex={-1}
@@ -55,12 +58,8 @@ export const TransactionsPage = () => {
           </PageHelp>
         }
         actions={
-          offersHeaderSlots ? (
-            <div
-              ref={setActionsSlot}
-              className="contents"
-              data-widget-slot-for={definition?.primary_widget}
-            />
+          action ? (
+            <PageHeaderAction action={action} commands={commands} />
           ) : undefined
         }
         toolbarLoading={page.status === "loading"}
@@ -75,14 +74,16 @@ export const TransactionsPage = () => {
         }
       />
 
-      <PageHeaderSlotsContext
-        value={offersHeaderSlots ? headerSlots : undefined}
-      >
-        <StoredPageWidgets
-          resource={page}
-          skeleton={<ReferenceDrilldownSkeleton />}
-        />
-      </PageHeaderSlotsContext>
+      <PageCommandsContext value={registry}>
+        <PageHeaderSlotsContext
+          value={offersHeaderSlots ? headerSlots : undefined}
+        >
+          <StoredPageWidgets
+            resource={page}
+            skeleton={<ReferenceDrilldownSkeleton />}
+          />
+        </PageHeaderSlotsContext>
+      </PageCommandsContext>
     </section>
   );
 };

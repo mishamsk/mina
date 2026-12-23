@@ -1,20 +1,16 @@
-import { Plus } from "pixelarticons/react";
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { apiErrorMessage, restructureLedgerTransactionTemplates } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
-import { Button } from "@/components/ui/button";
+import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
-import {
-  referenceKeys,
-  ReferenceToolbar,
-  ReferenceWidgetFrame,
-} from "@/features/reference";
+import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TemplateListWidgetConfig,
@@ -114,21 +110,12 @@ export const TemplateListWidget = ({
   };
 
   return (
-    <ReferenceWidgetFrame
+    <WidgetFrame
       title="Templates"
-      action={
-        <Button
-          type="button"
-          data-template-editor-restore-target
-          onClick={(event) => {
-            openNewTemplateEditor(event.currentTarget);
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New template
-        </Button>
-      }
-      toolbar={
+      add={{ label: "New template", onAdd: openNewTemplateEditor }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>
         <ReferenceToolbar
           includeHidden={false}
           search={search}
@@ -139,8 +126,7 @@ export const TemplateListWidget = ({
           setSearchParams={setSearchParams}
           showIncludeHiddenToggle={false}
         />
-      }
-    >
+      </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
           defaultSearch={defaultSearch}
@@ -184,6 +170,6 @@ export const TemplateListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </ReferenceWidgetFrame>
+    </WidgetFrame>
   );
 };

@@ -8,6 +8,7 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  PageHeader,
   PageScope,
   PageScopeEntityKind,
   PageWidgetScope,
@@ -26,6 +27,12 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
   readonly id: string;
   readonly kind: TKind;
   readonly width?: WidgetWidth;
+  /** Whether the widget draws its own heading; omitted means it does. */
+  readonly show_header?: boolean;
+  /** Whether a list or full browser draws its own add button; omitted means it does. */
+  readonly show_add?: boolean;
+  /** Whether a full-width table takes the leftover screen height; omitted means it keeps its natural height. */
+  readonly fill?: boolean;
   /** `shell` inherits the page scope and `fixed` names one entity; omitted means the kind's default. */
   readonly scope?: PageWidgetScope;
   readonly config: TConfig;
@@ -108,10 +115,12 @@ export type WidgetConfig<TKind extends WidgetKind> = Extract<
   { readonly kind: TKind }
 >["config"];
 
-/** A page as plain JSON data: an identity, a heading, an optional shell scope and an ordered list of widgets. */
+/** A page as plain JSON data: an identity, a heading, an optional header, an optional shell scope and ordered widgets. */
 export interface PageDefinition {
   readonly id: string;
   readonly title: string;
+  /** The header's one configured button, when it has one. */
+  readonly header?: PageHeader;
   /** The entity a detail page takes from its URL, or one an Overview or custom page fixes; other pages omit it. */
   readonly scope?: PageScope;
   /** Id of the widget that owns the page's unprefixed URL parameters. */

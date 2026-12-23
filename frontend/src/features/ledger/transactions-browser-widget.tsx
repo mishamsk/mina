@@ -1,4 +1,3 @@
-import { Plus } from "pixelarticons/react";
 import { useCallback, useMemo } from "react";
 
 import {
@@ -10,13 +9,8 @@ import {
   type Transaction,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { Tooltip } from "@/components/tooltip";
-import { Button } from "@/components/ui/button";
-import {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "@/features/app-shell";
+import { WidgetToolbar } from "@/features/app-shell";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   TransactionsFullConfig,
@@ -52,8 +46,7 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
  * date jump, Edit mode, inline amounts and detail, on the bare Transactions
- * list parameters. Its New transaction action and toolbar go to the page header
- * when it is offered the slots, otherwise inline in its own block.
+ * list parameters.
  */
 export const TransactionsBrowserWidget = ({
   config,
@@ -61,7 +54,6 @@ export const TransactionsBrowserWidget = ({
 }: WidgetProps<TransactionsFullConfig>) => {
   const { searchParams, setSearchParams, ready } =
     useTransactionListUrl(config);
-  const controlsInHeader = useControlsInHeader();
   const filters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -252,22 +244,6 @@ export const TransactionsBrowserWidget = ({
     ],
   );
 
-  const newTransactionAction = (
-    <Tooltip
-      asChild
-      hoverOnly
-      label="New transaction · n (outside text fields and overlays)"
-    >
-      <Button
-        type="button"
-        data-entry-modal-restore-target
-        onClick={openEntryPanel}
-      >
-        <Plus aria-hidden="true" />
-        New transaction
-      </Button>
-    </Tooltip>
-  );
   const toolbar = (
     <TransactionBrowserToolbar
       ready={ready}
@@ -463,19 +439,18 @@ export const TransactionsBrowserWidget = ({
     </div>
   );
 
-  return controlsInHeader ? (
-    <>
-      <WidgetActions>{newTransactionAction}</WidgetActions>
+  return (
+    <WidgetFrame
+      title="Transactions"
+      add={{
+        hint: "New transaction · n (outside text fields and overlays)",
+        label: "New transaction",
+        onAdd: openEntryPanel,
+      }}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+    >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       {body}
-    </>
-  ) : (
-    <div className="roomy-shell:overflow-y-auto flex min-h-0 min-w-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
-        {newTransactionAction}
-      </div>
-      {body}
-    </div>
+    </WidgetFrame>
   );
 };

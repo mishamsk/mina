@@ -1,4 +1,3 @@
-import { Plus } from "pixelarticons/react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -9,16 +8,12 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
-import { Button } from "@/components/ui/button";
-import {
-  useControlsInHeader,
-  WidgetActions,
-  WidgetToolbar,
-} from "@/features/app-shell";
+import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
 } from "@/features/hierarchy";
+import { findWidgetAddControl, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   AccountListWidgetConfig,
@@ -41,18 +36,13 @@ interface Notice {
   readonly message: string;
 }
 
-/**
- * The chart of accounts as a page widget: toolbar, tree, editor, restructure
- * dialog and notices. Its New account action and toolbar go to the page
- * header when it is offered the slots, otherwise inline in its own block.
- */
+/** The chart of accounts as a page widget: toolbar, tree, editor, restructure dialog and notices. */
 export const AccountListWidget = ({
   config,
   widgetId,
 }: WidgetProps<AccountListWidgetConfig>) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const widgetUrl = useWidgetUrl(widgetId);
-  const controlsInHeader = useControlsInHeader();
   const filters = readAccountListFilters(searchParams, widgetUrl, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({
@@ -72,7 +62,6 @@ export const AccountListWidget = ({
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const createAccountButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotAccount = accountsPage.snapshot?.accounts.find(
@@ -103,7 +92,7 @@ export const AccountListWidget = ({
     panelOpenerRef.current = null;
     const target = opener?.isConnected
       ? opener
-      : createAccountButtonRef.current;
+      : findWidgetAddControl(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         target.focus({ preventScroll: true });
@@ -195,18 +184,6 @@ export const AccountListWidget = ({
     }));
   };
 
-  const newAccountAction = (
-    <Button
-      ref={createAccountButtonRef}
-      type="button"
-      onClick={(event) => {
-        openCreatePanel(event.currentTarget);
-      }}
-    >
-      <Plus aria-hidden="true" />
-      New account
-    </Button>
-  );
   const toolbar = (
     <AccountsToolbar
       config={config}
@@ -218,8 +195,16 @@ export const AccountListWidget = ({
     />
   );
 
-  const body = (
-    <>
+  return (
+    <WidgetFrame
+      title="Accounts"
+      add={{
+        label: "New account",
+        onAdd: openCreatePanel,
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>{toolbar}</WidgetToolbar>
       <div className="min-h-0 flex-1">
         <AccountsTree
           focusIdentity={JSON.stringify(config)}
@@ -274,22 +259,6 @@ export const AccountListWidget = ({
           onSubmit={submitRestructure}
         />
       ) : null}
-    </>
-  );
-
-  return controlsInHeader ? (
-    <>
-      <WidgetActions>{newAccountAction}</WidgetActions>
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
-      {body}
-    </>
-  ) : (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
-        {newAccountAction}
-      </div>
-      {body}
-    </div>
+    </WidgetFrame>
   );
 };

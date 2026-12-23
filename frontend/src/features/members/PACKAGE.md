@@ -9,9 +9,9 @@
 - The member panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
 - Member rows opt into the shared guarded [reference-list focus contract](../reference/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
 
-- The `member_list` widget owns search and hidden visibility, panel focus recovery and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
+- The `member_list` widget owns search and hidden visibility, its New member add action, panel focus recovery and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
 
-- The list flexes within the route’s fixed-page slot beneath refresh banners; loaded rows use the shared reference table frame, and loading/error/empty surfaces use the shared state bound in roomy shells. Loading/error wrappers reserve shadow padding without shifting their cards.
+- The list flexes within its `fill` wrapper beneath refresh banners; loaded rows use the shared reference table frame, and loading/error/empty surfaces use the shared state bound in roomy shells. Loading/error wrappers reserve shadow padding without shifting their cards.
 - The resource tracks one current request. Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.
 - Keep the last loaded member list visible while a different key loads, and retain the matching snapshot with a refresh error instead of replacing it with an error screen; late responses cannot replace a newer request.
 - Every successful member mutation refreshes the member list, ledger lookups and loaded transaction previews; a rename also invalidates transaction snapshots so cached member labels cannot persist.
@@ -23,5 +23,5 @@
 ## Boundaries
 
 - Owns the members list, editor, and feature-level resource refreshes.
-- Pages own route registration and header slots. Reference owns the shared toolbar and drill-down state cards. Ledger owns the Member transaction browser and the lookup and transaction caches.
+- Pages own route registration, header slots and the header action. Reference owns the shared toolbar and drill-down state cards. Ledger owns the Member transaction browser and the lookup and transaction caches.
 - Does not own REST endpoint setup, accounting validation, or transaction entry workflows.

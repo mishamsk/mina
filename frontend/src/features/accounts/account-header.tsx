@@ -1,10 +1,11 @@
 import { EyeOff } from "pixelarticons/react";
+import type { ReactNode } from "react";
 
 import type { Account, AccountBalance, CreditLimitHistory } from "@/api";
 import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { Tooltip } from "@/components/tooltip";
 import { Badge } from "@/components/ui/badge";
-import { AccountDisplayLabel, AmountText } from "@/features/ledger";
+import { AmountText } from "@/features/ledger";
 import { cn } from "@/lib/utils";
 import { formatLocalCivilDate } from "@/utils/date";
 
@@ -16,6 +17,8 @@ interface AccountHeaderProps {
   readonly balances: readonly AccountBalance[];
   readonly creditLimitHistory: readonly CreditLimitHistory[];
   readonly featuredTogglePending: boolean;
+  /** The summary's heading, the account's label, or nothing while hidden. */
+  readonly heading: ReactNode;
   readonly onToggleFeatured: () => void;
 }
 
@@ -71,6 +74,7 @@ export const AccountHeader = ({
   balances,
   creditLimitHistory,
   featuredTogglePending,
+  heading,
   onToggleFeatured,
 }: AccountHeaderProps) => {
   const accountCurrency = account.currency;
@@ -86,10 +90,7 @@ export const AccountHeader = ({
       <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <AccountDisplayLabel
-              account={account}
-              className="text-lg font-semibold sm:text-xl"
-            />
+            {heading}
             {accountCreditLimitHistory.length > 0 ? (
               <CreditLimitIndicator />
             ) : null}

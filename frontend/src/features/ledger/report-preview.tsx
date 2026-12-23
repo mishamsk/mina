@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import {
   addRequiredTransactionFilterMembership,
@@ -45,7 +46,6 @@ export const ReportPreview = ({
   readonly report: HouseholdFlowEntityResponse;
   readonly widgetId: string;
 }) => {
-  const titleId = useId();
   const transactions = useMemo(
     () => report.transactions.slice(0, limit),
     [report.transactions, limit],
@@ -138,31 +138,23 @@ export const ReportPreview = ({
   };
 
   return (
-    <section
-      aria-labelledby={titleId}
-      data-transaction-detail-restore-target
-      data-widget-restore-target
-      data-testid="entity-overview-transactions"
-      tabIndex={-1}
-    >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2
-            id={titleId}
-            className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase"
-          >
-            Recent transactions
-          </h2>
-          <p className="mt-1 text-xs text-[var(--frame-muted)]">
-            Newest matching active transactions through today
-          </p>
-        </div>
+    <WidgetFrame
+      title="Recent transactions"
+      variant="table"
+      description="Newest matching active transactions through today"
+      trailing={
         <Button asChild variant="outline">
           <Link to={`/transactions?${transactionsParams.toString()}`}>
             Transactions
           </Link>
         </Button>
-      </div>
+      }
+      className="flex flex-col gap-3"
+      data-transaction-detail-restore-target
+      data-widget-restore-target
+      data-testid="entity-overview-transactions"
+      tabIndex={-1}
+    >
       <TransactionBrowser
         amountDisplayMode="native"
         preview
@@ -240,6 +232,6 @@ export const ReportPreview = ({
           transactionId={detail.selectedTransactionId}
         />
       ) : null}
-    </section>
+    </WidgetFrame>
   );
 };

@@ -9,7 +9,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { useControlsInHeader, WidgetActions } from "@/features/app-shell";
+import { WidgetActions } from "@/features/app-shell";
 import {
   accountTransactionsUrl,
   buildLookupMaps,
@@ -23,6 +23,7 @@ import {
   useEntityFilterRequestGuard,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
@@ -51,7 +52,6 @@ export const AccountRegisterWidget = ({
   const scope = useAccountDetail();
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);
-  const controlsInHeader = useControlsInHeader();
   const page = parsePositiveInteger(
     url.read(searchParams, pageKey, [])[0] ?? null,
     1,
@@ -66,30 +66,30 @@ export const AccountRegisterWidget = ({
     setSearchParams(next);
   };
   const paging = { detailKey: url.key("transaction"), page, pageSize, setPage };
-  if ("prefix" in scope) return <GroupRegister {...scope} {...paging} />;
-  const account = scope.header.snapshot?.account;
-  const action =
-    account && !account.tombstoned_at ? (
-      <Button asChild variant="outline">
-        <Link to={accountTransactionsUrl(scope.accountId)}>Transactions</Link>
-      </Button>
-    ) : null;
-  const register = <AccountRegister accountId={scope.accountId} {...paging} />;
-  if (controlsInHeader) {
+  if ("prefix" in scope)
     return (
-      <>
-        <WidgetActions>{action}</WidgetActions>
-        {register}
-      </>
+      <WidgetFrame title="Group register" className={frameClassName}>
+        <GroupRegister {...scope} {...paging} />
+      </WidgetFrame>
     );
-  }
+  const account = scope.header.snapshot?.account;
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-      {action}
-      {register}
-    </div>
+    <WidgetFrame title="Register" className={frameClassName}>
+      {account && !account.tombstoned_at ? (
+        <WidgetActions>
+          <Button asChild variant="outline">
+            <Link to={accountTransactionsUrl(scope.accountId)}>
+              Transactions
+            </Link>
+          </Button>
+        </WidgetActions>
+      ) : null}
+      <AccountRegister accountId={scope.accountId} {...paging} />
+    </WidgetFrame>
   );
 };
+
+const frameClassName = "flex min-h-0 min-w-0 flex-1 flex-col gap-3";
 
 const AccountRegister = ({
   accountId,

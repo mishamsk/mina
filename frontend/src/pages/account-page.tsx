@@ -19,7 +19,8 @@ import {
 } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import { PageHeaderAction } from "./page-header-action";
+import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -42,18 +43,25 @@ const AccountPageContent = ({
   const [toggleNotice, setToggleNotice] = useState<ToggleNotice | undefined>();
 
   return (
-    <section
-      className={`${fixedPageClassName} roomy-shell:[&>.grid]:min-h-0`}
-      aria-labelledby="account-title"
-    >
+    <section className={screenPageClassName} aria-labelledby="account-title">
       <PageHeader
         actions={
-          account && !account.tombstoned_at && definition?.primary_widget ? (
-            <div
-              className="contents"
-              data-widget-slot-for={definition.primary_widget}
-              ref={setActions}
-            />
+          definition?.header?.action ||
+          (account && !account.tombstoned_at && definition?.primary_widget) ? (
+            <>
+              {definition?.header?.action ? (
+                <PageHeaderAction action={definition.header.action} />
+              ) : null}
+              {account &&
+              !account.tombstoned_at &&
+              definition?.primary_widget ? (
+                <div
+                  className="contents"
+                  data-widget-slot-for={definition.primary_widget}
+                  ref={setActions}
+                />
+              ) : null}
+            </>
           ) : undefined
         }
         title={

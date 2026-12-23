@@ -31,7 +31,6 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
     <UrlInputsContext value>
       <StoredPage
         resource={page}
-        layout="document"
         fallbackTitle="Page"
         missingTitle="Page not found"
         titleClassName="wrap-anywhere normal-case!"

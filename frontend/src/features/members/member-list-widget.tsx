@@ -1,16 +1,15 @@
-import { Plus } from "pixelarticons/react";
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { Member } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { Button } from "@/components/ui/button";
+import { WidgetToolbar } from "@/features/app-shell";
 import {
   referenceKeys,
   referenceListEntry,
   ReferenceToolbar,
-  ReferenceWidgetFrame,
 } from "@/features/reference";
+import { findWidgetAddControl, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type {
   MemberListWidgetConfig,
@@ -50,7 +49,6 @@ export const MemberListWidget = ({
   >();
   const [openedMember, setOpenedMember] = useState<Member | undefined>();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const createMemberButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotMember = membersPage.snapshot?.members.find(
     (member) => member.member_id === selectedMemberId,
@@ -69,7 +67,9 @@ export const MemberListWidget = ({
   const restorePanelOpenerFocus = () => {
     const opener = panelOpenerRef.current;
     panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : createMemberButtonRef.current;
+    const target = opener?.isConnected
+      ? opener
+      : findWidgetAddControl(widgetId);
     if (target) {
       window.requestAnimationFrame(() => {
         target.focus({ preventScroll: true });
@@ -107,21 +107,15 @@ export const MemberListWidget = ({
   };
 
   return (
-    <ReferenceWidgetFrame
+    <WidgetFrame
       title="Members"
-      action={
-        <Button
-          ref={createMemberButtonRef}
-          type="button"
-          onClick={(event) => {
-            openCreatePanel(event.currentTarget);
-          }}
-        >
-          <Plus aria-hidden="true" />
-          New member
-        </Button>
-      }
-      toolbar={
+      add={{
+        label: "New member",
+        onAdd: openCreatePanel,
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-3"
+    >
+      <WidgetToolbar>
         <ReferenceToolbar
           includeHidden={includeHidden}
           search={search}
@@ -135,8 +129,7 @@ export const MemberListWidget = ({
           toggleOffTooltip="Include hidden members"
           toggleOnTooltip="Hide hidden members"
         />
-      }
-    >
+      </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <MembersPageContent
           entry={referenceListEntry(config, membersPage)}
@@ -166,6 +159,6 @@ export const MemberListWidget = ({
         onNotice={showNotice}
         open={Boolean(panelMode)}
       />
-    </ReferenceWidgetFrame>
+    </WidgetFrame>
   );
 };

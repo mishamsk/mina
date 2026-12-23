@@ -7,7 +7,6 @@ import { StoredPage } from "./page-shell";
 export const AccountsPage = () => (
   <StoredPage
     resource={usePageDefinition("accounts", "accounts")}
-    layout="fixed"
     reserveToolbar
     fallbackTitle="Accounts"
     titleId="accounts-title"

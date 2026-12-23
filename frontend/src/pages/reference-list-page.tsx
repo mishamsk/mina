@@ -18,7 +18,6 @@ export const ReferenceListPage = ({
   return (
     <StoredPage
       resource={page}
-      layout="fixed"
       reserveToolbar
       fallbackTitle={fallbackTitle}
       titleId={`${pageId}-title`}

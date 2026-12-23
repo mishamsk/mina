@@ -11,6 +11,7 @@ import {
 } from "@/api";
 import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
@@ -20,7 +21,7 @@ import {
   type TransactionFilters,
   withoutTransactionFilterMembership,
 } from "@/models/transaction-filters";
-import { openTransactionEntryLaunch } from "@/store";
+import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
 import { captureTransactionEntryLaunchContext } from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
@@ -239,7 +240,21 @@ export const MemberTransactions = ({
   };
 
   return (
-    <div className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-6">
+    <WidgetFrame
+      title="Transactions"
+      add={{
+        hint: "New transaction · n (outside text fields and overlays)",
+        label: "New transaction",
+        onAdd: () => {
+          openTransactionEntryPanel(
+            undefined,
+            captureTransactionEntryLaunchContext(),
+          );
+          browser.dismissNotice();
+        },
+      }}
+      className="flex min-h-0 flex-1 flex-col gap-6"
+    >
       <MobileTableControls>
         <TransactionBrowserToolbar
           ready={ready}
@@ -450,6 +465,6 @@ export const MemberTransactions = ({
           transactionId={browser.detail.selectedTransactionId}
         />
       ) : null}
-    </div>
+    </WidgetFrame>
   );
 };

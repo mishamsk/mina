@@ -45,10 +45,13 @@ export const useBrowserPageDefinition = (
   return { page, visit };
 };
 
-/** Wrapped titles and controls may need more than the available viewport. */
-export const browserPageClassName = cn(
+/**
+ * The roomy screen-height frame of a page with a `fill` widget. Wrapped titles, notices and controls may need more than
+ * the viewport, so it scrolls when too little is left.
+ */
+export const screenPageClassName = cn(
   fixedPageClassName,
-  "roomy-shell:overflow-y-auto roomy-shell:[--list-min-height:12rem]",
+  "roomy-shell:overflow-y-auto",
 );
 
 /**
