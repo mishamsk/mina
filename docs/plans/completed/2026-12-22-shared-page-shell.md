@@ -2,7 +2,7 @@
 
 ## Goal
 
-This is group 1 of the six in mina#6bcz, the foundation the other five build on. One shared page shell renders the header, help, widget grid, page states and layout of every page. Overview, custom pages and the six list pages render through it. The [shell contract](#shell-contract) is complete enough that groups 2–6 convert their pages in parallel without changing the shell again.
+This is group 1 of mina#6bcz, the foundation the other groups build on. One shared page shell renders the header, help, widget grid, page states and layout of every built-in page except Status and Settings, and of custom pages. Status and Settings are fixed system pages outside page composition. Overview, custom pages and the six list pages render through the shell here. The [shell contract](#shell-contract) is complete enough that the later groups convert their pages in parallel without changing the shell again.
 
 - `PageShell` and `StoredPage` in `frontend/src/pages/page-shell.tsx`.
 - The primary rule enforced once, in the widget host.
@@ -15,7 +15,7 @@ This is group 1 of the six in mina#6bcz, the foundation the other five build on.
 - Pages look and behave as before, apart from the Overview header. Titles, eyebrows, help texts, skeletons, state copy, heading ids and heading focus stay as they are.
 - Reuse `PageHeader`, `PageHeaderSlotsContext`, `PrimaryWidgetContext`, `MobileTableControls`, `WidgetHost`, `StoredPageWidgets`, `usePageDefinition` and `useBoundScope`. Add no widget kind, no frontend-only page definition and no layer between a route and the widget host other than the shell.
 - A route keeps its definition read and read policy, eyebrow, help, layout choice and address validation. Eyebrow and help are not definition data.
-- Leave these to their groups: `transactions-page.tsx`, `member-page.tsx`, the account, Category and Tag detail routes, `status-page.tsx`, `settings-page.tsx`, every feature context that carries a route's entity, and every widget's data loading. In widget files change only how actions and the toolbar reach the header.
+- Leave these to their groups: `transactions-page.tsx`, `member-page.tsx`, the account, Category and Tag detail routes, every feature context that carries a route's entity, and every widget's data loading. In widget files change only how actions and the toolbar reach the header.
 - M10 lands first. Build on mina#6pde as merged: Overview and custom routes provide `UrlInputsContext`, and `useBoundScope` returns a `ResolvedScope`, a `MissingScope` or nothing. Keep that provider on the two routes. Do not edit `frontend/src/features/page-scope`, `transactions-widget.tsx` or `use-transaction-preview-resource.ts`. Stop and return to the PR owner if the merged shape differs.
 - M11 (mina#kfnp) may be prepared in parallel, and this PR waits for none of it. Hand over the markers of mina#92j2 at merge:
   - If mina#92j2 merged first, move its `data-widget-slot-for` from each converted route's slot elements into the shell and keep its wrapper in `widget-host.tsx`.
@@ -28,18 +28,17 @@ This is group 1 of the six in mina#6bcz, the foundation the other five build on.
 
 ### Route side
 
-`StoredPage` renders a page from its definition read. `PageShell` is the same frame with children instead of a definition, for Status, Settings and a route that shows an invalid-address message.
+`StoredPage` renders a page from its definition read. `PageShell` is the same frame with children instead of a definition, for a route that shows an invalid-address message.
 
 | Input | Meaning |
 | --- | --- |
 | Page | The route's `usePageDefinition` result. The shell shows the existing loading skeleton or the route's own, the failed read with Retry, the deleted page with Back to Overview, or the widgets with their notices. |
 | Title | The definition's title once loaded, the route's fallback before that and on a failed read, and the route's missing title for a deleted page. A stored override or custom title renders verbatim. The page has one `h1`. It keeps the route's heading id, stays focusable and hands its ref to the route. |
 | Eyebrow and help | Route-owned. The help icon sits beside the title. |
-| Layout | `document` grows with its content and scrolls the page. `fixed` is today's `browserPageClassName`. Compact shells always use document flow. A route that needs its own scroller, as Settings does, wraps a `document` shell in it. |
+| Layout | `document` grows with its content and scrolls the page. `fixed` is today's `browserPageClassName`. Compact shells always use document flow. |
 | Toolbar reservation | A route whose default primary has a toolbar may reserve the roomy toolbar row while the definition loads. |
 | Entity | A detail route passes the entity it validated from its address. The shell turns it into a fixed scope in memory, `{"source":"fixed",...}`, and gives the widget host that as the effective shell scope. The stored definition keeps its URL declaration. |
 | Entity title | A detail route asks for it. Overview, custom and list pages do not, so they always show the definition's title. |
-| Static primary | A `PageShell` route with controls names a local primary id. Its children are that primary: they get the header slots, their `MobileTableControls` stay live, its header slots carry `data-widget-slot-for` and its content wrapper carries `data-widget-id` and `data-widget-primary` with that id. |
 
 ### Widget side
 
@@ -79,7 +78,7 @@ Add `PageShell` and `StoredPage` and convert `overview-page.tsx` and `custom-pag
 
 ### Task 2: Only the primary owns the header slots and compact Controls
 
-Move the primary rule into the widget host and `features/app-shell`, add the `fixed` layout, the toolbar reservation and the static primary, and convert `accounts-page.tsx`, `recurring-page.tsx` and `reference-list-page.tsx`. Switch the five places that portal into slots to `WidgetActions` and `WidgetToolbar`: `reference-widget-frame.tsx`, `account-list-widget.tsx`, `account-register-widget.tsx`, `recurring-list-widget.tsx` and `transactions-browser-widget.tsx`. `PageHeader` stops registering a toolbar slot with compact Controls itself. Routes not yet converted keep offering their slots through `PageHeaderSlotsContext`, or none, and their primary must keep working unchanged.
+Move the primary rule into the widget host and `features/app-shell`, add the `fixed` layout and the toolbar reservation, and convert `accounts-page.tsx`, `recurring-page.tsx` and `reference-list-page.tsx`. Switch the five places that portal into slots to `WidgetActions` and `WidgetToolbar`: `reference-widget-frame.tsx`, `account-list-widget.tsx`, `account-register-widget.tsx`, `recurring-list-widget.tsx` and `transactions-browser-widget.tsx`. `PageHeader` stops registering a toolbar slot with compact Controls itself. Routes not yet converted keep offering their slots through `PageHeaderSlotsContext`, or none, and their primary must keep working unchanged.
 
 - [ ] The six list pages, Transactions, Member and the Account pages show the same header, toolbar, compact Controls and scrolling as before, in roomy and compact shells. The Account group register, a primary without slots, keeps its compact pagination.
 - [ ] Uncommitted variant: with the host scratch-edited to treat the Accounts list as not primary, its toolbar and New account render inline, the header has no toolbar row and compact Controls reports no table controls. Attach the screenshot.
@@ -92,7 +91,7 @@ Move the primary rule into the widget host and `features/app-shell`, add the `fi
 Add the title slot and the route entity to the shell and host. No committed page uses them yet. The first group to convert a detail route is their first consumer and may adjust their shape before the next group starts.
 
 - In `docs/frontend-architecture.md`, replace the route-screen and header-slot bullet of Pages and Widgets with the contract. Split the scope bullet into the shared rule plus one bullet each for Account, Category and Tag, and Member, without changing their meaning.
-- In `docs/webui-design.md`, state the composition once under Layout & Structure: every page is the shell, its header and widgets, only the primary uses the header actions, toolbar row and compact Controls, and an empty toolbar row is omitted. Split the template bullet of Stored list and detail pages into one bullet per page family.
+- In `docs/webui-design.md`, state the composition once under Layout & Structure: every built-in page except Status and Settings, and every custom page, is the shell, its header and widgets, only the primary uses the header actions, toolbar row and compact Controls, and an empty toolbar row is omitted. Split the template bullet of Stored list and detail pages into one bullet per page family.
 - In `frontend/src/pages/PACKAGE.md`, keep one bullet per page family, so each later group edits only its own.
 
 - [ ] Uncommitted variant: a scratch widget on a route that passes an entity and asks for an entity title replaces the page title, reads that entity through `useBoundScope({"source":"shell"})`, and the definition's title returns when the scratch widget renders nothing. Attach the screenshot.
