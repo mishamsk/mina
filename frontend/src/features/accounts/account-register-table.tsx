@@ -106,7 +106,7 @@ const AccountRegisterSkeleton = ({
 
   return (
     <div
-      className="bg-card min-h-0 flex-1 overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className="bg-card roomy-shell:min-h-[var(--list-min-height,0px)] min-h-0 flex-1 overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
       aria-hidden="true"
       data-column-count={columnCount}
       data-testid="account-register-skeleton"
@@ -292,7 +292,7 @@ export const AccountRegisterTable = ({
       aria-busy={loading ? "true" : undefined}
     >
       <div
-        className="account-register-table-scroll bg-card roomy-shell:overflow-x-hidden roomy-shell:overflow-y-auto min-h-0 flex-1 overflow-x-clip overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+        className="account-register-table-scroll bg-card roomy-shell:overflow-x-hidden roomy-shell:overflow-y-auto roomy-shell:min-h-[var(--list-min-height,0px)] min-h-0 flex-1 overflow-x-clip overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
         data-testid="account-register-table-scroll"
       >
         {lookupErrorMessage ? (
