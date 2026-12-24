@@ -80,6 +80,7 @@ export const AccountPageError = ({
  * another account or prefix starts fresh.
  */
 export const AccountSummaryWidget = ({
+  config,
   scope,
 }: WidgetProps<AccountSummaryWidgetConfig>) => {
   const resolved = useBoundScope(scope);
@@ -88,7 +89,11 @@ export const AccountSummaryWidget = ({
   return resolved.scope_kind === "group" ? (
     <AccountGroupSummary key={resolved.path} prefix={resolved.path} />
   ) : (
-    <AccountSummary key={resolved.id} accountId={resolved.id} />
+    <AccountSummary
+      key={resolved.id}
+      accountId={resolved.id}
+      readOnly={config.read_only === true}
+    />
   );
 };
 
@@ -97,8 +102,14 @@ interface ToggleNotice {
   readonly tone: "error" | "success";
 }
 
-/** The account's header, read by ID, with its Feature toggle and that toggle's toast. */
-const AccountSummary = ({ accountId }: { readonly accountId: number }) => {
+/** The account's header, read by ID, with its Feature toggle and that toggle's toast unless read-only. */
+const AccountSummary = ({
+  accountId,
+  readOnly,
+}: {
+  readonly accountId: number;
+  readonly readOnly: boolean;
+}) => {
   const header = useAccountHeaderResource(accountId);
   const [toggleNotice, setToggleNotice] = useState<ToggleNotice>();
   const [favoriteTogglePending, setFavoriteTogglePending] = useState(false);
@@ -179,11 +190,17 @@ const AccountSummary = ({ accountId }: { readonly accountId: number }) => {
                 account={shown.account}
                 balances={shown.balances}
                 creditLimitHistory={shown.creditLimitHistory}
-                featuredTogglePending={favoriteTogglePending}
+                featureToggle={
+                  readOnly
+                    ? undefined
+                    : {
+                        onToggle: () => {
+                          void toggleAccountFeatured();
+                        },
+                        pending: favoriteTogglePending,
+                      }
+                }
                 heading={heading}
-                onToggleFeatured={() => {
-                  void toggleAccountFeatured();
-                }}
               />
             ) : null}
           </>

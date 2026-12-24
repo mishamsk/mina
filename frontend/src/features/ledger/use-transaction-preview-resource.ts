@@ -127,8 +127,8 @@ export const transactionPreviewParams = (
 };
 
 /**
- * The requests of one Overview or custom page's compact previews in widget order, with URL inputs read from
- * `urlInputs`; a binding that names no entity loads none.
+ * The requests of one page's compact previews in widget order, with URL inputs read from `urlInputs`; a binding that
+ * names no entity loads none.
  */
 export const pagePreviewParams = (
   definition: PageDefinition | undefined,
@@ -143,19 +143,27 @@ export const pagePreviewParams = (
   });
 
 /**
- * Mutation refresh fan-out: reloads loaded previews and never bootstraps one. A snapshot that no loaded page definition
- * still previews retires instead, so replaced and deleted pages stop refreshing it.
+ * How many mounted previews show each snapshot key. A preview bound to a detail route's entity, which its stored
+ * definition does not name, still refreshes while on screen.
+ */
+const mountedPreviewKeys = new Map<string, number>();
+
+/**
+ * Mutation refresh fan-out: reloads the loaded previews that a mounted preview shows or a loaded page definition
+ * previews, keeping each snapshot on screen while it reloads, and never bootstraps one. Any other snapshot retires, so
+ * replaced and deleted pages stop refreshing it.
  */
 export const refreshTransactionPreviews = async (): Promise<void> => {
-  const previewed = new Set(
-    Object.values(getPagesSnapshot().records).flatMap(({ record }) =>
-      record?.source === "custom" || record?.definition.id === "overview"
+  const previewed = new Set([
+    ...mountedPreviewKeys.keys(),
+    ...Object.values(getPagesSnapshot().records).flatMap(({ record }) =>
+      record
         ? pagePreviewParams(record.definition, readLiveSearchParams()).map(
             transactionPreviewKey,
           )
         : [],
     ),
-  );
+  ]);
   const loaded = getLoadedWidgetResourceKeys("transactionPreview");
   for (const key of loaded) {
     if (!previewed.has(key))
@@ -197,6 +205,15 @@ export const useTransactionPreviewResource = (
   const notices = JSON.stringify(
     record?.notices.filter((notice) => notice.widget_id === widgetId) ?? [],
   );
+
+  useEffect(() => {
+    mountedPreviewKeys.set(key, (mountedPreviewKeys.get(key) ?? 0) + 1);
+    return () => {
+      const count = (mountedPreviewKeys.get(key) ?? 1) - 1;
+      if (count > 0) mountedPreviewKeys.set(key, count);
+      else mountedPreviewKeys.delete(key);
+    };
+  }, [key]);
 
   useEffect(() => {
     const keyParams = JSON.parse(key) as TransactionPreviewParams;

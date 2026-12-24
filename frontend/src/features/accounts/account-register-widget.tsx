@@ -45,6 +45,8 @@ interface RegisterProps {
   readonly detailKey: string;
   readonly page: number;
   readonly pageSize: number;
+  /** Detail offers no write. */
+  readonly readOnly: boolean;
   readonly setPage: (page: number, size?: number) => void;
 }
 
@@ -53,6 +55,7 @@ interface RegisterProps {
  * group, each keyed by its entity so another account or prefix starts fresh.
  */
 export const AccountRegisterWidget = ({
+  config,
   scope,
   widgetId,
 }: WidgetProps<AccountRegisterWidgetConfig>) => {
@@ -72,18 +75,32 @@ export const AccountRegisterWidget = ({
       next = url.write(next, pageSizeKey, [String(size)], []);
     setSearchParams(next);
   };
-  const paging = { detailKey: url.key("transaction"), page, pageSize, setPage };
+  const register = {
+    detailKey: url.key("transaction"),
+    page,
+    pageSize,
+    readOnly: config.read_only === true,
+    setPage,
+  };
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (resolved?.entity_kind !== "account") return null;
   if (resolved.scope_kind === "group")
     return (
       <WidgetFrame title="Group register" className={frameClassName}>
-        <GroupRegister key={resolved.path} prefix={resolved.path} {...paging} />
+        <GroupRegister
+          key={resolved.path}
+          prefix={resolved.path}
+          {...register}
+        />
       </WidgetFrame>
     );
   return (
     <WidgetFrame title="Register" className={frameClassName}>
-      <AccountRegister key={resolved.id} accountId={resolved.id} {...paging} />
+      <AccountRegister
+        key={resolved.id}
+        accountId={resolved.id}
+        {...register}
+      />
     </WidgetFrame>
   );
 };
@@ -144,6 +161,7 @@ const Register = ({
   page,
   pageSize,
   prefix,
+  readOnly,
   setPage,
   resource,
   retry,
@@ -300,6 +318,7 @@ const Register = ({
             void openTransactionsEntityFilter(categoryId);
           }}
           onPost={registerDetail.postTransaction}
+          readOnly={readOnly}
           onRestoreFocus={registerDetail.detail.restoreDetailFocus}
           sourceRowKey={registerDetail.detail.sourceRowKey}
           onSplit={(transaction, opener) => {
