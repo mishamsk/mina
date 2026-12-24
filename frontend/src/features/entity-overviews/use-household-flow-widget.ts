@@ -190,6 +190,13 @@ export const useFlowRead = (read: FlowRead) => {
   return { ...view, retry: () => loadFlowRead(read) };
 };
 
+/** A read's loaded snapshot, outside React. */
+export const loadedFlowRead = (read: FlowRead) =>
+  getWidgetResource("householdFlow", flowReadKey(read)).snapshot;
+
+/** Counts entity report visits; each new session of an entity report starts one. */
+let flowVisits = 0;
+
 /** Whether a session belongs to this configuration and entity. */
 const sessionMatches = (
   session: HouseholdFlowWidgetSession,
@@ -207,16 +214,19 @@ const commitFlowSelection = (
   widgetKey: string,
   config: HouseholdFlowReportQuery,
   entity: ResolvedScope | undefined,
+  visit: number | undefined,
   snapshot: HouseholdFlowSnapshot,
   anchorDate: string | undefined,
   before: FlowResources,
   sourceKey?: string,
 ) => {
   const session = getWidgetsSnapshot().householdFlowSessions[widgetKey];
-  // A response for a replaced definition or entity leaves the replacement's session alone, and one for an entity report
-  // whose visit ended is dropped with it.
+  // A response for a replaced definition or entity leaves the replacement's session alone, and one an entity report
+  // requested in an earlier visit is dropped.
   if (
-    session ? !sessionMatches(session, config, entity) : entity !== undefined
+    session
+      ? !sessionMatches(session, config, entity) || session.visit !== visit
+      : entity !== undefined
   ) {
     return;
   }
@@ -247,6 +257,7 @@ const commitFlowSelection = (
     controls,
     displayed: snapshot.dataset,
     entity,
+    visit,
   });
 };
 
@@ -318,6 +329,7 @@ export const useHouseholdFlowWidget = (
     config,
     sameConfig ? session.controls : undefined,
   );
+  const visit = sameConfig ? session.visit : undefined;
   const queryKey = householdFlowRequestKey(query);
   const requestKey = flowReadKey({ entity, query });
   const view = useFlowRead({ entity, query });
@@ -329,6 +341,7 @@ export const useHouseholdFlowWidget = (
         config,
         controls: undefined,
         entity,
+        visit: entity ? ++flowVisits : undefined,
       });
     }
   }, [config, entity, sameConfig, widgetKey]);
@@ -358,6 +371,7 @@ export const useHouseholdFlowWidget = (
             widgetKey,
             config,
             entity,
+            visit,
             { ...result.data, dataset },
             selection.anchorDate,
             before,
@@ -365,7 +379,7 @@ export const useHouseholdFlowWidget = (
           ),
       };
     },
-    [config, entity, widgetKey, requestKey],
+    [config, entity, visit, widgetKey, requestKey],
   );
 
   // Each widget compares a settled report with the one it last displayed or accepted. A newly opened widget has none,
@@ -405,9 +419,18 @@ export const useHouseholdFlowWidget = (
         controls,
         displayed: changed,
         entity,
+        visit,
       });
     }
-  }, [changed, config, controls, entity, staleExclusionReset, widgetKey]);
+  }, [
+    changed,
+    config,
+    controls,
+    entity,
+    staleExclusionReset,
+    visit,
+    widgetKey,
+  ]);
 
   // Nominal stays available when a Real report fails before any dataset shows its toggle.
   const showNominal = () =>
@@ -419,6 +442,7 @@ export const useHouseholdFlowWidget = (
         inflation_adjustment: "none",
       },
       entity,
+      visit,
     });
 
   return {

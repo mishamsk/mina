@@ -70,6 +70,8 @@ export interface HouseholdFlowWidgetSession {
   readonly controls: HouseholdFlowReportQuery | undefined;
   /** The Category or Tag the report is bound to; a household or selection report has none. */
   readonly entity?: ResolvedScope;
+  /** Identifies an entity report's visit, so a response requested in an earlier one is dropped. */
+  readonly visit?: number;
   /** The settled report the widget last displayed; a newly opened widget has none. */
   readonly displayed?: HouseholdFlowDataset;
 }
