@@ -82,7 +82,6 @@ func TestPagePutRejectsAccountWidgetsOutsideTheirRules(t *testing.T) {
 		{name: "editor off its home page", id: "account", body: accountTemplate(ownSummary, ownRegister, `{"id":"list","kind":"account_list","config":{}}`), fragment: "widgets[2]: is not allowed"},
 		{name: "editor that is not primary", id: "accounts", body: accounts("flow", `{"id":"flow","kind":"flow_report","config":{}}`), fragment: `primary_widget: must be "list" on page "accounts"`},
 		{name: "URL binding on Accounts", id: "accounts", body: accounts("list", `{"id":"checking","kind":"account_summary","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"config":{"read_only":true}}`), fragment: "widgets[2].scope.source: must be shell or fixed"},
-		{name: "read-only widget beside a list not yet enabled", id: "tags", body: `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","config":{}},{"id":"funds","kind":"balances","config":{}}]}`, fragment: `widgets[1]: is not allowed; page "tags" holds exactly one tag_list widget`},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			before := getPage(t, client, testCase.id, nil)

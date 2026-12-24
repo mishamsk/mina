@@ -170,13 +170,13 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "missing scoped preview",
 			id:       "tag",
 			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}]}`,
-			fragment: "widgets: must hold exactly",
+			fragment: "widgets: must hold at least",
 		},
 		{
 			name:     "fixed filter on a scoped preview",
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"filter":"tag:*"}}]}`,
-			fragment: `widgets: must hold exactly a flow_report and a transactions preview without a filter, both bound to the shell on page "category"`,
+			fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "category"`,
 		},
 		{
 			name:     "second account chart",
@@ -236,7 +236,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "missing widget binding",
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
-			fragment: `widgets: must hold exactly a flow_report and a transactions preview without a filter, both bound to the shell on page "category"`,
+			fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "category"`,
 		},
 		{
 			name:     "wrong widget binding",
