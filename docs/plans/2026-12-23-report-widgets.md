@@ -18,7 +18,7 @@ Step 7 of the [lego pages design](2026-12-23-lego-pages.md), which owns the cont
 - Files this PR changes:
   - `internal/services/pages/{placement.go,widgets.go,defaults.go,PACKAGE.md}`. `decode.go` only if b580's binding table names hosts there.
   - `api/openapi.yaml`, `api/client-surfaces.yaml`, and the generated Go, TypeScript, CLI and MCP outputs, which come only from `just openapi` and `just frontend-openapi`, rerun after every rebase. Never hand-merge generated files.
-  - New `internal/apptest/runtime/report_pages_test.go`, and the existing assertions named under [Task 2](#task-2-pages-take-the-preview-style-and-read-only-widgets-on-the-report-hosts).
+  - New `internal/apptest/runtime/report_pages_test.go`, and the existing assertions named under [Task 3](#task-3-enable-the-four-report-hosts-after-74-merges).
   - `frontend/src/store/widgets.ts`.
   - `frontend/src/features/entity-overviews/*`.
   - `frontend/src/features/ledger/{report-preview.tsx,transactions-widget.tsx,index.ts}`. In `transactions-widget.tsx` change only the preview dispatch and `ReportPreviewContext`; the Member path belongs to step 8.
