@@ -22,8 +22,8 @@ const maxPreviewLimit = 8
 // widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
 	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
-	// inherits lists the entity kinds the kind inherits from the shell of a detail template that takes no read-only
-	// widgets.
+	// inherits lists the entity kinds the kind inherits from a detail template's shell, beside binds on one that takes
+	// read-only widgets.
 	inherits []string
 	// binds lists the entity kinds the kind takes from its own fixed or URL binding, and from the shell on Overview,
 	// custom pages and the detail templates that take read-only widgets.

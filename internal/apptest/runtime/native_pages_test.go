@@ -173,16 +173,10 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "widgets: must hold exactly",
 		},
 		{
-			name:     "duplicate scoped preview",
-			id:       "tag_group",
-			body:     `{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}},{"id":"older","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":4}}]}`,
-			fragment: "widgets[2]",
-		},
-		{
 			name:     "fixed filter on a scoped preview",
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"filter":"tag:*"}}]}`,
-			fragment: "widgets[1]",
+			fragment: `widgets: must hold exactly a flow_report and a transactions preview without a filter, both bound to the shell on page "category"`,
 		},
 		{
 			name:     "second account chart",
@@ -242,7 +236,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "missing widget binding",
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
-			fragment: "widgets[1].scope: is required",
+			fragment: `widgets: must hold exactly a flow_report and a transactions preview without a filter, both bound to the shell on page "category"`,
 		},
 		{
 			name:     "wrong widget binding",

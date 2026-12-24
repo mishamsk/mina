@@ -294,7 +294,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - Management lists use saved defaults for omitted parameters. Clearing a default writes an explicit value such as `nonzero=false` or `type=`. Transactions and Member wait for the current definition and apply browser defaults only when the URL carries no list parameter. Clearing a filter removes it and keeps the list explicit with `page=1` so reload, Back and Forward preserve the clear.
 - The route supplies the entity on every detail page.
   - Account and Account group templates may swap their summary and register and add read-only widgets around them, as Accounts may around its list.
-  - Category and Tag templates may swap and reconfigure their report and preview, in either style; the preview stays primary, so a bare `transaction` parameter opens its read-only detail.
+  - Category and Tag templates may swap and reconfigure their report and preview, in either style, and add read-only widgets around them, more reports and previews of the page's entity included; their preview stays primary, so a bare `transaction` parameter opens its read-only detail, and each other preview opens it under its own key.
   - The Member template configures its browser.
 - Saved-reference warnings appear as on custom pages; on table pages a long list of them scrolls within a capped height so rows and paging stay reachable.
 

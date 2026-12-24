@@ -29,7 +29,6 @@ func TestReportTemplatesServeAPrimaryTablePreviewBoundToTheShell(t *testing.T) {
 
 func TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter(t *testing.T) {
 	client := apptest.New(t)
-	ctx := context.Background()
 	dining := client.Scenario().Category("Food:Dining").CategoryId
 	checking := client.Scenario().Account("Bank:Checking").AccountId
 	fixedDining := fmt.Sprintf(`{"source":"fixed","entity_kind":"category","scope_kind":"leaf","id":%d}`, dining)
@@ -49,14 +48,48 @@ func TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter(t *testing.T) {
 		}
 		return `{"id":"custom_dining","title":"Dining","widgets":[{"id":"recent","kind":"transactions",` + scope + `"config":` + config + `}]}`
 	}
-	for _, testCase := range []struct{ name, body, fragment string }{
+	requireRejections(t, client, "custom_dining", []rejection{
 		{name: "unknown style", body: preview(fixedDining, `{"form":"preview","limit":5,"style":"grid"}`), fragment: "widgets[0].config.style: must be compact or table"},
 		{name: "table without a scope", body: preview("", `{"form":"preview","limit":5,"style":"table"}`), fragment: "widgets[0].config.style: table needs a scope binding that resolves to a Category or Tag"},
 		{name: "table on an account", body: preview(fmt.Sprintf(`{"source":"fixed","entity_kind":"account","scope_kind":"leaf","id":%d}`, checking), `{"form":"preview","limit":5,"style":"table"}`), fragment: "widgets[0].config.style: table needs a scope binding that resolves to a Category or Tag"},
 		{name: "table with a filter", body: preview(fixedDining, `{"form":"preview","limit":5,"style":"table","filter":"class:spend"}`), fragment: "widgets[0].config.filter: is not supported by a table preview"},
-	} {
+	})
+}
+
+func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing.T) {
+	client := apptest.New(t)
+	tag := func(primary string, widgets ...string) string {
+		return `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"` + primary + `","widgets":[` + strings.Join(widgets, ",") + `]}`
+	}
+	const (
+		flow    = `{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}`
+		recent  = `{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"style":"table"}}`
+		yearly  = `{"id":"yearly","kind":"flow_report","scope":{"source":"shell"},"config":{"grain":"year"}}`
+		older   = `{"id":"older","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":4,"style":"table"}}`
+		balance = `{"id":"balances","kind":"balances","config":{}}`
+	)
+	definition := tag("recent", flow, recent, balance, yearly, older)
+	putPage(t, client, "tag", definition)
+	stored := getPage(t, client, "tag", nil)
+	requireDefinition(t, "tag page with two reports and two previews", stored.Definition, definition)
+	if len(stored.Notices) != 0 {
+		t.Fatalf("notices = %+v, want none", stored.Notices)
+	}
+
+	requireRejections(t, client, "tag", []rejection{
+		{name: "only report unbound", body: tag("recent", `{"id":"flow","kind":"flow_report","config":{}}`, recent), fragment: `widgets: must hold exactly a flow_report and a transactions preview without a filter, both bound to the shell on page "tag"`},
+		{name: "primary report", body: tag("flow", flow, recent), fragment: `primary_widget: must be "recent" on page "tag"`},
+		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2]: is not allowed; page "tag" holds exactly`},
+	})
+}
+
+type rejection struct{ name, body, fragment string }
+
+func requireRejections(t *testing.T, client *apptest.Client, id string, rejections []rejection) {
+	t.Helper()
+	for _, testCase := range rejections {
 		t.Run(testCase.name, func(t *testing.T) {
-			rejected, err := client.REST().PutPageWithBodyWithResponse(ctx, "custom_dining", "application/json", strings.NewReader(testCase.body))
+			rejected, err := client.REST().PutPageWithBodyWithResponse(context.Background(), id, "application/json", strings.NewReader(testCase.body))
 			requireClientResponse(t, "reject "+testCase.name, err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
 			if rejected.JSON400 == nil || rejected.JSON400.Error.Code != httpclient.APIErrorCodeInvalidRequest || !strings.Contains(rejected.JSON400.Error.Message, testCase.fragment) {
 				t.Fatalf("rejection = %s, want invalid_request naming %q", rejected.Body, testCase.fragment)
