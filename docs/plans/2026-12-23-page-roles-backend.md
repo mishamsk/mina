@@ -2,7 +2,7 @@
 
 ## Goal
 
-First pull request of M14. An agent can map each of Mina's nine system links, called roles, to a household page through REST, CLI and MCP, in a revisioned `page-roles` household config section. The shell service resolves every role and rejects a page, role or navigation write that would leave a role without a usable page. The browser does not read roles yet; later pull requests make its links follow them.
+First pull request of M14. An agent can map each of Mina's fifteen system links, called roles, to a household page through REST, CLI and MCP, in a revisioned `page-roles` household config section. The shell service resolves every role and rejects a page, role or navigation write that would leave a role without a usable page. The browser does not read roles yet; later pull requests make its links follow them.
 
 - `GET /api/shell` returns `page_roles` with its revision, authored value, effective page per role and notices.
 - `PUT` and `DELETE /api/shell/page-roles` replace and reset the map, as `mina client shell set-page-roles` and `delete-page-roles` and as MCP `shell_set_page_roles` and `shell_delete_page_roles`.
@@ -33,12 +33,18 @@ First pull request of M14. An agent can map each of Mina's nine system links, ca
 
 ### Roles
 
-A role's name is the ID of the built-in page that is its shipped definition. The list is closed.
+Every built-in page ID is a role whose shipped definition is that built-in page. The list is closed.
 
 | Role | The link it serves | A page is eligible when |
 | --- | --- | --- |
+| `overview` | `/overview` and the landing fallback | it opens without an entity from its address |
 | `transactions` | `/transactions`: search results, Space and apostrophe, account shortcuts, View all | it opens without an entity from its address, its editor is the full `transactions` browser with no `scope` binding, and navigation lists it and does not hide it |
 | `recurring` | `/recurring#definition-<id>` | it opens without an entity from its address and its editor is a `recurring_list` |
+| `accounts` | `/accounts`: Manage accounts and Spotlight management jumps | the same with an `account_list` |
+| `categories` | `/categories`, the same for categories | the same with a `category_list` |
+| `tags` | `/tags`, the same for tags | the same with a `tag_list` |
+| `members` | `/members`, the same for members | the same with a `member_list` |
+| `templates` | `/templates`, the same for templates | the same with a `template_list` |
 | `account` | `/accounts/<id>` | its `scope` is `{"source":"url","entity_kind":"account","scope_kind":"leaf"}` |
 | `account_group` | `/accounts/group?prefix=<path>` | the same with `account`, `group` |
 | `category` | `/categories/<id>` | the same with `category`, `leaf` |
@@ -49,7 +55,9 @@ A role's name is the ID of the built-in page that is its shipped definition. The
 
 - A page opens without an entity from its address when its own `scope` is absent or `fixed`. A widget's own URL input does not count.
 - A page's editor is its one editable widget: a management list or the full browser. A configured filter does not disqualify the browser; a `scope` binding does, so Member is not eligible for `transactions`.
-- Until M15 lets an editor sit on other pages, only the built-in Transactions and Recurring pages are eligible for those two roles. The rules above need no change then.
+- Until M15 lets an editor sit on other pages, only the built-in Transactions, Recurring and management list pages are eligible for their roles. The rules above need no change then.
+- A page may serve several roles; each role maps to at most one page. The six list and Overview addresses stay canonical and follow reassignment once the browser reads roles; the five list roles name the page that manages their entity, the target of Manage <entity> and of Spotlight management jumps, and `tags` is separate from the `tag` detail role.
+- While the built-in Overview serves `overview`, saving it with an address scope is rejected; a test whose point is a URL scope uses a custom page, and any other remaps the role first.
 
 ### The section
 
@@ -59,9 +67,9 @@ A role's name is the ID of the built-in page that is its shipped definition. The
 ### Reading
 
 - `GET /api/shell` gains required `page_roles`: `revision`, `value` only when at least one role is remapped, `effective` and `notices`. Its other fields, `pages` included, do not change.
-- `value` is the stored map, role to page ID string. `effective` names all nine roles, each as `{"page_id":"<id>"}` with `"view":"default"` added only for a broken role; the pair is the page read to perform, `GET /api/pages/{page_id}` with that `view`. The two shapes differ, so `effective` is never copied into a write.
+- `value` is the stored map, role to page ID string. `effective` names all fifteen roles, each as `{"page_id":"<id>"}` with `"view":"default"` added only for a broken role; the pair is the page read to perform, `GET /api/pages/{page_id}` with that `view`. The two shapes differ, so `effective` is never copied into a write.
 - `notices` use the existing `{field, message}` with fields such as `value.account`.
-- The landing fallback reads the role instead of the literal ID: a missing landing page opens Overview, or the page serving `transactions` when Overview is hidden.
+- The landing fallback reads the roles instead of literal IDs: a missing landing page opens the page serving `overview`, or the page serving `transactions` when navigation hides the first.
 
 ### Writing roles
 
@@ -93,12 +101,13 @@ One rule covers every page, role and navigation write. Take the state the write 
 ## Success Criteria
 
 - [ ] App tests in `internal/apptest/runtime` prove through the generated REST client:
-  - Stock state: nine effective roles on their built-in pages, no value, no notices, revision 1; `page-roles` in household-config discovery; generic replacement refused.
+  - Stock state: fifteen effective roles on their built-in pages, no value, no notices, revision 1; `page-roles` in household-config discovery; generic replacement refused.
   - A custom page with an Account URL scope becomes the `account` page and reads back in `value` and `effective`. An unknown role, a missing page, a page with the wrong scope and a page without the required editor answer 400 with the field.
   - The sparse map: a `PUT` that leaves a role out restores it; a `PUT` that changes nothing, including one that only adds a role's own built-in page, keeps the revision; a stale `PUT` and a stale `DELETE` answer 412; `DELETE` restores the stock effective map.
   - Transport: trailing JSON, an empty object, a null value and a body on `DELETE` answer 400, and a schema error names its field, in the existing invalid-request scenarios of `shell_test.go`.
   - While mapped, that page cannot be saved without its scope or deleted (409), and both succeed after the role is remapped or reset.
-  - Overview overridden with a Tag URL scope and mapped to `tag` cannot be reset to Mina's default until remapped.
+  - The built-in Overview cannot be saved with an address scope (409) until `overview` is remapped; then, overridden with a Tag URL scope and mapped to `tag`, it cannot be reset to Mina's default until `tag` is remapped.
+  - Mapping a management list role to a page without its list answers 400; `overview` maps to an unscoped custom page and rejects an address-scoped one.
   - Navigation without Transactions, or hiding it, is still rejected; `transactions` cannot be mapped to Member or Overview.
   - Accepted role writes are audited with payloads and rejected ones with metadata only.
   - `shell_test.go`, `household_config_test.go` and `migration_test.go` keep their scenarios, changing only assertions whose rule, message or section count this pull request changes.
