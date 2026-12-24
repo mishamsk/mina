@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope`, and every widget that takes the page's entity binds it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1595,7 +1595,7 @@ export type PageDefinition = {
     widgets: Array<PageWidget>;
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.
@@ -1664,6 +1664,23 @@ export type PageWidgetShowAdd = boolean;
  * Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
  */
 export type PageWidgetFill = boolean;
+
+/**
+ * The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ */
+export type PageWidgetControls = PageWidgetId;
+
+/**
+ * Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height. Native list pages, Transactions and Member take it beside their table.
+ */
+export type ControlsPageWidget = {
+    id: PageWidgetId;
+    kind: 'controls';
+    width?: PageWidgetWidth;
+    area?: 'header';
+    show_header?: PageWidgetShowHeader;
+    config: EmptyWidgetConfig;
+};
 
 /**
  * The page header beside its title. A page shows an eyebrow, help and button only when its definition sets them.
@@ -1768,6 +1785,7 @@ export type TransactionsPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     scope?: PageWidgetScope;
     config: TransactionsWidgetConfig;
 };
@@ -1906,6 +1924,7 @@ export type AccountListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: AccountListWidgetConfig;
 };
 
@@ -1941,6 +1960,7 @@ export type CategoryListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: CategoryListWidgetConfig;
 };
 
@@ -1969,6 +1989,7 @@ export type TagListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: TagListWidgetConfig;
 };
 
@@ -1996,6 +2017,7 @@ export type MemberListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: MemberListWidgetConfig;
 };
 
@@ -2023,6 +2045,7 @@ export type TemplateListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: TemplateListWidgetConfig;
 };
 
@@ -2046,6 +2069,7 @@ export type RecurringListPageWidget = {
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
+    controls?: PageWidgetControls;
     config: RecurringListWidgetConfig;
 };
 
@@ -2837,6 +2861,11 @@ export type LoginRequestWritable = {
     email: string;
     password: string;
 };
+
+/**
+ * The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ */
+export type PageWidgetControlsWritable = PageWidgetId;
 
 /**
  * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.

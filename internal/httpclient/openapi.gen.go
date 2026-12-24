@@ -385,6 +385,36 @@ func (e CategorySearchItemKind) Valid() bool {
 	}
 }
 
+// Defines values for ControlsPageWidgetArea.
+const (
+	ControlsPageWidgetAreaHeader ControlsPageWidgetArea = "header"
+)
+
+// Valid indicates whether the value is a known member of the ControlsPageWidgetArea enum.
+func (e ControlsPageWidgetArea) Valid() bool {
+	switch e {
+	case ControlsPageWidgetAreaHeader:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControlsPageWidgetKind.
+const (
+	ControlsPageWidgetKindControls ControlsPageWidgetKind = "controls"
+)
+
+// Valid indicates whether the value is a known member of the ControlsPageWidgetKind enum.
+func (e ControlsPageWidgetKind) Valid() bool {
+	switch e {
+	case ControlsPageWidgetKindControls:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreationAvailabilityResponseReason.
 const (
 	InvalidFqn   CreationAvailabilityResponseReason = "invalid_fqn"
@@ -2497,6 +2527,9 @@ type AccountListPageWidget struct {
 	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
 
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
+
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
@@ -2883,6 +2916,9 @@ type CategoryListPageWidget struct {
 	// Config Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
 	Config CategoryListWidgetConfig `json:"config"`
 
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
+
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
@@ -2982,6 +3018,30 @@ type ClassifyTransactionRequest struct {
 	// Records Unsaved journal-record draft; records need not balance.
 	Records []ClassifyJournalRecordRequest `json:"records"`
 }
+
+// ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height. Native list pages, Transactions and Member take it beside their table.
+type ControlsPageWidget struct {
+	Area *ControlsPageWidgetArea `json:"area,omitempty"`
+
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID           `json:"id"`
+	Kind ControlsPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// ControlsPageWidgetArea defines model for ControlsPageWidget.Area.
+type ControlsPageWidgetArea string
+
+// ControlsPageWidgetKind defines model for ControlsPageWidget.Kind.
+type ControlsPageWidgetKind string
 
 // CreateAccountRequest defines model for CreateAccountRequest.
 type CreateAccountRequest struct {
@@ -4070,6 +4130,9 @@ type MemberListPageWidget struct {
 	// Config Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
 	Config MemberListWidgetConfig `json:"config"`
 
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
+
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
@@ -4181,7 +4244,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope`, and every widget that takes the page's entity binds it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
@@ -4270,7 +4333,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope`, and every widget that takes the page's entity binds it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4334,6 +4397,9 @@ type PageWidgetActionTarget struct {
 
 // PageWidgetActionTargetCommand defines model for PageWidgetActionTarget.Command.
 type PageWidgetActionTargetCommand string
+
+// PageWidgetControls Unique within the page; keys the widget's state, URL parameters and notices.
+type PageWidgetControls = PageWidgetID
 
 // PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
@@ -4554,6 +4620,9 @@ type RecurringListPageWidget struct {
 	// Config Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
 	Config RecurringListWidgetConfig `json:"config"`
 
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
+
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
@@ -4765,6 +4834,9 @@ type TagListPageWidget struct {
 	// Config Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
 	Config TagListWidgetConfig `json:"config"`
 
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
+
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
@@ -4833,6 +4905,9 @@ type TagSearchResponse struct {
 type TemplateListPageWidget struct {
 	// Config Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
 	Config TemplateListWidgetConfig `json:"config"`
+
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
@@ -5091,6 +5166,9 @@ type TransactionsFullWidgetConfigSortDir string
 // TransactionsPageWidget Transactions in one of its forms; only the full browser takes `show_add` and `fill`.
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
+
+	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
@@ -6917,6 +6995,32 @@ func (t *PageWidget) FromDividerPageWidget(v DividerPageWidget) error {
 
 // MergeDividerPageWidget performs a merge with any union data inside the PageWidget, using the provided DividerPageWidget
 func (t *PageWidget) MergeDividerPageWidget(v DividerPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsControlsPageWidget returns the union data inside the PageWidget as a ControlsPageWidget
+func (t PageWidget) AsControlsPageWidget() (ControlsPageWidget, error) {
+	var body ControlsPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromControlsPageWidget overwrites any union data inside the PageWidget as the provided ControlsPageWidget
+func (t *PageWidget) FromControlsPageWidget(v ControlsPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeControlsPageWidget performs a merge with any union data inside the PageWidget, using the provided ControlsPageWidget
+func (t *PageWidget) MergeControlsPageWidget(v ControlsPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

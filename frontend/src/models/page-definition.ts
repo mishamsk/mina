@@ -28,12 +28,16 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
   readonly id: string;
   readonly kind: TKind;
   readonly width?: WidgetWidth;
+  /** `header` places a controls widget in the header band; omitted, it sits in the page. */
+  readonly area?: "header";
   /** Whether the widget draws its own heading; omitted means it does. */
   readonly show_header?: boolean;
   /** Whether a list or full browser draws its own add button; omitted means it does. */
   readonly show_add?: boolean;
   /** Whether a full-width table takes the leftover screen height; omitted means it keeps its natural height. */
   readonly fill?: boolean;
+  /** The controls widget a table draws its search and filter row in; omitted, it draws none. */
+  readonly controls?: string;
   /** `shell` inherits the page scope and `fixed` names one entity; omitted means the kind's default. */
   readonly scope?: PageWidgetScope;
   readonly config: TConfig;
@@ -100,6 +104,7 @@ export type PageWidget =
   | PageWidgetOf<"account_summary", EmptyWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"category_list", CategoryListWidgetConfig>
+  | PageWidgetOf<"controls", EmptyWidgetConfig>
   | PageWidgetOf<"divider", EmptyWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
   | PageWidgetOf<"markdown", MarkdownWidgetConfig>

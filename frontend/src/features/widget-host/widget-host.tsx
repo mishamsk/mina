@@ -2,14 +2,14 @@ import { WarningDiamond } from "pixelarticons/react";
 import { type ComponentType, useContext } from "react";
 
 import type { PageNotice, PageScope } from "@/api";
-import { InPlaceTableControlsContext } from "@/components/mobile-table-controls";
-import {
-  type PageHeaderSlots,
-  PageHeaderSlotsContext,
-} from "@/features/app-shell";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
-import { WidgetSwitchesContext } from "@/features/widget-frame";
+import {
+  ControlsTargetContext,
+  ControlsTargetsContext,
+  useControlsTargets,
+  WidgetSwitchesContext,
+} from "@/features/widget-frame";
 import { PrimaryWidgetContext } from "@/features/widget-url";
 import type {
   PageDefinition,
@@ -64,9 +64,9 @@ export const WidgetNotices = ({
   </ul>
 );
 
-/** What the page offers its widgets: the header toolbar slot for the primary. */
-interface HostSlots {
-  readonly header: PageHeaderSlots | undefined;
+/** What every hosted widget learns from its page: the primary and the elements of the page's controls widgets. */
+interface HostPage {
+  readonly controls: ReadonlyMap<string, HTMLElement>;
   readonly primary: string | undefined;
 }
 
@@ -79,45 +79,48 @@ const fillClassName =
 const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
 
 /**
- * Only the primary gets the header slots and live compact Controls; every other widget keeps its controls in place.
  * Every widget sits in one wrapper that names it for overlay focus return, so a warning appearing or clearing never
- * remounts it, and receives its heading and add button switches.
+ * remounts it, and receives its heading and add button switches and the element of the controls widget it names.
  */
 const HostedWidget = ({
   notices,
   pageId,
+  page,
   shared = false,
-  slots,
   widget,
 }: {
   readonly shared?: boolean;
   readonly notices: readonly PageNotice[] | undefined;
+  readonly page: HostPage;
   readonly pageId: string;
-  readonly slots: HostSlots;
   readonly widget: PageWidget;
 }) => {
   const Widget = widgetRegistry[widget.kind] as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
-  const primary = widget.id === slots.primary;
+  const primary = widget.id === page.primary;
   const rendered = (
-    <PageHeaderSlotsContext value={primary ? slots.header : undefined}>
-      <InPlaceTableControlsContext value={!primary}>
-        <WidgetSwitchesContext
-          value={{
-            showAdd: widget.show_add ?? true,
-            showHeader: widget.show_header ?? true,
-          }}
-        >
-          <Widget
-            config={widget.config}
-            pageId={pageId}
-            scope={widget.scope}
-            widgetId={widget.id}
-          />
-        </WidgetSwitchesContext>
-      </InPlaceTableControlsContext>
-    </PageHeaderSlotsContext>
+    <ControlsTargetContext
+      value={
+        widget.controls === undefined
+          ? undefined
+          : (page.controls.get(widget.controls) ?? null)
+      }
+    >
+      <WidgetSwitchesContext
+        value={{
+          showAdd: widget.show_add ?? true,
+          showHeader: widget.show_header ?? true,
+        }}
+      >
+        <Widget
+          config={widget.config}
+          pageId={pageId}
+          scope={widget.scope}
+          widgetId={widget.id}
+        />
+      </WidgetSwitchesContext>
+    </ControlsTargetContext>
   );
   const widgetNotices =
     notices?.filter((notice) => notice.widget_id === widget.id) ?? [];
@@ -143,23 +146,25 @@ const HostedWidget = ({
 };
 
 const WidgetRows = ({
-  definition,
   notices,
-  slots,
+  page,
+  pageId,
+  widgets,
 }: {
-  readonly definition: PageDefinition;
   readonly notices: readonly PageNotice[] | undefined;
-  readonly slots: HostSlots;
+  readonly page: HostPage;
+  readonly pageId: string;
+  readonly widgets: readonly PageWidget[];
 }) =>
-  widgetRows(definition.widgets).map((row) => {
+  widgetRows(widgets).map((row) => {
     const [first] = row;
     if (row.length === 1 && first && (first.width ?? "full") === "full") {
       return (
         <HostedWidget
           key={first.id}
           notices={notices}
-          pageId={definition.id}
-          slots={slots}
+          page={page}
+          pageId={pageId}
           widget={first}
         />
       );
@@ -180,9 +185,9 @@ const WidgetRows = ({
           >
             <HostedWidget
               notices={notices}
-              pageId={definition.id}
+              page={page}
+              pageId={pageId}
               shared
-              slots={slots}
               widget={widget}
             />
           </div>
@@ -190,6 +195,10 @@ const WidgetRows = ({
       </div>
     );
   });
+
+/** Whether a definition holds widgets for the header band's toolbar row. */
+export const hasHeaderArea = (definition: PageDefinition): boolean =>
+  definition.widgets.some((widget) => widget.area === "header");
 
 /** Whether a definition holds a `fill` widget, so its page takes the roomy screen-height frame. */
 export const fillsScreen = (definition: PageDefinition): boolean =>
@@ -201,23 +210,38 @@ export const fillsScreen = (definition: PageDefinition): boolean =>
  * otherwise the declared one.
  */
 export const WidgetHost = ({
+  area,
   definition,
   notices,
   shellScope,
 }: {
+  /** `header` hosts only the widgets the header band holds; omitted, every other widget. */
+  readonly area?: "header";
   readonly definition: PageDefinition;
   readonly notices?: readonly PageNotice[];
   readonly shellScope?: PageScope;
 }) => {
-  const slots = {
-    header: useContext(PageHeaderSlotsContext),
+  const ownRegistry = useControlsTargets();
+  // A page that hosts its header band separately shares one registry across both hosts.
+  const registry = useContext(ControlsTargetsContext) ?? ownRegistry;
+  const page = {
+    controls: registry.targets,
     primary: definition.primary_widget,
   };
   return (
-    <PrimaryWidgetContext value={definition.primary_widget}>
-      <ShellScopeContext value={shellScope ?? definition.scope}>
-        <WidgetRows definition={definition} notices={notices} slots={slots} />
-      </ShellScopeContext>
-    </PrimaryWidgetContext>
+    <ControlsTargetsContext value={registry}>
+      <PrimaryWidgetContext value={definition.primary_widget}>
+        <ShellScopeContext value={shellScope ?? definition.scope}>
+          <WidgetRows
+            notices={notices}
+            page={page}
+            pageId={definition.id}
+            widgets={definition.widgets.filter(
+              (widget) => widget.area === area,
+            )}
+          />
+        </ShellScopeContext>
+      </PrimaryWidgetContext>
+    </ControlsTargetsContext>
   );
 };

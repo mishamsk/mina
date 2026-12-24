@@ -9,8 +9,8 @@ import {
   type Member,
   type Transaction,
 } from "@/api";
-import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
+import { WidgetToolbar } from "@/features/app-shell";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { TransactionsFullConfig } from "@/models/page-definition";
@@ -236,25 +236,24 @@ export const MemberTransactions = ({
       },
       captureTransactionEntryLaunchContext(),
     );
-    browser.dismissNotice();
   };
 
   return (
     <WidgetFrame
       title="Transactions"
       add={{
+        hint: "New transaction · n (outside text fields and overlays)",
         label: "New transaction",
         onAdd: () => {
           openTransactionEntryPanel(
             undefined,
             captureTransactionEntryLaunchContext(),
           );
-          browser.dismissNotice();
         },
       }}
       className="flex min-h-0 flex-1 flex-col gap-6"
     >
-      <MobileTableControls>
+      <WidgetToolbar>
         <TransactionBrowserToolbar
           ready={ready}
           amountDisplayMode={browser.amountDisplayMode}
@@ -294,7 +293,7 @@ export const MemberTransactions = ({
           sort={browser.sort}
           sortDirection={browser.sortDirection}
         />
-      </MobileTableControls>
+      </WidgetToolbar>
       <div
         className="min-h-0 flex-1"
         data-transaction-detail-restore-target

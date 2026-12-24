@@ -106,6 +106,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := checkURLInputs(page.Definition); err != nil {
 		return decodedPage{}, err
 	}
+	if err := checkControls(page.Definition); err != nil {
+		return decodedPage{}, err
+	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
@@ -137,7 +140,7 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 		return Widget{}, nil, invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
-	if err := widget.only("id", "kind", "width", "show_header", "show_add", "fill", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
 		return Widget{}, nil, err
 	}
 	id, err := widget.text("id", true)
@@ -178,8 +181,47 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 	if err != nil {
 		return Widget{}, nil, err
 	}
+	if switches.Area, err = widget.text("area", false); err != nil {
+		return Widget{}, nil, err
+	}
+	if switches.Area != nil && *kind != controlsKind {
+		return Widget{}, nil, invalid(widget.field("area"), "is not supported by "+*kind)
+	}
+	if switches.Area != nil && *switches.Area != "header" {
+		return Widget{}, nil, invalid(widget.field("area"), "must be header")
+	}
+	if switches.Controls, err = widget.text("controls", false); err != nil {
+		return Widget{}, nil, err
+	}
+	if switches.Controls != nil && !editorKind(*kind, decoded) {
+		return Widget{}, nil, invalid(widget.field("controls"), describeKind(*kind, decoded)+" has no search and filter row")
+	}
 	switches.ID, switches.Kind, switches.Width, switches.Scope = *id, *kind, width, binding
 	return switches, decoded, nil
+}
+
+// checkControls ties every controls widget to exactly one table on the page that names it.
+func checkControls(page Definition) error {
+	named := map[string]int{}
+	for index, widget := range page.Widgets {
+		if widget.Controls == nil {
+			continue
+		}
+		field := fmt.Sprintf("widgets[%d].controls", index)
+		if !slices.ContainsFunc(page.Widgets, func(target Widget) bool { return target.ID == *widget.Controls && target.Kind == controlsKind }) {
+			return invalid(field, "must name a controls widget on the page")
+		}
+		if first, ok := named[*widget.Controls]; ok {
+			return invalid(field, fmt.Sprintf("names the controls widget widgets[%d] already names", first))
+		}
+		named[*widget.Controls] = index
+	}
+	for index, widget := range page.Widgets {
+		if _, ok := named[widget.ID]; widget.Kind == controlsKind && !ok {
+			return invalid(fmt.Sprintf("widgets[%d]", index), "is a controls widget no table names")
+		}
+	}
+	return nil
 }
 
 // decodeSwitches reads show_header, which every kind but divider takes, and show_add and fill, which only editors

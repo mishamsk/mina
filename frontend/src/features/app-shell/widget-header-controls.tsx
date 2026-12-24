@@ -2,20 +2,26 @@ import { type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
 
 import { MobileTableControls } from "@/components/mobile-table-controls";
-
-import { PageHeaderSlotsContext } from "./page-header-slots";
+import { WidgetIdContext } from "@/features/overlay-focus";
+import { ControlsTargetContext } from "@/features/widget-frame";
 
 /**
- * A widget's toolbar: in the page header when it is offered the slots, otherwise in place. Either way it joins compact
- * Controls unless its widget's controls stay in place.
+ * A table's search and filter row, drawn in the controls widget the table names and joining compact Controls there.
+ * A table that names none draws no row. The row stays the table's, so focus and shortcuts resolve to it.
  */
 export const WidgetToolbar = ({
   children,
 }: {
   readonly children: ReactNode;
 }) => {
-  const slots = useContext(PageHeaderSlotsContext);
-  const toolbar = <MobileTableControls>{children}</MobileTableControls>;
-  if (!slots) return toolbar;
-  return slots.toolbar ? createPortal(toolbar, slots.toolbar) : null;
+  const target = useContext(ControlsTargetContext);
+  const widgetId = useContext(WidgetIdContext);
+  return target
+    ? createPortal(
+        <div className="contents" data-widget-slot-for={widgetId}>
+          <MobileTableControls>{children}</MobileTableControls>
+        </div>,
+        target,
+      )
+    : null;
 };

@@ -15,6 +15,7 @@ import { RecurringListWidget } from "@/features/recurring";
 import { SqlWidget } from "@/features/sql-widget";
 import { TagListWidget } from "@/features/tags";
 import { TemplateListWidget } from "@/features/templates";
+import { ControlsWidget } from "@/features/widget-frame";
 import type {
   WidgetConfig,
   WidgetKind,
@@ -34,6 +35,7 @@ export const widgetRegistry: WidgetRegistry = {
   account_summary: AccountSummaryWidget,
   balances: BalancesWidget,
   category_list: CategoryListWidget,
+  controls: ControlsWidget,
   divider: DividerWidget,
   flow_report: FlowReportWidget,
   markdown: MarkdownWidget,

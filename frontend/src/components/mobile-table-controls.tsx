@@ -22,9 +22,20 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+/** The table a control source belongs to, labelled in the sheet when it holds more than one. */
+interface TableControlsGroup {
+  readonly id: string;
+  readonly label?: string;
+}
+
+/** The table whose controls render inside; outside every table, sources share one unlabelled group. */
+export const TableControlsGroupContext = createContext<TableControlsGroup>({
+  id: "",
+});
+
 interface MobileTableControlsContextValue {
   readonly open: boolean;
-  readonly register: (id: string) => () => void;
+  readonly register: (id: string, group: TableControlsGroup) => () => void;
   readonly setTriggerElement: (node: HTMLButtonElement | null) => void;
   readonly sourceCount: number;
   readonly target: HTMLDivElement | null;
@@ -44,8 +55,10 @@ export const MobileTableControlsProvider = ({
   readonly children: ReactNode;
 }) => {
   const [open, setOpen] = useState(false);
-  const [sourceIds, setSourceIds] = useState<ReadonlySet<string>>(new Set());
-  const sourceIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const [sources, setSources] = useState<
+    ReadonlyMap<string, TableControlsGroup>
+  >(new Map());
+  const sourcesRef = useRef<ReadonlyMap<string, TableControlsGroup>>(new Map());
   const [triggerElement, setTriggerElement] =
     useState<HTMLButtonElement | null>(null);
   const lastFocusedSurfaceRef = useRef<"controls" | "trigger" | undefined>(
@@ -54,18 +67,26 @@ export const MobileTableControlsProvider = ({
   const lastFocusedControlRef = useRef<HTMLElement | null>(null);
   const outsideFocusTransferRef = useRef(false);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const register = useCallback((id: string) => {
-    const registered = new Set(sourceIdsRef.current).add(id);
-    sourceIdsRef.current = registered;
-    setSourceIds(registered);
+  const register = useCallback((id: string, group: TableControlsGroup) => {
+    const registered = new Map(sourcesRef.current).set(id, group);
+    sourcesRef.current = registered;
+    setSources(registered);
     return () => {
-      const remaining = new Set(sourceIdsRef.current);
+      const remaining = new Map(sourcesRef.current);
       remaining.delete(id);
-      sourceIdsRef.current = remaining;
-      setSourceIds(remaining);
+      sourcesRef.current = remaining;
+      setSources(remaining);
       if (remaining.size === 0) setOpen(false);
     };
   }, []);
+  const groups = useMemo(
+    () => [
+      ...new Map(
+        [...sources.values()].map((group) => [group.id, group]),
+      ).values(),
+    ],
+    [sources],
+  );
   useEffect(() => {
     if (!triggerElement) return;
     let triggerWasVisible = triggerElement.getClientRects().length > 0;
@@ -153,10 +174,10 @@ export const MobileTableControlsProvider = ({
       open,
       register,
       setTriggerElement,
-      sourceCount: sourceIds.size,
+      sourceCount: sources.size,
       target,
     }),
-    [open, register, sourceIds.size, target],
+    [open, register, sources.size, target],
   );
 
   return (
@@ -169,7 +190,7 @@ export const MobileTableControlsProvider = ({
     >
       <MobileTableControlsContext.Provider value={value}>
         {children}
-        {sourceIds.size > 0 ? (
+        {sources.size > 0 ? (
           <PopoverContent
             side="top"
             align="end"
@@ -242,7 +263,21 @@ export const MobileTableControlsProvider = ({
             <div
               ref={setTarget}
               className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-3 pt-0"
-            />
+            >
+              {groups.map((group) => (
+                <section key={group.id} className="flex flex-col gap-4">
+                  {groups.length > 1 && group.label ? (
+                    <p className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase">
+                      {group.label}
+                    </p>
+                  ) : null}
+                  <div
+                    className="flex flex-col gap-4"
+                    data-table-controls-group={group.id}
+                  />
+                </section>
+              ))}
+            </div>
           </PopoverContent>
         ) : null}
       </MobileTableControlsContext.Provider>
@@ -297,30 +332,19 @@ export const MobileTableControlsTrigger = () => {
   );
 };
 
-/** True inside content whose controls stay in place in every shell; there `MobileTableControls` registers nothing. */
-export const InPlaceTableControlsContext = createContext(false);
-
+/**
+ * A control source: in place in roomy shells and in the shared compact Controls sheet, under its table's group, while
+ * that sheet is open.
+ */
 export const MobileTableControls = ({
   children,
   order = "toolbar",
 }: {
   readonly children: ReactNode;
   readonly order?: "pagination" | "toolbar";
-}) =>
-  useContext(InPlaceTableControlsContext) ? (
-    children
-  ) : (
-    <RegisteredTableControls order={order}>{children}</RegisteredTableControls>
-  );
-
-const RegisteredTableControls = ({
-  children,
-  order,
-}: {
-  readonly children: ReactNode;
-  readonly order: "pagination" | "toolbar";
 }) => {
   const context = useContext(MobileTableControlsContext);
+  const group = useContext(TableControlsGroupContext);
   const sourceId = useId();
   const sourceRef = useRef<HTMLDivElement>(null);
   const [host] = useState(() => {
@@ -336,13 +360,22 @@ const RegisteredTableControls = ({
   }
 
   const { open, register, target } = context;
-  useEffect(() => register(sourceId), [register, sourceId]);
+  const { id: groupId, label } = group;
+  useEffect(
+    () => register(sourceId, { id: groupId, label }),
+    [groupId, label, register, sourceId],
+  );
   useLayoutEffect(() => {
-    const destination = open && target ? target : sourceRef.current;
+    const destination =
+      open && target
+        ? (target.querySelector(
+            `[data-table-controls-group="${CSS.escape(groupId)}"]`,
+          ) ?? target)
+        : sourceRef.current;
     if (destination && host.parentElement !== destination) {
       destination.append(host);
     }
-  }, [host, open, target]);
+  }, [groupId, host, open, target]);
   useLayoutEffect(
     () => () => {
       host.remove();

@@ -79,8 +79,7 @@ export const TransactionsBrowserWidget = ({
       undefined,
       captureTransactionEntryLaunchContext(),
     );
-    browser.dismissNotice();
-  }, [browser]);
+  }, []);
 
   const editTransaction = useCallback(
     (transaction: Transaction, opener?: HTMLElement) => {
@@ -88,9 +87,8 @@ export const TransactionsBrowserWidget = ({
         { opener, transaction, type: "edit" },
         captureTransactionEntryLaunchContext(),
       );
-      browser.dismissNotice();
     },
-    [browser],
+    [],
   );
 
   const duplicateTransaction = useCallback(
@@ -99,9 +97,8 @@ export const TransactionsBrowserWidget = ({
         { opener, transaction, type: "duplicate" },
         captureTransactionEntryLaunchContext(),
       );
-      browser.dismissNotice();
     },
-    [browser],
+    [],
   );
 
   const recoverTransactionAmountConflict = (
@@ -120,7 +117,6 @@ export const TransactionsBrowserWidget = ({
       },
       captureTransactionEntryLaunchContext(),
     );
-    browser.dismissNotice();
   };
 
   const splitTransaction = useCallback(
@@ -129,9 +125,8 @@ export const TransactionsBrowserWidget = ({
         { opener, transaction, type: "split" },
         captureTransactionEntryLaunchContext(),
       );
-      browser.dismissNotice();
     },
-    [browser],
+    [],
   );
 
   const setSearchFilter = useCallback(
@@ -443,10 +438,13 @@ export const TransactionsBrowserWidget = ({
     <WidgetFrame
       title="Transactions"
       add={{
+        hint: "New transaction · n (outside text fields and overlays)",
         label: "New transaction",
         onAdd: openEntryPanel,
       }}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+      data-transaction-detail-restore-target
+      tabIndex={-1}
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       {body}

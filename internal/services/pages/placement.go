@@ -98,15 +98,24 @@ func scopedPreview(page decodedPage, index int) bool {
 	return ok && preview.expression == nil
 }
 
-// solePrimary admits exactly one widget passing want, as the page's primary widget.
+// solePrimary admits exactly one widget passing want, as the page's primary widget, beside the controls widgets its
+// table names.
 func solePrimary(want widgetTest, description string) func(decodedPage) error {
 	return func(page decodedPage) error {
-		for index := range page.Widgets {
-			if index > 0 || !want(page, index) {
+		table := -1
+		for index, widget := range page.Widgets {
+			if widget.Kind == controlsKind {
+				continue
+			}
+			if table >= 0 || !want(page, index) {
 				return invalid(fmt.Sprintf("widgets[%d]", index), fmt.Sprintf("is not allowed; page %q holds exactly %s", page.ID, description))
 			}
+			table = index
 		}
-		return requirePrimary(page, 0)
+		if table < 0 {
+			return invalid("widgets", fmt.Sprintf("must hold exactly %s on page %q", description, page.ID))
+		}
+		return requirePrimary(page, table)
 	}
 }
 

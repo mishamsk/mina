@@ -78,7 +78,7 @@ const MemberDetail = ({
   return (
     <section className={screenPageClassName} aria-labelledby="member-title">
       <PageHeader
-        {...pageHeaderProps(definition?.header, definition?.title)}
+        {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
         scopeId={memberId}
         title={

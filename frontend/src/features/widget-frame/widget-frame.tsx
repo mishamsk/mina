@@ -13,6 +13,8 @@ import {
   useState,
 } from "react";
 
+import { TableControlsGroupContext } from "@/components/mobile-table-controls";
+import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { cn } from "@/lib/utils";
@@ -68,7 +70,8 @@ const headingClassName = {
 /**
  * Draws a widget's own `h2`, the links or status beside it, and its add button, each hidden by the host's switches; a
  * hidden heading still names the section. A widget whose heading sits inside its content, such as a label in a card,
- * passes a function as children and places the heading it receives. The add action is also the page's create command.
+ * passes a function as children and places the heading it receives. The add action is also the page's create command,
+ * and the widget's controls join the compact Controls sheet under its title.
  */
 export const WidgetFrame = ({
   add,
@@ -80,7 +83,12 @@ export const WidgetFrame = ({
   variant = "section",
   ...section
 }: Omit<ComponentProps<"section">, "children" | "title"> & {
-  readonly add?: { readonly label: string; readonly onAdd: CreateCommand };
+  readonly add?: {
+    readonly label: string;
+    readonly onAdd: CreateCommand;
+    /** A pointer-hover hint, such as the shortcut that does the same. */
+    readonly hint?: string;
+  };
   readonly children: ReactNode | ((heading: ReactNode) => ReactNode);
   /** A line under the heading. */
   readonly description?: ReactNode;
@@ -123,19 +131,28 @@ export const WidgetFrame = ({
       {heading ?? title}
     </h2>
   ) : null;
+  const button = add ? (
+    <Button
+      type="button"
+      className="ml-auto"
+      data-widget-add=""
+      onClick={(event) => {
+        add.onAdd(event.currentTarget);
+      }}
+    >
+      <Plus aria-hidden="true" />
+      {add.label}
+    </Button>
+  ) : null;
   const addButton =
     add && showAdd ? (
-      <Button
-        type="button"
-        className="ml-auto"
-        data-widget-add=""
-        onClick={(event) => {
-          add.onAdd(event.currentTarget);
-        }}
-      >
-        <Plus aria-hidden="true" />
-        {add.label}
-      </Button>
+      add.hint ? (
+        <Tooltip asChild hoverOnly label={add.hint}>
+          {button}
+        </Tooltip>
+      ) : (
+        button
+      )
     ) : null;
   return (
     <section
@@ -164,7 +181,11 @@ export const WidgetFrame = ({
           {addButton}
         </div>
       ) : null}
-      {inline ? children(headingElement) : children}
+      <TableControlsGroupContext
+        value={{ id: widgetId ?? headingId, label: title }}
+      >
+        {inline ? children(headingElement) : children}
+      </TableControlsGroupContext>
     </section>
   );
 };

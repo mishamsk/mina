@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import { GroupSubtotalsSkeleton } from "@/features/accounts";
+import { pageHeaderProps } from "@/features/app-shell";
 import { usePageDefinition } from "@/features/page-definitions";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
 import type { ResolvedScope } from "@/models/page-definition";
@@ -21,11 +22,9 @@ export const AccountGroupPage = () => {
   );
 
   if (!entity) {
-    const definition = page.status === "ready" ? page.definition : undefined;
     return (
       <PageShell
-        header={definition?.header}
-        name={definition?.title}
+        {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
         title="Account group"
         titleId="account-group-title"

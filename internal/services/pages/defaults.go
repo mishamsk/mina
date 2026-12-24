@@ -49,7 +49,7 @@ var builtinDefinitions = map[string]Definition{
 		ID: "transactions", Title: "Transactions", PrimaryWidget: new("list"),
 		Header: header("Ledger", "Read-only transaction lines open full detail on click, Enter, or Space. Edit mode adds quick changes and eligible amount inputs.").
 			with(HeaderAction{Label: "New transaction", Target: ActionTarget{Editor: new("transaction")}}),
-		Widgets: []Widget{{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Config: json.RawMessage(`{"form":"full"}`)}},
+		Widgets: []Widget{headerControls, {ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Controls: new("controls"), Config: json.RawMessage(`{"form":"full"}`)}},
 	},
 	"recurring": managementList("recurring", "Recurring", "recurring_list", "New definition",
 		header("Ledger", "Manage recurring transaction definitions. Expected transactions appear inline in Transactions.")),
@@ -86,10 +86,16 @@ var builtinDefinitions = map[string]Definition{
 	"tag_group":      entityReport("tag_group", "Tag group", urlScope(entityTag, scopeGroup)),
 	"member": {
 		ID: "member", Title: "Member", Scope: urlScope(entityMember, scopeLeaf), PrimaryWidget: new("list"),
-		Header:  entityHeader("Reference drill-down", "Member pages show transactions attributed to that household member."),
-		Widgets: []Widget{{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)}},
+		Header: entityHeader("Reference drill-down", "Member pages show transactions attributed to that household member."),
+		Widgets: []Widget{
+			{ID: "controls", Kind: controlsKind, ShowHeader: new(false), Config: json.RawMessage(`{}`)},
+			{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Controls: new("controls"), Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)},
+		},
 	},
 }
+
+// headerControls draws its table's search and filter row in the header band, without a heading of its own.
+var headerControls = Widget{ID: "controls", Kind: controlsKind, Area: new("header"), ShowHeader: new(false), Config: json.RawMessage(`{}`)}
 
 // managementList is a native list page: its list fills the page without its own heading or add button, and the page
 // header's button presses the list's create command.
@@ -97,7 +103,7 @@ func managementList(id, title, kind, label string, header *Header) Definition {
 	return Definition{
 		ID: id, Title: title, PrimaryWidget: new("list"),
 		Header:  header.with(HeaderAction{Label: label, Target: ActionTarget{Widget: new("list"), Command: new("create")}}),
-		Widgets: []Widget{{ID: "list", Kind: kind, ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Config: json.RawMessage(`{}`)}},
+		Widgets: []Widget{headerControls, {ID: "list", Kind: kind, ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Controls: new("controls"), Config: json.RawMessage(`{}`)}},
 	}
 }
 
