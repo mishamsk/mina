@@ -22,9 +22,11 @@ const maxPreviewLimit = 8
 // widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
 	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
-	// inherits lists the entity kinds a detail template's widgets of the kind inherit from the shell.
+	// inherits lists the entity kinds the kind inherits from the shell of a detail template that takes no read-only
+	// widgets.
 	inherits []string
-	// binds lists the entity kinds the kind takes on Overview and custom pages, from the shell or its own binding.
+	// binds lists the entity kinds the kind takes from its own fixed or URL binding, and from the shell on Overview,
+	// custom pages and the detail templates that take read-only widgets.
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
@@ -42,8 +44,8 @@ type widgetConfig interface {
 // layouts and the table stay unchanged.
 var widgetKinds = map[string]widgetKind{
 	"account_list":     {decode: decodeAccountListConfig},
-	"account_register": {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
-	"account_summary":  {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
+	"account_register": {decode: decodeAccountWidgetConfig, binds: []string{entityAccount}},
+	"account_summary":  {decode: decodeAccountWidgetConfig, binds: []string{entityAccount}},
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
 	controlsKind:       {decode: decodeEmptyConfig},
@@ -73,6 +75,24 @@ func (emptyConfig) references() []reference { return nil }
 
 func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
+}
+
+// accountWidgetConfig is an account summary or register's configuration; read_only hides every write it offers.
+type accountWidgetConfig struct {
+	readOnly bool
+}
+
+func (accountWidgetConfig) references() []reference { return nil }
+
+func decodeAccountWidgetConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+	if err := config.only("read_only"); err != nil {
+		return nil, err
+	}
+	readOnly, err := config.boolean("read_only")
+	if err != nil {
+		return nil, err
+	}
+	return accountWidgetConfig{readOnly: readOnly != nil && *readOnly}, nil
 }
 
 // decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.

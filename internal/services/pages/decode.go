@@ -488,40 +488,21 @@ func decodeScope(path string, value any, sources []string) (*Scope, error) {
 	return decoded, nil
 }
 
-// decodeWidgetScope reads a widget's binding and returns the scope it resolves to. On a detail template every widget
-// whose kind accepts the page's entity must inherit it from the shell. On Overview and custom pages a widget may
-// inherit the shell, fix its own scope or read its own URL input, when its kind takes that entity; omitted means its
-// domain default.
+// decodeWidgetScope reads a widget's binding and returns the scope it resolves to; omitted means the kind's default,
+// and placement checks what a page requires bound. It checks only what the kind may bind on its page: the sources
+// bindingSources lists, a shell binding on a detail template only when the kind takes that entity there, and any
+// other binding only when the kind binds the entity it names.
 func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID string, page *Scope) (*Scope, *Scope, error) {
 	value, ok, err := widget.present("scope", false)
-	if err != nil {
+	if err != nil || !ok {
 		return nil, nil, err
 	}
 	field := widget.field("scope")
-	if detailTemplate(pageID) {
-		accepts := slices.Contains(spec.inherits, page.EntityKind)
-		switch {
-		case !ok && accepts:
-			return nil, nil, invalid(field, fmt.Sprintf("is required on a %s page; use %s", page.EntityKind, scopeText(shellScope)))
-		case !ok:
-			return nil, nil, nil
-		}
-		binding, err := decodeScope(field, value, []string{scopeSourceShell})
-		if err != nil {
-			return nil, nil, err
-		}
-		if !accepts {
-			return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))
-		}
-		return binding, page, nil
-	}
-	switch {
-	case !ok:
-		return nil, nil, nil
-	case !dashboard(pageID):
+	sources := bindingSources(pageID)
+	if len(sources) == 0 {
 		return nil, nil, invalid(field, fmt.Sprintf("is not supported on page %q", pageID))
 	}
-	binding, err := decodeScope(field, value, []string{scopeSourceShell, scopeSourceFixed, scopeSourceURL})
+	binding, err := decodeScope(field, value, sources)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -532,6 +513,16 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		}
 		resolved = page
 	}
+	if binding.Source == scopeSourceShell && detailTemplate(pageID) {
+		takes := spec.inherits
+		if _, enabled := hosts[pageID]; enabled {
+			takes = spec.binds
+		}
+		if !slices.Contains(takes, page.EntityKind) {
+			return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))
+		}
+		return binding, resolved, nil
+	}
 	if !slices.Contains(spec.binds, resolved.EntityKind) {
 		message := fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind)
 		if resolved.Source == scopeSourceFixed && spec.fixedHint != "" {
@@ -540,6 +531,22 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		return nil, nil, invalid(field, message)
 	}
 	return binding, resolved, nil
+}
+
+// bindingSources lists where widgets on page id may take an entity: Overview and custom pages from the shell, a fixed
+// entity or the URL; the pages that take read-only widgets from the shell or a fixed entity; the other detail
+// templates only from the shell; other pages nowhere.
+func bindingSources(id string) []string {
+	_, enabled := hosts[id]
+	switch {
+	case dashboard(id):
+		return []string{scopeSourceShell, scopeSourceFixed, scopeSourceURL}
+	case enabled:
+		return []string{scopeSourceShell, scopeSourceFixed}
+	case detailTemplate(id):
+		return []string{scopeSourceShell}
+	}
+	return nil
 }
 
 // checkURLInputs rejects group URL inputs of different entity kinds on one page, because every group input reads the

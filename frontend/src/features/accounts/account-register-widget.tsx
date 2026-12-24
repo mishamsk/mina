@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import {
+  type AccountRegisterWidgetConfig,
   apiErrorMessage,
   getCategory,
   type JournalRecord,
@@ -27,7 +28,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch } from "@/store";
 
@@ -54,7 +55,7 @@ interface RegisterProps {
 export const AccountRegisterWidget = ({
   scope,
   widgetId,
-}: WidgetProps<EmptyWidgetConfig>) => {
+}: WidgetProps<AccountRegisterWidgetConfig>) => {
   const resolved = useBoundScope(scope);
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);

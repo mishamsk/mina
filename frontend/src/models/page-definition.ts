@@ -1,4 +1,6 @@
 import type {
+  AccountRegisterWidgetConfig,
+  AccountSummaryWidgetConfig,
   CategoryEconomicIntent,
   HouseholdFlowReportQuery,
   ListAccountsQuery,
@@ -100,8 +102,8 @@ export type TransactionsWidgetConfig =
 /** A page widget as plain JSON data: a kind plus that kind's configuration. */
 export type PageWidget =
   | PageWidgetOf<"account_list", AccountListWidgetConfig>
-  | PageWidgetOf<"account_register", EmptyWidgetConfig>
-  | PageWidgetOf<"account_summary", EmptyWidgetConfig>
+  | PageWidgetOf<"account_register", AccountRegisterWidgetConfig>
+  | PageWidgetOf<"account_summary", AccountSummaryWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"category_list", CategoryListWidgetConfig>
   | PageWidgetOf<"controls", EmptyWidgetConfig>

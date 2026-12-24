@@ -1,7 +1,11 @@
 import { Reload } from "pixelarticons/react";
 import { useRef, useState } from "react";
 
-import { apiErrorMessage, updateLedgerAccount } from "@/api";
+import {
+  type AccountSummaryWidgetConfig,
+  apiErrorMessage,
+  updateLedgerAccount,
+} from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +16,7 @@ import {
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
-import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 
 import { AccountGroupSummary } from "./account-group-summary";
 import { AccountHeader } from "./account-header";
@@ -77,7 +81,7 @@ export const AccountPageError = ({
  */
 export const AccountSummaryWidget = ({
   scope,
-}: WidgetProps<EmptyWidgetConfig>) => {
+}: WidgetProps<AccountSummaryWidgetConfig>) => {
   const resolved = useBoundScope(scope);
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (resolved?.entity_kind !== "account") return null;
