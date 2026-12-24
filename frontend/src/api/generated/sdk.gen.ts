@@ -143,7 +143,7 @@ export const replaceHouseholdConfig = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+ * Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
  */
 export const getShell = <ThrowOnError extends boolean = false>(options?: Options<GetShellData, ThrowOnError>): RequestResult<GetShellResponses, GetShellErrors, ThrowOnError> => (options?.client ?? client).get<GetShellResponses, GetShellErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

@@ -1,4 +1,4 @@
-// Package shell resolves household navigation and the root destination.
+// Package shell resolves household navigation, the root destination and the household pages that serve system links.
 package shell
 
 import (
@@ -57,6 +57,9 @@ type State struct {
 	Pages       []pages.Summary
 	Navigation  Setting[Navigation]
 	DefaultPage Setting[DefaultPage]
+	Roles       Roles
+	// profiles holds every current page, detail templates included, by ID.
+	profiles map[string]pages.Profile
 }
 
 // Service serializes cross-section visibility checks through commit.
@@ -71,11 +74,12 @@ func NewService(config *householdconfig.Service, catalog *pages.Service) *Servic
 	return &Service{config: config, pages: catalog}
 }
 
-// Definitions registers both sections with their structural checks.
+// Definitions registers the shell sections with their structural checks.
 func Definitions() []householdconfig.Definition {
 	return []householdconfig.Definition{
 		{Section: navigation, Default: json.RawMessage(marker), FeatureWrite: "shell navigation", Normalize: normalize[Navigation]},
 		{Section: landing, Default: json.RawMessage(marker), FeatureWrite: "shell default-page", Normalize: normalize[DefaultPage]},
+		{Section: pageRoles, Default: json.RawMessage(`{}`), FeatureWrite: "shell page-roles", Normalize: normalizeRoles},
 	}
 }
 
@@ -156,7 +160,7 @@ func (n Navigation) check() error {
 }
 
 func defaults(catalog []pages.Summary) State {
-	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}}
+	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}, Roles: Roles{Revision: 1}}
 	nav := &state.Navigation.Effective
 	for _, title := range []string{"Overview", "Transactions", "Recurring", "Accounts", "Categories", "Tags", "Members", "Templates"} {
 		id := strings.ToLower(title)
@@ -217,17 +221,31 @@ func (s *Service) load(ctx context.Context) (State, error) {
 }
 
 func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Record) (State, error) {
-	catalog, err := s.pages.List(ctx)
+	profiles, err := s.pages.Profiles(ctx)
 	if err != nil {
 		return State{}, err
 	}
+	catalog := make([]pages.Summary, len(profiles))
+	for i, p := range profiles {
+		catalog[i] = p.Summary
+	}
 	state := defaults(catalog)
+	state.profiles = map[string]pages.Profile{}
+	for _, p := range profiles {
+		state.profiles[p.ID] = p
+	}
 	for _, r := range records {
 		switch r.Section {
 		case navigation:
 			err = load(&state.Navigation, r)
 		case landing:
 			err = load(&state.DefaultPage, r)
+		case pageRoles:
+			state.Roles.Revision = r.Revision
+			err = json.Unmarshal(r.Value, &state.Roles.Value)
+			if len(state.Roles.Value) == 0 {
+				state.Roles.Value = nil
+			}
 		}
 		if err != nil {
 			return State{}, err
@@ -255,11 +273,12 @@ func (st *State) resolve() {
 			nav.Notices = append(nav.Notices, missing(id, fmt.Sprintf("value.hidden[%d]", i)))
 		}
 	}
+	st.resolveRoles()
 	if id := land.Effective.Target; id != "last" && !known[id] {
 		land.Notices = append(land.Notices, missing(id, "value.target"))
 		land.Effective.Target = "overview"
 		if slices.Contains(nav.Effective.Hidden, "overview") {
-			land.Effective.Target = "transactions"
+			land.Effective.Target = st.Roles.Effective["transactions"].PageID
 		}
 	}
 }
@@ -342,7 +361,7 @@ func (s *Service) ValidationFindings(ctx context.Context, records []householdcon
 	if err := st.visibility(); err != nil {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})
 	}
-	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices) {
+	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices, st.Roles.Notices) {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityWarning, Layer: "referential", ShellField: n.Field, Message: "shell " + n.Field + ": " + n.Message})
 	}
 	return findings, nil

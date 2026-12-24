@@ -15,7 +15,7 @@ Picture a read-only replica: a second Mina serving the same accounting database 
 Examples:
 
 - The base currency, if stored amounts were kept in a base currency instead of USD: household config; the amounts mean nothing without it.
-- Pages, navigation, and the default page: household config; an agent authors them and every replica should show the same ones.
+- Pages, navigation, the default page, and the page roles that map system links to pages: household config; an agent authors them and every replica should show the same ones.
 - API keys, provider credentials and tokens, the database encryption key: host config; they are secrets.
 - Provider endpoints, load, backup, and compaction schedules, retention, and whether automatic work runs: host config; only the writing copy acts on them.
 - Database location, schema, listener, startup validation: host config; each instance sets its own.

@@ -33,6 +33,18 @@ func (s *strictServer) GetShell(ctx context.Context, _ openapi.GetShellRequestOb
 	if n.Value != nil {
 		r.Navigation.Value = new(navigationDTO(*n.Value))
 	}
+	roles := st.Roles
+	r.PageRoles = openapi.PageRolesSetting{Effective: openapi.PageRolesEffective{}, Revision: roles.Revision, Notices: shellNotices(roles.Notices)}
+	if roles.Value != nil {
+		r.PageRoles.Value = &roles.Value
+	}
+	for name, target := range roles.Effective {
+		read := openapi.PageRoleTarget{PageId: target.PageID}
+		if target.Default {
+			read.View = new(openapi.PageViewModeDefault)
+		}
+		r.PageRoles.Effective[name] = read
+	}
 	for _, p := range st.Pages {
 		r.Pages = append(r.Pages, openapi.PageSummary{Id: p.ID, Title: p.Title, Source: openapi.PageSource(p.Source)})
 	}

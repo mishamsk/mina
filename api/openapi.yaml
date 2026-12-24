@@ -295,7 +295,7 @@ paths:
     get:
       operationId: getShell
       tags: [shell]
-      summary: Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+      summary: Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
       responses:
         "200":
           description: Household shell
@@ -8752,11 +8752,12 @@ components:
     ShellResponse:
       type: object
       additionalProperties: false
-      required: [pages, navigation, default_page]
+      required: [pages, navigation, default_page, page_roles]
       properties:
         pages: {type: array, items: {$ref: "#/components/schemas/PageSummary"}}
         navigation: {$ref: "#/components/schemas/NavigationSetting"}
         default_page: {$ref: "#/components/schemas/DefaultPageSetting"}
+        page_roles: {$ref: "#/components/schemas/PageRolesSetting"}
     NavigationSetting:
       type: object
       additionalProperties: false
@@ -8789,6 +8790,54 @@ components:
       properties:
         expected_revision: {type: integer, format: int64, minimum: 1}
         value: {$ref: "#/components/schemas/DefaultPage"}
+    PageRoles:
+      type: object
+      additionalProperties: false
+      description: "Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles."
+      x-go-type: map[string]string
+      properties:
+        transactions: {type: string}
+        recurring: {type: string}
+        account: {type: string}
+        account_group: {type: string}
+        category: {type: string}
+        category_group: {type: string}
+        tag: {type: string}
+        tag_group: {type: string}
+        member: {type: string}
+    PageRoleTarget:
+      type: object
+      additionalProperties: false
+      description: The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
+      required: [page_id]
+      properties:
+        page_id: {type: string}
+        view: {$ref: "#/components/schemas/PageViewMode"}
+    PageRolesEffective:
+      type: object
+      additionalProperties: false
+      description: Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+      x-go-type: map[string]PageRoleTarget
+      required: [transactions, recurring, account, account_group, category, category_group, tag, tag_group, member]
+      properties:
+        transactions: {$ref: "#/components/schemas/PageRoleTarget"}
+        recurring: {$ref: "#/components/schemas/PageRoleTarget"}
+        account: {$ref: "#/components/schemas/PageRoleTarget"}
+        account_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        category: {$ref: "#/components/schemas/PageRoleTarget"}
+        category_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        tag: {$ref: "#/components/schemas/PageRoleTarget"}
+        tag_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        member: {$ref: "#/components/schemas/PageRoleTarget"}
+    PageRolesSetting:
+      type: object
+      additionalProperties: false
+      required: [revision, effective, notices]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/PageRoles"}
+        effective: {$ref: "#/components/schemas/PageRolesEffective"}
+        notices: {type: array, items: {$ref: "#/components/schemas/ShellNotice"}}
     PageSummary:
 
       type: object

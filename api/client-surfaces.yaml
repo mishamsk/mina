@@ -81,7 +81,7 @@ operations:
     mcp:
       state: exposed
       name: get
-      description: Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+      description: Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   replaceNavigation:
     cli: {state: exposed, name: set-navigation}

@@ -4353,6 +4353,31 @@ type PageRecord struct {
 	Source PageSource `json:"source"`
 }
 
+// PageRoleTarget The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
+type PageRoleTarget struct {
+	PageId string `json:"page_id"`
+
+	// View `default` reads Mina's built-in definition.
+	View *PageViewMode `json:"view,omitempty"`
+}
+
+// PageRoles Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+type PageRoles = map[string]string
+
+// PageRolesEffective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+type PageRolesEffective = map[string]PageRoleTarget
+
+// PageRolesSetting defines model for PageRolesSetting.
+type PageRolesSetting struct {
+	// Effective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+	Effective PageRolesEffective `json:"effective"`
+	Notices   []ShellNotice      `json:"notices"`
+	Revision  int64              `json:"revision"`
+
+	// Value Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	Value *PageRoles `json:"value,omitempty"`
+}
+
 // PageScope The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.
 type PageScope struct {
 	union json.RawMessage
@@ -4803,6 +4828,7 @@ type ShellNotice struct {
 type ShellResponse struct {
 	DefaultPage DefaultPageSetting `json:"default_page"`
 	Navigation  NavigationSetting  `json:"navigation"`
+	PageRoles   PageRolesSetting   `json:"page_roles"`
 	Pages       []PageSummary      `json:"pages"`
 }
 

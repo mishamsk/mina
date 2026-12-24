@@ -11,5 +11,5 @@ stdout 'warning: referential: shell value.target: page "custom_review" is missin
 
 env MINA_STARTUP_VALIDATION=full
 exec mina migrate --db $WORK/shell.duckdb --schema main --yes
-stderr 'warning: shell value.target: missing page reference'
+stderr 'warning: shell value.target: unusable page reference'
 ! stderr 'custom_review'

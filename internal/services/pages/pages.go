@@ -7,11 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
-
-	"golang.org/x/text/cases"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
@@ -157,40 +153,15 @@ func NewService(repo Repository, refs ReferenceCoordinator, clock Clock) *Servic
 
 // List returns each catalogued built-in once in catalog order, then custom pages by case-folded title and ID.
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
-	stored, err := s.repo.List(ctx)
+	profiles, err := s.Profiles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]string{}
-	for _, page := range stored {
-		definition, err := page.decode(s.clock.Now())
-		if err != nil {
-			return nil, fmt.Errorf("decode stored page %q: %w", page.ID, err)
-		}
-		titles[page.ID] = definition.Title
+	result := make([]Summary, len(profiles))
+	for index, profile := range profiles {
+		result[index] = profile.Summary
 	}
-	result := []Summary{}
-	for _, id := range catalog() {
-		summary := Summary{ID: id, Title: builtinDefinitions[id].Title, Source: SourceDefault}
-		if title, ok := titles[id]; ok {
-			summary.Title, summary.Source = title, SourceOverride
-		}
-		result = append(result, summary)
-	}
-	custom := []Summary{}
-	for _, page := range stored {
-		if !catalogued(page.ID) {
-			custom = append(custom, Summary{ID: page.ID, Title: titles[page.ID], Source: SourceCustom})
-		}
-	}
-	fold := cases.Fold()
-	slices.SortFunc(custom, func(a, b Summary) int {
-		if order := strings.Compare(fold.String(a.Title), fold.String(b.Title)); order != 0 {
-			return order
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
-	return append(result, custom...), nil
+	return result, nil
 }
 
 // Get returns the current definition of id: the stored one when present, Mina's default otherwise. defaultView reads

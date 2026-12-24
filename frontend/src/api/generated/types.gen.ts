@@ -2194,6 +2194,7 @@ export type ShellResponse = {
     pages: Array<PageSummary>;
     navigation: NavigationSetting;
     default_page: DefaultPageSetting;
+    page_roles: PageRolesSetting;
 };
 
 export type NavigationSetting = {
@@ -2218,6 +2219,51 @@ export type DefaultPageSetting = {
 export type DefaultPageReplacement = {
     expected_revision: number;
     value: DefaultPage;
+};
+
+/**
+ * Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+ */
+export type PageRoles = {
+    transactions?: string;
+    recurring?: string;
+    account?: string;
+    account_group?: string;
+    category?: string;
+    category_group?: string;
+    tag?: string;
+    tag_group?: string;
+    member?: string;
+};
+
+/**
+ * The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
+ */
+export type PageRoleTarget = {
+    page_id: string;
+    view?: PageViewMode;
+};
+
+/**
+ * Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+ */
+export type PageRolesEffective = {
+    transactions: PageRoleTarget;
+    recurring: PageRoleTarget;
+    account: PageRoleTarget;
+    account_group: PageRoleTarget;
+    category: PageRoleTarget;
+    category_group: PageRoleTarget;
+    tag: PageRoleTarget;
+    tag_group: PageRoleTarget;
+    member: PageRoleTarget;
+};
+
+export type PageRolesSetting = {
+    revision: number;
+    value?: PageRoles;
+    effective: PageRolesEffective;
+    notices: Array<ShellNotice>;
 };
 
 export type PageSummary = {

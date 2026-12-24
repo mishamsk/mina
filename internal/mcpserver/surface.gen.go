@@ -2544,8 +2544,8 @@ func Operations() []Operation {
 			ID:          "getShell",
 			Method:      "GET",
 			Path:        "/api/shell",
-			Summary:     "Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.",
-			Description: "Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.",
+			Summary:     "Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
+			Description: "Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
 			MCP: MCPOperation{
 				Group: "shell", Name: "get",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
