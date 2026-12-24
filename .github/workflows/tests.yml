@@ -26,9 +26,6 @@ jobs:
           - name: test-integration
             recipe: test-integration
             frontend: true
-          - name: test-frontend-e2e
-            recipe: test-frontend-e2e
-            frontend: true
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
@@ -52,3 +49,31 @@ jobs:
 
       - name: Run ${{ matrix.recipe }}
         run: mise exec just@1.56.0 -- just ${{ matrix.recipe }}
+
+  test-frontend-e2e:
+    name: test-frontend-e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The image ships the browsers and their system packages; keep its tag equal to frontend's @playwright/test version.
+    container: mcr.microsoft.com/playwright:v1.61.1-noble
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+
+      - name: Install C++ compiler for cgo
+        run: apt-get update && apt-get install -y --no-install-recommends g++
+
+      - name: Install mise
+        uses: jdx/mise-action@dad1bfd3df957f44999b559dd69dc1671cb4e9ea
+
+      - name: Install repo tools
+        run: mise install
+
+      - name: Install just
+        run: mise install just@1.56.0
+
+      - name: Install frontend dependencies
+        run: mise exec just@1.56.0 -- just frontend-install
+
+      - name: Run test-frontend-e2e
+        run: mise exec just@1.56.0 -- just test-frontend-e2e
