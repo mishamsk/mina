@@ -18,7 +18,7 @@
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.
 - Overview and custom pages (`/pages/:pageId`) render through `StoredPage` and let their widgets read URL inputs from standard query keys; the definition supplies the title and header, and loading shows skeletons rather than a default.
 - Accounts, Categories, Members, Recurring, Tags and Templates render through `StoredPage` and reserve the roomy toolbar while the definition loads. Native management lists keep control edits explicit while cached defaults refresh.
-- Transactions renders through `StoredPage` with its own read policy and records its search for the shell; its browser's frame carries the detail restore marker entry seeding reads.
+- Transactions renders through `StoredPage` with its own read policy; its browser's frame carries the detail restore marker that entry seeding reads.
 - Native routes read their definition through `page-definitions`; headers render before it loads. Transactions and Member keep the browser mounted and defer bare-URL prefill and list reads until the definition refreshes. Overlay changes stay within the same list visit.
 - Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
 - Route-local query updates preserve parameters owned by other layers.
@@ -30,7 +30,7 @@
 - Category and Tag group routes use canonical `/categories/group?prefix=FQN` and `/tags/group?prefix=FQN` forms; leaf routes retain numeric IDs.
 - Status owns the `tab` query parameter, places its Background operations and Audit log feature views directly below the header, and exposes REST-backed runtime, database, and development-build metadata through the Server info popup.
 - Status tabs use roving focus with arrow, Home, and End navigation and label their shared tab panel.
-- Transactions, Member and stored pages with a `fill` widget use the screen-height `screenPageClassName`, which scrolls the page when the header, controls or warnings leave too little room for the reserved table height. Their designated table/list/register owns vertical scrolling, including bounded loading, error, and empty states; compact layouts keep headers/actions and rows in document flow.
+- Member and stored pages with a `fill` widget, Transactions and the account pages included, use the screen-height `screenPageClassName`, which scrolls the page when the header, controls or warnings leave too little room for the reserved table height. Their designated table/list/register owns vertical scrolling, including bounded loading, error, and empty states; compact layouts keep headers/actions and rows in document flow.
 - Overview and Category/Tag leaf/group reports scroll the document. Status also scrolls the document while capping its audit table internally; Settings is hybrid, retaining its own bounded route-level internal scroller in every shell.
 
 ## Boundaries
