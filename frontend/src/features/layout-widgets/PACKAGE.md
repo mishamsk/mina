@@ -1,0 +1,17 @@
+# frontend/src/features/layout-widgets
+
+## Purpose
+
+- Owns the `markdown` and `divider` widget kinds and Mina's only Markdown dependency.
+
+## Implicit Contracts
+
+- The one `markdown-to-jsx` options object is the only Markdown setup: raw HTML stays literal text, overrides name only standard lowercase elements and nothing uses `dangerouslySetInnerHTML`, per the [frontend rule](../../../../docs/frontend-architecture.md#package-boundaries).
+- Images render only their alt text, so opening a page fetches nothing remote; links keep the library's URL sanitizer before choosing a router link for in-app paths.
+- Markdown headings start at `h3` under the widget's `h2`; the card's own styles live in `.markdown-text` in `src/styles.css`.
+- Both kinds read nothing, write no URL parameters and register no shortcuts; the divider never draws through `WidgetFrame`.
+
+## Boundaries
+
+- Owns: Markdown rendering and its safety setup, and the divider rule.
+- Does not own: the stored text's validation (`internal/services/pages`), row layout (widget-host) or the widget heading (widget-frame).

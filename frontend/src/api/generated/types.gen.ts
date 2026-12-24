@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1595,7 +1595,7 @@ export type PageDefinition = {
     widgets: Array<PageWidget>;
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none.
@@ -1781,6 +1781,34 @@ export type SqlPageWidget = {
     width?: PageWidgetWidth;
     show_header?: PageWidgetShowHeader;
     config: SqlWidgetConfig;
+};
+
+/**
+ * The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+ */
+export type MarkdownPageWidget = {
+    id: PageWidgetId;
+    kind: 'markdown';
+    width?: PageWidgetWidth;
+    show_header?: PageWidgetShowHeader;
+    config: MarkdownWidgetConfig;
+};
+
+export type MarkdownWidgetConfig = {
+    /**
+     * Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+     */
+    text: string;
+};
+
+/**
+ * A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+ */
+export type DividerPageWidget = {
+    id: PageWidgetId;
+    kind: 'divider';
+    width?: PageWidgetWidth;
+    config: EmptyWidgetConfig;
 };
 
 export type SqlWidgetConfig = {

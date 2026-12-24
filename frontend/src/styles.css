@@ -346,6 +346,102 @@
     container: row-actions / inline-size;
   }
 
+  .markdown-text {
+    font-family: var(--font-body-family);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-text > * + *,
+  .markdown-text :is(li, blockquote) > * + * {
+    margin-top: 0.75rem;
+  }
+
+  .markdown-text :is(h3, h4, h5, h6) {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .markdown-text h3 {
+    font-size: 1.25rem;
+  }
+
+  .markdown-text h4 {
+    font-size: 1.125rem;
+  }
+
+  .markdown-text h5 {
+    font-size: 1rem;
+  }
+
+  .markdown-text :is(ul, ol) {
+    padding-left: 1.5rem;
+  }
+
+  .markdown-text ul {
+    list-style: square;
+  }
+
+  .markdown-text ol {
+    list-style: decimal;
+  }
+
+  .markdown-text li:has(> input[type="checkbox"]) {
+    list-style: none;
+  }
+
+  .markdown-text a {
+    text-decoration: underline;
+  }
+
+  /* Plex Sans ships no italic face here, so the household's emphasis takes a synthesized oblique. */
+  .markdown-text em {
+    font-synthesis: style;
+  }
+
+  .markdown-text code {
+    background: var(--band);
+    font-family: var(--font-mono-family);
+    font-size: 0.8125rem;
+    padding: 0 0.25rem;
+  }
+
+  .markdown-text pre {
+    background: var(--band);
+    overflow-x: auto;
+    padding: 0.75rem;
+  }
+
+  .markdown-text pre code {
+    padding: 0;
+  }
+
+  .markdown-text blockquote {
+    border-left: 2px solid var(--hairline);
+    color: var(--muted-foreground);
+    padding-left: 0.75rem;
+  }
+
+  .markdown-text hr {
+    border-color: var(--hairline);
+  }
+
+  .markdown-text table {
+    overflow-wrap: normal;
+  }
+
+  .markdown-text :is(th, td) {
+    border: 1px solid var(--hairline);
+    padding: 0.25rem 0.75rem;
+    text-align: left;
+  }
+
+  .markdown-text th {
+    background: var(--band);
+    font-weight: 600;
+  }
+
   .transactions-table .transactions-selection-column {
     width: 2.25rem;
   }

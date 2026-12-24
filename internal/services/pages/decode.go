@@ -182,8 +182,8 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 	return switches, decoded, nil
 }
 
-// decodeSwitches reads show_header, which every kind takes, and show_add and fill, which only editors take; fill also
-// fits account_register and needs full width.
+// decodeSwitches reads show_header, which every kind but divider takes, and show_add and fill, which only editors
+// take; fill also fits account_register and needs full width.
 func decodeSwitches(widget object, kind string, config widgetConfig, width *string) (Widget, error) {
 	var decoded Widget
 	var err error
@@ -192,7 +192,7 @@ func decodeSwitches(widget object, kind string, config widgetConfig, width *stri
 		value **bool
 		takes bool
 	}{
-		{"show_header", &decoded.ShowHeader, true},
+		{"show_header", &decoded.ShowHeader, kind != "divider"},
 		{"show_add", &decoded.ShowAdd, editorKind(kind, config)},
 		{"fill", &decoded.Fill, editorKind(kind, config) || kind == "account_register"},
 	} {

@@ -54,6 +54,10 @@ export const widgetFocusFallback = (widgetId: string) => {
     .find((element) => element.getClientRects().length > 0);
 };
 
+/** The heading of a kind without a domain title, from its widget id: `household_notes` reads `Household notes`. */
+export const widgetTitle = (widgetId: string) =>
+  widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
+
 const headingClassName = {
   section:
     "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase",

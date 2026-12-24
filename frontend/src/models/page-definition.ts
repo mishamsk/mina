@@ -8,6 +8,7 @@ import type {
   ListTagsQuery,
   ListTransactionsQuery,
   ListTransactionTemplatesQuery,
+  MarkdownWidgetConfig,
   PageHeader,
   PageScope,
   PageScopeEntityKind,
@@ -99,7 +100,9 @@ export type PageWidget =
   | PageWidgetOf<"account_summary", EmptyWidgetConfig>
   | PageWidgetOf<"balances", EmptyWidgetConfig>
   | PageWidgetOf<"category_list", CategoryListWidgetConfig>
+  | PageWidgetOf<"divider", EmptyWidgetConfig>
   | PageWidgetOf<"flow_report", FlowReportWidgetConfig>
+  | PageWidgetOf<"markdown", MarkdownWidgetConfig>
   | PageWidgetOf<"member_list", MemberListWidgetConfig>
   | PageWidgetOf<"month_pulse", EmptyWidgetConfig>
   | PageWidgetOf<"recurring_list", RecurringListWidgetConfig>

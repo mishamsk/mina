@@ -7792,7 +7792,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+      description: A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
       x-go-type: json.RawMessage
       required:
         - id
@@ -7834,6 +7834,8 @@ components:
         - $ref: "#/components/schemas/AccountSummaryPageWidget"
         - $ref: "#/components/schemas/AccountRegisterPageWidget"
         - $ref: "#/components/schemas/SQLPageWidget"
+        - $ref: "#/components/schemas/MarkdownPageWidget"
+        - $ref: "#/components/schemas/DividerPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`. Detail pages require exactly their URL scope: `account` and `account_group` (account leaf, group), `category` and `category_group`, `tag` and `tag_group`, and `member` (always leaf). Overview and custom pages may fix one Account, Category or Tag leaf by `id` or group by `path`, or one Member by `id`, or read one from the URL. Other pages take none."
       oneOf:
@@ -8146,6 +8148,57 @@ components:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
           $ref: "#/components/schemas/SQLWidgetConfig"
+    MarkdownPageWidget:
+      type: object
+      additionalProperties: false
+      description: The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - markdown
+          x-enum-varnames: [MarkdownPageWidgetKindMarkdown]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/MarkdownWidgetConfig"
+    MarkdownWidgetConfig:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+    DividerPageWidget:
+      type: object
+      additionalProperties: false
+      description: A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - divider
+          x-enum-varnames: [DividerPageWidgetKindDivider]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        config:
+          $ref: "#/components/schemas/EmptyWidgetConfig"
     SQLWidgetConfig:
       type: object
       additionalProperties: false
