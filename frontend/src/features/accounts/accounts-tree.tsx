@@ -538,7 +538,7 @@ export const AccountsTree = ({
       >
         <div
           ref={accountsTableScrollRef}
-          className="accounts-table-scroll roomy-shell:overflow-auto min-h-0 flex-1 overflow-visible"
+          className="accounts-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
           data-testid="accounts-table-scroll"
           tabIndex={-1}
         >

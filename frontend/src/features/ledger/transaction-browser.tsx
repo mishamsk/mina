@@ -1785,7 +1785,7 @@ export const TransactionBrowser = ({
           ) : null}
           <div
             className={cn(
-              "transactions-table-scroll bg-card min-h-0 flex-1 border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
+              "transactions-table-scroll bg-card roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
               preview
                 ? "overflow-visible"
                 : "roomy-shell:overflow-auto overflow-visible",

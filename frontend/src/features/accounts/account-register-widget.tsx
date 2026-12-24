@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import {
+  type AccountRegisterWidgetConfig,
   apiErrorMessage,
   getCategory,
   type JournalRecord,
@@ -9,8 +10,10 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import {
+  AccountDisplayLabel,
   buildLookupMaps,
   captureTransactionEntryLaunchContext,
+  FqnPath,
   normalizeTransactionPageSize,
   parsePositiveInteger,
   readLiveSearchParams,
@@ -18,6 +21,7 @@ import {
   TransactionDetailPanel,
   transactionPageSizeOptions,
   useEntityFilterRequestGuard,
+  useLedgerLookupsResource,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
 import {
@@ -27,7 +31,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch } from "@/store";
 
@@ -44,18 +48,23 @@ interface RegisterProps {
   readonly detailKey: string;
   readonly page: number;
   readonly pageSize: number;
+  /** Detail offers no write. */
+  readonly readOnly: boolean;
   readonly setPage: (page: number, size?: number) => void;
 }
 
 /**
  * The `account_register` kind: the single-account register for an Account leaf, the group register for an Account
- * group, each keyed by its entity so another account or prefix starts fresh.
+ * group, each titled by its account's label or group path and keyed by its entity so another account or prefix starts
+ * fresh.
  */
 export const AccountRegisterWidget = ({
+  config,
   scope,
   widgetId,
-}: WidgetProps<EmptyWidgetConfig>) => {
+}: WidgetProps<AccountRegisterWidgetConfig>) => {
   const resolved = useBoundScope(scope);
+  const lookups = useLedgerLookupsResource();
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);
   const page = parsePositiveInteger(
@@ -71,18 +80,58 @@ export const AccountRegisterWidget = ({
       next = url.write(next, pageSizeKey, [String(size)], []);
     setSearchParams(next);
   };
-  const paging = { detailKey: url.key("transaction"), page, pageSize, setPage };
+  const register = {
+    detailKey: url.key("transaction"),
+    page,
+    pageSize,
+    readOnly: config.read_only === true,
+    setPage,
+  };
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (resolved?.entity_kind !== "account") return null;
   if (resolved.scope_kind === "group")
     return (
-      <WidgetFrame title="Group register" className={frameClassName}>
-        <GroupRegister key={resolved.path} prefix={resolved.path} {...paging} />
+      <WidgetFrame
+        title={resolved.path}
+        heading={
+          <FqnPath
+            value={resolved.path}
+            ancestorClassName="text-[var(--frame-muted)]"
+            className="normal-case"
+            leafClassName="text-[var(--frame-foreground)]"
+          />
+        }
+        className={frameClassName}
+      >
+        <GroupRegister
+          key={resolved.path}
+          prefix={resolved.path}
+          {...register}
+        />
       </WidgetFrame>
     );
+  const account = lookups.snapshot?.accounts.find(
+    (candidate) => candidate.account_id === resolved.id,
+  );
   return (
-    <WidgetFrame title="Register" className={frameClassName}>
-      <AccountRegister key={resolved.id} accountId={resolved.id} {...paging} />
+    <WidgetFrame
+      title={account?.display_label ?? "Register"}
+      heading={
+        account ? (
+          <AccountDisplayLabel
+            account={account}
+            className="font-bold text-[var(--frame-foreground)] normal-case"
+            focusable={false}
+          />
+        ) : undefined
+      }
+      className={frameClassName}
+    >
+      <AccountRegister
+        key={resolved.id}
+        accountId={resolved.id}
+        {...register}
+      />
     </WidgetFrame>
   );
 };
@@ -143,6 +192,7 @@ const Register = ({
   page,
   pageSize,
   prefix,
+  readOnly,
   setPage,
   resource,
   retry,
@@ -299,6 +349,7 @@ const Register = ({
             void openTransactionsEntityFilter(categoryId);
           }}
           onPost={registerDetail.postTransaction}
+          readOnly={readOnly}
           onRestoreFocus={registerDetail.detail.restoreDetailFocus}
           sourceRowKey={registerDetail.detail.sourceRowKey}
           onSplit={(transaction, opener) => {

@@ -1,7 +1,11 @@
 import { Reload } from "pixelarticons/react";
 import { useRef, useState } from "react";
 
-import { apiErrorMessage, updateLedgerAccount } from "@/api";
+import {
+  type AccountSummaryWidgetConfig,
+  apiErrorMessage,
+  updateLedgerAccount,
+} from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +16,7 @@ import {
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
-import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 
 import { AccountGroupSummary } from "./account-group-summary";
 import { AccountHeader } from "./account-header";
@@ -76,15 +80,20 @@ export const AccountPageError = ({
  * another account or prefix starts fresh.
  */
 export const AccountSummaryWidget = ({
+  config,
   scope,
-}: WidgetProps<EmptyWidgetConfig>) => {
+}: WidgetProps<AccountSummaryWidgetConfig>) => {
   const resolved = useBoundScope(scope);
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (resolved?.entity_kind !== "account") return null;
   return resolved.scope_kind === "group" ? (
     <AccountGroupSummary key={resolved.path} prefix={resolved.path} />
   ) : (
-    <AccountSummary key={resolved.id} accountId={resolved.id} />
+    <AccountSummary
+      key={resolved.id}
+      accountId={resolved.id}
+      readOnly={config.read_only === true}
+    />
   );
 };
 
@@ -93,8 +102,14 @@ interface ToggleNotice {
   readonly tone: "error" | "success";
 }
 
-/** The account's header, read by ID, with its Feature toggle and that toggle's toast. */
-const AccountSummary = ({ accountId }: { readonly accountId: number }) => {
+/** The account's header, read by ID, with its Feature toggle and that toggle's toast unless read-only. */
+const AccountSummary = ({
+  accountId,
+  readOnly,
+}: {
+  readonly accountId: number;
+  readonly readOnly: boolean;
+}) => {
   const header = useAccountHeaderResource(accountId);
   const [toggleNotice, setToggleNotice] = useState<ToggleNotice>();
   const [favoriteTogglePending, setFavoriteTogglePending] = useState(false);
@@ -175,11 +190,17 @@ const AccountSummary = ({ accountId }: { readonly accountId: number }) => {
                 account={shown.account}
                 balances={shown.balances}
                 creditLimitHistory={shown.creditLimitHistory}
-                featuredTogglePending={favoriteTogglePending}
+                featureToggle={
+                  readOnly
+                    ? undefined
+                    : {
+                        onToggle: () => {
+                          void toggleAccountFeatured();
+                        },
+                        pending: favoriteTogglePending,
+                      }
+                }
                 heading={heading}
-                onToggleFeatured={() => {
-                  void toggleAccountFeatured();
-                }}
               />
             ) : null}
           </>

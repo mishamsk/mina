@@ -338,7 +338,7 @@ const MembersList = ({
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto min-h-0 flex-1 overflow-visible"
+        className="reference-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

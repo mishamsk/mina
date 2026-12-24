@@ -2522,7 +2522,7 @@ type AccountCreationAvailabilityResponse struct {
 // AccountCreationAvailabilityResponseReason Stable false reason; absent when available.
 type AccountCreationAvailabilityResponseReason string
 
-// AccountListPageWidget The Accounts list; the Accounts page's only widget and its primary widget.
+// AccountListPageWidget The Accounts list; the Accounts page's primary widget, beside the `controls` widget it names and any read-only widgets.
 type AccountListPageWidget struct {
 	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
@@ -2573,10 +2573,10 @@ type AccountListWidgetConfig struct {
 	Q *string `json:"q,omitempty"`
 }
 
-// AccountRegisterPageWidget The account or account group register; the primary widget of the Account and Account group pages.
+// AccountRegisterPageWidget The account or account group register: the primary widget of the Account and Account group pages when bound to the shell, otherwise read-only and bound to an Account leaf or group on Overview, custom pages, Accounts, Account and Account group. Each register pages under its own URL keys.
 type AccountRegisterPageWidget struct {
-	// Config Exactly `{}`.
-	Config EmptyWidgetConfig `json:"config"`
+	// Config Account register options; omitted fields keep Mina's defaults.
+	Config AccountRegisterWidgetConfig `json:"config"`
 
 	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
@@ -2585,7 +2585,7 @@ type AccountRegisterPageWidget struct {
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a compact `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On the other detail pages every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
@@ -2597,6 +2597,12 @@ type AccountRegisterPageWidget struct {
 
 // AccountRegisterPageWidgetKind defines model for AccountRegisterPageWidget.Kind.
 type AccountRegisterPageWidgetKind string
+
+// AccountRegisterWidgetConfig Account register options; omitted fields keep Mina's defaults.
+type AccountRegisterWidgetConfig struct {
+	// ReadOnly Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions; rows still open, walk and page. Must be true except on the Account and Account group pages' own register, bound to the shell, which may set it either way.
+	ReadOnly *bool `json:"read_only,omitempty"`
+}
 
 // AccountSearchItem defines model for AccountSearchItem.
 type AccountSearchItem struct {
@@ -2631,16 +2637,16 @@ type AccountSearchResponse struct {
 	Items   []AccountSearchItem `json:"items"`
 }
 
-// AccountSummaryPageWidget The account or account group summary on the Account and Account group pages.
+// AccountSummaryPageWidget The account or account group summary: the Account and Account group pages' own when bound to the shell, otherwise read-only and bound to an Account leaf or group on Overview, custom pages, Accounts, Account and Account group.
 type AccountSummaryPageWidget struct {
-	// Config Exactly `{}`.
-	Config EmptyWidgetConfig `json:"config"`
+	// Config Account summary options; omitted fields keep Mina's defaults.
+	Config AccountSummaryWidgetConfig `json:"config"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a compact `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On the other detail pages every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
@@ -2652,6 +2658,12 @@ type AccountSummaryPageWidget struct {
 
 // AccountSummaryPageWidgetKind defines model for AccountSummaryPageWidget.Kind.
 type AccountSummaryPageWidgetKind string
+
+// AccountSummaryWidgetConfig Account summary options; omitted fields keep Mina's defaults.
+type AccountSummaryWidgetConfig struct {
+	// ReadOnly Hides the Feature toggle. Must be true except on the Account and Account group pages' own summary, bound to the shell, which may set it either way.
+	ReadOnly *bool `json:"read_only,omitempty"`
+}
 
 // AccountType Account semantic type. Owned and party accounts hold tracked household state; flow records carry categorized economic activity; system accounts are fixed Mina mechanics.
 type AccountType string
@@ -3608,7 +3620,7 @@ type FlowLeafIDs = []int64
 // FlowPaths defines model for FlowPaths.
 type FlowPaths = []string
 
-// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag detail page scope. On Overview and custom pages it takes no scope binding, and its selectors fix a selection.
+// FlowReportPageWidget The flow report; household unless it inherits a Category or Tag detail page scope. On every other page it takes no scope binding, and its selectors fix a selection.
 type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a Category page requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
@@ -3617,7 +3629,7 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a compact `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On the other detail pages every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
@@ -4244,7 +4256,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope`, and every widget that takes the page's entity binds it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text, `divider` rules and read-only `account_summary` and `account_register` widgets. Every other page holds its required widgets, full width and in any order: Accounts, Categories, Tags, Members, Templates and Recurring exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register`, both bound to the shell; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview. Accounts, Account and Account group also take read-only widgets, full width and in any order around their own. The read-only widgets are the Overview and custom kinds, with `transactions` only as compact previews and `account_summary` and `account_register` only with `read_only` true, which an Account or Account group page's own summary and register may omit. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`. The seven detail pages declare their URL `scope`, and their required widgets bind it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and their previews and account widgets may inherit it or bind their own fixed or URL entity. On Accounts, Account and Account group those widgets may fix their own, and on Account and Account group a preview may also inherit the page's with `shell`. Other pages take no scope. Omitted configuration fields and widget switches mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
@@ -4333,7 +4345,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope`, and every widget that takes the page's entity binds it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text, `divider` rules and read-only `account_summary` and `account_register` widgets. Every other page holds its required widgets, full width and in any order: Accounts, Categories, Tags, Members, Templates and Recurring exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register`, both bound to the shell; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview. Accounts, Account and Account group also take read-only widgets, full width and in any order around their own. The read-only widgets are the Overview and custom kinds, with `transactions` only as compact previews and `account_summary` and `account_register` only with `read_only` true, which an Account or Account group page's own summary and register may omit. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`. The seven detail pages declare their URL `scope`, and their required widgets bind it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and their previews and account widgets may inherit it or bind their own fixed or URL entity. On Accounts, Account and Account group those widgets may fix their own, and on Account and Account group a preview may also inherit the page's with `shell`. Other pages take no scope. Omitted configuration fields and widget switches mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4407,7 +4419,7 @@ type PageWidgetFill = bool
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
-// PageWidgetScope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+// PageWidgetScope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a compact `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On the other detail pages every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 type PageWidgetScope struct {
 	union json.RawMessage
 }
@@ -5177,7 +5189,7 @@ type TransactionsPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household. On a detail page every widget that can show its entity requires `{"source":"shell"}`. On Overview and custom pages a compact `transactions` preview may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a compact `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On the other detail pages every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.

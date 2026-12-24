@@ -589,7 +589,7 @@ export const RecurringPageContent = ({
           tabIndex={-1}
         >
           <div
-            className="roomy-shell:overflow-auto min-h-0 flex-1 overflow-visible"
+            className="roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
             data-testid="recurring-definitions-table-scroll"
           >
             <table className="recurring-review-table w-full table-fixed border-collapse text-sm">

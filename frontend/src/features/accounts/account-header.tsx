@@ -16,10 +16,13 @@ interface AccountHeaderProps {
   readonly account: Account;
   readonly balances: readonly AccountBalance[];
   readonly creditLimitHistory: readonly CreditLimitHistory[];
-  readonly featuredTogglePending: boolean;
+  /** The Feature toggle; a read-only summary omits it. */
+  readonly featureToggle?: {
+    readonly onToggle: () => void;
+    readonly pending: boolean;
+  };
   /** The summary's heading, the account's label, or nothing while hidden. */
   readonly heading: ReactNode;
-  readonly onToggleFeatured: () => void;
 }
 
 const BalanceAmount = ({
@@ -73,9 +76,8 @@ export const AccountHeader = ({
   account,
   balances,
   creditLimitHistory,
-  featuredTogglePending,
+  featureToggle,
   heading,
-  onToggleFeatured,
 }: AccountHeaderProps) => {
   const accountCurrency = account.currency;
   const accountCreditLimitHistory =
@@ -102,13 +104,13 @@ export const AccountHeader = ({
               <Badge variant="outline" className="bg-[var(--band)]">
                 Read-only system account
               </Badge>
-            ) : (
+            ) : featureToggle ? (
               <button
                 type="button"
                 className="focus-visible:outline-ring hover:bg-muted aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:[&_svg]:!text-muted-foreground inline-flex h-9 items-center gap-2 overflow-visible border-0 bg-transparent px-1 py-0 font-mono text-xs font-semibold shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed"
-                aria-disabled={featuredTogglePending ? "true" : undefined}
+                aria-disabled={featureToggle.pending ? "true" : undefined}
                 aria-pressed={account.is_featured}
-                onClick={onToggleFeatured}
+                onClick={featureToggle.onToggle}
               >
                 <span
                   aria-hidden="true"
@@ -120,7 +122,7 @@ export const AccountHeader = ({
                 </span>
                 {account.is_featured ? "Unfeature account" : "Feature account"}
               </button>
-            )}
+            ) : null}
             {account.is_hidden ? (
               <span
                 aria-label="Hidden account"
