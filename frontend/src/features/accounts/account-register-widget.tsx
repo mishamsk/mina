@@ -10,8 +10,10 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import {
+  AccountDisplayLabel,
   buildLookupMaps,
   captureTransactionEntryLaunchContext,
+  FqnPath,
   normalizeTransactionPageSize,
   parsePositiveInteger,
   readLiveSearchParams,
@@ -19,6 +21,7 @@ import {
   TransactionDetailPanel,
   transactionPageSizeOptions,
   useEntityFilterRequestGuard,
+  useLedgerLookupsResource,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
 import {
@@ -52,7 +55,8 @@ interface RegisterProps {
 
 /**
  * The `account_register` kind: the single-account register for an Account leaf, the group register for an Account
- * group, each keyed by its entity so another account or prefix starts fresh.
+ * group, each titled by its account's label or group path and keyed by its entity so another account or prefix starts
+ * fresh.
  */
 export const AccountRegisterWidget = ({
   config,
@@ -60,6 +64,7 @@ export const AccountRegisterWidget = ({
   widgetId,
 }: WidgetProps<AccountRegisterWidgetConfig>) => {
   const resolved = useBoundScope(scope);
+  const lookups = useLedgerLookupsResource();
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);
   const page = parsePositiveInteger(
@@ -86,7 +91,18 @@ export const AccountRegisterWidget = ({
   if (resolved?.entity_kind !== "account") return null;
   if (resolved.scope_kind === "group")
     return (
-      <WidgetFrame title="Group register" className={frameClassName}>
+      <WidgetFrame
+        title={resolved.path}
+        heading={
+          <FqnPath
+            value={resolved.path}
+            ancestorClassName="text-[var(--frame-muted)]"
+            className="normal-case"
+            leafClassName="text-[var(--frame-foreground)]"
+          />
+        }
+        className={frameClassName}
+      >
         <GroupRegister
           key={resolved.path}
           prefix={resolved.path}
@@ -94,8 +110,23 @@ export const AccountRegisterWidget = ({
         />
       </WidgetFrame>
     );
+  const account = lookups.snapshot?.accounts.find(
+    (candidate) => candidate.account_id === resolved.id,
+  );
   return (
-    <WidgetFrame title="Register" className={frameClassName}>
+    <WidgetFrame
+      title={account?.display_label ?? "Register"}
+      heading={
+        account ? (
+          <AccountDisplayLabel
+            account={account}
+            className="font-bold text-[var(--frame-foreground)] normal-case"
+            focusable={false}
+          />
+        ) : undefined
+      }
+      className={frameClassName}
+    >
       <AccountRegister
         key={resolved.id}
         accountId={resolved.id}
