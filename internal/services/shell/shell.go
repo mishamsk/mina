@@ -1,10 +1,11 @@
-// Package shell resolves household navigation and the root destination.
+// Package shell resolves household navigation, the root destination and the household pages that serve system links.
 package shell
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -57,6 +58,9 @@ type State struct {
 	Pages       []pages.Summary
 	Navigation  Setting[Navigation]
 	DefaultPage Setting[DefaultPage]
+	Roles       Roles
+	// profiles holds every current page, detail templates included, by ID.
+	profiles map[string]pages.Profile
 }
 
 // Service serializes cross-section visibility checks through commit.
@@ -71,11 +75,12 @@ func NewService(config *householdconfig.Service, catalog *pages.Service) *Servic
 	return &Service{config: config, pages: catalog}
 }
 
-// Definitions registers both sections with their structural checks.
+// Definitions registers the shell sections with their structural checks.
 func Definitions() []householdconfig.Definition {
 	return []householdconfig.Definition{
 		{Section: navigation, Default: json.RawMessage(marker), FeatureWrite: "shell navigation", Normalize: normalize[Navigation]},
 		{Section: landing, Default: json.RawMessage(marker), FeatureWrite: "shell default-page", Normalize: normalize[DefaultPage]},
+		{Section: pageRoles, Default: json.RawMessage(`{}`), FeatureWrite: "shell page-roles", Normalize: normalizeRoles},
 	}
 }
 
@@ -143,9 +148,6 @@ func (n Navigation) check() error {
 			return fmt.Errorf("value.order[%d].kind must be page or separator", i)
 		}
 	}
-	if !seen["transactions"] {
-		return fmt.Errorf("value.order must include Transactions")
-	}
 	for i, id := range n.Hidden {
 		if id == "" || seen[id] {
 			return fmt.Errorf("value.hidden[%d] must be unique and absent from order", i)
@@ -156,7 +158,7 @@ func (n Navigation) check() error {
 }
 
 func defaults(catalog []pages.Summary) State {
-	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}}
+	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}, Roles: Roles{Revision: 1}}
 	nav := &state.Navigation.Effective
 	for _, title := range []string{"Overview", "Transactions", "Recurring", "Accounts", "Categories", "Tags", "Members", "Templates"} {
 		id := strings.ToLower(title)
@@ -217,17 +219,31 @@ func (s *Service) load(ctx context.Context) (State, error) {
 }
 
 func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Record) (State, error) {
-	catalog, err := s.pages.List(ctx)
+	profiles, err := s.pages.Profiles(ctx)
 	if err != nil {
 		return State{}, err
 	}
+	catalog := make([]pages.Summary, len(profiles))
+	for i, p := range profiles {
+		catalog[i] = p.Summary
+	}
 	state := defaults(catalog)
+	state.profiles = map[string]pages.Profile{}
+	for _, p := range profiles {
+		state.profiles[p.ID] = p
+	}
 	for _, r := range records {
 		switch r.Section {
 		case navigation:
 			err = load(&state.Navigation, r)
 		case landing:
 			err = load(&state.DefaultPage, r)
+		case pageRoles:
+			state.Roles.Revision = r.Revision
+			err = json.Unmarshal(r.Value, &state.Roles.Value)
+			if len(state.Roles.Value) == 0 {
+				state.Roles.Value = nil
+			}
 		}
 		if err != nil {
 			return State{}, err
@@ -255,11 +271,12 @@ func (st *State) resolve() {
 			nav.Notices = append(nav.Notices, missing(id, fmt.Sprintf("value.hidden[%d]", i)))
 		}
 	}
+	st.resolveRoles()
 	if id := land.Effective.Target; id != "last" && !known[id] {
 		land.Notices = append(land.Notices, missing(id, "value.target"))
-		land.Effective.Target = "overview"
-		if slices.Contains(nav.Effective.Hidden, "overview") {
-			land.Effective.Target = "transactions"
+		land.Effective.Target = st.Roles.Effective["overview"].PageID
+		if slices.Contains(nav.Effective.Hidden, land.Effective.Target) {
+			land.Effective.Target = st.Roles.Effective["transactions"].PageID
 		}
 	}
 }
@@ -277,58 +294,153 @@ func (st State) visibility() error {
 
 // SetNavigation replaces the complete layout or resets it when nil.
 func (s *Service) SetNavigation(ctx context.Context, rev int64, v *Navigation) (int64, error) {
-	return s.write(ctx, navigation, rev, v, nil)
+	return s.replace(ctx, navigation, rev, choice(v), func(before State, after *State) error {
+		after.Navigation = defaults(nil).Navigation
+		if v != nil {
+			after.Navigation.Effective = *v
+		}
+		if err := after.checkSubmitted(navigation); err != nil {
+			return err
+		}
+		if p, ok := stranded(before, *after); ok {
+			field := "value.order"
+			if i := slices.Index(after.Navigation.Effective.Hidden, p.page); i >= 0 {
+				field = fmt.Sprintf("value.hidden[%d]", i)
+			}
+			return services.InvalidRequest(fmt.Sprintf("%s: page %q serves the %s role and %s", field, p.page, p.role.name, p.lack))
+		}
+		return nil
+	})
 }
 
 // SetDefaultPage replaces the destination or resets it when nil.
 func (s *Service) SetDefaultPage(ctx context.Context, rev int64, v *DefaultPage) (int64, error) {
-	return s.write(ctx, landing, rev, nil, v)
+	return s.replace(ctx, landing, rev, choice(v), func(_ State, after *State) error {
+		after.DefaultPage = defaults(nil).DefaultPage
+		if v != nil {
+			after.DefaultPage.Value, after.DefaultPage.Effective = v, *v
+		}
+		return after.checkSubmitted(landing)
+	})
 }
-func (s *Service) write(ctx context.Context, key string, rev int64, n *Navigation, d *DefaultPage) (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load(ctx)
+
+// SetPageRoles replaces the complete role map or resets it when nil; a role left out returns to its built-in page.
+func (s *Service) SetPageRoles(ctx context.Context, rev int64, v map[string]string) (int64, error) {
+	if v == nil {
+		v = map[string]string{}
+	}
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return 0, err
 	}
-	current := st.Navigation.Revision
-	if key == landing {
-		current = st.DefaultPage.Revision
-	}
-	if rev != current {
-		return 0, services.PreconditionFailed("household config revision has changed")
-	}
-	raw := json.RawMessage(marker)
-	var notices []Notice
-	if key == navigation {
-		st.Navigation = defaults(nil).Navigation
-		if n != nil {
-			st.Navigation.Effective = *n
-			raw, err = json.Marshal(n)
+	return s.replace(ctx, pageRoles, rev, raw, func(before State, after *State) error {
+		after.Roles.Value = v
+		if p, ok := stranded(before, *after); ok {
+			return services.InvalidRequest(fmt.Sprintf("value.%s: page %q %s", p.role.name, p.page, p.lack))
 		}
-		st.resolve()
-		notices = st.Navigation.Notices
-	} else {
-		st.DefaultPage = defaults(nil).DefaultPage
-		if d != nil {
-			st.DefaultPage.Value = d
-			st.DefaultPage.Effective = *d
-			raw, err = json.Marshal(d)
-		}
-		st.resolve()
+		return nil
+	})
+}
+
+// PutPage stores a page definition through the pages service unless a role the page serves could no longer use it.
+func (s *Service) PutPage(ctx context.Context, id string, document json.RawMessage) (pages.Record, error) {
+	candidate, err := s.pages.Prepare(ctx, id, document)
+	if err != nil {
+		return pages.Record{}, err
+	}
+	profile := candidate.Profile()
+	var record pages.Record
+	err = s.writePage(ctx, id, &profile, func(ctx context.Context) (err error) {
+		record, err = s.pages.Store(ctx, candidate)
+		return err
+	})
+	return record, err
+}
+
+// DeletePage removes a page's stored definition unless a role the page serves cannot use what remains: Mina's default of
+// a built-in page, or nothing for a custom page.
+func (s *Service) DeletePage(ctx context.Context, id string) error {
+	builtin, ok, err := s.pages.DefaultProfile(id)
+	if err != nil {
+		return err
+	}
+	var remaining *pages.Profile
+	if ok {
+		remaining = &builtin
+	}
+	return s.writePage(ctx, id, remaining, func(ctx context.Context) error { return s.pages.Delete(ctx, id) })
+}
+
+// choice is a setting's stored document: the default marker when v is nil.
+func choice[T any](v *T) json.RawMessage {
+	if v == nil {
+		return json.RawMessage(marker)
+	}
+	raw, _ := json.Marshal(v)
+	return raw
+}
+
+// checkSubmitted resolves st and rejects the written section's first reference that does not resolve, then a landing
+// page navigation hides.
+func (st *State) checkSubmitted(section string) error {
+	st.resolve()
+	notices := st.Navigation.Notices
+	if section == landing {
 		notices = st.DefaultPage.Notices
 	}
-	if err != nil {
-		return 0, err
-	}
 	if len(notices) > 0 {
-		return 0, services.InvalidRequest(notices[0].Field + ": " + notices[0].Message)
+		return services.InvalidRequest(notices[0].Field + ": " + notices[0].Message)
 	}
 	if err := st.visibility(); err != nil {
-		return 0, services.InvalidRequest(err.Error())
+		return services.InvalidRequest(err.Error())
 	}
-	record, err := s.config.ReplaceFeature(ctx, key, rev, raw)
+	return nil
+}
+
+// replace stores a section document at the observed revision once propose accepts the state it leaves.
+func (s *Service) replace(ctx context.Context, section string, rev int64, raw json.RawMessage, propose func(before State, after *State) error) (int64, error) {
+	var record householdconfig.Record
+	err := s.commit(ctx, func(before State, after *State) error {
+		current := map[string]int64{navigation: before.Navigation.Revision, landing: before.DefaultPage.Revision, pageRoles: before.Roles.Revision}[section]
+		if rev != current {
+			return services.PreconditionFailed("household config revision has changed")
+		}
+		return propose(before, after)
+	}, func(ctx context.Context) (err error) {
+		record, err = s.config.ReplaceFeature(ctx, section, rev, raw)
+		return err
+	})
 	return record.Revision, err
+}
+
+// writePage runs write once the page left under id, nil for none, strands no role.
+func (s *Service) writePage(ctx context.Context, id string, page *pages.Profile, write func(context.Context) error) error {
+	return s.commit(ctx, func(before State, after *State) error {
+		delete(after.profiles, id)
+		if page != nil {
+			after.profiles[id] = *page
+		}
+		if p, ok := stranded(before, *after); ok {
+			return services.Conflict(fmt.Sprintf("page %q serves the %s role, which needs %s; remap the role first with shell set-page-roles", p.page, p.role.name, p.role.needs()))
+		}
+		return nil
+	}, write)
+}
+
+// commit holds the lock while propose checks a write against the state it would leave and write applies it.
+func (s *Service) commit(ctx context.Context, propose func(before State, after *State) error, write func(context.Context) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	before, err := s.load(ctx)
+	if err != nil {
+		return err
+	}
+	after := before
+	after.profiles = maps.Clone(before.profiles)
+	if err := propose(before, &after); err != nil {
+		return err
+	}
+	return write(ctx)
 }
 
 // ValidationFindings checks references after document validation, including before initialization.
@@ -342,7 +454,7 @@ func (s *Service) ValidationFindings(ctx context.Context, records []householdcon
 	if err := st.visibility(); err != nil {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})
 	}
-	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices) {
+	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices, st.Roles.Notices) {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityWarning, Layer: "referential", ShellField: n.Field, Message: "shell " + n.Field + ": " + n.Message})
 	}
 	return findings, nil

@@ -1590,7 +1590,7 @@ func Operations() []Operation {
 			Method:      "DELETE",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Delete a stored page definition.",
-			Description: "Delete a page's stored definition. A built-in page returns to Mina's default; a custom page disappears. Fails with not_found when nothing is stored.",
+			Description: "Delete a page's stored definition. A built-in page returns to Mina's default; a custom page disappears. Fails with not_found when nothing is stored. Remap a role the page serves first with shell_set_page_roles.",
 			MCP: MCPOperation{
 				Group: "pages", Name: "delete",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
@@ -1607,6 +1607,29 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDeletePage,
+		},
+		{
+			ID:          "deletePageRoles",
+			Method:      "DELETE",
+			Path:        "/api/shell/page-roles",
+			Summary:     "Return every role to its built-in page at the observed revision.",
+			Description: "Return every role to its built-in page at the observed revision.",
+			MCP: MCPOperation{
+				Group: "shell", Name: "delete_page_roles",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"expected_revision\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"expected_revision\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "expected_revision",
+						Type:        "integer",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeDeletePageRoles,
 		},
 		{
 			ID:          "deleteRecurringDefinition",
@@ -2544,8 +2567,8 @@ func Operations() []Operation {
 			ID:          "getShell",
 			Method:      "GET",
 			Path:        "/api/shell",
-			Summary:     "Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.",
-			Description: "Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.",
+			Summary:     "Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
+			Description: "Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
 			MCP: MCPOperation{
 				Group: "shell", Name: "get",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
@@ -3754,7 +3777,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Create or replace a stored page definition.",
-			Description: "Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse, transactions previews ({\"form\":\"preview\",\"limit\":1-8,\"filter\"?}), markdown ({\"text\":\"<Markdown>\"}; raw HTML shows as text), divider ({}, without show_header), and account_summary and account_register with {\"read_only\":true} and a scope naming an account leaf or group. Other pages hold their required widgets, full width, as pages_get returns them; accounts, account and account_group also take those read-only widgets in any order around their own. Only the own account_summary and account_register of account and account_group, bound with {\"source\":\"shell\"}, may omit read_only. A page holds at most one editor, a list or full transactions browser, and it is primary_widget. Overview and custom pages may fix a scope, such as {\"source\":\"fixed\",\"entity_kind\":\"tag\",\"scope_kind\":\"group\",\"path\":\"Trips\"} or a leaf or member by \"id\", that previews and account widgets inherit with {\"source\":\"shell\"}; they may also fix their own, as they may on accounts, account and account_group, where a preview may also inherit the page's account. A scope may instead read the URL, {\"source\":\"url\",\"entity_kind\":\"tag\",\"scope_kind\":\"leaf\"}, from ?tag=<id> (account, category, tag or member IDs) or ?prefix=<group path>. Detail pages such as category_group require their URL scope ({\"source\":\"url\",\"entity_kind\":\"category\",\"scope_kind\":\"group\"}) and {\"source\":\"shell\"} on the widgets they require (a controls widget takes none). A widget may set show_header false to hide its heading; lists and full browsers take show_add, and they and account_register take fill (full width only). Lists and full browsers draw their search and filter row only in the controls widget they name with controls:\"<id>\" ({\"kind\":\"controls\",\"config\":{}}, area \"header\" for the header band). header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {\"label\":\"New tag\",\"target\":<one of {\"editor\":\"transaction|template|recurring\"}, {\"widget\":\"list\",\"command\":\"create\"} for a management list, or {\"link\":\"/path or https URL\"}, where {id} stands for the page scope entity ID>}. Rejections name the field; the last write wins.",
+			Description: "Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse, transactions previews ({\"form\":\"preview\",\"limit\":1-8,\"filter\"?}), markdown ({\"text\":\"<Markdown>\"}; raw HTML shows as text), divider ({}, without show_header), and account_summary and account_register with {\"read_only\":true} and a scope naming an account leaf or group. Other pages hold their required widgets, full width, as pages_get returns them; accounts, account and account_group also take those read-only widgets in any order around their own. Only the own account_summary and account_register of account and account_group, bound with {\"source\":\"shell\"}, may omit read_only. A page holds at most one editor, a list or full transactions browser, and it is primary_widget. Overview and custom pages may fix a scope, such as {\"source\":\"fixed\",\"entity_kind\":\"tag\",\"scope_kind\":\"group\",\"path\":\"Trips\"} or a leaf or member by \"id\", that previews and account widgets inherit with {\"source\":\"shell\"}; they may also fix their own, as they may on accounts, account and account_group, where a preview may also inherit the page's account. A scope may instead read the URL, {\"source\":\"url\",\"entity_kind\":\"tag\",\"scope_kind\":\"leaf\"}, from ?tag=<id> (account, category, tag or member IDs) or ?prefix=<group path>. Detail pages such as category_group require their URL scope ({\"source\":\"url\",\"entity_kind\":\"category\",\"scope_kind\":\"group\"}) and {\"source\":\"shell\"} on the widgets they require (a controls widget takes none). A widget may set show_header false to hide its heading; lists and full browsers take show_add, and they and account_register take fill (full width only). Lists and full browsers draw their search and filter row only in the controls widget they name with controls:\"<id>\" ({\"kind\":\"controls\",\"config\":{}}, area \"header\" for the header band). header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {\"label\":\"New tag\",\"target\":<one of {\"editor\":\"transaction|template|recurring\"}, {\"widget\":\"list\",\"command\":\"create\"} for a management list, or {\"link\":\"/path or https URL\"}, where {id} stands for the page scope entity ID>}. Rejections name the field; the last write wins. A page serving a role must keep what the role needs; remap it first with shell_set_page_roles.",
 			MCP: MCPOperation{
 				Group: "pages", Name: "put",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
@@ -3859,8 +3882,8 @@ func Operations() []Operation {
 			ID:          "replaceHouseholdConfig",
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
-			Summary:     "Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.",
-			Description: "Use shell_set_navigation for navigation and shell_set_default_page for default-page. Stale revisions fail.",
+			Summary:     "Replace a complete section at its observed revision. For navigation, default-page and page-roles use the dedicated shell operations instead.",
+			Description: "Use shell_set_navigation for navigation, shell_set_default_page for default-page and shell_set_page_roles for page-roles. Stale revisions fail.",
 			MCP: MCPOperation{
 				Group: "household_config", Name: "replace",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
@@ -3934,6 +3957,42 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeReplaceNavigation,
+		},
+		{
+			ID:          "replacePageRoles",
+			Method:      "PUT",
+			Path:        "/api/shell/page-roles",
+			Summary:     "Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.",
+			Description: "Map system links (roles) to page IDs at the observed revision, as {\"expected_revision\":N,\"value\":{\"account\":\"custom_bank\"}}. Every built-in page ID is a role; send the complete map, and a role left out returns to its built-in page of the same name. A page may serve several roles. overview needs a page that opens without an entity from its address. transactions, recurring, accounts, categories, tags, members and templates need such a page that also holds their editor without a scope binding (the full transactions browser or the matching recurring_list, account_list, category_list, tag_list, member_list or template_list; today only their built-in pages), and transactions must stay listed in navigation and not hidden. account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}, or \"group\" for the _group roles. Remap a role here before saving its page without what it needs or deleting it.",
+			MCP: MCPOperation{
+				Group: "shell", Name: "set_page_roles",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"expected_revision\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"value\":{\"additionalProperties\":false,\"description\":\"Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\\\"source\\\":\\\"url\\\",\\\"entity_kind\\\":\\\"\\u003centity\\u003e\\\",\\\"scope_kind\\\":\\\"leaf\\\"}`, or `group` for the `_group` roles.\",\"properties\":{\"account\":{\"type\":\"string\"},\"account_group\":{\"type\":\"string\"},\"accounts\":{\"type\":\"string\"},\"categories\":{\"type\":\"string\"},\"category\":{\"type\":\"string\"},\"category_group\":{\"type\":\"string\"},\"member\":{\"type\":\"string\"},\"members\":{\"type\":\"string\"},\"overview\":{\"type\":\"string\"},\"recurring\":{\"type\":\"string\"},\"tag\":{\"type\":\"string\"},\"tag_group\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"},\"templates\":{\"type\":\"string\"},\"transactions\":{\"type\":\"string\"}},\"type\":\"object\"}},\"required\":[\"expected_revision\",\"value\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplacePageRoles,
 		},
 		{
 			ID:          "replaceRecurringDefinition",
@@ -6141,6 +6200,48 @@ func invokeDeletePage(ctx context.Context, client httpclient.ClientWithResponses
 		}
 	}
 	response, err := client.DeletePageWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeDeletePageRoles(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"expected_revision"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.DeletePageRolesParams{}
+	queryValues0, querySupplied0 := input.Query["expected_revision"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "expected_revision",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.ExpectedRevision = queryValue0
+	}
+	response, err := client.DeletePageRolesWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -10334,6 +10435,20 @@ func invokeReplaceNavigation(ctx context.Context, client httpclient.ClientWithRe
 		return InvocationResult{}, err
 	}
 	response, err := client.ReplaceNavigationWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeReplacePageRoles(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ReplacePageRolesWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

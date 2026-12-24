@@ -33,6 +33,18 @@ func (s *strictServer) GetShell(ctx context.Context, _ openapi.GetShellRequestOb
 	if n.Value != nil {
 		r.Navigation.Value = new(navigationDTO(*n.Value))
 	}
+	roles := st.Roles
+	r.PageRoles = openapi.PageRolesSetting{Effective: openapi.PageRolesEffective{}, Revision: roles.Revision, Notices: shellNotices(roles.Notices)}
+	if roles.Value != nil {
+		r.PageRoles.Value = &roles.Value
+	}
+	for name, target := range roles.Effective {
+		read := openapi.PageRoleTarget{PageId: target.PageID}
+		if target.Default {
+			read.View = new(openapi.PageViewModeDefault)
+		}
+		r.PageRoles.Effective[name] = read
+	}
 	for _, p := range st.Pages {
 		r.Pages = append(r.Pages, openapi.PageSummary{Id: p.ID, Title: p.Title, Source: openapi.PageSource(p.Source)})
 	}
@@ -73,4 +85,18 @@ func (s *strictServer) DeleteDefaultPage(ctx context.Context, r openapi.DeleteDe
 		return nil, err
 	}
 	return openapi.DeleteDefaultPage200JSONResponse{Revision: rev}, nil
+}
+func (s *strictServer) ReplacePageRoles(ctx context.Context, r openapi.ReplacePageRolesRequestObject) (openapi.ReplacePageRolesResponseObject, error) {
+	rev, err := s.deps.Shell.SetPageRoles(ctx, r.Body.ExpectedRevision, r.Body.Value)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.ReplacePageRoles200JSONResponse{Revision: rev}, nil
+}
+func (s *strictServer) DeletePageRoles(ctx context.Context, r openapi.DeletePageRolesRequestObject) (openapi.DeletePageRolesResponseObject, error) {
+	rev, err := s.deps.Shell.SetPageRoles(ctx, r.Params.ExpectedRevision, nil)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.DeletePageRoles200JSONResponse{Revision: rev}, nil
 }

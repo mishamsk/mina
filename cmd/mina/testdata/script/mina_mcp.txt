@@ -81,6 +81,15 @@ mcpcall http http://127.0.0.1:$PORT/mcp shell_delete_default_page '{"expected_re
 stdout '"revision":3'
 exec mina client --server http://127.0.0.1:$PORT shell delete-navigation --expected_revision 2
 stdout '"revision":3'
+exec mina client --server http://127.0.0.1:$PORT pages put custom_tag --json '{"id":"custom_tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}'
+exec mina client --server http://127.0.0.1:$PORT shell set-page-roles --json '{"expected_revision":1,"value":{"tag":"custom_tag"}}'
+stdout '"revision":2'
+mcpcall http http://127.0.0.1:$PORT/mcp shell_get '{}'
+stdout '"tag":{"page_id":"custom_tag"}'
+mcpcall http http://127.0.0.1:$PORT/mcp shell_delete_page_roles '{"expected_revision":2}'
+stdout '"revision":3'
+exec mina client --server http://127.0.0.1:$PORT shell get
+stdout '"tag":{"page_id":"tag"}'
 
 # Page tools take the definition as a nested body over both transports, and rejections name the field.
 mcplist stdio http://127.0.0.1:$PORT

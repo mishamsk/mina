@@ -2194,6 +2194,7 @@ export type ShellResponse = {
     pages: Array<PageSummary>;
     navigation: NavigationSetting;
     default_page: DefaultPageSetting;
+    page_roles: PageRolesSetting;
 };
 
 export type NavigationSetting = {
@@ -2218,6 +2219,68 @@ export type DefaultPageSetting = {
 export type DefaultPageReplacement = {
     expected_revision: number;
     value: DefaultPage;
+};
+
+/**
+ * Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+ */
+export type PageRoles = {
+    overview?: string;
+    transactions?: string;
+    recurring?: string;
+    accounts?: string;
+    categories?: string;
+    tags?: string;
+    members?: string;
+    templates?: string;
+    account?: string;
+    account_group?: string;
+    category?: string;
+    category_group?: string;
+    tag?: string;
+    tag_group?: string;
+    member?: string;
+};
+
+export type PageRolesReplacement = {
+    expected_revision: number;
+    value: PageRoles;
+};
+
+/**
+ * The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
+ */
+export type PageRoleTarget = {
+    page_id: string;
+    view?: PageViewMode;
+};
+
+/**
+ * Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+ */
+export type PageRolesEffective = {
+    overview: PageRoleTarget;
+    transactions: PageRoleTarget;
+    recurring: PageRoleTarget;
+    accounts: PageRoleTarget;
+    categories: PageRoleTarget;
+    tags: PageRoleTarget;
+    members: PageRoleTarget;
+    templates: PageRoleTarget;
+    account: PageRoleTarget;
+    account_group: PageRoleTarget;
+    category: PageRoleTarget;
+    category_group: PageRoleTarget;
+    tag: PageRoleTarget;
+    tag_group: PageRoleTarget;
+    member: PageRoleTarget;
+};
+
+export type PageRolesSetting = {
+    revision: number;
+    value?: PageRoles;
+    effective: PageRolesEffective;
+    notices: Array<ShellNotice>;
 };
 
 export type PageSummary = {
@@ -3530,6 +3593,90 @@ export type ReplaceDefaultPageResponses = {
 
 export type ReplaceDefaultPageResponse = ReplaceDefaultPageResponses[keyof ReplaceDefaultPageResponses];
 
+export type DeletePageRolesData = {
+    body?: never;
+    path?: never;
+    query: {
+        expected_revision: number;
+    };
+    url: '/api/shell/page-roles';
+};
+
+export type DeletePageRolesErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type DeletePageRolesError = DeletePageRolesErrors[keyof DeletePageRolesErrors];
+
+export type DeletePageRolesResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type DeletePageRolesResponse = DeletePageRolesResponses[keyof DeletePageRolesResponses];
+
+export type ReplacePageRolesData = {
+    body: PageRolesReplacement;
+    path?: never;
+    query?: never;
+    url: '/api/shell/page-roles';
+};
+
+export type ReplacePageRolesErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplacePageRolesError = ReplacePageRolesErrors[keyof ReplacePageRolesErrors];
+
+export type ReplacePageRolesResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type ReplacePageRolesResponse = ReplacePageRolesResponses[keyof ReplacePageRolesResponses];
+
 export type ListPagesData = {
     body?: never;
     path?: never;
@@ -3668,6 +3815,10 @@ export type DeletePageErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type DeletePageError = DeletePageErrors[keyof DeletePageErrors];
@@ -3757,6 +3908,10 @@ export type PutPageErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type PutPageError = PutPageErrors[keyof PutPageErrors];

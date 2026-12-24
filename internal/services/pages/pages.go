@@ -7,11 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
-
-	"golang.org/x/text/cases"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
@@ -157,40 +153,15 @@ func NewService(repo Repository, refs ReferenceCoordinator, clock Clock) *Servic
 
 // List returns each catalogued built-in once in catalog order, then custom pages by case-folded title and ID.
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
-	stored, err := s.repo.List(ctx)
+	profiles, err := s.Profiles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]string{}
-	for _, page := range stored {
-		definition, err := page.decode(s.clock.Now())
-		if err != nil {
-			return nil, fmt.Errorf("decode stored page %q: %w", page.ID, err)
-		}
-		titles[page.ID] = definition.Title
+	result := make([]Summary, len(profiles))
+	for index, profile := range profiles {
+		result[index] = profile.Summary
 	}
-	result := []Summary{}
-	for _, id := range catalog() {
-		summary := Summary{ID: id, Title: builtinDefinitions[id].Title, Source: SourceDefault}
-		if title, ok := titles[id]; ok {
-			summary.Title, summary.Source = title, SourceOverride
-		}
-		result = append(result, summary)
-	}
-	custom := []Summary{}
-	for _, page := range stored {
-		if !catalogued(page.ID) {
-			custom = append(custom, Summary{ID: page.ID, Title: titles[page.ID], Source: SourceCustom})
-		}
-	}
-	fold := cases.Fold()
-	slices.SortFunc(custom, func(a, b Summary) int {
-		if order := strings.Compare(fold.String(a.Title), fold.String(b.Title)); order != 0 {
-			return order
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
-	return append(result, custom...), nil
+	return result, nil
 }
 
 // Get returns the current definition of id: the stored one when present, Mina's default otherwise. defaultView reads
@@ -224,35 +195,48 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(page.problems(refs))}, nil
 }
 
-// Put validates a complete definition for id and creates or replaces its stored document. The last successful write
-// wins. Every reference must resolve while the shared reference lease is held through commit.
-func (s *Service) Put(ctx context.Context, id string, document json.RawMessage) (Record, error) {
+// Candidate is a complete definition that passed every check but its references, ready to store.
+type Candidate struct {
+	page   decodedPage
+	stored json.RawMessage
+}
+
+// Prepare checks a complete definition for id without consulting stored entities: the document, SQL syntax and
+// permissions, and saved anchor dates.
+func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessage) (Candidate, error) {
 	now := s.clock.Now()
 	page, err := decode(document, now)
 	if err != nil {
-		return Record{}, err
+		return Candidate{}, err
 	}
 	if page.ID != id {
-		return Record{}, invalid("id", "must match the page ID in the path")
+		return Candidate{}, invalid("id", "must match the page ID in the path")
 	}
 	today := values.LocalCivilDateFromTime(now)
 	for index, config := range page.configs {
 		if sql, ok := config.(SQLConfig); ok {
 			if err := s.repo.CheckSQL(ctx, sql.Query); err != nil {
-				return Record{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
+				return Candidate{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
 			}
 		}
 		if report, ok := config.(flowReportConfig); ok {
 			if err := report.checkSavedAnchor(today); err != nil {
-				return Record{}, invalid(fmt.Sprintf("widgets[%d].config.anchor_date", index), err.Error())
+				return Candidate{}, invalid(fmt.Sprintf("widgets[%d].config.anchor_date", index), err.Error())
 			}
 		}
 	}
 	stored, err := encode(page.Definition)
 	if err != nil {
-		return Record{}, err
+		return Candidate{}, err
 	}
-	err = s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
+	return Candidate{page: page, stored: stored}, nil
+}
+
+// Store creates or replaces the candidate's stored document. The last successful write wins. Every reference must
+// resolve while the shared reference lease is held through commit.
+func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error) {
+	page := candidate.page
+	err := s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
 		refs, err := s.repo.References(ctx)
 		if err != nil {
 			return err
@@ -260,12 +244,12 @@ func (s *Service) Put(ctx context.Context, id string, document json.RawMessage) 
 		if problems := page.problems(refs); len(problems) > 0 {
 			return invalid(problems[0].path(), problems[0].message)
 		}
-		return s.repo.Put(ctx, id, stored)
+		return s.repo.Put(ctx, page.ID, candidate.stored)
 	})
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: []Notice{}}, nil
+	return Record{Definition: page.Definition, Source: source(page.ID), Notices: []Notice{}}, nil
 }
 
 // Delete removes only the stored document for id; the next read serves the built-in default or no custom page.

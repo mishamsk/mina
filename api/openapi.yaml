@@ -267,7 +267,7 @@ paths:
       operationId: replaceHouseholdConfig
       tags:
         - household-config
-      summary: Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.
+      summary: Replace a complete section at its observed revision. For navigation, default-page and page-roles use the dedicated shell operations instead.
       requestBody:
         required: true
         content:
@@ -295,7 +295,7 @@ paths:
     get:
       operationId: getShell
       tags: [shell]
-      summary: Read eligible pages and shell settings. Edit value when present or copy effective. Reload the browser after changes.
+      summary: Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
       responses:
         "200":
           description: Household shell
@@ -387,6 +387,58 @@ paths:
       operationId: deleteDefaultPage
       tags: [shell]
       summary: Reset default-page to household defaults at the observed revision.
+      parameters:
+        - name: expected_revision
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+  /api/shell/page-roles:
+    put:
+      operationId: replacePageRoles
+      tags: [shell]
+      summary: Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.
+      description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PageRolesReplacement"}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+    delete:
+      operationId: deletePageRoles
+      tags: [shell]
+      summary: Return every role to its built-in page at the observed revision.
       parameters:
         - name: expected_revision
           in: query
@@ -513,7 +565,7 @@ paths:
       tags:
         - pages
       summary: Create or replace a stored page definition.
-      description: Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted.
+      description: Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted. A write that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.
       requestBody:
         required: true
         content:
@@ -533,6 +585,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
     delete:
@@ -540,7 +594,7 @@ paths:
       tags:
         - pages
       summary: Delete a stored page definition.
-      description: Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists.
+      description: Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists. A deletion that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -550,6 +604,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/inflation/areas:
@@ -8752,11 +8808,12 @@ components:
     ShellResponse:
       type: object
       additionalProperties: false
-      required: [pages, navigation, default_page]
+      required: [pages, navigation, default_page, page_roles]
       properties:
         pages: {type: array, items: {$ref: "#/components/schemas/PageSummary"}}
         navigation: {$ref: "#/components/schemas/NavigationSetting"}
         default_page: {$ref: "#/components/schemas/DefaultPageSetting"}
+        page_roles: {$ref: "#/components/schemas/PageRolesSetting"}
     NavigationSetting:
       type: object
       additionalProperties: false
@@ -8789,6 +8846,73 @@ components:
       properties:
         expected_revision: {type: integer, format: int64, minimum: 1}
         value: {$ref: "#/components/schemas/DefaultPage"}
+    PageRoles:
+      type: object
+      additionalProperties: false
+      description: "Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles."
+      x-go-type: map[string]string
+      properties:
+        overview: {type: string}
+        transactions: {type: string}
+        recurring: {type: string}
+        accounts: {type: string}
+        categories: {type: string}
+        tags: {type: string}
+        members: {type: string}
+        templates: {type: string}
+        account: {type: string}
+        account_group: {type: string}
+        category: {type: string}
+        category_group: {type: string}
+        tag: {type: string}
+        tag_group: {type: string}
+        member: {type: string}
+    PageRolesReplacement:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, value]
+      properties:
+        expected_revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/PageRoles"}
+    PageRoleTarget:
+      type: object
+      additionalProperties: false
+      description: The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
+      required: [page_id]
+      properties:
+        page_id: {type: string}
+        view: {$ref: "#/components/schemas/PageViewMode"}
+    PageRolesEffective:
+      type: object
+      additionalProperties: false
+      description: Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
+      x-go-type: map[string]PageRoleTarget
+      required: [overview, transactions, recurring, accounts, categories, tags, members, templates, account, account_group, category, category_group, tag, tag_group, member]
+      properties:
+        overview: {$ref: "#/components/schemas/PageRoleTarget"}
+        transactions: {$ref: "#/components/schemas/PageRoleTarget"}
+        recurring: {$ref: "#/components/schemas/PageRoleTarget"}
+        accounts: {$ref: "#/components/schemas/PageRoleTarget"}
+        categories: {$ref: "#/components/schemas/PageRoleTarget"}
+        tags: {$ref: "#/components/schemas/PageRoleTarget"}
+        members: {$ref: "#/components/schemas/PageRoleTarget"}
+        templates: {$ref: "#/components/schemas/PageRoleTarget"}
+        account: {$ref: "#/components/schemas/PageRoleTarget"}
+        account_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        category: {$ref: "#/components/schemas/PageRoleTarget"}
+        category_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        tag: {$ref: "#/components/schemas/PageRoleTarget"}
+        tag_group: {$ref: "#/components/schemas/PageRoleTarget"}
+        member: {$ref: "#/components/schemas/PageRoleTarget"}
+    PageRolesSetting:
+      type: object
+      additionalProperties: false
+      required: [revision, effective, notices]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/PageRoles"}
+        effective: {$ref: "#/components/schemas/PageRolesEffective"}
+        notices: {type: array, items: {$ref: "#/components/schemas/ShellNotice"}}
     PageSummary:
 
       type: object

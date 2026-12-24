@@ -19,7 +19,7 @@
 - Startup opens the database once, read-write. `Options.BeforeMigrate` sees whether the file existed, whether the schema exists and whether migrations are pending on that handle; returning an error closes the database without migrating it or starting the app.
 - Offline validation attaches read-only and does not recover a write-ahead log; a database left by an unclean exit validates after its next normal start.
 - Runtime wires the shared reference lease for selected and entity flow reports. Each report reads aggregates, household config and the inflation index in one DuckDB transaction.
-- Runtime registers the production household config definitions, currently `inflation-index`, `navigation` and `default-page`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
+- Runtime registers the production household config definitions, currently `inflation-index`, `navigation`, `default-page` and `page-roles`, ahead of any test-supplied ones, and initializes their missing introduction values after migration and before serving requests; it does not change existing household config values or operational appconfig precedence.
 - Runtime connects recurring's reference resolver and read-only transaction projector after both services are constructed.
 - Runtime connects the account service's bulk-search seam to transaction-owned common-source and affected-currency facts after both services are constructed.
 - Runtime composes portable API audit persistence into trusted and externally protected REST trees so protection rejections are captured; audit insert failures do not change the determined REST outcome.
@@ -29,7 +29,7 @@
 - The system clock installs one cancelable timer for each recurring-operation deadline without periodic wakeups.
 - The offline schema command reads the embedded target DDL through a static accessor; constructing an app still follows the normal database lifecycle.
 - Runtime resolves one immutable build-metadata record for direct process commands and composed health; development metadata includes linker-supplied source-repository and commit-SHA values that each fall back to `unknown`.
-- Startup and offline full validation compose the pages service without the reference lease, which only page writes need. Full startup warns about missing shell references by field without logging authored IDs.
+- Startup and offline full validation compose the pages service without the reference lease, which only page writes need. Full startup warns about unusable shell page references, missing or unable to serve their field, by field without logging authored IDs.
 
 ## Boundaries
 
