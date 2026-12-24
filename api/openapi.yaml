@@ -8396,7 +8396,7 @@ components:
     TransactionsPreviewWidgetConfig:
       type: object
       additionalProperties: false
-      description: A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
+      description: A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on compact previews that do not inherit a Category or Tag detail page scope.
       required:
         - form
         - limit
@@ -8413,7 +8413,14 @@ components:
           description: Number of rows.
         filter:
           type: string
-          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved. Compact style only.
+        style:
+          type: string
+          enum:
+            - compact
+            - table
+          x-enum-varnames: [TransactionsPreviewWidgetConfigStyleCompact, TransactionsPreviewWidgetConfigStyleTable]
+          description: "`compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`."
     AccountListPageWidget:
       description: "The Accounts list; the Accounts page's primary widget, beside the `controls` widget it names and any read-only widgets."
       type: object

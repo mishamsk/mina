@@ -1798,6 +1798,24 @@ func (e TransactionsPreviewWidgetConfigForm) Valid() bool {
 	}
 }
 
+// Defines values for TransactionsPreviewWidgetConfigStyle.
+const (
+	TransactionsPreviewWidgetConfigStyleCompact TransactionsPreviewWidgetConfigStyle = "compact"
+	TransactionsPreviewWidgetConfigStyleTable   TransactionsPreviewWidgetConfigStyle = "table"
+)
+
+// Valid indicates whether the value is a known member of the TransactionsPreviewWidgetConfigStyle enum.
+func (e TransactionsPreviewWidgetConfigStyle) Valid() bool {
+	switch e {
+	case TransactionsPreviewWidgetConfigStyleCompact:
+		return true
+	case TransactionsPreviewWidgetConfigStyleTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WritableAccountType.
 const (
 	WritableAccountTypeFlow  WritableAccountType = "flow"
@@ -5239,18 +5257,24 @@ type TransactionsPageWidget struct {
 // TransactionsPageWidgetKind defines model for TransactionsPageWidget.Kind.
 type TransactionsPageWidgetKind string
 
-// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
+// TransactionsPreviewWidgetConfig A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on compact previews that do not inherit a Category or Tag detail page scope.
 type TransactionsPreviewWidgetConfig struct {
-	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved. Compact style only.
 	Filter *string                             `json:"filter,omitempty"`
 	Form   TransactionsPreviewWidgetConfigForm `json:"form"`
 
 	// Limit Number of rows.
 	Limit int `json:"limit"`
+
+	// Style `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`.
+	Style *TransactionsPreviewWidgetConfigStyle `json:"style,omitempty"`
 }
 
 // TransactionsPreviewWidgetConfigForm defines model for TransactionsPreviewWidgetConfig.Form.
 type TransactionsPreviewWidgetConfigForm string
+
+// TransactionsPreviewWidgetConfigStyle `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`.
+type TransactionsPreviewWidgetConfigStyle string
 
 // TransactionsWidgetConfig defines model for TransactionsWidgetConfig.
 type TransactionsWidgetConfig struct {

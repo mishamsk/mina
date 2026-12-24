@@ -1900,7 +1900,7 @@ export type FlowReportWidgetConfig = {
 export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
- * A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on previews that do not inherit a Category or Tag detail page scope.
+ * A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on compact previews that do not inherit a Category or Tag detail page scope.
  */
 export type TransactionsPreviewWidgetConfig = {
     form: 'preview';
@@ -1909,9 +1909,13 @@ export type TransactionsPreviewWidgetConfig = {
      */
     limit: number;
     /**
-     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved. Compact style only.
      */
     filter?: string;
+    /**
+     * `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`.
+     */
+    style?: 'compact' | 'table';
 };
 
 /**
