@@ -13,8 +13,8 @@ import (
 const pageRoles = "page-roles"
 
 // role is one system link a household page may serve. Its name is the ID of the built-in page that is its shipped
-// definition. A page serves an entity role by declaring the role's URL scope, and an editor role by opening without an
-// entity from its address and holding the role's editor without a scope binding.
+// definition. A page serves an entity role by declaring the role's URL scope, and any other role by opening without an
+// entity from its address and holding the role's editor, when it names one, without a scope binding.
 type role struct {
 	name   string
 	scope  *pages.Scope
@@ -24,8 +24,14 @@ type role struct {
 }
 
 var roles = []role{
+	{name: "overview"},
 	{name: "transactions", editor: "transactions", listed: true},
 	{name: "recurring", editor: "recurring_list"},
+	{name: "accounts", editor: "account_list"},
+	{name: "categories", editor: "category_list"},
+	{name: "tags", editor: "tag_list"},
+	{name: "members", editor: "member_list"},
+	{name: "templates", editor: "template_list"},
 	{name: "account", scope: urlScope("account", "leaf")},
 	{name: "account_group", scope: urlScope("account", "group")},
 	{name: "category", scope: urlScope("category", "leaf")},
@@ -96,7 +102,7 @@ func (r role) lacks(page *pages.Profile, nav Navigation) string {
 		return ""
 	case page.Scope != nil && page.Scope.Source != "fixed":
 		return "must open without an entity from its address"
-	case page.Editor == nil || page.Editor.Kind != r.editor || page.Editor.Scoped:
+	case r.editor != "" && (page.Editor == nil || page.Editor.Kind != r.editor || page.Editor.Scoped):
 		return "needs an unscoped " + r.editor + " editor"
 	case r.listed && (!slices.ContainsFunc(nav.Order, func(item Item) bool { return item.PageID != nil && *item.PageID == page.ID }) || slices.Contains(nav.Hidden, page.ID)):
 		return "must be listed in navigation and not hidden"
@@ -109,7 +115,10 @@ func (r role) needs() string {
 	if r.scope != nil {
 		return "scope " + scopeText(r.scope)
 	}
-	text := "a page that opens without an entity from its address and holds an unscoped " + r.editor + " editor"
+	text := "a page that opens without an entity from its address"
+	if r.editor != "" {
+		text += " and holds an unscoped " + r.editor + " editor"
+	}
 	if r.listed {
 		text += ", listed in navigation and not hidden"
 	}

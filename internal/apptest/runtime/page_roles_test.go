@@ -13,7 +13,7 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 )
 
-var pageRoleNames = []string{"transactions", "recurring", "account", "account_group", "category", "category_group", "tag", "tag_group", "member"}
+var pageRoleNames = []string{"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates", "account", "account_group", "category", "category_group", "tag", "tag_group", "member"}
 
 func readPageRoles(t *testing.T, client *apptest.Client) httpclient.PageRolesSetting {
 	t.Helper()
@@ -63,6 +63,8 @@ func TestPageRolesStockState(t *testing.T) {
 
 const accountPage = `{"id":"custom_bank","title":"Bank","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`
 
+const notesPage = `{"id":"custom_notes","title":"Notes","widgets":[{"id":"funds","kind":"balances","config":{}}]}`
+
 func setPageRoles(t *testing.T, client *apptest.Client, revision int64, value map[string]string, status int) *httpclient.ReplacePageRolesResponse {
 	t.Helper()
 	response, err := client.REST().ReplacePageRolesWithResponse(context.Background(), httpclient.PageRolesReplacement{ExpectedRevision: revision, Value: value})
@@ -81,7 +83,7 @@ func TestPageRolesMapSystemLinksToHouseholdPages(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
 	putPage(t, client, "custom_bank", accountPage)
-	putPage(t, client, "custom_notes", `{"id":"custom_notes","title":"Notes","widgets":[{"id":"funds","kind":"balances","config":{}}]}`)
+	putPage(t, client, "custom_notes", notesPage)
 
 	if mapped := setPageRoles(t, client, 1, map[string]string{"account": "custom_bank"}, http.StatusOK); mapped.JSON200.Revision != 2 {
 		t.Fatalf("mapped revision = %d", mapped.JSON200.Revision)
@@ -102,15 +104,17 @@ func TestPageRolesMapSystemLinksToHouseholdPages(t *testing.T) {
 		{map[string]string{"recurring": "custom_notes"}, `value.recurring: page \"custom_notes\" needs an unscoped recurring_list editor`},
 		{map[string]string{"transactions": "member"}, `value.transactions: page \"member\" must open without an entity from its address`},
 		{map[string]string{"transactions": "overview"}, `value.transactions: page \"overview\" needs an unscoped transactions editor`},
+		{map[string]string{"accounts": "custom_notes"}, `value.accounts: page \"custom_notes\" needs an unscoped account_list editor`},
+		{map[string]string{"overview": "custom_bank"}, `value.overview: page \"custom_bank\" must open without an entity from its address`},
 	} {
 		response := setPageRoles(t, client, 2, rejected.value, http.StatusBadRequest)
 		if !strings.Contains(string(response.Body), rejected.want) {
 			t.Fatalf("%v rejected with %s, want %s", rejected.value, response.Body, rejected.want)
 		}
 	}
-	unknown, err := client.REST().ReplacePageRolesWithBodyWithResponse(ctx, "application/json", strings.NewReader(`{"expected_revision":2,"value":{"accounts":"custom_bank"}}`))
+	unknown, err := client.REST().ReplacePageRolesWithBodyWithResponse(ctx, "application/json", strings.NewReader(`{"expected_revision":2,"value":{"status":"custom_bank"}}`))
 	requireClientResponse(t, "reject unknown role", err, unknown.StatusCode(), http.StatusBadRequest, unknown.Body)
-	if !strings.Contains(string(unknown.Body), "accounts") {
+	if !strings.Contains(string(unknown.Body), "status") {
 		t.Fatal(string(unknown.Body))
 	}
 
@@ -136,7 +140,7 @@ func TestPageRolesMapSystemLinksToHouseholdPages(t *testing.T) {
 	requireEffectiveRoles(t, roles, nil)
 
 	for operation, want := range map[string]map[int]int{
-		"replacePageRoles": {200: 4, 400: 7, 412: 1},
+		"replacePageRoles": {200: 4, 400: 9, 412: 1},
 		"deletePageRoles":  {200: 1, 412: 1},
 	} {
 		entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
@@ -176,14 +180,22 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	deleted, err = client.REST().DeletePageWithResponse(ctx, "custom_bank")
 	requireClientResponse(t, "delete an unmapped page", err, deleted.StatusCode(), http.StatusNoContent, deleted.Body)
 
-	putPage(t, client, "overview", `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`)
-	setPageRoles(t, client, 3, map[string]string{"tag": "overview"}, http.StatusOK)
+	const tagOverview = `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`
+	saved, err = client.REST().PutPageWithBodyWithResponse(ctx, "overview", "application/json", strings.NewReader(tagOverview))
+	requireClientResponse(t, "scope Overview by address while it serves overview", err, saved.StatusCode(), http.StatusConflict, saved.Body)
+	if !strings.Contains(string(saved.Body), `page \"overview\" serves the overview role`) {
+		t.Fatal(string(saved.Body))
+	}
+	putPage(t, client, "custom_notes", notesPage)
+	setPageRoles(t, client, 3, map[string]string{"overview": "custom_notes"}, http.StatusOK)
+	putPage(t, client, "overview", tagOverview)
+	setPageRoles(t, client, 4, map[string]string{"overview": "custom_notes", "tag": "overview"}, http.StatusOK)
 	restored, err := client.REST().DeletePageWithResponse(ctx, "overview")
 	requireClientResponse(t, "reset a mapped Overview", err, restored.StatusCode(), http.StatusConflict, restored.Body)
 	if !strings.Contains(string(restored.Body), `page \"overview\" serves the tag role`) {
 		t.Fatal(string(restored.Body))
 	}
-	setPageRoles(t, client, 4, map[string]string{"tag": "tag"}, http.StatusOK)
+	setPageRoles(t, client, 5, map[string]string{"overview": "custom_notes"}, http.StatusOK)
 	restored, err = client.REST().DeletePageWithResponse(ctx, "overview")
 	requireClientResponse(t, "reset a remapped Overview", err, restored.StatusCode(), http.StatusNoContent, restored.Body)
 

@@ -274,8 +274,8 @@ func (st *State) resolve() {
 	st.resolveRoles()
 	if id := land.Effective.Target; id != "last" && !known[id] {
 		land.Notices = append(land.Notices, missing(id, "value.target"))
-		land.Effective.Target = "overview"
-		if slices.Contains(nav.Effective.Hidden, "overview") {
+		land.Effective.Target = st.Roles.Effective["overview"].PageID
+		if slices.Contains(nav.Effective.Hidden, land.Effective.Target) {
 			land.Effective.Target = st.Roles.Effective["transactions"].PageID
 		}
 	}

@@ -2222,11 +2222,17 @@ export type DefaultPageReplacement = {
 };
 
 /**
- * Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+ * Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
  */
 export type PageRoles = {
+    overview?: string;
     transactions?: string;
     recurring?: string;
+    accounts?: string;
+    categories?: string;
+    tags?: string;
+    members?: string;
+    templates?: string;
     account?: string;
     account_group?: string;
     category?: string;
@@ -2253,8 +2259,14 @@ export type PageRoleTarget = {
  * Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
  */
 export type PageRolesEffective = {
+    overview: PageRoleTarget;
     transactions: PageRoleTarget;
     recurring: PageRoleTarget;
+    accounts: PageRoleTarget;
+    categories: PageRoleTarget;
+    tags: PageRoleTarget;
+    members: PageRoleTarget;
+    templates: PageRoleTarget;
     account: PageRoleTarget;
     account_group: PageRoleTarget;
     category: PageRoleTarget;
