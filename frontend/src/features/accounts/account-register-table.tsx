@@ -1,5 +1,5 @@
 import { Reload } from "pixelarticons/react";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 
 import type { JournalRecord } from "@/api";
 import { isInteractiveTarget } from "@/components/link-activation";
@@ -106,7 +106,7 @@ const AccountRegisterSkeleton = ({
 
   return (
     <div
-      className="bg-card min-h-0 flex-1 overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className="bg-card roomy-shell:min-h-[var(--list-min-height,0px)] min-h-0 flex-1 overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
       aria-hidden="true"
       data-column-count={columnCount}
       data-testid="account-register-skeleton"
@@ -186,6 +186,7 @@ export const AccountRegisterTable = ({
 }: AccountRegisterTableProps) => {
   useWidgetShortcutGroup(registerShortcuts);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const pageSizeId = useId();
   const entryFocus = useTableEntryFocus({
     identity: entryIdentity,
     initialResultReady:
@@ -291,7 +292,7 @@ export const AccountRegisterTable = ({
       aria-busy={loading ? "true" : undefined}
     >
       <div
-        className="account-register-table-scroll bg-card roomy-shell:overflow-x-hidden roomy-shell:overflow-y-auto min-h-0 flex-1 overflow-x-clip overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+        className="account-register-table-scroll bg-card roomy-shell:overflow-x-hidden roomy-shell:overflow-y-auto roomy-shell:min-h-[var(--list-min-height,0px)] min-h-0 flex-1 overflow-x-clip overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
         data-testid="account-register-table-scroll"
       >
         {lookupErrorMessage ? (
@@ -584,7 +585,7 @@ export const AccountRegisterTable = ({
           data-testid="account-register-pagination-footer"
         >
           <div className="flex items-center gap-2 text-sm">
-            <label htmlFor="account-register-page-size" className="font-medium">
+            <label htmlFor={pageSizeId} className="font-medium">
               Rows
             </label>
             <Select
@@ -593,7 +594,7 @@ export const AccountRegisterTable = ({
                 onPageSizeChange(Number(value));
               }}
             >
-              <SelectTrigger id="account-register-page-size" size="compact">
+              <SelectTrigger id={pageSizeId} size="compact">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

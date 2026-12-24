@@ -192,7 +192,14 @@ export const AccountGroupSummary = ({
   return (
     <WidgetFrame
       title={prefix}
-      heading={<FqnPath value={prefix} />}
+      heading={
+        <FqnPath
+          value={prefix}
+          ancestorClassName="text-[var(--frame-muted)]"
+          className="normal-case"
+          leafClassName="text-[var(--frame-foreground)]"
+        />
+      }
       className="flex min-w-0 flex-col gap-6"
     >
       {accountsResource.loading && !accountsResource.snapshot ? (

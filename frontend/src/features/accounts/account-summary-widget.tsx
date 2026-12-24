@@ -2,14 +2,21 @@ import { Reload } from "pixelarticons/react";
 import { useRef, useState } from "react";
 
 import { apiErrorMessage, updateLedgerAccount } from "@/api";
+import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDisplayLabel } from "@/features/ledger";
+import {
+  isMissingScope,
+  MissingScopeNotice,
+  useBoundScope,
+} from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
+import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
 
-import { type AccountDetail, useAccountDetail } from "./account-detail-context";
 import { AccountGroupSummary } from "./account-group-summary";
 import { AccountHeader } from "./account-header";
+import { useAccountHeaderResource } from "./use-account-register-resource";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 export const AccountHeaderSkeleton = () => (
@@ -64,19 +71,32 @@ export const AccountPageError = ({
   </div>
 );
 
-export const AccountSummaryWidget = () => {
-  const scope = useAccountDetail();
-  return "prefix" in scope ? (
-    <AccountGroupSummary prefix={scope.prefix} />
+/**
+ * The `account_summary` kind: the Account header for a leaf, subtotals for a group, each keyed by its entity so
+ * another account or prefix starts fresh.
+ */
+export const AccountSummaryWidget = ({
+  scope,
+}: WidgetProps<EmptyWidgetConfig>) => {
+  const resolved = useBoundScope(scope);
+  if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
+  if (resolved?.entity_kind !== "account") return null;
+  return resolved.scope_kind === "group" ? (
+    <AccountGroupSummary key={resolved.path} prefix={resolved.path} />
   ) : (
-    <AccountSummary {...scope} />
+    <AccountSummary key={resolved.id} accountId={resolved.id} />
   );
 };
 
-const AccountSummary = ({
-  header,
-  setNotice: setToggleNotice,
-}: Extract<AccountDetail, { accountId: number }>) => {
+interface ToggleNotice {
+  readonly message: string;
+  readonly tone: "error" | "success";
+}
+
+/** The account's header, read by ID, with its Feature toggle and that toggle's toast. */
+const AccountSummary = ({ accountId }: { readonly accountId: number }) => {
+  const header = useAccountHeaderResource(accountId);
+  const [toggleNotice, setToggleNotice] = useState<ToggleNotice>();
   const [favoriteTogglePending, setFavoriteTogglePending] = useState(false);
   const favoriteTogglePendingRef = useRef(false);
 
@@ -118,52 +138,70 @@ const AccountSummary = ({
     }
   };
 
-  if (!header.loading && !header.errorMessage && !header.snapshot) return null;
   const shown =
     header.snapshot && !account?.tombstoned_at ? header.snapshot : undefined;
   // The account's label is the summary's heading, drawn inside its card.
   return (
-    <WidgetFrame
-      title="Account summary"
-      heading={
-        shown ? (
-          <AccountDisplayLabel
-            account={shown.account}
-            className="text-lg font-semibold sm:text-xl"
-          />
-        ) : null
-      }
-      className="roomy-shell:-m-1 roomy-shell:max-h-[calc(40svh-1rem)] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 roomy-shell:focus-visible:outline-offset-[-2px] grid auto-rows-max gap-6"
-      tabIndex={0}
-    >
-      {(heading) => (
-        <>
-          {header.loading && !header.snapshot ? (
-            <AccountHeaderSkeleton />
-          ) : null}
-          {header.errorMessage ? (
-            <AccountPageError
-              message={header.errorMessage}
-              onRetry={header.retry}
-            />
-          ) : null}
-          {account?.tombstoned_at ? (
-            <AccountPageError message="This account has been deleted." />
-          ) : null}
-          {shown ? (
-            <AccountHeader
+    <>
+      <WidgetFrame
+        title="Account summary"
+        heading={
+          shown ? (
+            <AccountDisplayLabel
               account={shown.account}
-              balances={shown.balances}
-              creditLimitHistory={shown.creditLimitHistory}
-              featuredTogglePending={favoriteTogglePending}
-              heading={heading}
-              onToggleFeatured={() => {
-                void toggleAccountFeatured();
-              }}
+              className="text-lg font-semibold sm:text-xl"
             />
-          ) : null}
-        </>
-      )}
-    </WidgetFrame>
+          ) : null
+        }
+        className="roomy-shell:-m-1 roomy-shell:max-h-[calc(40svh-1rem)] roomy-shell:shrink-0 roomy-shell:overflow-auto roomy-shell:p-1 roomy-shell:focus-visible:outline-offset-[-2px] grid auto-rows-max gap-6"
+        tabIndex={0}
+      >
+        {(heading) => (
+          <>
+            {!header.snapshot && !header.errorMessage ? (
+              <AccountHeaderSkeleton />
+            ) : null}
+            {header.errorMessage ? (
+              <AccountPageError
+                message={header.errorMessage}
+                onRetry={header.retry}
+              />
+            ) : null}
+            {account?.tombstoned_at ? (
+              <AccountPageError message="This account has been deleted." />
+            ) : null}
+            {shown ? (
+              <AccountHeader
+                account={shown.account}
+                balances={shown.balances}
+                creditLimitHistory={shown.creditLimitHistory}
+                featuredTogglePending={favoriteTogglePending}
+                heading={heading}
+                onToggleFeatured={() => {
+                  void toggleAccountFeatured();
+                }}
+              />
+            ) : null}
+          </>
+        )}
+      </WidgetFrame>
+      <Toast
+        key={
+          toggleNotice
+            ? `${toggleNotice.tone}:${toggleNotice.message}`
+            : "empty"
+        }
+        className={
+          toggleNotice?.tone === "error"
+            ? "text-destructive"
+            : "text-[var(--color-money-in)]"
+        }
+        durationMs={toastDurationMs}
+        message={toggleNotice?.message}
+        onDismiss={() => {
+          setToggleNotice(undefined);
+        }}
+      />
+    </>
   );
 };
