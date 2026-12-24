@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
-import { type Location, useParams, useSearchParams } from "react-router";
+import { useMemo } from "react";
+import { useParams, useSearchParams } from "react-router";
 
-import { apiErrorMessage, getMember, type Member } from "@/api";
-import { PageHeader, pageHeaderProps } from "@/features/app-shell";
-import { MemberScopeContext } from "@/features/ledger";
+import { pageHeaderProps } from "@/features/app-shell";
 import {
-  ReferenceDrilldownError,
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
+import type { ResolvedScope } from "@/models/page-definition";
 
-import {
-  screenPageClassName,
-  StoredPageWidgets,
-  useBrowserPageDefinition,
-} from "./stored-page-widgets";
+import { PageShell, StoredPage } from "./page-shell";
+import { useBrowserPageDefinition } from "./stored-page-widgets";
 
 const parsePositiveInteger = (
   value: string | undefined,
@@ -23,13 +18,6 @@ const parsePositiveInteger = (
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-interface MemberLoadState {
-  readonly errorMessage?: string;
-  readonly member?: Member;
-  readonly visit?: Location;
-  readonly notFound?: boolean;
-}
-
 export const MemberPage = () => {
   const { memberId } = useParams();
   return (
@@ -37,88 +25,47 @@ export const MemberPage = () => {
   );
 };
 
+/** One Member's visit: its page definition bound to the address's Member, or the invalid-address message. */
 const MemberDetail = ({
   memberId,
 }: {
   readonly memberId: number | undefined;
 }) => {
   const [searchParams] = useSearchParams();
-  const { page, visit } = useBrowserPageDefinition("member", searchParams);
-  const [retryToken, setRetryToken] = useState(0);
-  const [current, setCurrent] = useState<MemberLoadState>();
-
-  const memberReady = Boolean(
-    current?.member && (!visit || current.visit === visit),
+  const page = useBrowserPageDefinition("member", searchParams);
+  const entity = useMemo<ResolvedScope | undefined>(
+    () =>
+      memberId === undefined
+        ? undefined
+        : { entity_kind: "member", scope_kind: "leaf", id: memberId },
+    [memberId],
   );
-  useEffect(() => {
-    if (!memberId || memberReady) return;
-    const controller = new AbortController();
-    void getMember({
-      path: { member_id: memberId },
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.data) {
-        setCurrent({ member: result.data, visit });
-      } else if (result.response?.status === 404) {
-        setCurrent({ notFound: true });
-      } else {
-        setCurrent({
-          errorMessage: apiErrorMessage(result.error),
-        });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [memberId, memberReady, retryToken, visit]);
 
-  const member = current?.member;
-  const definition = page.status === "ready" ? page.definition : undefined;
-  return (
-    <section className={screenPageClassName} aria-labelledby="member-title">
-      <PageHeader
+  if (!entity) {
+    return (
+      <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
-        scopeId={memberId}
-        title={
-          definition && !definition.header?.entity_title
-            ? definition.title
-            : (member?.name ?? "Member")
-        }
+        title="Member"
         titleId="member-title"
-        titleClassName="normal-case"
-      />
-
-      {memberId && !current ? <ReferenceDrilldownSkeleton /> : null}
-      {current?.errorMessage ? (
-        <ReferenceDrilldownError
-          message={current.errorMessage}
-          title="Member could not be loaded."
-          onRetry={() => {
-            setRetryToken((value) => value + 1);
-          }}
-        />
-      ) : null}
-      {!memberId || current?.notFound ? (
+      >
         <ReferenceDrilldownNotFound
           backHref="/members"
           backLabel="Back to members"
           entityKindLabel="Member"
         />
-      ) : null}
-      {member ? (
-        <MemberScopeContext value={member}>
-          <StoredPageWidgets
-            resource={
-              page.status === "ready" && !memberReady
-                ? { ...page, pendingFreshRead: true }
-                : page
-            }
-            skeleton={<ReferenceDrilldownSkeleton />}
-          />
-        </MemberScopeContext>
-      ) : null}
-    </section>
+      </PageShell>
+    );
+  }
+
+  return (
+    <StoredPage
+      entity={entity}
+      fallbackTitle="Member"
+      reserveEyebrow
+      resource={page}
+      skeleton={<ReferenceDrilldownSkeleton />}
+      titleId="member-title"
+    />
   );
 };

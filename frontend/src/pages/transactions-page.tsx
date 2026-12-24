@@ -9,7 +9,7 @@ import { useBrowserPageDefinition } from "./stored-page-widgets";
 
 export const TransactionsPage = () => {
   const location = useLocation();
-  const { page } = useBrowserPageDefinition(
+  const page = useBrowserPageDefinition(
     "transactions",
     new URLSearchParams(location.search),
   );

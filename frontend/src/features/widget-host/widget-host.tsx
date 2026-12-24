@@ -105,7 +105,7 @@ const HostedWidget = ({
       value={
         widget.controls === undefined
           ? undefined
-          : (page.controls.get(widget.controls) ?? null)
+          : page.controls.get(widget.controls)
       }
     >
       <WidgetSwitchesContext

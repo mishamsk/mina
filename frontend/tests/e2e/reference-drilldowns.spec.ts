@@ -432,3 +432,68 @@ test("member row opens its attributed transactions", async ({
   await expect(transactionRow(page, memo)).toBeVisible();
   await expect(transactionRow(page, alternateMemo)).toHaveCount(0);
 });
+
+test("a stored member page reads its member beside a header search and a preview", async ({
+  page,
+}, testInfo) => {
+  const unique = `${testInfo.project.name.replace(/[^A-Za-z0-9]+/g, "")}${Date.now()}`;
+  const member = await createMember(page, `E2E Member Stored ${unique}`);
+  const other = await createMember(page, `E2E Member Unstored ${unique}`);
+  const categories = await listFixtures<CategoryFixture>(
+    page,
+    "/api/categories",
+    "categories",
+  );
+  const category = findByFqn(categories, "Entertainment:Books");
+  const memo = `E2E member stored ${unique}`;
+  const otherMemo = `E2E member unstored ${unique}`;
+  await createSpend(page, { category, member, memo });
+  await createSpend(page, { category, member: other, memo: otherMemo });
+  const shell = { source: "shell" };
+  const saved = await page.request.put("/api/pages/member", {
+    data: {
+      id: "member",
+      title: "Member",
+      header: { entity_title: true },
+      scope: { source: "url", entity_kind: "member", scope_kind: "leaf" },
+      primary_widget: "list",
+      widgets: [
+        { id: "controls", kind: "controls", area: "header", config: {} },
+        {
+          id: "list",
+          kind: "transactions",
+          controls: "controls",
+          fill: true,
+          scope: shell,
+          config: { form: "full" },
+        },
+        {
+          id: "recent",
+          kind: "transactions",
+          scope: shell,
+          config: { form: "preview", limit: 8 },
+        },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+
+  await page.goto(`/members/${member.member_id}`);
+  const widget = (id: string) => page.locator(`[data-widget-id="${id}"]`);
+  await expect(
+    page.getByRole("heading", { exact: true, level: 1, name: member.name }),
+  ).toBeVisible();
+  await expect(
+    page.locator("header").getByRole("searchbox", { name: "Search" }),
+  ).toBeVisible();
+  const row = (text: string) =>
+    widget("list")
+      .locator("[data-transaction-row='true']")
+      .filter({ hasText: text });
+  await expect(row(memo)).toBeVisible();
+  await expect(row(otherMemo)).toHaveCount(0);
+  await expect(widget("recent")).toContainText(member.name);
+  await expect(
+    widget("recent").getByRole("link").filter({ hasText: memo }),
+  ).toBeVisible();
+});

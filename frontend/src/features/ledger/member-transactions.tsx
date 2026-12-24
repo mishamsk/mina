@@ -1,14 +1,13 @@
 import { useCallback, useMemo } from "react";
-import { useNavigate } from "react-router";
 
 import {
   apiErrorMessage,
   getCategory,
   getTag,
   type JournalRecord,
-  type Member,
   type Transaction,
 } from "@/api";
+import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import { WidgetFrame } from "@/features/widget-frame";
@@ -48,18 +47,24 @@ import {
 const withoutMemberScope = (filters: TransactionFilters): TransactionFilters =>
   withoutTransactionFilterMembership(filters, "member");
 
+/** The full browser scoped to the Member its binding resolves to, which it reads by ID itself. */
 export const MemberTransactions = ({
   config,
+  memberId,
   widgetId,
-  member,
 }: {
-  readonly widgetId: string;
   readonly config: TransactionsFullConfig;
-  readonly member: Member;
+  readonly memberId: number;
+  readonly widgetId: string;
 }) => {
-  const memberId = member.member_id;
-  const { searchParams, setSearchParams, ready, memberName, memberScope } =
-    useTransactionListUrl(config, member);
+  const {
+    memberLookup,
+    memberName,
+    memberScope,
+    ready,
+    searchParams,
+    setSearchParams,
+  } = useTransactionListUrl(config, memberId);
   const urlFilters = useMemo(
     () => readTransactionFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -68,7 +73,6 @@ export const MemberTransactions = ({
     urlFilters.filterText !== undefined && !urlFilters.expression
       ? "This filter could not be applied to the member’s transactions."
       : undefined;
-  const navigate = useNavigate();
   const pageFilters = useMemo(
     () => withoutMemberScope(urlFilters),
     [urlFilters],
@@ -97,28 +101,9 @@ export const MemberTransactions = ({
   } = useEntityFilterRequestGuard();
 
   const addEntityFilter = useCallback(
-    async (kind: "category" | "member" | "tag", id: number) => {
+    async (kind: "category" | "tag", id: number) => {
       if (!browser.canChangeList()) return;
       browser.cancelDateJump();
-      if (kind === "member") {
-        const current = readLiveSearchParams();
-        browser.detail.closeTransactionDetail();
-        const nextFilters = withoutMemberScope(
-          readTransactionFiltersFromSearchParams(current),
-        );
-        const next = writeTransactionFiltersToSearchParams(
-          current,
-          nextFilters,
-        );
-        next.delete(detailKey);
-        next.set("pageSize", String(browser.pageSize));
-        void navigate({
-          pathname: `/members/${id}`,
-          search: next.toString() ? `?${next.toString()}` : "",
-        });
-        return;
-      }
-
       const controller = beginEntityFilterRequest();
       const response =
         kind === "category"
@@ -161,8 +146,6 @@ export const MemberTransactions = ({
       beginEntityFilterRequest,
       browser,
       completeEntityFilterRequest,
-      detailKey,
-      navigate,
       setSearchParams,
     ],
   );
@@ -237,6 +220,28 @@ export const MemberTransactions = ({
       captureTransactionEntryLaunchContext(),
     );
   };
+
+  if (memberLookup.notFound || memberLookup.errorMessage !== undefined)
+    return (
+      <WidgetFrame title="Transactions" className="flex flex-col gap-6">
+        {memberLookup.errorMessage === undefined ? (
+          <p
+            className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+            role="status"
+          >
+            Member not found. It may have been deleted, or the URL may point to
+            an unknown id.
+          </p>
+        ) : (
+          <ErrorState
+            message="Member could not be loaded."
+            details={memberLookup.errorMessage}
+            pending={!memberLookup.answered}
+            onRetry={memberLookup.retry}
+          />
+        )}
+      </WidgetFrame>
+    );
 
   return (
     <WidgetFrame
@@ -327,13 +332,6 @@ export const MemberTransactions = ({
             filterRowsEditable
               ? (categoryId) => {
                   void addEntityFilter("category", categoryId);
-                }
-              : undefined
-          }
-          onFilterMember={
-            filterRowsEditable
-              ? (memberId) => {
-                  void addEntityFilter("member", memberId);
                 }
               : undefined
           }

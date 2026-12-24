@@ -41,8 +41,7 @@ export const useBrowserPageDefinition = (
     location !== visit;
   if (bare !== Boolean(visit) || reselected)
     setVisit(bare ? location : undefined);
-  const page = usePageDefinition(pageId, visit?.key);
-  return { page, visit };
+  return usePageDefinition(pageId, visit?.key);
 };
 
 /**
