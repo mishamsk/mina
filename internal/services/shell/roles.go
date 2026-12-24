@@ -104,6 +104,18 @@ func (r role) lacks(page *pages.Profile, nav Navigation) string {
 	return ""
 }
 
+// needs describes every page that serves r.
+func (r role) needs() string {
+	if r.scope != nil {
+		return "scope " + scopeText(r.scope)
+	}
+	text := "a page that opens without an entity from its address and holds an unscoped " + r.editor + " editor"
+	if r.listed {
+		text += ", listed in navigation and not hidden"
+	}
+	return text
+}
+
 func scopeText(scope *pages.Scope) string {
 	text, _ := json.Marshal(scope)
 	return string(text)
@@ -134,6 +146,17 @@ func (st State) problems() []problem {
 		}
 	}
 	return found
+}
+
+// stranded returns the first role a write would leave without a page that serves it: sound before and not after.
+func stranded(before, after State) (problem, bool) {
+	broken := before.problems()
+	for _, p := range after.problems() {
+		if !slices.ContainsFunc(broken, func(b problem) bool { return b.role.name == p.role.name }) {
+			return p, true
+		}
+	}
+	return problem{}, false
 }
 
 // resolveRoles serves a broken role from Mina's default definition of its built-in page, whatever navigation says,

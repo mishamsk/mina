@@ -74,7 +74,7 @@ operations:
     mcp:
       state: exposed
       name: replace
-      description: Use shell_set_navigation for navigation and shell_set_default_page for default-page. Stale revisions fail.
+      description: Use shell_set_navigation for navigation, shell_set_default_page for default-page and shell_set_page_roles for page-roles. Stale revisions fail.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   getShell:
     cli: {state: exposed, name: get}
@@ -110,6 +110,20 @@ operations:
       state: exposed
       name: delete_default_page
       description: Reset default-page to household defaults at the observed revision.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  replacePageRoles:
+    cli: {state: exposed, name: set-page-roles}
+    mcp:
+      state: exposed
+      name: set_page_roles
+      description: 'Map system links (roles) to page IDs at the observed revision, as {"expected_revision":N,"value":{"account":"custom_bank"}}. Send the complete map; a role left out returns to its built-in page of the same name. transactions and recurring need a page that opens without an entity from its address and holds that editor without a scope binding (today only their built-in pages), and transactions must stay listed in navigation and not hidden. account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}, or "group" for the _group roles. Remap a role here before saving its page without that scope or deleting it.'
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  deletePageRoles:
+    cli: {state: exposed, name: delete-page-roles}
+    mcp:
+      state: exposed
+      name: delete_page_roles
+      description: Return every role to its built-in page at the observed revision.
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   listPages:
 
@@ -152,14 +166,14 @@ operations:
     mcp:
       state: exposed
       name: put
-      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse, transactions previews ({"form":"preview","limit":1-8,"filter"?}), markdown ({"text":"<Markdown>"}; raw HTML shows as text), divider ({}, without show_header), and account_summary and account_register with {"read_only":true} and a scope naming an account leaf or group. Other pages hold their required widgets, full width, as pages_get returns them; accounts, account and account_group also take those read-only widgets in any order around their own. Only the own account_summary and account_register of account and account_group, bound with {"source":"shell"}, may omit read_only. A page holds at most one editor, a list or full transactions browser, and it is primary_widget. Overview and custom pages may fix a scope, such as {"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"} or a leaf or member by "id", that previews and account widgets inherit with {"source":"shell"}; they may also fix their own, as they may on accounts, account and account_group, where a preview may also inherit the page's account. A scope may instead read the URL, {"source":"url","entity_kind":"tag","scope_kind":"leaf"}, from ?tag=<id> (account, category, tag or member IDs) or ?prefix=<group path>. Detail pages such as category_group require their URL scope ({"source":"url","entity_kind":"category","scope_kind":"group"}) and {"source":"shell"} on the widgets they require (a controls widget takes none). A widget may set show_header false to hide its heading; lists and full browsers take show_add, and they and account_register take fill (full width only). Lists and full browsers draw their search and filter row only in the controls widget they name with controls:"<id>" ({"kind":"controls","config":{}}, area "header" for the header band). header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {"label":"New tag","target":<one of {"editor":"transaction|template|recurring"}, {"widget":"list","command":"create"} for a management list, or {"link":"/path or https URL"}, where {id} stands for the page scope entity ID>}. Rejections name the field; the last write wins.
+      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. Overview and custom pages take sql (preview with pages_preview_sql), flow_report, balances, month_pulse, transactions previews ({"form":"preview","limit":1-8,"filter"?}), markdown ({"text":"<Markdown>"}; raw HTML shows as text), divider ({}, without show_header), and account_summary and account_register with {"read_only":true} and a scope naming an account leaf or group. Other pages hold their required widgets, full width, as pages_get returns them; accounts, account and account_group also take those read-only widgets in any order around their own. Only the own account_summary and account_register of account and account_group, bound with {"source":"shell"}, may omit read_only. A page holds at most one editor, a list or full transactions browser, and it is primary_widget. Overview and custom pages may fix a scope, such as {"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"} or a leaf or member by "id", that previews and account widgets inherit with {"source":"shell"}; they may also fix their own, as they may on accounts, account and account_group, where a preview may also inherit the page's account. A scope may instead read the URL, {"source":"url","entity_kind":"tag","scope_kind":"leaf"}, from ?tag=<id> (account, category, tag or member IDs) or ?prefix=<group path>. Detail pages such as category_group require their URL scope ({"source":"url","entity_kind":"category","scope_kind":"group"}) and {"source":"shell"} on the widgets they require (a controls widget takes none). A widget may set show_header false to hide its heading; lists and full browsers take show_add, and they and account_register take fill (full width only). Lists and full browsers draw their search and filter row only in the controls widget they name with controls:"<id>" ({"kind":"controls","config":{}}, area "header" for the header band). header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {"label":"New tag","target":<one of {"editor":"transaction|template|recurring"}, {"widget":"list","command":"create"} for a management list, or {"link":"/path or https URL"}, where {id} stands for the page scope entity ID>}. Rejections name the field; the last write wins. A page serving a role must keep what the role needs; remap it first with shell_set_page_roles.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   deletePage:
     cli: {state: exposed, name: delete}
     mcp:
       state: exposed
       name: delete
-      description: Delete a page's stored definition. A built-in page returns to Mina's default; a custom page disappears. Fails with not_found when nothing is stored.
+      description: Delete a page's stored definition. A built-in page returns to Mina's default; a custom page disappears. Fails with not_found when nothing is stored. Remap a role the page serves first with shell_set_page_roles.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   listInflationAreas:
     cli: {state: exposed, name: areas}

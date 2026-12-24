@@ -3,6 +3,7 @@
 ## Purpose
 
 - Resolves household navigation, the root destination and the page roles, which map system links to household pages, against built-in and custom pages.
+- Guards every page, role and navigation write so no role loses a page that serves it.
 
 ## Implicit Contracts
 
@@ -12,7 +13,9 @@
 - The `roles` table is the closed role list: a role is named after its built-in page and needs either a URL scope or an unscoped editor on a page that opens without an entity from its address. Adding a role is one row plus its property in the two role schemas.
 - `page-roles` stores only remapped roles; an omitted role follows its built-in page as currently stored. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with a notice and a full validation warning, and the stored map is kept. A missing landing page falls back to Overview, or to the page serving `transactions` when Overview is hidden.
 - Role eligibility reads only a page's declared scope and editor from the pages service; whether a scoped page also uses its scope is page composition.
+- One guard compares the stored state with the state a write would leave and rejects a role that is sound now and not after: page writes with 409, role and navigation writes with 400 naming the field. Default-page writes never consult it.
+- Page `PUT` and `DELETE` run through this service: the pages service prepares the document outside the lock, then the guard and the pages service's store or delete run under it; their errors pass through unchanged.
 
 ## Boundaries
 
-- Household config owns revisions and storage. Pages owns definitions, composition and deletion. Only the browser knows its last location.
+- Household config owns revisions and storage. Pages owns definitions, composition and their validation, and never calls back into the shell. Only the browser knows its last location.

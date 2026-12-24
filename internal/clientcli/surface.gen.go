@@ -1458,7 +1458,7 @@ func Operations() []Operation {
 			Method:      "DELETE",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Delete a stored page definition.",
-			Description: "Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists.",
+			Description: "Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists. A deletion that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.",
 			CLI:         CLIOperation{Area: "pages", Name: "delete"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -1471,6 +1471,25 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDeletePage,
+		},
+		{
+			ID:          "deletePageRoles",
+			Method:      "DELETE",
+			Path:        "/api/shell/page-roles",
+			Summary:     "Return every role to its built-in page at the observed revision.",
+			Description: "",
+			CLI:         CLIOperation{Area: "shell", Name: "delete-page-roles"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "expected_revision",
+						Type:        "integer",
+						Description: "",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeDeletePageRoles,
 		},
 		{
 			ID:          "deleteRecurringDefinition",
@@ -3395,7 +3414,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Create or replace a stored page definition.",
-			Description: "Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted.",
+			Description: "Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted. A write that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.",
 			CLI:         CLIOperation{Area: "pages", Name: "put"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -3492,7 +3511,7 @@ func Operations() []Operation {
 			ID:          "replaceHouseholdConfig",
 			Method:      "PUT",
 			Path:        "/api/household-config/{section}",
-			Summary:     "Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.",
+			Summary:     "Replace a complete section at its observed revision. For navigation, default-page and page-roles use the dedicated shell operations instead.",
 			Description: "",
 			CLI:         CLIOperation{Area: "household-config", Name: "replace"},
 			Input: InputDescriptor{
@@ -3559,6 +3578,38 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeReplaceNavigation,
+		},
+		{
+			ID:          "replacePageRoles",
+			Method:      "PUT",
+			Path:        "/api/shell/page-roles",
+			Summary:     "Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.",
+			Description: "Roles: `transactions` and `recurring` need a page that opens without an entity from its address and holds that editor without a scope binding, which today only their built-in pages do; `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.",
+			CLI:         CLIOperation{Area: "shell", Name: "set-page-roles"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "expected_revision",
+							Type:        "integer",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "value",
+							Type:        "object",
+							Description: "Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"expected_revision", "value"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeReplacePageRoles,
 		},
 		{
 			ID:          "replaceRecurringDefinition",
@@ -5717,6 +5768,48 @@ func invokeDeletePage(ctx context.Context, client httpclient.ClientWithResponses
 		}
 	}
 	response, err := client.DeletePageWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeDeletePageRoles(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"expected_revision"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.DeletePageRolesParams{}
+	queryValues0, querySupplied0 := input.Query["expected_revision"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "expected_revision",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "expected_revision",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.ExpectedRevision = queryValue0
+	}
+	response, err := client.DeletePageRolesWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -9940,6 +10033,20 @@ func invokeReplaceNavigation(ctx context.Context, client httpclient.ClientWithRe
 		return InvocationResult{}, err
 	}
 	response, err := client.ReplaceNavigationWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeReplacePageRoles(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ReplacePageRolesWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

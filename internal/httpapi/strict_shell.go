@@ -86,3 +86,17 @@ func (s *strictServer) DeleteDefaultPage(ctx context.Context, r openapi.DeleteDe
 	}
 	return openapi.DeleteDefaultPage200JSONResponse{Revision: rev}, nil
 }
+func (s *strictServer) ReplacePageRoles(ctx context.Context, r openapi.ReplacePageRolesRequestObject) (openapi.ReplacePageRolesResponseObject, error) {
+	rev, err := s.deps.Shell.SetPageRoles(ctx, r.Body.ExpectedRevision, r.Body.Value)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.ReplacePageRoles200JSONResponse{Revision: rev}, nil
+}
+func (s *strictServer) DeletePageRoles(ctx context.Context, r openapi.DeletePageRolesRequestObject) (openapi.DeletePageRolesResponseObject, error) {
+	rev, err := s.deps.Shell.SetPageRoles(ctx, r.Params.ExpectedRevision, nil)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.DeletePageRoles200JSONResponse{Revision: rev}, nil
+}

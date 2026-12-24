@@ -34,7 +34,7 @@ func (s *strictServer) GetPage(ctx context.Context, request openapi.GetPageReque
 }
 
 func (s *strictServer) PutPage(ctx context.Context, request openapi.PutPageRequestObject) (openapi.PutPageResponseObject, error) {
-	record, err := s.deps.Pages.Put(ctx, request.PageId, *request.Body)
+	record, err := s.deps.Shell.PutPage(ctx, request.PageId, *request.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (s *strictServer) PutPage(ctx context.Context, request openapi.PutPageReque
 }
 
 func (s *strictServer) DeletePage(ctx context.Context, request openapi.DeletePageRequestObject) (openapi.DeletePageResponseObject, error) {
-	if err := s.deps.Pages.Delete(ctx, request.PageId); err != nil {
+	if err := s.deps.Shell.DeletePage(ctx, request.PageId); err != nil {
 		return nil, err
 	}
 	return openapi.DeletePage204Response{}, nil

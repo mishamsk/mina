@@ -81,6 +81,11 @@ func (s *Service) DefaultProfile(id string) (Profile, bool, error) {
 	return page.profile(SourceDefault), true, nil
 }
 
+// Profile is the candidate's profile once stored.
+func (c Candidate) Profile() Profile {
+	return c.page.profile(source(c.page.ID))
+}
+
 func (page decodedPage) profile(source Source) Profile {
 	profile := Profile{Summary: Summary{ID: page.ID, Title: page.Title, Source: source}, Scope: page.Scope}
 	for index, widget := range page.Widgets {

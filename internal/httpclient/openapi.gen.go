@@ -4367,6 +4367,14 @@ type PageRoles = map[string]string
 // PageRolesEffective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
 type PageRolesEffective = map[string]PageRoleTarget
 
+// PageRolesReplacement defines model for PageRolesReplacement.
+type PageRolesReplacement struct {
+	ExpectedRevision int64 `json:"expected_revision"`
+
+	// Value Maps a system link, called a role, to the page ID that serves it. A role left out uses Mina's built-in page of the same name. `transactions` (search results, account shortcuts, View all) and `recurring` (recurring definitions) need a page that opens without an entity from its address and holds that editor without a scope binding; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	Value PageRoles `json:"value"`
+}
+
 // PageRolesSetting defines model for PageRolesSetting.
 type PageRolesSetting struct {
 	// Effective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
@@ -6112,6 +6120,11 @@ type DeleteNavigationParams struct {
 	ExpectedRevision int64 `form:"expected_revision" json:"expected_revision"`
 }
 
+// DeletePageRolesParams defines parameters for DeletePageRoles.
+type DeletePageRolesParams struct {
+	ExpectedRevision int64 `form:"expected_revision" json:"expected_revision"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
@@ -6425,6 +6438,9 @@ type ReplaceDefaultPageJSONRequestBody = DefaultPageReplacement
 
 // ReplaceNavigationJSONRequestBody defines body for ReplaceNavigation for application/json ContentType.
 type ReplaceNavigationJSONRequestBody = NavigationReplacement
+
+// ReplacePageRolesJSONRequestBody defines body for ReplacePageRoles for application/json ContentType.
+type ReplacePageRolesJSONRequestBody = PageRolesReplacement
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody = CreateTagRequest
@@ -7811,6 +7827,14 @@ type ClientInterface interface {
 	ReplaceNavigationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	ReplaceNavigation(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePageRoles request
+	DeletePageRoles(ctx context.Context, params *DeletePageRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplacePageRolesWithBody request with any body
+	ReplacePageRolesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReplacePageRoles(ctx context.Context, body ReplacePageRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTags request
 	ListTags(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9517,6 +9541,42 @@ func (c *Client) ReplaceNavigationWithBody(ctx context.Context, contentType stri
 
 func (c *Client) ReplaceNavigation(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplaceNavigationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeletePageRoles(ctx context.Context, params *DeletePageRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePageRolesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplacePageRolesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplacePageRolesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplacePageRoles(ctx context.Context, body ReplacePageRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplacePageRolesRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16186,6 +16246,96 @@ func NewReplaceNavigationRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewDeletePageRolesRequest generates requests for DeletePageRoles
+func NewDeletePageRolesRequest(server string, params *DeletePageRolesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/page-roles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expected_revision", params.ExpectedRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplacePageRolesRequest calls the generic ReplacePageRoles builder with application/json body
+func NewReplacePageRolesRequest(server string, body ReplacePageRolesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplacePageRolesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReplacePageRolesRequestWithBody generates requests for ReplacePageRoles with any type of body
+func NewReplacePageRolesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/shell/page-roles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListTagsRequest generates requests for ListTags
 func NewListTagsRequest(server string, params *ListTagsParams) (*http.Request, error) {
 	var err error
@@ -18731,6 +18881,14 @@ type ClientWithResponsesInterface interface {
 	ReplaceNavigationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error)
 
 	ReplaceNavigationWithResponse(ctx context.Context, body ReplaceNavigationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceNavigationResponse, error)
+
+	// DeletePageRolesWithResponse request
+	DeletePageRolesWithResponse(ctx context.Context, params *DeletePageRolesParams, reqEditors ...RequestEditorFn) (*DeletePageRolesResponse, error)
+
+	// ReplacePageRolesWithBodyWithResponse request with any body
+	ReplacePageRolesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplacePageRolesResponse, error)
+
+	ReplacePageRolesWithResponse(ctx context.Context, body ReplacePageRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplacePageRolesResponse, error)
 
 	// ListTagsWithResponse request
 	ListTagsWithResponse(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*ListTagsResponse, error)
@@ -21328,6 +21486,7 @@ type DeletePageResponse struct {
 	JSON403      *Forbidden
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -21396,6 +21555,7 @@ type PutPageResponse struct {
 	JSON401      *Unauthenticated
 	JSON403      *Forbidden
 	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -22223,6 +22383,76 @@ func (r ReplaceNavigationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReplaceNavigationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePageRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePageRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePageRolesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePageRolesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplacePageRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ShellRevision
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON412      *PreconditionFailed
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplacePageRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplacePageRolesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplacePageRolesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24574,6 +24804,32 @@ func (c *ClientWithResponses) ReplaceNavigationWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseReplaceNavigationResponse(rsp)
+}
+
+// DeletePageRolesWithResponse request returning *DeletePageRolesResponse
+func (c *ClientWithResponses) DeletePageRolesWithResponse(ctx context.Context, params *DeletePageRolesParams, reqEditors ...RequestEditorFn) (*DeletePageRolesResponse, error) {
+	rsp, err := c.DeletePageRoles(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePageRolesResponse(rsp)
+}
+
+// ReplacePageRolesWithBodyWithResponse request with arbitrary body returning *ReplacePageRolesResponse
+func (c *ClientWithResponses) ReplacePageRolesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplacePageRolesResponse, error) {
+	rsp, err := c.ReplacePageRolesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplacePageRolesResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReplacePageRolesWithResponse(ctx context.Context, body ReplacePageRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplacePageRolesResponse, error) {
+	rsp, err := c.ReplacePageRoles(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplacePageRolesResponse(rsp)
 }
 
 // ListTagsWithResponse request returning *ListTagsResponse
@@ -28584,6 +28840,13 @@ func ParseDeletePageResponse(rsp *http.Response) (*DeletePageResponse, error) {
 		}
 		response.JSON405 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -28691,6 +28954,13 @@ func ParsePutPageResponse(rsp *http.Response) (*PutPageResponse, error) {
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -29878,6 +30148,128 @@ func ParseReplaceNavigationResponse(rsp *http.Response) (*ReplaceNavigationRespo
 	}
 
 	response := &ReplaceNavigationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePageRolesResponse parses an HTTP response from a DeletePageRolesWithResponse call
+func ParseDeletePageRolesResponse(rsp *http.Response) (*DeletePageRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePageRolesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShellRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplacePageRolesResponse parses an HTTP response from a ReplacePageRolesWithResponse call
+func ParseReplacePageRolesResponse(rsp *http.Response) (*ReplacePageRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplacePageRolesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

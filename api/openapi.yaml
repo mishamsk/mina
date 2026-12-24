@@ -267,7 +267,7 @@ paths:
       operationId: replaceHouseholdConfig
       tags:
         - household-config
-      summary: Replace a complete section at its observed revision. For navigation and default-page use the dedicated shell operations instead.
+      summary: Replace a complete section at its observed revision. For navigation, default-page and page-roles use the dedicated shell operations instead.
       requestBody:
         required: true
         content:
@@ -408,6 +408,58 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+  /api/shell/page-roles:
+    put:
+      operationId: replacePageRoles
+      tags: [shell]
+      summary: Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.
+      description: "Roles: `transactions` and `recurring` need a page that opens without an entity from its address and holds that editor without a scope binding, which today only their built-in pages do; `transactions` must also stay listed in navigation and not hidden. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PageRolesReplacement"}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+    delete:
+      operationId: deletePageRoles
+      tags: [shell]
+      summary: Return every role to its built-in page at the observed revision.
+      parameters:
+        - name: expected_revision
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: Current revision
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ShellRevision"}
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
   /api/pages:
     get:
       operationId: listPages
@@ -513,7 +565,7 @@ paths:
       tags:
         - pages
       summary: Create or replace a stored page definition.
-      description: Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted.
+      description: Stores a complete definition whose `id` matches the path, overriding a built-in page or creating or replacing a custom page (`custom_` IDs). Every configuration field and referenced entity is validated; a rejection names the field and leaves stored data unchanged. The last successful write wins, and even a copy of the default stays stored until deleted. A write that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.
       requestBody:
         required: true
         content:
@@ -533,6 +585,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
     delete:
@@ -540,7 +594,7 @@ paths:
       tags:
         - pages
       summary: Delete a stored page definition.
-      description: Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists.
+      description: Removes only the stored row. A built-in page then serves Mina's current default; a deleted custom page no longer exists. A deletion that would leave a page role on a page that cannot serve it answers 409 until the role is remapped with `replacePageRoles`.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -550,6 +604,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/inflation/areas:
@@ -8805,6 +8861,13 @@ components:
         tag: {type: string}
         tag_group: {type: string}
         member: {type: string}
+    PageRolesReplacement:
+      type: object
+      additionalProperties: false
+      required: [expected_revision, value]
+      properties:
+        expected_revision: {type: integer, format: int64, minimum: 1}
+        value: {$ref: "#/components/schemas/PageRoles"}
     PageRoleTarget:
       type: object
       additionalProperties: false

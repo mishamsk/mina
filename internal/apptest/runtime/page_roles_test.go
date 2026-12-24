@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -57,5 +58,143 @@ func TestPageRolesStockState(t *testing.T) {
 	requireClientResponse(t, "reject generic page roles write", err, generic.StatusCode(), http.StatusBadRequest, generic.Body)
 	if !strings.Contains(string(generic.Body), "shell page-roles") {
 		t.Fatal(string(generic.Body))
+	}
+}
+
+const accountPage = `{"id":"custom_bank","title":"Bank","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`
+
+func setPageRoles(t *testing.T, client *apptest.Client, revision int64, value map[string]string, status int) *httpclient.ReplacePageRolesResponse {
+	t.Helper()
+	response, err := client.REST().ReplacePageRolesWithResponse(context.Background(), httpclient.PageRolesReplacement{ExpectedRevision: revision, Value: value})
+	requireClientResponse(t, "map page roles", err, response.StatusCode(), status, response.Body)
+	return response
+}
+
+func resetPageRoles(t *testing.T, client *apptest.Client, revision int64, status int) *httpclient.DeletePageRolesResponse {
+	t.Helper()
+	response, err := client.REST().DeletePageRolesWithResponse(context.Background(), &httpclient.DeletePageRolesParams{ExpectedRevision: revision})
+	requireClientResponse(t, "reset page roles", err, response.StatusCode(), status, response.Body)
+	return response
+}
+
+func TestPageRolesMapSystemLinksToHouseholdPages(t *testing.T) {
+	client := apptest.New(t)
+	ctx := context.Background()
+	putPage(t, client, "custom_bank", accountPage)
+	putPage(t, client, "custom_notes", `{"id":"custom_notes","title":"Notes","widgets":[{"id":"funds","kind":"balances","config":{}}]}`)
+
+	if mapped := setPageRoles(t, client, 1, map[string]string{"account": "custom_bank"}, http.StatusOK); mapped.JSON200.Revision != 2 {
+		t.Fatalf("mapped revision = %d", mapped.JSON200.Revision)
+	}
+	roles := readPageRoles(t, client)
+	if roles.Revision != 2 || roles.Value == nil || len(*roles.Value) != 1 || (*roles.Value)["account"] != "custom_bank" || len(roles.Notices) != 0 {
+		t.Fatalf("mapped page roles = %+v", roles)
+	}
+	requireEffectiveRoles(t, roles, map[string]string{"account": "custom_bank"})
+
+	for _, rejected := range []struct {
+		value map[string]string
+		want  string
+	}{
+		{map[string]string{"account": "custom_missing"}, `value.account: page \"custom_missing\" is missing`},
+		{map[string]string{"account": "custom_notes"}, `value.account: page \"custom_notes\" needs scope`},
+		{map[string]string{"tag_group": "custom_bank"}, `value.tag_group: page \"custom_bank\" needs scope`},
+		{map[string]string{"recurring": "custom_notes"}, `value.recurring: page \"custom_notes\" needs an unscoped recurring_list editor`},
+		{map[string]string{"transactions": "member"}, `value.transactions: page \"member\" must open without an entity from its address`},
+		{map[string]string{"transactions": "overview"}, `value.transactions: page \"overview\" needs an unscoped transactions editor`},
+	} {
+		response := setPageRoles(t, client, 2, rejected.value, http.StatusBadRequest)
+		if !strings.Contains(string(response.Body), rejected.want) {
+			t.Fatalf("%v rejected with %s, want %s", rejected.value, response.Body, rejected.want)
+		}
+	}
+	unknown, err := client.REST().ReplacePageRolesWithBodyWithResponse(ctx, "application/json", strings.NewReader(`{"expected_revision":2,"value":{"accounts":"custom_bank"}}`))
+	requireClientResponse(t, "reject unknown role", err, unknown.StatusCode(), http.StatusBadRequest, unknown.Body)
+	if !strings.Contains(string(unknown.Body), "accounts") {
+		t.Fatal(string(unknown.Body))
+	}
+
+	if same := setPageRoles(t, client, 2, map[string]string{"account": "custom_bank", "tag": "tag"}, http.StatusOK); same.JSON200.Revision != 2 {
+		t.Fatalf("unchanged map revision = %d", same.JSON200.Revision)
+	}
+	setPageRoles(t, client, 1, map[string]string{}, http.StatusPreconditionFailed)
+	if sparse := setPageRoles(t, client, 2, map[string]string{}, http.StatusOK); sparse.JSON200.Revision != 3 {
+		t.Fatalf("sparse map revision = %d", sparse.JSON200.Revision)
+	}
+	if roles := readPageRoles(t, client); roles.Value != nil {
+		t.Fatalf("role left out of the map = %+v", roles)
+	}
+	setPageRoles(t, client, 3, map[string]string{"account": "custom_bank"}, http.StatusOK)
+	resetPageRoles(t, client, 3, http.StatusPreconditionFailed)
+	if reset := resetPageRoles(t, client, 4, http.StatusOK); reset.JSON200.Revision != 5 {
+		t.Fatalf("reset revision = %d", reset.JSON200.Revision)
+	}
+	roles = readPageRoles(t, client)
+	if roles.Value != nil || len(roles.Notices) != 0 {
+		t.Fatalf("reset page roles = %+v", roles)
+	}
+	requireEffectiveRoles(t, roles, nil)
+
+	for operation, want := range map[string]map[int]int{
+		"replacePageRoles": {200: 4, 400: 7, 412: 1},
+		"deletePageRoles":  {200: 1, 412: 1},
+	} {
+		entries := listAPIAuditEntries(t, client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})
+		counts := map[int]int{}
+		for _, entry := range entries.Entries {
+			counts[entry.ResponseStatus]++
+			accepted := entry.ResponseStatus == http.StatusOK
+			if entry.RequestJsonPresent != (accepted && operation == "replacePageRoles") || entry.ResponseJsonPresent != accepted {
+				t.Fatal(operation, entry)
+			}
+		}
+		if !reflect.DeepEqual(counts, want) {
+			t.Fatalf("%s audit counts = %v, want %v", operation, counts, want)
+		}
+	}
+}
+
+func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
+	client := apptest.New(t)
+	ctx := context.Background()
+	putPage(t, client, "custom_bank", accountPage)
+	setPageRoles(t, client, 1, map[string]string{"account": "custom_bank"}, http.StatusOK)
+	putPage(t, client, "custom_bank", strings.Replace(accountPage, `"title":"Bank"`, `"title":"Checking"`, 1))
+
+	unscoped := `{"id":"custom_bank","title":"Bank","widgets":[{"id":"funds","kind":"balances","config":{}}]}`
+	saved, err := client.REST().PutPageWithBodyWithResponse(ctx, "custom_bank", "application/json", strings.NewReader(unscoped))
+	requireClientResponse(t, "save a mapped page without its scope", err, saved.StatusCode(), http.StatusConflict, saved.Body)
+	deleted, err := client.REST().DeletePageWithResponse(ctx, "custom_bank")
+	requireClientResponse(t, "delete a mapped page", err, deleted.StatusCode(), http.StatusConflict, deleted.Body)
+	for _, body := range [][]byte{saved.Body, deleted.Body} {
+		if !strings.Contains(string(body), `page \"custom_bank\" serves the account role, which needs scope`) || !strings.Contains(string(body), "shell set-page-roles") {
+			t.Fatal(string(body))
+		}
+	}
+	resetPageRoles(t, client, 2, http.StatusOK)
+	putPage(t, client, "custom_bank", unscoped)
+	deleted, err = client.REST().DeletePageWithResponse(ctx, "custom_bank")
+	requireClientResponse(t, "delete an unmapped page", err, deleted.StatusCode(), http.StatusNoContent, deleted.Body)
+
+	putPage(t, client, "overview", `{"id":"overview","title":"Overview","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`)
+	setPageRoles(t, client, 3, map[string]string{"tag": "overview"}, http.StatusOK)
+	restored, err := client.REST().DeletePageWithResponse(ctx, "overview")
+	requireClientResponse(t, "reset a mapped Overview", err, restored.StatusCode(), http.StatusConflict, restored.Body)
+	if !strings.Contains(string(restored.Body), `page \"overview\" serves the tag role`) {
+		t.Fatal(string(restored.Body))
+	}
+	setPageRoles(t, client, 4, map[string]string{"tag": "tag"}, http.StatusOK)
+	restored, err = client.REST().DeletePageWithResponse(ctx, "overview")
+	requireClientResponse(t, "reset a remapped Overview", err, restored.StatusCode(), http.StatusNoContent, restored.Body)
+
+	for body, want := range map[string]string{
+		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[{"kind":"page","page_id":"overview"}]}}`:               `value.order: page \"transactions\" serves the transactions role`,
+		`{"expected_revision":1,"value":{"hidden":["transactions"],"show_featured_balances":true,"order":[{"kind":"page","page_id":"overview"}]}}`: `value.hidden[0]: page \"transactions\" serves the transactions role`,
+	} {
+		response, err := client.REST().ReplaceNavigationWithBodyWithResponse(ctx, "application/json", strings.NewReader(body))
+		requireClientResponse(t, "unlist Transactions", err, response.StatusCode(), http.StatusBadRequest, response.Body)
+		if !strings.Contains(string(response.Body), want) {
+			t.Fatalf("%s missing %s", response.Body, want)
+		}
 	}
 }

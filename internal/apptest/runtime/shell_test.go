@@ -2,6 +2,8 @@ package runtime_test
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,7 +33,7 @@ func TestShellChoices(t *testing.T) {
 		}
 	}
 	for body, field := range map[string]string{
-		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[]}}`: "value.order must include Transactions",
+		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[]}}`: `value.order: page \"transactions\" serves the transactions role`,
 		`{} {}`:                                "invalid JSON request body",
 		`{}`:                                   "expected_revision",
 		`{"expected_revision":1,"value":null}`: "value",
@@ -45,6 +47,24 @@ func TestShellChoices(t *testing.T) {
 			t.Fatalf("%s missing %s", r.Body, field)
 		}
 	}
+	for body, field := range map[string]string{
+		`{} {}`:                                "invalid JSON request body",
+		`{}`:                                   "expected_revision",
+		`{"expected_revision":1,"value":null}`: "value",
+		`{"expected_revision":1,"value":{"account":7}}`: "value.account",
+	} {
+		r, err := api.ReplacePageRolesWithBodyWithResponse(ctx, "application/json", strings.NewReader(body))
+		requireClientResponse(t, "invalid page roles", err, r.StatusCode(), 400, r.Body)
+		if !strings.Contains(string(r.Body), field) {
+			t.Fatalf("%s missing %s", r.Body, field)
+		}
+	}
+	withBody := func(_ context.Context, request *http.Request) error {
+		request.Body, request.ContentLength = io.NopCloser(strings.NewReader("{}")), 2
+		return nil
+	}
+	bodied, err := api.DeletePageRolesWithResponse(ctx, &httpclient.DeletePageRolesParams{ExpectedRevision: 1}, withBody)
+	requireClientResponse(t, "reset page roles with a body", err, bodied.StatusCode(), 400, bodied.Body)
 	layout := httpclient.Navigation{Order: []httpclient.NavigationItem{n.Effective.Order[1]}, Hidden: []string{"templates", "overview"}}
 	nav := func(rev int64, status int) {
 		r, err := api.ReplaceNavigationWithResponse(ctx, httpclient.NavigationReplacement{ExpectedRevision: rev, Value: layout})

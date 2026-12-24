@@ -2236,6 +2236,11 @@ export type PageRoles = {
     member?: string;
 };
 
+export type PageRolesReplacement = {
+    expected_revision: number;
+    value: PageRoles;
+};
+
 /**
  * The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
  */
@@ -3576,6 +3581,90 @@ export type ReplaceDefaultPageResponses = {
 
 export type ReplaceDefaultPageResponse = ReplaceDefaultPageResponses[keyof ReplaceDefaultPageResponses];
 
+export type DeletePageRolesData = {
+    body?: never;
+    path?: never;
+    query: {
+        expected_revision: number;
+    };
+    url: '/api/shell/page-roles';
+};
+
+export type DeletePageRolesErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type DeletePageRolesError = DeletePageRolesErrors[keyof DeletePageRolesErrors];
+
+export type DeletePageRolesResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type DeletePageRolesResponse = DeletePageRolesResponses[keyof DeletePageRolesResponses];
+
+export type ReplacePageRolesData = {
+    body: PageRolesReplacement;
+    path?: never;
+    query?: never;
+    url: '/api/shell/page-roles';
+};
+
+export type ReplacePageRolesErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The supplied write precondition no longer matches current state.
+     */
+    412: ErrorResponse;
+};
+
+export type ReplacePageRolesError = ReplacePageRolesErrors[keyof ReplacePageRolesErrors];
+
+export type ReplacePageRolesResponses = {
+    /**
+     * Current revision
+     */
+    200: ShellRevision;
+};
+
+export type ReplacePageRolesResponse = ReplacePageRolesResponses[keyof ReplacePageRolesResponses];
+
 export type ListPagesData = {
     body?: never;
     path?: never;
@@ -3714,6 +3803,10 @@ export type DeletePageErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type DeletePageError = DeletePageErrors[keyof DeletePageErrors];
@@ -3803,6 +3896,10 @@ export type PutPageErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
 };
 
 export type PutPageError = PutPageErrors[keyof PutPageErrors];
