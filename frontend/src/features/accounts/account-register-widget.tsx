@@ -20,13 +20,17 @@ import {
   useEntityFilterRequestGuard,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
+import {
+  isMissingScope,
+  MissingScopeNotice,
+  useBoundScope,
+} from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch } from "@/store";
 
-import { useAccountDetail } from "./account-detail-context";
 import { AccountRegisterTable } from "./account-register-table";
 import {
   refreshAccountRegisterPage,
@@ -43,10 +47,15 @@ interface RegisterProps {
   readonly setPage: (page: number, size?: number) => void;
 }
 
+/**
+ * The `account_register` kind: the single-account register for an Account leaf, the group register for an Account
+ * group, each keyed by its entity so another account or prefix starts fresh.
+ */
 export const AccountRegisterWidget = ({
+  scope,
   widgetId,
 }: WidgetProps<EmptyWidgetConfig>) => {
-  const scope = useAccountDetail();
+  const resolved = useBoundScope(scope);
   const [searchParams, setSearchParams] = useSearchParams();
   const url = useWidgetUrl(widgetId);
   const page = parsePositiveInteger(
@@ -63,15 +72,17 @@ export const AccountRegisterWidget = ({
     setSearchParams(next);
   };
   const paging = { detailKey: url.key("transaction"), page, pageSize, setPage };
-  if ("prefix" in scope)
+  if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
+  if (resolved?.entity_kind !== "account") return null;
+  if (resolved.scope_kind === "group")
     return (
       <WidgetFrame title="Group register" className={frameClassName}>
-        <GroupRegister {...scope} {...paging} />
+        <GroupRegister key={resolved.path} prefix={resolved.path} {...paging} />
       </WidgetFrame>
     );
   return (
     <WidgetFrame title="Register" className={frameClassName}>
-      <AccountRegister accountId={scope.accountId} {...paging} />
+      <AccountRegister key={resolved.id} accountId={resolved.id} {...paging} />
     </WidgetFrame>
   );
 };
@@ -119,26 +130,28 @@ const GroupRegister = ({
   return (
     <Register
       {...paging}
+      prefix={prefix}
       resource={resource}
       retry={() => void refreshGroupRegisterPage(params)}
     />
   );
 };
 
+/** One register instance with its own filter warning, detail notice and detail panel. */
 const Register = ({
   detailKey,
   page,
   pageSize,
+  prefix,
   setPage,
   resource,
   retry,
 }: RegisterProps & {
+  /** The group's path; a single-account register has none. */
+  readonly prefix?: string;
   readonly resource: ReturnType<typeof useAccountRegisterResource>;
   readonly retry: () => void;
 }) => {
-  const scope = useAccountDetail();
-  const prefix = "prefix" in scope ? scope.prefix : undefined;
-  const setNotice = "accountId" in scope ? scope.setNotice : undefined;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [filterNotice, setFilterNotice] = useState<string>();
@@ -183,8 +196,7 @@ const Register = ({
           response.error,
           "The category could not be loaded for filtering.",
         );
-        if (setNotice) setNotice({ message, tone: "warning" });
-        else setFilterNotice(message);
+        setFilterNotice(message);
         return;
       }
       const filters = withTransactionFilterEntityScope(
@@ -200,12 +212,7 @@ const Register = ({
       );
       void navigate(`/transactions?${next.toString()}`);
     },
-    [
-      beginEntityFilterRequest,
-      completeEntityFilterRequest,
-      navigate,
-      setNotice,
-    ],
+    [beginEntityFilterRequest, completeEntityFilterRequest, navigate],
   );
   const openEntry = (
     transaction: Transaction,
@@ -248,28 +255,21 @@ const Register = ({
         showRunningBalance={prefix === undefined}
         totalCount={registerSnapshot?.totalCount}
       />
-      {prefix !== undefined && (
-        <Toast
-          key={filterNotice ?? "empty-filter-notice"}
-          className="text-[var(--color-class-adjustment-ink)]"
-          containerClassName={
-            registerDetail.notice
-              ? "compact-shell:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] bottom-16"
-              : undefined
-          }
-          durationMs={toastDurationMs}
-          message={filterNotice}
-          onDismiss={() => {
-            setFilterNotice(undefined);
-          }}
-        />
-      )}
       <Toast
+        key={filterNotice ?? "empty-filter-notice"}
+        className="text-[var(--color-class-adjustment-ink)]"
         containerClassName={
-          "notice" in scope && scope.notice
+          registerDetail.notice
             ? "compact-shell:bottom-[calc(7.75rem+env(safe-area-inset-bottom))] bottom-16"
             : undefined
         }
+        durationMs={toastDurationMs}
+        message={filterNotice}
+        onDismiss={() => {
+          setFilterNotice(undefined);
+        }}
+      />
+      <Toast
         key={registerDetail.notice?.id ?? "empty"}
         className="text-[var(--color-money-in)]"
         durationMs={toastDurationMs}

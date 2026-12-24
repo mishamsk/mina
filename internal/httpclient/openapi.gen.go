@@ -466,6 +466,21 @@ func (e DevelopmentBuildType) Valid() bool {
 	}
 }
 
+// Defines values for DividerPageWidgetKind.
+const (
+	DividerPageWidgetKindDivider DividerPageWidgetKind = "divider"
+)
+
+// Valid indicates whether the value is a known member of the DividerPageWidgetKind enum.
+func (e DividerPageWidgetKind) Valid() bool {
+	switch e {
+	case DividerPageWidgetKindDivider:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExchangeRateLoadingRunOperationId.
 const (
 	ExchangeRateLoadingRunOperationIdExchangeRateLoading ExchangeRateLoadingRunOperationId = "exchange-rate-loading"
@@ -817,6 +832,21 @@ func (e InflationIndexReadiness) Valid() bool {
 	case Ready:
 		return true
 	case Stale:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarkdownPageWidgetKind.
+const (
+	MarkdownPageWidgetKindMarkdown MarkdownPageWidgetKind = "markdown"
+)
+
+// Valid indicates whether the value is a known member of the MarkdownPageWidgetKind enum.
+func (e MarkdownPageWidgetKind) Valid() bool {
+	switch e {
+	case MarkdownPageWidgetKindMarkdown:
 		return true
 	default:
 		return false
@@ -3407,6 +3437,22 @@ type DisplayAmount struct {
 	Currency  string  `json:"currency"`
 }
 
+// DividerPageWidget A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+type DividerPageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID          `json:"id"`
+	Kind DividerPageWidgetKind `json:"kind"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// DividerPageWidgetKind defines model for DividerPageWidget.Kind.
+type DividerPageWidgetKind string
+
 // EmptyWidgetConfig Exactly `{}`.
 type EmptyWidgetConfig = map[string]interface{}
 
@@ -3982,6 +4028,30 @@ type LoginRequest struct {
 	Password *string `json:"password,omitempty"`
 }
 
+// MarkdownPageWidget The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+type MarkdownPageWidget struct {
+	Config MarkdownWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID           `json:"id"`
+	Kind MarkdownPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// MarkdownPageWidgetKind defines model for MarkdownPageWidget.Kind.
+type MarkdownPageWidgetKind string
+
+// MarkdownWidgetConfig defines model for MarkdownWidgetConfig.
+type MarkdownWidgetConfig struct {
+	// Text Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+	Text string `json:"text"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -4111,7 +4181,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+// PageDefinition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
@@ -4200,7 +4270,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse` and compact `transactions` previews. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
+	// Definition A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, compact `transactions` previews, `markdown` text and `divider` rules. Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; Account and Account group one `account_summary` and one primary `account_register` in either order; Category, Category group, Tag and Tag group one `flow_report` and one unfiltered primary `transactions` preview in either order. These seven detail pages declare their URL `scope` and bind every widget to it with `{"source":"shell"}`. Overview and custom pages may fix a `scope` or read it from the URL, and bind previews to it or to their own fixed or URL scope; native lists omit both. List and detail widgets stay full width, and a page holds at most one editable widget (a list or a full browser). Omitted configuration fields and widget switches mean Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -6795,6 +6865,58 @@ func (t *PageWidget) FromSQLPageWidget(v SQLPageWidget) error {
 
 // MergeSQLPageWidget performs a merge with any union data inside the PageWidget, using the provided SQLPageWidget
 func (t *PageWidget) MergeSQLPageWidget(v SQLPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMarkdownPageWidget returns the union data inside the PageWidget as a MarkdownPageWidget
+func (t PageWidget) AsMarkdownPageWidget() (MarkdownPageWidget, error) {
+	var body MarkdownPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMarkdownPageWidget overwrites any union data inside the PageWidget as the provided MarkdownPageWidget
+func (t *PageWidget) FromMarkdownPageWidget(v MarkdownPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMarkdownPageWidget performs a merge with any union data inside the PageWidget, using the provided MarkdownPageWidget
+func (t *PageWidget) MergeMarkdownPageWidget(v MarkdownPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDividerPageWidget returns the union data inside the PageWidget as a DividerPageWidget
+func (t PageWidget) AsDividerPageWidget() (DividerPageWidget, error) {
+	var body DividerPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDividerPageWidget overwrites any union data inside the PageWidget as the provided DividerPageWidget
+func (t *PageWidget) FromDividerPageWidget(v DividerPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeDividerPageWidget performs a merge with any union data inside the PageWidget, using the provided DividerPageWidget
+func (t *PageWidget) MergeDividerPageWidget(v DividerPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

@@ -43,11 +43,13 @@ var widgetKinds = map[string]widgetKind{
 	"account_summary":  {decode: decodeEmptyConfig, inherits: []string{entityAccount}},
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
+	"divider":          {decode: decodeEmptyConfig},
 	"flow_report": {
 		decode:    decodeFlowReportConfig,
 		inherits:  []string{entityCategory, entityTag},
 		fixedHint: "fix its selection with its include and exclude Category and Tag selectors",
 	},
+	"markdown":       {decode: decodeMarkdownConfig},
 	"member_list":    {decode: decodeVisibleListConfig},
 	"month_pulse":    {decode: decodeEmptyConfig},
 	"recurring_list": {decode: decodeSearchListConfig},
@@ -67,6 +69,21 @@ func (emptyConfig) references() []reference { return nil }
 
 func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
+}
+
+// decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.
+func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+	if err := config.only("text"); err != nil {
+		return nil, err
+	}
+	text, err := config.text("text", true)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(*text) == "" {
+		return nil, invalid(config.field("text"), "must be nonblank Markdown text")
+	}
+	return emptyConfig{}, nil
 }
 
 // flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.

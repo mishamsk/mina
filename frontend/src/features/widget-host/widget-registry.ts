@@ -7,6 +7,7 @@ import {
 } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
+import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
 import { TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
@@ -33,7 +34,9 @@ export const widgetRegistry: WidgetRegistry = {
   account_summary: AccountSummaryWidget,
   balances: BalancesWidget,
   category_list: CategoryListWidget,
+  divider: DividerWidget,
   flow_report: FlowReportWidget,
+  markdown: MarkdownWidget,
   month_pulse: MonthPulseWidget,
   member_list: MemberListWidget,
   recurring_list: RecurringListWidget,

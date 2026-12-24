@@ -7,6 +7,7 @@
     "clsx": "^2.1.1",
     "idb": "8.0.3",
     "lucide-react": "^1.25.0",
+    "markdown-to-jsx": "9.12.0",
     "pixelarticons": "^2.2.0",
     "radix-ui": "^1.6.2",
     "react": "19.2.7",

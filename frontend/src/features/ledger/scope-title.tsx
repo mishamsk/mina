@@ -1,17 +1,23 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
 import type { ResolvedScope } from "@/models/page-definition";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import { FqnPath } from "./fqn-path";
 import { useLedgerLookupsResource } from "./use-transactions-resource";
 
-const path = (value: string) => (
+/** A path in frame colors; `full` shows every ancestor and keeps the leaf whole, as account group titles do. */
+const path = (value: string, full = false) => (
   <FqnPath
     value={value}
     ancestorClassName="text-[var(--frame-muted)]"
     className="text-2xl"
-    leafClassName="text-[var(--frame-foreground)]"
+    collapseAncestors={!full}
+    leafClassName={cn(
+      "text-[var(--frame-foreground)]",
+      full && value.includes(":") && "max-w-[calc(100%-2ch)] shrink-0",
+    )}
   />
 );
 
@@ -28,7 +34,8 @@ export const ScopeTitle = ({
 }) => {
   const lookups = useLedgerLookupsResource(scope?.scope_kind === "leaf");
   if (!scope) return fallback;
-  if (scope.scope_kind === "group") return path(scope.path);
+  if (scope.scope_kind === "group")
+    return path(scope.path, scope.entity_kind === "account");
   const snapshot = lookups.snapshot;
   const id = scope.id;
   switch (scope.entity_kind) {
