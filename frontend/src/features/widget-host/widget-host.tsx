@@ -71,11 +71,12 @@ interface HostPage {
 }
 
 /**
- * A `fill` widget shares the leftover height of a roomy screen-height page with every other one and reserves the
- * minimum its table keeps; compact shells use document flow. Other widgets keep their natural height.
+ * A `fill` widget shares the leftover height of a roomy screen-height page with every other one and never shrinks
+ * below what its content reserves, `--list-min-height` for its table beyond its heading and notices; compact shells
+ * use document flow. Other widgets keep their natural height.
  */
 const fillClassName =
-  "flex min-w-0 flex-col gap-6 roomy-shell:min-h-0 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem]";
+  "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem]";
 const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
 
 /**
@@ -134,6 +135,7 @@ const HostedWidget = ({
             : naturalClassName
       }
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
+      data-widget-fill={widget.fill ? "" : undefined}
       data-widget-id={widget.id}
       data-widget-primary={primary ? "" : undefined}
     >
