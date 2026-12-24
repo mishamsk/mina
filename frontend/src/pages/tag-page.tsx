@@ -1,4 +1,7 @@
+import { useMemo } from "react";
 import { useParams } from "react-router";
+
+import type { ResolvedScope } from "@/models/page-definition";
 
 import { EntityOverviewPage } from "./entity-overview-page";
 
@@ -10,18 +13,21 @@ const parsePositiveInteger = (
 };
 
 export const TagPage = () => {
-  const { tagId: tagIdParam } = useParams();
-  const tagId = parsePositiveInteger(tagIdParam);
+  const { tagId: rawId } = useParams();
+  const id = parsePositiveInteger(rawId);
+  const entity = useMemo<ResolvedScope | undefined>(
+    () =>
+      id === undefined
+        ? undefined
+        : { entity_kind: "tag", scope_kind: "leaf", id },
+    [id],
+  );
   return (
     <EntityOverviewPage
       pageId="tag"
       backHref="/tags"
       entityKindLabel="Tag"
-      request={
-        tagId
-          ? { entityId: tagId, entityKind: "tag", scopeKind: "leaf" }
-          : undefined
-      }
+      entity={entity}
     />
   );
 };

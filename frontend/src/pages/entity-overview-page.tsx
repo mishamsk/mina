@@ -1,168 +1,66 @@
-import { Reload } from "pixelarticons/react";
 import { Link } from "react-router";
 
-import type { EntityOverviewRequest } from "@/api";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader, pageHeaderProps } from "@/features/app-shell";
-import {
-  EntityFlowContext,
-  useEntityOverview,
-} from "@/features/entity-overviews";
-import { FqnPath, ReportPreviewContext } from "@/features/ledger";
+import { pageHeaderProps } from "@/features/app-shell";
+import { FlowReportSkeleton } from "@/features/entity-overviews";
 import { usePageDefinition } from "@/features/page-definitions";
-import { ReferenceDrilldownNotFound } from "@/features/reference";
-import { WidgetNotices } from "@/features/widget-host";
+import { ReferenceDrilldownSkeleton } from "@/features/reference";
+import type { ResolvedScope } from "@/models/page-definition";
 
-import { StoredPageWidgets } from "./stored-page-widgets";
+import { PageShell, StoredPage } from "./page-shell";
 
-interface EntityOverviewPageProps {
-  readonly pageId: string;
-  readonly backHref: string;
-  readonly entityKindLabel: "Category" | "Tag";
-  readonly request?: EntityOverviewRequest;
-}
-
-const OverviewSkeleton = () => (
-  <div className="space-y-6" aria-label="Loading entity overview">
-    <Skeleton className="h-20 w-full" />
-    <Skeleton className="h-[26rem] w-full" />
-    <Skeleton className="h-64 w-full" />
-  </div>
-);
-
+/** A Category or Tag report route: its page definition bound to the address's entity, or the invalid-address message. */
 export const EntityOverviewPage = ({
-  pageId,
   backHref,
+  entity,
   entityKindLabel,
-  request,
-}: EntityOverviewPageProps) => {
+  pageId,
+}: {
+  readonly backHref: string;
+  /** The entity the address names, or undefined when it is invalid. */
+  readonly entity: ResolvedScope | undefined;
+  readonly entityKindLabel: "Category" | "Tag";
+  readonly pageId: string;
+}) => {
   const page = usePageDefinition(pageId);
-  const flow =
-    page.status === "ready"
-      ? page.definition.widgets.find((widget) => widget.kind === "flow_report")
-      : undefined;
-  const definitionRequest = page.status === "ready" ? request : undefined;
-  const {
-    errorMessage,
-    loading,
-    notFound,
-    query,
-    report,
-    retry,
-    showNominal,
-    setFlowReportDataset,
-  } = useEntityOverview(definitionRequest, flow?.config, flow?.id);
+  const titleId = "entity-overview-title";
 
-  const definition = page.status === "ready" ? page.definition : undefined;
-  const entityKindPluralLabel =
-    entityKindLabel === "Category" ? "categories" : "tags";
-
-  return (
-    <section
-      className="flex flex-col gap-6 pb-8"
-      aria-labelledby="entity-overview-title"
-    >
-      <PageHeader
+  if (!entity) {
+    return (
+      <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
-        scopeId={
-          request && "entityId" in request ? request.entityId : undefined
-        }
-        title={
-          definition && !definition.header?.entity_title ? (
-            definition.title
-          ) : report ? (
-            <FqnPath
-              value={report.scope.fqn}
-              ancestorClassName="text-[var(--frame-muted)]"
-              className="text-2xl"
-              leafClassName="text-[var(--frame-foreground)]"
-            />
-          ) : (
-            entityKindLabel
-          )
-        }
-        titleId="entity-overview-title"
-        titleClassName="normal-case"
-      />
-      {!request ? (
+        title={entityKindLabel}
+        titleId={titleId}
+      >
         <div className="bg-card border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
           <h2 className="font-heading font-semibold uppercase">
             Invalid {entityKindLabel.toLowerCase()}
           </h2>
           <Button asChild className="mt-4" variant="outline">
-            <Link to={backHref}>Back to {entityKindPluralLabel}</Link>
+            <Link to={backHref}>
+              Back to {entityKindLabel === "Category" ? "categories" : "tags"}
+            </Link>
           </Button>
         </div>
-      ) : null}
-      {request && page.status !== "ready" ? (
-        <StoredPageWidgets resource={page} skeleton={<OverviewSkeleton />} />
-      ) : null}
-      {loading && !report ? <OverviewSkeleton /> : null}
-      {!report &&
-      (notFound || errorMessage) &&
-      page.status === "ready" &&
-      page.notices.length > 0 ? (
-        <WidgetNotices notices={page.notices} />
-      ) : null}
-      {notFound ? (
-        <ReferenceDrilldownNotFound
-          backHref={backHref}
-          backLabel={`Back to ${entityKindPluralLabel}`}
-          entityKindLabel={entityKindLabel}
-        />
-      ) : null}
-      {errorMessage && !report ? (
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            {entityKindLabel} overview could not be loaded.
-          </p>
-          <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button type="button" onClick={retry}>
-              <Reload aria-hidden="true" />
-              Retry
-            </Button>
-            {showNominal ? (
-              <Button type="button" variant="outline" onClick={showNominal}>
-                Show Nominal
-              </Button>
-            ) : null}
-            <Button asChild variant="outline">
-              <Link to={backHref}>Back</Link>
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {errorMessage && report ? (
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            {entityKindLabel} overview could not be refreshed.
-          </p>
-          <p className="text-muted-foreground mt-2 text-sm">{errorMessage}</p>
-          <Button className="mt-4" type="button" onClick={retry}>
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        </div>
-      ) : null}
+      </PageShell>
+    );
+  }
 
-      {report && query && request ? (
-        <EntityFlowContext
-          value={{ query, request, report, setFlowReportDataset }}
-        >
-          <ReportPreviewContext value={report}>
-            <StoredPageWidgets resource={page} />
-          </ReportPreviewContext>
-        </EntityFlowContext>
-      ) : null}
-    </section>
+  return (
+    <StoredPage
+      key={entity.scope_kind === "leaf" ? entity.id : entity.path}
+      entity={entity}
+      fallbackTitle={entityKindLabel}
+      reserveEyebrow
+      resource={page}
+      skeleton={
+        <>
+          <FlowReportSkeleton selected />
+          <ReferenceDrilldownSkeleton />
+        </>
+      }
+      titleId={titleId}
+    />
   );
 };

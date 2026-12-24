@@ -1,12 +1,14 @@
 import { Reload } from "pixelarticons/react";
-import { useContext } from "react";
 
-import { fetchEntityOverview, type HouseholdFlowDataset } from "@/api";
+import type { HouseholdFlowDataset } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isMissingScope, useBoundScope } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
+import { cn } from "@/lib/utils";
 import type {
   FlowReportWidgetConfig,
+  ResolvedScope,
   WidgetProps,
 } from "@/models/page-definition";
 import { widgetStateKey } from "@/store";
@@ -16,10 +18,13 @@ import {
   FlowReportVisualization,
   metricLabel,
 } from "./flow-report";
-import { EntityFlowContext, entityReportQuery } from "./use-entity-overview";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
-const FlowReportSkeleton = ({ selected }: { readonly selected: boolean }) => (
+export const FlowReportSkeleton = ({
+  selected,
+}: {
+  readonly selected: boolean;
+}) => (
   <div
     className="@container space-y-3"
     aria-label={
@@ -46,45 +51,22 @@ const FlowReportSkeleton = ({ selected }: { readonly selected: boolean }) => (
   </div>
 );
 
-export const FlowReportWidget = (
-  props: WidgetProps<FlowReportWidgetConfig>,
-) => {
-  const entity = useContext(EntityFlowContext);
-  if (props.scope?.source !== "shell")
-    return <HouseholdFlowWidget {...props} />;
-  // An inherited report without its route scope renders nothing rather than the household.
-  if (!entity) return null;
-  const { query, request, report, setFlowReportDataset } = entity;
+/** The household or selection report, or with a binding the Category or Tag it resolves to; unresolved, it renders nothing. */
+export const FlowReportWidget = ({
+  config,
+  pageId,
+  scope,
+  widgetId,
+}: WidgetProps<FlowReportWidgetConfig>) => {
+  const bound = useBoundScope(scope);
+  const entity = isMissingScope(bound) ? undefined : bound;
+  if (scope && !entity) return null;
   return (
-    <WidgetFrame
-      title={metricLabel(report.dataset)}
-      className="@container min-w-0 space-y-6"
-    >
-      <FlowReportTopLine dataset={report.dataset} />
-      <FlowReportVisualization
-        categoriesUnavailable={
-          request.entityKind === "category" && request.scopeKind === "leaf"
-        }
-        dataset={report.dataset}
-        load={async (selection) => {
-          const selectionQuery = entityReportQuery(props.config, selection);
-          const result = await fetchEntityOverview(request, selectionQuery);
-          return {
-            data: result.data?.dataset,
-            error: result.error,
-            commit: (dataset: HouseholdFlowDataset) => {
-              setFlowReportDataset(dataset, selectionQuery);
-            },
-          };
-        }}
-        request={query}
-        reportKey={JSON.stringify([
-          props.pageId,
-          props.widgetId,
-          report.scope.fqn,
-        ])}
-      />
-    </WidgetFrame>
+    <HouseholdFlowWidget
+      config={config}
+      entity={entity}
+      widgetKey={widgetStateKey(pageId, widgetId)}
+    />
   );
 };
 
@@ -127,21 +109,27 @@ const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
 
 const HouseholdFlowWidget = ({
   config,
-  pageId,
-  widgetId,
-}: WidgetProps<FlowReportWidgetConfig>) => {
-  const flow = useHouseholdFlowWidget(widgetStateKey(pageId, widgetId), config);
+  entity,
+  widgetKey,
+}: {
+  readonly config: FlowReportWidgetConfig;
+  readonly entity?: ResolvedScope;
+  readonly widgetKey: string;
+}) => {
+  const flow = useHouseholdFlowWidget(widgetKey, config, entity);
   const dataset = flow.snapshot?.dataset;
   const scope = dataset?.configuration.scope;
-  const selected = Object.keys(config).some(
-    (key) =>
-      key === "economic_intent" ||
-      key.startsWith("include_") ||
-      key.startsWith("exclude_"),
-  );
+  const selected =
+    entity !== undefined ||
+    Object.keys(config).some(
+      (key) =>
+        key === "economic_intent" ||
+        key.startsWith("include_") ||
+        key.startsWith("exclude_"),
+    );
   const intent = scope?.economic_intent;
   const heading =
-    dataset && scope
+    dataset && (scope || entity)
       ? metricLabel(dataset) +
         (intent ? (intent === "expense" ? " · Expenses" : " · Income") : "")
       : selected
@@ -151,11 +139,21 @@ const HouseholdFlowWidget = ({
   return (
     <WidgetFrame
       title={heading}
-      className="@container flex flex-col gap-3"
+      className={cn(
+        "@container flex min-w-0 flex-col",
+        entity ? "gap-6" : "gap-3",
+      )}
       data-testid="overview-flow-report"
     >
       {scope && <SelectionLists scope={scope} />}
-      {flow.errorMessage ? (
+      {flow.notFound ? (
+        <p
+          className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+          role="status"
+        >
+          {flow.errorMessage}
+        </p>
+      ) : flow.errorMessage ? (
         <div
           className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3"
           role="alert"
@@ -195,6 +193,11 @@ const HouseholdFlowWidget = ({
         <>
           <FlowReportTopLine dataset={dataset} />
           <FlowReportVisualization
+            categoriesUnavailable={
+              entity &&
+              entity.entity_kind === "category" &&
+              entity.scope_kind === "leaf"
+            }
             dataset={dataset}
             reportKey={flow.reportKey}
             request={flow.query}

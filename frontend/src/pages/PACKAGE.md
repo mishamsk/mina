@@ -12,7 +12,7 @@
 - Every route that reads a definition draws its `header`; `StoredPage` also owns the create commands its widgets register and, with `entity_title`, titles the page by its effective scope.
 - Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. Detail headers show the entity's identity while the definition asks for an entity title, and give a link's `{id}` the route's entity ID.
 - Account and group routes give `StoredPage` their validated ID or prefix as its entity, keyed by it so another account or group remounts the header and widgets, and reserve their default summary and register while definitions load.
-- Category and Tag headers share the overview read with the report and preview, displaying one loading or error state for that read. Category and Tag overview selections belong to the current entity, report widget ID and configuration.
+- Category and Tag routes only validate the address and render `StoredPage` with its entity, keyed by it; they read no overview and gate no widget.
 - Member reads the exact member by stable route ID before scoping transactions by that ID and displaying its current name; route changes abort obsolete reads and explicit list edits reuse the resolved identity. It waits for the current name and template together on bare re-entry.
 
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.

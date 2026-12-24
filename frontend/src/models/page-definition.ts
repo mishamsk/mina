@@ -78,7 +78,7 @@ export type TemplateListWidgetConfig = Readonly<
 
 export type EmptyWidgetConfig = Readonly<Record<string, never>>;
 
-/** Read-only recent lines link to Transactions on Overview and custom pages and open detail in place in full-width Category and Tag previews. */
+/** Read-only newest lines: `compact` (default) links to Transactions, and `table` opens detail in place from its Category or Tag overview. */
 export type TransactionsPreviewConfig =
   Readonly<TransactionsPreviewWidgetConfig>;
 

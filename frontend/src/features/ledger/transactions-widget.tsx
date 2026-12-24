@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { Link } from "react-router";
 
-import type { HouseholdFlowEntityResponse, Member, Transaction } from "@/api";
+import type { Member, Transaction } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -310,9 +310,6 @@ const TransactionsPreview = ({
 };
 
 export const MemberScopeContext = createContext<Member | undefined>(undefined);
-export const ReportPreviewContext = createContext<
-  HouseholdFlowEntityResponse | undefined
->(undefined);
 
 /** A preview whose URL input is missing keeps its heading and shows only the notice naming that input. */
 const MissingScopePreview = ({
@@ -326,17 +323,16 @@ const MissingScopePreview = ({
 );
 
 /**
- * The `transactions` kind; mounts only the configured form and its data. A preview whose binding resolves to an
- * entity, fixed or from the page address, its own or the page scope it inherits, loads its own narrowed rows; one
- * missing its URL input shows a notice instead. Other `shell` widgets read the route's member or report. A bound
- * widget without its entity never renders unscoped rows.
+ * The `transactions` kind; mounts only the configured form and its data. A compact preview whose binding resolves to
+ * an entity, fixed or from the page address, its own or the page scope it inherits, loads its own narrowed rows; a
+ * `table` preview reads its Category or Tag overview. One missing its URL input shows a notice instead. A `shell` full
+ * browser reads the route's member. A bound widget without its entity never renders unscoped rows.
  */
 export const TransactionsWidget = ({
   config,
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const member = useContext(MemberScopeContext);
-  const report = useContext(ReportPreviewContext);
   const resolved = useBoundScope(props.scope);
   const inherited = props.scope?.source === "shell";
   if (config.form === "full") {
@@ -351,15 +347,15 @@ export const TransactionsWidget = ({
     ) : null;
   }
   if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;
-  if (!props.scope || resolved)
-    return (
-      <TransactionsPreview config={config} resolved={resolved} {...props} />
-    );
-  return inherited && report ? (
-    <ReportPreview
-      report={report}
-      limit={config.limit}
-      widgetId={props.widgetId}
-    />
+  if (config.style === "table")
+    return resolved ? (
+      <ReportPreview
+        entity={resolved}
+        limit={config.limit}
+        widgetId={props.widgetId}
+      />
+    ) : null;
+  return !props.scope || resolved ? (
+    <TransactionsPreview config={config} resolved={resolved} {...props} />
   ) : null;
 };
