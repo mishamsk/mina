@@ -73,7 +73,7 @@ Step 7 of the [lego pages design](2026-12-23-lego-pages.md), which owns the cont
 - A control response commits under the key of the query it answered and moves only that widget's session, as household reports do. Two reports that start equal therefore diverge without replacing each other's result, and a preview keeps its rows.
 - A report bound to its page's entity keeps its selection for the visit. Leaving the page or changing the entity drops that selection and the overview snapshots no mounted widget shows, so the next visit reads fresh and starts from the configuration. Household and selection reports keep their session rules.
 - `refreshHouseholdFlowWidgets`, which already runs after every mutation and inflation-index load, also reloads in place every overview snapshot a mounted report or preview shows. It never bootstraps one. Keep the bookkeeping inside `features/entity-overviews`.
-- An address whose entity the server does not know shows each widget's error with Retry, and the title falls back to the page title.
+- An address whose entity the server does not know shows each widget's not-found notice without Retry, and the title falls back to the page title.
 
 ### Routes
 
