@@ -219,18 +219,37 @@ func describeKind(kind string, config widgetConfig) string {
 
 var headerEditors = []string{"transaction", "template", "recurring"}
 
-// decodeHeader reads the optional page header and its optional action.
+// decodeHeader reads the optional page header: eyebrow, help, an entity title, which needs a page scope, and an action.
 func decodeHeader(root object, page decodedPage) (*Header, error) {
 	header, ok, err := root.optionalObject("header")
 	if err != nil || !ok {
 		return nil, err
 	}
-	if err := header.only("action"); err != nil {
+	if err := header.only("eyebrow", "help", "entity_title", "action"); err != nil {
 		return nil, err
+	}
+	decoded := &Header{}
+	for _, field := range []struct {
+		key   string
+		value **string
+	}{{"eyebrow", &decoded.Eyebrow}, {"help", &decoded.Help}} {
+		if _, ok := header.values[field.key]; ok {
+			text, err := header.plainText(field.key)
+			if err != nil {
+				return nil, err
+			}
+			*field.value = &text
+		}
+	}
+	if decoded.EntityTitle, err = header.boolean("entity_title"); err != nil {
+		return nil, err
+	}
+	if decoded.EntityTitle != nil && *decoded.EntityTitle && page.Scope == nil {
+		return nil, invalid("header.entity_title", "needs a page scope")
 	}
 	action, ok, err := header.optionalObject("action")
 	if err != nil || !ok {
-		return &Header{}, err
+		return decoded, err
 	}
 	if err := action.only("label", "target"); err != nil {
 		return nil, err
@@ -243,11 +262,12 @@ func decodeHeader(root object, page decodedPage) (*Header, error) {
 	if err != nil {
 		return nil, err
 	}
-	decoded, err := decodeActionTarget(target, page)
+	actionTarget, err := decodeActionTarget(target, page)
 	if err != nil {
 		return nil, err
 	}
-	return &Header{Action: &HeaderAction{Label: label, Target: decoded}}, nil
+	decoded.Action = &HeaderAction{Label: label, Target: actionTarget}
+	return decoded, nil
 }
 
 // decodeActionTarget reads exactly one of an app editor, the create command of a management list on the page, or an
@@ -275,6 +295,9 @@ func decodeActionTarget(target object, page decodedPage) (ActionTarget, error) {
 		decoded.Editor, err = text("editor", func(editor string) bool { return slices.Contains(headerEditors, editor) }, "must be transaction, template or recurring")
 	case "link":
 		decoded.Link, err = text("link", validLink, "must be an in-app path starting with / or an https URL")
+		if err == nil && strings.Contains(*decoded.Link, "{id}") && (page.Scope == nil || page.Scope.ScopeKind != scopeLeaf) {
+			err = invalid(target.field("link"), "uses {id}, which needs a page scope naming one entity")
+		}
 	default:
 		err = decoded.decodeWidgetTarget(target, page)
 	}

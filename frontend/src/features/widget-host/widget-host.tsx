@@ -1,12 +1,11 @@
 import { WarningDiamond } from "pixelarticons/react";
-import { type ComponentType, useContext, useMemo } from "react";
+import { type ComponentType, useContext } from "react";
 
 import type { PageNotice, PageScope } from "@/api";
 import { InPlaceTableControlsContext } from "@/components/mobile-table-controls";
 import {
   type PageHeaderSlots,
   PageHeaderSlotsContext,
-  PageTitleSlotContext,
 } from "@/features/app-shell";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
@@ -65,11 +64,10 @@ export const WidgetNotices = ({
   </ul>
 );
 
-/** What the page offers its widgets: header slots for the primary, the title slot for shell-bound widgets. */
+/** What the page offers its widgets: the header toolbar slot for the primary. */
 interface HostSlots {
   readonly header: PageHeaderSlots | undefined;
   readonly primary: string | undefined;
-  readonly title: HTMLElement | null | undefined;
 }
 
 /**
@@ -102,28 +100,23 @@ const HostedWidget = ({
     WidgetProps<PageWidget["config"]>
   >;
   const primary = widget.id === slots.primary;
-  const showAdd = widget.show_add ?? true;
-  const showHeader = widget.show_header ?? true;
-  const switches = useMemo(
-    () => ({ showAdd, showHeader }),
-    [showAdd, showHeader],
-  );
   const rendered = (
     <PageHeaderSlotsContext value={primary ? slots.header : undefined}>
-      <PageTitleSlotContext
-        value={widget.scope?.source === "shell" ? slots.title : undefined}
-      >
-        <InPlaceTableControlsContext value={!primary}>
-          <WidgetSwitchesContext value={switches}>
-            <Widget
-              config={widget.config}
-              pageId={pageId}
-              scope={widget.scope}
-              widgetId={widget.id}
-            />
-          </WidgetSwitchesContext>
-        </InPlaceTableControlsContext>
-      </PageTitleSlotContext>
+      <InPlaceTableControlsContext value={!primary}>
+        <WidgetSwitchesContext
+          value={{
+            showAdd: widget.show_add ?? true,
+            showHeader: widget.show_header ?? true,
+          }}
+        >
+          <Widget
+            config={widget.config}
+            pageId={pageId}
+            scope={widget.scope}
+            widgetId={widget.id}
+          />
+        </WidgetSwitchesContext>
+      </InPlaceTableControlsContext>
     </PageHeaderSlotsContext>
   );
   const widgetNotices =
@@ -219,7 +212,6 @@ export const WidgetHost = ({
   const slots = {
     header: useContext(PageHeaderSlotsContext),
     primary: definition.primary_widget,
-    title: useContext(PageTitleSlotContext),
   };
   return (
     <PrimaryWidgetContext value={definition.primary_widget}>

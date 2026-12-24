@@ -29,9 +29,13 @@ type Definition struct {
 	Widgets       []Widget `json:"widgets"`
 }
 
-// Header is the page header's configuration beside its title. Action is nil when the header has no button.
+// Header is the page header's configuration beside its title: plain-text eyebrow and help, whether the title shows the
+// page scope's entity, and one button. Each is nil when omitted.
 type Header struct {
-	Action *HeaderAction `json:"action,omitempty"`
+	Eyebrow     *string       `json:"eyebrow,omitempty"`
+	Help        *string       `json:"help,omitempty"`
+	EntityTitle *bool         `json:"entity_title,omitempty"`
+	Action      *HeaderAction `json:"action,omitempty"`
 }
 
 // HeaderAction is the page header's one button: a label and what pressing it does.

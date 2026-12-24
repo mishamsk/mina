@@ -63,6 +63,7 @@ export {
   moreTransactionPartsLabel,
   transactionPartsLabel,
 } from "./mixed-sentinel";
+export { ScopeTitle } from "./scope-title";
 export { TagChip } from "./tag-chip";
 export {
   TransactionDetailContent,

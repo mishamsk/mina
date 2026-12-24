@@ -46,15 +46,11 @@ func editorKind(kind string, config widgetConfig) bool {
 	return full || slices.Contains(editorListKinds, kind)
 }
 
-func editor(page decodedPage, index int) bool {
-	return editorKind(page.Widgets[index].Kind, page.configs[index])
-}
-
 // checkEditors rejects a second editable widget on any page, independently of which pages admit an editor at all.
 func checkEditors(page decodedPage) error {
 	first := -1
 	for index := range page.Widgets {
-		if !editor(page, index) {
+		if !editorKind(page.Widgets[index].Kind, page.configs[index]) {
 			continue
 		}
 		if first >= 0 {

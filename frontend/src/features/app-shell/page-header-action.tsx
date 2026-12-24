@@ -5,86 +5,81 @@ import type { PageHeaderAction as Action } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { captureTransactionEntryLaunchContext } from "@/features/ledger";
-import {
-  type CreateCommand,
-  createCommandMarker,
-} from "@/features/widget-frame";
+import type { CreateCommand } from "@/features/widget-frame";
 import {
   openNewRecurringDefinitionEditor,
   openNewTemplateEditor,
   openTransactionEntryPanel,
 } from "@/store";
 
+const openEditor = {
+  recurring: openNewRecurringDefinitionEditor,
+  template: openNewTemplateEditor,
+  transaction: () => {
+    openTransactionEntryPanel(
+      undefined,
+      captureTransactionEntryLaunchContext(),
+    );
+  },
+};
+
 /**
- * A page's configured header button. Editor targets open a new item with the launches `n`, the palette and each
- * list's own button use; widget targets press that widget's registered create command; links draw as outline links.
+ * A page's configured header button. A link draws as an outline link, with `{id}` standing for the page scope entity's
+ * ID and nothing drawn until it is known. Editor and widget targets draw as one New button that the editors fall back
+ * to: an editor opens a new item as `n`, the palette and each list's own button do, and a widget target presses that
+ * widget's registered create command.
  */
 export const PageHeaderAction = ({
   action: { label, target },
   commands,
+  scopeId,
 }: {
   readonly action: Action;
   readonly commands?: ReadonlyMap<string, CreateCommand>;
+  readonly scopeId?: number;
 }) => {
-  if ("link" in target)
+  if ("link" in target) {
+    if (target.link.includes("{id}") && scopeId === undefined) return null;
+    const link = target.link.replaceAll(
+      "{id}",
+      encodeURIComponent(String(scopeId)),
+    );
     return (
       <Button asChild variant="outline">
-        {target.link.startsWith("/") ? (
-          <Link to={target.link}>{label}</Link>
+        {link.startsWith("/") ? (
+          <Link to={link}>{label}</Link>
         ) : (
-          <a href={target.link}>{label}</a>
+          <a href={link}>{label}</a>
         )}
       </Button>
     );
-  const content = (
-    <>
+  }
+  const create =
+    "widget" in target
+      ? commands?.get(target.widget)
+      : openEditor[target.editor];
+  const button = (
+    <Button
+      type="button"
+      disabled={!create}
+      data-entry-modal-restore-target=""
+      data-template-editor-restore-target=""
+      data-widget-slot-for={"widget" in target ? target.widget : undefined}
+      onClick={(event) => create?.(event.currentTarget)}
+    >
       <Plus aria-hidden="true" />
       {label}
-    </>
+    </Button>
   );
-  if ("widget" in target) {
-    const create = commands?.get(target.widget);
-    return (
-      <Button
-        type="button"
-        disabled={!create}
-        data-widget-slot-for={target.widget}
-        {...{ [createCommandMarker]: target.widget }}
-        onClick={(event) => create?.(event.currentTarget)}
-      >
-        {content}
-      </Button>
-    );
-  }
-  if (target.editor !== "transaction") {
-    const open =
-      target.editor === "template"
-        ? openNewTemplateEditor
-        : openNewRecurringDefinitionEditor;
-    return (
-      <Button type="button" onClick={(event) => open(event.currentTarget)}>
-        {content}
-      </Button>
-    );
-  }
-  return (
+  return "editor" in target && target.editor === "transaction" ? (
     <Tooltip
       asChild
       hoverOnly
       label={`${label} · n (outside text fields and overlays)`}
     >
-      <Button
-        type="button"
-        data-entry-modal-restore-target
-        onClick={() => {
-          openTransactionEntryPanel(
-            undefined,
-            captureTransactionEntryLaunchContext(),
-          );
-        }}
-      >
-        {content}
-      </Button>
+      {button}
     </Tooltip>
+  ) : (
+    button
   );
 };

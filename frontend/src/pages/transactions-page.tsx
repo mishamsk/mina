@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 
-import { PageHelp } from "@/components/page-help";
-import { PageHeader, PageHeaderSlotsContext } from "@/features/app-shell";
+import {
+  PageHeader,
+  pageHeaderProps,
+  PageHeaderSlotsContext,
+} from "@/features/app-shell";
 import { ReferenceDrilldownSkeleton } from "@/features/reference";
-import { PageCommandsContext, usePageCommands } from "@/features/widget-frame";
 import { setLastTransactionsPageSearch } from "@/store";
 
 import {
@@ -23,11 +25,7 @@ export const TransactionsPage = () => {
   // The toolbar slot exists only for a primary widget to fill; without one the widgets render their controls inline.
   const offersHeaderSlots = definition?.primary_widget !== undefined;
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
-  const headerSlots = useMemo(
-    () => ({ actions: null, toolbar: toolbarSlot }),
-    [toolbarSlot],
-  );
-  const [commands, setCommands] = usePageCommands();
+  const headerSlots = useMemo(() => ({ toolbar: toolbarSlot }), [toolbarSlot]);
 
   useEffect(() => {
     setLastTransactionsPageSearch(location.search);
@@ -48,15 +46,8 @@ export const TransactionsPage = () => {
             : undefined
         }
         titleId="transactions-title"
-        eyebrow="Ledger"
-        help={
-          <PageHelp label="Transactions help">
-            Read-only transaction lines open full detail on click, Enter, or
-            Space. Edit mode adds quick changes and eligible amount inputs.
-          </PageHelp>
-        }
-        action={definition?.header?.action}
-        commands={commands}
+        {...pageHeaderProps(definition?.header, definition?.title)}
+        reserveEyebrow={page.status === "loading"}
         toolbarLoading={page.status === "loading"}
         toolbar={
           offersHeaderSlots ? (
@@ -69,16 +60,14 @@ export const TransactionsPage = () => {
         }
       />
 
-      <PageCommandsContext value={setCommands}>
-        <PageHeaderSlotsContext
-          value={offersHeaderSlots ? headerSlots : undefined}
-        >
-          <StoredPageWidgets
-            resource={page}
-            skeleton={<ReferenceDrilldownSkeleton />}
-          />
-        </PageHeaderSlotsContext>
-      </PageCommandsContext>
+      <PageHeaderSlotsContext
+        value={offersHeaderSlots ? headerSlots : undefined}
+      >
+        <StoredPageWidgets
+          resource={page}
+          skeleton={<ReferenceDrilldownSkeleton />}
+        />
+      </PageHeaderSlotsContext>
     </section>
   );
 };
