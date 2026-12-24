@@ -12,10 +12,7 @@ import {
   readLiveSearchParams,
   readTransactionAnchorDateFromSearchParams,
 } from "./transaction-page-position";
-import {
-  loadedTransactionPreviewTransactions,
-  pagePreviewParams,
-} from "./use-transaction-preview-resource";
+import { loadedPagePreviewTransactions } from "./use-transaction-preview-resource";
 
 const currentRegisterRecords = () => {
   const accountsSnapshot = getAccountsSnapshot();
@@ -52,14 +49,13 @@ const currentRegisterRecords = () => {
   };
 };
 
-/** This page's loaded compact previews in widget then row order, each transaction once, up to 12. */
+/** This page's loaded previews in widget then row order, each transaction once, up to 12. */
 const storedPageRecentTransactions = (pageId: string) => {
-  const previews = pagePreviewParams(
+  const seen = new Set<number>();
+  return loadedPagePreviewTransactions(
     getPagesSnapshot().records[pageId]?.record?.definition,
     readLiveSearchParams(),
-  );
-  const seen = new Set<number>();
-  return loadedTransactionPreviewTransactions(previews)
+  )
     .filter((transaction) => {
       if (seen.has(transaction.transaction_id)) {
         return false;

@@ -516,7 +516,7 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 	if binding.Source == scopeSourceShell && detailTemplate(pageID) {
 		takes := spec.inherits
 		if _, enabled := hosts[pageID]; enabled {
-			takes = spec.binds
+			takes = slices.Concat(spec.inherits, spec.binds)
 		}
 		if !slices.Contains(takes, page.EntityKind) {
 			return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))

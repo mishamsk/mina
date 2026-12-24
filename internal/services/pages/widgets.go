@@ -22,8 +22,8 @@ const maxPreviewLimit = 8
 // widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
 	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
-	// inherits lists the entity kinds the kind inherits from the shell of a detail template that takes no read-only
-	// widgets.
+	// inherits lists the entity kinds the kind inherits from a detail template's shell, beside binds on one that takes
+	// read-only widgets.
 	inherits []string
 	// binds lists the entity kinds the kind takes from its own fixed or URL binding, and from the shell on Overview,
 	// custom pages and the detail templates that take read-only widgets.
@@ -304,7 +304,8 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
-// transactionsPreviewConfig is the compact read-only list of the newest matching lines.
+// transactionsPreviewConfig is a read-only list of the newest matching lines: compact, its own read narrowed by an
+// optional filter, or table, the shared transaction table of its Category or Tag overview read.
 type transactionsPreviewConfig struct {
 	expression transactions.FilterExpression
 }
@@ -320,7 +321,7 @@ func decodeTransactionsConfig(config object, scope *Scope, now time.Time) (widge
 	if *form != "preview" {
 		return nil, invalid(config.field("form"), "must be preview or full")
 	}
-	if err := config.only("form", "limit", "filter"); err != nil {
+	if err := config.only("form", "limit", "filter", "style"); err != nil {
 		return nil, err
 	}
 	limit, err := config.integer("limit", true)
@@ -330,9 +331,23 @@ func decodeTransactionsConfig(config object, scope *Scope, now time.Time) (widge
 	if *limit < 1 || *limit > maxPreviewLimit {
 		return nil, invalid(config.field("limit"), fmt.Sprintf("must be between 1 and %d", maxPreviewLimit))
 	}
+	style, err := config.text("style", false)
+	if err != nil {
+		return nil, err
+	}
+	table := style != nil && *style == "table"
+	switch {
+	case style != nil && *style != "compact" && !table:
+		return nil, invalid(config.field("style"), "must be compact or table")
+	case table && (scope == nil || (scope.EntityKind != entityCategory && scope.EntityKind != entityTag)):
+		return nil, invalid(config.field("style"), "table needs a scope binding that resolves to a Category or Tag")
+	}
 	filter, err := config.text("filter", false)
 	if err != nil || filter == nil {
 		return transactionsPreviewConfig{}, err
+	}
+	if table {
+		return nil, invalid(config.field("filter"), "is not supported by a table preview")
 	}
 	expression, err := transactions.ParseFilter(*filter, now)
 	if err != nil {

@@ -7,10 +7,12 @@ import type {
   AccountBalance,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
+  HouseholdFlowScope,
   SqlWidgetResult,
   Transaction,
   TransactionMonthTotalsResponse,
 } from "@/api";
+import type { ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
 
 import { createSelectors } from "./selectors";
@@ -24,8 +26,11 @@ export interface BalancesSnapshot {
   readonly balanceRows: readonly BalanceRow[];
 }
 
+/** A flow report, or a Category or Tag overview as returned with its scope and newest transactions. */
 export interface HouseholdFlowSnapshot {
   readonly dataset: HouseholdFlowDataset;
+  readonly scope?: HouseholdFlowScope;
+  readonly transactions?: readonly Transaction[];
 }
 
 export interface MonthPulseSnapshot {
@@ -54,13 +59,19 @@ export interface WidgetResource<TSnapshot> {
   readonly generation: number;
   readonly loadedMonth: string | undefined;
   readonly loading: boolean;
+  /** The failed read named nothing the server knows, so retrying cannot help. */
+  readonly notFound: boolean;
   readonly snapshot: TSnapshot | undefined;
 }
 
-/** Household flow session state for one page widget: its configuration and the person's control changes. */
+/** Flow report session state for one page widget: its configuration, its entity and the person's control changes. */
 export interface HouseholdFlowWidgetSession {
   readonly config: HouseholdFlowReportQuery;
   readonly controls: HouseholdFlowReportQuery | undefined;
+  /** The Category or Tag the report is bound to; a household or selection report has none. */
+  readonly entity?: ResolvedScope;
+  /** Identifies an entity report's visit, so a response requested in an earlier one is dropped. */
+  readonly visit?: number;
   /** The settled report the widget last displayed; a newly opened widget has none. */
   readonly displayed?: HouseholdFlowDataset;
 }
@@ -100,6 +111,7 @@ const emptyWidgetResource: WidgetResource<never> = {
   generation: 0,
   loadedMonth: undefined,
   loading: false,
+  notFound: false,
   snapshot: undefined,
 };
 
@@ -145,6 +157,7 @@ export const useWidgetResourceView = <TKind extends WidgetResourceKind>(
       return {
         errorMessage: resource.errorMessage,
         loading: resource.loading,
+        notFound: resource.notFound,
         snapshot: resource.snapshot,
       };
     }),
@@ -190,6 +203,7 @@ export const setWidgetResourceLoading = (
       errorMessage: undefined,
       generation,
       loading: true,
+      notFound: false,
     }),
     "setWidgetResourceLoading",
   );
@@ -217,6 +231,7 @@ export const setWidgetResource = <TKind extends WidgetResourceKind>(
                 : resource.generation,
             loadedMonth: localYearMonth(),
             loading: false,
+            notFound: false,
             snapshot,
           },
     "setWidgetResource",
@@ -229,6 +244,7 @@ export const setWidgetResourceError = (
   key: string,
   errorMessage: string,
   generation: number,
+  notFound = false,
 ): void => {
   updateWidgetResource(
     kind,
@@ -236,7 +252,7 @@ export const setWidgetResourceError = (
     (resource) =>
       generation !== resource.generation
         ? undefined
-        : { ...resource, errorMessage, loading: false },
+        : { ...resource, errorMessage, loading: false, notFound },
     "setWidgetResourceError",
   );
 };

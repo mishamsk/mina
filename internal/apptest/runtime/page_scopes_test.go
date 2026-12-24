@@ -60,7 +60,7 @@ func TestURLPageScopesRoundTripWithoutStoredTargets(t *testing.T) {
 func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
-	groceries := client.Scenario().Category("Food:Groceries").CategoryId
+	client.Scenario().Category("Food:Groceries")
 	client.Scenario().Tag("Trips:Summer")
 	const valid = `{"id":"custom_scoped","title":"Scoped","widgets":[{"id":"w","kind":"balances","config":{}}]}`
 	putPage(t, client, "custom_scoped", valid)
@@ -98,7 +98,7 @@ func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 		{name: "fixed shell on a list page", id: "transactions", body: `{"id":"transactions","title":"Transactions","scope":` + fixedFood + `,"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","config":{"form":"full"}}]}`, fragment: `scope: is not supported on page "transactions"`},
 		{name: "binding on a list page", id: "transactions", body: `{"id":"transactions","title":"Transactions","primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":` + fixedFood + `,"config":{"form":"full"}}]}`, fragment: `widgets[0].scope: is not supported on page "transactions"`},
 		{name: "fixed shell on a detail page", id: "tag", body: `{"id":"tag","title":"Tag","scope":{"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`, fragment: "scope.source: must be url"},
-		{name: "fixed preview on a detail page", id: "category", body: fmt.Sprintf(`{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"fixed","entity_kind":"category","scope_kind":"leaf","id":%d},"config":{"form":"preview","limit":8}}]}`, groceries), fragment: "widgets[1].scope.source: must be shell"},
+		{name: "URL preview on a detail page", id: "category", body: `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"config":{"form":"preview","limit":8}}]}`, fragment: "widgets[1].scope.source: must be shell or fixed"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			id := testCase.id

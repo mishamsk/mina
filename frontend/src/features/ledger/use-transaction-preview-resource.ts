@@ -6,7 +6,9 @@ import {
   fetchMissingAccounts,
   fetchTransactionPage,
   type PageDefinition,
+  type Transaction,
 } from "@/api";
+import { loadedFlowRead } from "@/features/entity-overviews";
 import { boundScope, isMissingScope } from "@/features/page-scope";
 import type {
   ResolvedScope,
@@ -127,20 +129,29 @@ export const transactionPreviewParams = (
 };
 
 /**
- * The requests of one page's compact previews in widget order, with URL inputs read from `urlInputs`; a binding that
- * names no entity loads none.
+ * One page's previews in widget order with the entity each binding resolves to, URL inputs read from `urlInputs`; a
+ * binding that names no entity yields none.
  */
-export const pagePreviewParams = (
+const pagePreviews = (
   definition: PageDefinition | undefined,
   urlInputs: URLSearchParams,
-): TransactionPreviewParams[] =>
+) =>
   (definition?.widgets ?? []).flatMap((widget) => {
     if (widget.kind !== "transactions" || widget.config.form !== "preview")
       return [];
     const scope = boundScope(widget.scope, definition?.scope, urlInputs);
     if (isMissingScope(scope) || (widget.scope && !scope)) return [];
-    return [transactionPreviewParams(widget.config, scope)];
+    return [{ config: widget.config, scope }];
   });
+
+/** The requests of one page's compact previews in widget order. */
+export const pagePreviewParams = (
+  definition: PageDefinition | undefined,
+  urlInputs: URLSearchParams,
+): TransactionPreviewParams[] =>
+  pagePreviews(definition, urlInputs).flatMap(({ config, scope }) =>
+    config.style === "table" ? [] : [transactionPreviewParams(config, scope)],
+  );
 
 /**
  * How many mounted previews show each snapshot key. A preview bound to a detail route's entity, which its stored
@@ -178,15 +189,25 @@ export const refreshTransactionPreviews = async (): Promise<void> => {
   );
 };
 
-/** Transactions held by the loaded snapshots of the given previews, in preview then row order. */
-export const loadedTransactionPreviewTransactions = (
-  previews: readonly TransactionPreviewParams[],
-) =>
-  previews.flatMap(
-    (params) =>
-      getWidgetsSnapshot().resources.transactionPreview[
-        transactionPreviewKey(params)
-      ]?.snapshot?.transactions ?? [],
+/**
+ * Transactions one page's loaded previews show, in widget then row order: a compact preview's own snapshot, and a
+ * `table` preview's overview rows up to its limit.
+ */
+export const loadedPagePreviewTransactions = (
+  definition: PageDefinition | undefined,
+  urlInputs: URLSearchParams,
+): readonly Transaction[] =>
+  pagePreviews(definition, urlInputs).flatMap(({ config, scope }) =>
+    config.style === "table"
+      ? ((scope &&
+          loadedFlowRead({ entity: scope, query: {} })?.transactions?.slice(
+            0,
+            config.limit,
+          )) ??
+        [])
+      : (getWidgetsSnapshot().resources.transactionPreview[
+          transactionPreviewKey(transactionPreviewParams(config, scope))
+        ]?.snapshot?.transactions ?? []),
   );
 
 export const retryTransactionPreview = (

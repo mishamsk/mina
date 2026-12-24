@@ -6,13 +6,15 @@ import {
   getCategory,
   getMember,
   getTag,
-  type HouseholdFlowEntityResponse,
   type Transaction,
 } from "@/api";
+import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
+import { useFlowRead } from "@/features/entity-overviews";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
+import type { ResolvedScope } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
   emptyTransactionFilters,
@@ -34,28 +36,34 @@ const noop = () => undefined;
 const noopAsync = () => Promise.resolve();
 
 /**
- * A Category or Tag report's read-only preview. Its detail overlay key is scoped by widget, so only the page's primary
- * preview owns the bare `transaction` parameter.
+ * A `table` preview: the newest lines of its Category or Tag overview, read through the shared overview snapshot,
+ * with read-only detail in place. Its detail key is scoped by widget, so only the page's primary owns the bare
+ * `transaction` parameter.
  */
 export const ReportPreview = ({
+  entity,
   limit,
-  report,
   widgetId,
 }: {
+  readonly entity: ResolvedScope;
   readonly limit: number;
-  readonly report: HouseholdFlowEntityResponse;
   readonly widgetId: string;
 }) => {
+  const overview = useFlowRead({ entity, query: {} });
+  const snapshot = overview.snapshot;
   const transactions = useMemo(
-    () => report.transactions.slice(0, limit),
-    [report.transactions, limit],
+    () => snapshot?.transactions?.slice(0, limit),
+    [snapshot?.transactions, limit],
   );
-  const filters = withTransactionFilterEntityScope(
-    emptyTransactionFilters,
-    report.scope.entity_kind,
-    report.scope.fqn,
-    report.scope.scope_kind === "group",
-  );
+  const scope = snapshot?.scope;
+  const filters = scope
+    ? withTransactionFilterEntityScope(
+        emptyTransactionFilters,
+        scope.entity_kind,
+        scope.fqn,
+        scope.scope_kind === "group",
+      )
+    : emptyTransactionFilters;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const lookups = useLedgerLookupsResource();
@@ -143,11 +151,13 @@ export const ReportPreview = ({
       variant="table"
       description="Newest matching active transactions through today"
       trailing={
-        <Button asChild variant="outline">
-          <Link to={`/transactions?${transactionsParams.toString()}`}>
-            Transactions
-          </Link>
-        </Button>
+        scope ? (
+          <Button asChild variant="outline">
+            <Link to={`/transactions?${transactionsParams.toString()}`}>
+              Transactions
+            </Link>
+          </Button>
+        ) : undefined
       }
       className="flex flex-col gap-3"
       data-transaction-detail-restore-target
@@ -155,50 +165,66 @@ export const ReportPreview = ({
       data-testid="entity-overview-transactions"
       tabIndex={-1}
     >
-      <TransactionBrowser
-        amountDisplayMode="native"
-        preview
-        editMode={false}
-        errorMessage={undefined}
-        hasNextPage={false}
-        loading={false}
-        lookups={lookups.snapshot}
-        onConfirmExpectedTransaction={noopAsync}
-        onChangeTransactionLifecycle={noopAsync}
-        onClearSelection={noop}
-        onFilterCategory={(categoryId) => {
-          void addPreviewFilter("category", categoryId);
-        }}
-        onFilterMember={(memberId) => {
-          void addPreviewFilter("member", memberId);
-        }}
-        onFilterTag={(tagId) => {
-          void addPreviewFilter("tag", tagId);
-        }}
-        onDeleteTransaction={noopAsync}
-        onDismissExpectedTransaction={noopAsync}
-        onNextPage={noop}
-        onOpenTransaction={detail.openTransactionDetail}
-        onPageSizeChange={noop}
-        onPreviousPage={noop}
-        onRetryRefresh={retryLookups}
-        onPostTransaction={noopAsync}
-        onSetEditMode={noop}
-        onExtendSelection={noop}
-        onSelectPage={noop}
-        onTogglePageSelection={noop}
-        onToggleSelection={noop}
-        onUpdateTransactionAmount={() => Promise.resolve(false)}
-        onUpdateTransactionsEditRecordState={noopAsync}
-        page={1}
-        pageSize={limit}
-        refreshErrorMessage={lookups.errorMessage}
-        selectableTransactions={new Map()}
-        selectedTransactionIds={new Set()}
-        selectedTransactions={selectedTransactions}
-        totalCount={transactions.length}
-        transactions={transactions}
-      />
+      {overview.notFound ? (
+        <p
+          className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+          role="status"
+        >
+          {overview.errorMessage}
+        </p>
+      ) : overview.errorMessage ? (
+        <ErrorState
+          message="Recent transactions could not be loaded."
+          details={overview.errorMessage}
+          onRetry={() => void overview.retry()}
+        />
+      ) : null}
+      {snapshot || !overview.errorMessage ? (
+        <TransactionBrowser
+          amountDisplayMode="native"
+          preview
+          editMode={false}
+          errorMessage={undefined}
+          hasNextPage={false}
+          loading={!snapshot}
+          lookups={lookups.snapshot}
+          onConfirmExpectedTransaction={noopAsync}
+          onChangeTransactionLifecycle={noopAsync}
+          onClearSelection={noop}
+          onFilterCategory={(categoryId) => {
+            void addPreviewFilter("category", categoryId);
+          }}
+          onFilterMember={(memberId) => {
+            void addPreviewFilter("member", memberId);
+          }}
+          onFilterTag={(tagId) => {
+            void addPreviewFilter("tag", tagId);
+          }}
+          onDeleteTransaction={noopAsync}
+          onDismissExpectedTransaction={noopAsync}
+          onNextPage={noop}
+          onOpenTransaction={detail.openTransactionDetail}
+          onPageSizeChange={noop}
+          onPreviousPage={noop}
+          onRetryRefresh={retryLookups}
+          onPostTransaction={noopAsync}
+          onSetEditMode={noop}
+          onExtendSelection={noop}
+          onSelectPage={noop}
+          onTogglePageSelection={noop}
+          onToggleSelection={noop}
+          onUpdateTransactionAmount={() => Promise.resolve(false)}
+          onUpdateTransactionsEditRecordState={noopAsync}
+          page={1}
+          pageSize={limit}
+          refreshErrorMessage={lookups.errorMessage}
+          selectableTransactions={new Map()}
+          selectedTransactionIds={new Set()}
+          selectedTransactions={selectedTransactions}
+          totalCount={transactions?.length ?? 0}
+          transactions={transactions}
+        />
+      ) : null}
       <Toast
         key={filterNotice ?? "empty"}
         className="text-[var(--color-class-adjustment-ink)]"

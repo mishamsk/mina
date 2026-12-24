@@ -23,7 +23,8 @@ const path = (value: string, full = false) => (
 
 /**
  * A page scope entity's name as its title, from the shared lookups: an account's display label, a group path, a
- * Category or Tag FQN, or a Member name. `fallback` shows until the entity resolves or when it is unknown.
+ * Category or Tag FQN, or a Member name. `fallback` shows until the entity resolves or when it is unknown; a Category
+ * or Tag group is known when a lookup sits at or under its path.
  */
 export const ScopeTitle = ({
   fallback,
@@ -32,11 +33,21 @@ export const ScopeTitle = ({
   readonly fallback: ReactNode;
   readonly scope: ResolvedScope | undefined;
 }) => {
-  const lookups = useLedgerLookupsResource(scope?.scope_kind === "leaf");
+  const lookups = useLedgerLookupsResource(
+    scope !== undefined &&
+      (scope.scope_kind === "leaf" || scope.entity_kind !== "account"),
+  );
   if (!scope) return fallback;
-  if (scope.scope_kind === "group")
-    return path(scope.path, scope.entity_kind === "account");
   const snapshot = lookups.snapshot;
+  if (scope.scope_kind === "group") {
+    if (scope.entity_kind === "account") return path(scope.path, true);
+    const known = (
+      scope.entity_kind === "category" ? snapshot?.categories : snapshot?.tags
+    )?.some(
+      ({ fqn }) => fqn === scope.path || fqn.startsWith(`${scope.path}:`),
+    );
+    return known ? path(scope.path) : fallback;
+  }
   const id = scope.id;
   switch (scope.entity_kind) {
     case "account": {

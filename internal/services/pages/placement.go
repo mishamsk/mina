@@ -6,7 +6,7 @@ import (
 )
 
 // readOnlyKinds may sit on Overview, custom pages and every host around the widgets it requires: transactions only as
-// compact previews, and the account kinds only read-only with an entity of their own.
+// previews, and the account kinds only read-only with an entity of their own.
 var readOnlyKinds = []string{"balances", "flow_report", "month_pulse", "transactions", "sql", "markdown", "divider", "account_summary", "account_register"}
 
 // accountKinds take an Account leaf by ID or a group by path and have no default entity.
@@ -26,16 +26,26 @@ type host struct {
 }
 
 // hosts names the widgets each built-in page that takes read-only widgets requires. On an Account template the
-// account widgets bound to the shell are its own; every other account widget there fixes its entity.
+// account widgets bound to the shell are its own; every other account widget there fixes its entity. A Category or Tag
+// template requires its first report and first unfiltered preview bound to the shell, and takes more of either.
 var hosts = map[string]host{
-	"accounts":      {required: []requirement{{test: kindIs("account_list")}}, holds: "one account_list widget"},
-	"account":       accountTemplate,
-	"account_group": accountTemplate,
+	"accounts":       {required: []requirement{{test: kindIs("account_list")}}, holds: "one account_list widget"},
+	"account":        accountTemplate,
+	"account_group":  accountTemplate,
+	"category":       reportTemplate,
+	"category_group": reportTemplate,
+	"tag":            reportTemplate,
+	"tag_group":      reportTemplate,
 }
 
 var accountTemplate = host{
 	required: []requirement{{test: ownAccountWidget("account_summary")}, {test: ownAccountWidget("account_register"), primary: true}},
 	holds:    "one account_summary and one account_register bound to the shell",
+}
+
+var reportTemplate = host{
+	required: []requirement{{test: shellBound(kindIs("flow_report"))}, {test: shellBound(scopedPreview), primary: true}},
+	holds:    "a flow_report and a transactions preview without a filter, both bound to the shell",
 }
 
 // checkPlacement applies the editor rule and the page's composition. An editor is its page's primary: a page holds at
@@ -77,11 +87,8 @@ func compose(page decodedPage) error {
 	if err := checkFullWidth(page); err != nil {
 		return err
 	}
-	switch {
-	case enabled:
+	if enabled {
 		return checkHost(page, rule)
-	case detailTemplate(page.ID):
-		return detailPlacement[page.Scope.EntityKind](page)
 	}
 	return nativePlacement[page.ID](page)
 }
@@ -175,7 +182,7 @@ func inheritShell(page decodedPage) error {
 	return nil
 }
 
-// nativePlacement is the composition rule of each native list page that takes no read-only widgets.
+// nativePlacement is the composition rule of each built-in page that takes no read-only widgets.
 var nativePlacement = map[string]func(decodedPage) error{
 	"transactions": soleTable(fullTransactions, "one full transactions widget"),
 	"recurring":    soleTable(kindIs("recurring_list"), "one recurring_list widget"),
@@ -183,14 +190,7 @@ var nativePlacement = map[string]func(decodedPage) error{
 	"tags":         soleTable(kindIs("tag_list"), "one tag_list widget"),
 	"members":      soleTable(kindIs("member_list"), "one member_list widget"),
 	"templates":    soleTable(kindIs("template_list"), "one template_list widget"),
-}
-
-// detailPlacement is the composition rule of each detail template that takes no read-only widgets, by its declared
-// entity.
-var detailPlacement = map[string]func(decodedPage) error{
-	entityCategory: entityReportPlacement,
-	entityTag:      entityReportPlacement,
-	entityMember:   soleTable(fullTransactions, "one full transactions widget"),
+	"member":       soleTable(fullTransactions, "one full transactions widget"),
 }
 
 type widgetTest func(page decodedPage, index int) bool
@@ -204,7 +204,7 @@ func fullTransactions(page decodedPage, index int) bool {
 	return ok
 }
 
-// scopedPreview is a preview without a fixed filter; it inherits the page scope.
+// scopedPreview is a preview of either style without a filter.
 func scopedPreview(page decodedPage, index int) bool {
 	preview, ok := page.configs[index].(transactionsPreviewConfig)
 	return ok && preview.expression == nil
@@ -231,35 +231,12 @@ func soleTable(want widgetTest, description string) func(decodedPage) error {
 	}
 }
 
-// entityReportPlacement admits one flow_report and one primary scoped transactions preview in either order.
-func entityReportPlacement(page decodedPage) error {
-	_, preview, err := pair(page, kindIs("flow_report"), scopedPreview, "one flow_report and one transactions preview without a filter")
-	if err != nil {
-		return err
+// shellBound passes a widget passing test that inherits its page's entity.
+func shellBound(test widgetTest) widgetTest {
+	return func(page decodedPage, index int) bool {
+		scope := page.Widgets[index].Scope
+		return scope != nil && scope.Source == scopeSourceShell && test(page, index)
 	}
-	return requirePrimary(page, preview)
-}
-
-// pair finds exactly one widget passing each test and nothing else.
-func pair(page decodedPage, first, second widgetTest, description string) (int, int, error) {
-	found := [2]int{-1, -1}
-	for index := range page.Widgets {
-		slot := -1
-		switch {
-		case first(page, index):
-			slot = 0
-		case second(page, index):
-			slot = 1
-		}
-		if slot < 0 || found[slot] >= 0 {
-			return 0, 0, invalid(fmt.Sprintf("widgets[%d]", index), fmt.Sprintf("is not allowed; page %q holds exactly %s", page.ID, description))
-		}
-		found[slot] = index
-	}
-	if found[0] < 0 || found[1] < 0 {
-		return 0, 0, invalid("widgets", fmt.Sprintf("must hold exactly %s on page %q", description, page.ID))
-	}
-	return found[0], found[1], nil
 }
 
 func requirePrimary(page decodedPage, index int) error {

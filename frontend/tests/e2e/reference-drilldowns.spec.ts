@@ -277,6 +277,62 @@ test("tag leaf preview chips retain the fixed tag scope", async ({
   await expect(transactionRow(page, additionalOnlyMemo)).toHaveCount(0);
 });
 
+test("a stored tag page runs two reports and two previews on their own", async ({
+  page,
+}) => {
+  const tags = await listFixtures<TagFixture>(page, "/api/tags", "tags");
+  const family = findByFqn(tags, "Shared:Family");
+  const bound = (id: string, kind: string, config: object) => ({
+    id,
+    kind,
+    scope: { source: "shell" },
+    config,
+  });
+  const table = { form: "preview", limit: 8, style: "table" };
+  const saved = await page.request.put("/api/pages/tag", {
+    data: {
+      id: "tag",
+      title: "Tag",
+      scope: { source: "url", entity_kind: "tag", scope_kind: "leaf" },
+      primary_widget: "recent",
+      widgets: [
+        bound("flow", "flow_report", {}),
+        bound("recent", "transactions", table),
+        bound("compare", "flow_report", {}),
+        bound("again", "transactions", table),
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+
+  await page.goto(`/tags/${family.tag_id}`);
+  const widget = (id: string) => page.locator(`[data-widget-id="${id}"]`);
+  const row = (id: string) =>
+    widget(id).locator("[data-transaction-row='true']").first();
+  const detail = page.getByTestId("transaction-detail-panel");
+  await row("recent").press("Enter");
+  await expect(page).toHaveURL(/[?&]transaction=\d+/);
+  await row("again").press("Enter");
+  await expect(page).toHaveURL(/[?&]again\.transaction=\d+/);
+  await expect(page).not.toHaveURL(/[?&]transaction=/);
+  await expect(detail).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(row("again")).toBeFocused();
+
+  await widget("compare")
+    .getByRole("button", { name: "Year", exact: true })
+    .click();
+  await expect(
+    widget("compare").getByRole("heading", { name: "Yearly activity" }),
+  ).toBeVisible();
+  await expect(
+    widget("flow").getByRole("heading", { name: "Monthly activity" }),
+  ).toBeVisible();
+  await expect(row("recent")).toBeVisible();
+  await expect(row("again")).toBeVisible();
+});
+
 test("tag group opens its report and scoped transactions", async ({
   page,
 }, testInfo) => {

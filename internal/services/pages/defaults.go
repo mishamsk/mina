@@ -108,7 +108,8 @@ func managementList(id, title, kind, label string, header *Header) Definition {
 }
 
 // entityReport is a Category or Tag detail template: its report and preview both inherit the shell scope, the report
-// leaves naming the entity to the page title, and the preview is primary so a bare transaction parameter opens its detail.
+// leaves naming the entity to the page title, and the preview is a primary table so a bare transaction parameter opens
+// its detail in place.
 func entityReport(id, title string, scope *Scope) Definition {
 	label := map[string]string{entityCategory: "Category", entityTag: "Tag"}[scope.EntityKind]
 	return Definition{
@@ -116,7 +117,7 @@ func entityReport(id, title string, scope *Scope) Definition {
 		Header: entityHeader(label+" overview", "This overview summarizes flow activity across the selected report range and recent transactions for the selected "+strings.ToLower(label)+" scope."),
 		Widgets: []Widget{
 			{ID: "flow", Kind: "flow_report", ShowHeader: new(false), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8}`)},
+			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8,"style":"table"}`)},
 		},
 	}
 }

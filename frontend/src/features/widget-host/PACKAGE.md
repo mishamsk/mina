@@ -10,7 +10,7 @@
 - The host supplies the definition's `primary_widget` through `widget-url` and the effective shell scope through `page-scope`, keeping `WidgetProps` to page id, widget id, declared scope binding and configuration. A route's entity scope replaces the declared one.
 - The primary's wrapper carries `data-widget-primary`. Each table receives the element of the controls widget it names, from one registry that every host on the page shares, so a header-area host and the page's host meet.
 - The host provides each widget’s id through React context for shortcut registration, including in portaled controls.
-- Reference notices render above the widget they name. A Category or Tag page without a report shows the same notices above its error or missing result. Every widget keeps one real wrapper carrying `data-widget-id` for [overlay focus](../overlay-focus/PACKAGE.md), so a notice appearing or clearing never remounts it, and the notice list scrolls within a capped height so the widget below stays reachable.
+- Reference notices render above the widget they name. Every widget keeps one real wrapper carrying `data-widget-id` for [overlay focus](../overlay-focus/PACKAGE.md), so a notice appearing or clearing never remounts it, and the notice list scrolls within a capped height so the widget below stays reachable.
 - Only route screens import this package, so kind features never depend on it.
 
 ## Boundaries
