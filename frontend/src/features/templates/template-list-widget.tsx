@@ -140,7 +140,7 @@ export const TemplateListWidget = ({
           setNotice(undefined);
         }}
       />
-      {!config.read_only && restructure ? (
+      {restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Template path"

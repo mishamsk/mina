@@ -204,7 +204,7 @@ export const TagListWidget = ({
           tag={selectedTag}
         />
       )}
-      {!config.read_only && restructure ? (
+      {restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Tag path"

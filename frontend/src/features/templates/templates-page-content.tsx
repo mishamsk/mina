@@ -185,12 +185,13 @@ export const TemplatesPageContent = ({
   const renderActions = (
     row: ReferenceTreeRow<TemplateTreeLeaf, TemplateTreeGroup>,
   ): readonly RowAction[] => {
+    if (!actionable) return [];
     const moveAction: RowAction = {
       icon: <ArrowsHorizontal aria-hidden="true" />,
       label: "Move or rename",
       onSelect: (opener) => {
         opener.blur();
-        editor?.onRestructurePath(row.fqn, opener);
+        editor.onRestructurePath(row.fqn, opener);
       },
     };
     if (!row.leaf) {
@@ -212,7 +213,7 @@ export const TemplatesPageContent = ({
         icon: <Pencil aria-hidden="true" />,
         label: "Edit template",
         onSelect: (opener) => {
-          editor?.onEditTemplate(row.leaf!, opener);
+          editor.onEditTemplate(row.leaf!, opener);
         },
       },
       {
@@ -300,7 +301,7 @@ export const TemplatesPageContent = ({
             <Button
               type="button"
               onClick={(event) => {
-                editor?.onCreateTemplate(event.currentTarget);
+                editor.onCreateTemplate(event.currentTarget);
               }}
             >
               <Plus aria-hidden="true" />
@@ -325,11 +326,11 @@ export const TemplatesPageContent = ({
             ? undefined
             : (row, opener) => {
                 if (row.leaf) {
-                  editor?.onEditTemplate(row.leaf, opener);
+                  editor.onEditTemplate(row.leaf, opener);
                 }
               }
         }
-        renderActions={!actionable ? undefined : renderActions}
+        renderActions={editor ? renderActions : undefined}
         renderBadge={(row) =>
           row.leaf ? (
             <span className="font-mono text-xs">
@@ -344,7 +345,7 @@ export const TemplatesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete template"
         errorMessage={deleteErrorMessage}
-        open={Boolean(editor && deleteTarget)}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete template"

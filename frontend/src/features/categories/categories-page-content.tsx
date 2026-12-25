@@ -344,7 +344,7 @@ export const CategoriesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete category"
         errorMessage={deleteErrorMessage}
-        open={Boolean(editor && deleteTarget)}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete category"

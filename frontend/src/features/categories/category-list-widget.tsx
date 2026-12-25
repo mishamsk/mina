@@ -279,7 +279,7 @@ export const CategoryListWidget = ({
           opener={panelOpener}
         />
       )}
-      {!config.read_only && restructure ? (
+      {restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Category path"
