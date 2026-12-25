@@ -505,7 +505,7 @@ func decodeWidgetScope(widget object, kind string, spec *widgetKind, page *Scope
 		takes = slices.Concat(spec.inherits, spec.binds)
 	}
 	if !slices.Contains(takes, resolved.EntityKind) {
-		message := fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind)
+		message := fmt.Sprintf("%s cannot take a %s %s scope", cmp.Or(spec.label, kind), resolved.Source, resolved.EntityKind)
 		if resolved.Source == scopeSourceFixed && spec.fixedHint != "" {
 			message += "; " + spec.fixedHint
 		}

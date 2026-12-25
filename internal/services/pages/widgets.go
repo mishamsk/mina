@@ -27,7 +27,7 @@ type widgetKind struct {
 	editor     bool
 	create     bool // offers the create command to header actions
 	needsScope bool
-	readOnly   bool   // requires config.read_only unless the widget follows its page
+	readOnly   bool   // takes config.read_only, which must be true unless the widget follows its page
 	label      string // form-specific name for messages, otherwise the kind name
 	// inherits lists the entity kinds the kind takes only when it follows the page, beside binds.
 	inherits []string
@@ -50,6 +50,7 @@ var (
 	tableFields   = slices.Concat(headingFields, []string{"show_add", "fill", "controls"})
 )
 
+// widgetKinds lists every supported kind and is the only statement of what each takes.
 var widgetKinds = map[string]*widgetKind{
 	"account_list":   {decode: decodeAccountListConfig, takes: tableFields, editor: true, create: true},
 	"category_list":  {decode: decodeCategoryListConfig, takes: tableFields, editor: true, create: true},
@@ -59,7 +60,10 @@ var widgetKinds = map[string]*widgetKind{
 	"template_list":  {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true},
 	"transactions": {
 		forms: map[string]*widgetKind{
-			"full": {decode: decodeTransactionsFullConfig, takes: tableFields, editor: true, binds: []string{entityMember}},
+			"full": {
+				decode: decodeTransactionsFullConfig, takes: tableFields, label: "a full transactions browser",
+				editor: true, binds: []string{entityMember},
+			},
 			"preview": {
 				decode: decodeTransactionsPreviewConfig, takes: headingFields, label: "a transactions preview",
 				binds: []string{entityAccount, entityCategory, entityTag, entityMember},
