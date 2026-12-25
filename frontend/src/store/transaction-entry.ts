@@ -26,7 +26,6 @@ export type TransactionEntryRecentTransaction =
   Transaction | TransactionEntryRegisterSummary;
 
 export interface TransactionEntryLaunchContext {
-  readonly initiatedDate?: string;
   readonly recentTransactions: readonly TransactionEntryRecentTransaction[];
 }
 
@@ -40,7 +39,8 @@ export interface TransactionEntryLaunch {
 }
 
 interface TransactionEntryModalState {
-  readonly initiatedDate: string | undefined;
+  /** A create launch's date for its blank dates, null for none and undefined until it is settled. */
+  readonly initiatedDate: string | null | undefined;
   readonly errorMessage: string | undefined;
   readonly initialTab: TransactionEntryType | undefined;
   readonly initialTemplate: TransactionTemplate | undefined;
@@ -109,7 +109,7 @@ export const openTransactionEntryPanel = (
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
-        initiatedDate: context.initiatedDate,
+        initiatedDate: undefined,
         errorMessage: undefined,
         initialTab,
         initialTemplate: undefined,
@@ -137,7 +137,7 @@ export const openTransactionEntryLaunch = (
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
-        initiatedDate: undefined,
+        initiatedDate: null,
         errorMessage: undefined,
         initialTab: undefined,
         initialTemplate: undefined,
@@ -163,7 +163,7 @@ export const loadTransactionEntryRoute = (
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
-        initiatedDate: undefined,
+        initiatedDate: null,
         errorMessage: undefined,
         initialTab: undefined,
         initialTemplate: undefined,
@@ -180,6 +180,16 @@ export const loadTransactionEntryRoute = (
     onReady();
   });
 };
+
+/** Gives a create launch its date, once, before its panel opens. */
+export const settleTransactionEntryDate = (
+  initiatedDate: string | null,
+): void =>
+  useTransactionEntryPanelStore.setState(
+    { initiatedDate },
+    false,
+    "TransactionEntryModalStore/settleTransactionEntryDate",
+  );
 
 export const resolveTransactionEntryRoute = (
   requestedEntry: string,
@@ -222,7 +232,7 @@ export const openTransactionEntryRoute = (
   prepareEntryOpen(() => {
     useTransactionEntryPanelStore.setState(
       {
-        initiatedDate: context.initiatedDate,
+        initiatedDate: undefined,
         errorMessage: undefined,
         initialTab,
         initialTemplate: undefined,
@@ -252,7 +262,7 @@ export const openTransactionEntryTemplate = (
         : "advanced";
     useTransactionEntryPanelStore.setState(
       {
-        initiatedDate: context.initiatedDate,
+        initiatedDate: undefined,
         errorMessage: undefined,
         initialTab,
         initialTemplate: template,

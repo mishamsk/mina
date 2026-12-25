@@ -13,7 +13,7 @@
 - `StoredPage` resolves a matching URL scope once for the title, `{id}` links and both hosts under the [widget binding and placement rules](../../../internal/services/pages/PACKAGE.md#widget-binding-and-placement). The toolbar and body share one controls registry.
 - A custom page focuses its heading on each instance mount when focus is on the body and no entry is pending.
 - A cached definition stays mounted while defaults refresh. The page definition hook starts a [bare visit](../../../docs/frontend-architecture.md#pages-and-widgets) from the address owner’s declaration and the page’s URL inputs alone; overlay changes and prefill stay within it.
-- The Transactions address records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
+- The `transactions` role's address, whichever page serves it, records its address owner's parameters, empty ones included, for AppShell and palette restoration whenever they change; the same page at `/pages/<id>` neither records nor reads them.
 - Route-local query updates preserve parameters owned by other layers.
 
 - The Status route registers tab-navigation keyboard help; the active feature owns its additional row shortcuts.

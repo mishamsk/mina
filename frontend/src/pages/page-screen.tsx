@@ -13,6 +13,7 @@ import {
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
+import { addressOwner } from "@/features/widget-host";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { pageAddress } from "@/models/page-routes";
 import {
@@ -118,17 +119,24 @@ const PageContent = ({
 export const PageScreen = () => {
   const location = useLocation();
   const shell = useShell();
-  const showing = resolvePage(
-    location,
-    usePagesStore((state) => state.records),
-  );
+  const records = usePagesStore((state) => state.records);
+  const showing = resolvePage(location, records);
   const { row, invalidTarget } = showing;
   const { key, entity, pageRead } = usePageInstance(showing);
 
+  const definition =
+    pageRead && records[pageReadKey(pageRead)]?.record?.definition;
+
   useEffect(() => {
-    if (row?.role === "transactions")
-      setLastTransactionsPageSearch(location.search);
-  }, [row, location.search]);
+    if (row?.role !== "transactions" || !definition) return;
+    const { params } = addressOwner(definition);
+    const list = new URLSearchParams(
+      [...new URLSearchParams(location.search)].filter(([key]) =>
+        params.includes(key),
+      ),
+    );
+    setLastTransactionsPageSearch(list.size ? `?${list.toString()}` : "");
+  }, [definition, row, location.search]);
 
   if (pageRead)
     return (

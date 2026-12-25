@@ -131,6 +131,7 @@ export {
   openTransactionEntryRoute,
   openTransactionEntryTemplate,
   resolveTransactionEntryRoute,
+  settleTransactionEntryDate,
   type TransactionEntryLaunch,
   type TransactionEntryLaunchContext,
   type TransactionEntryLaunchType,
