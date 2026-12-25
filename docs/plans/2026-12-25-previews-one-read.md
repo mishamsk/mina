@@ -2,13 +2,13 @@
 
 ## Goal
 
-Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md). It removes three accidents around the transactions a page shows.
+Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md) and after mina#sz1q, which counts a relative initiated date in a filter on the server's calendar. It removes three accidents around the transactions a page shows.
 
 - A `transactions` preview has two styles, and today they are two widgets. `compact` reads the transaction list with a binding and an optional filter. `table` reads rows the Category or Tag overview happens to return, so the contract lets it bind only a Category or Tag and forbids it a filter (design audit S6). After this PR both styles take the same bindings and filter, send one request and share one frame. They differ in how a row is drawn and what it does: a compact row links into Transactions, a table row opens the detail panel in place.
 - A widget bound to an entity it cannot name prints `#<id>`, shows a not-found notice or shows nothing, depending on the widget. After this PR there is one answer, and it never prints an id (r:phq2.r1).
 - Entry's Recent rows are picked by pathname, page id and DOM markers. After this PR they are the transactions the showing page's widgets display.
 
-[Part 5](2026-12-24-browse-transactions-table.md) builds the `browse` table on the read this part leaves.
+Part 5 builds the `browse` table on the read this part leaves.
 
 ## Constraints
 
@@ -16,8 +16,9 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - r:pj51.r1: a block is configured by its own fields. Nothing depends on position, siblings or page id.
   - r:phq2.r1: an id is never user text.
   - r:epmr.r1: no page requires a preview, and none forbids one.
-- One owner question is open on what Mina's default Category and Tag pages list (see [Default pages](#default-pages)). Do not start until the PR owner passes on the owner's answer. The answers differ only in the `filter` the four default templates set and in whether a separate change to the filter language lands first.
-- Start after part 1 merges, on a branch from origin/main. First confirm these shapes; if one is missing or materially different, stop and report to the PR owner before writing code.
+  - r:bb4z.r1 (1.1): Mina's default Category and Tag pages keep listing active transactions dated through the server's today, by a `filter` their templates set (see [Default pages](#default-pages)).
+- Start after part 1 and mina#sz1q merge, on a branch from origin/main. First confirm these shapes; if one is missing or materially different, stop and report to the PR owner before writing code.
+  - A relative date compared with `initiated` in a filter resolves on the server's local calendar (`internal/services/transactions/filter_parser.go`, `docs/transaction-filter-dsl.md`).
   - `transactions` has one row in `widgetKinds` with `forms` for `preview` and `full`, and the preview decoder in `internal/services/pages/widgets.go` rejects `style: "table"` without a Category or Tag binding and rejects `filter` on it.
   - A compact preview reads through `use-transaction-preview-resource.ts`, keyed by filter and limit. The hook keeps its own count of mounted keys, its refresh also rebuilds requests from loaded page definitions and the current address, a preview with a filter starts a read on every mount, and one without reuses a result loaded this month. Each read also fetches an account list and any account it misses, to name accounts.
   - A table preview (`features/ledger/report-preview.tsx`) reads the overview snapshot's `transactions` and names accounts from the shared ledger lookups. Its link into Transactions is a "Transactions" button; the compact preview's is a "View all" link.
@@ -32,16 +33,17 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - Files this PR changes:
   - `internal/services/pages/{widgets.go,defaults.go,PACKAGE.md}`.
   - `api/openapi.yaml` for the preview configuration's description, `api/client-surfaces.yaml` for the preview syntax in the `pages put` text, and the generated Go, TypeScript, CLI and MCP outputs, which come only from `just openapi` and `just frontend-openapi`. Never hand-merge generated files.
-  - `internal/apptest/runtime/report_pages_test.go` and `page_header_test.go`: the rows named under [Task 1](#task-1-the-contract-drops-the-table-styles-limits).
+  - `internal/apptest/runtime/report_pages_test.go` and `page_header_test.go`: the rows named under [Task 2](#task-2-one-preview).
   - `frontend/src/features/ledger/`: `transactions-widget.tsx`, `report-preview.tsx`, `use-transaction-preview-resource.ts`, `scope-title.tsx`, `entry-launch-context.ts`, and the full browser and its page hook only to publish the rows they display.
   - `frontend/src/features/ledger/transaction-browser.tsx` and `frontend/src/styles.css`, only for the table's layout at narrow width.
   - `frontend/src/features/accounts/account-register-widget.tsx`, only to publish the rows it displays.
+  - `frontend/src/models/transaction-filters.ts`, only for the link's composition.
   - `frontend/src/store/widgets.ts` and `frontend/src/features/entity-overviews/`, the latter only to stop keeping and exporting the overview's rows for the browser.
   - Existing browser assertions on the Category and Tag preview's caption, link or rows, edited only in their fragment.
   - The docs listed below.
 - Docs: edit only these, through the `write-package-docs` skill for package docs. Replace sentences; add none that repeat another doc. Never edit `docs/architecture.md`, `VISION.md` or `SCOPE.md`.
   - `docs/frontend-architecture.md`, Pages and Widgets: the scope bullet's "while a `table` preview takes no filter", the bullet that says a `table` preview reads its entity's overview, and the forms bullet's description of the two styles.
-  - `docs/webui-design.md`: the Category and Tag page bullets that describe the transactions table and its caption, and the entry bullet's RECENT clause if it becomes false.
+  - `docs/webui-design.md`: the Category and Tag page bullets that describe the transactions table and its caption, the Custom pages bullets on previews, which say a `table` preview takes no filter and what each style's caption and link show, and the entry bullet's RECENT clause if it becomes false.
   - `docs/household-flow-reporting.md`: the sentence on the default pages' preview and what its links carry.
   - `internal/services/pages/PACKAGE.md`, and only the sentences that become false in the `PACKAGE.md` of `ledger`, `accounts`, `entity-overviews` and `store`.
 - Tests follow `docs/TESTING.md`, `docs/BACKEND-TESTING.md` and `docs/FRONTEND-TESTING.md`: Go app tests for the contract, no new browser journey, and nothing for injected, delayed or unrealistic failures.
@@ -61,9 +63,13 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - The snapshot holds transactions only. Both styles name accounts from the shared ledger lookups, which hold every account, and the hook's own account fetches are deleted.
   - It follows part 1's rules: the store's count of who asks, a read on mount and on a request change that joins one in flight, and one refresh for the kind that starts a newer read for every key asked for and removes the rest. Its own count, the month test and the rebuilding of requests from definitions and the address are deleted.
 - One frame for both styles: the heading, the caption that says how many and for which entity, the link into Transactions, the missing-input notice, loading, the error with Retry and the empty state. The caption shows a configured filter as written, as the compact preview's does today.
+  - The caption says what the rows are, so it stays when `show_header: false` hides the heading and the link, as the compact preview's does on main.
+  - A configured filter that names an entity by id prints as written. mina#0b1d owns that, with the chips that print ids.
 - The frame draws one link, the compact preview's "View all". The table preview's "Transactions" button goes.
 - The link into Transactions opens page one with the bound entity and the configured filter, and keeps each restriction.
-  - It is composed in the filter model, as the table preview's link is today, not by joining text: the entity as a required term by its name or path, beside the configured filter's own terms. A filter the ordinary filter bar can show therefore opens as editable chips, and any other opens as the advanced filter. The request names a leaf by id; the link never does.
+  - It is composed in the filter model, not by joining text: the entity is added as a required membership, by its name or its group path, to every alternative of the configured filter, and every restriction of that filter is kept. The model cannot do that on main: `withTransactionFilterEntityScope` replaces the expression, and `addRequiredTransactionFilterMembership` takes no group path.
+  - A filter the ordinary filter bar can show therefore opens as editable chips, and any other opens as the advanced filter. The request names a leaf by id; the link never does.
+  - The query is encoded through `URLSearchParams`, so the plus sign of `+0d` survives.
   - The preview's own exclusion of expected transactions is never carried. Without a configured filter the link is the entity's full list, so it can show expected transactions the preview leaves out. This closes the "View all" item of mina#mb6w as designed behavior.
 - `style` decides this and nothing else:
   - `compact`: short rows, each a link that opens that transaction in Transactions.
@@ -102,14 +108,11 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 
 - The kind has one default heading. Mina's four default Category and Tag templates, built by one helper in `defaults.go`, keep "Recent transactions" by setting it as the preview's `title`.
 - Their preview keeps `style: "table"`, `limit` 8 and its shell binding, and stays `primary_widget`.
-- On every answer the caption is the shared one, the link reads "View all", and Entry's Recent rows on those pages follow the table's rows.
-- Which rows they list is the owner's open question. Today's rows are active transactions dated through the server's local today (`internal/services/dataaggregates/household_flow.go`).
-  1. Recommended to the owner: the templates set `filter: "lifecycle:active and initiated<=+0d"`, and a separate small PR first makes a relative date on `initiated` resolve on the server's local calendar, where the filter language uses UTC (`internal/services/transactions/filter.go`, `filter_parser.go`, `docs/transaction-filter-dsl.md`). The rows are then exactly today's. That PR is not this plan's and merges before Task 1.
-  2. The same `filter` with the language left on UTC. For part of each day the cutoff is a day off the server's date.
-  3. No `filter`. The rows follow the preview rule, so a cancelled or a future-dated transaction can appear.
-- With a `filter`, two more things change on those pages, and the owner question says so.
-  - The caption shows the filter as written, where it reads "Newest matching active transactions through today" now.
-  - "View all" opens Transactions with the entity, the lifecycle and the date cutoff as editable chips, where the "Transactions" button opens the entity alone now.
+- It gains `filter: "lifecycle:active and initiated<=+0d"` (r:bb4z.r1, 1.1). The rows are then the ones these pages list on main: active transactions dated through the server's local today, newest first (`internal/services/dataaggregates/household_flow.go`). mina#sz1q is what makes `+0d` mean that day.
+- Three things change on those pages.
+  - The caption is the shared one and shows the filter as written, where it reads "Newest matching active transactions through today" on main.
+  - The link reads "View all" and opens Transactions with the entity, the lifecycle and the date cutoff as editable chips, where the "Transactions" button opens the entity alone on main.
+  - Entry's Recent rows follow the table's rows.
 
 ### Contract text
 
@@ -121,56 +124,50 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 
 - [ ] The pages contract accepts `style: "table"` with any preview binding or none and with a filter, and every built-in default still round-trips.
 - [ ] A table preview and a compact preview with the same binding, filter and limit show the same transactions and link to the same list.
-- [ ] No preview and no page title prints an id for an entity, and every item under "Deleted" is gone from the tree.
+- [ ] No preview's label for its bound entity and no page title prints an id, and every item under "Deleted" is gone from the tree.
 - [ ] Entry's Recent rows are the rows on screen on every page, and `entry-launch-context.ts` holds no branch by pathname, page id or DOM marker for them.
 - [ ] Default Category and Tag pages look as on main at 1440x900 except for the changes named under [Default pages](#default-pages).
 - [ ] Docs and package docs state the new rules within the doc boundaries above.
 - [ ] These pass, each recipe run as its own command: `just frontend-fmt`, `just prose-fmt`, `just frontend-check`, `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e`.
 - [ ] One ready pull request, never a draft, titled `refactor(pages): give transaction previews one read and one frame`.
-  - It states the intent, the validation run, the decisions in [rules](#rules-this-pr-lands), every existing assertion it changed with the rule that changed it, and the Task 4 manual checks with their results.
-  - It states `UI impact: yes` and attaches the Task 4 screenshots, served by `just ui-evidence <free port>` with demo data only.
+  - It states the intent, the validation run, the decisions in [rules](#rules-this-pr-lands), every existing assertion it changed with the rule that changed it, and the Task 3 manual checks with their results.
+  - It states `UI impact: yes` and attaches the Task 3 screenshots, served by `just ui-evidence <free port>` with demo data only.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#c57y. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 
-### Task 1: The contract drops the table style's limits
-
-Land [one preview](#one-preview)'s contract and its [contract text](#contract-text) in `internal/services/pages/`, `api/openapi.yaml` and `api/client-surfaces.yaml`, and the `title` on the four default templates, with the `filter` under answers 1 and 2. Regenerate with `just openapi` and `just frontend-openapi`. Update `internal/services/pages/PACKAGE.md`.
-
-In `internal/apptest/runtime/report_pages_test.go`, `TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter` becomes one round trip: a custom page with a table preview fixed to an Account and a filter, read back identical with no notices. Its `style` value rejection stays. Name the change in the PR.
-
-The default preview's expected JSON gains the `title`, and the `filter` under answers 1 and 2: in `TestReportTemplatesServeAPrimaryTablePreviewBoundToTheShell` for the four Category and Tag templates, and in `page_header_test.go` where it pins the same widget.
-
-- [ ] Tests added or rewritten here stay near 20 lines.
-- [ ] `just pre-commit`, `just frontend-check`, `just test`, `just test-integration` and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(pages): let a table preview take any preview binding and a filter`.
-
-### Task 2: Recent rows come from the screen
+### Task 1: Recent rows come from the screen
 
 Land [Entry's Recent rows](#entrys-recent-rows) while every widget still reads as on main, so the rows a table preview takes from the overview are published like any others. Update the `ledger` and `accounts` package docs.
 
-- [ ] Recent rows on Transactions, an Account page, Overview and a Category page are the rows they are on main.
+- [ ] Recent on each of Transactions, an Account page, Overview and a Category page holds the transactions that page displays at launch, in definition and then row order, each once, up to 12. A Category page no longer falls back to the last loaded Transactions page.
 - [ ] `just pre-commit`, `just frontend-check`, `just test` and `just test-frontend-e2e` pass.
 - [ ] Commit as `refactor(ui): take Entry's Recent rows from the transactions on screen`.
 
-### Task 3: Both styles share one read and one frame
+### Task 2: One preview
 
-Land the rest of [one preview](#one-preview) and [an entity the widget cannot name](#an-entity-the-widget-cannot-name) in the browser. Update the docs and package docs named in [Constraints](#constraints).
+Land [one preview](#one-preview) whole, the contract and the browser in one commit, so the contract never accepts a preview the browser cannot draw: the contract and its [contract text](#contract-text) in `internal/services/pages/`, `api/openapi.yaml` and `api/client-surfaces.yaml`, the `title` and `filter` on the four default templates, the shared read, frame and link in the browser, and [an entity the widget cannot name](#an-entity-the-widget-cannot-name). Regenerate with `just openapi` and `just frontend-openapi`. Update the docs and package docs named in [Constraints](#constraints).
+
+In `internal/apptest/runtime/report_pages_test.go`, `TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter` becomes one round trip: a custom page with a table preview fixed to an Account and a filter, read back identical with no notices. Its `style` value rejection stays. Name the change in the PR.
+
+The default preview's expected JSON gains the `title` and the `filter`: in `TestReportTemplatesServeAPrimaryTablePreviewBoundToTheShell` for the four Category and Tag templates, and in `page_header_test.go` where it pins the same widget.
 
 Edit existing browser specs only where they assert the Category or Tag preview's caption, link or a row the rule changes, and name each in the PR.
 
+- [ ] Go tests added or rewritten here stay near 20 lines.
 - [ ] The Overview page's Recent activity and the default Category and Tag pages behave as on main apart from [default pages](#default-pages).
-- [ ] `just pre-commit`, `just frontend-check`, `just test` and `just test-frontend-e2e` pass.
-- [ ] Commit as `refactor(ui): draw both preview styles from one read and one frame`.
+- [ ] `just pre-commit`, `just frontend-check`, `just test`, `just test-integration` and `just test-frontend-e2e` pass.
+- [ ] Commit as `feat(pages): give transaction previews one contract, one read and one frame`.
 
-### Task 4: Prove the pages and open the pull request
+### Task 3: Prove the pages and open the pull request
 
 Serve demo data with `just ui-evidence <free port>`. Save scratch definitions through its REST API; they are evidence, never committed.
 
 Manual checks, recorded with their results in the PR and not automated:
 
-- On a Tag page, a row of the table opens the read-only detail panel and closing it returns focus to the row. "View all" opens Transactions with the tag and the template's filter, if it sets one, as editable chips; a chip in the table opens the same and also requires that entity.
+- On a Tag page, a row of the table opens the read-only detail panel and closing it returns focus to the row. "View all" opens Transactions with the tag, the lifecycle and the date cutoff as editable chips; a chip in the table opens the same and also requires that entity.
+- On a Tag page, a cancelled transaction with the page's tag and one dated tomorrow are not in the table, and "View all" does not list them either.
 - Saving a transaction with the page's tag from the entry modal updates the table without a reload.
 - A custom page with a table preview and a compact preview fixed to one Account with one filter: both list the same transactions, and both links open the same list.
 - Save a preview fixed to a tag, then delete the tag: the preview shows the not-found notice and no id. The saved-configuration warning above it still prints one until mina#0b1d. A Tag group address whose tags are all deleted shows the definition's title.
@@ -182,7 +179,7 @@ Manual checks, recorded with their results in the PR and not automated:
 Screenshots, each at 1440x900:
 
 - A default Category page and a default Tag group page, each beside the same page on main.
-- The custom page of the third manual check.
+- The custom page with a table preview and a compact preview fixed to one Account with one filter.
 - A page with a `narrow` table preview.
 
 - [ ] Screenshots are captured and show no overlap, no missing heading and no page-level error block.
