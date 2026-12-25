@@ -119,7 +119,8 @@ Focus return:
 - Moving between two entities that share an address path, such as two groups or a custom page with a URL scope, asks before discarding unsaved changes, resets the page content and closes a recurring-definition editor opened on the other entity.
 - Closing transaction entry or the template editor when no opener is left focuses the page's primary table, else the page heading. It no longer falls back to the Transactions or Templates link in the sidebar, the palette button or the Navigation trigger, which a configured menu may not have.
 - Entry opened from the command palette returns to the control focused before the palette, in compact shells too.
-- A list panel whose row is gone returns to the row now at its position, not to the add control.
+- A list panel whose row is gone returns to the row now at its position, not to the add control. Deleting a row from its own action does the same, where focus used to move to the list search.
+- A palette command that changes what the same page shows leaves focus on the page's primary table, not the heading.
 - Renaming a category, tag, template or account keeps focus on its row.
 - Transaction detail opened from an address closes onto its transaction's row.
 - The Member page's browser offers the direct Confirm next, offers Retry after a failed page read, and otherwise behaves like Transactions.
