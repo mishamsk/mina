@@ -2542,7 +2542,7 @@ type AccountCreationAvailabilityResponseReason string
 
 // AccountListPageWidget The Accounts list.
 type AccountListPageWidget struct {
-	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
 
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
@@ -2555,7 +2555,7 @@ type AccountListPageWidget struct {
 	Id   PageWidgetID              `json:"id"`
 	Kind AccountListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -2579,7 +2579,7 @@ type AccountListResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
-// AccountListWidgetConfig Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+// AccountListWidgetConfig Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults.
 type AccountListWidgetConfig struct {
 	// AccountType Account types shown; an empty or omitted list shows every type.
 	AccountType *[]AccountType `json:"account_type,omitempty"`
@@ -2592,6 +2592,9 @@ type AccountListWidgetConfig struct {
 
 	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // AccountRegisterPageWidget Account or account group register. Each register pages under its own URL keys.
@@ -2968,7 +2971,7 @@ type CategoryListPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind CategoryListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -3002,6 +3005,9 @@ type CategoryListWidgetConfig struct {
 
 	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // CategorySearchItem defines model for CategorySearchItem.
@@ -4194,7 +4200,7 @@ type MemberListPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind MemberListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -4225,6 +4231,9 @@ type MemberListWidgetConfig struct {
 
 	// Q Search text over member names.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // MemberSearchItem defines model for MemberSearchItem.
@@ -4304,7 +4313,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
+// PageDefinition A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own editable management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
@@ -4393,7 +4402,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
+	// Definition A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own editable management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4480,7 +4489,7 @@ type PageWidget struct {
 	union json.RawMessage
 }
 
-// PageWidgetActionTarget Does what a management list's own add button does; disabled until that widget has loaded.
+// PageWidgetActionTarget Does what an editable management list's own add button does; disabled until that widget has loaded.
 type PageWidgetActionTarget struct {
 	Command PageWidgetActionTargetCommand `json:"command"`
 
@@ -4505,7 +4514,7 @@ type PageWidgetScope struct {
 	union json.RawMessage
 }
 
-// PageWidgetShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+// PageWidgetShowAdd Only an editor takes this switch. It draws its own add button by default.
 type PageWidgetShowAdd = bool
 
 // PageWidgetShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -4726,7 +4735,7 @@ type RecurringListPageWidget struct {
 	Id   PageWidgetID                `json:"id"`
 	Kind RecurringListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -4746,6 +4755,9 @@ type RecurringListPageWidgetKind string
 type RecurringListWidgetConfig struct {
 	// Q Search text over recurring definition names.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // RecurringScheduleClass defines model for RecurringScheduleClass.
@@ -4947,7 +4959,7 @@ type TagListPageWidget struct {
 	Id   PageWidgetID          `json:"id"`
 	Kind TagListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -4978,6 +4990,9 @@ type TagListWidgetConfig struct {
 
 	// Q Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // TagSearchItem defines model for TagSearchItem.
@@ -5022,7 +5037,7 @@ type TemplateListPageWidget struct {
 	Id   PageWidgetID               `json:"id"`
 	Kind TemplateListPageWidgetKind `json:"kind"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -5042,6 +5057,9 @@ type TemplateListPageWidgetKind string
 type TemplateListWidgetConfig struct {
 	// Q Search text over template names.
 	Q *string `json:"q,omitempty"`
+
+	// ReadOnly Hides all write actions. Defaults to false.
+	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
 // Transaction defines model for Transaction.
@@ -5289,7 +5307,7 @@ type TransactionsPageWidget struct {
 	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
+	// ShowAdd Only an editor takes this switch. It draws its own add button by default.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.

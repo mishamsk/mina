@@ -12,12 +12,12 @@ type editorHome struct {
 // editor sits on no other page.
 var editorHomes = map[string]editorHome{
 	"transactions": {unboundBrowser, "one full transactions widget without a binding"},
-	"recurring":    {kindIs("recurring_list"), "one recurring_list widget"},
-	"accounts":     {kindIs("account_list"), "one account_list widget"},
-	"categories":   {kindIs("category_list"), "one category_list widget"},
-	"tags":         {kindIs("tag_list"), "one tag_list widget"},
-	"members":      {kindIs("member_list"), "one member_list widget"},
-	"templates":    {kindIs("template_list"), "one template_list widget"},
+	"recurring":    {kindIs("recurring_list"), "one editable recurring_list widget"},
+	"accounts":     {kindIs("account_list"), "one editable account_list widget"},
+	"categories":   {kindIs("category_list"), "one editable category_list widget"},
+	"tags":         {kindIs("tag_list"), "one editable tag_list widget"},
+	"members":      {kindIs("member_list"), "one editable member_list widget"},
+	"templates":    {kindIs("template_list"), "one editable template_list widget"},
 	"member":       {shellBrowser, "one full transactions widget bound to the shell"},
 }
 
@@ -59,16 +59,20 @@ func admit(page decodedPage, index int, home editorHome, isHome bool) error {
 	widget := page.Widgets[index]
 	spec := page.kinds[index]
 	field := fmt.Sprintf("widgets[%d]", index)
+	if spec.editor && (!isHome || !home.test(page, index)) {
+		switch {
+		case spec.row.readOnly:
+			return invalid(field+".config.read_only", fmt.Sprintf("must be true on page %q", page.ID))
+		case isHome:
+			return invalid(field, fmt.Sprintf("is not allowed; page %q holds exactly %s as its editor", page.ID, home.holds))
+		default:
+			return invalid(field+".config.form", fmt.Sprintf("must be preview on page %q", page.ID))
+		}
+	}
 	switch {
-	case spec.editor && isHome && !home.test(page, index):
-		return invalid(field, fmt.Sprintf("is not allowed; page %q holds exactly %s as its editor", page.ID, home.holds))
-	case spec.editor && !isHome && spec == fullBrowser:
-		return invalid(field+".config.form", fmt.Sprintf("must be preview on page %q", page.ID))
-	case spec.editor && !isHome:
-		return invalid(field+".kind", fmt.Sprintf("%s is not allowed on page %q", widget.Kind, page.ID))
-	case spec.needsScope && widget.Scope == nil:
+	case spec.row.needsScope && widget.Scope == nil:
 		return invalid(field+".scope", "is required; "+widget.Kind+" has no default entity")
-	case spec.readOnly && !follows(widget.Scope, page.Scope) && !page.configs[index].(accountWidgetConfig).readOnly:
+	case spec.needsFollow && !follows(widget.Scope, page.Scope):
 		return invalid(field+".config.read_only", "must be true; only an account widget bound to the shell of a page whose scope comes from the URL may write")
 	}
 	return nil
@@ -88,11 +92,11 @@ func kindIs(kind string) widgetTest {
 
 // unboundBrowser is a full browser without a binding.
 func unboundBrowser(page decodedPage, index int) bool {
-	return page.kinds[index] == fullBrowser && page.Widgets[index].Scope == nil
+	return page.kinds[index].row == fullBrowser && page.Widgets[index].Scope == nil
 }
 
 // shellBrowser is a full browser bound to the shell.
 func shellBrowser(page decodedPage, index int) bool {
 	scope := page.Widgets[index].Scope
-	return page.kinds[index] == fullBrowser && scope != nil && scope.Source == scopeSourceShell
+	return page.kinds[index].row == fullBrowser && scope != nil && scope.Source == scopeSourceShell
 }
