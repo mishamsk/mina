@@ -8016,7 +8016,7 @@ components:
       description: Whether a management list or the full browser draws its own add button; defaults to true.
     PageWidgetFill:
       type: boolean
-      description: Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+      description: Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
     PageWidgetControls:
       allOf:
         - $ref: "#/components/schemas/PageWidgetID"

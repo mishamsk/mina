@@ -201,29 +201,27 @@ export const AccountListWidget = ({
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
-      <div className="min-h-0 flex-1">
-        <AccountsTree
-          focusIdentity={JSON.stringify(config)}
-          resultReady={accountsPage.resultReady}
-          accounts={accountsPage.snapshot?.accounts}
-          balances={accountsPage.snapshot?.balances}
-          errorMessage={accountsPage.errorMessage}
-          filtered={
-            hideZeroBalances || search.trim() !== "" || typeFilter.length > 0
-          }
-          hideZeroBalances={hideZeroBalances}
-          loading={accountsPage.loading}
-          groups={accountsPage.snapshot?.groups}
-          onCreateAccount={openCreatePanel}
-          onEditAccount={openEditPanel}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
-          onRetry={() => {
-            void refreshAccountsPage();
-          }}
-          searchInputId={searchInputId}
-        />
-      </div>
+      <AccountsTree
+        focusIdentity={JSON.stringify(config)}
+        resultReady={accountsPage.resultReady}
+        accounts={accountsPage.snapshot?.accounts}
+        balances={accountsPage.snapshot?.balances}
+        errorMessage={accountsPage.errorMessage}
+        filtered={
+          hideZeroBalances || search.trim() !== "" || typeFilter.length > 0
+        }
+        hideZeroBalances={hideZeroBalances}
+        loading={accountsPage.loading}
+        groups={accountsPage.snapshot?.groups}
+        onCreateAccount={openCreatePanel}
+        onEditAccount={openEditPanel}
+        onNotice={showNotice}
+        onRestructurePath={openRestructureDialog}
+        onRetry={() => {
+          void refreshAccountsPage();
+        }}
+        searchInputId={searchInputId}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className="text-[var(--color-money-in)]"

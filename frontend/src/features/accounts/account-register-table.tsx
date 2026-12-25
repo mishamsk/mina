@@ -4,7 +4,10 @@ import { useId, useRef } from "react";
 import type { JournalRecord } from "@/api";
 import { isInteractiveTarget } from "@/components/link-activation";
 import { MobileTableControls } from "@/components/mobile-table-controls";
-import { referenceTableStateClassName } from "@/components/reference-table-frame";
+import {
+  fillScrollerClassName,
+  fillStateClassName,
+} from "@/components/reference-table-frame";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -106,7 +109,10 @@ const AccountRegisterSkeleton = ({
 
   return (
     <div
-      className="bg-card roomy-shell:min-h-[var(--list-min-height,0px)] roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className={cn(
+        fillScrollerClassName,
+        "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
+      )}
       aria-hidden="true"
       data-column-count={columnCount}
       data-testid="account-register-skeleton"
@@ -217,10 +223,7 @@ export const AccountRegisterTable = ({
 
   if (loading && !records) {
     return (
-      <div
-        ref={rootRef}
-        className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-3"
-      >
+      <div ref={rootRef} className="flex min-h-0 flex-1 flex-col gap-3">
         <AccountRegisterSkeleton
           showAccount={showAccount}
           showRemainingCredit={showRemainingCredit}
@@ -232,44 +235,39 @@ export const AccountRegisterTable = ({
 
   if (errorMessage) {
     return (
-      <div
-        ref={rootRef}
-        className={cn(
-          referenceTableStateClassName,
-          "border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]",
-        )}
-        role="alert"
-      >
-        <p className="text-destructive font-semibold">
-          Account records could not be loaded.
-        </p>
-        <details className="text-muted-foreground mt-3 text-sm">
-          <summary className="text-foreground cursor-pointer">
-            API error
-          </summary>
-          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-            {errorMessage}
-          </pre>
-        </details>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-4"
-          onClick={onRetry}
+      <div ref={rootRef} className={fillStateClassName}>
+        <div
+          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+          role="alert"
         >
-          <Reload aria-hidden="true" />
-          Retry
-        </Button>
+          <p className="text-destructive font-semibold">
+            Account records could not be loaded.
+          </p>
+          <details className="text-muted-foreground mt-3 text-sm">
+            <summary className="text-foreground cursor-pointer">
+              API error
+            </summary>
+            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+              {errorMessage}
+            </pre>
+          </details>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={onRetry}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (!records || records.length === 0) {
     return (
-      <div
-        ref={rootRef}
-        className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-3"
-      >
+      <div ref={rootRef} className={fillStateClassName}>
         <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
           <div className="space-y-1">
             <p className="font-heading text-base font-semibold uppercase">
@@ -288,11 +286,14 @@ export const AccountRegisterTable = ({
   return (
     <div
       ref={rootRef}
-      className="roomy-shell:h-full flex h-auto min-h-0 flex-col gap-3"
+      className="flex min-h-0 flex-1 flex-col gap-3"
       aria-busy={loading ? "true" : undefined}
     >
       <div
-        className="account-register-table-scroll bg-card roomy-shell:overflow-x-hidden roomy-shell:overflow-y-auto roomy-shell:min-h-[var(--list-min-height,0px)] roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-x-clip overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+        className={cn(
+          fillScrollerClassName,
+          "account-register-table-scroll bg-card roomy-shell:overflow-x-hidden overflow-x-clip border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
+        )}
         data-testid="account-register-table-scroll"
       >
         {lookupErrorMessage ? (

@@ -10,10 +10,10 @@ import {
   compactReferenceTableActionsColumnClassName,
   compactReferenceTableFrameClassName,
   compactReferenceTableGridClassName,
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
   referenceTableFrameTestId,
-  referenceTableShadowReservationClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import {
   type RowAction,
@@ -340,9 +340,8 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          referenceTableStateClassName,
+          fillStateClassName,
           referenceTreeActionsWidthClassName,
-          referenceTableShadowReservationClassName,
           actionsColumnWidthClassName,
           compact && compactReferenceTableFrameClassName,
         )}
@@ -359,9 +358,8 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          referenceTableStateClassName,
+          fillStateClassName,
           compact && compactReferenceTableFrameClassName,
-          referenceTableShadowReservationClassName,
         )}
       >
         <div
@@ -397,21 +395,22 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          "bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
-          referenceTableStateClassName,
+          fillStateClassName,
           compact && compactReferenceTableFrameClassName,
         )}
       >
-        {emptySprite}
-        <div className="space-y-1">
-          <p className="font-heading text-base font-semibold uppercase">
-            {emptyTitle}
-          </p>
-          <p className="font-body text-muted-foreground max-w-prose text-sm">
-            {filtered ? emptyFilteredDescription : emptyDescription}
-          </p>
+        <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
+          {emptySprite}
+          <div className="space-y-1">
+            <p className="font-heading text-base font-semibold uppercase">
+              {emptyTitle}
+            </p>
+            <p className="font-body text-muted-foreground max-w-prose text-sm">
+              {filtered ? emptyFilteredDescription : emptyDescription}
+            </p>
+          </div>
+          {emptyAction}
         </div>
-        {emptyAction}
       </div>
     );
   }
@@ -427,7 +426,7 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 relative min-h-0 flex-1 overflow-visible"
+        className={cn(fillScrollerClassName, "relative")}
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

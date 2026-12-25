@@ -22,8 +22,9 @@ import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { activateRowLink } from "@/components/link-activation";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import {
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
@@ -234,10 +235,7 @@ const accountTreeSkeletonColumnClasses = [
 
 const AccountsTreeSkeleton = () => (
   <div
-    className={cn(
-      referenceTableStateClassName,
-      "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
-    )}
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     aria-hidden="true"
   >
     <div
@@ -459,73 +457,73 @@ export const AccountsTree = ({
   };
 
   if (loading && !accounts) {
-    return <AccountsTreeSkeleton />;
+    return (
+      <div className={fillStateClassName}>
+        <AccountsTreeSkeleton />
+      </div>
+    );
   }
 
   if (errorMessage) {
     return (
-      <div
-        className={cn(
-          referenceTableStateClassName,
-          "border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]",
-        )}
-        role="alert"
-      >
-        <p className="text-destructive font-semibold">
-          Accounts could not be loaded.
-        </p>
-        <details className="text-muted-foreground mt-3 text-sm">
-          <summary className="text-foreground cursor-pointer">
-            API error
-          </summary>
-          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-            {errorMessage}
-          </pre>
-        </details>
-        {onRetry ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4"
-            onClick={onRetry}
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        ) : null}
+      <div className={fillStateClassName}>
+        <div
+          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+          role="alert"
+        >
+          <p className="text-destructive font-semibold">
+            Accounts could not be loaded.
+          </p>
+          <details className="text-muted-foreground mt-3 text-sm">
+            <summary className="text-foreground cursor-pointer">
+              API error
+            </summary>
+            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+              {errorMessage}
+            </pre>
+          </details>
+          {onRetry ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4"
+              onClick={onRetry}
+            >
+              <Reload aria-hidden="true" />
+              Retry
+            </Button>
+          ) : null}
+        </div>
       </div>
     );
   }
 
   if (!accounts || rows.length === 0) {
     return (
-      <div
-        className={cn(
-          "bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
-          referenceTableStateClassName,
-        )}
-      >
-        <div className="space-y-1">
-          <p className="font-heading text-base font-semibold uppercase">
-            No accounts
-          </p>
-          <p className="font-body text-muted-foreground max-w-prose text-sm">
-            {filtered
-              ? "No accounts match the current search and filters. The chart will show account paths, types, currencies, balances, and hidden state."
-              : "The chart will show account paths, types, currencies, balances, and hidden state once accounts exist."}
-          </p>
+      <div className={fillStateClassName}>
+        <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
+          <div className="space-y-1">
+            <p className="font-heading text-base font-semibold uppercase">
+              No accounts
+            </p>
+            <p className="font-body text-muted-foreground max-w-prose text-sm">
+              {filtered
+                ? "No accounts match the current search and filters. The chart will show account paths, types, currencies, balances, and hidden state."
+                : "The chart will show account paths, types, currencies, balances, and hidden state once accounts exist."}
+            </p>
+          </div>
+          {onCreateAccount ? (
+            <Button
+              type="button"
+              onClick={(event) => {
+                onCreateAccount(event.currentTarget);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              New account
+            </Button>
+          ) : null}
         </div>
-        {onCreateAccount ? (
-          <Button
-            type="button"
-            onClick={(event) => {
-              onCreateAccount(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New account
-          </Button>
-        ) : null}
       </div>
     );
   }
@@ -538,7 +536,7 @@ export const AccountsTree = ({
       >
         <div
           ref={accountsTableScrollRef}
-          className="accounts-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
+          className={fillScrollerClassName}
           data-testid="accounts-table-scroll"
           tabIndex={-1}
         >

@@ -14,10 +14,10 @@ import {
   compactReferenceTableActionsColumnClassName,
   compactReferenceTableFrameClassName,
   compactReferenceTableGridClassName,
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
   referenceTableFrameTestId,
-  referenceTableShadowReservationClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
@@ -255,11 +255,7 @@ const MembersList = ({
   if (loading && !members) {
     return (
       <div
-        className={cn(
-          referenceTableStateClassName,
-          compactReferenceTableFrameClassName,
-          referenceTableShadowReservationClassName,
-        )}
+        className={cn(fillStateClassName, compactReferenceTableFrameClassName)}
       >
         <MembersListSkeleton />
       </div>
@@ -269,11 +265,7 @@ const MembersList = ({
   if (errorMessage) {
     return (
       <div
-        className={cn(
-          referenceTableStateClassName,
-          compactReferenceTableFrameClassName,
-          referenceTableShadowReservationClassName,
-        )}
+        className={cn(fillStateClassName, compactReferenceTableFrameClassName)}
       >
         <div
           className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
@@ -309,21 +301,19 @@ const MembersList = ({
   if (!members || rows.length === 0) {
     return (
       <div
-        className={cn(
-          "bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
-          referenceTableStateClassName,
-          compactReferenceTableFrameClassName,
-        )}
+        className={cn(fillStateClassName, compactReferenceTableFrameClassName)}
       >
-        <div className="space-y-1">
-          <p className="font-heading text-base font-semibold uppercase">
-            No members
-          </p>
-          <p className="font-body text-muted-foreground max-w-prose text-sm">
-            {filtered
-              ? "No members match the current search."
-              : "The member list will show household members once they exist."}
-          </p>
+        <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
+          <div className="space-y-1">
+            <p className="font-heading text-base font-semibold uppercase">
+              No members
+            </p>
+            <p className="font-body text-muted-foreground max-w-prose text-sm">
+              {filtered
+                ? "No members match the current search."
+                : "The member list will show household members once they exist."}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -338,7 +328,7 @@ const MembersList = ({
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
+        className={fillScrollerClassName}
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >
@@ -507,20 +497,18 @@ export const MembersPageContent = ({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <MembersList
-          entry={entry}
-          searchInputId={searchInputId}
-          errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
-          filtered={search.trim() !== ""}
-          includeHidden={includeHidden}
-          loading={membersPage.loading}
-          members={currentSnapshot?.members}
-          onEditMember={onEditMember}
-          onMemberDeleted={onMemberDeleted}
-          onNotice={onNotice}
-        />
-      </div>
+      <MembersList
+        entry={entry}
+        searchInputId={searchInputId}
+        errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
+        filtered={search.trim() !== ""}
+        includeHidden={includeHidden}
+        loading={membersPage.loading}
+        members={currentSnapshot?.members}
+        onEditMember={onEditMember}
+        onMemberDeleted={onMemberDeleted}
+        onNotice={onNotice}
+      />
     </div>
   );
 };

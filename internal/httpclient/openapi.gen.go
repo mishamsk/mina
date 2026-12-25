@@ -2548,7 +2548,7 @@ type AccountListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -2599,7 +2599,7 @@ type AccountRegisterPageWidget struct {
 	// Config Account register options; omitted fields keep Mina's defaults.
 	Config AccountRegisterWidgetConfig `json:"config"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -2961,7 +2961,7 @@ type CategoryListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4187,7 +4187,7 @@ type MemberListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4494,7 +4494,7 @@ type PageWidgetActionTargetCommand string
 // PageWidgetControls Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetControls = PageWidgetID
 
-// PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+// PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
 
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4719,7 +4719,7 @@ type RecurringListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4940,7 +4940,7 @@ type TagListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -5015,7 +5015,7 @@ type TemplateListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -5279,7 +5279,7 @@ type TransactionsPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.

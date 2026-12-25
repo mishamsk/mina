@@ -324,34 +324,32 @@ export const TagsPageContent = ({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <ReferenceTree
-          entry={entry}
-          shortcutGroupTitle="Tags"
-          compact
-          emptyDescription="The tag tree will show tag paths and hidden state once tags exist."
-          emptyFilteredDescription="No tags match the current search and filters. The tree shows tag paths and hidden state."
-          emptyTitle="No tags"
-          errorMessage={tagsPage.snapshot ? undefined : tagsPage.errorMessage}
-          filtered={search.trim() !== ""}
-          groups={tagsPage.snapshot?.groups}
-          leaves={tagsPage.snapshot?.tags}
-          loading={tagsPage.loading}
-          loadErrorTitle="Tags could not be loaded."
-          onRetry={() => {
-            void refreshTagsPage();
-          }}
-          rowHref={(row) =>
-            row.leaf
-              ? `/tags/${row.leaf.tag_id}`
-              : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
-          }
-          indicatorSlots={["featured", "hidden"]}
-          renderActions={renderActions}
-          rowActivationLabel={(row) => `Open tag ${row.fqn}`}
-          rowTestId="tags-tree-row"
-        />
-      </div>
+      <ReferenceTree
+        entry={entry}
+        shortcutGroupTitle="Tags"
+        compact
+        emptyDescription="The tag tree will show tag paths and hidden state once tags exist."
+        emptyFilteredDescription="No tags match the current search and filters. The tree shows tag paths and hidden state."
+        emptyTitle="No tags"
+        errorMessage={tagsPage.snapshot ? undefined : tagsPage.errorMessage}
+        filtered={search.trim() !== ""}
+        groups={tagsPage.snapshot?.groups}
+        leaves={tagsPage.snapshot?.tags}
+        loading={tagsPage.loading}
+        loadErrorTitle="Tags could not be loaded."
+        onRetry={() => {
+          void refreshTagsPage();
+        }}
+        rowHref={(row) =>
+          row.leaf
+            ? `/tags/${row.leaf.tag_id}`
+            : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
+        }
+        indicatorSlots={["featured", "hidden"]}
+        renderActions={renderActions}
+        rowActivationLabel={(row) => `Open tag ${row.fqn}`}
+        rowTestId="tags-tree-row"
+      />
       <ConfirmationDialog
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete tag"

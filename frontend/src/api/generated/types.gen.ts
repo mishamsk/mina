@@ -1666,7 +1666,7 @@ export type PageWidgetShowHeader = boolean;
 export type PageWidgetShowAdd = boolean;
 
 /**
- * Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+ * Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
  */
 export type PageWidgetFill = boolean;
 

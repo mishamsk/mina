@@ -326,41 +326,39 @@ export const CategoriesPageContent = ({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <ReferenceTree
-          entry={entry}
-          shortcutGroupTitle="Categories"
-          badgeHeader="Intent"
-          emptyDescription={
-            economicIntent
-              ? "No categories match the current search and filters. The tree shows category paths, economic intent, and hidden state."
-              : "The category tree will show category paths, economic intent, and hidden state once categories exist."
-          }
-          emptyFilteredDescription="No categories match the current search and filters. The tree shows category paths, economic intent, and hidden state."
-          emptyTitle="No categories"
-          errorMessage={
-            categoriesPage.snapshot ? undefined : categoriesPage.errorMessage
-          }
-          filtered={economicIntent !== undefined || search.trim() !== ""}
-          groups={categoriesPage.snapshot?.groups}
-          leaves={categoriesPage.snapshot?.categories}
-          loading={categoriesPage.loading}
-          loadErrorTitle="Categories could not be loaded."
-          onRetry={() => {
-            void refreshCategoriesPage();
-          }}
-          rowHref={(row) =>
-            row.leaf
-              ? `/categories/${row.leaf.category_id}`
-              : `/categories/group?prefix=${encodeURIComponent(row.fqn)}`
-          }
-          indicatorSlots={["featured", "hidden"]}
-          renderActions={renderActions}
-          renderBadge={renderCategoryBadge}
-          rowActivationLabel={(row) => `Open category ${row.fqn}`}
-          rowTestId="categories-tree-row"
-        />
-      </div>
+      <ReferenceTree
+        entry={entry}
+        shortcutGroupTitle="Categories"
+        badgeHeader="Intent"
+        emptyDescription={
+          economicIntent
+            ? "No categories match the current search and filters. The tree shows category paths, economic intent, and hidden state."
+            : "The category tree will show category paths, economic intent, and hidden state once categories exist."
+        }
+        emptyFilteredDescription="No categories match the current search and filters. The tree shows category paths, economic intent, and hidden state."
+        emptyTitle="No categories"
+        errorMessage={
+          categoriesPage.snapshot ? undefined : categoriesPage.errorMessage
+        }
+        filtered={economicIntent !== undefined || search.trim() !== ""}
+        groups={categoriesPage.snapshot?.groups}
+        leaves={categoriesPage.snapshot?.categories}
+        loading={categoriesPage.loading}
+        loadErrorTitle="Categories could not be loaded."
+        onRetry={() => {
+          void refreshCategoriesPage();
+        }}
+        rowHref={(row) =>
+          row.leaf
+            ? `/categories/${row.leaf.category_id}`
+            : `/categories/group?prefix=${encodeURIComponent(row.fqn)}`
+        }
+        indicatorSlots={["featured", "hidden"]}
+        renderActions={renderActions}
+        renderBadge={renderCategoryBadge}
+        rowActivationLabel={(row) => `Open category ${row.fqn}`}
+        rowTestId="categories-tree-row"
+      />
       <ConfirmationDialog
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete category"

@@ -29,8 +29,9 @@ import {
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { isInteractiveTarget } from "@/components/link-activation";
 import {
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { focusWithoutTooltip } from "@/components/tooltip";
@@ -294,10 +295,7 @@ export const revealRecurringDefinitionActionRow = (opener: HTMLElement) => {
 
 const RecurringDefinitionsSkeleton = () => (
   <div
-    className={cn(
-      referenceTableStateClassName,
-      "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
-    )}
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     aria-label="Loading recurring definitions"
   >
     <div className="grid grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_6rem_8rem_10rem_11rem] bg-[var(--table-header)] py-2">
@@ -483,40 +481,43 @@ export const RecurringPageContent = ({
   };
 
   if (loading && !snapshot) {
-    return <RecurringDefinitionsSkeleton />;
+    return (
+      <div className={fillStateClassName}>
+        <RecurringDefinitionsSkeleton />
+      </div>
+    );
   }
 
   if (errorMessage) {
     return (
-      <div
-        ref={focusFallbackRef}
-        className={cn(
-          referenceTableStateClassName,
-          "border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]",
-        )}
-        role="alert"
-        tabIndex={-1}
-      >
-        <p className="text-destructive font-semibold">
-          Recurring definitions could not be loaded.
-        </p>
-        <details className="text-muted-foreground mt-3 text-sm">
-          <summary className="text-foreground cursor-pointer">
-            API error
-          </summary>
-          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-            {errorMessage}
-          </pre>
-        </details>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-4"
-          onClick={() => void refresh()}
+      <div className={fillStateClassName}>
+        <div
+          ref={focusFallbackRef}
+          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+          role="alert"
+          tabIndex={-1}
         >
-          <Reload aria-hidden="true" />
-          Retry
-        </Button>
+          <p className="text-destructive font-semibold">
+            Recurring definitions could not be loaded.
+          </p>
+          <details className="text-muted-foreground mt-3 text-sm">
+            <summary className="text-foreground cursor-pointer">
+              API error
+            </summary>
+            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+              {errorMessage}
+            </pre>
+          </details>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={() => void refresh()}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }
@@ -526,8 +527,8 @@ export const RecurringPageContent = ({
       <div
         ref={focusFallbackRef}
         className={cn(
-          referenceTableFrameClassName,
-          "roomy-shell:overflow-auto items-start justify-center-safe gap-3 p-6",
+          fillScrollerClassName,
+          "bg-card flex flex-col items-start justify-center-safe gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
         )}
         tabIndex={-1}
       >
@@ -581,15 +582,12 @@ export const RecurringPageContent = ({
         ) : null}
         <div
           ref={focusFallbackRef}
-          className={cn(
-            referenceTableFrameClassName,
-            "roomy-shell:h-auto flex-1",
-          )}
+          className={referenceTableFrameClassName}
           data-testid="recurring-definitions-table"
           tabIndex={-1}
         >
           <div
-            className="roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
+            className={fillScrollerClassName}
             data-testid="recurring-definitions-table-scroll"
           >
             <table className="recurring-review-table w-full table-fixed border-collapse text-sm">

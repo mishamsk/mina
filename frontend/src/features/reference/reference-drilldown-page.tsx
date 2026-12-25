@@ -1,9 +1,6 @@
 import { Link } from "react-router";
 
-import {
-  compactReferenceTableFrameClassName,
-  referenceTableStateClassName,
-} from "@/components/reference-table-frame";
+import { compactReferenceTableFrameClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -15,7 +12,6 @@ export const ReferenceDrilldownSkeleton = ({
 }) => (
   <div
     className={cn(
-      referenceTableStateClassName,
       compact && compactReferenceTableFrameClassName,
       "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
     )}
