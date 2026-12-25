@@ -65,7 +65,6 @@ import {
 import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
-  type DefinitionNavigationGuard,
   refreshAfterRecurringDefinitionMutation,
   refreshMountedRecurringDefinitions,
 } from "@/features/recurring";
@@ -97,7 +96,7 @@ import {
   upsertTransactionTemplate,
   useAuthenticationView,
   useCommandPaletteOpen,
-  useDirtyPanel,
+  useEditorNavigation,
   useLastTransactionsPageSearch,
   usePreferencesView,
   useRecurringDefinitionEditorView,
@@ -435,9 +434,6 @@ export const AppShell = () => {
   const commandPaletteOpen = useCommandPaletteOpen();
   const entryModal = useTransactionEntryPanelView();
   const recurringDefinitionEditor = useRecurringDefinitionEditorView();
-  const definitionNavigationGuardRef = useRef<DefinitionNavigationGuard | null>(
-    null,
-  );
   const templateEditor = useTemplateEditorView();
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
@@ -467,29 +463,34 @@ export const AppShell = () => {
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
   const definitionEditorHere = location.pathname === definitionOriginPathname;
-  const dirtyPanel = useDirtyPanel();
-  const editorBlocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const editorNavigation = useEditorNavigation();
+  const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const editor = getEditorGuardSnapshot().editor;
+    return (
       nextLocation.pathname !== currentLocation.pathname &&
-      Boolean(
-        getEditorGuardSnapshot().editor?.dirtyPanel ||
-        definitionNavigationGuardRef.current?.dirty ||
-        definitionNavigationGuardRef.current?.saving,
-      ),
-  );
+      Boolean(editor?.dirty || editor?.saving)
+    );
+  });
+  const discardPromptOpen =
+    editorBlocker.state === "blocked" &&
+    editorNavigation.dirtyLabel !== undefined &&
+    !editorNavigation.saving;
+  const keepEditingControlRef = useRef<Element | null>(null);
 
   useLayoutEffect(() => {
-    const guard = definitionNavigationGuardRef.current;
-    if (editorBlocker.state !== "blocked") {
-      guard?.clearPendingNavigation();
-      return;
-    }
-    if (!guard) {
-      if (!dirtyPanel) editorBlocker.proceed();
-      return;
-    }
-    guard.requestDiscard(editorBlocker.proceed, editorBlocker.reset);
-  }, [editorBlocker, dirtyPanel, recurringDefinitionEditor.launch]);
+    // Once the editor has nothing left to protect, such as after its save, the held navigation goes on.
+    if (
+      editorBlocker.state === "blocked" &&
+      editorNavigation.dirtyLabel === undefined &&
+      !editorNavigation.saving
+    )
+      editorBlocker.proceed();
+  }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
+
+  useLayoutEffect(() => {
+    if (discardPromptOpen)
+      keepEditingControlRef.current = document.activeElement;
+  }, [discardPromptOpen]);
 
   useLayoutEffect(() => {
     if (definitionOriginPathname !== undefined && !definitionEditorHere) {
@@ -1169,7 +1170,7 @@ export const AppShell = () => {
       </main>
       <CommandPalette />
       <KeyboardShortcutsDialog />
-      {dirtyPanel && editorBlocker.state === "blocked" && (
+      {discardPromptOpen && (
         <ConfirmationDialog
           confirmIcon={<Trash aria-hidden="true" />}
           confirmLabel="Discard changes"
@@ -1178,29 +1179,33 @@ export const AppShell = () => {
           open
           pending={false}
           pendingLabel="Saving"
-          title={`Discard ${dirtyPanel} changes?`}
+          title={`Discard ${editorNavigation.dirtyLabel} changes?`}
           onConfirm={editorBlocker.proceed}
           onOpenChange={(open) => {
             if (open) return;
             editorBlocker.reset();
             if (commandPaletteOpen) closeCommandPalette();
             const editor = getEditorGuardSnapshot().editor;
+            const control = keepEditingControlRef.current;
             if (editor)
               window.requestAnimationFrame(() =>
-                window.requestAnimationFrame(editor.focus),
+                window.requestAnimationFrame(() => editor.focus(control)),
               );
           }}
         >
-          <p>Your unsaved {dirtyPanel} changes will be lost.</p>
+          <p>
+            Your unsaved {editorNavigation.dirtyLabel} changes will be lost.
+          </p>
         </ConfirmationDialog>
       )}
       {recurringDefinitionEditor.launch && definitionEditorHere ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
           definition={recurringDefinitionEditor.launch.definition}
-          navigationGuardRef={definitionNavigationGuardRef}
           initialRecords={recurringDefinitionEditor.launch.initialRecords}
           onClose={() => {
+            // Leaving closes the editor and keeps its fragment, so a navigation held during a save goes on instead.
+            if (editorBlocker.state === "blocked") return;
             if (
               location.pathname === "/recurring" &&
               /^#definition-[1-9][0-9]*$/.test(location.hash)

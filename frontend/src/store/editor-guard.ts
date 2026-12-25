@@ -1,18 +1,29 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
+import { useShallow } from "zustand/react/shallow";
 
 interface Editor {
   readonly id: string;
-  readonly focus: () => void;
-  readonly dirtyPanel?: string;
+  /** Names the editor in the discard prompt. */
+  readonly label: string;
+  readonly dirty: boolean;
+  readonly saving: boolean;
+  /** Focuses `control` while it is still inside the editor, else the editor's focus target. */
+  readonly focus: (control?: Element | null) => void;
 }
 
 export const useEditorGuardStore = create<{ editor?: Editor }>()(
   devtools(() => ({}), { name: "EditorGuardStore" }),
 );
 
-export const useDirtyPanel = () =>
-  useEditorGuardStore((state) => state.editor?.dirtyPanel);
+/** The open editor's label while it has unsaved changes, and whether it is saving. */
+export const useEditorNavigation = () =>
+  useEditorGuardStore(
+    useShallow((state) => ({
+      dirtyLabel: state.editor?.dirty ? state.editor.label : undefined,
+      saving: state.editor?.saving ?? false,
+    })),
+  );
 
 export const getEditorGuardSnapshot = () => useEditorGuardStore.getState();
 
@@ -33,6 +44,6 @@ export const canLaunchEditor = (id: string): boolean => {
   const { editor } = getEditorGuardSnapshot();
   if (!editor || editor.id === id) return true;
   // Let a closing palette or row menu finish restoring focus first.
-  window.requestAnimationFrame(editor.focus);
+  window.requestAnimationFrame(() => editor.focus());
   return false;
 };

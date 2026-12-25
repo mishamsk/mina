@@ -359,7 +359,12 @@ const AccountsSidePanelContent = ({
     amount: "",
     effectiveDate: "",
   });
-  useEditor("account", panelRef, true, { form, creditDraft });
+  useEditor({
+    label: "account",
+    panel: panelRef,
+    open: true,
+    draft: { form, creditDraft },
+  });
   const [creditLimitEditorRevealed, setCreditLimitEditorRevealed] =
     useState(false);
   const [addingCreditLimit, setAddingCreditLimit] = useState(false);

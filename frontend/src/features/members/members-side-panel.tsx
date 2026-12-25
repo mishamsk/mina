@@ -117,7 +117,7 @@ const MembersSidePanelContent = ({
   const [form, setForm] = useState<MemberFormState>(() =>
     mode === "create" ? blankForm() : formFromMember(member),
   );
-  useEditor("member", panelRef, true, form);
+  useEditor({ label: "member", panel: panelRef, open: true, draft: form });
   const [fieldErrors, setFieldErrors] = useState<MemberFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);

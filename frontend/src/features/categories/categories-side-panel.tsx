@@ -174,7 +174,7 @@ const CategoriesSidePanelContent = ({
       ? blankForm(initialEconomicIntent)
       : formFromCategory(category),
   );
-  useEditor("category", panelRef, true, form);
+  useEditor({ label: "category", panel: panelRef, open: true, draft: form });
   const [fieldErrors, setFieldErrors] = useState<CategoryFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [categoryDeleteOpen, setCategoryDeleteOpen] = useState(false);

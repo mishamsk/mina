@@ -137,7 +137,7 @@ const TagsSidePanelContent = ({
   const [form, setForm] = useState<TagFormState>(() =>
     mode === "create" ? blankForm() : formFromTag(tag),
   );
-  useEditor("tag", panelRef, true, form);
+  useEditor({ label: "tag", panel: panelRef, open: true, draft: form });
   const [fieldErrors, setFieldErrors] = useState<TagFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [tagDeleteOpen, setTagDeleteOpen] = useState(false);

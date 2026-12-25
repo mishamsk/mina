@@ -222,7 +222,7 @@ export const TemplateEditorModal = ({
   );
   const addRecordButtonRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  useEditor("template", contentRef, open);
+  useEditor({ id: "template", label: "template", panel: contentRef, open });
   const discardRestoreTargetRef = useRef<HTMLElement | null>(null);
   const [opener] = useState(() => captureOverlayOpener(launch.opener));
   const fqnRef = useRef<HTMLInputElement | null>(null);

@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Editors register while open. Each widget-local panel remounts per draft, takes its id from the enclosing widget and compares its current form with the opening values for navigation.
+- Editors register while open with a guard id and a prompt label; a widget-local panel omits the id and takes `widget:<id>` from `WidgetIdContext`, as its list's launches do. A draft makes an editor dirty against its opening values, or against the baseline its caller moves on save, and widget-local panels remount per draft. The registered focus takes a remembered control while it is still inside the editor, else the first enabled input or the editor itself.
 - Capture runs while the opener is still mounted, at launch or when the overlay mounts. The record is the pathname, the `data-widget-id` widget or the `data-widget-slot-for` table row or header button, the `data-focus-row` row and the control's `aria-label`. Controls inside a `data-focus-row-source` panel belong to that panel's row.
 - Restore tries the opener, then that row's same-labelled control, the row, the row now at the captured index (or the last row), the widget's first visible `data-widget-restore-target` or row, the caller's fallback, and `main h1[tabindex='-1']`. Every target but the heading is scrolled into view; the heading takes focus where the page already is. A changed pathname skips straight to the fallback.
 - Restore leaves focus alone when it sits on another interactive control outside the closing overlay.

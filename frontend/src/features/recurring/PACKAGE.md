@@ -11,7 +11,7 @@
 - Definition lists scope row help to the widget. The open editor registers draft-discard help as a panel.
 - The editor's hover-only close hint advertises draft-discard Escape only while idle and yields to modal and compact-toolbar surfaces.
 
-- The editor owns its draft signature baseline and exposes navigation dirtiness, saving state, and discard confirmation through a shell-held ref; Keep editing restores panel focus, while Escape and explicit close discard immediately. Navigation requested during saving waits without a discard dialog, continues after successful save and refresh, and offers the discard choice after failure; the shell clears the deferred callback and confirmation when the router stops blocking. Successful writes reset the saved baseline; a failed pause/resume remains an unsaved change.
+- The editor registers its draft, saved baseline and saving state with the [editor guard](../overlay-focus/PACKAGE.md), so the shell's one discard prompt protects it, while Escape and explicit close discard immediately. Successful writes move the saved baseline; a failed pause/resume remains an unsaved change. A save closes through its latest props, so the shell sees a pathname change held during it.
 - The definitions list flexes beneath route and action banners within its `fill` wrapper; loaded rows use `referenceTableFrameClassName` and `recurring-definitions-table-scroll`, while skeleton/error/empty surfaces remain bounded and oversized state content stays reachable; empty content centers only when it fits.
 - Existing-definition editors link to the shared Transactions browser with direct definition-ID scope; navigation closes the editor after confirming discard when its draft is dirty.
 
