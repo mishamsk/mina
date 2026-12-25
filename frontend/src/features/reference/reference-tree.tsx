@@ -445,10 +445,12 @@ export const ReferenceTree = <
                   {badgeHeader}
                 </th>
               ) : null}
-              <th
-                scope="col"
-                className={actionsColumnWidthClass(hasBadgeColumn, compact)}
-              />
+              {renderActions && (
+                <th
+                  scope="col"
+                  className={actionsColumnWidthClass(hasBadgeColumn, compact)}
+                />
+              )}
             </tr>
           </thead>
           <tbody ref={tableBodyRef}>
@@ -458,7 +460,6 @@ export const ReferenceTree = <
                 : `group:${row.fqn}`;
               const rowHidden =
                 row.leaf?.is_hidden ?? row.group?.is_hidden ?? false;
-              const actions = renderActions?.(row) ?? [];
               const href = rowHref?.(row);
               const clickable = Boolean(
                 href || (onRowClick && row.kind === "leaf"),
@@ -540,18 +541,22 @@ export const ReferenceTree = <
                   {hasBadgeColumn ? (
                     <td className="min-w-0 px-3 py-2">{renderBadge?.(row)}</td>
                   ) : null}
-                  <td
-                    className={cn(
-                      "px-3 py-2",
-                      compact && !hasBadgeColumn ? "text-right" : "text-center",
-                    )}
-                  >
-                    <RowActions
-                      actions={actions}
-                      foldable
-                      indicatorSlots={indicatorSlots}
-                    />
-                  </td>
+                  {renderActions && (
+                    <td
+                      className={cn(
+                        "px-3 py-2",
+                        compact && !hasBadgeColumn
+                          ? "text-right"
+                          : "text-center",
+                      )}
+                    >
+                      <RowActions
+                        actions={renderActions(row)}
+                        foldable
+                        indicatorSlots={indicatorSlots}
+                      />
+                    </td>
+                  )}
                 </tr>
               );
             })}

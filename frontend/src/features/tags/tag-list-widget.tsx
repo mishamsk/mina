@@ -140,10 +140,14 @@ export const TagListWidget = ({
   return (
     <WidgetFrame
       title="Tags"
-      add={{
-        label: "New tag",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New tag",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -163,10 +167,16 @@ export const TagListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <TagsPageContent
           entry={referenceListEntry(config, tagsPage)}
-          onEditTag={openEditPanel}
-          onTagDeleted={closeDeletedTagEditor}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEditTag: openEditPanel,
+                  onTagDeleted: closeDeletedTagEditor,
+                  onNotice: showNotice,
+                  onRestructurePath: openRestructureDialog,
+                }
+          }
           search={search}
           tagsPage={tagsPage}
         />
@@ -184,15 +194,17 @@ export const TagListWidget = ({
           setNotice(undefined);
         }}
       />
-      <TagsSidePanel
-        mode={panelMode ?? "create"}
-        onClose={closePanel}
-        onNotice={showNotice}
-        open={Boolean(panelMode)}
-        opener={panelOpener}
-        tag={selectedTag}
-      />
-      {restructure ? (
+      {!config.read_only && (
+        <TagsSidePanel
+          mode={panelMode ?? "create"}
+          onClose={closePanel}
+          onNotice={showNotice}
+          open={Boolean(panelMode)}
+          opener={panelOpener}
+          tag={selectedTag}
+        />
+      )}
+      {!config.read_only && restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Tag path"

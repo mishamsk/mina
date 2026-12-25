@@ -85,10 +85,14 @@ export const MemberListWidget = ({
   return (
     <WidgetFrame
       title="Members"
-      add={{
-        label: "New member",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New member",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -109,9 +113,15 @@ export const MemberListWidget = ({
         <MembersPageContent
           entry={referenceListEntry(config, membersPage)}
           membersPage={membersPage}
-          onEditMember={openEditPanel}
-          onMemberDeleted={closeDeletedMemberEditor}
-          onNotice={showNotice}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEditMember: openEditPanel,
+                  onMemberDeleted: closeDeletedMemberEditor,
+                  onNotice: showNotice,
+                }
+          }
           search={search}
         />
       </div>
@@ -128,15 +138,17 @@ export const MemberListWidget = ({
           setNotice(undefined);
         }}
       />
-      <MembersSidePanel
-        includeHidden={includeHidden}
-        member={selectedMember}
-        mode={panelMode ?? "create"}
-        onClose={closePanel}
-        onNotice={showNotice}
-        open={Boolean(panelMode)}
-        opener={panelOpener}
-      />
+      {!config.read_only && (
+        <MembersSidePanel
+          includeHidden={includeHidden}
+          member={selectedMember}
+          mode={panelMode ?? "create"}
+          onClose={closePanel}
+          onNotice={showNotice}
+          open={Boolean(panelMode)}
+          opener={panelOpener}
+        />
+      )}
     </WidgetFrame>
   );
 };

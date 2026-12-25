@@ -166,10 +166,14 @@ export const AccountListWidget = ({
   return (
     <WidgetFrame
       title="Accounts"
-      add={{
-        label: "New account",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New account",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
@@ -185,10 +189,16 @@ export const AccountListWidget = ({
         hideZeroBalances={hideZeroBalances}
         loading={accountsPage.loading}
         groups={accountsPage.snapshot?.groups}
-        onCreateAccount={openCreatePanel}
-        onEditAccount={openEditPanel}
-        onNotice={showNotice}
-        onRestructurePath={openRestructureDialog}
+        editor={
+          config.read_only
+            ? undefined
+            : {
+                onCreateAccount: openCreatePanel,
+                onEditAccount: openEditPanel,
+                onNotice: showNotice,
+                onRestructurePath: openRestructureDialog,
+              }
+        }
         onRetry={accountsPage.retry}
       />
       <Toast
@@ -204,16 +214,18 @@ export const AccountListWidget = ({
           setNotice(undefined);
         }}
       />
-      <AccountsSidePanel
-        account={selectedAccount}
-        currencies={currencies}
-        mode={panelMode ?? "create"}
-        open={Boolean(panelMode)}
-        onClose={closePanel}
-        onNotice={showNotice}
-        opener={panelOpener}
-      />
-      {restructure ? (
+      {!config.read_only && (
+        <AccountsSidePanel
+          account={selectedAccount}
+          currencies={currencies}
+          mode={panelMode ?? "create"}
+          open={Boolean(panelMode)}
+          onClose={closePanel}
+          onNotice={showNotice}
+          opener={panelOpener}
+        />
+      )}
+      {!config.read_only && restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Account path"

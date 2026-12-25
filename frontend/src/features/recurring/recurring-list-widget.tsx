@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import {
@@ -52,6 +52,7 @@ export const RecurringListWidget = ({
   pageId,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
+  const searchInputId = useId();
   const location = useLocation();
   const navigate = useNavigate();
   const controls = useWidgetControls(pageId, widgetId);
@@ -73,7 +74,7 @@ export const RecurringListWidget = ({
       return;
     }
     focusAfterClear.current = false;
-    const searchField = document.getElementById("recurring-search");
+    const searchField = document.getElementById(searchInputId);
     const target =
       searchField && searchField.getClientRects().length > 0
         ? searchField
@@ -81,9 +82,10 @@ export const RecurringListWidget = ({
             "[data-mobile-table-controls-trigger]",
           );
     target?.focus({ preventScroll: true });
-  }, [search]);
+  }, [search, searchInputId]);
 
   useEffect(() => {
+    if (config.read_only) return;
     const definitionId = definitionIdFromFragment(location.hash);
     if (definitionId === undefined) {
       handledFragmentNavigationRef.current = undefined;
@@ -199,6 +201,7 @@ export const RecurringListWidget = ({
     };
   }, [
     commandPaletteOpen,
+    config.read_only,
     location.hash,
     location.key,
     location.pathname,
@@ -235,7 +238,7 @@ export const RecurringListWidget = ({
       includeHidden={false}
       search={search}
       searchDraftResetVersion={searchToolbarGeneration}
-      searchInputId="recurring-search"
+      searchInputId={searchInputId}
       searchPlaceholder="Full definition path"
       controls={controls}
       defaultSearch={defaultSearch}
@@ -245,13 +248,17 @@ export const RecurringListWidget = ({
   return (
     <WidgetFrame
       title="Recurring"
-      add={{
-        label: "New definition",
-        onAdd: (opener) => {
-          clearDefinitionFragment();
-          openNewRecurringDefinitionEditor(opener);
-        },
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New definition",
+              onAdd: (opener) => {
+                clearDefinitionFragment();
+                openNewRecurringDefinitionEditor(opener);
+              },
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
@@ -298,12 +305,18 @@ export const RecurringListWidget = ({
             );
             setSearchToolbarGeneration((current) => current + 1);
           }}
-          onEdit={(definition, opener) => {
-            if (!canLaunchEditor("definition")) return;
-            clearDefinitionFragment();
-            openEditRecurringDefinitionEditor(definition, opener);
-          }}
-          onNotice={showNotice}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEdit: (definition, opener) => {
+                    if (!canLaunchEditor("definition")) return;
+                    clearDefinitionFragment();
+                    openEditRecurringDefinitionEditor(definition, opener);
+                  },
+                  onNotice: showNotice,
+                }
+          }
           retry={recurringDefinitions.retry}
           whenSettled={recurringDefinitions.whenSettled}
           snapshot={recurringDefinitions.snapshot}
