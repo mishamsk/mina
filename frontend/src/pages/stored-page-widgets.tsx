@@ -17,17 +17,20 @@ import {
   type PageResource,
   usePageDefinition,
 } from "@/features/page-definitions";
-import { type AddressOwner, WidgetHost } from "@/features/widget-host";
+import { pageUrlInputs } from "@/features/page-scope";
+import { addressOwner, WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { PageRead } from "@/models/page-definition";
-import { leavesPageInstance } from "@/store";
+import { leavesPageInstance, pageReadKey, usePagesStore } from "@/store";
 
-/** The first read serves both the mount and its opening visit before we know the owner. */
-export const useBrowserPageDefinition = (
-  pageRead: PageRead,
-  owner: AddressOwner | undefined,
-) => {
+/** The first read serves both the mount and its opening visit before we know the address owner. */
+export const useBrowserPageDefinition = (pageRead: PageRead) => {
+  const definition = usePagesStore(
+    (state) => state.records[pageReadKey(pageRead)]?.record?.definition,
+  );
+  const owner = definition && addressOwner(definition);
+  const inputs = definition ? pageUrlInputs(definition) : [];
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const bare =
@@ -39,7 +42,8 @@ export const useBrowserPageDefinition = (
   const reselected =
     bare &&
     location !== visit &&
-    ((navigation === NavigationType.Push && !location.search) ||
+    ((navigation === NavigationType.Push &&
+      [...params.keys()].every((key) => inputs.includes(key))) ||
       (visit !== undefined && leavesPageInstance(visit, location)));
   if (owner && (wait !== Boolean(visit) || reselected))
     setVisit(wait ? location : undefined);

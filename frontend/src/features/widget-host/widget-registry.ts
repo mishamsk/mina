@@ -89,7 +89,7 @@ export const widgetRegistry: WidgetRegistry = {
         ? noAddress
         : {
             params: listParamNames[form],
-            wait: form === "full" ? "visit" : undefined,
+            wait: "visit",
           },
   },
 };

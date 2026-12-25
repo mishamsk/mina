@@ -2,7 +2,6 @@ import { useLayoutEffect, useState } from "react";
 
 import type { TransactionsBrowseWidgetConfig } from "@/api";
 import { WidgetToolbar } from "@/features/app-shell";
-import type { MissingScope } from "@/features/page-scope";
 import { usePeriodWindow } from "@/features/period-control";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
@@ -37,7 +36,7 @@ export const BrowseTransactionsWidget = ({
   pageRead,
   widgetId,
 }: WidgetProps<TransactionsBrowseWidgetConfig> & {
-  readonly resolved?: ResolvedScope | MissingScope;
+  readonly resolved?: ResolvedScope;
 }) => {
   const controls = useWidgetControls(pageRead, widgetId, resolved);
   const list = useTransactionListUrl(config, controls);
