@@ -59,7 +59,7 @@ Each decision below is the PR owner's, with its reason.
 - Stale lines:
   - "today only their built-in pages do" (`api/openapi.yaml:416,8893`, `api/client-surfaces.yaml:119`) loses "today". The sentence itself leaves with mina#t3wh.
   - "Include Transactions once" (`api/openapi.yaml:313`, `api/client-surfaces.yaml:91`) and "Transactions is required" (`docs/webui-design.md:60`) become the rule `internal/services/shell/roles.go` enforces: the page serving the `transactions` role stays listed and not hidden.
-  - `docs/frontend-architecture.md:131` names the Retry exceptions by binding, not by route (see S5).
+  - `docs/frontend-architecture.md:131` states the one Retry exception that remains, without route names (see S5).
 
 ### S15: generated page types
 
@@ -80,7 +80,7 @@ Each decision below is the PR owner's, with its reason.
 - `TransactionsBrowserWidget` in `frontend/src/features/ledger/transactions-browser-widget.tsx` takes the widget's resolved binding: none, or a Member. `member-transactions.tsx` is deleted and `transactions-widget.tsx` renders the one component for form `full`. This is frontend only: the contract rule for what a full browser may bind and the editor table stay with mina#t3wh.
 - What follows from the binding stays keyed by it: the Member read and its not-found notice, the request scope, the filter error for a member term, inert member chips, the hidden member dimension, and no New transaction button in a bound browser's empty state.
 - Everything else takes the unbound browser's behavior: the direct Confirm next on the anchor projection, focus after a transaction change, the date-jump cancel timing, no page-size write on a search or filter change, one set of markers and one id prefix.
-- A bound browser still omits Retry for a failed page read. This is an existing documented rule with no stated reason; changing it is an owner question, sent separately and not blocking.
+- A bound browser offers Retry for a failed page read, like the unbound one and every other widget (owner decision r:ms7s.r1). The member condition leaves `retryPageLoad`, and the documented exception goes. A full browser still omits Retry for a ledger lookup failure, bound or not.
 
 ### S12: one page-instance key and one focus-return rule
 
@@ -121,7 +121,7 @@ Focus return:
 - A list panel whose row is gone returns to the row now at its position, not to the add control.
 - Renaming a category, tag, template or account keeps focus on its row.
 - Transaction detail opened from an address closes onto its transaction's row.
-- The Member page's browser offers the direct Confirm next and otherwise behaves like Transactions.
+- The Member page's browser offers the direct Confirm next, offers Retry after a failed page read, and otherwise behaves like Transactions.
 - In a filling table a long error or empty state scrolls inside the table. A full browser that does not fill no longer reserves a minimum height.
 - Saved-reference warnings refresh after inline creation on every page, not only on some.
 
