@@ -27,7 +27,7 @@ type widgetKind struct {
 	editor     bool
 	create     bool // offers the create command to header actions
 	needsScope bool
-	readOnly   bool   // takes config.read_only, which must be true unless the widget follows its page
+	readOnly   bool   // takes config.read_only
 	label      string // form-specific name for messages, otherwise the kind name
 	// inherits lists the entity kinds the kind takes only when it follows the page, beside binds.
 	inherits []string
@@ -47,17 +47,17 @@ type widgetConfig interface {
 
 var (
 	headingFields = []string{"title", "show_header"}
-	tableFields   = slices.Concat(headingFields, []string{"show_add", "fill", "controls"})
+	tableFields   = slices.Concat(headingFields, []string{"fill", "controls"})
 )
 
 // widgetKinds lists every supported kind and is the only statement of what each takes.
 var widgetKinds = map[string]*widgetKind{
-	"account_list":   {decode: decodeAccountListConfig, takes: tableFields, editor: true, create: true},
-	"category_list":  {decode: decodeCategoryListConfig, takes: tableFields, editor: true, create: true},
-	"member_list":    {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true},
-	"recurring_list": {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true},
-	"tag_list":       {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true},
-	"template_list":  {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true},
+	"account_list":   {decode: decodeAccountListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"category_list":  {decode: decodeCategoryListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"member_list":    {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"recurring_list": {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"tag_list":       {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"template_list":  {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
 	"transactions": {
 		forms: map[string]*widgetKind{
 			"full": {
@@ -71,11 +71,11 @@ var widgetKinds = map[string]*widgetKind{
 		},
 	},
 	"account_register": {
-		decode: decodeAccountWidgetConfig, takes: slices.Concat(headingFields, []string{"fill"}),
+		decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"fill"}),
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
 	"account_summary": {
-		decode: decodeAccountWidgetConfig, takes: headingFields,
+		decode: decodeEmptyConfig, takes: headingFields,
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
 	controlsKind: {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
@@ -97,24 +97,6 @@ func (emptyConfig) references() []reference { return nil }
 
 func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
-}
-
-// accountWidgetConfig is an account summary or register's configuration; read_only hides every write it offers.
-type accountWidgetConfig struct {
-	readOnly bool
-}
-
-func (accountWidgetConfig) references() []reference { return nil }
-
-func decodeAccountWidgetConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
-	if err := config.only("read_only"); err != nil {
-		return nil, err
-	}
-	readOnly, err := config.boolean("read_only")
-	if err != nil {
-		return nil, err
-	}
-	return accountWidgetConfig{readOnly: readOnly != nil && *readOnly}, nil
 }
 
 // decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.

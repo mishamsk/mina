@@ -159,13 +159,13 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "misplaced editor",
 			id:       "overview",
 			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"accounts","kind":"account_list","config":{}}]}`,
-			fragment: "widgets[0].kind",
+			fragment: `widgets[0].config.read_only: must be true on page "overview"`,
 		},
 		{
 			name:     "wrong primary list",
 			id:       "accounts",
 			body:     `{"id":"accounts","title":"Accounts","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","config":{}}]}`,
-			fragment: "widgets[0]: is not allowed",
+			fragment: `widgets[0].config.read_only: must be true on page "accounts"`,
 		},
 		{
 			name:     "second editor",

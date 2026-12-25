@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
+ * A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own editable management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1661,7 +1661,7 @@ export type PageWidgetTitle = string;
 export type PageWidgetShowHeader = boolean;
 
 /**
- * Whether a management list or the full browser draws its own add button; defaults to true.
+ * Only an editor takes this switch. It draws its own add button by default.
  */
 export type PageWidgetShowAdd = boolean;
 
@@ -1728,7 +1728,7 @@ export type PageEditorActionTarget = {
 };
 
 /**
- * Does what a management list's own add button does; disabled until that widget has loaded.
+ * Does what an editable management list's own add button does; disabled until that widget has loaded.
  */
 export type PageWidgetActionTarget = {
     widget: PageWidgetId;
@@ -1946,9 +1946,13 @@ export type AccountListPageWidget = {
 };
 
 /**
- * Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
+ * Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults.
  */
 export type AccountListWidgetConfig = {
+    /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
     /**
      * Account types shown; an empty or omitted list shows every type.
      */
@@ -1987,6 +1991,10 @@ export type CategoryListPageWidget = {
  */
 export type CategoryListWidgetConfig = {
     /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
+    /**
      * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
      */
     q?: string;
@@ -2017,6 +2025,10 @@ export type TagListPageWidget = {
  */
 export type TagListWidgetConfig = {
     /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
+    /**
      * Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order.
      */
     q?: string;
@@ -2045,6 +2057,10 @@ export type MemberListPageWidget = {
  * Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
  */
 export type MemberListWidgetConfig = {
+    /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
     /**
      * Search text over member names.
      */
@@ -2075,6 +2091,10 @@ export type TemplateListPageWidget = {
  */
 export type TemplateListWidgetConfig = {
     /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
+    /**
      * Search text over template names.
      */
     q?: string;
@@ -2099,6 +2119,10 @@ export type RecurringListPageWidget = {
  * Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
  */
 export type RecurringListWidgetConfig = {
+    /**
+     * Hides all write actions. Defaults to false.
+     */
+    read_only?: boolean;
     /**
      * Search text over recurring definition names.
      */

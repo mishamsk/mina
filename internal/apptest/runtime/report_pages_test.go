@@ -68,7 +68,7 @@ func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing
 	}
 
 	requireRejections(t, client, "tag", []rejection{
-		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2].kind: tag_list is not allowed on page "tag"`},
+		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2].config.read_only: must be true on page "tag"`},
 	})
 }
 

@@ -50,7 +50,7 @@ func TestBuiltInPagesKeepTheirEditorAndTheMemberBrowserItsShell(t *testing.T) {
 	client := apptest.New(t)
 	avery := client.Scenario().Member("Avery").MemberId
 	requireRejections(t, client, "members", []rejection{
-		{name: "full browser for the list", body: `{"id":"members","title":"Members","primary_widget":"list","widgets":[` + unboundBrowser + `]}`, fragment: `widgets[0]: is not allowed; page "members" holds exactly one member_list widget as its editor`},
+		{name: "full browser for the list", body: `{"id":"members","title":"Members","primary_widget":"list","widgets":[` + unboundBrowser + `]}`, fragment: `widgets[0]: is not allowed; page "members" holds exactly one editable member_list widget as its editor`},
 	})
 	requireRejections(t, client, "transactions", []rejection{
 		{name: "list beside the browser", body: `{"id":"transactions","title":"Transactions","primary_widget":"list","widgets":[` + unboundBrowser + `,{"id":"tags","kind":"tag_list","config":{}}]}`, fragment: "widgets[1]: is a second editable widget"},

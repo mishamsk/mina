@@ -7848,7 +7848,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: "A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{\"source\":\"shell\"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults."
+      description: "A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own editable management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{\"source\":\"shell\"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults."
       x-go-type: json.RawMessage
       required:
         - id
@@ -8013,7 +8013,7 @@ components:
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
     PageWidgetShowAdd:
       type: boolean
-      description: Whether a management list or the full browser draws its own add button; defaults to true.
+      description: Only an editor takes this switch. It draws its own add button by default.
     PageWidgetFill:
       type: boolean
       description: Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
@@ -8097,7 +8097,7 @@ components:
     PageWidgetActionTarget:
       type: object
       additionalProperties: false
-      description: Does what a management list's own add button does; disabled until that widget has loaded.
+      description: Does what an editable management list's own add button does; disabled until that widget has loaded.
       required: [widget, command]
       properties:
         widget:
@@ -8470,10 +8470,13 @@ components:
         config:
           $ref: "#/components/schemas/AccountListWidgetConfig"
     AccountListWidgetConfig:
-      description: "Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults."
+      description: "Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults."
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         account_type:
           description: "Account types shown; an empty or omitted list shows every type."
           type: array
@@ -8523,6 +8526,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
@@ -8566,6 +8572,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
@@ -8607,6 +8616,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over member names."
           type: string
@@ -8648,6 +8660,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over template names."
           type: string
@@ -8686,6 +8701,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over recurring definition names."
           type: string

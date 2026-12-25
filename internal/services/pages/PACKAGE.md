@@ -9,7 +9,7 @@
 - Page reads and full validation check SQL configuration only. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup, with a two-second cancellation timer starting at admission.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
-- `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and keeps that row with the decoded config for placement, header actions and profiles.
+- `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget.
 - Profiles report a page's declared scope and editor for the shell's page roles, from the same decoder, for every current page, a built-in default and a prepared write; writes are prepared, then stored, so the shell checks the candidate in between. Pages names no role.
 - The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.
@@ -23,10 +23,11 @@
 
 - A page may declare a fixed entity or read one from its address. An omitted widget binding uses the kind's default. A widget can bind its own fixed or URL entity or inherit the declared page scope with `shell`. It follows the page only when it binds `shell` and the page reads its scope from the URL. Group URL inputs share `prefix` and must name the same entity kind.
 - A page needs at least one widget. Only the pages in `editorHomes` hold an editor, exactly one as `primary_widget`. Other widgets can sit on any page.
-- Heading fields are `title` and `show_header`. Table fields add `show_add`, `fill` and `controls`. Filling requires full width. Only management lists offer the header's `create` command.
+- Heading fields are `title` and `show_header`. Table fields add `fill` and `controls`, plus `show_add` for editors. Filling requires full width. Only editable management lists offer the header's `create` command.
 
 | Widget | Optional fields | Binding | Editor home |
 | --- | --- | --- | --- |
+| Any management list with `config.read_only` true | Table | None | — |
 | `account_list` | Table | None | Accounts |
 | `category_list` | Table | None | Categories |
 | `member_list` | Table | None | Members |
