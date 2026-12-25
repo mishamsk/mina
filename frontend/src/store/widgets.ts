@@ -495,7 +495,7 @@ export const useListResource = <K extends ListKind>(
   const [last, setLast] = useState<typeof held>();
   const rows = held && hasRows(held) ? held : undefined;
   if (!loading && last !== rows) setLast(rows);
-  const snapshot = loading ? (rows ?? last) : errorMessage ? rows : held;
+  const snapshot = loading ? (held ?? last) : errorMessage ? rows : held;
 
   const retry = useCallback(() => {
     const entry = getWidgetResource(kind, key);
