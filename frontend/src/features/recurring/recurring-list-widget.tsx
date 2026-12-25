@@ -24,7 +24,6 @@ import type {
 } from "@/models/page-definition";
 import {
   canLaunchEditor,
-  getEditorGuardSnapshot,
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   useCommandPaletteOpen,
@@ -161,8 +160,8 @@ export const RecurringListWidget = ({
         setFragmentLookupFailure(undefined);
         handledFragmentNavigationRef.current = fragmentNavigation;
         deferredFragmentNavigationRef.current = undefined;
-        // The guard lets the definition editor through, yet a fragment never replaces an open one.
-        if (!canLaunchEditor("definition") || getEditorGuardSnapshot().editor) {
+        // A fragment never replaces an open definition editor either.
+        if (!canLaunchEditor("definition", { relaunch: false })) {
           void navigate(
             { pathname: location.pathname, search: location.search },
             { replace: true },

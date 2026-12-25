@@ -99,7 +99,7 @@ import {
   useEditorNavigation,
   useLastTransactionsPageSearch,
   usePreferencesView,
-  useRecurringDefinitionEditorView,
+  useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
   useTransactionEntryPanelView,
 } from "@/store";
@@ -433,7 +433,7 @@ export const AppShell = () => {
   const authentication = useAuthenticationView();
   const commandPaletteOpen = useCommandPaletteOpen();
   const entryModal = useTransactionEntryPanelView();
-  const recurringDefinitionEditor = useRecurringDefinitionEditorView();
+  const definitionLaunch = useRecurringDefinitionEditorLaunch();
   const templateEditor = useTemplateEditorView();
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
@@ -460,8 +460,7 @@ export const AppShell = () => {
   );
   const location = useLocation();
   const navigate = useNavigate();
-  const definitionOriginPathname =
-    recurringDefinitionEditor.launch?.originPathname;
+  const definitionOriginPathname = definitionLaunch?.originPathname;
   const definitionEditorHere = location.pathname === definitionOriginPathname;
   const editorNavigation = useEditorNavigation();
   const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
@@ -493,6 +492,16 @@ export const AppShell = () => {
         window.requestAnimationFrame(() => editor.focus(control)),
       );
   }, [discardPromptOpen]);
+
+  useEffect(() => {
+    // A held change with nothing left to protect stays on this page, as when a save ends unchanged or under the prompt.
+    if (
+      editorBlocker.state === "blocked" &&
+      editorNavigation.dirtyLabel === undefined &&
+      !editorNavigation.saving
+    )
+      editorBlocker.reset();
+  }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
 
   useLayoutEffect(() => {
     if (definitionOriginPathname !== undefined && !definitionEditorHere) {
@@ -1086,7 +1095,7 @@ export const AppShell = () => {
             <div
               inert={
                 location.pathname === "/recurring" &&
-                recurringDefinitionEditor.launch !== undefined
+                definitionLaunch !== undefined
               }
               className="mx-auto flex w-full max-w-7xl flex-col gap-6"
             >
@@ -1195,11 +1204,11 @@ export const AppShell = () => {
           </p>
         </ConfirmationDialog>
       )}
-      {recurringDefinitionEditor.launch && definitionEditorHere ? (
+      {definitionLaunch && definitionEditorHere ? (
         <DefinitionEditorPanel
-          key={recurringDefinitionEditor.launch.key}
-          definition={recurringDefinitionEditor.launch.definition}
-          initialRecords={recurringDefinitionEditor.launch.initialRecords}
+          key={definitionLaunch.key}
+          definition={definitionLaunch.definition}
+          initialRecords={definitionLaunch.initialRecords}
           onClose={() => {
             // A navigation held during a save goes on instead, and the editor closes without touching its fragment.
             if (editorBlocker.state === "blocked") {
@@ -1234,7 +1243,7 @@ export const AppShell = () => {
               refreshMountedRecurringDefinitions,
             );
           }}
-          opener={recurringDefinitionEditor.launch.opener}
+          opener={definitionLaunch.opener}
         />
       ) : null}
       {templateEditor.launch ? (

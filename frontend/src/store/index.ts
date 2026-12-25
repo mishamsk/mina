@@ -115,8 +115,8 @@ export {
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   type RecurringDefinitionEditorLaunch,
+  useRecurringDefinitionEditorLaunch,
   useRecurringDefinitionEditorStore,
-  useRecurringDefinitionEditorView,
 } from "./recurring-definition-editor";
 export {
   clearTagsPageLoading,

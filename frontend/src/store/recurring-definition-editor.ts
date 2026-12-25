@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import { useShallow } from "zustand/react/shallow";
 
 import type {
   RecurringDefinition,
@@ -32,13 +31,8 @@ export const useRecurringDefinitionEditorStore =
   );
 
 let nextRecurringDefinitionEditorLaunchKey = 0;
-export const useRecurringDefinitionEditorView =
-  (): RecurringDefinitionEditorState =>
-    useRecurringDefinitionEditorStore(
-      useShallow((state) => ({
-        launch: state.launch,
-      })),
-    );
+export const useRecurringDefinitionEditorLaunch = () =>
+  useRecurringDefinitionEditorStore((state) => state.launch);
 
 export const openNewRecurringDefinitionEditor = (
   opener?: HTMLElement,
