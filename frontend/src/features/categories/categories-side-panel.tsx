@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -29,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useEditor } from "@/features/overlay-focus";
+import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
 
 import { IntentBadge, intentLabel } from "./intent-badge";
 import { refreshCategoriesAfterMutation } from "./use-categories-resource";
@@ -51,6 +52,8 @@ interface CategoriesSidePanelProps {
   readonly onClose: () => void;
   readonly onNotice: (message: string) => void;
   readonly open: boolean;
+  /** The control the panel opened from. */
+  readonly opener: HTMLElement | undefined;
 }
 
 const economicIntents: readonly CategoryEconomicIntent[] = [
@@ -165,6 +168,7 @@ const CategoriesSidePanelContent = ({
   mode,
   onClose,
   onNotice,
+  opener,
 }: Omit<CategoriesSidePanelProps, "open">) => {
   const panelRef = useRef<HTMLElement | null>(null);
   const panelSessionActiveRef = useRef(true);
@@ -190,11 +194,10 @@ const CategoriesSidePanelContent = ({
     };
   }, []);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
-  }, [mode, category?.category_id]);
+  useOverlayOpener(opener);
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const closeCategoryDelete = useCallback(() => {
     if (!deletingCategory) {
@@ -587,6 +590,7 @@ export const CategoriesSidePanel = (props: CategoriesSidePanelProps) => {
       mode={props.mode}
       onClose={props.onClose}
       onNotice={props.onNotice}
+      opener={props.opener}
     />
   );
 };

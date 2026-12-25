@@ -1285,12 +1285,7 @@ export const useTransactionBrowserPage = ({
     pendingAmountSave,
     postTransaction,
     refreshErrorMessage,
-    retryPageLoad:
-      !lookups.errorMessage &&
-      (!memberScope ||
-        (anchor?.error && pageResource.snapshot && !pageResource.errorMessage))
-        ? retryPage
-        : undefined,
+    retryPageLoad: lookups.errorMessage ? undefined : retryPage,
     pageStale: pageResource.stale,
     extendTransactionSelection,
     selectPageTransactions,

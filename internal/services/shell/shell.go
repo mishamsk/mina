@@ -160,18 +160,15 @@ func (n Navigation) check() error {
 func defaults(catalog []pages.Summary) State {
 	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}, Roles: Roles{Revision: 1}}
 	nav := &state.Navigation.Effective
-	for _, title := range []string{"Overview", "Transactions", "Recurring", "Accounts", "Categories", "Tags", "Members", "Templates"} {
-		id := strings.ToLower(title)
+	menu := []string{"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates"}
+	for _, id := range menu {
 		if id == "categories" {
 			nav.Order = append(nav.Order, Item{Kind: "separator", Label: new("Reference")})
 		}
 		nav.Order = append(nav.Order, Item{Kind: "page", PageID: &id})
-		state.Pages = append(state.Pages, pages.Summary{ID: id, Title: title, Source: pages.SourceDefault})
 	}
 	for _, p := range catalog {
-		if i := slices.IndexFunc(state.Pages, func(b pages.Summary) bool { return b.ID == p.ID }); i >= 0 {
-			state.Pages[i] = p
-		} else if p.Source == pages.SourceCustom {
+		if slices.Contains(menu, p.ID) || p.Source == pages.SourceCustom {
 			state.Pages = append(state.Pages, p)
 		}
 	}

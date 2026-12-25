@@ -70,7 +70,7 @@ export const KeyboardShortcutsDialog = () => {
           className="bg-card text-foreground fixed top-1/2 left-1/2 z-[76] flex max-h-[calc(100svh-2rem)] w-[min(640px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            openerRef.current = captureOverlayOpener(launch?.opener ?? null);
+            openerRef.current = captureOverlayOpener(launch?.opener);
             focusWithoutTooltip(catalogRef.current, { preventScroll: true });
           }}
           onKeyDown={(event) => {
@@ -105,10 +105,6 @@ export const KeyboardShortcutsDialog = () => {
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             restoreOverlayOpener(openerRef.current, {
-              fallback: () =>
-                document.querySelector<HTMLElement>(
-                  "[data-transaction-entry-modal][data-state='open']",
-                ),
               overlay: contentRef.current,
             });
           }}

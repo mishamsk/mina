@@ -11,8 +11,8 @@ interface Editor {
   readonly saving: boolean;
   /** The editor's own element, which help and launches of another editor do not count as a blocking overlay. */
   readonly root: RefObject<HTMLElement | null>;
-  /** Focuses `control` while it is still inside the editor, else the editor's focus target. */
-  readonly focus: (control?: Element | null) => void;
+  /** Focuses the editor's first enabled input, else the editor itself. */
+  readonly focus: () => void;
 }
 
 export const useEditorGuardStore = create<{ editor?: Editor }>()(

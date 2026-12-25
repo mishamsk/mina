@@ -1,9 +1,13 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { apiErrorMessage, getMember, type Member } from "@/api";
+import {
+  apiErrorMessage,
+  getMember,
+  type Member,
+  type TransactionsFullWidgetConfig,
+} from "@/api";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
-import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
   type TransactionFilters,
@@ -42,7 +46,7 @@ interface MemberLookup {
  * ID on mount and on each bare entry, and waits for that read as it waits for the fresh definition.
  */
 export const useTransactionListUrl = (
-  config: TransactionsFullConfig,
+  config: TransactionsFullWidgetConfig,
   memberId?: number,
 ) => {
   const defaultsPending = useContext(WidgetDefaultsPendingContext);

@@ -12,7 +12,7 @@ import { canLaunchEditor } from "./editor-guard";
 export interface TemplateEditorLaunch {
   readonly initialRecords: readonly TransactionTemplateRecordRequest[];
   readonly key: number;
-  readonly opener: HTMLElement | undefined;
+  readonly opener: HTMLElement;
   readonly template: TransactionTemplate | undefined;
 }
 
@@ -42,7 +42,7 @@ export const getTemplateEditorSnapshot = (): TemplateEditorState =>
   useTemplateEditorStore.getState();
 
 export const openNewTemplateEditor = (
-  opener?: HTMLElement,
+  opener: HTMLElement,
   initialRecords: readonly TransactionTemplateRecordRequest[] = [],
 ): void => {
   if (!canLaunchEditor("template")) return;
@@ -64,7 +64,7 @@ export const openNewTemplateEditor = (
 
 export const openEditTemplateEditor = (
   template: TransactionTemplate,
-  opener?: HTMLElement,
+  opener: HTMLElement,
 ): void => {
   if (!canLaunchEditor("template")) return;
   nextTemplateEditorLaunchKey += 1;

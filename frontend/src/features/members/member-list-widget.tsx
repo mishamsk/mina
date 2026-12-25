@@ -1,7 +1,7 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import type { Member } from "@/api";
+import type { Member, MemberListWidgetConfig } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
@@ -9,12 +9,9 @@ import {
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
-import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  MemberListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { MembersPageContent } from "./members-page-content";
@@ -48,8 +45,8 @@ export const MemberListWidget = ({
     number | undefined
   >();
   const [openedMember, setOpenedMember] = useState<Member | undefined>();
+  const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const panelOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotMember = membersPage.snapshot?.members.find(
     (member) => member.member_id === selectedMemberId,
   );
@@ -64,20 +61,9 @@ export const MemberListWidget = ({
     }));
   };
 
-  const restorePanelOpenerFocus = () => {
-    const opener = panelOpenerRef.current;
-    panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        target.focus({ preventScroll: true });
-      });
-    }
-  };
-
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedMemberId(undefined);
     setOpenedMember(undefined);
     setPanelMode("create");
@@ -85,7 +71,7 @@ export const MemberListWidget = ({
 
   const openEditPanel = (member: Member, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedMemberId(member.member_id);
     setOpenedMember(member);
     setPanelMode("edit");
@@ -95,7 +81,6 @@ export const MemberListWidget = ({
     setPanelMode(undefined);
     setSelectedMemberId(undefined);
     setOpenedMember(undefined);
-    restorePanelOpenerFocus();
   };
 
   const closeDeletedMemberEditor = (memberId: number) => {
@@ -156,6 +141,7 @@ export const MemberListWidget = ({
         onClose={closePanel}
         onNotice={showNotice}
         open={Boolean(panelMode)}
+        opener={panelOpener}
       />
     </WidgetFrame>
   );

@@ -84,6 +84,7 @@ interface TransactionAmountInputProps {
     transaction: Transaction,
     records: readonly [JournalRecord, JournalRecord],
     amount: string,
+    opener: HTMLElement,
   ) => void;
   readonly onDiscardConflict?: (
     transaction: Transaction,
@@ -379,8 +380,13 @@ export const TransactionAmountInput = ({
               className="h-7 px-2 text-xs"
               type="button"
               variant="outline"
-              onClick={() => {
-                onRecoverConflict(transaction, records, amount);
+              onClick={(event) => {
+                onRecoverConflict(
+                  transaction,
+                  records,
+                  amount,
+                  event.currentTarget,
+                );
               }}
             >
               <Pencil aria-hidden="true" />

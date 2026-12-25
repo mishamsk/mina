@@ -16,8 +16,7 @@
 - Editing changes hidden state and the optional display-label override: blank clears to the backend-derived fallback; FQN moves or renames use the hierarchy workflow, and economic intent is fixed when the category is created.
 - New category starts with the effective intent, unselected for All. Filtering preserves an open editor and reconciles only delete eligibility, even for a leaf outside the current tree.
 - Use only the API `deletable` signal to enable deletion; the backend owns dependency rules.
-- Successful list deletion restores focus to the visible search field or the compact Controls trigger.
-- The side panel focuses on open and delegates close focus recovery to its widget, which restores the opener only if focus is still unclaimed; nested dismissible controls consume Escape before the panel, its hover-only close hint preserves that order, and delete confirmation returns focus to the panel delete control.
+- The side panel, move dialog and list deletion return focus through [overlay-focus](../overlay-focus/PACKAGE.md); nested dismissible controls consume Escape before the panel, its hover-only close hint preserves that order, and delete confirmation returns focus to the panel delete control.
 
 ## Boundaries
 

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -20,9 +21,10 @@ var (
 	widgetWidths        = []string{"full", "narrow", "wide"}
 )
 
-// decodedPage is a definition plus each widget's typed configuration, in widget order.
+// decodedPage is a definition plus each widget's resolved kind and typed configuration, in widget order.
 type decodedPage struct {
 	Definition
+	kinds   []*widgetKind
 	configs []widgetConfig
 }
 
@@ -93,15 +95,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	}
 	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}}
 	for index, item := range items {
-		widget, config, err := decodeWidget(fmt.Sprintf("widgets[%d]", index), item, scope, now)
-		if err != nil {
+		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, now); err != nil {
 			return decodedPage{}, err
 		}
-		if slices.ContainsFunc(page.Widgets, func(existing Widget) bool { return existing.ID == widget.ID }) {
-			return decodedPage{}, invalid(fmt.Sprintf("widgets[%d].id", index), "must be unique within the page")
-		}
-		page.Widgets = append(page.Widgets, widget)
-		page.configs = append(page.configs, config)
 	}
 	if err := checkURLInputs(page.Definition); err != nil {
 		return decodedPage{}, err
@@ -131,73 +127,74 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	return page, nil
 }
 
-func decodeWidget(path string, item any, pageScope *Scope, now time.Time) (Widget, widgetConfig, error) {
+func (page *decodedPage) decodeWidget(path string, item any, now time.Time) error {
 	values, ok := item.(map[string]any)
 	if item == nil {
-		return Widget{}, nil, invalid(path, "must not be null")
+		return invalid(path, "must not be null")
 	}
 	if !ok {
-		return Widget{}, nil, invalid(path, "must be an object")
+		return invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
 	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
-		return Widget{}, nil, err
+		return err
 	}
 	id, err := widget.text("id", true)
 	if err != nil {
-		return Widget{}, nil, err
+		return err
 	}
 	if !widgetIDPattern.MatchString(*id) {
-		return Widget{}, nil, invalid(widget.field("id"), "must match ^[a-z][a-z0-9_]*$")
+		return invalid(widget.field("id"), "must match ^[a-z][a-z0-9_]*$")
 	}
 	kind, err := widget.text("kind", true)
 	if err != nil {
-		return Widget{}, nil, err
+		return err
 	}
 	spec, ok := widgetKinds[*kind]
 	if !ok {
-		return Widget{}, nil, invalid(widget.field("kind"), fmt.Sprintf("unsupported widget kind %q", *kind))
+		return invalid(widget.field("kind"), fmt.Sprintf("unsupported widget kind %q", *kind))
 	}
 	width, err := widget.text("width", false)
 	if err != nil {
-		return Widget{}, nil, err
+		return err
 	}
 	if width != nil && !slices.Contains(widgetWidths, *width) {
-		return Widget{}, nil, invalid(widget.field("width"), "must be full, narrow or wide")
-	}
-	binding, scope, err := decodeWidgetScope(widget, *kind, spec, pageScope)
-	if err != nil {
-		return Widget{}, nil, err
+		return invalid(widget.field("width"), "must be full, narrow or wide")
 	}
 	config, err := widget.object("config")
 	if err != nil {
-		return Widget{}, nil, err
+		return err
+	}
+	if spec.forms != nil {
+		form, err := config.text("form", true)
+		if err != nil {
+			return err
+		}
+		spec, ok = spec.forms[*form]
+		if !ok {
+			return invalid(config.field("form"), "must be preview or full")
+		}
+	}
+	binding, scope, err := decodeWidgetScope(widget, *kind, spec, page.Scope)
+	if err != nil {
+		return err
 	}
 	decoded, err := spec.decode(config, scope, now)
 	if err != nil {
-		return Widget{}, nil, err
+		return err
 	}
-	switches, err := decodeSwitches(widget, *kind, spec, decoded, width)
+	result, err := decodeSwitches(widget, *kind, spec, width)
 	if err != nil {
-		return Widget{}, nil, err
+		return err
 	}
-	if switches.Area, err = widget.text("area", false); err != nil {
-		return Widget{}, nil, err
+	if slices.ContainsFunc(page.Widgets, func(existing Widget) bool { return existing.ID == *id }) {
+		return invalid(widget.field("id"), "must be unique within the page")
 	}
-	if switches.Area != nil && *kind != controlsKind {
-		return Widget{}, nil, invalid(widget.field("area"), "is not supported by "+*kind)
-	}
-	if switches.Area != nil && *switches.Area != "header" {
-		return Widget{}, nil, invalid(widget.field("area"), "must be header")
-	}
-	if switches.Controls, err = widget.text("controls", false); err != nil {
-		return Widget{}, nil, err
-	}
-	if switches.Controls != nil && !editorKind(*kind, decoded) {
-		return Widget{}, nil, invalid(widget.field("controls"), describeKind(*kind, decoded)+" has no search and filter row")
-	}
-	switches.ID, switches.Kind, switches.Width, switches.Scope = *id, *kind, width, binding
-	return switches, decoded, nil
+	result.ID, result.Kind, result.Width, result.Scope = *id, *kind, width, binding
+	page.Widgets = append(page.Widgets, result)
+	page.kinds = append(page.kinds, spec)
+	page.configs = append(page.configs, decoded)
+	return nil
 }
 
 // checkControls ties every controls widget to exactly one table on the page that names it.
@@ -224,12 +221,11 @@ func checkControls(page Definition) error {
 	return nil
 }
 
-// decodeSwitches reads title and show_header, which every kind with a heading takes, and show_add and fill, which only
-// editors take; fill also fits account_register and needs full width.
-func decodeSwitches(widget object, kind string, spec widgetKind, config widgetConfig, width *string) (Widget, error) {
+// decodeSwitches checks the optional envelope fields against the resolved kind.
+func decodeSwitches(widget object, kind string, spec *widgetKind, width *string) (Widget, error) {
 	var decoded Widget
 	if _, ok := widget.values["title"]; ok {
-		if spec.headless {
+		if !slices.Contains(spec.takes, "title") {
 			return Widget{}, invalid(widget.field("title"), "is not supported by "+kind)
 		}
 		title, err := widget.plainText("title")
@@ -238,35 +234,42 @@ func decodeSwitches(widget object, kind string, spec widgetKind, config widgetCo
 		}
 		decoded.Title = &title
 	}
+	label := cmp.Or(spec.label, kind)
 	var err error
 	for _, flag := range []struct {
 		key   string
 		value **bool
-		takes bool
 	}{
-		{"show_header", &decoded.ShowHeader, !spec.headless},
-		{"show_add", &decoded.ShowAdd, editorKind(kind, config)},
-		{"fill", &decoded.Fill, editorKind(kind, config) || kind == "account_register"},
+		{"show_header", &decoded.ShowHeader},
+		{"show_add", &decoded.ShowAdd},
+		{"fill", &decoded.Fill},
 	} {
 		if *flag.value, err = widget.boolean(flag.key); err != nil {
 			return Widget{}, err
 		}
-		if *flag.value != nil && !flag.takes {
-			return Widget{}, invalid(widget.field(flag.key), "is not supported by "+describeKind(kind, config))
+		if *flag.value != nil && !slices.Contains(spec.takes, flag.key) {
+			return Widget{}, invalid(widget.field(flag.key), "is not supported by "+label)
 		}
 	}
 	if decoded.Fill != nil && *decoded.Fill && width != nil && *width != "full" {
 		return Widget{}, invalid(widget.field("fill"), "needs full width")
 	}
-	return decoded, nil
-}
-
-// describeKind names a widget's kind, and the form of a transactions widget, for messages.
-func describeKind(kind string, config widgetConfig) string {
-	if _, preview := config.(transactionsPreviewConfig); preview {
-		return "a transactions preview"
+	if decoded.Area, err = widget.text("area", false); err != nil {
+		return Widget{}, err
 	}
-	return kind
+	if decoded.Area != nil && !slices.Contains(spec.takes, "area") {
+		return Widget{}, invalid(widget.field("area"), "is not supported by "+kind)
+	}
+	if decoded.Area != nil && *decoded.Area != "header" {
+		return Widget{}, invalid(widget.field("area"), "must be header")
+	}
+	if decoded.Controls, err = widget.text("controls", false); err != nil {
+		return Widget{}, err
+	}
+	if decoded.Controls != nil && !slices.Contains(spec.takes, "controls") {
+		return Widget{}, invalid(widget.field("controls"), label+" has no search and filter row")
+	}
+	return decoded, nil
 }
 
 var headerEditors = []string{"transaction", "template", "recurring"}
@@ -377,8 +380,8 @@ func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage)
 	if index < 0 {
 		return invalid(target.field("widget"), "must name a widget on the page")
 	}
-	if kind := page.Widgets[index].Kind; !slices.Contains(editorListKinds, kind) {
-		return invalid(target.field("widget"), describeKind(kind, page.configs[index])+" has no create command; only management lists do")
+	if spec := page.kinds[index]; !spec.create {
+		return invalid(target.field("widget"), cmp.Or(spec.label, page.Widgets[index].Kind)+" has no create command; only management lists do")
 	}
 	return nil
 }
@@ -480,7 +483,7 @@ func decodeScope(path string, value any, sources []string) (*Scope, error) {
 // Every page takes shell, fixed and url bindings, and shell resolves to the page scope, so it needs one. The kind takes
 // the resolved scope when its binds list names the entity kind, or its inherits list does and the widget follows the
 // page.
-func decodeWidgetScope(widget object, kind string, spec widgetKind, page *Scope) (*Scope, *Scope, error) {
+func decodeWidgetScope(widget object, kind string, spec *widgetKind, page *Scope) (*Scope, *Scope, error) {
 	value, ok, err := widget.present("scope", false)
 	if err != nil || !ok {
 		return nil, nil, err
@@ -502,7 +505,7 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, page *Scope)
 		takes = slices.Concat(spec.inherits, spec.binds)
 	}
 	if !slices.Contains(takes, resolved.EntityKind) {
-		message := fmt.Sprintf("%s cannot take a %s %s scope", kind, resolved.Source, resolved.EntityKind)
+		message := fmt.Sprintf("%s cannot take a %s %s scope", cmp.Or(spec.label, kind), resolved.Source, resolved.EntityKind)
 		if resolved.Source == scopeSourceFixed && spec.fixedHint != "" {
 			message += "; " + spec.fixedHint
 		}

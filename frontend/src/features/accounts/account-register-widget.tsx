@@ -267,18 +267,18 @@ const Register = ({
   const openEntry = (
     transaction: Transaction,
     type: "duplicate" | "edit" | "split",
-    opener?: HTMLElement,
+    opener: HTMLElement,
   ) => {
     openTransactionEntryLaunch(
-      { opener, transaction, type },
+      opener,
+      { transaction, type },
       captureTransactionEntryLaunchContext(),
     );
   };
   return (
     <div
-      className="min-h-0 flex-1"
+      className="flex min-h-0 flex-1 flex-col"
       data-transaction-detail-restore-target
-      data-widget-restore-target
       tabIndex={-1}
     >
       <AccountRegisterTable

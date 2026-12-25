@@ -22,17 +22,23 @@ import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { activateRowLink } from "@/components/link-activation";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import {
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
-import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
+import { Tooltip } from "@/components/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
 import { AmountText, FqnPath } from "@/features/ledger";
-import { useWidgetShortcutGroup } from "@/features/overlay-focus";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+  useWidgetShortcutGroup,
+} from "@/features/overlay-focus";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
 import type { ShortcutGroup } from "@/store";
@@ -56,8 +62,6 @@ interface AccountsTreeProps {
   readonly onNotice?: (message: string) => void;
   readonly onRestructurePath?: (fqn: string, opener: HTMLElement) => void;
   readonly onRetry?: () => void;
-  /** The list search field that successful deletion focuses when visible. */
-  readonly searchInputId?: string;
 }
 
 interface AccountTreeRow {
@@ -68,7 +72,7 @@ interface AccountTreeRow {
 
 type AccountDeleteTarget = {
   readonly account: Account;
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
 };
 
 const accountTreeName = (account: Account): string =>
@@ -234,10 +238,7 @@ const accountTreeSkeletonColumnClasses = [
 
 const AccountsTreeSkeleton = () => (
   <div
-    className={cn(
-      referenceTableStateClassName,
-      "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
-    )}
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     aria-hidden="true"
   >
     <div
@@ -305,7 +306,6 @@ export const AccountsTree = ({
   onNotice,
   onRestructurePath,
   onRetry,
-  searchInputId,
 }: AccountsTreeProps) => {
   useWidgetShortcutGroup(accountsShortcuts);
   const [deleteTarget, setDeleteTarget] = useState<
@@ -353,32 +353,9 @@ export const AccountsTree = ({
     setDeleteTarget(undefined);
     setDeleteErrorMessage(undefined);
     window.requestAnimationFrame(() => {
-      if (opener?.isConnected) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-      }
+      restoreOverlayOpener(opener);
     });
   }, [deleteTarget?.opener, deleting]);
-
-  const focusDeleteSuccessFallback = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      const searchField = searchInputId
-        ? document.getElementById(searchInputId)
-        : null;
-      if (
-        searchField instanceof HTMLElement &&
-        searchField.isConnected &&
-        searchField.getClientRects().length > 0
-      ) {
-        focusWithoutTooltip(searchField, { preventScroll: true });
-        return;
-      }
-
-      const tableScroll = accountsTableScrollRef.current;
-      if (tableScroll?.isConnected) {
-        focusWithoutTooltip(tableScroll, { preventScroll: true });
-      }
-    });
-  }, [searchInputId]);
 
   const showNotice = (message: string) => {
     onNotice?.(message);
@@ -448,7 +425,9 @@ export const AccountsTree = ({
       showNotice("Account deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
-      focusDeleteSuccessFallback();
+      window.requestAnimationFrame(() => {
+        restoreOverlayOpener(deleteTarget.opener);
+      });
       return;
     }
 
@@ -459,73 +438,73 @@ export const AccountsTree = ({
   };
 
   if (loading && !accounts) {
-    return <AccountsTreeSkeleton />;
+    return (
+      <div className={fillStateClassName}>
+        <AccountsTreeSkeleton />
+      </div>
+    );
   }
 
   if (errorMessage) {
     return (
-      <div
-        className={cn(
-          referenceTableStateClassName,
-          "border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]",
-        )}
-        role="alert"
-      >
-        <p className="text-destructive font-semibold">
-          Accounts could not be loaded.
-        </p>
-        <details className="text-muted-foreground mt-3 text-sm">
-          <summary className="text-foreground cursor-pointer">
-            API error
-          </summary>
-          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-            {errorMessage}
-          </pre>
-        </details>
-        {onRetry ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4"
-            onClick={onRetry}
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        ) : null}
+      <div className={fillStateClassName}>
+        <div
+          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+          role="alert"
+        >
+          <p className="text-destructive font-semibold">
+            Accounts could not be loaded.
+          </p>
+          <details className="text-muted-foreground mt-3 text-sm">
+            <summary className="text-foreground cursor-pointer">
+              API error
+            </summary>
+            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+              {errorMessage}
+            </pre>
+          </details>
+          {onRetry ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4"
+              onClick={onRetry}
+            >
+              <Reload aria-hidden="true" />
+              Retry
+            </Button>
+          ) : null}
+        </div>
       </div>
     );
   }
 
   if (!accounts || rows.length === 0) {
     return (
-      <div
-        className={cn(
-          "bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
-          referenceTableStateClassName,
-        )}
-      >
-        <div className="space-y-1">
-          <p className="font-heading text-base font-semibold uppercase">
-            No accounts
-          </p>
-          <p className="font-body text-muted-foreground max-w-prose text-sm">
-            {filtered
-              ? "No accounts match the current search and filters. The chart will show account paths, types, currencies, balances, and hidden state."
-              : "The chart will show account paths, types, currencies, balances, and hidden state once accounts exist."}
-          </p>
+      <div className={fillStateClassName}>
+        <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
+          <div className="space-y-1">
+            <p className="font-heading text-base font-semibold uppercase">
+              No accounts
+            </p>
+            <p className="font-body text-muted-foreground max-w-prose text-sm">
+              {filtered
+                ? "No accounts match the current search and filters. The chart will show account paths, types, currencies, balances, and hidden state."
+                : "The chart will show account paths, types, currencies, balances, and hidden state once accounts exist."}
+            </p>
+          </div>
+          {onCreateAccount ? (
+            <Button
+              type="button"
+              onClick={(event) => {
+                onCreateAccount(event.currentTarget);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              New account
+            </Button>
+          ) : null}
         </div>
-        {onCreateAccount ? (
-          <Button
-            type="button"
-            onClick={(event) => {
-              onCreateAccount(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New account
-          </Button>
-        ) : null}
       </div>
     );
   }
@@ -538,7 +517,7 @@ export const AccountsTree = ({
       >
         <div
           ref={accountsTableScrollRef}
-          className="accounts-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 min-h-0 flex-1 overflow-visible"
+          className={fillScrollerClassName}
           data-testid="accounts-table-scroll"
           tabIndex={-1}
         >
@@ -578,6 +557,9 @@ export const AccountsTree = ({
             <tbody>
               {rows.map((row, index) => {
                 const account = row.account;
+                const rowKey = account
+                  ? String(account.account_id)
+                  : `group:${row.fqn}`;
                 const rowBalances = account
                   ? (accountBalancesById.get(account.account_id) ?? [])
                   : [];
@@ -670,7 +652,7 @@ export const AccountsTree = ({
                               setDeleteErrorMessage(undefined);
                               setDeleteTarget({
                                 account,
-                                opener,
+                                opener: captureOverlayOpener(opener),
                               });
                             },
                           },
@@ -697,7 +679,7 @@ export const AccountsTree = ({
                         : [];
                 return (
                   <tr
-                    key={row.fqn}
+                    key={rowKey}
                     data-testid="accounts-tree-row"
                     aria-description="Press Enter or Space to open."
                     aria-keyshortcuts="ArrowUp ArrowDown Home End Enter Space"
@@ -706,7 +688,7 @@ export const AccountsTree = ({
                         ? `Open account ${accountTreeName(account)}`
                         : `Open account group ${row.fqn}`
                     }
-                    {...rowProps(index, row.fqn)}
+                    {...rowProps(index, rowKey)}
                     className={cn(
                       index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
                       account ? "text-foreground" : "text-muted-foreground",

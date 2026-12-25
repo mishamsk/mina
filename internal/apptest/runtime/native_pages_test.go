@@ -189,7 +189,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "member term on the member template",
 			id:       "member",
 			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
-			fragment: "widgets[0].config.filter",
+			fragment: "widgets[0].config.filter: must not name a member when the browser is bound to a member",
 		},
 		{
 			name:     "category leaf by categories",

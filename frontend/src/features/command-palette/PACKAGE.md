@@ -11,9 +11,9 @@
 - Account leaf and group commands resolve register or filtered Transactions targets from the activating event. Their active-row ribbon keeps both action clauses constant across modifier changes, describes only the combobox, and disappears for commands without an alternate action or transaction search.
 - Row interaction, content, and ribbon behavior follow [Command Palette](../../../../docs/webui-design.md#command-palette). Command rows keep a 40px height with a 4px gap; transaction rows reserve 96px.
 
-- The keyboard-help action captures the pre-palette focus target before palette close restoration clears it, so closing help returns to the original invoker. The open palette suppresses `?`; its command hints stay in the palette without contributing a help group.
+- Every action runs with the control the palette opened from, so the overlay it opens returns there. A transaction result that stays on the page instance hands that opener to the detail it opens. The compact Navigation content closes before the palette opens, so its trigger is the control. The open palette suppresses `?`; its command hints stay in the palette without contributing a help group.
 
-- Navigation targets matching the current pathname and search close the palette without navigating or leaving Edit mode, and restore opener focus. Returning to the same bare path commits with palette closure so the previous query’s controls cannot take input.
+- Navigation targets matching the current pathname and search close the palette without navigating or leaving Edit mode, and restore opener focus. Another address on the page instance leaves focus on the primary widget, and one that leaves the page restores nothing. Returning to the same bare path commits with palette closure so the previous query’s controls cannot take input.
 
 - Keyboard hints use the shared Kbd primitive and do not affect command matching; all six entry commands advertise their tab-specific `n` chords, while template commands have no shortcut hints.
 

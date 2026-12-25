@@ -18,19 +18,10 @@ const parsePositiveInteger = (
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 };
 
+/** The Member page definition bound to the address's Member, or the invalid-address message. */
 export const MemberPage = () => {
-  const { memberId } = useParams();
-  return (
-    <MemberDetail key={memberId} memberId={parsePositiveInteger(memberId)} />
-  );
-};
-
-/** One Member's visit: its page definition bound to the address's Member, or the invalid-address message. */
-const MemberDetail = ({
-  memberId,
-}: {
-  readonly memberId: number | undefined;
-}) => {
+  const { memberId: rawMemberId } = useParams();
+  const memberId = parsePositiveInteger(rawMemberId);
   const [searchParams] = useSearchParams();
   const page = useBrowserPageDefinition("member", searchParams);
   const entity = useMemo<ResolvedScope | undefined>(
@@ -46,6 +37,7 @@ const MemberDetail = ({
       <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
+        pageId="member"
         title="Member"
         titleId="member-title"
       >
@@ -60,6 +52,7 @@ const MemberDetail = ({
 
   return (
     <StoredPage
+      pageId="member"
       entity={entity}
       fallbackTitle="Member"
       reserveEyebrow

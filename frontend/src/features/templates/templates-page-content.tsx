@@ -21,6 +21,11 @@ import type { RowAction } from "@/components/row-actions";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { captureTransactionEntryLaunchContext } from "@/features/ledger";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import { recurringDefinitionRecordsFromTemplate } from "@/features/recurring";
 import { ReferenceTree, type ReferenceTreeRow } from "@/features/reference";
 import {
@@ -57,7 +62,7 @@ interface TemplatesPageContentProps {
 }
 
 type DeleteTarget = {
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
   readonly template: TransactionTemplate;
 };
 
@@ -227,20 +232,6 @@ export const TemplatesPageContent = ({
   );
   const groups = templateGroups(displayedTemplates);
 
-  const restoreFocus = (opener: HTMLElement | undefined) => {
-    window.requestAnimationFrame(() => {
-      focusWithoutTooltip(
-        opener?.isConnected && opener.getClientRects().length
-          ? opener
-          : visibleTemplatesFocusTarget(
-              searchInputId,
-              focusFallbackRef.current,
-            ),
-        { preventScroll: true },
-      );
-    });
-  };
-
   const closeDeleteDialog = () => {
     if (deleting) {
       return;
@@ -248,7 +239,9 @@ export const TemplatesPageContent = ({
     const opener = deleteTarget?.opener;
     setDeleteTarget(undefined);
     setDeleteErrorMessage(undefined);
-    restoreFocus(opener);
+    window.requestAnimationFrame(() => {
+      restoreOverlayOpener(opener);
+    });
   };
 
   const confirmDelete = async () => {
@@ -266,10 +259,9 @@ export const TemplatesPageContent = ({
       onNotice("Template deleted.");
       setDeleting(false);
       void refreshTransactionTemplates();
-      const searchField = document.getElementById(searchInputId);
-      restoreFocus(
-        searchField instanceof HTMLElement ? searchField : undefined,
-      );
+      window.requestAnimationFrame(() => {
+        restoreOverlayOpener(deleteTarget.opener);
+      });
       return;
     }
     setDeleting(false);
@@ -297,8 +289,8 @@ export const TemplatesPageContent = ({
         icon: <Play aria-hidden="true" />,
         label: "Use template",
         onSelect: (opener) => {
-          focusWithoutTooltip(opener, { preventScroll: true });
           openTransactionEntryTemplate(
+            opener,
             row.leaf!,
             captureTransactionEntryLaunchContext(),
           );
@@ -327,7 +319,10 @@ export const TemplatesPageContent = ({
         label: "Delete template",
         onSelect: (opener) => {
           setDeleteErrorMessage(undefined);
-          setDeleteTarget({ opener, template: row.leaf! });
+          setDeleteTarget({
+            opener: captureOverlayOpener(opener),
+            template: row.leaf!,
+          });
         },
       },
     ];
@@ -396,75 +391,74 @@ export const TemplatesPageContent = ({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <ReferenceTree
-          shortcutGroupTitle="Templates"
-          badgeHeader="Defaults"
-          emptyDescription="Reusable transaction shapes will appear here once templates exist."
-          emptyFilteredDescription="No templates match the current full-path search."
-          emptySprite={<TemplateEmptySprite />}
-          emptyTitle="No templates"
-          emptyAction={
-            <Button
-              type="button"
-              onClick={(event) => {
-                onCreateTemplate(event.currentTarget);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              New template
-            </Button>
-          }
-          errorMessage={loadErrorMessage}
-          filtered={normalizedSearch !== ""}
-          groups={groups}
-          leaves={
-            normalizedSearch
-              ? filteredState.templates !== undefined
-                ? leaves
-                : undefined
-              : templatesResource.snapshot
-                ? leaves
-                : undefined
-          }
-          entry={{
-            identity: defaultSearch,
-            initialResultReady:
-              !loading &&
-              Boolean(
-                normalizedSearch ||
-                templatesResource.snapshot ||
-                loadErrorMessage,
-              ),
-          }}
-          loading={loading}
-          loadErrorTitle="Templates could not be loaded."
-          onRetry={retryTemplates}
-          onRowClick={
-            normalizedSearch && !filteredRowsAreCurrent
-              ? undefined
-              : (row, opener) => {
-                  if (row.leaf) {
-                    onEditTemplate(row.leaf, opener);
-                  }
+      <ReferenceTree
+        shortcutGroupTitle="Templates"
+        badgeHeader="Defaults"
+        emptyDescription="Reusable transaction shapes will appear here once templates exist."
+        emptyFilteredDescription="No templates match the current full-path search."
+        emptySprite={<TemplateEmptySprite />}
+        emptyTitle="No templates"
+        emptyAction={
+          <Button
+            type="button"
+            onClick={(event) => {
+              onCreateTemplate(event.currentTarget);
+            }}
+          >
+            <Plus aria-hidden="true" />
+            New template
+          </Button>
+        }
+        errorMessage={loadErrorMessage}
+        filtered={normalizedSearch !== ""}
+        groups={groups}
+        leafId={(template) => template.transaction_template_id}
+        leaves={
+          normalizedSearch
+            ? filteredState.templates !== undefined
+              ? leaves
+              : undefined
+            : templatesResource.snapshot
+              ? leaves
+              : undefined
+        }
+        entry={{
+          identity: defaultSearch,
+          initialResultReady:
+            !loading &&
+            Boolean(
+              normalizedSearch ||
+              templatesResource.snapshot ||
+              loadErrorMessage,
+            ),
+        }}
+        loading={loading}
+        loadErrorTitle="Templates could not be loaded."
+        onRetry={retryTemplates}
+        onRowClick={
+          normalizedSearch && !filteredRowsAreCurrent
+            ? undefined
+            : (row, opener) => {
+                if (row.leaf) {
+                  onEditTemplate(row.leaf, opener);
                 }
-          }
-          renderActions={
-            normalizedSearch && !filteredRowsAreCurrent
-              ? undefined
-              : renderActions
-          }
-          renderBadge={(row) =>
-            row.leaf ? (
-              <span className="font-mono text-xs">
-                {templateSummary(row.leaf)}
-              </span>
-            ) : null
-          }
-          rowTestId="templates-tree-row"
-          rowActivationLabel={(row) => `Edit template ${row.fqn}`}
-        />
-      </div>
+              }
+        }
+        renderActions={
+          normalizedSearch && !filteredRowsAreCurrent
+            ? undefined
+            : renderActions
+        }
+        renderBadge={(row) =>
+          row.leaf ? (
+            <span className="font-mono text-xs">
+              {templateSummary(row.leaf)}
+            </span>
+          ) : null
+        }
+        rowTestId="templates-tree-row"
+        rowActivationLabel={(row) => `Edit template ${row.fqn}`}
+      />
       <ConfirmationDialog
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete template"

@@ -1,29 +1,44 @@
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { scrollRowIntoView } from "@/hooks/use-roving-rows";
+import { getPageInstance } from "@/store";
 
-import { widgetIdFor } from "./shortcut-widget";
+import { primaryWidget, widgetIdFor } from "./shortcut-widget";
+
+/** The widget and transaction an address names for the detail it opens. */
+interface AddressedRow {
+  readonly transactionId: number;
+  readonly widgetId: string | undefined;
+}
 
 /** Where an overlay was opened from: the control plus the page, widget and row it sat in. */
 export interface OverlayOpener {
   /** The control's accessible label, used to find the same control in a re-rendered row. */
   readonly control: string | undefined;
   readonly element: HTMLElement | undefined;
-  readonly pathname: string;
+  /** The overlay outside every widget it sat in, such as transaction entry under keyboard help. */
+  readonly overlay: HTMLElement | undefined;
+  /** The page instance it opened on; closing on another one skips the control and its widget. */
+  readonly pageKey: string | undefined;
   /** The row's position among its widget's rows at launch, or -1 outside a row. */
   readonly rowIndex: number;
   readonly rowKey: string | undefined;
+  /** Names the row instead of `rowKey` for a detail opened from the address, whose row may not have loaded. */
+  readonly transactionId: number | undefined;
+  /** Undefined outside every widget, which leaves the page's primary one. */
   readonly widgetId: string | undefined;
 }
 
 interface RestoreOptions {
-  /** Tried after the opener's widget and before the page heading, for launches outside every widget. */
-  readonly fallback?: () => HTMLElement | null | undefined;
+  /** Hands the opener to the overlay that the closing one opens through the address, as a palette result does. */
+  readonly handOn?: boolean;
   /** The closing overlay; focus still inside it has not moved on. */
   readonly overlay?: Element | null;
 }
 
 const rowSelector = "[data-focus-row]";
 const headingSelector = "main h1[tabindex='-1']";
+const overlaySelector =
+  "[role='dialog'], [role='alertdialog'], [data-recurring-definition-editor]";
 const busySelector =
   "[aria-busy='true'], [data-transaction-refresh-pending='true']";
 // Focus on one of these, outside the closing overlay, was moved there on purpose.
@@ -32,11 +47,14 @@ const interactiveSelector =
 
 /** Ends the latest restore's watch over its widget. */
 let stopFollowing: (() => void) | undefined;
+/** The opener the latest closed overlay handed on, until the next capture or restore. */
+let handedOn: OverlayOpener | undefined;
 
 const isFocusable = (element: Element | null | undefined) =>
   element instanceof HTMLElement &&
   element.isConnected &&
   element.getClientRects().length > 0 &&
+  !element.matches(":disabled") &&
   !element.closest("[inert]");
 
 const widgetElement = (widgetId: string) =>
@@ -47,23 +65,30 @@ const widgetElement = (widgetId: string) =>
 const widgetRows = (widget: Element) =>
   Array.from(widget.querySelectorAll<HTMLElement>(rowSelector));
 
-/** Records the opener of an overlay that is opening now; `source` defaults to the focused element. */
+/**
+ * Records the opener of an overlay that is opening now. Without a source the overlay belongs to the opener handed on to
+ * it, else to the row its address names, else to the page's primary widget.
+ */
 export const captureOverlayOpener = (
-  source: Element | null = document.activeElement,
+  source: Element | null | undefined,
+  addressed?: AddressedRow,
 ): OverlayOpener => {
   // A new overlay owns focus now, so an earlier close stops following its widget.
   stopFollowing?.();
+  const handed = handedOn;
+  handedOn = undefined;
   const element =
     source instanceof HTMLElement && source !== document.body
       ? source
       : undefined;
+  if (!element && handed?.element) return handed;
   const row = element?.closest<HTMLElement>(rowSelector);
   // Controls inside a panel opened from a row, such as detail footer actions, belong to that row.
   const rowKey =
     row?.dataset.focusRow ??
     element?.closest<HTMLElement>("[data-focus-row-source]")?.dataset
       .focusRowSource;
-  const widgetId = widgetIdFor(element);
+  const widgetId = widgetIdFor(element) ?? addressed?.widgetId;
   const widget = widgetId ? widgetElement(widgetId) : null;
   const rows = widget ? widgetRows(widget) : [];
   return {
@@ -72,27 +97,32 @@ export const captureOverlayOpener = (
         ? (element.getAttribute("aria-label") ?? undefined)
         : undefined,
     element,
-    pathname: window.location.pathname,
+    overlay: widgetId
+      ? undefined
+      : (element?.closest<HTMLElement>(overlaySelector) ?? undefined),
+    pageKey: getPageInstance()?.key,
     rowIndex: rows.findIndex((candidate) =>
       row ? candidate === row : candidate.dataset.focusRow === rowKey,
     ),
     rowKey,
+    transactionId: addressed?.transactionId,
     widgetId,
   };
 };
 
-/** The live element nearest the opener inside its widget: the same control or row, the replacement row, or the widget's restore target. */
+/** The element nearest the opener inside a widget; the primary widget of an opener outside every widget has no opener. */
 const resolveInWidget = (
-  opener: OverlayOpener,
   widget: HTMLElement,
+  opener: OverlayOpener | undefined,
 ): HTMLElement | undefined => {
-  const row = opener.rowKey
-    ? Array.from(widget.querySelectorAll<HTMLElement>(rowSelector)).find(
-        (candidate) => candidate.dataset.focusRow === opener.rowKey,
-      )
-    : undefined;
-  if (row && isFocusable(row)) {
-    const control = opener.control
+  const rows = widgetRows(widget).filter(isFocusable);
+  const row = rows.find((candidate) =>
+    opener?.transactionId === undefined
+      ? candidate.dataset.focusRow === opener?.rowKey
+      : candidate.dataset.transactionId === String(opener.transactionId),
+  );
+  if (row) {
+    const control = opener?.control
       ? Array.from(row.querySelectorAll<HTMLElement>("[aria-label]")).find(
           (candidate) =>
             candidate.getAttribute("aria-label") === opener.control &&
@@ -101,31 +131,42 @@ const resolveInWidget = (
       : undefined;
     return control ?? row;
   }
-  const rows = widgetRows(widget).filter(isFocusable);
-  if (opener.rowIndex >= 0 && rows.length > 0) {
+  if (opener && opener.rowIndex >= 0 && rows.length > 0) {
     return rows[Math.min(opener.rowIndex, rows.length - 1)];
   }
   return (
     Array.from(
       widget.querySelectorAll<HTMLElement>("[data-widget-restore-target]"),
-    ).find(isFocusable) ?? rows[0]
+    ).find(isFocusable) ??
+    rows[0] ??
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        `button[data-widget-slot-for="${CSS.escape(widget.dataset.widgetId ?? "")}"]`,
+      ),
+    ).find(isFocusable)
   );
 };
 
+const openerWidget = (opener: OverlayOpener | undefined) =>
+  opener?.widgetId && opener.pageKey === getPageInstance()?.key
+    ? widgetElement(opener.widgetId)
+    : null;
+
 /** The element a closing overlay should focus; see `restoreOverlayOpener`. */
-export const resolveOverlayOpener = (
+const resolveOverlayOpener = (
   opener: OverlayOpener | undefined,
-  fallback?: RestoreOptions["fallback"],
 ): HTMLElement | undefined => {
-  if (opener?.pathname === window.location.pathname) {
+  if (opener && opener.pageKey === getPageInstance()?.key) {
     if (isFocusable(opener.element)) return opener.element;
-    const widget = opener.widgetId ? widgetElement(opener.widgetId) : null;
-    const inWidget = widget ? resolveInWidget(opener, widget) : undefined;
-    if (inWidget) return inWidget;
+    if (isFocusable(opener.overlay)) return opener.overlay;
   }
-  const fallbackTarget = fallback?.();
-  if (isFocusable(fallbackTarget)) return fallbackTarget ?? undefined;
-  return document.querySelector<HTMLElement>(headingSelector) ?? undefined;
+  const own = openerWidget(opener);
+  const widget = own ?? primaryWidget();
+  return (
+    (widget ? resolveInWidget(widget, own ? opener : undefined) : undefined) ??
+    document.querySelector<HTMLElement>(headingSelector) ??
+    undefined
+  );
 };
 
 const focusTarget = (target: HTMLElement) => {
@@ -139,35 +180,33 @@ const focusTarget = (target: HTMLElement) => {
 
 /**
  * Returns focus to the opener, else the same control or row in its widget, the row now at its index, the widget's
- * restore target, `fallback`, and finally the page heading. A changed pathname skips the opener and its widget. Nothing
- * happens once focus has moved on to another control outside the closing overlay. Until the user acts, a change in the
- * opener's widget that removes the restored element, or brings back a row where only a fallback was left, resolves the
- * opener again.
+ * restore target, a row, the widget's add control, and finally the page heading. An opener outside every widget, none,
+ * and one from another page instance leave the page's primary widget. Nothing happens once focus has moved on to another
+ * control or into another open overlay. Until the user acts, a change in the widget that removes the restored element,
+ * or brings back a row where only a fallback was left, resolves the opener again.
  */
 export const restoreOverlayOpener = (
   opener: OverlayOpener | undefined,
-  { fallback, overlay }: RestoreOptions = {},
+  { handOn = false, overlay }: RestoreOptions = {},
 ): void => {
   stopFollowing?.();
+  handedOn = handOn ? opener : undefined;
   let restored: HTMLElement | undefined;
   const focusIsFree = () => {
     const active = document.activeElement;
     return (
       !(active instanceof HTMLElement) ||
-      !active.matches(interactiveSelector) ||
       active === restored ||
       active === opener?.element ||
-      Boolean(overlay?.contains(active))
+      Boolean(overlay?.contains(active)) ||
+      !(active.matches(interactiveSelector) || active.closest(overlaySelector))
     );
   };
   if (!focusIsFree()) return;
-  restored = resolveOverlayOpener(opener, fallback);
+  restored = resolveOverlayOpener(opener);
   if (restored) focusTarget(restored);
 
-  const widget =
-    opener?.widgetId && opener.pathname === window.location.pathname
-      ? widgetElement(opener.widgetId)
-      : null;
+  const widget = openerWidget(opener) ?? primaryWidget();
   if (!widget) return;
   // The opener or a live row is final once a refresh in its widget settles; a weaker target may still give way to one.
   const isFinal = (target: HTMLElement | undefined) =>
@@ -189,7 +228,7 @@ export const restoreOverlayOpener = (
       if (refreshing) stop();
       return;
     }
-    const next = resolveOverlayOpener(opener, fallback);
+    const next = resolveOverlayOpener(opener);
     if (next && next !== restored) {
       restored = next;
       focusTarget(next);

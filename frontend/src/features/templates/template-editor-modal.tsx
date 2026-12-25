@@ -614,17 +614,7 @@ export const TemplateEditorModal = ({
             aria-describedby={undefined}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              restoreOverlayOpener(opener, {
-                fallback: () =>
-                  document.querySelector<HTMLElement>(
-                    "main [data-template-editor-restore-target]",
-                  ) ??
-                  document.querySelector<HTMLElement>(
-                    "main [data-entry-modal-restore-target]",
-                  ) ??
-                  document.querySelector<HTMLElement>("a[href='/templates']"),
-                overlay: contentRef.current,
-              });
+              restoreOverlayOpener(opener, { overlay: contentRef.current });
             }}
             onEscapeKeyDown={(event) => {
               if (

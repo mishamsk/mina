@@ -2540,7 +2540,7 @@ type AccountCreationAvailabilityResponse struct {
 // AccountCreationAvailabilityResponseReason Stable false reason; absent when available.
 type AccountCreationAvailabilityResponseReason string
 
-// AccountListPageWidget The Accounts list; the Accounts page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// AccountListPageWidget The Accounts list.
 type AccountListPageWidget struct {
 	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
@@ -2548,7 +2548,7 @@ type AccountListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -2594,19 +2594,19 @@ type AccountListWidgetConfig struct {
 	Q *string `json:"q,omitempty"`
 }
 
-// AccountRegisterPageWidget The account or account group register, bound to an Account leaf or group on any page; it may write only when it follows the page, binding `{"source":"shell"}` on a page whose scope comes from the URL. Each register pages under its own URL keys.
+// AccountRegisterPageWidget Account or account group register. Each register pages under its own URL keys.
 type AccountRegisterPageWidget struct {
 	// Config Account register options; omitted fields keep Mina's defaults.
 	Config AccountRegisterWidgetConfig `json:"config"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity, the same on every page: `shell` inherits the page scope and needs one; otherwise the widget fixes its own or reads its own from the URL. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. A widget follows the page when it binds `shell` and the page's scope comes from the URL. A `transactions` preview takes an Account, Category, Tag or Member, `account_summary` and `account_register` an Account, `flow_report` a Category or Tag only by following the page, a full `transactions` browser none or a Member, and other kinds none. Group URL inputs on one page, the page scope included, share `prefix`, so they must name one entity kind.
+	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -2624,7 +2624,7 @@ type AccountRegisterPageWidgetKind string
 
 // AccountRegisterWidgetConfig Account register options; omitted fields keep Mina's defaults.
 type AccountRegisterWidgetConfig struct {
-	// ReadOnly Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions; rows still open, walk and page. Must be true unless the register follows the page, which may set it either way.
+	// ReadOnly Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions. Row navigation, detail and paging remain available.
 	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
@@ -2661,7 +2661,7 @@ type AccountSearchResponse struct {
 	Items   []AccountSearchItem `json:"items"`
 }
 
-// AccountSummaryPageWidget The account or account group summary, bound to an Account leaf or group on any page; it may write only when it follows the page, binding `{"source":"shell"}` on a page whose scope comes from the URL.
+// AccountSummaryPageWidget Account or account group summary.
 type AccountSummaryPageWidget struct {
 	// Config Account summary options; omitted fields keep Mina's defaults.
 	Config AccountSummaryWidgetConfig `json:"config"`
@@ -2670,7 +2670,7 @@ type AccountSummaryPageWidget struct {
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity, the same on every page: `shell` inherits the page scope and needs one; otherwise the widget fixes its own or reads its own from the URL. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. A widget follows the page when it binds `shell` and the page's scope comes from the URL. A `transactions` preview takes an Account, Category, Tag or Member, `account_summary` and `account_register` an Account, `flow_report` a Category or Tag only by following the page, a full `transactions` browser none or a Member, and other kinds none. Group URL inputs on one page, the page scope included, share `prefix`, so they must name one entity kind.
+	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -2688,7 +2688,7 @@ type AccountSummaryPageWidgetKind string
 
 // AccountSummaryWidgetConfig Account summary options; omitted fields keep Mina's defaults.
 type AccountSummaryWidgetConfig struct {
-	// ReadOnly Hides the Feature toggle. Must be true unless the summary follows the page, which may set it either way.
+	// ReadOnly Hides the Feature toggle.
 	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
@@ -2953,7 +2953,7 @@ type Category struct {
 // CategoryEconomicIntent Whether a category describes spending or income.
 type CategoryEconomicIntent string
 
-// CategoryListPageWidget The Categories list; the Categories page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// CategoryListPageWidget The Categories list.
 type CategoryListPageWidget struct {
 	// Config Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
 	Config CategoryListWidgetConfig `json:"config"`
@@ -2961,7 +2961,7 @@ type CategoryListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -3064,7 +3064,7 @@ type ClassifyTransactionRequest struct {
 	Records []ClassifyJournalRecordRequest `json:"records"`
 }
 
-// ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height. Native list pages, Transactions and Member take it beside their table.
+// ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
 type ControlsPageWidget struct {
 	Area *ControlsPageWidgetArea `json:"area,omitempty"`
 
@@ -3545,7 +3545,7 @@ type DisplayAmount struct {
 	Currency  string  `json:"currency"`
 }
 
-// DividerPageWidget A horizontal rule across its column, with no heading. It takes no title, switch or scope binding.
+// DividerPageWidget A horizontal rule across its column, with no heading, title or switches.
 type DividerPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
@@ -3656,7 +3656,7 @@ type FlowLeafIDs = []int64
 // FlowPaths defines model for FlowPaths.
 type FlowPaths = []string
 
-// FlowReportPageWidget The flow report: the household, or its selectors' selection, when unbound; the page's Category or Tag when it follows the page, binding `{"source":"shell"}` on a page whose scope comes from the URL, where it takes no selectors. It takes no other binding.
+// FlowReportPageWidget Flow report for the household, a selection or the bound entity.
 type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
@@ -3665,7 +3665,7 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity, the same on every page: `shell` inherits the page scope and needs one; otherwise the widget fixes its own or reads its own from the URL. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. A widget follows the page when it binds `shell` and the page's scope comes from the URL. A `transactions` preview takes an Account, Category, Tag or Member, `account_summary` and `account_register` an Account, `flow_report` a Category or Tag only by following the page, a full `transactions` browser none or a Member, and other kinds none. Group URL inputs on one page, the page scope included, share `prefix`, so they must name one entity kind.
+	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -4139,7 +4139,7 @@ type LoginRequest struct {
 	Password *string `json:"password,omitempty"`
 }
 
-// MarkdownPageWidget The household's Markdown text in a card. It takes no scope binding.
+// MarkdownPageWidget The household's Markdown text in a card.
 type MarkdownPageWidget struct {
 	Config MarkdownWidgetConfig `json:"config"`
 
@@ -4179,7 +4179,7 @@ type Member struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
-// MemberListPageWidget The Members list; the Members page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// MemberListPageWidget The Members list.
 type MemberListPageWidget struct {
 	// Config Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
 	Config MemberListWidgetConfig `json:"config"`
@@ -4187,7 +4187,7 @@ type MemberListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4304,7 +4304,7 @@ type OperationRunReferenceResponse struct {
 // OperationRunReferenceResponseOperationId defines model for OperationRunReferenceResponse.OperationId.
 type OperationRunReferenceResponseOperationId string
 
-// PageDefinition A page of ordered widgets, any number in any order and width. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`: Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own list, Transactions exactly one full `transactions` browser without a `scope`, and Member exactly one bound to `{"source":"shell"}`, each beside the `controls` widget its table names; no other page holds an editor. Every other kind may sit on any page. A page may declare a `scope`, and its widgets bind entities as `PageWidgetScope` states. Omitted configuration fields and widget switches mean Mina's defaults.
+// PageDefinition A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 type PageDefinition = json.RawMessage
 
 // PageEditorActionTarget Opens that app editor for a new item, as `n` or the command palette does.
@@ -4393,7 +4393,7 @@ type PageNotice struct {
 
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
-	// Definition A page of ordered widgets, any number in any order and width. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`: Accounts, Categories, Tags, Members, Templates and Recurring hold exactly their own list, Transactions exactly one full `transactions` browser without a `scope`, and Member exactly one bound to `{"source":"shell"}`, each beside the `controls` widget its table names; no other page holds an editor. Every other kind may sit on any page. A page may declare a `scope`, and its widgets bind entities as `PageWidgetScope` states. Omitted configuration fields and widget switches mean Mina's defaults.
+	// Definition A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
 
@@ -4409,7 +4409,7 @@ type PageRoleTarget struct {
 	View *PageViewMode `json:"view,omitempty"`
 }
 
-// PageRoles Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+// PageRoles Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 type PageRoles = map[string]string
 
 // PageRolesEffective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
@@ -4419,7 +4419,7 @@ type PageRolesEffective = map[string]PageRoleTarget
 type PageRolesReplacement struct {
 	ExpectedRevision int64 `json:"expected_revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value PageRoles `json:"value"`
 }
 
@@ -4430,7 +4430,7 @@ type PageRolesSetting struct {
 	Notices   []ShellNotice      `json:"notices"`
 	Revision  int64              `json:"revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Every built-in page ID is a role, and a role left out uses that built-in page. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`; today only their built-in pages do, and `transactions` must also stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value *PageRoles `json:"value,omitempty"`
 }
 
@@ -4494,13 +4494,13 @@ type PageWidgetActionTargetCommand string
 // PageWidgetControls Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetControls = PageWidgetID
 
-// PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+// PageWidgetFill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
 
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
-// PageWidgetScope Where a widget takes its entity, the same on every page: `shell` inherits the page scope and needs one; otherwise the widget fixes its own or reads its own from the URL. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. A widget follows the page when it binds `shell` and the page's scope comes from the URL. A `transactions` preview takes an Account, Category, Tag or Member, `account_summary` and `account_register` an Account, `flow_report` a Category or Tag only by following the page, a full `transactions` browser none or a Member, and other kinds none. Group URL inputs on one page, the page scope included, share `prefix`, so they must name one entity kind.
+// PageWidgetScope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 type PageWidgetScope struct {
 	union json.RawMessage
 }
@@ -4711,7 +4711,7 @@ type RecurringDefinitionWriteRequest struct {
 	TemplateId *int64 `json:"template_id,omitempty"`
 }
 
-// RecurringListPageWidget The Recurring list; the Recurring page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// RecurringListPageWidget The Recurring list.
 type RecurringListPageWidget struct {
 	// Config Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
 	Config RecurringListWidgetConfig `json:"config"`
@@ -4719,7 +4719,7 @@ type RecurringListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -4932,7 +4932,7 @@ type Tag struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
-// TagListPageWidget The Tags list; the Tags page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// TagListPageWidget The Tags list.
 type TagListPageWidget struct {
 	// Config Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
 	Config TagListWidgetConfig `json:"config"`
@@ -4940,7 +4940,7 @@ type TagListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -5007,7 +5007,7 @@ type TagSearchResponse struct {
 	Items   []TagSearchItem `json:"items"`
 }
 
-// TemplateListPageWidget The Templates list; the Templates page's primary widget, beside the `controls` widget it names and any widgets but another editor.
+// TemplateListPageWidget The Templates list.
 type TemplateListPageWidget struct {
 	// Config Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
 	Config TemplateListWidgetConfig `json:"config"`
@@ -5015,7 +5015,7 @@ type TemplateListPageWidget struct {
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
@@ -5244,9 +5244,9 @@ type TransactionTemplateWriteRequest struct {
 	Records []TransactionTemplateRecordRequest `json:"records"`
 }
 
-// TransactionsFullWidgetConfig The full transaction browser with detail and Edit mode; the primary widget of the Transactions and Member pages. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.
+// TransactionsFullWidgetConfig The full transaction browser with detail and Edit mode. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.
 type TransactionsFullWidgetConfig struct {
-	// Filter Default transaction filter expression; see the transaction list `filter` parameter. The Member page rejects member terms.
+	// Filter Default transaction filter expression; see the transaction list `filter` parameter. A browser bound to a Member rejects member terms.
 	Filter *string                          `json:"filter,omitempty"`
 	Form   TransactionsFullWidgetConfigForm `json:"form"`
 
@@ -5272,21 +5272,21 @@ type TransactionsFullWidgetConfigSort string
 // TransactionsFullWidgetConfigSortDir Default sort direction.
 type TransactionsFullWidgetConfigSortDir string
 
-// TransactionsPageWidget Transactions in one of its forms; only the full browser takes `show_add` and `fill`.
+// TransactionsPageWidget Transaction preview or full browser. Only the full browser takes `show_add`, `fill` and `controls`.
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
 
 	// Controls The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
-	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping at least 12rem for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+	// Fill Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 
-	// Scope Where a widget takes its entity, the same on every page: `shell` inherits the page scope and needs one; otherwise the widget fixes its own or reads its own from the URL. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. A widget follows the page when it binds `shell` and the page's scope comes from the URL. A `transactions` preview takes an Account, Category, Tag or Member, `account_summary` and `account_register` an Account, `flow_report` a Category or Tag only by following the page, a full `transactions` browser none or a Member, and other kinds none. Group URL inputs on one page, the page scope included, share `prefix`, so they must name one entity kind.
+	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
@@ -5314,14 +5314,14 @@ type TransactionsPreviewWidgetConfig struct {
 	// Limit Number of rows.
 	Limit int `json:"limit"`
 
-	// Style `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`.
+	// Style `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview. It takes no `filter`.
 	Style *TransactionsPreviewWidgetConfigStyle `json:"style,omitempty"`
 }
 
 // TransactionsPreviewWidgetConfigForm defines model for TransactionsPreviewWidgetConfig.Form.
 type TransactionsPreviewWidgetConfigForm string
 
-// TransactionsPreviewWidgetConfigStyle `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview; it needs a scope binding that resolves to a Category or Tag and takes no `filter`.
+// TransactionsPreviewWidgetConfigStyle `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview. It takes no `filter`.
 type TransactionsPreviewWidgetConfigStyle string
 
 // TransactionsWidgetConfig defines model for TransactionsWidgetConfig.

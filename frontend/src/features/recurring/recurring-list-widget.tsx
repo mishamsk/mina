@@ -11,6 +11,7 @@ import {
   apiErrorMessage,
   getRecurringDefinition,
   type RecurringDefinition,
+  type RecurringListWidgetConfig,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,7 @@ import { WidgetToolbar } from "@/features/app-shell";
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  RecurringListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import {
   canLaunchEditor,
   openEditRecurringDefinitionEditor,

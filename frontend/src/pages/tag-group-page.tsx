@@ -21,6 +21,7 @@ export const TagGroupPage = () => {
       backHref="/tags"
       entityKindLabel="Tag"
       entity={entity}
+      entityParam="prefix"
     />
   );
 };

@@ -26,6 +26,8 @@ export const AccountGroupPage = () => {
       <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
+        pageId="account_group"
+        entityParam="prefix"
         title="Account group"
         titleId="account-group-title"
       >
@@ -43,8 +45,9 @@ export const AccountGroupPage = () => {
 
   return (
     <StoredPage
-      key={prefix}
+      pageId="account_group"
       entity={entity}
+      entityParam="prefix"
       fallbackTitle="Account group"
       reserveEyebrow
       resource={page}

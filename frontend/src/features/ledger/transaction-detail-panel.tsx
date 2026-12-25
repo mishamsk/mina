@@ -110,14 +110,14 @@ interface TransactionDetailPanelProps {
   readonly onDismissExpected?: (transaction: Transaction) => Promise<void>;
   readonly onDuplicate?: (
     transaction: Transaction,
-    opener?: HTMLElement,
+    opener: HTMLElement,
   ) => void;
-  readonly onEdit?: (transaction: Transaction, opener?: HTMLElement) => void;
+  readonly onEdit?: (transaction: Transaction, opener: HTMLElement) => void;
   readonly onPost: (
     transaction: Transaction,
     postedDate?: string,
   ) => Promise<void>;
-  readonly onSplit?: (transaction: Transaction, opener?: HTMLElement) => void;
+  readonly onSplit?: (transaction: Transaction, opener: HTMLElement) => void;
   readonly onFilterCategory?: (categoryId: number) => void;
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;

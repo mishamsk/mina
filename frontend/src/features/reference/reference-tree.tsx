@@ -10,10 +10,10 @@ import {
   compactReferenceTableActionsColumnClassName,
   compactReferenceTableFrameClassName,
   compactReferenceTableGridClassName,
+  fillScrollerClassName,
+  fillStateClassName,
   referenceTableFrameClassName,
   referenceTableFrameTestId,
-  referenceTableShadowReservationClassName,
-  referenceTableStateClassName,
 } from "@/components/reference-table-frame";
 import {
   type RowAction,
@@ -237,6 +237,8 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly filtered: boolean;
   readonly groups: readonly TGroup[] | undefined;
   readonly indicatorSlots?: readonly RowActionIndicatorSlot[];
+  /** Names a leaf across a rename, so its row keeps its identity. */
+  readonly leafId: (leaf: TLeaf) => number;
   readonly leaves: readonly TLeaf[] | undefined;
   readonly loading: boolean;
   readonly loadErrorTitle: string;
@@ -295,6 +297,7 @@ export const ReferenceTree = <
   filtered,
   groups,
   indicatorSlots,
+  leafId,
   leaves,
   loading,
   loadErrorTitle,
@@ -340,9 +343,8 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          referenceTableStateClassName,
+          fillStateClassName,
           referenceTreeActionsWidthClassName,
-          referenceTableShadowReservationClassName,
           actionsColumnWidthClassName,
           compact && compactReferenceTableFrameClassName,
         )}
@@ -359,9 +361,8 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          referenceTableStateClassName,
+          fillStateClassName,
           compact && compactReferenceTableFrameClassName,
-          referenceTableShadowReservationClassName,
         )}
       >
         <div
@@ -397,21 +398,22 @@ export const ReferenceTree = <
     return (
       <div
         className={cn(
-          "bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
-          referenceTableStateClassName,
+          fillStateClassName,
           compact && compactReferenceTableFrameClassName,
         )}
       >
-        {emptySprite}
-        <div className="space-y-1">
-          <p className="font-heading text-base font-semibold uppercase">
-            {emptyTitle}
-          </p>
-          <p className="font-body text-muted-foreground max-w-prose text-sm">
-            {filtered ? emptyFilteredDescription : emptyDescription}
-          </p>
+        <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
+          {emptySprite}
+          <div className="space-y-1">
+            <p className="font-heading text-base font-semibold uppercase">
+              {emptyTitle}
+            </p>
+            <p className="font-body text-muted-foreground max-w-prose text-sm">
+              {filtered ? emptyFilteredDescription : emptyDescription}
+            </p>
+          </div>
+          {emptyAction}
         </div>
-        {emptyAction}
       </div>
     );
   }
@@ -427,7 +429,7 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className="reference-table-scroll roomy-shell:overflow-auto roomy-shell:in-data-[widget-fill]:basis-0 relative min-h-0 flex-1 overflow-visible"
+        className={cn(fillScrollerClassName, "relative")}
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >
@@ -453,6 +455,9 @@ export const ReferenceTree = <
           </thead>
           <tbody ref={tableBodyRef}>
             {rows.map((row, index) => {
+              const rowKey = row.leaf
+                ? String(leafId(row.leaf))
+                : `group:${row.fqn}`;
               const rowHidden =
                 row.leaf?.is_hidden ?? row.group?.is_hidden ?? false;
               const actions = renderActions?.(row) ?? [];
@@ -471,7 +476,7 @@ export const ReferenceTree = <
               );
               return (
                 <tr
-                  key={row.fqn}
+                  key={rowKey}
                   data-testid={rowTestId}
                   className={cn(
                     "group/reference-row compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] align-middle focus-visible:outline-none data-[active=true]:focus-within:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
@@ -491,7 +496,7 @@ export const ReferenceTree = <
                       ? (rowActivationLabel?.(row) ?? `Open ${row.fqn}`)
                       : undefined
                   }
-                  {...rowProps(index, row.fqn)}
+                  {...rowProps(index, rowKey)}
                   onClick={(event) => {
                     if (href) {
                       activateRowLink(event);

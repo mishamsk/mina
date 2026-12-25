@@ -23,7 +23,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { parsePath, type To, useLocation, useNavigate } from "react-router";
+import {
+  parsePath,
+  resolvePath,
+  type To,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { caseFold } from "unicode-case-folding";
 
 import {
@@ -95,6 +101,7 @@ import type { TransactionEntryType } from "@/models/ui-state";
 import {
   closeCommandPalette,
   getTransactionEntryPanelSnapshot,
+  leavesPageInstance,
   openKeyboardShortcuts,
   openTransactionEntryPanel,
   openTransactionEntryTemplate,
@@ -120,7 +127,8 @@ type CommandGroup =
 
 interface CommandItem {
   readonly accessibleLabel?: string;
-  readonly action?: (opener?: HTMLElement) => void;
+  /** Runs with the control the palette opened from, which the overlay it opens returns to. */
+  readonly action?: (opener: HTMLElement | undefined) => void;
   readonly alternateAction?: { readonly label: string; readonly to: To };
   readonly defaultActionLabel?: string;
   readonly detail?: string;
@@ -415,6 +423,7 @@ export const CommandPalette = () => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const resultsViewportRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<OverlayOpener | null>(null);
+  const handOnOpenerRef = useRef(false);
   const openCycleRef = useRef(0);
   const wasOpenRef = useRef(false);
   const lookupRefreshCycleRef = useRef<number | undefined>(undefined);
@@ -474,15 +483,19 @@ export const CommandPalette = () => {
     setNotice(undefined);
   }, []);
 
-  const openEntryCommand = useCallback((entryType: TransactionEntryType) => {
-    openTransactionEntryPanel(
-      entryType,
-      captureTransactionEntryLaunchContext(),
-    );
-  }, []);
+  const openEntryCommand = useCallback(
+    (entryType: TransactionEntryType, opener: HTMLElement | undefined) => {
+      openTransactionEntryPanel(
+        opener,
+        entryType,
+        captureTransactionEntryLaunchContext(),
+      );
+    },
+    [],
+  );
 
   const openTemplateCommand = useCallback(
-    async (templateID: number) => {
+    async (templateID: number, opener: HTMLElement | undefined) => {
       const activationGeneration = activationGenerationRef.current;
       const entrySnapshot = getTransactionEntryPanelSnapshot();
       const launchContext = captureTransactionEntryLaunchContext();
@@ -502,7 +515,7 @@ export const CommandPalette = () => {
         );
         return;
       }
-      openTransactionEntryTemplate(result.data, launchContext);
+      openTransactionEntryTemplate(opener, result.data, launchContext);
     },
     [showNotice],
   );
@@ -595,8 +608,8 @@ export const CommandPalette = () => {
     });
     const entryCommands: readonly CommandItem[] = [
       {
-        action: () => {
-          openEntryCommand("spend");
+        action: (opener) => {
+          openEntryCommand("spend", opener);
         },
         group: "New transaction",
         shortcut: ["n", "s"],
@@ -606,8 +619,8 @@ export const CommandPalette = () => {
         label: "New spend",
       },
       {
-        action: () => {
-          openEntryCommand("income");
+        action: (opener) => {
+          openEntryCommand("income", opener);
         },
         group: "New transaction",
         shortcut: ["n", "i"],
@@ -617,8 +630,8 @@ export const CommandPalette = () => {
         label: "New income",
       },
       {
-        action: () => {
-          openEntryCommand("refund");
+        action: (opener) => {
+          openEntryCommand("refund", opener);
         },
         group: "New transaction",
         shortcut: ["n", "r"],
@@ -628,8 +641,8 @@ export const CommandPalette = () => {
         label: "New refund",
       },
       {
-        action: () => {
-          openEntryCommand("transfer");
+        action: (opener) => {
+          openEntryCommand("transfer", opener);
         },
         group: "New transaction",
         shortcut: ["n", "t"],
@@ -639,8 +652,8 @@ export const CommandPalette = () => {
         label: "New transfer",
       },
       {
-        action: () => {
-          openEntryCommand("exchange");
+        action: (opener) => {
+          openEntryCommand("exchange", opener);
         },
         group: "New transaction",
         shortcut: ["n", "e"],
@@ -650,8 +663,8 @@ export const CommandPalette = () => {
         label: "New exchange",
       },
       {
-        action: () => {
-          openEntryCommand("advanced");
+        action: (opener) => {
+          openEntryCommand("advanced", opener);
         },
         group: "New transaction",
         shortcut: ["n", "a"],
@@ -679,8 +692,8 @@ export const CommandPalette = () => {
         const templateID = item.transaction_template_id;
         return {
           accessibleLabel: `Use ${item.fqn}`,
-          action: () => {
-            void openTemplateCommand(templateID);
+          action: (opener) => {
+            void openTemplateCommand(templateID, opener);
           },
           detail: "Template",
           group: "New transaction",
@@ -1018,7 +1031,13 @@ export const CommandPalette = () => {
       if (to) {
         const isCurrent = commandIsCurrent(to);
         if (!isCurrent) {
-          restoreFocusRef.current = null;
+          // Another page takes focus itself; new content on this one is met at its primary widget.
+          restoreFocusRef.current = leavesPageInstance(
+            location,
+            resolvePath(to, location.pathname),
+          )
+            ? null
+            : captureOverlayOpener(undefined);
           setTransactionEditModeEnabled(false);
         }
         closeCommandPalette();
@@ -1030,7 +1049,7 @@ export const CommandPalette = () => {
       }
       closeCommandPalette();
     },
-    [commandIsCurrent, location.pathname, navigate],
+    [commandIsCurrent, location, navigate],
   );
 
   const activateTransaction = useCallback(
@@ -1040,22 +1059,22 @@ export const CommandPalette = () => {
       }
 
       activationGenerationRef.current += 1;
-      restoreFocusRef.current = null;
-      closeCommandPalette();
-      setTransactionEditModeEnabled(false);
-      const detailBaseSearch =
-        location.pathname === "/transactions"
-          ? location.search
-          : lastTransactionsPageSearch;
-      void navigate({
+      const target = {
         pathname: "/transactions",
         search: transactionDetailSearch(
           transaction.transaction_id,
-          detailBaseSearch,
+          location.pathname === "/transactions"
+            ? location.search
+            : lastTransactionsPageSearch,
         ),
-      });
+      };
+      if (leavesPageInstance(location, target)) restoreFocusRef.current = null;
+      else handOnOpenerRef.current = true;
+      closeCommandPalette();
+      setTransactionEditModeEnabled(false);
+      void navigate(target);
     },
-    [lastTransactionsPageSearch, location.pathname, location.search, navigate],
+    [lastTransactionsPageSearch, location, navigate],
   );
 
   useEffect(() => {
@@ -1320,7 +1339,7 @@ export const CommandPalette = () => {
       return;
     }
 
-    restoreFocusRef.current = captureOverlayOpener();
+    restoreFocusRef.current = captureOverlayOpener(document.activeElement);
 
     inputRef.current?.focus({ preventScroll: true });
   }, [open]);
@@ -1339,9 +1358,11 @@ export const CommandPalette = () => {
       return;
     }
 
-    const opener = restoreFocusRef.current ?? undefined;
+    const opener = restoreFocusRef.current;
+    const handOn = handOnOpenerRef.current;
     restoreFocusRef.current = null;
-    restoreOverlayOpener(opener);
+    handOnOpenerRef.current = false;
+    if (opener) restoreOverlayOpener(opener, { handOn });
   }, [open]);
 
   useEffect(() => {

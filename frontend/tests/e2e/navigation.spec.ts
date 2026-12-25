@@ -25,7 +25,7 @@ test("a named landing replaces root and leaves explicit entry and Back intact", 
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("link", { name: "Transactions", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Overview" }),
   ).toBeFocused();
 });
 

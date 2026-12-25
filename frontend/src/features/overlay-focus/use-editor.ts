@@ -1,6 +1,5 @@
 import { type RefObject, useContext, useLayoutEffect, useState } from "react";
 
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { clearEditor, setEditor } from "@/store";
 
 import { WidgetIdContext } from "./use-widget-shortcut-group";
@@ -45,16 +44,8 @@ export const useEditor = ({
       dirty,
       saving,
       root: panel,
-      focus: (control) => {
+      focus: () => {
         const root = panel.current;
-        if (
-          control instanceof HTMLElement &&
-          control.isConnected &&
-          root?.contains(control)
-        ) {
-          focusWithoutTooltip(control, { preventScroll: true });
-          return;
-        }
         (
           root?.querySelector<HTMLElement>(
             "input:not([disabled], [readonly], [type=hidden])",

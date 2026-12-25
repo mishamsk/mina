@@ -2,14 +2,11 @@ import { Eye, EyeOff, Search } from "pixelarticons/react";
 import { type ReactNode, useState } from "react";
 import type { SetURLSearchParams } from "react-router";
 
+import type { CategoryListWidgetConfig, TagListWidgetConfig } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { useListSearchShortcuts } from "@/features/app-shell";
 import { unprefixedUrl, type WidgetUrl } from "@/features/widget-url";
-import type {
-  CategoryListWidgetConfig,
-  TagListWidgetConfig,
-} from "@/models/page-definition";
 
 export const readReferenceListFilters = (
   params: URLSearchParams,

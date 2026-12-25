@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router";
 
-import type { AccountType } from "@/api";
+import type { AccountListWidgetConfig, AccountType } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/popover";
 import { useListSearchShortcuts } from "@/features/app-shell";
 import type { WidgetUrl } from "@/features/widget-url";
-import type { AccountListWidgetConfig } from "@/models/page-definition";
 
 import {
   type AccountListFilters,

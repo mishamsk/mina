@@ -102,6 +102,7 @@ export {
   usePageRecordView,
   usePagesStore,
 } from "./page-definitions";
+export * from "./page-instance";
 export {
   getUiPreferencesSnapshot,
   hydrateUiPreferences,

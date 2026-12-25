@@ -307,7 +307,9 @@ test("search regains focus when a long title stops scrolling", async ({
   await expect(search).toBeHidden();
 });
 
-test("direct custom page entry closes onto navigation", async ({ page }) => {
+test("direct custom page entry closes onto the page heading", async ({
+  page,
+}) => {
   await putPage(page, {
     id: "custom_review",
     title: "Review",
@@ -319,7 +321,7 @@ test("direct custom page entry closes onto navigation", async ({ page }) => {
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("link", { name: "Transactions", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Review" }),
   ).toBeFocused();
 });
 

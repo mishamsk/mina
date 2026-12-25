@@ -21,6 +21,7 @@ export const CategoryGroupPage = () => {
       backHref="/categories"
       entityKindLabel="Category"
       entity={entity}
+      entityParam="prefix"
     />
   );
 };

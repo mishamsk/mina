@@ -1,7 +1,7 @@
 import { WarningDiamond } from "pixelarticons/react";
 import { type ComponentType, useContext } from "react";
 
-import type { PageNotice, PageScope } from "@/api";
+import type { PageDefinition, PageNotice, PageScope, PageWidget } from "@/api";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
 import {
@@ -11,20 +11,28 @@ import {
   WidgetSwitchesContext,
 } from "@/features/widget-frame";
 import { PrimaryWidgetContext } from "@/features/widget-url";
-import type {
-  PageDefinition,
-  PageWidget,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 
 import { widgetRegistry } from "./widget-registry";
 
+type FieldOf<TWidget> = TWidget extends unknown ? keyof TWidget : never;
+type FieldValue<TWidget, TField> = TWidget extends unknown
+  ? TField extends keyof TWidget
+    ? TWidget[TField]
+    : never
+  : never;
+
+/** A widget read without knowing its kind: a field its kind does not take is undefined. */
+type HostWidget = Pick<PageWidget, keyof PageWidget> & {
+  readonly [TField in FieldOf<PageWidget>]?: FieldValue<PageWidget, TField>;
+};
+
 /** Splits widgets into rows: a `full` widget alone, adjacent other widgets together. */
 const widgetRows = (
-  widgets: readonly PageWidget[],
-): readonly (readonly PageWidget[])[] => {
-  const rows: PageWidget[][] = [];
-  let sharedRow: PageWidget[] | undefined;
+  widgets: readonly HostWidget[],
+): readonly (readonly HostWidget[])[] => {
+  const rows: HostWidget[][] = [];
+  let sharedRow: HostWidget[] | undefined;
   for (const widget of widgets) {
     if ((widget.width ?? "full") === "full") {
       rows.push([widget]);
@@ -94,7 +102,7 @@ const HostedWidget = ({
   readonly notices: readonly PageNotice[] | undefined;
   readonly page: HostPage;
   readonly pageId: string;
-  readonly widget: PageWidget;
+  readonly widget: HostWidget;
 }) => {
   const Widget = widgetRegistry[widget.kind] as ComponentType<
     WidgetProps<PageWidget["config"]>
@@ -157,7 +165,7 @@ const WidgetRows = ({
   readonly notices: readonly PageNotice[] | undefined;
   readonly page: HostPage;
   readonly pageId: string;
-  readonly widgets: readonly PageWidget[];
+  readonly widgets: readonly HostWidget[];
 }) =>
   widgetRows(widgets).map((row) => {
     const [first] = row;
@@ -201,11 +209,11 @@ const WidgetRows = ({
 
 /** Whether a definition holds widgets for the header band's toolbar row. */
 export const hasHeaderArea = (definition: PageDefinition): boolean =>
-  definition.widgets.some((widget) => widget.area === "header");
+  definition.widgets.some((widget: HostWidget) => widget.area === "header");
 
 /** Whether a definition holds a `fill` widget, so its page takes the roomy screen-height frame. */
 export const fillsScreen = (definition: PageDefinition): boolean =>
-  definition.widgets.some((widget) => widget.fill === true);
+  definition.widgets.some((widget: HostWidget) => widget.fill === true);
 
 /**
  * Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices
@@ -240,7 +248,7 @@ export const WidgetHost = ({
             page={page}
             pageId={definition.id}
             widgets={definition.widgets.filter(
-              (widget) => widget.area === area,
+              (widget: HostWidget) => widget.area === area,
             )}
           />
         </ShellScopeContext>
