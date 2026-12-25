@@ -1046,7 +1046,7 @@ export const TransactionDetailPanel = ({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [autoFocusOnTransactionChange, transaction?.transaction_id]);
+  }, [autoFocusOnTransactionChange, transactionId]);
 
   useEffect(() => {
     if (changingLifecycle || !restoreLifecycleFocusRef.current) {
