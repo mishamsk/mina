@@ -6,7 +6,7 @@ Land design audit finding M3 as approved (owner decision C1): what a widget may 
 
 ## Constraints
 
-- Build starts only after Fix PR A (mina#1vkd: M1, M2, S1, S4, S9) merges and the PR owner confirms the [open design choices](#open-design-choices). Their recommendations are not approved; a choice that goes the other way changes the tables below, so update this plan first.
+- Build starts only after Fix PR A (mina#1vkd: M1, M2, S1, S4, S9) merges.
 - Implement exactly this fix. Editors, the six management lists and the full `transactions` browser, keep today's rule. Status and Settings are fixed system pages outside page composition.
 - No rule reads position, primary status, siblings or page id, except the one editor table named below. No id or internal key becomes user-visible text.
 - Delete code paths rather than add guards. No new per-kind condition outside `widgetKinds`; the account conditions in `admit` stay where they are (S2 is M13 part 1's). `internal/services/shell` Go code does not change.
@@ -115,9 +115,9 @@ Estimates in handwritten lines, generated code excluded.
 | Contract | 13 descriptions rewritten, shorter overall | | `api/openapi.yaml`, `api/client-surfaces.yaml`; no schema shape changes |
 | Docs | about 20 lines | about 13 shorter lines | Listed in Tasks 2 and 3 |
 
-### Open design choices
+### Design choices
 
-The audit does not settle these. Each has a recommendation; none is approved. Where the design critic's position differs, it follows.
+Settled as recommended: owner decision r:epmr.r1 approved choices 1 and 2 as written, and the auditor confirmed choices 3 to 14. The audit did not settle these; where the design critic's position differed, it follows.
 
 1. **Required widgets.** Recommend none past the nonempty array and the editor rule: no id may key them, keying them by scope restricts custom pages that are free today, and M12 composes pages freely. This is a product loss that needs explicit approval: M2 kept the slots, and a built-in Account, Category or Tag page could be saved with none of its entity's content. If slots must stay, they are what the role needs and belong in the role guard beside its scope.
    - Critic: require at least one shell-bound data widget on a page with a URL scope, so an entity page always shows its entity. It also restricts custom pages.
@@ -169,7 +169,7 @@ Left by audit fix C (mina#g6fy, design audit M3):
 
 ### Task 1: Start from main with Fix PR A merged
 
-Rebase on `origin/main` once Fix PR A has merged and the PR owner has confirmed the open design choices.
+Rebase on `origin/main` once Fix PR A has merged.
 
 - [ ] The [overlap](#overlap-with-fix-pr-a) holds as described, and the success-criteria `grep` finds no id-keyed rule missing from the [table](#every-id-keyed-rule). Otherwise stop and report to the PR owner before writing code.
 - [ ] No commit.
