@@ -10,11 +10,6 @@ import {
 } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
-import {
-  isMissingScope,
-  type MissingScope,
-  MissingScopeNotice,
-} from "@/features/page-scope";
 import { ControlsTargetContext } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { ResolvedScope } from "@/models/page-definition";
@@ -147,17 +142,15 @@ export const useTransactionChips = (
 
 /** Both read-only forms wait for the bound entity before fetching or publishing rows. */
 export const useReadOnlyTransactions = (
-  resolved: ResolvedScope | MissingScope | undefined,
+  scope: ResolvedScope | undefined,
   filters: TransactionFilters,
   position: Parameters<typeof transactionListRequest>[2],
   enabled = true,
   range?: InitiatedRange,
 ) => {
-  const missing = isMissingScope(resolved);
-  const scope = missing ? undefined : resolved;
-  const lookups = useLedgerLookupsResource(!missing);
+  const lookups = useLedgerLookupsResource();
   const entity = scopeEntity(scope, lookups.snapshot);
-  const ready = !missing && (!scope || Boolean(entity));
+  const ready = !scope || Boolean(entity);
   const resource = useTransactionListResource(
     transactionListRequest(filters, scope, position, range),
     enabled && ready,
@@ -211,9 +204,7 @@ export const useReadOnlyTransactions = (
         ) : null}
       </p>
     ) : null;
-  const notice = missing ? (
-    <MissingScopeNotice scope={resolved} />
-  ) : lookups.errorMessage ? (
+  const notice = lookups.errorMessage ? (
     <ErrorState
       message="Ledger lookups could not be loaded."
       details={lookups.errorMessage}

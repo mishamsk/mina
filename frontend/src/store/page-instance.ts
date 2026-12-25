@@ -100,7 +100,7 @@ export const resolvePage = (
     pageRead = target;
   } else {
     const id = match?.params.pageId;
-    if (!id?.startsWith("custom_")) return empty;
+    if (!id) return empty;
     pageRead = { page_id: id };
     const scope = records[pageReadKey(pageRead)]?.record?.definition.scope;
     if (scope?.source === "url")

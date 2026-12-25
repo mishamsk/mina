@@ -1,7 +1,9 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
+import { WidgetIdContext } from "@/features/overlay-focus";
 import {
+  PrimaryWidgetContext,
   type WidgetControls,
   WidgetDefaultsPendingContext,
 } from "@/features/widget-url";
@@ -53,7 +55,9 @@ export const useTransactionListUrl = (
   memberId?: number,
 ) => {
   const waiting = useContext(WidgetDefaultsPendingContext);
-  const defaultsPending = config.form === "full" && waiting;
+  const primary =
+    useContext(PrimaryWidgetContext) === useContext(WidgetIdContext);
+  const defaultsPending = primary && waiting;
   // Each bare entry starts a fresh definition read, and a Member browser rereads its Member with it.
   const [entry, setEntry] = useState({ count: 0, pending: defaultsPending });
   if (entry.pending !== defaultsPending)

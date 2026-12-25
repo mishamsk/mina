@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import { Navigate, useLocation } from "react-router";
+import { useLocation } from "react-router";
 
 import { ErrorState } from "@/components/error-state";
 import {
@@ -13,7 +13,6 @@ import {
   ReferenceDrilldownNotFound,
   ReferenceDrilldownSkeleton,
 } from "@/features/reference";
-import { addressOwner } from "@/features/widget-host";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { pageAddress } from "@/models/page-routes";
 import {
@@ -101,13 +100,7 @@ const PageContent = ({
   entity?: ResolvedScope;
   instanceKey: string;
 }) => {
-  const definition = usePagesStore(
-    (state) => state.records[pageReadKey(pageRead)]?.record?.definition,
-  );
-  const resource = useBrowserPageDefinition(
-    pageRead,
-    definition && addressOwner(definition),
-  );
+  const resource = useBrowserPageDefinition(pageRead);
   const placeholder = placeholders[pageRead.page_id];
   return (
     <StoredPage
@@ -146,8 +139,7 @@ export const PageScreen = () => {
         entity={entity}
       />
     );
-  if (!row) return <Navigate to="/overview" replace />;
-  if (invalidTarget && row.entity) {
+  if (invalidTarget && row?.entity) {
     const { name, list } = entityLabel[row.entity.entity_kind];
     return (
       <PageFrame

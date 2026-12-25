@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   isMissingScope,
-  type MissingScope,
+  MissingScopeNotice,
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
@@ -176,7 +176,7 @@ const TransactionsPreview = ({
   resolved,
   widgetId,
 }: WidgetProps<TransactionsPreviewWidgetConfig> & {
-  readonly resolved?: ResolvedScope | MissingScope;
+  readonly resolved?: ResolvedScope;
 }) => {
   const { filter, limit } = config;
   const {
@@ -279,6 +279,7 @@ export const TransactionsWidget = ({
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const resolved = useBoundScope(props.scope);
+  if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (props.scope && !resolved) return null;
   if (config.form === "browse")
     return (
@@ -291,10 +292,7 @@ export const TransactionsWidget = ({
     );
   if (config.form === "full") {
     const memberId =
-      resolved &&
-      !isMissingScope(resolved) &&
-      resolved.entity_kind === "member" &&
-      resolved.scope_kind === "leaf"
+      resolved?.entity_kind === "member" && resolved.scope_kind === "leaf"
         ? resolved.id
         : undefined;
     return props.scope && memberId === undefined ? null : (
