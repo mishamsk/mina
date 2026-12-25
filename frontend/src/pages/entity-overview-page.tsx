@@ -25,7 +25,7 @@ export const EntityOverviewPage = ({
   readonly entityParam?: string;
   readonly pageId: string;
 }) => {
-  const page = usePageDefinition(pageId);
+  const page = usePageDefinition({ page_id: pageId });
   const titleId = "entity-overview-title";
 
   if (!entity) {

@@ -301,7 +301,7 @@ export const TransactionsWidget = ({
       <TransactionsBrowserWidget
         config={config}
         memberId={memberId}
-        pageId={props.pageId}
+        pageRead={props.pageRead}
         widgetId={props.widgetId}
       />
     );

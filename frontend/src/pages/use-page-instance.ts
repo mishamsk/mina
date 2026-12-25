@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 
-import type { ResolvedScope } from "@/models/page-definition";
-import { clearPageInstance, setPageInstance } from "@/store";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
+import { clearPageInstance, pageReadKey, setPageInstance } from "@/store";
 
 /**
  * Publishes the route's page instance while it shows and returns its key. `entity` is the shell entity the address
@@ -12,18 +12,21 @@ export const usePageInstance = (
   {
     entity,
     entityParam,
+    view,
   }: {
     readonly entity?: ResolvedScope;
     readonly entityParam?: string;
+    readonly view?: PageRead["view"];
   } = {},
 ): string => {
+  const id = pageReadKey({ page_id: pageId, view });
   const key = entity
-    ? `${pageId}/${entity.entity_kind}/${entity.scope_kind === "leaf" ? entity.id : entity.path}`
-    : pageId;
+    ? `${id}/${entity.entity_kind}/${entity.scope_kind === "leaf" ? entity.id : entity.path}`
+    : id;
   useLayoutEffect(() => {
-    const instance = { entityParam, key, pageId };
+    const instance = { entityParam, key, pageRead: { page_id: pageId, view } };
     setPageInstance(instance);
     return () => clearPageInstance(instance);
-  }, [entityParam, key, pageId]);
+  }, [entityParam, key, pageId, view]);
   return key;
 };

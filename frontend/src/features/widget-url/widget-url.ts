@@ -7,9 +7,10 @@ import {
 
 import type { PageDefinition } from "@/api";
 import type { MissingScope } from "@/features/page-scope";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import {
   getWidgetsSnapshot,
+  pageReadKey,
   setWidgetControlSession,
   usePageRecordView,
   usePagesStore,
@@ -94,9 +95,10 @@ usePagesStore.subscribe(({ records }, previous) => {
   for (const [key, session] of Object.entries(
     getWidgetsSnapshot().controlSessions,
   )) {
-    const { pageId, widgetId, entry } = session;
-    const view = records[pageId];
-    if (view === previous.records[pageId]) continue;
+    const { pageRead, widgetId, entry } = session;
+    const id = pageReadKey(pageRead);
+    const view = records[id];
+    if (view === previous.records[id]) continue;
     if (
       view?.missing ||
       (view?.record && sessionEntry(view.record.definition, widgetId) !== entry)
@@ -124,14 +126,14 @@ const sessionActions = (key: string, token: symbol) => {
 
 /** One source for control reads and writes. Bound widgets pass the entity from useBoundScope. */
 export const useWidgetControls = (
-  pageId: string,
+  pageRead: PageRead,
   widgetId: string,
   scope?: ResolvedScope | MissingScope,
 ): WidgetControls => {
   const pending = useContext(WidgetDefaultsPendingContext);
   const [address] = useSearchParams();
   const navigate = useNavigate();
-  const { record } = usePageRecordView(pageId);
+  const { record } = usePageRecordView(pageRead);
   const entry = record && sessionEntry(record.definition, widgetId);
   const entity =
     scope && !("missing" in scope)
@@ -141,20 +143,20 @@ export const useWidgetControls = (
           scope.scope_kind === "leaf" ? scope.id : scope.path,
         ])
       : undefined;
-  const key = widgetStateKey(pageId, widgetId);
+  const key = widgetStateKey(pageRead, widgetId);
   const stored = useWidgetsStore((state) => state.controlSessions[key]);
   const session = useMemo<WidgetControlSession | undefined>(() => {
     if (entry === undefined) return undefined;
     if (stored?.entry === entry && stored.entity === entity) return stored;
     return {
-      pageId,
+      pageRead,
       widgetId,
       entry,
       entity,
       token: Symbol(key),
       params: new URLSearchParams(),
     };
-  }, [entry, entity, stored, key, pageId, widgetId]);
+  }, [entry, entity, stored, key, pageRead, widgetId]);
 
   useLayoutEffect(() => {
     if (session && session !== stored) setWidgetControlSession(key, session);

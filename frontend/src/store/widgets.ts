@@ -28,7 +28,7 @@ import type {
   TransactionMonthTotalsResponse,
   TransactionTemplate,
 } from "@/api";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
 
 import { usePagesStore } from "./page-definitions";
@@ -117,7 +117,7 @@ export interface WidgetResource<TSnapshot> {
 
 /** Flow report session state for one page widget: its configuration, its entity and the person's control changes. */
 export interface HouseholdFlowWidgetSession {
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly config: HouseholdFlowReportQuery;
   readonly period?: string;
   readonly entity?: ResolvedScope;
@@ -136,7 +136,7 @@ type WidgetResources = {
 };
 
 export interface WidgetControlSession {
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly widgetId: string;
   readonly entry: string;
   readonly entity: string | undefined;
@@ -190,18 +190,23 @@ const emptyWidgetResource: WidgetResource<never> = {
   snapshot: undefined,
 };
 
-/** Keys widget session state by page id and widget id. */
-export const widgetStateKey = (pageId: string, widgetId: string): string =>
-  `${pageId}/${widgetId}`;
+/** Widget sessions follow the definition view across entities. */
+export const widgetStateKey = (
+  { page_id, view }: PageRead,
+  widgetId: string,
+): string => JSON.stringify({ page_id, view, widgetId });
+
+export const widgetStateIds = (key: string) =>
+  JSON.parse(key) as PageRead & { widgetId: string };
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
 
 export const setPeriodWindow = (
-  pageId: string,
+  pageRead: PageRead,
   widgetId: string,
   window: PeriodControlWidgetConfig,
 ) => {
-  const key = widgetStateKey(pageId, widgetId);
+  const key = widgetStateKey(pageRead, widgetId);
   widgetsStore.setState(
     (state) => ({
       periods: { ...state.periods, [key]: window },
@@ -221,16 +226,17 @@ const reportSource = (widget: PageWidget) =>
 // A definition may change while its widgets are unmounted. A report follows its own config and binding,
 // while a control resets for any change to its entry. Changing a control alone preserves report sessions.
 usePagesStore.subscribe(({ records }, previous) => {
-  for (const [pageId, view] of Object.entries(records)) {
-    const before = previous.records[pageId];
-    if (view === before || (!view.missing && !view.record)) continue;
+  for (const [readKey, view] of Object.entries(records)) {
+    const before = previous.records[readKey];
+    if (!before?.pageRead || view === before || (!view.missing && !view.record))
+      continue;
     const entries = new Map(
       view.record?.definition.widgets.map((widget) => [widget.id, widget]),
     );
     const { periods, householdFlowSessions } = getWidgetsSnapshot();
     const retired: string[] = [];
-    for (const widget of before?.record?.definition.widgets ?? []) {
-      const key = widgetStateKey(pageId, widget.id);
+    for (const widget of before.record?.definition.widgets ?? []) {
+      const key = widgetStateKey(before.pageRead, widget.id);
       const next = entries.get(widget.id);
       if (periods[key] && JSON.stringify(widget) !== JSON.stringify(next)) {
         widgetsStore.setState(

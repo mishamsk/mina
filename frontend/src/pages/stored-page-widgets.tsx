@@ -21,6 +21,7 @@ import {
 import { WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
+import type { PageRead } from "@/models/page-definition";
 import { leavesPageInstance } from "@/store";
 
 /**
@@ -42,7 +43,7 @@ export const useBrowserPageDefinition = (
       (visit !== undefined && leavesPageInstance(visit, location)));
   if (bare !== Boolean(visit) || reselected)
     setVisit(bare ? location : undefined);
-  return usePageDefinition(pageId, visit?.key);
+  return usePageDefinition({ page_id: pageId }, visit?.key);
 };
 
 /**
@@ -59,10 +60,12 @@ export const screenPageClassName = cn(
  * own loading skeleton and the effective shell scope.
  */
 export const StoredPageWidgets = ({
+  pageRead,
   resource,
   shellScope,
   skeleton,
 }: {
+  readonly pageRead: PageRead;
   readonly resource: PageResource;
   readonly shellScope?: PageScope;
   readonly skeleton?: ReactNode;
@@ -102,6 +105,7 @@ export const StoredPageWidgets = ({
       return (
         <WidgetDefaultsPendingContext value={resource.pendingFreshRead}>
           <WidgetHost
+            pageRead={pageRead}
             definition={resource.definition}
             notices={resource.notices}
             shellScope={shellScope}

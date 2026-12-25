@@ -17,9 +17,9 @@ import { useWidgetResourceView, widgetStateKey } from "@/store";
 import { loadReport } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
-export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
+export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
   const focusTarget = useRef<HTMLElement>(null);
-  const key = widgetStateKey(pageId, widgetId);
+  const key = widgetStateKey(pageRead, widgetId);
   const {
     snapshot: result,
     errorMessage: error,

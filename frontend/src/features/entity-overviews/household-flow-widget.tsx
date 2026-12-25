@@ -10,7 +10,11 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
+import type {
+  PageRead,
+  ResolvedScope,
+  WidgetProps,
+} from "@/models/page-definition";
 
 import {
   FlowReportTopLine,
@@ -56,7 +60,7 @@ export const FlowReportSkeleton = ({
  */
 export const FlowReportWidget = ({
   config,
-  pageId,
+  pageRead,
   scope,
   widgetId,
 }: WidgetProps<FlowReportWidgetConfig>) => {
@@ -67,7 +71,7 @@ export const FlowReportWidget = ({
     <HouseholdFlowWidget
       config={config}
       entity={bound}
-      pageId={pageId}
+      pageRead={pageRead}
       widgetId={widgetId}
     />
   );
@@ -113,15 +117,15 @@ const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
 const HouseholdFlowWidget = ({
   config,
   entity,
-  pageId,
+  pageRead,
   widgetId,
 }: {
   readonly config: FlowReportWidgetConfig;
   readonly entity?: ResolvedScope;
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly widgetId: string;
 }) => {
-  const flow = useHouseholdFlowWidget(pageId, widgetId, config, entity);
+  const flow = useHouseholdFlowWidget(pageRead, widgetId, config, entity);
   const dataset = flow.displayed?.dataset;
   const scope = dataset?.configuration.scope;
   const selected =

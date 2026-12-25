@@ -36,10 +36,10 @@ interface Notice {
 /** The chart of accounts as a page widget: toolbar, tree, editor, restructure dialog and notices. */
 export const AccountListWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<AccountListWidgetConfig>) => {
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const filters = readAccountListFilters(controls.params, controls, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({

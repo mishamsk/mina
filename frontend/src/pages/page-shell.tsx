@@ -14,7 +14,7 @@ import {
 } from "@/features/widget-frame";
 import { fillsScreen, hasHeaderArea, WidgetHost } from "@/features/widget-host";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 import { usePageInstance } from "./use-page-instance";
@@ -28,6 +28,7 @@ interface PageAddressProps {
   /** The query input a route reads its entity from, if any; an entity in the address path has none. */
   readonly entityParam?: string;
   readonly pageId: string;
+  readonly view?: PageRead["view"];
 }
 
 /**
@@ -60,9 +61,10 @@ const PageFrame = ({
 export const PageShell = ({
   entityParam,
   pageId,
+  view,
   ...frame
 }: PageFrameProps & PageAddressProps) => {
-  usePageInstance(pageId, { entityParam });
+  usePageInstance(pageId, { entityParam, view });
   return <PageFrame {...frame} />;
 };
 
@@ -82,6 +84,7 @@ export const StoredPage = ({
   fallbackTitle,
   missingTitle = fallbackTitle,
   pageId,
+  view,
   reserveEyebrow = false,
   reserveToolbar = false,
   resource,
@@ -104,6 +107,7 @@ export const StoredPage = ({
   readonly titleId: string;
   readonly titleRef?: Ref<HTMLHeadingElement>;
 }) => {
+  const pageRead = useMemo(() => ({ page_id: pageId, view }), [pageId, view]);
   const ready = resource.status === "ready" ? resource : undefined;
   const definition = ready?.definition;
   const declared = definition?.scope;
@@ -123,8 +127,8 @@ export const StoredPage = ({
   const instanceKey = usePageInstance(
     pageId,
     !entity && declared?.source === "url"
-      ? { entity: scope, entityParam: scopeUrlKey(declared) }
-      : { entity, entityParam },
+      ? { view, entity: scope, entityParam: scopeUrlKey(declared) }
+      : { view, entity, entityParam },
   );
   const title = definition
     ? definition.title
@@ -154,6 +158,7 @@ export const StoredPage = ({
       toolbar={
         ready && hasHeaderArea(ready.definition) ? (
           <WidgetHost
+            pageRead={pageRead}
             area="header"
             definition={ready.definition}
             notices={ready.notices}
@@ -164,6 +169,7 @@ export const StoredPage = ({
       toolbarLoading={reserveToolbar && resource.status === "loading"}
     >
       <StoredPageWidgets
+        pageRead={pageRead}
         resource={resource}
         shellScope={shellScope}
         skeleton={skeleton}

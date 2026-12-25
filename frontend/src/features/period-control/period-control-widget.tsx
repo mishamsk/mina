@@ -12,12 +12,12 @@ import { defaultCount, FlowWindowControl } from "./window-control";
 
 export const PeriodControlWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<PeriodControlWidgetConfig>) => {
   const { title } = useContext(WidgetSwitchesContext);
   const history = useHistoryRange();
-  const key = widgetStateKey(pageId, widgetId);
+  const key = widgetStateKey(pageRead, widgetId);
   const window = useWidgetsStore((state) => state.periods[key]) ?? config;
   const grain = window.grain ?? "month";
   return (
@@ -36,7 +36,7 @@ export const PeriodControlWidget = ({
               anchorDate: window.anchor_date,
             }}
             onSelectionChange={(next) =>
-              setPeriodWindow(pageId, widgetId, {
+              setPeriodWindow(pageRead, widgetId, {
                 grain: next.grain,
                 period_count: next.periodCount,
                 anchor_date: next.anchorDate,

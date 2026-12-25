@@ -12,7 +12,7 @@ export const ReferenceListPage = ({
 }) => (
   <StoredPage
     pageId={pageId}
-    resource={usePageDefinition(pageId, pageId)}
+    resource={usePageDefinition({ page_id: pageId }, pageId)}
     reserveEyebrow
     reserveToolbar
     fallbackTitle={fallbackTitle}

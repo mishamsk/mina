@@ -10,7 +10,7 @@ import type { ResolvedScope } from "@/models/page-definition";
 import { PageShell, StoredPage } from "./page-shell";
 
 export const AccountGroupPage = () => {
-  const page = usePageDefinition("account_group");
+  const page = usePageDefinition({ page_id: "account_group" });
   const [searchParams] = useSearchParams();
   const prefix = searchParams.get("prefix")?.trim() ?? "";
   const entity = useMemo<ResolvedScope | undefined>(

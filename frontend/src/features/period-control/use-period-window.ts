@@ -8,9 +8,11 @@ import {
   type PeriodControlPageWidget,
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
+import type { PageRead } from "@/models/page-definition";
 import {
   getPagesSnapshot,
   getWidgetsSnapshot,
+  pageReadKey,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -72,12 +74,12 @@ export const useHistoryRange = (enabled = true) => {
 
 // The control can render after a follower. Its saved entry alone gives the initial window.
 export const periodWindow = (
-  pageId: string,
+  pageRead: PageRead,
   id: string,
   state = getWidgetsSnapshot(),
-  record = getPagesSnapshot().records[pageId]?.record,
+  record = getPagesSnapshot().records[pageReadKey(pageRead)]?.record,
 ) => {
-  const key = widgetStateKey(pageId, id);
+  const key = widgetStateKey(pageRead, id);
   const control = record?.definition.widgets.find(
     (widget) => widget.id === id,
   ) as PeriodControlPageWidget | undefined;
@@ -94,12 +96,12 @@ export const periodWindow = (
   };
 };
 
-export const usePeriodWindow = (pageId: string) => {
+export const usePeriodWindow = (pageRead: PageRead) => {
   const period = useContext(WidgetReadsContext)?.period;
-  const { record } = usePageRecordView(pageId);
+  const { record } = usePageRecordView(pageRead);
   const window = useWidgetsStore(
     useShallow((state) =>
-      period ? periodWindow(pageId, period, state, record) : undefined,
+      period ? periodWindow(pageRead, period, state, record) : undefined,
     ),
   );
   const history = useHistoryRange(false);

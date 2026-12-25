@@ -17,7 +17,7 @@ const parsePositiveInteger = (
 };
 
 export const AccountPage = () => {
-  const page = usePageDefinition("account");
+  const page = usePageDefinition({ page_id: "account" });
   const { accountId: rawAccountId } = useParams();
   const accountId = parsePositiveInteger(rawAccountId);
   const entity = useMemo<ResolvedScope | undefined>(
