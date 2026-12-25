@@ -53,7 +53,8 @@ export interface MonthPulseSnapshot {
   readonly monthTotals: TransactionMonthTotalsResponse;
 }
 
-export interface TransactionPreviewSnapshot {
+export interface TransactionListSnapshot {
+  readonly totalCount: number;
   readonly transactions: readonly Transaction[];
 }
 
@@ -78,7 +79,7 @@ interface ListSnapshots {
     readonly groups: readonly GroupState[];
   };
 }
-type ListKind = keyof ListSnapshots | "transactionPreview";
+type ListKind = keyof ListSnapshots | "transactionList";
 const listKinds: readonly ListKind[] = [
   "accounts",
   "categories",
@@ -94,7 +95,7 @@ interface WidgetSnapshots extends ListSnapshots {
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
   readonly sql: SqlWidgetResult | null;
-  readonly transactionPreview: TransactionPreviewSnapshot;
+  readonly transactionList: TransactionListSnapshot;
 }
 
 /** A kind of fetched widget data; each kind keys its snapshots by normalized request params. */
@@ -168,7 +169,7 @@ const initialWidgetsState: WidgetsState = {
     householdFlow: {},
     monthPulse: {},
     sql: {},
-    transactionPreview: {},
+    transactionList: {},
   },
 };
 

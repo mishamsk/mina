@@ -183,7 +183,7 @@ export type {
   HouseholdFlowSnapshot,
   HouseholdFlowWidgetSession,
   MonthPulseSnapshot,
-  TransactionPreviewSnapshot,
+  TransactionListSnapshot,
   WidgetControlSession,
   WidgetResource,
   WidgetResourceKind,

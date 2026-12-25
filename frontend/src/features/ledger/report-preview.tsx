@@ -8,9 +8,16 @@ import {
   getTag,
   type Transaction,
 } from "@/api";
+import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
+import {
+  isMissingScope,
+  type MissingScope,
+  MissingScopeNotice,
+} from "@/features/page-scope";
 import { ControlsTargetContext } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
+import type { ResolvedScope } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
   transactionFilterRows,
@@ -18,12 +25,22 @@ import {
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
 
+import { useEntryRows } from "./entry-launch-context";
+import { scopeEntity } from "./scope-title";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionDetail } from "./use-transaction-detail";
 import type { TransactionListActions } from "./use-transaction-list-url";
+import {
+  transactionListRequest,
+  useTransactionListResource,
+} from "./use-transaction-preview-resource";
+import {
+  refreshLedgerLookups,
+  useLedgerLookupsResource,
+} from "./use-transactions-resource";
 
 export const previewDestination = (filters: TransactionFilters) =>
   `/transactions?${writeTransactionFiltersToSearchParams(new URLSearchParams(), filters)}`;
@@ -119,41 +136,118 @@ export const useTransactionChips = (
   };
 };
 
-/** The table style owns read-only detail under this widget's transaction key. */
-export const ReportPreview = ({
-  filters,
-  lookups,
-  transactions,
-  widgetId,
-}: {
-  readonly filters: TransactionFilters;
-  readonly lookups: LedgerLookupsSnapshot;
-  readonly transactions: readonly Transaction[];
-  readonly widgetId: string;
-}) => {
+/** Both read-only forms wait for the bound entity before fetching or publishing rows. */
+export const useReadOnlyTransactions = (
+  resolved: ResolvedScope | MissingScope | undefined,
+  filters: TransactionFilters,
+  position: Parameters<typeof transactionListRequest>[2],
+  enabled = true,
+) => {
+  const missing = isMissingScope(resolved);
+  const scope = missing ? undefined : resolved;
+  const lookups = useLedgerLookupsResource(!missing);
+  const entity = scopeEntity(scope, lookups.snapshot);
+  const ready = !missing && (!scope || Boolean(entity));
+  const resource = useTransactionListResource(
+    transactionListRequest(filters, scope, position),
+    enabled && ready,
+  );
+  const preview = "limit" in position;
+  const transactions =
+    enabled && ready && lookups.snapshot && (!preview || resource.matching)
+      ? resource.snapshot?.transactions
+      : undefined;
+  useEntryRows(transactions);
+  const destination =
+    scope && entity
+      ? addRequiredTransactionFilterMembership(
+          filters,
+          scope.entity_kind,
+          entity.name,
+          false,
+          scope.scope_kind === "group",
+        )
+      : filters;
+  const caption =
+    ready && (scope || (preview && filters.filterText !== undefined)) ? (
+      <p
+        className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
+        data-testid={preview ? "transactions-preview-scope" : undefined}
+      >
+        {preview ? `Newest ${position.limit}` : "Transactions"}
+        {scope ? (
+          <>
+            {" "}
+            for {scope.entity_kind}
+            {scope.scope_kind === "group" ? " group" : ""}{" "}
+            <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
+              {entity?.name}
+            </code>
+          </>
+        ) : null}
+        {preview && filters.filterText !== undefined ? (
+          <>
+            {" "}
+            matching{" "}
+            <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
+              {filters.filterText}
+            </code>
+          </>
+        ) : null}
+      </p>
+    ) : null;
+  const notice = missing ? (
+    <MissingScopeNotice scope={resolved} />
+  ) : lookups.errorMessage ? (
+    <ErrorState
+      message="Ledger lookups could not be loaded."
+      details={lookups.errorMessage}
+      onRetry={() => void refreshLedgerLookups()}
+    />
+  ) : scope && lookups.snapshot && !entity ? (
+    <p
+      className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+      role="status"
+    >
+      {scope.entity_kind[0]!.toUpperCase() + scope.entity_kind.slice(1)} not
+      found. It may have been deleted.
+    </p>
+  ) : null;
+  return {
+    caption,
+    destination,
+    lookups: lookups.snapshot,
+    notice,
+    ready,
+    resource,
+    transactions,
+  };
+};
+
+export const useReadOnlyTable = (
+  widgetId: string,
+  transactions: readonly Transaction[] | undefined,
+  lookups: LedgerLookupsSnapshot | undefined,
+  destination: TransactionFilters,
+  list?: Parameters<typeof useTransactionChips>[2],
+) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filterNotice, setFilterNotice] = useState<string>();
-  const { chips } = useTransactionChips(filters, setFilterNotice);
+  const { chips, onClearFilterChips } = useTransactionChips(
+    destination,
+    setFilterNotice,
+    list,
+  );
   const detailKey = useWidgetUrl(widgetId).key("transaction");
   const detail = useTransactionDetail({
     detailKey,
-    lookupsLoaded: true,
+    lookupsLoaded: Boolean(lookups),
     searchParams,
     setSearchParams,
     transactions,
   });
-
-  return (
+  const panel = (
     <>
-      {transactions.length > 0 ? (
-        <TransactionBrowser
-          amountDisplayMode="native"
-          {...chips}
-          onOpenTransaction={detail.openTransactionDetail}
-          lookups={lookups}
-          transactions={transactions}
-        />
-      ) : null}
       <Toast
         key={filterNotice ?? "empty"}
         className="text-[var(--color-class-adjustment-ink)]"
@@ -176,6 +270,43 @@ export const ReportPreview = ({
           transactionId={detail.selectedTransactionId}
         />
       ) : null}
+    </>
+  );
+  return {
+    panel,
+    onClearFilterChips,
+    table: {
+      ...chips,
+      lookups,
+      transactions,
+      onOpenTransaction: detail.openTransactionDetail,
+    },
+  };
+};
+
+export const ReportPreview = ({
+  filters,
+  lookups,
+  transactions,
+  widgetId,
+}: {
+  readonly filters: TransactionFilters;
+  readonly lookups: LedgerLookupsSnapshot;
+  readonly transactions: readonly Transaction[];
+  readonly widgetId: string;
+}) => {
+  const { panel, table } = useReadOnlyTable(
+    widgetId,
+    transactions,
+    lookups,
+    filters,
+  );
+  return (
+    <>
+      {transactions.length > 0 ? (
+        <TransactionBrowser amountDisplayMode="native" {...table} />
+      ) : null}
+      {panel}
     </>
   );
 };

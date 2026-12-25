@@ -39,11 +39,48 @@ import {
   type TransactionSortDirection,
   transactionSortOptions,
 } from "@/models/transaction-sorting";
+import type { LedgerLookupsSnapshot } from "@/store";
 
 import { transactionClassLabel } from "./format";
+import {
+  hasActiveTransactionFilterChips,
+  TransactionFilterControls,
+} from "./transaction-filter-controls";
 import { transactionDefaultsLoadingLabel } from "./transaction-page-position";
 import { TransactionSearchInput } from "./transaction-search-input";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
+import type {
+  TransactionListActions,
+  useTransactionListUrl,
+} from "./use-transaction-list-url";
+
+const memberDimension = ["member"] as const;
+
+export const transactionToolbarProps = (
+  { filters, ready, bare, position }: ReturnType<typeof useTransactionListUrl>,
+  actions: TransactionListActions,
+  lookups: LedgerLookupsSnapshot | undefined,
+  refusesMember = false,
+) => ({
+  bare,
+  ready,
+  filters,
+  sort: position.sort,
+  sortDirection: position.sortDirection,
+  hasActiveFilterChips: hasActiveTransactionFilterChips(filters),
+  filterControls: (
+    <TransactionFilterControls
+      filters={filters}
+      hiddenDimensions={refusesMember ? memberDimension : undefined}
+      lookups={lookups}
+      onChange={actions.onChange}
+    />
+  ),
+  onSearchChange: actions.onSearchChange,
+  onTransactionClassesChange: actions.onTransactionClassesChange,
+  onSortChange: actions.onSortChange,
+  onSortDirectionChange: actions.onSortDirectionChange,
+});
 
 interface TransactionBrowserToolbarProps {
   readonly bare: boolean;

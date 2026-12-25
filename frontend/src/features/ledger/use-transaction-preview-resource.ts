@@ -1,10 +1,9 @@
-import {
-  apiErrorMessage,
-  fetchTransactionPage,
-  type TransactionsPreviewWidgetConfig,
-} from "@/api";
+import { apiErrorMessage, fetchTransactionPage } from "@/api";
 import type { ResolvedScope } from "@/models/page-definition";
-import { transactionFilterScopeTerm } from "@/models/transaction-filters";
+import {
+  type TransactionFilters,
+  transactionFilterScopeTerm,
+} from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
@@ -12,39 +11,69 @@ import {
 import { useListResource } from "@/store";
 import { refreshListResources } from "@/store/widgets";
 
-export const refreshTransactionPreviews = () =>
-  refreshListResources(["transactionPreview"]);
+import {
+  type readTransactionPageFromSearchParams,
+  transactionOffsetFromPage,
+} from "./transaction-page-position";
 
-/** Supplying any expression disables the list's implicit exclusion of expected rows. */
-export const useTransactionPreviewResource = (
-  { filter, limit }: TransactionsPreviewWidgetConfig,
+export const refreshTransactionPreviews = () =>
+  refreshListResources(["transactionList"]);
+
+type Position = ReturnType<typeof readTransactionPageFromSearchParams>;
+
+/** Only a complete expression can be enclosed safely. A scope alone already includes every lifecycle. */
+export const transactionListRequest = (
+  { classes, search, filterText, expression }: TransactionFilters,
   scope: ResolvedScope | undefined,
+  position: Position | { limit: number },
+) => {
+  if (filterText !== undefined && !expression) return;
+  const preview = "limit" in position;
+  const filter =
+    filterText ?? (preview && scope ? "not lifecycle:expected" : undefined);
+  const term = scope && transactionFilterScopeTerm(scope);
+  const scoped = term && filter ? `${term} and (${filter})` : (term ?? filter);
+  return {
+    filters: { classes, search, filterText: scoped },
+    includeExpectedByDefault: scoped === undefined && !preview,
+    limit: preview ? position.limit : position.pageSize,
+    offset: preview
+      ? 0
+      : transactionOffsetFromPage(position.page, position.pageSize),
+    sort: preview ? defaultTransactionSort : position.sort,
+    sortDirection: preview
+      ? defaultTransactionSortDirection
+      : position.sortDirection,
+  };
+};
+
+/** A table remounts on binding changes, so retained rows always belong to the same entity. */
+export const useTransactionListResource = (
+  request: ReturnType<typeof transactionListRequest>,
   enabled: boolean,
 ) => {
-  const filterText = scope
-    ? `${transactionFilterScopeTerm(scope)} and ${filter === undefined ? "not lifecycle:expected" : `(${filter})`}`
-    : filter;
-  const request = {
-    filters: { classes: [], filterText },
-    limit,
-    offset: 0,
-    sort: defaultTransactionSort,
-    sortDirection: defaultTransactionSortDirection,
-  };
-  const { snapshot, key, errorMessage, retry } = useListResource(
-    "transactionPreview",
-    JSON.stringify(request),
+  const { snapshot, key, loading, errorMessage, retry } = useListResource(
+    "transactionList",
+    request ? JSON.stringify(request) : "",
     async () => {
-      const result = await fetchTransactionPage(request);
+      const result = await fetchTransactionPage(request!);
       if (!result.data) throw new Error(apiErrorMessage(result.error));
-      return { transactions: result.data.transactions };
+      return {
+        transactions: result.data.transactions,
+        totalCount: result.data.total_count,
+      };
     },
     (snapshot) => snapshot.transactions.length > 0,
-    enabled,
+    enabled && !!request,
   );
   return {
+    snapshot,
+    matching: snapshot?.key === key,
+    loading,
     errorMessage,
     retry,
-    transactions: snapshot?.key === key ? snapshot.transactions : undefined,
+    filterError: !request
+      ? "This transaction filter could not be applied."
+      : undefined,
   };
 };
