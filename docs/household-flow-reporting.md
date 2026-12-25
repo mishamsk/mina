@@ -17,7 +17,7 @@ Owning documents:
 - A Category scope includes matching categorized economic-flow records only. A split transaction contributes only the records in the selected leaf or group.
 - A Tag detail report matches a transaction when an active record carries the selected Tag or a descendant Tag. Every categorized economic-flow record in each matched transaction contributes once, even when multiple records or tags match.
 - Hidden state affects ordinary discovery, not reporting attribution.
-- Mina's default Category and Tag pages hold a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
+- Mina's default Category and Tag pages preview the eight newest active transactions through the server's local today. View all carries the leaf FQN or group path, active lifecycle and date cutoff. Chart selections affect neither the preview nor the link.
 
 ### Selections
 

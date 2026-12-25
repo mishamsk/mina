@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -8,98 +8,54 @@ import {
   getTag,
   type Transaction,
 } from "@/api";
-import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { Button } from "@/components/ui/button";
-import { useFlowRead } from "@/features/entity-overviews";
-import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type { ResolvedScope } from "@/models/page-definition";
 import {
   addRequiredTransactionFilterMembership,
-  emptyTransactionFilters,
   type TransactionFilters,
-  withTransactionFilterEntityScope,
 } from "@/models/transaction-filters";
+import type { LedgerLookupsSnapshot } from "@/store";
 
-import { useEntryRows } from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionDetail } from "./use-transaction-detail";
-import {
-  refreshLedgerLookups,
-  useLedgerLookupsResource,
-} from "./use-transactions-resource";
 
 const noop = () => undefined;
 const noopAsync = () => Promise.resolve();
 
-/**
- * A `table` preview: the newest lines of its Category or Tag overview, read through the shared overview snapshot,
- * with read-only detail in place. Its detail key is scoped by widget, so only the page's primary owns the bare
- * `transaction` parameter.
- */
+export const previewDestination = (filters: TransactionFilters) =>
+  `/transactions?${writeTransactionFiltersToSearchParams(new URLSearchParams(), filters)}`;
+
+/** The table style owns read-only detail under this widget's transaction key. */
 export const ReportPreview = ({
-  entity,
-  limit,
+  filters,
+  lookups,
+  transactions,
   widgetId,
 }: {
-  readonly entity: ResolvedScope;
-  readonly limit: number;
+  readonly filters: TransactionFilters;
+  readonly lookups: LedgerLookupsSnapshot;
+  readonly transactions: readonly Transaction[];
   readonly widgetId: string;
 }) => {
-  const overview = useFlowRead({ entity, query: {} });
-  const snapshot = overview.snapshot;
-  const transactions = useMemo(
-    () => snapshot?.transactions?.slice(0, limit),
-    [snapshot?.transactions, limit],
-  );
-  useEntryRows(transactions);
-  const scope = snapshot?.scope;
-  const filters = scope
-    ? withTransactionFilterEntityScope(
-        emptyTransactionFilters,
-        scope.entity_kind,
-        scope.fqn,
-        scope.scope_kind === "group",
-      )
-    : emptyTransactionFilters;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const lookups = useLedgerLookupsResource();
   const [filterNotice, setFilterNotice] = useState<string>();
   const {
     beginEntityFilterRequest,
     cancelEntityFilterRequests,
     completeEntityFilterRequest,
   } = useEntityFilterRequestGuard();
-  const retryLookups = useCallback(() => {
-    void refreshLedgerLookups();
-  }, []);
   const detailKey = useWidgetUrl(widgetId).key("transaction");
   const detail = useTransactionDetail({
     detailKey,
-    lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
+    lookupsLoaded: true,
     searchParams,
     setSearchParams,
     transactions,
   });
-  const selectedTransactions: readonly Transaction[] = [];
-  const transactionsParams = writeTransactionFiltersToSearchParams(
-    new URLSearchParams(),
-    filters,
-  );
-  const openTransactionsWithFilters = (
-    nextFilters: TransactionFilters,
-  ): void => {
-    const params = writeTransactionFiltersToSearchParams(
-      new URLSearchParams(),
-      nextFilters,
-    );
-    void navigate(`/transactions?${params.toString()}`);
-  };
   const addPreviewFilter = async (
     kind: "category" | "member" | "tag",
     id: number,
@@ -142,56 +98,24 @@ export const ReportPreview = ({
       );
       return;
     }
-    openTransactionsWithFilters(
-      addRequiredTransactionFilterMembership(filters, kind, value),
+    void navigate(
+      previewDestination(
+        addRequiredTransactionFilterMembership(filters, kind, value),
+      ),
     );
   };
 
   return (
-    <WidgetFrame
-      title="Recent transactions"
-      variant="table"
-      description="Newest matching active transactions through today"
-      trailing={
-        scope ? (
-          <Button asChild variant="outline">
-            <Link to={`/transactions?${transactionsParams.toString()}`}>
-              Transactions
-            </Link>
-          </Button>
-        ) : undefined
-      }
-      className="flex flex-col gap-3"
-      data-transaction-detail-restore-target
-      data-widget-restore-target={
-        snapshot || !overview.errorMessage ? undefined : ""
-      }
-      data-testid="entity-overview-transactions"
-      tabIndex={-1}
-    >
-      {overview.notFound ? (
-        <p
-          className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
-          role="status"
-        >
-          {overview.errorMessage}
-        </p>
-      ) : overview.errorMessage ? (
-        <ErrorState
-          message="Recent transactions could not be loaded."
-          details={overview.errorMessage}
-          onRetry={() => void overview.retry()}
-        />
-      ) : null}
-      {snapshot || !overview.errorMessage ? (
+    <>
+      {transactions.length > 0 ? (
         <TransactionBrowser
           amountDisplayMode="native"
           preview
           editMode={false}
           errorMessage={undefined}
           hasNextPage={false}
-          loading={!snapshot}
-          lookups={lookups.snapshot}
+          loading={false}
+          lookups={lookups}
           onConfirmExpectedTransaction={noopAsync}
           onChangeTransactionLifecycle={noopAsync}
           onClearSelection={noop}
@@ -210,7 +134,7 @@ export const ReportPreview = ({
           onOpenTransaction={detail.openTransactionDetail}
           onPageSizeChange={noop}
           onPreviousPage={noop}
-          onRetryRefresh={retryLookups}
+          onRetryRefresh={noop}
           onPostTransaction={noopAsync}
           onSetEditMode={noop}
           onExtendSelection={noop}
@@ -220,12 +144,12 @@ export const ReportPreview = ({
           onUpdateTransactionAmount={() => Promise.resolve(false)}
           onUpdateTransactionsEditRecordState={noopAsync}
           page={1}
-          pageSize={limit}
-          refreshErrorMessage={lookups.errorMessage}
+          pageSize={transactions.length}
+          refreshErrorMessage={undefined}
           selectableTransactions={new Map()}
           selectedTransactionIds={new Set()}
-          selectedTransactions={selectedTransactions}
-          totalCount={transactions?.length ?? 0}
+          selectedTransactions={[]}
+          totalCount={transactions.length}
           transactions={transactions}
         />
       ) : null}
@@ -243,7 +167,7 @@ export const ReportPreview = ({
           readOnly
           errorMessage={detail.errorMessage}
           loading={detail.loading}
-          lookups={lookups.snapshot}
+          lookups={lookups}
           onChangeLifecycle={noopAsync}
           onClose={detail.closeTransactionDetail}
           onDelete={noopAsync}
@@ -262,6 +186,6 @@ export const ReportPreview = ({
           transactionId={detail.selectedTransactionId}
         />
       ) : null}
-    </WidgetFrame>
+    </>
   );
 };

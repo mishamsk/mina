@@ -117,7 +117,7 @@ func entityReport(id, title string, scope *Scope) Definition {
 		Header: entityHeader(label+" overview", "This overview summarizes flow activity across the selected report range and recent transactions for the selected "+strings.ToLower(label)+" scope."),
 		Widgets: []Widget{
 			{ID: "flow", Kind: "flow_report", ShowHeader: new(false), Scope: new(shellScope), Config: json.RawMessage(`{}`)},
-			{ID: "recent", Kind: "transactions", Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8,"style":"table"}`)},
+			{ID: "recent", Kind: "transactions", Title: new("Recent transactions"), Scope: new(shellScope), Config: json.RawMessage(`{"form":"preview","limit":8,"style":"table","filter":"lifecycle:active and initiated<=+0d"}`)},
 		},
 	}
 }

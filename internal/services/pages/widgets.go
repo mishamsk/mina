@@ -326,13 +326,12 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
-// transactionsPreviewConfig is a read-only list of the newest matching lines: compact, its own read narrowed by an
-// optional filter, or table, the shared transaction table of its Category or Tag overview read.
+// transactionsPreviewConfig records filter references for either row style.
 type transactionsPreviewConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsPreviewConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+func decodeTransactionsPreviewConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "limit", "filter", "style"); err != nil {
 		return nil, err
 	}
@@ -347,19 +346,12 @@ func decodeTransactionsPreviewConfig(config object, scope *Scope, now time.Time)
 	if err != nil {
 		return nil, err
 	}
-	table := style != nil && *style == "table"
-	switch {
-	case style != nil && *style != "compact" && !table:
+	if style != nil && *style != "compact" && *style != "table" {
 		return nil, invalid(config.field("style"), "must be compact or table")
-	case table && (scope == nil || (scope.EntityKind != entityCategory && scope.EntityKind != entityTag)):
-		return nil, invalid(config.field("style"), "table needs a scope binding that resolves to a Category or Tag")
 	}
 	filter, err := config.text("filter", false)
 	if err != nil || filter == nil {
 		return transactionsPreviewConfig{}, err
-	}
-	if table {
-		return nil, invalid(config.field("filter"), "is not supported by a table preview")
 	}
 	expression, err := transactions.ParseFilter(*filter, now)
 	if err != nil {

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import type { Account } from "@/api";
 import { cn } from "@/lib/utils";
 import type { ResolvedScope } from "@/models/page-definition";
+import type { LedgerLookupsSnapshot } from "@/store";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import { FqnPath } from "./fqn-path";
@@ -21,11 +23,55 @@ const path = (value: string, full = false) => (
   />
 );
 
-/**
- * A page scope entity's name as its title, from the shared lookups: an account's display label, a group path, a
- * Category or Tag FQN, or a Member name. `fallback` shows until the entity resolves or when it is unknown; a Category
- * or Tag group is known when a lookup sits at or under its path.
- */
+/** A saved path can name a leaf at the path itself or a group containing live leaves. */
+export const scopeEntity = (
+  scope: ResolvedScope | undefined,
+  lookups: LedgerLookupsSnapshot | undefined,
+): { name: string; account?: Account } | undefined => {
+  if (!scope || !lookups) return;
+  if (scope.scope_kind === "group") {
+    const leaves = {
+      account: lookups.accounts,
+      category: lookups.categories,
+      tag: lookups.tags,
+    }[scope.entity_kind];
+    if (
+      leaves.some(
+        ({ fqn, tombstoned_at }) =>
+          !tombstoned_at &&
+          (fqn === scope.path || fqn.startsWith(`${scope.path}:`)),
+      )
+    )
+      return { name: scope.path };
+    return;
+  }
+  const id = scope.id;
+  switch (scope.entity_kind) {
+    case "account": {
+      const account = lookups.accounts.find((item) => item.account_id === id);
+      if (account && !account.tombstoned_at)
+        return { name: account.fqn, account };
+      return;
+    }
+    case "category": {
+      const category = lookups.categories.find(
+        (item) => item.category_id === id,
+      );
+      if (category && !category.tombstoned_at) return { name: category.fqn };
+      return;
+    }
+    case "tag": {
+      const tag = lookups.tags.find((item) => item.tag_id === id);
+      if (tag && !tag.tombstoned_at) return { name: tag.fqn };
+      return;
+    }
+    case "member": {
+      const member = lookups.members.find((item) => item.member_id === id);
+      if (member && !member.tombstoned_at) return { name: member.name };
+    }
+  }
+};
+
 export const ScopeTitle = ({
   fallback,
   scope,
@@ -33,51 +79,18 @@ export const ScopeTitle = ({
   readonly fallback: ReactNode;
   readonly scope: ResolvedScope | undefined;
 }) => {
-  const lookups = useLedgerLookupsResource(
-    scope !== undefined &&
-      (scope.scope_kind === "leaf" || scope.entity_kind !== "account"),
-  );
-  if (!scope) return fallback;
-  const snapshot = lookups.snapshot;
-  if (scope.scope_kind === "group") {
-    if (scope.entity_kind === "account") return path(scope.path, true);
-    const known = (
-      scope.entity_kind === "category" ? snapshot?.categories : snapshot?.tags
-    )?.some(
-      ({ fqn }) => fqn === scope.path || fqn.startsWith(`${scope.path}:`),
+  const lookups = useLedgerLookupsResource(Boolean(scope));
+  const entity = scopeEntity(scope, lookups.snapshot);
+  if (!entity || !scope || lookups.errorMessage) return fallback;
+  if (entity.account)
+    return (
+      <AccountDisplayLabel
+        account={entity.account}
+        className="text-2xl font-bold text-[var(--frame-foreground)]"
+        focusable={false}
+      />
     );
-    return known ? path(scope.path) : fallback;
-  }
-  const id = scope.id;
-  switch (scope.entity_kind) {
-    case "account": {
-      const account = snapshot?.accounts.find(
-        (candidate) => candidate.account_id === id,
-      );
-      return account ? (
-        <AccountDisplayLabel
-          account={account}
-          className="text-2xl font-bold text-[var(--frame-foreground)]"
-          focusable={false}
-        />
-      ) : (
-        fallback
-      );
-    }
-    case "category": {
-      const fqn = snapshot?.categories.find(
-        (category) => category.category_id === id,
-      )?.fqn;
-      return fqn ? path(fqn) : fallback;
-    }
-    case "tag": {
-      const fqn = snapshot?.tags.find((tag) => tag.tag_id === id)?.fqn;
-      return fqn ? path(fqn) : fallback;
-    }
-    case "member":
-      return (
-        snapshot?.members.find((member) => member.member_id === id)?.name ??
-        fallback
-      );
-  }
+  return scope.entity_kind === "member"
+    ? entity.name
+    : path(entity.name, scope.entity_kind === "account");
 };

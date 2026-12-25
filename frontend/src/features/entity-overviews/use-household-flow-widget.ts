@@ -110,7 +110,7 @@ const overviewRequest = (
   return undefined;
 };
 
-/** Fetches one read; an overview is kept as returned, and one naming no Category or Tag the server knows is not found. */
+/** Fetches one read; an overview naming no Category or Tag the server knows is not found. */
 const fetchFlowRead = async ({
   entity,
   query,
@@ -126,7 +126,11 @@ const fetchFlowRead = async ({
   const request = overviewRequest(entity);
   if (!request) return { notFound: true };
   const result = await fetchEntityOverview(request, query);
-  return { ...result, notFound: result.response?.status === 404 };
+  return {
+    data: result.data && { dataset: result.data.dataset },
+    error: result.error,
+    notFound: result.response?.status === 404,
+  };
 };
 
 /** Reads one request into its shared snapshot; each widget compares the result with what it last displayed. */
@@ -156,13 +160,13 @@ const loadFlowRead = async (read: FlowRead): Promise<void> => {
 };
 
 /**
- * Overview reads a mounted report or preview shows, with how many show each. Mutation refresh reloads them, and one
+ * Overview reads a mounted report shows, with how many show each. Mutation refresh reloads them, and one
  * that no mounted widget shows any more is dropped, so the next visit reads fresh.
  */
 const shownOverviews = new Map<string, { read: FlowRead; count: number }>();
 
 /** One shared read: the first mounted consumer loads it, the others wait on it, and each may retry it. */
-export const useFlowRead = (read: FlowRead) => {
+const useFlowRead = (read: FlowRead) => {
   const key = flowReadKey(read);
   const view = useWidgetResourceView("householdFlow", key);
   const month = localYearMonth();
@@ -189,10 +193,6 @@ export const useFlowRead = (read: FlowRead) => {
 
   return { ...view, retry: () => loadFlowRead(read) };
 };
-
-/** A read's loaded snapshot, outside React. */
-export const loadedFlowRead = (read: FlowRead) =>
-  getWidgetResource("householdFlow", flowReadKey(read)).snapshot;
 
 /** Counts entity report visits; each new session of an entity report starts one. */
 let flowVisits = 0;
@@ -372,7 +372,7 @@ export const useHouseholdFlowWidget = (
             config,
             entity,
             visit,
-            { ...result.data, dataset },
+            { dataset },
             selection.anchorDate,
             before,
             requestKey,

@@ -22,37 +22,26 @@ func TestReportTemplatesServeAPrimaryTablePreviewBoundToTheShell(t *testing.T) {
 		want := `{"id":"` + template.id + `","title":"` + template.title + `",` +
 			`"scope":{"source":"url","entity_kind":"` + template.entityKind + `","scope_kind":"` + template.scopeKind + `"},"primary_widget":"recent","widgets":[` +
 			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
-			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"style":"table"}}]}`
+			`{"id":"recent","kind":"transactions","title":"Recent transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"style":"table","filter":"lifecycle:active and initiated<=+0d"}}]}`
 		requireDefinition(t, "default "+template.id, withoutHeaderText(t, getPage(t, client, template.id, nil).Definition), want)
 	}
 }
 
-func TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter(t *testing.T) {
+func TestTablePreviewWithAnAccountAndFilter(t *testing.T) {
 	client := apptest.New(t)
-	dining := client.Scenario().Category("Food:Dining").CategoryId
 	checking := client.Scenario().Account("Bank:Checking").AccountId
-	fixedDining := fmt.Sprintf(`{"source":"fixed","entity_kind":"category","scope_kind":"leaf","id":%d}`, dining)
-	definition := `{"id":"custom_dining","title":"Dining","primary_widget":"recent","widgets":[` +
-		`{"id":"recent","kind":"transactions","scope":` + fixedDining + `,"config":{"form":"preview","limit":5,"style":"table"}},` +
-		fmt.Sprintf(`{"id":"flow","kind":"flow_report","config":{"include_category_id":[%d]}}]}`, dining)
-	putPage(t, client, "custom_dining", definition)
-	stored := getPage(t, client, "custom_dining", nil)
+	definition := fmt.Sprintf(`{"id":"custom_checking","title":"Checking","widgets":[{"id":"recent","kind":"transactions",`+
+		`"scope":{"source":"fixed","entity_kind":"account","scope_kind":"leaf","id":%d},`+
+		`"config":{"form":"preview","limit":5,"style":"table","filter":"class:spend"}}]}`, checking)
+	putPage(t, client, "custom_checking", definition)
+	stored := getPage(t, client, "custom_checking", nil)
 	requireDefinition(t, "custom page with a table preview", stored.Definition, definition)
 	if len(stored.Notices) != 0 {
 		t.Fatalf("notices = %+v, want none", stored.Notices)
 	}
 
-	preview := func(scope, config string) string {
-		if scope != "" {
-			scope = `"scope":` + scope + ","
-		}
-		return `{"id":"custom_dining","title":"Dining","widgets":[{"id":"recent","kind":"transactions",` + scope + `"config":` + config + `}]}`
-	}
-	requireRejections(t, client, "custom_dining", []rejection{
-		{name: "unknown style", body: preview(fixedDining, `{"form":"preview","limit":5,"style":"grid"}`), fragment: "widgets[0].config.style: must be compact or table"},
-		{name: "table without a scope", body: preview("", `{"form":"preview","limit":5,"style":"table"}`), fragment: "widgets[0].config.style: table needs a scope binding that resolves to a Category or Tag"},
-		{name: "table on an account", body: preview(fmt.Sprintf(`{"source":"fixed","entity_kind":"account","scope_kind":"leaf","id":%d}`, checking), `{"form":"preview","limit":5,"style":"table"}`), fragment: "widgets[0].config.style: table needs a scope binding that resolves to a Category or Tag"},
-		{name: "table with a filter", body: preview(fixedDining, `{"form":"preview","limit":5,"style":"table","filter":"class:spend"}`), fragment: "widgets[0].config.filter: is not supported by a table preview"},
+	requireRejections(t, client, "custom_checking", []rejection{
+		{name: "unknown style", body: strings.Replace(definition, `"table"`, `"grid"`, 1), fragment: "widgets[0].config.style: must be compact or table"},
 	})
 }
 
