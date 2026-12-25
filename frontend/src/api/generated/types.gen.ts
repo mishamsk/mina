@@ -1730,7 +1730,7 @@ export type PageWidgetActionTarget = {
 };
 
 /**
- * An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
+ * An in-app path, a `/` followed by neither `/` nor `\` and without control characters, or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
  */
 export type PageLinkActionTarget = {
     link: string;

@@ -5,10 +5,11 @@ import { Link } from "react-router";
 import type { MarkdownWidgetConfig } from "@/api";
 import { WidgetFrame, widgetTitle } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
+import { isInAppPath } from "@/utils/link";
 
 /** In-app paths navigate without a reload; every other URL the sanitizer kept is a native link. */
 const MarkdownLink = ({ href, ...link }: ComponentProps<"a">) =>
-  href?.startsWith("/") && !href.startsWith("//") ? (
+  href !== undefined && isInAppPath(href) ? (
     <Link to={href} {...link} />
   ) : (
     <a href={href} {...link} />

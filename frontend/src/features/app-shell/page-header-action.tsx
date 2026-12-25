@@ -11,6 +11,7 @@ import {
   openNewTemplateEditor,
   openTransactionEntryPanel,
 } from "@/store";
+import { isInAppPath } from "@/utils/link";
 
 const openEditor = {
   recurring: openNewRecurringDefinitionEditor,
@@ -24,8 +25,8 @@ const openEditor = {
 };
 
 /**
- * A page's configured header button. A link draws as an outline link, with `{id}` standing for the page scope entity's
- * ID and nothing drawn until it is known. Editor and widget targets draw as one New button that the editors fall back
+ * A page's configured header button. A link draws as an outline link, opening an in-app path in place, with `{id}`
+ * standing for the page scope entity's ID and nothing drawn until it is known. Editor and widget targets draw as one New button that the editors fall back
  * to: an editor opens a new item as `n`, the palette and each list's own button do, and a widget target presses that
  * widget's registered create command.
  */
@@ -46,7 +47,7 @@ export const PageHeaderAction = ({
     );
     return (
       <Button asChild variant="outline">
-        {link.startsWith("/") ? (
+        {isInAppPath(link) ? (
           <Link to={link}>{label}</Link>
         ) : (
           <a href={link}>{label}</a>

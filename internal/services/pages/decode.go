@@ -339,7 +339,7 @@ func decodeActionTarget(target object, page decodedPage) (ActionTarget, error) {
 	case "editor":
 		decoded.Editor, err = text("editor", func(editor string) bool { return slices.Contains(headerEditors, editor) }, "must be transaction, template or recurring")
 	case "link":
-		decoded.Link, err = text("link", validLink, "must be an in-app path starting with / or an https URL")
+		decoded.Link, err = text("link", validLink, "must be an https URL or an in-app path, a / followed by neither / nor \\ and without control characters")
 		if err == nil && strings.Contains(*decoded.Link, "{id}") && (page.Scope == nil || page.Scope.ScopeKind != scopeLeaf) {
 			err = invalid(target.field("link"), "uses {id}, which needs a page scope naming one entity")
 		}
@@ -376,9 +376,14 @@ func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage)
 	return nil
 }
 
-// validLink accepts an in-app path or an https URL, which excludes script URLs.
+// validLink accepts an https URL, which excludes script URLs, or an in-app path: a / followed by neither / nor \,
+// without control characters, which browsers drop, so the path cannot reach another host the way //host does.
 func validLink(link string) bool {
-	return strings.HasPrefix(link, "/") || strings.HasPrefix(link, "https://")
+	if strings.HasPrefix(link, "https://") {
+		return true
+	}
+	path, ok := strings.CutPrefix(link, "/")
+	return ok && !strings.HasPrefix(path, "/") && !strings.HasPrefix(path, `\`) && !strings.ContainsFunc(path, unicode.IsControl)
 }
 
 // decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,

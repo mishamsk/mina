@@ -4343,7 +4343,7 @@ type PageHeaderActionTarget struct {
 	union json.RawMessage
 }
 
-// PageLinkActionTarget An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
+// PageLinkActionTarget An in-app path, a `/` followed by neither `/` nor `\` and without control characters, or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
 type PageLinkActionTarget struct {
 	Link string `json:"link"`
 }

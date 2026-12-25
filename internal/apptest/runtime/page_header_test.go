@@ -129,6 +129,7 @@ func TestPageSwitchesAndHeaderActionsRejectInvalidValues(t *testing.T) {
 		return `{"id":"tags","title":"Tags","header":{"action":{"label":"New tag","target":` + target + `}},"primary_widget":"list","widgets":[` + widget + `]}`
 	}
 	const tagList = `{"id":"list","kind":"tag_list","config":{}}`
+	const badLink = "header.action.target.link: must be an https URL or an in-app path, a / followed by neither / nor \\ and without control characters"
 	for _, testCase := range []struct {
 		name     string
 		id       string
@@ -157,7 +158,10 @@ func TestPageSwitchesAndHeaderActionsRejectInvalidValues(t *testing.T) {
 		{name: "widget not on the page", id: "tags", body: tags(tagList, `{"widget":"tags","command":"create"}`), fragment: "header.action.target.widget: must name a widget on the page"},
 		{name: "widget without create", body: custom(funds, `{"widget":"funds","command":"create"}`), fragment: "header.action.target.widget: balances has no create command"},
 		{name: "unknown command", id: "tags", body: tags(tagList, `{"widget":"list","command":"delete"}`), fragment: "header.action.target.command: must be create"},
-		{name: "script link", body: custom(funds, `{"link":"javascript:alert(1)"}`), fragment: "header.action.target.link: must be an in-app path starting with / or an https URL"},
+		{name: "script link", body: custom(funds, `{"link":"javascript:alert(1)"}`), fragment: badLink},
+		{name: "protocol-relative link", body: custom(funds, `{"link":"//example.com/guide"}`), fragment: badLink},
+		{name: "backslash link", body: custom(funds, `{"link":"/\\example.com/guide"}`), fragment: badLink},
+		{name: "tab-split link", body: custom(funds, `{"link":"/\t/example.com/guide"}`), fragment: badLink},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			id := testCase.id
