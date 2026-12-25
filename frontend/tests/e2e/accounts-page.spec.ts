@@ -429,6 +429,101 @@ test("account group register shows its subtotal and combined activity", async ({
   ).toBeVisible();
 });
 
+test("Accounts search leaves fixed widgets intact", async ({ page }) => {
+  const prefix = "ComposedBank";
+  const checking = await createAccount(page, `${prefix}:Checking`);
+  await createAccount(page, `${prefix}:Savings`);
+  const merchant = await createAccount(page, "Bookshop", "flow");
+  const category = await createCategory(page, "E2E:Composition:Books");
+  const memo = "Book club purchase";
+  const spend = await createSpend(page, {
+    amount: "24.50",
+    categoryId: category.category_id,
+    fundingAccountId: checking.account_id,
+    memo,
+    merchantAccountId: merchant.account_id,
+  });
+
+  const headless = { show_header: false, config: {} };
+  const leaf = { scope_kind: "leaf", id: checking.account_id };
+  const group = { scope_kind: "group", path: prefix };
+  const fixed = (id: string, kind: string, scope: object) => ({
+    id,
+    kind,
+    scope: { source: "fixed", entity_kind: "account", ...scope },
+    config: { read_only: true },
+  });
+  const saved = await page.request.put("/api/pages/accounts", {
+    data: {
+      id: "accounts",
+      title: "Accounts",
+      primary_widget: "list",
+      widgets: [
+        { id: "controls", kind: "controls", area: "header", ...headless },
+        {
+          ...headless,
+          id: "list",
+          kind: "account_list",
+          controls: "controls",
+          show_add: false,
+          fill: true,
+        },
+        fixed("checking", "account_summary", leaf),
+        fixed("bank", "account_summary", group),
+        fixed("checking_register", "account_register", leaf),
+        fixed("bank_register", "account_register", group),
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+
+  await page.goto("/accounts");
+  const widget = (id: string) => page.locator(`[data-widget-id="${id}"]`);
+  const list = widget("list");
+  const row = (fqn: string) =>
+    list.getByRole("row", { name: `Open account ${fqn}`, exact: true });
+  const purchase = (id: string) =>
+    widget(id).getByTestId("account-register-row").filter({ hasText: memo });
+  const checkingRow = purchase("checking_register");
+  const expectFixedWidgets = async () => {
+    const bank = widget("bank");
+    await expect(bank.getByText("Owned funds · 2 accounts")).toBeVisible();
+    await expect(bank.getByTestId("approximate-usd-amount")).toContainText(
+      "-24.50",
+    );
+    await expect(checkingRow).toBeVisible();
+    await expect(purchase("bank_register")).toBeVisible();
+  };
+  await expect(row(`${prefix}:Checking`)).toBeVisible();
+  await expect(row(`${prefix}:Savings`)).toBeVisible();
+  await expect(widget("checking")).toContainText("Checking");
+  await expectFixedWidgets();
+
+  const search = page
+    .locator('header [data-widget-id="controls"]')
+    .getByRole("searchbox", { name: "Search" });
+  await search.fill("Bookshop");
+  await expect(page).toHaveURL(/\/accounts\?q=Bookshop$/);
+  await expect(row(`${prefix}:Checking`)).toBeHidden();
+  await expect(row(`${prefix}:Savings`)).toBeHidden();
+  await expect(row("Bookshop")).toBeVisible();
+  await expectFixedWidgets();
+
+  await checkingRow.press("Enter");
+  const detail = page.getByTestId("transaction-detail-panel");
+  await expect(detail).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("checking_register.transaction") ===
+        String(spend.transaction_id) && !url.searchParams.has("transaction"),
+  );
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+  await expect(checkingRow).toBeFocused();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+});
+
 test("account editor adds a credit limit", async ({ page }) => {
   const accountFqn = "e2e:credit-limit:Card";
   await createAccount(page, accountFqn);
