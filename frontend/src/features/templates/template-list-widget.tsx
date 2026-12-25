@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -13,9 +12,12 @@ import {
   type RestructureSubmitInput,
   type RestructureTarget,
 } from "@/features/hierarchy";
-import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import {
+  readReferenceListFilters,
+  ReferenceToolbar,
+} from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import {
   openEditTemplateEditor,
@@ -40,15 +42,12 @@ const movedTemplateMessage = (count: number): string =>
 
 export const TemplateListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<TemplateListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
+  const controls = useWidgetControls(pageId, widgetId);
+  const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [restructure, setRestructure] = useState<RestructureTarget>();
   const [restructureError, setRestructureError] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
@@ -101,10 +100,9 @@ export const TemplateListWidget = ({
           includeHidden={false}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           searchPlaceholder="Full template path"
-          setSearchParams={setSearchParams}
           showIncludeHiddenToggle={false}
         />
       </WidgetToolbar>

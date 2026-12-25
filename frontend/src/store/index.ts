@@ -184,6 +184,7 @@ export type {
   HouseholdFlowWidgetSession,
   MonthPulseSnapshot,
   TransactionPreviewSnapshot,
+  WidgetControlSession,
   WidgetResource,
   WidgetResourceKind,
 } from "./widgets";
@@ -195,6 +196,7 @@ export {
   invalidateWidgetResource,
   refreshManagementLists,
   setHouseholdFlowWidgetSession,
+  setWidgetControlSession,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,

@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -20,7 +19,7 @@ import {
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -39,13 +38,13 @@ const movedTagMessage = (count: number): string =>
 
 export const TagListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<TagListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
+  const controls = useWidgetControls(pageId, widgetId);
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
-    readReferenceListFilters(searchParams, widgetUrl, config);
+    readReferenceListFilters(controls, config);
   const tagsPage = useTagsResource({ includeHidden, q: search });
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedTagId, setSelectedTagId] = useState<number | undefined>();
@@ -152,11 +151,10 @@ export const TagListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full tag path"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden tags"
           toggleOnTooltip="Hide hidden tags"

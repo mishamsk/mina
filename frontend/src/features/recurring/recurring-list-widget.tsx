@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  createSearchParams,
-  type SetURLSearchParams,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   apiErrorMessage,
@@ -16,9 +10,13 @@ import {
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { WidgetToolbar } from "@/features/app-shell";
-import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import {
+  readReferenceListFilters,
+  referenceKeys,
+  ReferenceToolbar,
+} from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import {
   canLaunchEditor,
@@ -51,16 +49,13 @@ const definitionIdFromFragment = (hash: string): number | undefined => {
 
 export const RecurringListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
+  const controls = useWidgetControls(pageId, widgetId);
+  const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [searchToolbarGeneration, setSearchToolbarGeneration] = useState(0);
   const recurringDefinitions = useRecurringDefinitionsResource(search);
   const commandPaletteOpen = useCommandPaletteOpen();
@@ -87,28 +82,6 @@ export const RecurringListWidget = ({
           );
     target?.focus({ preventScroll: true });
   }, [search]);
-
-  const writeSearch = (value: string) => {
-    const next = widgetUrl.write(
-      searchParams,
-      referenceKeys.search,
-      [value],
-      [defaultSearch],
-    );
-    void navigate({
-      pathname: location.pathname,
-      hash: location.hash,
-      search: next.toString(),
-    });
-  };
-
-  // The search-only toolbar emits an unscoped q and omits it when cleared.
-  const setToolbarParams: SetURLSearchParams = (init) => {
-    const params = createSearchParams(
-      typeof init === "function" ? init(searchParams) : init,
-    );
-    writeSearch(params.get(referenceKeys.search) ?? "");
-  };
 
   useEffect(() => {
     const definitionId = definitionIdFromFragment(location.hash);
@@ -264,7 +237,8 @@ export const RecurringListWidget = ({
       searchDraftResetVersion={searchToolbarGeneration}
       searchInputId="recurring-search"
       searchPlaceholder="Full definition path"
-      setSearchParams={setToolbarParams}
+      controls={controls}
+      defaultSearch={defaultSearch}
       showIncludeHiddenToggle={false}
     />
   );
@@ -314,7 +288,14 @@ export const RecurringListWidget = ({
           loading={recurringDefinitions.loading}
           onClearFilter={() => {
             focusAfterClear.current = true;
-            writeSearch("");
+            controls.setParams((current) =>
+              controls.write(
+                current,
+                referenceKeys.search,
+                [""],
+                [defaultSearch],
+              ),
+            );
             setSearchToolbarGeneration((current) => current + 1);
           }}
           onEdit={(definition, opener) => {

@@ -16,7 +16,6 @@ import {
   FqnPath,
   normalizeTransactionPageSize,
   parsePositiveInteger,
-  readLiveSearchParams,
   refreshLedgerLookups,
   TransactionDetailPanel,
   transactionPageSizeOptions,
@@ -30,7 +29,7 @@ import {
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { withTransactionFilterEntityScope } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch } from "@/store";
@@ -60,28 +59,33 @@ interface RegisterProps {
  */
 export const AccountRegisterWidget = ({
   config,
+  pageId,
   scope,
   widgetId,
 }: WidgetProps<AccountRegisterWidgetConfig>) => {
   const resolved = useBoundScope(scope);
   const lookups = useLedgerLookupsResource();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const url = useWidgetUrl(widgetId);
+  const controls = useWidgetControls(pageId, widgetId, resolved);
   const page = parsePositiveInteger(
-    url.read(searchParams, pageKey, [])[0] ?? null,
+    controls.read(controls.params, pageKey, [])[0] ?? null,
     1,
   );
   const pageSize = normalizeTransactionPageSize(
-    Number(url.read(searchParams, pageSizeKey, [])[0]),
+    Number(controls.read(controls.params, pageSizeKey, [])[0]),
   );
   const setPage = (page: number, size?: number) => {
-    let next = url.write(readLiveSearchParams(), pageKey, [String(page)], []);
+    let next = controls.write(
+      controls.currentParams(),
+      pageKey,
+      [String(page)],
+      [],
+    );
     if (size !== undefined)
-      next = url.write(next, pageSizeKey, [String(size)], []);
-    setSearchParams(next);
+      next = controls.write(next, pageSizeKey, [String(size)], []);
+    controls.setParams(next);
   };
   const register = {
-    detailKey: url.key("transaction"),
+    detailKey: useWidgetUrl(widgetId).key("transaction"),
     page,
     pageSize,
     readOnly: config.read_only === true,

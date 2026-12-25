@@ -1,5 +1,5 @@
 import type { AccountListWidgetConfig, AccountType } from "@/api";
-import type { WidgetUrl } from "@/features/widget-url";
+import type { WidgetControls } from "@/features/widget-url";
 
 /** Picker order; URL and control type selections follow it. */
 export const accountTypes: readonly AccountType[] = [
@@ -12,7 +12,7 @@ export const accountTypes: readonly AccountType[] = [
 export interface AccountListFilters {
   readonly hideZeroBalances: boolean;
   readonly includeHidden: boolean;
-  /** Raw search text from the URL; requests and control writes trim it. */
+  /** Raw search text; requests and control writes trim it. */
   readonly search: string;
   /** Selected types in picker order; empty means all types. */
   readonly typeFilter: readonly AccountType[];
@@ -47,30 +47,30 @@ const accountListDefaults = (
   type: typeValues(config.account_type ?? []),
 });
 
-/** The list's filters: the URL where it names them, otherwise the widget configuration. */
+/** The list's filters: explicit parameters, otherwise the widget configuration. */
 export const readAccountListFilters = (
   params: URLSearchParams,
-  widgetUrl: WidgetUrl,
+  controls: WidgetControls,
   config: AccountListWidgetConfig,
 ): AccountListFilters => {
   const defaults = accountListDefaults(config);
   return {
     hideZeroBalances:
-      widgetUrl.read(params, "nonzero", defaults.nonzero)[0] === "true",
+      controls.read(params, "nonzero", defaults.nonzero)[0] === "true",
     includeHidden:
-      widgetUrl.read(params, "hidden", defaults.hidden)[0] === "true",
-    search: widgetUrl.read(params, "q", defaults.q)[0] ?? "",
-    typeFilter: canonicalTypes(widgetUrl.read(params, "type", defaults.type)),
+      controls.read(params, "hidden", defaults.hidden)[0] === "true",
+    search: controls.read(params, "q", defaults.q)[0] ?? "",
+    typeFilter: canonicalTypes(controls.read(params, "type", defaults.type)),
   };
 };
 
 export const writeAccountListTypes = (
   params: URLSearchParams,
-  widgetUrl: WidgetUrl,
+  controls: WidgetControls,
   config: AccountListWidgetConfig,
   types: readonly AccountType[],
 ): URLSearchParams =>
-  widgetUrl.write(
+  controls.write(
     params,
     "type",
     typeValues(types),
@@ -79,12 +79,12 @@ export const writeAccountListTypes = (
 
 export const writeAccountListFlag = (
   params: URLSearchParams,
-  widgetUrl: WidgetUrl,
+  controls: WidgetControls,
   config: AccountListWidgetConfig,
   name: FlagParameter,
   enabled: boolean,
 ): URLSearchParams =>
-  widgetUrl.write(
+  controls.write(
     params,
     name,
     flagValues(enabled),
@@ -93,11 +93,11 @@ export const writeAccountListFlag = (
 
 export const writeAccountListSearch = (
   params: URLSearchParams,
-  widgetUrl: WidgetUrl,
+  controls: WidgetControls,
   config: AccountListWidgetConfig,
   search: string,
 ): URLSearchParams =>
-  widgetUrl.write(
+  controls.write(
     params,
     "q",
     searchValues(search),
