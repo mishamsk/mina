@@ -46,9 +46,11 @@ Confirm each before writing code; if one is missing or materially different, sto
   - `frontend/src/models/page-routes.ts` holds one row per role with its address, how its entity is read and its list role, and builds an address from a role and an entity.
   - The resolver in `frontend/src/store/page-instance.ts` returns the page read, entity, key and matched row of any address, its module is the only reader of the published roles, and one pure function beside the route table reads an entity from a value.
   - The widget host returns the address owner's parameters for a definition and `features/page-scope` the URL inputs it declares.
-  - The saved last visit is a canonical row's role and entity, or an exact page id, plus the keys of those two lists, written when the showing page's definition is read.
+  - The saved last visit is a canonical row's role and entity, or an exact page id, plus the query pairs under the keys of those two lists, held as one list and written when the showing page's definition is read. It holds no page read, and `restore` in `frontend/src/pages/landing.tsx` accepts a page visit for a custom page only and builds its address with `pagePath`.
+  - Nothing beside `pageAddress` builds an exact address from a page id: `exactPagePath` is the route pattern only.
+  - An id is read by value: `readEntity` takes `007` as 7, in a path and in a query key.
 - **[Exact page addresses](2026-12-25-exact-page-addresses.md) (mina#5m5t):** `/pages/<id>` renders every page, and the session Transactions search holds the address owner's parameters only, remembered at the `transactions` role's address.
-- **M13 part 4 ([previews, one read](2026-12-25-previews-one-read.md)):** `features/ledger` has one function that says whether the shared lookups know an entity, a group included, and `ScopeTitle` names an entity from them without printing an id.
+- **M13 part 4 ([previews, one read](2026-12-25-previews-one-read.md)):** `features/ledger` has one function that says whether the shared lookups know an entity, a group included, and `ScopeTitle` names an entity from them without printing an id. The function is `scopeEntity` in `scope-title.tsx`, which the feature's index does not export yet; a deleted entity is not known to it.
 - **On the branch today:** `internal/services/shell` resolves navigation, landing and roles under one lock; `pages.Profile` carries a page's declared scope and editor; `References.check` in `internal/services/pages/references.go` resolves a fixed leaf by id and a group by path at or under.
 
 ### Files
@@ -59,7 +61,7 @@ Confirm each before writing code; if one is missing or materially different, sto
   - `api/openapi.yaml`, `api/client-surfaces.yaml`, `internal/httpapi/strict_shell.go` and generated code.
   - `internal/apptest/runtime/` (`shell_test.go`, `page_roles_test.go`, `household_config_test.go` where it writes these sections), and the script fixtures that write them, `cmd/mina/testdata/script/mina_shell.txt` and `mina_mcp.txt`.
 - Group B:
-  - `frontend/src/features/app-shell/` (`shell-context.ts`, one new destinations module, `app-shell.tsx`, `index.ts`), `frontend/src/features/command-palette/command-palette.tsx`, `frontend/src/store/page-instance.ts` for one function.
+  - `frontend/src/features/app-shell/` (`shell-context.ts`, one new destinations module, `app-shell.tsx`, `index.ts`), `frontend/src/features/command-palette/command-palette.tsx`, `frontend/src/store/page-instance.ts` and `frontend/src/models/page-routes.ts` for one function each, `frontend/src/features/ledger/index.ts` for one export.
   - `frontend/src/pages/landing.tsx`, `frontend/src/services/indexeddb/` for the visit's shape.
   - Browser specs under `frontend/tests/e2e/` that write navigation or landing: `navigation.spec.ts`, `custom-pages.spec.ts` and any other that does.
 - Do not change: the route table's rows, the resolver's rules, the page-roles section and its contract beyond the sentence under [Docs](#docs), `PageSummary` and `GET /api/pages`, entity search in the palette, the featured-balances strip, Status and Settings.
@@ -216,7 +218,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 - One module in `frontend/src/features/app-shell` turns a destination into what a link needs, or into why it cannot open. The menu, the palette and the landing all call it; `pagePath`, `pageDestination` and the icon map keyed by page id go.
 - A role destination opens the role's address, built by the route table from the role and its entity, with its `inputs` as query keys.
 - A page destination is resolved when it is drawn:
-  - While its page serves no role it opens `/pages/<id>` with its inputs as query keys.
+  - While its page serves no role it opens `/pages/<id>` with its inputs as query keys. One function beside `pageAddress` in `frontend/src/models/page-routes.ts` builds that address from `exactPagePath`, and nothing else spells it.
   - While its page serves exactly one role it opens that role's address. The input its page's own scope reads becomes the role's entity, in the path for a leaf role, and the other inputs stay query keys.
   - While its page serves several roles it cannot open. Mina never picks one.
 - A page serves a role when `page_roles.effective` names it for that role with no `view`. One function beside the resolver in `frontend/src/store/page-instance.ts` answers which roles a page serves, from the roles published there; the module reads no other copy of the role map.
@@ -240,6 +242,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 #### The active item
 
 - An item is active when its address shows the page instance on screen, by the resolver's key of page id, view and entity, and the address on screen carries each query key of the item's address. Every such item is active.
+- The query keys compared are the ones the destination's `inputs` put there, never the session Transactions search, and an id compares by value through `readEntity`, so `?tag=007` carries `tag=7`.
 - So an exact `/pages/<id>` address lights the item of the role its page serves, two listed roles served by one page are both active at either address, and a plain item is active beside one that fixes more inputs of the same page where the address carries those inputs.
 - When none is active and the address on screen is an entity row of the route table, the plain role destination for that row's list role is active.
 - The menu marks the active item itself with `aria-current`; it does not use the router's prefix match.
@@ -264,7 +267,8 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 - A visit is kept as the address visited and is never turned into a destination. An exact `/pages/<id>` visit stays exact when its page later comes to serve a role.
 - It is saved for every canonical address with a valid entity, for `/pages/<id>` of every page, and for Status and Settings.
-- With the address go the URL inputs the showing page declares and the address owner's parameters, kept as two lists, and the page read that showed, its id and view. Nothing else is kept, so overlays stay out.
+- With the address go the URL inputs the showing page declares and the address owner's parameters, kept as two lists, and the page read that showed, its id and view. Nothing else is kept, so overlays stay out. The one list the visit holds today becomes those two, which is what lets a restore drop one and keep the other.
+- An exact visit restores to the exact address, built by the function beside `pageAddress` and never through the destination resolver, for any page the shell read lists: the custom-page test in `restore` goes.
 - Restoring:
   - A `/pages/<id>` whose page the shell read no longer lists opens the Overview address.
   - When the saved address now resolves to another page read than the one saved, a role remapped in between, the address owner's parameters are dropped, and of the saved inputs only those the page now showing declares are restored, by its `address_inputs` in the shell read. The address itself stays, a canonical path's entity included. Two primaries may both own a `q`, so the test is the page, not a parameter's name.
@@ -290,7 +294,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 Land [the contract](#the-contract) and [group A's rules](#group-a-the-backend) in one commit, so the contract never accepts what the service cannot resolve: the service, `api/openapi.yaml`, `api/client-surfaces.yaml`, `strict_shell.go`, and the Go app tests under [Tests](#tests). Regenerate with `just openapi` and `just frontend-openapi`.
 
-In the same commit the browser moves onto the new shapes through the module group B completes. Create the destinations module with the address rules of [one resolver](#one-resolver), a role's address and a page's by its three cases, and point the menu, the palette's page commands and the landing at it, so each opens the address it opens before this commit and existing browser specs pass with the new request shapes. `pagePath` and `pageDestination` go here. Nothing in it is temporary: group B adds entity names, warnings, the active item, the palette's rule and the last visit to the same module and its callers. Until B1 an item that cannot open shows today's missing-page entry.
+In the same commit the browser moves onto the new shapes through the module group B completes. Create the destinations module with the address rules of [one resolver](#one-resolver), a role's address and a page's by its three cases, and point the menu, the palette's page commands and the landing at it, so each opens the address it opens before this commit and existing browser specs pass with the new request shapes. `pagePath` and `pageDestination` go here, so the exact-address function beside `pageAddress` lands here too, and `restore` in `landing.tsx` takes a page visit's address from it. Nothing in it is temporary: group B adds entity names, warnings, the active item, the palette's rule and the last visit to the same module and its callers. Until B1 an item that cannot open shows today's missing-page entry.
 
 Update the `shell`, `pages`, `householdconfig` and `runtime` package docs, the contract texts, and the navigation and root-path bullets of `docs/webui-design.md` as far as the contract changes them.
 
