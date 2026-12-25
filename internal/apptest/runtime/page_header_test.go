@@ -40,7 +40,7 @@ func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 			`{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"controls":"controls","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
 		"category": `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"primary_widget":"recent","widgets":[` +
 			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
-			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"style":"table"}}]}`,
+			`{"id":"recent","kind":"transactions","title":"Recent transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"style":"table","filter":"lifecycle:active and initiated<=+0d"}}]}`,
 	} {
 		requireDefinition(t, "default "+id, withoutHeaderText(t, getPage(t, client, id, nil).Definition), want)
 	}

@@ -12,17 +12,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   isMissingScope,
+  type MissingScope,
   MissingScopeNotice,
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import { transactionFilterScopeTerm } from "@/models/transaction-filters";
+import {
+  addRequiredTransactionFilterMembership,
+  normalizeTransactionFilters,
+} from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
 import { useEntryRows } from "./entry-launch-context";
 import {
+  buildLookupMaps,
   displayStatusLabel,
   formatInitiatedDateParts,
   lineDisplayAmounts,
@@ -34,14 +39,14 @@ import {
 } from "./format";
 import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
-import { ReportPreview } from "./report-preview";
+import { previewDestination, ReportPreview } from "./report-preview";
+import { scopeEntity } from "./scope-title";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
+import { useTransactionPreviewResource } from "./use-transaction-preview-resource";
 import {
-  retryTransactionPreview,
-  transactionPreviewParams,
-  useTransactionPreviewResource,
-} from "./use-transaction-preview-resource";
-import { useLedgerLookupsResource } from "./use-transactions-resource";
+  refreshLedgerLookups,
+  useLedgerLookupsResource,
+} from "./use-transactions-resource";
 
 const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
   <Card aria-label="Loading recent activity">
@@ -172,87 +177,71 @@ const RecentActivityLine = ({
   );
 };
 
-/** The scope's current name from the shared lookups, falling back to its ID, or its group path. */
-const useScopeLabel = (scope: ResolvedScope | undefined): string => {
-  const lookups = useLedgerLookupsResource(scope?.scope_kind === "leaf");
-  if (!scope) return "";
-  if (scope.scope_kind === "group") return scope.path;
-  const snapshot = lookups.snapshot;
-  const id = scope.id;
-  const name =
-    scope.entity_kind === "account"
-      ? snapshot?.accounts.find((account) => account.account_id === id)?.fqn
-      : scope.entity_kind === "category"
-        ? snapshot?.categories.find((category) => category.category_id === id)
-            ?.fqn
-        : scope.entity_kind === "tag"
-          ? snapshot?.tags.find((tag) => tag.tag_id === id)?.fqn
-          : snapshot?.members.find((member) => member.member_id === id)?.name;
-  return name ?? `#${id}`;
-};
-
-/**
- * The preview form lists the newest lines compactly, linking into Transactions. A resolved scope narrows the
- * configured filter, and View all carries both.
- */
 const TransactionsPreview = ({
   config,
-  pageId,
   resolved,
   widgetId,
 }: WidgetProps<TransactionsPreviewWidgetConfig> & {
-  readonly resolved?: ResolvedScope;
+  readonly resolved?: ResolvedScope | MissingScope;
 }) => {
   const { filter, limit } = config;
-  const params = transactionPreviewParams(config, resolved);
-  const preview = useTransactionPreviewResource(params, pageId, widgetId);
-  const scopeLabel = useScopeLabel(resolved);
-  const scopeTerm = resolved && transactionFilterScopeTerm(resolved);
-  const viewAllFilter =
-    scopeTerm === undefined || filter === undefined
-      ? (scopeTerm ?? filter)
-      : `${scopeTerm} and (${filter})`;
-  const snapshot = preview.snapshot;
-  useEntryRows(snapshot?.transactions);
-  const accountsById = useMemo(
-    () =>
-      new Map(
-        snapshot?.accounts.map((account) => [account.account_id, account]) ??
-          [],
-      ),
-    [snapshot?.accounts],
+  const missing = isMissingScope(resolved);
+  const scope = missing ? undefined : resolved;
+  const lookups = useLedgerLookupsResource(!missing);
+  const entity = scopeEntity(scope, lookups.snapshot);
+  const ready = !missing && (!scope || Boolean(entity));
+  const preview = useTransactionPreviewResource(config, scope, ready);
+  const transactions =
+    ready && lookups.snapshot ? preview.transactions : undefined;
+  useEntryRows(transactions);
+  const maps = useMemo(
+    () => buildLookupMaps(lookups.snapshot),
+    [lookups.snapshot],
   );
+  const configured = normalizeTransactionFilters({ filterText: filter });
+  const filters =
+    scope && entity
+      ? addRequiredTransactionFilterMembership(
+          configured,
+          scope.entity_kind,
+          entity.name,
+          false,
+          scope.scope_kind === "group",
+        )
+      : configured;
 
   return (
     <WidgetFrame
       title="Recent activity"
       className="@container flex min-w-0 flex-col gap-3"
+      data-testid="entity-overview-transactions"
+      data-transaction-detail-restore-target
+      data-widget-restore-target={!transactions?.length ? "" : undefined}
+      tabIndex={-1}
       trailing={
-        <Link
-          to={
-            viewAllFilter === undefined
-              ? "/transactions"
-              : `/transactions?${new URLSearchParams({ filter: viewAllFilter }).toString()}`
-          }
-          className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
-        >
-          View all
-        </Link>
+        ready ? (
+          <Link
+            to={previewDestination(filters)}
+            className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
+          >
+            View all
+          </Link>
+        ) : undefined
       }
     >
-      {resolved || filter !== undefined ? (
+      {ready && (scope || filter !== undefined) ? (
         <p
           className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
           data-testid="transactions-preview-scope"
         >
           Newest {limit}
-          {resolved ? (
+          {scope ? (
             <>
               {" "}
-              for {resolved.entity_kind}
-              {resolved.scope_kind === "group" ? " group" : ""}{" "}
+              for {scope.entity_kind}
+              {scope.scope_kind === "group" ? " group" : ""}{" "}
               <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
-                {scopeLabel}
+                {entity?.name}
               </code>
             </>
           ) : null}
@@ -267,65 +256,86 @@ const TransactionsPreview = ({
           )}
         </p>
       ) : null}
-      {preview.errorMessage ? (
-        <ErrorState
-          message="Recent activity could not be loaded."
-          details={preview.errorMessage}
-          onRetry={() => void retryTransactionPreview(params)}
-        />
-      ) : null}
-      {snapshot ? (
-        <Card>
-          <CardContent>
-            {snapshot.transactions.length > 0 ? (
-              <ul>
-                {snapshot.transactions.map((transaction) => (
-                  <RecentActivityLine
-                    key={transaction.transaction_id}
-                    accountFqnContext={transactionAccountFqnContext(
-                      transaction,
-                      { accountsById },
-                      { includeDisplayTitle: false },
-                    )}
-                    transaction={transaction}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground">
-                {filter !== undefined
-                  ? "No transactions match this filter."
-                  : resolved
-                    ? "No activity in this scope yet."
-                    : "No activity yet."}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : preview.errorMessage ? null : (
-        <RecentSkeleton limit={limit} />
+      {missing ? (
+        <MissingScopeNotice scope={resolved} />
+      ) : (
+        <>
+          {lookups.errorMessage ? (
+            <ErrorState
+              message="Ledger lookups could not be loaded."
+              details={lookups.errorMessage}
+              onRetry={() => void refreshLedgerLookups()}
+            />
+          ) : null}
+          {preview.errorMessage ? (
+            <ErrorState
+              message="Recent activity could not be loaded."
+              details={preview.errorMessage}
+              onRetry={preview.retry}
+            />
+          ) : null}
+          {scope && lookups.snapshot && !entity && !lookups.errorMessage ? (
+            <p
+              className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+              role="status"
+            >
+              {scope.entity_kind[0]!.toUpperCase() + scope.entity_kind.slice(1)}{" "}
+              not found. It may have been deleted.
+            </p>
+          ) : !transactions || !lookups.snapshot ? (
+            lookups.errorMessage || preview.errorMessage ? null : (
+              <RecentSkeleton limit={limit} />
+            )
+          ) : (
+            <>
+              {!transactions.length ? (
+                <Card>
+                  <CardContent>
+                    <p className="text-muted-foreground">
+                      {filter !== undefined
+                        ? "No transactions match this filter."
+                        : scope
+                          ? "No activity in this scope yet."
+                          : "No activity yet."}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : null}
+              {config.style === "table" ? (
+                <ReportPreview
+                  filters={filters}
+                  widgetId={widgetId}
+                  lookups={lookups.snapshot}
+                  transactions={transactions}
+                />
+              ) : transactions.length ? (
+                <Card>
+                  <CardContent>
+                    <ul>
+                      {transactions.map((transaction) => (
+                        <RecentActivityLine
+                          key={transaction.transaction_id}
+                          accountFqnContext={transactionAccountFqnContext(
+                            transaction,
+                            maps,
+                            { includeDisplayTitle: false },
+                          )}
+                          transaction={transaction}
+                        />
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ) : null}
+            </>
+          )}
+        </>
       )}
     </WidgetFrame>
   );
 };
 
-/** A preview whose URL input is missing keeps its heading and shows only the notice naming that input. */
-const MissingScopePreview = ({
-  scope,
-}: {
-  readonly scope: Parameters<typeof MissingScopeNotice>[0]["scope"];
-}) => (
-  <WidgetFrame title="Recent activity" className="flex min-w-0 flex-col gap-3">
-    <MissingScopeNotice scope={scope} />
-  </WidgetFrame>
-);
-
-/**
- * The `transactions` kind; mounts only the configured form and its data. A compact preview whose binding resolves to
- * an entity, fixed or from the page address, its own or the page scope it inherits, loads its own narrowed rows; a
- * `table` preview reads its Category or Tag overview. One missing its URL input shows a notice instead. A bound full
- * browser shows the Member its binding resolves to. A bound widget without its entity never renders unscoped rows.
- */
+/** A bound widget without its entity never renders unscoped rows. */
 export const TransactionsWidget = ({
   config,
   ...props
@@ -347,15 +357,6 @@ export const TransactionsWidget = ({
       />
     );
   }
-  if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;
-  if (config.style === "table")
-    return resolved ? (
-      <ReportPreview
-        entity={resolved}
-        limit={config.limit}
-        widgetId={props.widgetId}
-      />
-    ) : null;
   return !props.scope || resolved ? (
     <TransactionsPreview config={config} resolved={resolved} {...props} />
   ) : null;

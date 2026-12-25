@@ -17,7 +17,6 @@ import type {
   GroupState,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
-  HouseholdFlowScope,
   Member,
   RecurringDefinition,
   SqlWidgetResult,
@@ -40,11 +39,9 @@ export interface BalancesSnapshot {
   readonly balanceRows: readonly BalanceRow[];
 }
 
-/** A flow report, or a Category or Tag overview as returned with its scope and newest transactions. */
+/** A report or the dataset from an entity overview. */
 export interface HouseholdFlowSnapshot {
   readonly dataset: HouseholdFlowDataset;
-  readonly scope?: HouseholdFlowScope;
-  readonly transactions?: readonly Transaction[];
 }
 
 export interface MonthPulseSnapshot {
@@ -53,7 +50,6 @@ export interface MonthPulseSnapshot {
 }
 
 export interface TransactionPreviewSnapshot {
-  readonly accounts: readonly Account[];
   readonly transactions: readonly Transaction[];
 }
 
@@ -78,7 +74,7 @@ interface ListSnapshots {
     readonly groups: readonly GroupState[];
   };
 }
-type ListKind = keyof ListSnapshots;
+type ListKind = keyof ListSnapshots | "transactionPreview";
 const listKinds: readonly ListKind[] = [
   "accounts",
   "categories",
@@ -394,9 +390,11 @@ export const invalidateWidgetResource = (
 };
 
 /** Refresh every requested list key, including failed reads, and retire the rest. */
-export const refreshManagementLists = async (): Promise<void> => {
+export const refreshListResources = async (
+  kinds: readonly ListKind[],
+): Promise<void> => {
   const reads: Promise<void>[] = [];
-  for (const kind of listKinds) {
+  for (const kind of kinds) {
     for (const [key, resource] of Object.entries<WidgetResource<unknown>>(
       getWidgetsSnapshot().resources[kind],
     )) {
@@ -406,6 +404,8 @@ export const refreshManagementLists = async (): Promise<void> => {
   }
   await Promise.all(reads);
 };
+
+export const refreshManagementLists = () => refreshListResources(listKinds);
 
 const readList = async <K extends ListKind>(
   kind: K,

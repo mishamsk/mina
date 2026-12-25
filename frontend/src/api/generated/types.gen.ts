@@ -1603,7 +1603,7 @@ export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulseP
 export type PageScope = PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
 /**
- * A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
+ * A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
  */
 export type PageWidgetScope = PageShellScope | PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
@@ -1912,7 +1912,7 @@ export type FlowReportWidgetConfig = {
 export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
- * A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on compact previews.
+ * A read-only list of the newest matching lines, narrowed by the optional binding and filter. Style determines how rows are drawn and what they open.
  */
 export type TransactionsPreviewWidgetConfig = {
     form: 'preview';
@@ -1921,11 +1921,11 @@ export type TransactionsPreviewWidgetConfig = {
      */
     limit: number;
     /**
-     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved. Compact style only.
+     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
      */
     filter?: string;
     /**
-     * `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview. It takes no `filter`.
+     * `compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place.
      */
     style?: 'compact' | 'table';
 };

@@ -43,7 +43,7 @@
 | `balances`, `markdown`, `month_pulse`, `sql` | Heading | None | — |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
-- A `table` preview requires a Category or Tag and takes no filter. A full browser bound to a Member rejects member filter terms.
+- Both preview styles take an optional filter. A full browser bound to a Member rejects member filter terms.
 - Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
