@@ -18,6 +18,7 @@ No contract changes. Built-in pages behave as on main, with one difference a per
   - `useWidgetUrl` in `frontend/src/features/widget-url` reads and writes the `URLSearchParams` its caller passes, and prefixes names with `<widget id>.` for a widget that is not primary.
   - Its callers for control state are the six list widgets, `ReferenceToolbar`, the account list toolbar and filters, the category intent control and the paging state in `account-register-widget.tsx`. The register is the only widget that can write a prefixed control key today.
   - `frontend/src/store/widgets.ts` keeps session state by `widgetStateKey(pageId, widgetId)`.
+  - `StoredPage` keys the whole page frame by the page instance (`frontend/src/store/page-instance.ts`), so every widget remounts when the page's entity changes.
 - No contract change: nothing under `api/` or `internal/` changes, and no generated file.
 - No users until the pages roadmap ends. Add no compatibility code for older links, and no tests for them. A prefixed control key in an old link is ignored.
 - `defaults.go` stays as it is. Evidence uses stored or scratch definitions.
@@ -47,7 +48,7 @@ No contract changes. Built-in pages behave as on main, with one difference a per
   - on reload;
   - when the widget's configuration changes;
   - when the entity the widget is bound to changes, whichever source gives that entity.
-- A widget bound to no entity keeps its session parameters when the page's entity changes.
+- A widget bound to no entity keeps its session parameters when the page's entity changes. The frame remounts then, so session parameters live in the store, never in component state, and only the three rules above drop them.
 - A widget that is not primary neither reads nor writes `<widget id>.<name>` control keys in the address, and its control changes add no history entry.
 - `key("transaction")` is unchanged: a widget that is not primary still names its detail in the address as `<widget id>.transaction`.
 - Every caller named in [Constraints](#constraints) takes its control state from the switch and drops `useSearchParams`, `window.location.search` and `readLiveSearchParams()` for that purpose. A list is always primary until part 3, so the lists behave as before.

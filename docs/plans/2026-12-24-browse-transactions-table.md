@@ -80,8 +80,9 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
 - The request joins the bound entity's term outside the table's own filter, through part 4's function: `<term> and (<filter>)`.
   - The table's filter is what its controls hold. It is never rewritten, and no term is taken out of it.
   - The entity's term is never a filter row. A filter row of the entity's own kind stays available and narrows further.
+- It reads its request when it mounts and whenever the request changes, joining a read already in flight. Rows already held for that request show while it loads, so a table a person returns to is never left on an earlier answer.
 - While another page, search or sort loads, the table keeps the rows it shows. When the entity it is bound to changes it shows its loading state, never another entity's rows.
-- A failed read shows in place with Retry, by the lists' rule from part 1: rows of the same request stay beside the error, and rows of another request give way to it. Ledger lookups come from the shared lookups resource with their own Retry.
+- A failed read shows in place with Retry, by the lists' rule from part 1: rows of the same request stay beside the error, and rows of another request give way to it. Ledger lookups come from the shared lookups resource with their own Retry, as in a table preview today. The full browser's missing Retry for that read is an owner question carried by mina#7tmw, not by this PR.
 - A bound table names its entity in its frame, shows the missing-input notice for a URL input it lacks, and follows part 4's rule for an entity the lookups do not know. It never lists unscoped rows and never prints an id.
 - It has no go to day. The day jump and its projected future rows stay with the full browser.
 - It publishes the rows it displays for Entry's Recent rows, as every transactions widget does.

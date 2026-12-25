@@ -19,7 +19,7 @@ Nothing in the contract changes and built-in pages look and behave as on main. T
   - Tags, Categories, Members and the Accounts `list` chart each keep one slot in their own store with a `stale` mark, plus a module-level generation and current parameters in their resource hook and a loop that repeats a failed read.
   - The Accounts `unfiltered` chart is a second slot that group summaries and pickers read, and the summary that started its read drops the answer when it unmounts.
   - Templates draws the complete rows of `store/templates.ts` without a search and keeps a search's rows in component state. Recurring keeps its rows in hook state with one module-level generation and one mounted refresh callback.
-  - `frontend/src/store/page-instance.ts` publishes the showing page instance, and `StoredPage` keys its widgets by it.
+  - `frontend/src/store/page-instance.ts` publishes the showing page instance, and `StoredPage` keys the whole page frame, header included, by it. A custom page with a URL scope remounts its frame once, when its definition first arrives.
 - No contract change: nothing under `api/` or `internal/` changes, and no generated file.
 - No users until the pages roadmap ends. Add no compatibility code.
 - Match the target: local, household scale, one process. Keep one path per behavior, delete rather than wrap, and write no temporal comments.
