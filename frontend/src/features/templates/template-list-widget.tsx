@@ -92,7 +92,11 @@ export const TemplateListWidget = ({
   return (
     <WidgetFrame
       title="Templates"
-      add={{ label: "New template", onAdd: openNewTemplateEditor }}
+      add={
+        config.read_only
+          ? undefined
+          : { label: "New template", onAdd: openNewTemplateEditor }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -111,15 +115,19 @@ export const TemplateListWidget = ({
           templatesResource={templatesResource}
           defaultSearch={defaultSearch}
           searchInputId={searchInputId}
-          onCreateTemplate={openNewTemplateEditor}
-          onEditTemplate={(template, opener) => {
-            openEditTemplateEditor(template, opener);
-          }}
-          onNotice={showNotice}
-          onRestructurePath={(fqn, opener) => {
-            setRestructureError(undefined);
-            setRestructure({ fqn, opener });
-          }}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onCreateTemplate: openNewTemplateEditor,
+                  onEditTemplate: openEditTemplateEditor,
+                  onNotice: showNotice,
+                  onRestructurePath: (fqn, opener) => {
+                    setRestructureError(undefined);
+                    setRestructure({ fqn, opener });
+                  },
+                }
+          }
           search={search}
         />
       </div>
@@ -132,7 +140,7 @@ export const TemplateListWidget = ({
           setNotice(undefined);
         }}
       />
-      {restructure ? (
+      {!config.read_only && restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Template path"

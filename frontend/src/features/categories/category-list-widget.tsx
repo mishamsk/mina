@@ -190,10 +190,14 @@ export const CategoryListWidget = ({
   return (
     <WidgetFrame
       title="Categories"
-      add={{
-        label: "New category",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New category",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -238,10 +242,16 @@ export const CategoryListWidget = ({
           entry={referenceListEntry(config, categoriesPage)}
           categoriesPage={categoriesPage}
           economicIntent={economicIntent}
-          onCategoryDeleted={closeDeletedCategoryEditor}
-          onEditCategory={openEditPanel}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onCategoryDeleted: closeDeletedCategoryEditor,
+                  onEditCategory: openEditPanel,
+                  onNotice: showNotice,
+                  onRestructurePath: openRestructureDialog,
+                }
+          }
           search={search}
         />
       </div>
@@ -258,16 +268,18 @@ export const CategoryListWidget = ({
           setNotice(undefined);
         }}
       />
-      <CategoriesSidePanel
-        category={selectedCategoryForEditor}
-        initialEconomicIntent={economicIntent}
-        mode={panelMode ?? "create"}
-        open={Boolean(panelMode)}
-        onClose={closePanel}
-        onNotice={showNotice}
-        opener={panelOpener}
-      />
-      {restructure ? (
+      {!config.read_only && (
+        <CategoriesSidePanel
+          category={selectedCategoryForEditor}
+          initialEconomicIntent={economicIntent}
+          mode={panelMode ?? "create"}
+          open={Boolean(panelMode)}
+          onClose={closePanel}
+          onNotice={showNotice}
+          opener={panelOpener}
+        />
+      )}
+      {!config.read_only && restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Category path"

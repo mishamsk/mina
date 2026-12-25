@@ -46,13 +46,15 @@ interface TemplateTreeGroup {
 interface TemplatesPageContentProps {
   readonly templatesResource: ReturnType<typeof useTemplateList>;
   readonly defaultSearch: string;
-  readonly onCreateTemplate: (opener: HTMLElement) => void;
-  readonly onEditTemplate: (
-    template: TransactionTemplate,
-    opener: HTMLElement,
-  ) => void;
-  readonly onNotice: (message: string) => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onCreateTemplate: (opener: HTMLElement) => void;
+    readonly onEditTemplate: (
+      template: TransactionTemplate,
+      opener: HTMLElement,
+    ) => void;
+    readonly onNotice: (message: string) => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly search: string;
   readonly searchInputId: string;
 }
@@ -120,10 +122,7 @@ const TemplateEmptySprite = () => (
 export const TemplatesPageContent = ({
   templatesResource,
   defaultSearch,
-  onCreateTemplate,
-  onEditTemplate,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
   searchInputId,
 }: TemplatesPageContentProps) => {
@@ -132,7 +131,8 @@ export const TemplatesPageContent = ({
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>();
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<string>();
   const [deleting, setDeleting] = useState(false);
-  const { snapshot, loading, actionable } = templatesResource;
+  const { snapshot, loading } = templatesResource;
+  const actionable = editor && templatesResource.actionable;
   const displayedTemplates = snapshot?.templates ?? [];
   const leaves: readonly TemplateTreeLeaf[] = displayedTemplates.map(
     (template) => ({
@@ -168,7 +168,7 @@ export const TemplatesPageContent = ({
       await refreshAfterTemplateMutation();
       setDeleteTarget(undefined);
       setDeleting(false);
-      onNotice("Template deleted.");
+      editor?.onNotice("Template deleted.");
       window.requestAnimationFrame(() => {
         templatesResource.whenSettled(() =>
           restoreOverlayOpener(deleteTarget.opener),
@@ -190,7 +190,7 @@ export const TemplatesPageContent = ({
       label: "Move or rename",
       onSelect: (opener) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor?.onRestructurePath(row.fqn, opener);
       },
     };
     if (!row.leaf) {
@@ -212,7 +212,7 @@ export const TemplatesPageContent = ({
         icon: <Pencil aria-hidden="true" />,
         label: "Edit template",
         onSelect: (opener) => {
-          onEditTemplate(row.leaf!, opener);
+          editor?.onEditTemplate(row.leaf!, opener);
         },
       },
       {
@@ -296,15 +296,17 @@ export const TemplatesPageContent = ({
         emptySprite={<TemplateEmptySprite />}
         emptyTitle="No templates"
         emptyAction={
-          <Button
-            type="button"
-            onClick={(event) => {
-              onCreateTemplate(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New template
-          </Button>
+          editor && (
+            <Button
+              type="button"
+              onClick={(event) => {
+                editor?.onCreateTemplate(event.currentTarget);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              New template
+            </Button>
+          )
         }
         errorMessage={loadErrorMessage}
         filtered={normalizedSearch !== ""}
@@ -323,7 +325,7 @@ export const TemplatesPageContent = ({
             ? undefined
             : (row, opener) => {
                 if (row.leaf) {
-                  onEditTemplate(row.leaf, opener);
+                  editor?.onEditTemplate(row.leaf, opener);
                 }
               }
         }
@@ -342,7 +344,7 @@ export const TemplatesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete template"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(editor && deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete template"

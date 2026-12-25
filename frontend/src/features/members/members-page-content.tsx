@@ -44,9 +44,11 @@ import {
 interface MembersPageContentProps {
   readonly entry: ReferenceListEntry;
   readonly membersPage: ReturnType<typeof useMembersResource>;
-  readonly onEditMember: (member: Member, opener: HTMLElement) => void;
-  readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
+  readonly editor?: {
+    readonly onEditMember: (member: Member, opener: HTMLElement) => void;
+    readonly onMemberDeleted: (memberId: number) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+  };
   readonly search: string;
 }
 
@@ -129,16 +131,9 @@ const MembersList = ({
   membersPage,
   entry,
   filtered,
-  onEditMember,
-  onMemberDeleted,
-  onNotice,
-}: {
-  readonly entry: ReferenceListEntry;
-  readonly membersPage: MembersPageContentProps["membersPage"];
+  editor,
+}: Omit<MembersPageContentProps, "search"> & {
   readonly filtered: boolean;
-  readonly onEditMember: (member: Member, opener: HTMLElement) => void;
-  readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
 }) => {
   const { loading, snapshot } = membersPage;
   const members = snapshot?.members;
@@ -182,8 +177,8 @@ const MembersList = ({
     const result = await deleteLedgerMemberById(deleteTarget.member.member_id);
     if (result.data !== undefined || !result.error) {
       await refreshMembersAfterMutation();
-      onMemberDeleted(deleteTarget.member.member_id);
-      onNotice("Member deleted.");
+      editor?.onMemberDeleted(deleteTarget.member.member_id);
+      editor?.onNotice("Member deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
@@ -205,7 +200,7 @@ const MembersList = ({
       is_hidden: !member.is_hidden,
     });
     if (!result.data) {
-      onNotice(
+      editor?.onNotice(
         memberAPIErrorMessage(
           result.error,
           "Member hidden state was not saved.",
@@ -218,7 +213,9 @@ const MembersList = ({
     window.requestAnimationFrame(() => {
       membersPage.whenSettled(() => restoreOverlayOpener(source));
     });
-    onNotice(result.data.is_hidden ? "Member hidden." : "Member unhidden.");
+    editor?.onNotice(
+      result.data.is_hidden ? "Member hidden." : "Member unhidden.",
+    );
   };
 
   if (loading && !members) {
@@ -305,13 +302,15 @@ const MembersList = ({
               <th scope="col" className="px-3 py-2">
                 Name
               </th>
-              <th
-                scope="col"
-                className={cn(
-                  compactReferenceTableActionsColumnClassName,
-                  "px-3 py-2 text-right",
-                )}
-              />
+              {editor && (
+                <th
+                  scope="col"
+                  className={cn(
+                    compactReferenceTableActionsColumnClassName,
+                    "px-3 py-2 text-right",
+                  )}
+                />
+              )}
             </tr>
           </thead>
           <tbody ref={tableBodyRef}>
@@ -342,57 +341,59 @@ const MembersList = ({
                     {member.is_hidden ? <HiddenRowIndicator /> : null}
                   </div>
                 </td>
-                <td
-                  className={cn(
-                    compactReferenceTableActionsColumnClassName,
-                    "px-3 py-2 text-right align-middle",
-                  )}
-                >
-                  <RowActions
-                    foldable
-                    actions={
-                      [
-                        {
-                          icon: <MagicEdit aria-hidden="true" />,
-                          label: "Edit member",
-                          onSelect: (opener) => {
-                            onEditMember(member, opener);
+                {editor && (
+                  <td
+                    className={cn(
+                      compactReferenceTableActionsColumnClassName,
+                      "px-3 py-2 text-right align-middle",
+                    )}
+                  >
+                    <RowActions
+                      foldable
+                      actions={
+                        [
+                          {
+                            icon: <MagicEdit aria-hidden="true" />,
+                            label: "Edit member",
+                            onSelect: (opener) => {
+                              editor?.onEditMember(member, opener);
+                            },
                           },
-                        },
-                        {
-                          icon: member.is_hidden ? (
-                            <EyeOff aria-hidden="true" />
-                          ) : (
-                            <Eye aria-hidden="true" />
-                          ),
-                          kind: "toggle",
-                          label: member.is_hidden
-                            ? "Unhide member"
-                            : "Hide member",
-                          onToggle: (opener) => {
-                            void toggleMemberHidden(member, opener);
+                          {
+                            icon: member.is_hidden ? (
+                              <EyeOff aria-hidden="true" />
+                            ) : (
+                              <Eye aria-hidden="true" />
+                            ),
+                            kind: "toggle",
+                            label: member.is_hidden
+                              ? "Unhide member"
+                              : "Hide member",
+                            onToggle: (opener) => {
+                              void toggleMemberHidden(member, opener);
+                            },
+                            pressed: member.is_hidden,
+                            slot: "hidden",
                           },
-                          pressed: member.is_hidden,
-                          slot: "hidden",
-                        },
-                        {
-                          disabled: member.deletable !== true,
-                          disabledReason: "Member has attributed records.",
-                          icon: <Trash aria-hidden="true" />,
-                          label: "Delete member",
-                          onSelect: (opener) => {
-                            setDeleteErrorMessage(undefined);
-                            setDeleteTarget({
-                              member,
-                              opener: captureOverlayOpener(opener),
-                            });
+                          {
+                            disabled: member.deletable !== true,
+                            disabledReason: "Member has attributed records.",
+                            icon: <Trash aria-hidden="true" />,
+                            label: "Delete member",
+                            onSelect: (opener) => {
+                              setDeleteErrorMessage(undefined);
+                              setDeleteTarget({
+                                member,
+                                opener: captureOverlayOpener(opener),
+                              });
+                            },
                           },
-                        },
-                      ] satisfies readonly RowAction[]
-                    }
-                    indicatorSlots={["featured", "hidden"]}
-                  />
-                </td>
+                        ] satisfies readonly RowAction[]
+                      }
+                      indicatorSlots={["featured", "hidden"]}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -402,7 +403,7 @@ const MembersList = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete member"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(editor && deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete member"
@@ -429,9 +430,7 @@ const MembersList = ({
 export const MembersPageContent = ({
   entry,
   membersPage,
-  onEditMember,
-  onMemberDeleted,
-  onNotice,
+  editor,
   search,
 }: MembersPageContentProps) => {
   const currentSnapshot = membersPage.snapshot;
@@ -463,9 +462,7 @@ export const MembersPageContent = ({
         entry={entry}
         membersPage={membersPage}
         filtered={search.trim() !== ""}
-        onEditMember={onEditMember}
-        onMemberDeleted={onMemberDeleted}
-        onNotice={onNotice}
+        editor={editor}
       />
     </div>
   );

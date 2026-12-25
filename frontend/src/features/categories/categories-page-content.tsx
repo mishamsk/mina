@@ -40,10 +40,12 @@ interface CategoriesPageContentProps {
   readonly entry: ReferenceListEntry;
   readonly categoriesPage: ReturnType<typeof useCategoriesResource>;
   readonly economicIntent: CategoryEconomicIntent | undefined;
-  readonly onCategoryDeleted: (categoryId: number) => void;
-  readonly onEditCategory: (category: Category, opener: HTMLElement) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onCategoryDeleted: (categoryId: number) => void;
+    readonly onEditCategory: (category: Category, opener: HTMLElement) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly search: string;
 }
 
@@ -63,10 +65,7 @@ export const CategoriesPageContent = ({
   entry,
   categoriesPage,
   economicIntent,
-  onCategoryDeleted,
-  onEditCategory,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
 }: CategoriesPageContentProps) => {
   const [deleteTarget, setDeleteTarget] = useState<
@@ -82,7 +81,7 @@ export const CategoriesPageContent = ({
   const pendingFeaturedIdsRef = useRef(new Set<number>());
 
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    onNotice(apiErrorMessage(error, fallback), "error");
+    editor?.onNotice(apiErrorMessage(error, fallback), "error");
   };
 
   const closeDeleteDialog = () => {
@@ -108,8 +107,8 @@ export const CategoriesPageContent = ({
     );
     if (result.data !== undefined || !result.error) {
       await refreshCategoriesAfterMutation();
-      onCategoryDeleted(deleteTarget.category.category_id);
-      onNotice("Category deleted.");
+      editor?.onCategoryDeleted(deleteTarget.category.category_id);
+      editor?.onNotice("Category deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
@@ -137,7 +136,9 @@ export const CategoriesPageContent = ({
       return;
     }
     await refreshCategoriesAfterMutation();
-    onNotice(result.data.is_hidden ? "Category hidden." : "Category unhidden.");
+    editor?.onNotice(
+      result.data.is_hidden ? "Category hidden." : "Category unhidden.",
+    );
   };
 
   const toggleCategoryFeatured = async (category: Category) => {
@@ -159,7 +160,7 @@ export const CategoriesPageContent = ({
         return;
       }
       await refreshCategoriesAfterMutation();
-      onNotice(
+      editor?.onNotice(
         result.data.is_featured ? "Category featured." : "Category unfeatured.",
       );
     } finally {
@@ -181,7 +182,7 @@ export const CategoriesPageContent = ({
       return;
     }
     await refreshCategoriesAfterMutation({ bulk: true });
-    onNotice(
+    editor?.onNotice(
       group.is_hidden ? "Category group unhidden." : "Category group hidden.",
     );
   };
@@ -194,7 +195,7 @@ export const CategoriesPageContent = ({
       label: "Move or rename",
       onSelect: (opener: HTMLElement) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor?.onRestructurePath(row.fqn, opener);
       },
     },
   ];
@@ -208,7 +209,7 @@ export const CategoriesPageContent = ({
           icon: <Pencil aria-hidden="true" />,
           label: "Edit category",
           onSelect: (opener: HTMLElement) => {
-            onEditCategory(row.leaf as Category, opener);
+            editor?.onEditCategory(row.leaf as Category, opener);
           },
         },
         {
@@ -334,7 +335,7 @@ export const CategoriesPageContent = ({
             : `/categories/group?prefix=${encodeURIComponent(row.fqn)}`
         }
         indicatorSlots={["featured", "hidden"]}
-        renderActions={renderActions}
+        renderActions={editor ? renderActions : undefined}
         renderBadge={renderCategoryBadge}
         rowActivationLabel={(row) => `Open category ${row.fqn}`}
         rowTestId="categories-tree-row"
@@ -343,7 +344,7 @@ export const CategoriesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete category"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(editor && deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete category"

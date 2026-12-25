@@ -77,11 +77,13 @@ interface RecurringPageContentProps {
   readonly filtered: boolean;
   readonly loading: boolean;
   readonly onClearFilter: () => void;
-  readonly onEdit: (
-    definition: RecurringDefinition,
-    opener: HTMLElement,
-  ) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
+  readonly editor?: {
+    readonly onEdit: (
+      definition: RecurringDefinition,
+      opener: HTMLElement,
+    ) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+  };
   readonly retry: () => void;
   readonly whenSettled: (apply: () => void) => void;
   readonly snapshot: ReturnType<
@@ -313,7 +315,7 @@ const RecurringDefinitionsSkeleton = () => (
   </div>
 );
 
-const recurringShortcuts: ShortcutGroup = {
+const recurringNavigation: ShortcutGroup = {
   id: "recurring",
   title: "Recurring",
   order: 10,
@@ -324,6 +326,13 @@ const recurringShortcuts: ShortcutGroup = {
       keys: ["Home", "End"],
       label: "Focus first or last row",
     },
+  ],
+};
+
+const recurringShortcuts: ShortcutGroup = {
+  ...recurringNavigation,
+  shortcuts: [
+    ...recurringNavigation.shortcuts,
     {
       id: "recurring-0",
       keys: ["Enter", "Space"],
@@ -337,13 +346,12 @@ export const RecurringPageContent = ({
   filtered,
   loading,
   onClearFilter,
-  onEdit,
-  onNotice,
+  editor,
   whenSettled,
   retry,
   snapshot,
 }: RecurringPageContentProps) => {
-  useWidgetShortcutGroup(recurringShortcuts);
+  useWidgetShortcutGroup(editor ? recurringShortcuts : recurringNavigation);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
   const [cancelTarget, setCancelTarget] = useState<ActionTarget>();
   const [deferTarget, setDeferTarget] = useState<ActionTarget>();
@@ -358,7 +366,7 @@ export const RecurringPageContent = ({
   );
   const inFlightRef = useRef<number | undefined>(undefined);
 
-  const actionable = !loading && errorMessage === undefined;
+  const actionable = editor && !loading && errorMessage === undefined;
   if (errorMessage !== undefined && (cancelTarget || deferTarget)) {
     setCancelTarget(undefined);
     setDeferTarget(undefined);
@@ -376,7 +384,7 @@ export const RecurringPageContent = ({
     entryFocus,
     onActivate: (index, opener) => {
       const definition = definitions[index];
-      if (actionable && definition) onEdit(definition, opener);
+      if (actionable && definition) editor.onEdit(definition, opener);
     },
   });
   const runAction = useCallback(
@@ -399,7 +407,7 @@ export const RecurringPageContent = ({
         const result = await run();
         if (result.data !== undefined || !result.error) {
           await refreshAfter();
-          whenSettled(() => onNotice(successMessage));
+          whenSettled(() => editor?.onNotice(successMessage));
           return true;
         }
         setActionErrorMessage(
@@ -418,7 +426,7 @@ export const RecurringPageContent = ({
         });
       }
     },
-    [whenSettled, onNotice],
+    [whenSettled, editor],
   );
 
   const actionByDefinition = useMemo(
@@ -510,7 +518,9 @@ export const RecurringPageContent = ({
           <p className="font-body text-muted-foreground max-w-prose text-sm">
             {filtered
               ? "Clear the search to see every scheduled definition."
-              : "Create a definition to schedule a complete balanced transaction."}
+              : editor
+                ? "Create a definition to schedule a complete balanced transaction."
+                : "Scheduled transactions will appear here."}
           </p>
         </div>
         {filtered ? (
@@ -573,7 +583,7 @@ export const RecurringPageContent = ({
                   <th scope="col" className="w-[18%] px-3 py-2 text-right">
                     Amount
                   </th>
-                  <th scope="col" className="w-[18%] px-3 py-2" />
+                  {editor && <th scope="col" className="w-[18%] px-3 py-2" />}
                 </tr>
               </thead>
               <tbody ref={tableBodyRef}>
@@ -597,125 +607,136 @@ export const RecurringPageContent = ({
                       : "Another definition action is in progress.";
                   const amounts = definition.display_amounts;
                   const status = definition.paused_at ? "Paused" : "Active";
-                  const actions: readonly RowAction[] = [
-                    {
-                      disabled: actionDisabled,
-                      disabledReason,
-                      icon: <MagicEdit aria-hidden="true" />,
-                      label: "Edit definition",
-                      onSelect: (opener) => onEdit(definition, opener),
-                    },
-                    {
-                      disabled: actionDisabled || Boolean(definition.paused_at),
-                      disabledReason: definition.paused_at
-                        ? "Resume the definition before confirming its next occurrence."
-                        : disabledReason,
-                      id: "confirm-next",
-                      icon: <Check aria-hidden="true" />,
-                      label:
-                        rowAction === "confirm" || confirmationPending
-                          ? "Confirming"
-                          : "Confirm next",
-                      onSelect: (opener) => {
-                        let releaseConfirmation: (() => void) | undefined;
-                        void runAction(
-                          "confirm",
-                          definition,
-                          captureOverlayOpener(opener),
-                          () => {
-                            const confirmation =
-                              confirmNextRecurringDefinitionPosted(
-                                definition.recurring_definition_id,
-                              );
-                            releaseConfirmation = confirmation.release;
-                            return confirmation.result;
+                  const actions: readonly RowAction[] = !editor
+                    ? []
+                    : [
+                        {
+                          disabled: actionDisabled,
+                          disabledReason,
+                          icon: <MagicEdit aria-hidden="true" />,
+                          label: "Edit definition",
+                          onSelect: (opener) =>
+                            editor.onEdit(definition, opener),
+                        },
+                        {
+                          disabled:
+                            actionDisabled || Boolean(definition.paused_at),
+                          disabledReason: definition.paused_at
+                            ? "Resume the definition before confirming its next occurrence."
+                            : disabledReason,
+                          id: "confirm-next",
+                          icon: <Check aria-hidden="true" />,
+                          label:
+                            rowAction === "confirm" || confirmationPending
+                              ? "Confirming"
+                              : "Confirm next",
+                          onSelect: (opener) => {
+                            let releaseConfirmation: (() => void) | undefined;
+                            void runAction(
+                              "confirm",
+                              definition,
+                              captureOverlayOpener(opener),
+                              () => {
+                                const confirmation =
+                                  confirmNextRecurringDefinitionPosted(
+                                    definition.recurring_definition_id,
+                                  );
+                                releaseConfirmation = confirmation.release;
+                                return confirmation.result;
+                              },
+                              "Next occurrence confirmed.",
+                              refreshAfterRecurringDefinitionConfirmation,
+                              () => releaseConfirmation?.(),
+                            );
                           },
-                          "Next occurrence confirmed.",
-                          refreshAfterRecurringDefinitionConfirmation,
-                          () => releaseConfirmation?.(),
-                        );
-                      },
-                    },
-                    {
-                      disabled: actionDisabled,
-                      disabledReason,
-                      id: "pause-resume",
-                      icon: definition.paused_at ? (
-                        <Play aria-hidden="true" />
-                      ) : (
-                        <Power aria-hidden="true" />
-                      ),
-                      label: definition.paused_at ? "Resume" : "Pause",
-                      onSelect: (opener) => {
-                        const action = definition.paused_at
-                          ? "resume"
-                          : "pause";
-                        void runAction(
-                          action,
-                          definition,
-                          captureOverlayOpener(opener),
-                          () =>
-                            definition.paused_at
-                              ? resumeRecurringDefinition({
-                                  path: {
-                                    recurring_definition_id:
-                                      definition.recurring_definition_id,
-                                  },
-                                })
-                              : pauseRecurringDefinition({
-                                  path: {
-                                    recurring_definition_id:
-                                      definition.recurring_definition_id,
-                                  },
-                                }),
-                          definition.paused_at
-                            ? "Definition resumed."
-                            : "Definition paused.",
-                        );
-                      },
-                    },
-                    {
-                      disabled: actionDisabled || Boolean(definition.paused_at),
-                      disabledReason: definition.paused_at
-                        ? "Resume the definition before deferring it."
-                        : disabledReason,
-                      icon: <Calendar aria-hidden="true" />,
-                      label: "Defer",
-                      onSelect: (opener: HTMLElement) => {
-                        setActionErrorMessage(undefined);
-                        setDeferTarget({
-                          definition,
-                          opener: captureOverlayOpener(opener),
-                        });
-                      },
-                    },
-                    {
-                      disabled: actionDisabled,
-                      disabledReason,
-                      icon: <Close aria-hidden="true" />,
-                      label: "Cancel definition",
-                      onSelect: (opener) => {
-                        setActionErrorMessage(undefined);
-                        setCancelTarget({
-                          definition,
-                          opener: captureOverlayOpener(opener),
-                        });
-                      },
-                    },
-                  ];
+                        },
+                        {
+                          disabled: actionDisabled,
+                          disabledReason,
+                          id: "pause-resume",
+                          icon: definition.paused_at ? (
+                            <Play aria-hidden="true" />
+                          ) : (
+                            <Power aria-hidden="true" />
+                          ),
+                          label: definition.paused_at ? "Resume" : "Pause",
+                          onSelect: (opener) => {
+                            const action = definition.paused_at
+                              ? "resume"
+                              : "pause";
+                            void runAction(
+                              action,
+                              definition,
+                              captureOverlayOpener(opener),
+                              () =>
+                                definition.paused_at
+                                  ? resumeRecurringDefinition({
+                                      path: {
+                                        recurring_definition_id:
+                                          definition.recurring_definition_id,
+                                      },
+                                    })
+                                  : pauseRecurringDefinition({
+                                      path: {
+                                        recurring_definition_id:
+                                          definition.recurring_definition_id,
+                                      },
+                                    }),
+                              definition.paused_at
+                                ? "Definition resumed."
+                                : "Definition paused.",
+                            );
+                          },
+                        },
+                        {
+                          disabled:
+                            actionDisabled || Boolean(definition.paused_at),
+                          disabledReason: definition.paused_at
+                            ? "Resume the definition before deferring it."
+                            : disabledReason,
+                          icon: <Calendar aria-hidden="true" />,
+                          label: "Defer",
+                          onSelect: (opener: HTMLElement) => {
+                            setActionErrorMessage(undefined);
+                            setDeferTarget({
+                              definition,
+                              opener: captureOverlayOpener(opener),
+                            });
+                          },
+                        },
+                        {
+                          disabled: actionDisabled,
+                          disabledReason,
+                          icon: <Close aria-hidden="true" />,
+                          label: "Cancel definition",
+                          onSelect: (opener) => {
+                            setActionErrorMessage(undefined);
+                            setCancelTarget({
+                              definition,
+                              opener: captureOverlayOpener(opener),
+                            });
+                          },
+                        },
+                      ];
                   return (
                     <tr
                       key={definition.recurring_definition_id}
                       className={cn(
                         "compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] align-middle focus-visible:outline-none",
                         index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
-                        "hover:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)] data-[active=true]:focus-within:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
+                        editor &&
+                          "hover:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
+                        "data-[active=true]:focus-within:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
                       )}
                       data-recurring-definition-id={
                         definition.recurring_definition_id
                       }
                       data-testid="recurring-definition-row"
-                      id={`definition-${definition.recurring_definition_id}`}
+                      id={
+                        editor
+                          ? `definition-${definition.recurring_definition_id}`
+                          : undefined
+                      }
                       {...rowProps(index, definition.recurring_definition_id)}
                       onClick={(event) => {
                         if (
@@ -725,7 +746,7 @@ export const RecurringPageContent = ({
                             event.currentTarget,
                           )
                         )
-                          onEdit(definition, event.currentTarget);
+                          editor.onEdit(definition, event.currentTarget);
                       }}
                     >
                       <td className="min-w-0 px-3 py-2 align-middle">
@@ -777,13 +798,15 @@ export const RecurringPageContent = ({
                           "—"
                         )}
                       </td>
-                      <td className="px-3 py-2 align-middle">
-                        <RowActions
-                          actions={actions}
-                          className="justify-end"
-                          foldable
-                        />
-                      </td>
+                      {editor && (
+                        <td className="px-3 py-2 align-middle">
+                          <RowActions
+                            actions={actions}
+                            className="justify-end"
+                            foldable
+                          />
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

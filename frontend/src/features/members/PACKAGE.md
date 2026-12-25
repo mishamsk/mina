@@ -16,7 +16,7 @@
 - Every successful member mutation refreshes [management lists](../../store/PACKAGE.md), ledger lookups and loaded transaction previews; a rename also invalidates transaction snapshots so cached member labels cannot persist.
 - Creating a hidden member is a create followed by a hidden-state update; if the second request fails, refresh the list before reporting the partial failure.
 - Delete affordances trust only the API `deletable` signal; dependency rules remain backend-owned.
-- The full-page member list uses a name column plus a narrow trailing actions column; compact shells scroll the document and fold the action cluster into overflow when it cannot fit.
+- Only an editable member list adds a narrow actions column after the name; compact shells scroll the document and fold the action cluster into overflow when it cannot fit.
 - The editor moves focus into its panel, defers Escape to an open confirmation dialog, and cannot close while saving; its hover-only close hint scopes Escape outside confirmations, and it, inline toggles and list deletion return focus through [overlay-focus](../overlay-focus/PACKAGE.md).
 
 ## Boundaries

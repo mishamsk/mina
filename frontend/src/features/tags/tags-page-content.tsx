@@ -37,10 +37,12 @@ import {
 
 interface TagsPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
-  readonly onTagDeleted: (tagId: number) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
+    readonly onTagDeleted: (tagId: number) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly search: string;
   readonly tagsPage: ReturnType<typeof useTagsResource>;
 }
@@ -52,10 +54,7 @@ type TagDeleteTarget = {
 
 export const TagsPageContent = ({
   entry,
-  onEditTag,
-  onTagDeleted,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
   tagsPage,
 }: TagsPageContentProps) => {
@@ -70,7 +69,7 @@ export const TagsPageContent = ({
   const pendingFeaturedIdsRef = useRef(new Set<number>());
 
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    onNotice(apiErrorMessage(error, fallback), "error");
+    editor?.onNotice(apiErrorMessage(error, fallback), "error");
   };
 
   const closeDeleteDialog = () => {
@@ -94,8 +93,8 @@ export const TagsPageContent = ({
     const result = await deleteLedgerTagById(deleteTarget.tag.tag_id);
     if (result.data !== undefined || !result.error) {
       await refreshTagsAfterMutation();
-      onTagDeleted(deleteTarget.tag.tag_id);
-      onNotice("Tag deleted.");
+      editor?.onTagDeleted(deleteTarget.tag.tag_id);
+      editor?.onNotice("Tag deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
@@ -122,7 +121,7 @@ export const TagsPageContent = ({
     window.requestAnimationFrame(() => {
       tagsPage.whenSettled(() => restoreOverlayOpener(source));
     });
-    onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
+    editor?.onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
   };
 
   const toggleTagFeatured = async (tag: Tag, opener: HTMLElement) => {
@@ -145,7 +144,9 @@ export const TagsPageContent = ({
       window.requestAnimationFrame(() => {
         tagsPage.whenSettled(() => restoreOverlayOpener(source));
       });
-      onNotice(result.data.is_featured ? "Tag featured." : "Tag unfeatured.");
+      editor?.onNotice(
+        result.data.is_featured ? "Tag featured." : "Tag unfeatured.",
+      );
     } finally {
       pendingFeaturedIdsRef.current.delete(tagId);
       setPendingFeaturedIds(new Set(pendingFeaturedIdsRef.current));
@@ -169,7 +170,9 @@ export const TagsPageContent = ({
     window.requestAnimationFrame(() => {
       tagsPage.whenSettled(() => restoreOverlayOpener(source));
     });
-    onNotice(group.is_hidden ? "Tag group unhidden." : "Tag group hidden.");
+    editor?.onNotice(
+      group.is_hidden ? "Tag group unhidden." : "Tag group hidden.",
+    );
   };
 
   const moveAction = (
@@ -180,7 +183,7 @@ export const TagsPageContent = ({
       label: "Move or rename",
       onSelect: (opener: HTMLElement) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor?.onRestructurePath(row.fqn, opener);
       },
     },
   ];
@@ -194,7 +197,7 @@ export const TagsPageContent = ({
           icon: <Pencil aria-hidden="true" />,
           label: "Edit tag",
           onSelect: (opener: HTMLElement) => {
-            onEditTag(row.leaf as Tag, opener);
+            editor?.onEditTag(row.leaf as Tag, opener);
           },
         },
         {
@@ -308,7 +311,7 @@ export const TagsPageContent = ({
             : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
         }
         indicatorSlots={["featured", "hidden"]}
-        renderActions={renderActions}
+        renderActions={editor ? renderActions : undefined}
         rowActivationLabel={(row) => `Open tag ${row.fqn}`}
         rowTestId="tags-tree-row"
       />
@@ -316,7 +319,7 @@ export const TagsPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete tag"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(editor && deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete tag"
