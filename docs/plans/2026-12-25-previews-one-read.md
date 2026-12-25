@@ -19,21 +19,22 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - One owner question is open on what Mina's default Category and Tag pages show (see [Default pages](#default-pages)). Do not start until the PR owner passes on the owner's answer. Only the two default definitions differ between the answers.
 - Start after part 1 merges, on a branch from origin/main. First confirm these shapes; if one is missing or materially different, stop and report to the PR owner before writing code.
   - `transactions` has one row in `widgetKinds` with `forms` for `preview` and `full`, and the preview decoder in `internal/services/pages/widgets.go` rejects `style: "table"` without a Category or Tag binding and rejects `filter` on it.
-  - A compact preview reads through `use-transaction-preview-resource.ts`, keyed by filter and limit. The hook keeps its own count of mounted keys, its refresh also rebuilds requests from loaded page definitions and the current address, and a preview with a filter starts a read on every mount.
-  - A table preview (`features/ledger/report-preview.tsx`) reads the overview snapshot's `transactions`.
-  - `store/widgets.ts` counts mounted consumers per kind and key and gives each kind one refresh.
+  - A compact preview reads through `use-transaction-preview-resource.ts`, keyed by filter and limit. The hook keeps its own count of mounted keys, its refresh also rebuilds requests from loaded page definitions and the current address, a preview with a filter starts a read on every mount, and one without reuses a result loaded this month. Each read also fetches an account list and any account it misses, to name accounts.
+  - A table preview (`features/ledger/report-preview.tsx`) reads the overview snapshot's `transactions` and names accounts from the shared ledger lookups. Its link into Transactions is a "Transactions" button; the compact preview's is a "View all" link.
+  - `store/widgets.ts` counts the consumers that ask for each kind and key, and takes generations from one counter.
   - Mina's default Category and Tag definitions hold a shell-bound preview with `style: "table"` and `limit` 8 as `primary_widget`.
-  - `features/ledger/entry-launch-context.ts` picks Recent rows by branch: a stored page's previews, else register rows found by DOM marker and pathname, else the last loaded transactions page.
-  - `ScopeTitle` and the compact preview's label each decide for themselves whether an entity exists.
+  - `features/ledger/entry-launch-context.ts` picks Recent rows by branch: a stored page's previews, else register rows found by DOM marker and pathname, else the last loaded transactions page. It computes the launch date first, on `/transactions` only, and the first two branches return without it.
+  - `ScopeTitle` and the compact preview's label each decide for themselves whether an entity exists. The Member browser reads its Member afresh on each entry, with its own loading, error and not-found states.
 - The Category and Tag overview reads keep returning their rows: they are a documented read that CLI and MCP expose. Do not change `internal/services/dataaggregates` or those REST schemas.
-- The rule for Entry's launch date stays as it is; mina#5m5t owns it.
+- The rule for Entry's launch date stays as it is; mina#5m5t owns it. Only its loss on the first two branches goes, with the branches.
 - No users until the pages roadmap ends. Add no migration, no compatibility shim for older page documents and no tests for them.
 - Match the target: local, household scale, one process. Keep one path per behavior, delete rather than wrap, and write no temporal comments.
 - Files this PR changes:
   - `internal/services/pages/{widgets.go,defaults.go,PACKAGE.md}`.
   - `api/openapi.yaml` for the preview configuration's description, `api/client-surfaces.yaml` for the preview syntax in the `pages put` text, and the generated Go, TypeScript, CLI and MCP outputs, which come only from `just openapi` and `just frontend-openapi`. Never hand-merge generated files.
-  - `internal/apptest/runtime/report_pages_test.go`: the rows named under [Task 1](#task-1-the-contract-drops-the-table-styles-limits).
+  - `internal/apptest/runtime/report_pages_test.go` and `page_header_test.go`: the rows named under [Task 1](#task-1-the-contract-drops-the-table-styles-limits).
   - `frontend/src/features/ledger/`: `transactions-widget.tsx`, `report-preview.tsx`, `use-transaction-preview-resource.ts`, `scope-title.tsx`, `entry-launch-context.ts`, and the full browser and its page hook only to publish the rows they display.
+  - `frontend/src/features/ledger/transaction-browser.tsx` and `frontend/src/styles.css`, only for the table's layout at narrow width.
   - `frontend/src/features/accounts/account-register-widget.tsx`, only to publish the rows it displays.
   - `frontend/src/store/widgets.ts` and `frontend/src/features/entity-overviews/`, the latter only to stop keeping and exporting the overview's rows for the browser.
   - Existing browser assertions on the Category and Tag preview's caption, link or rows, edited only in their fragment.
@@ -43,7 +44,7 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - `docs/webui-design.md`: the Category and Tag page bullets that describe the transactions table and its caption, and the entry bullet's RECENT clause if it becomes false.
   - `internal/services/pages/PACKAGE.md`, and only the sentences that become false in the `PACKAGE.md` of `ledger`, `accounts`, `entity-overviews` and `store`.
 - Tests follow `docs/TESTING.md`, `docs/BACKEND-TESTING.md` and `docs/FRONTEND-TESTING.md`: Go app tests for the contract, no new browser journey, and nothing for injected, delayed or unrealistic failures.
-- Size is about 450 non-generated lines added or rewritten, with more deleted. If the work heads past about 600, stop and tell the PR owner.
+- Size is about 550 non-generated lines added or rewritten, with more deleted. If the work heads past about 700, stop and tell the PR owner.
 
 ## Rules this PR lands
 
@@ -55,21 +56,25 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - Without a configured filter the list's own default holds: expected transactions are left out.
   - A binding narrows the rows and changes nothing else.
 - Both read through `use-transaction-preview-resource.ts`: one snapshot per request, shared by previews that send the same one.
-  - It uses the store's mount count and the kind's one refresh from part 1. Its own count and the rebuilding of requests from definitions and the address are deleted.
-  - A preview that mounts joins a read already in flight for its key instead of starting a second.
+  - The key is the server request and nothing else: no widget id, style or page.
+  - The snapshot holds transactions only. Both styles name accounts from the shared ledger lookups, which hold every account, and the hook's own account fetches are deleted.
+  - It follows part 1's rules: the store's count of who asks, a read on mount and on a request change that joins one in flight, and one refresh for the kind that starts a newer read for every key asked for and removes the rest. Its own count, the month test and the rebuilding of requests from definitions and the address are deleted.
 - One frame for both styles: the heading, the caption that says how many and for which entity, the link into Transactions, the missing-input notice, loading, the error with Retry and the empty state.
+- The frame draws one link, the compact preview's "View all". The table preview's "Transactions" button goes.
 - The link into Transactions carries the bound entity's term and the configured filter, as both styles' links do today. It is the entity's full list, so it can show expected transactions the preview leaves out. This closes the "View all" item of mina#mb6w as designed behavior.
 - `style` decides this and nothing else:
   - `compact`: short rows, each a link that opens that transaction in Transactions.
   - `table`: the shared transaction table. A row opens the page's one read-only detail panel under the widget's `transaction` key, bare when the widget is primary. A chip opens Transactions with the link's filter and that entity.
-- At narrow width a table preview's amounts stay inside the widget, by the table's existing row layout rules. This closes mina#y8my.
+- At narrow width a table preview's amounts stay inside the widget. The table's own layout rules change for that if the shared frame alone does not do it. This closes mina#y8my.
 - Deleted: the table preview's read of the overview snapshot, the overview rows in the browser's flow snapshot, the two table-only rejections, and the table preview's own heading, caption and link.
 
 ### An entity the widget cannot name
 
-- One function in `features/ledger` answers whether the shared ledger lookups know an entity. The page title and every bound transactions widget ask it; none decides for itself.
+- One function in `features/ledger` answers whether the shared ledger lookups know an entity. The page title and both preview styles ask it; none decides for itself.
   - A leaf or Member is known when the lookups hold it and it is not deleted. A hidden entity is known.
-  - A group is known while an entity that is not deleted lies under its path. That is the rule the server's reports apply.
+  - A path is known while a leaf that is not deleted lies at or under it. That is how a saved path reference is checked (`docs/hierarchy-semantics.md`), and it is what the widget's request matches.
+  - A flow report keeps the server's own answer for a group, which wants a leaf below the path.
+- The full browser bound to a Member keeps its own fresh read of that Member here. mina#t3wh moves it onto this function.
 - A bound preview names its entity in its caption and prints no id. It keeps four cases apart:
   - A URL input it lacks: the missing-input notice, as today.
   - The lookups are loading: its loading state.
@@ -82,7 +87,11 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 ### Entry's Recent rows
 
 - Every mounted widget that shows transactions publishes the rows it displays, by page instance and widget id: the full browser its current page, a register its rows, a preview its rows. One function in `features/ledger` does it for all of them.
-- When Entry opens it takes the showing page's published rows in definition order and then row order, each transaction once, up to 12. A register row stays the summary it is today when its whole transaction is not loaded.
+  - Published rows are those of the result on screen. They are replaced when that result changes and withdrawn when the widget unmounts or shows none.
+  - Rows only an editor holds are not published: a projected row from go to day, and a row kept for a conflict.
+- Entry reads them once, when it opens: the showing page's widgets in definition order and then row order, each transaction once, up to 12.
+  - A register row stays the summary it is today when its whole transaction is not loaded. Where one transaction is published both ways, the whole one is used.
+- The launch date is computed apart from the rows and returned with them, whichever widgets supplied them.
 - Nothing in the launch context reads a pathname, a page id, a DOM marker or the page's primary for Recent rows, and nothing rebuilds a widget's request to find its rows.
 - This closes mina#2ehw and mina#e3zs.
 
@@ -92,7 +101,8 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - Their preview keeps `style: "table"`, `limit` 8 and its shell binding, and stays `primary_widget`.
 - What changes on those pages if the owner takes the recommended answer:
   - The rows follow the preview rule, so a cancelled or a future-dated transaction can appear. Today's rows are active transactions dated through the server's today.
-  - The caption is the shared one.
+  - The caption is the shared one, and the link reads "View all".
+  - Entry's Recent rows on those pages follow the table's rows.
 - If the owner keeps today's rows, the two default definitions also set a `filter` for active transactions initiated through today, and nothing else differs. The filter's "today" is the filter language's, which is UTC, so for part of each day it is a day off the server's date. The owner question says so.
 
 ### Contract text
@@ -124,11 +134,21 @@ Land [one preview](#one-preview)'s contract and its [contract text](#contract-te
 
 In `internal/apptest/runtime/report_pages_test.go`, `TestTablePreviewNeedsACategoryOrTagScopeAndNoFilter` becomes one round trip: a custom page with a table preview fixed to an Account and a filter, read back identical with no notices. Its `style` value rejection stays. Name the change in the PR.
 
+The default preview's expected JSON gains the `title`, and the `filter` if the owner keeps today's rows: in `TestReportTemplatesServeAPrimaryTablePreviewBoundToTheShell` for the four Category and Tag templates, and in `page_header_test.go` where it pins the same widget.
+
 - [ ] Tests added or rewritten here stay near 20 lines.
 - [ ] `just pre-commit`, `just frontend-check`, `just test`, `just test-integration` and `just test-frontend-e2e` pass.
 - [ ] Commit as `feat(pages): let a table preview take any preview binding and a filter`.
 
-### Task 2: Both styles share one read and one frame
+### Task 2: Recent rows come from the screen
+
+Land [Entry's Recent rows](#entrys-recent-rows) while every widget still reads as on main, so the rows a table preview takes from the overview are published like any others. Update the `ledger` and `accounts` package docs.
+
+- [ ] Recent rows on Transactions, an Account page, Overview and a Category page are the rows they are on main.
+- [ ] `just pre-commit`, `just frontend-check`, `just test` and `just test-frontend-e2e` pass.
+- [ ] Commit as `refactor(ui): take Entry's Recent rows from the transactions on screen`.
+
+### Task 3: Both styles share one read and one frame
 
 Land the rest of [one preview](#one-preview) and [an entity the widget cannot name](#an-entity-the-widget-cannot-name) in the browser. Update the docs and package docs named in [Constraints](#constraints).
 
@@ -137,14 +157,6 @@ Edit existing browser specs only where they assert the Category or Tag preview's
 - [ ] The Overview page's Recent activity and the default Category and Tag pages behave as on main apart from [default pages](#default-pages).
 - [ ] `just pre-commit`, `just frontend-check`, `just test` and `just test-frontend-e2e` pass.
 - [ ] Commit as `refactor(ui): draw both preview styles from one read and one frame`.
-
-### Task 3: Recent rows come from the screen
-
-Land [Entry's Recent rows](#entrys-recent-rows). Update the `ledger` and `accounts` package docs.
-
-- [ ] Recent rows on Transactions, an Account page, Overview and a Category page are the rows they are on main.
-- [ ] `just pre-commit`, `just frontend-check`, `just test` and `just test-frontend-e2e` pass.
-- [ ] Commit as `refactor(ui): take Entry's Recent rows from the transactions on screen`.
 
 ### Task 4: Prove the pages and open the pull request
 
@@ -155,7 +167,8 @@ Manual checks, recorded with their results in the PR and not automated:
 - On a Tag page, a row of the table opens the read-only detail panel and closing it returns focus to the row; a chip opens Transactions with the tag and that entity.
 - Saving a transaction with the page's tag from the entry modal updates the table without a reload.
 - A custom page with a table preview and a compact preview fixed to one Account with one filter: both list the same transactions, and both links open the same list.
-- A preview fixed to a deleted tag shows the not-found notice and no id. A Tag group address whose tags are all deleted shows the definition's title.
+- Save a preview fixed to a tag, then delete the tag: the preview shows the not-found notice and no id. The saved-configuration warning above it still prints one until mina#0b1d. A Tag group address whose tags are all deleted shows the definition's title.
+- A preview fixed to a path that holds one account at the path itself lists that account's transactions.
 - On Transactions with a read-only account register after its browser, after Go to day on a past day, a new entry starts on that day and Recent lists the browser's rows and then the register's, each transaction once.
 - On a custom page with two previews that share transactions, Recent lists each once.
 - A table preview at `narrow` width shows its amounts whole.

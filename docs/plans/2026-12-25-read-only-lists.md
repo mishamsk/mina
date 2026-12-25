@@ -31,6 +31,7 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - `api/openapi.yaml`, `api/client-surfaces.yaml` only for the `read_only` syntax in the `pages put` text, and the generated Go, TypeScript, CLI and MCP outputs, which come only from `just openapi` and `just frontend-openapi`, rerun after every rebase. Never hand-merge generated files.
   - New `internal/apptest/runtime/read_only_lists_test.go`, and the existing assertions named under [Task 1](#task-1-the-contract-takes-read-only-lists).
   - In `frontend/src/features/{accounts,categories,tags,members,templates,recurring}/`: the list widget, its page content or tree, its toolbar and its empty state.
+  - `frontend/src/features/reference/reference-tree.tsx`, only so a tree without row actions draws no actions column.
   - New `frontend/tests/e2e/read-only-lists.spec.ts`.
   - The docs listed below.
 - Do not change `frontend/src/features/ledger/*`, `frontend/src/features/app-shell/*`, `frontend/src/pages/*`, `frontend/src/features/page-definitions/*`, `frontend/src/features/overlay-focus/*`, `frontend/src/features/widget-url/*`, `frontend/src/store/*`, or the account summary and register widgets. If a rule here cannot land without one, stop and report what and why to the PR owner.
@@ -50,6 +51,7 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - `read_only` is an optional boolean in the configuration of each of the six list kinds, and their rows in `widgetKinds` say so. Omitted or `false` is the editable list. It is stored as written.
 - The `readOnly` column changes meaning, since an editor kind now takes it: it says only that the kind takes `config.read_only`. What an editable widget of such a kind needs follows from its row's `editor`: the editor rule when it is one, and following its page when it is not, as the account widgets do today.
 - One rule for every kind that takes `read_only`: a widget whose configuration sets it is not an editor, offers no create command and takes no `show_add`. The decoder applies it where it resolves the widget's row, so every later check reads the resolved facts and none tests `read_only` itself. For the account widgets the rule changes nothing.
+- The row keeps the kind's own facts and the resolved widget carries its own. The rule that a writable widget must follow its page reads the row, where a list is an editor, so it never reaches a list. `profile()` and the role guard read the resolved widget, so a read-only list never meets a role's need for an editor.
 
 | Widget | Editor | Where | `show_add` and the `create` target | `controls`, `fill`, `title`, `show_header`, `width` |
 | --- | --- | --- | --- | --- |
@@ -59,7 +61,7 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - The editor rule is unchanged and now reads the resolved row: one editor per page, as its primary, on its home page.
   - A home page left without its editor is reported at `widgets`, and its `holds` text reads `one editable <label> widget`.
   - An editable list on a page that is not its home is reported at `widgets[i].config.read_only`: `must be true on page "<id>"`. The older `kind is not allowed` message no longer applies to a list.
-  - The second-editor check still runs first and keeps its message.
+  - The order is: a second editor, then an editable list off its home page, then a home page left without its editor. The second-editor check keeps its message.
 - `show_add` on a read-only list is rejected at `widgets[i].show_add`, and a header `create` action naming one at `header.action.target.widget`. Both name the widget as `a read-only <label>`.
 - A read-only list takes no scope binding, as lists take none today.
 - A page without an editor may name a read-only list as `primary_widget`, under the existing rule that it names a widget on the page. It then owns its list's bare URL keys like any primary.
@@ -69,7 +71,8 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 - The same rows, columns, indicators, search and filters as the editable list, following its own configuration. A hidden entity it includes keeps its hidden indicator. An Accounts list shows its balances.
 - A row that opens a page still does: a Category, Tag or Member row opens its page and an Account row its register. Templates and Recurring rows open only an editor, so in a read-only list they are inert.
 - Row focus, arrow keys, search shortcut routing, the skeleton and the error with Retry are the editable list's.
-- It offers no write: no add button, no create command, no row action, no side panel, no restructure dialog, and an empty state without a create action. It registers no shortcut for an action it lacks.
+- It offers no write: no add button, no create command, no row action, no actions column, no side panel, no restructure dialog, and an empty state without a create action. It registers no shortcut for an action it lacks.
+- An inert Templates or Recurring row keeps arrow-key traversal and shows nothing that promises an action: no pointer cursor and no activation on Enter or click.
 - One component per kind: the widget omits the edit callbacks and its content draws an action only when given one.
 - A read-only Recurring list never resolves a definition address, and its rows carry no `definition-<id>` DOM id, so that id stays unique on a page that also holds the editor.
 - No fixed DOM id repeats when a list does: ids come from `useId` or the widget id, the Recurring search input included.
@@ -113,7 +116,10 @@ Add `internal/apptest/runtime/read_only_lists_test.go`, reusing the page helpers
   - `show_add` on a read-only list.
   - A header `create` action naming a read-only list.
 
-Existing assertions whose message changes, edited only in their fragment and named in the PR: every row that expects `<list kind> is not allowed on page` for a list off its home page, and every row that quotes a home page's `holds` text.
+Existing assertions whose message changes, edited only in their fragment and named in the PR:
+
+- Every row that expects `<list kind> is not allowed on page` for a list off its home page, and every row that quotes a home page's `holds` text.
+- In `native_pages_test.go` `TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors`: "misplaced editor", an `account_list` on Overview, which expects `widgets[0].kind`, and "wrong primary list", a `category_list` on Accounts, which expects `widgets[0]: is not allowed`. Both now fail at `widgets[0].config.read_only`.
 
 - [ ] Tests added here stay near 90 lines.
 - [ ] `just pre-commit`, `just frontend-check`, `just test`, `just test-integration` and `just test-frontend-e2e` pass.

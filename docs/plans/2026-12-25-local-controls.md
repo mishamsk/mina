@@ -43,14 +43,18 @@ No contract changes. Built-in pages behave as on main, with one difference a per
 - It gives a widget three things: its control parameters, a setter that takes a value or an updater, and a reader of the current value for handlers that run later.
   - For the page's primary these are the router's search parameters, with the caller's push or replace.
   - For every other widget they are one `URLSearchParams` value held in `store/widgets.ts` with the widget's other session state.
-- `read` and `write` stay the one code path for both: an absent parameter means the configured default, a present one wins, an explicit clear is a present parameter, and a value equal to its default is removed.
-- Session parameters start empty, so the widget starts from its configuration. They last for the session and are dropped:
+- `read` and `write` stay the one code path for both: an absent parameter means the configured default, a present one wins, an explicit clear is a present parameter, and a value equal to its default is removed once the definition's defaults are known, as today.
+- Session parameters start empty, so the widget starts from its configuration. They are kept per page and widget id, last for the session and are dropped:
   - on reload;
-  - when the widget's configuration changes;
+  - when the widget's own entry in the page definition changes in any field, or leaves the definition;
+  - when the widget becomes the page's primary;
   - when the entity the widget is bound to changes, whichever source gives that entity.
+- Nothing else drops them: not another widget's change, not the page's own fields, not leaving the page and returning.
+- A setter belongs to the session it was made for. A write that arrives after that session was dropped changes nothing.
 - A widget bound to no entity keeps its session parameters when the page's entity changes. The frame remounts then, so session parameters live in the store, never in component state, and only the three rules above drop them.
 - A widget that is not primary neither reads nor writes `<widget id>.<name>` control keys in the address, and its control changes add no history entry.
-- `key("transaction")` is unchanged: a widget that is not primary still names its detail in the address as `<widget id>.transaction`.
+- `key("transaction")` is unchanged: a widget that is not primary still names its detail in the address as `<widget id>.transaction`, and a register's detail stays on the router.
+- The address writer keeps the fragment for every caller, so Recurring's own search adapter goes.
 - Every caller named in [Constraints](#constraints) takes its control state from the switch and drops `useSearchParams`, `window.location.search` and `readLiveSearchParams()` for that purpose. A list is always primary until part 3, so the lists behave as before.
 
 ## Success Criteria
@@ -88,6 +92,7 @@ Manual checks, recorded with their results in the PR and not automated:
 - On Transactions with a read-only account register after its browser: paging the register leaves the address alone, Back leaves the page rather than undoing the paging, and a reload returns the register to its first page.
 - On an Account page whose register is primary, paging still writes `page` to the address and Back undoes it.
 - On an Account page with a second, read-only register bound to the page's account: paging it and then opening another account starts that register on its first page.
+- On Recurring with a definition's editor open from its `#definition-<id>` address, typing in the search keeps the fragment and the editor.
 - `/` focuses the list's search on each of the six list pages.
 
 Screenshot at 1440x900: Transactions with a read-only account register after its browser, paged forward.
