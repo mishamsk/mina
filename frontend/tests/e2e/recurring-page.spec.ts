@@ -256,7 +256,7 @@ test("recurring editor protects dirty navigation and keeps editing focus", async
   await expect(keepEditing).toBeFocused();
   await keepEditing.click();
   await expect(dialog).toBeHidden();
-  await expect(editor).toBeFocused();
+  await expect(fqn).toBeFocused();
   await expect(fqn).toHaveValue("E2E:Recurring:UnsavedDraft");
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await dialog.getByRole("button", { name: "Discard changes" }).click();

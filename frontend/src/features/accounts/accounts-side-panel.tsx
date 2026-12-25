@@ -1,6 +1,5 @@
 import { Check, Close, Plus, Trash } from "pixelarticons/react";
 import {
-  Activity,
   type ReactNode,
   useCallback,
   useEffect,
@@ -38,7 +37,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmountText } from "@/features/ledger";
 import { useEditor } from "@/features/overlay-focus";
-import { useTransactionEntryPanelStore } from "@/store";
 
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
@@ -361,7 +359,12 @@ const AccountsSidePanelContent = ({
     amount: "",
     effectiveDate: "",
   });
-  useEditor("account", panelRef, true, { form, creditDraft });
+  useEditor({
+    label: "account",
+    panel: panelRef,
+    open: true,
+    draft: { form, creditDraft },
+  });
   const [creditLimitEditorRevealed, setCreditLimitEditorRevealed] =
     useState(false);
   const [addingCreditLimit, setAddingCreditLimit] = useState(false);
@@ -1384,12 +1387,11 @@ const AccountsSidePanelContent = ({
 };
 
 export const AccountsSidePanel = (props: AccountsSidePanelProps) => {
-  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   if (!props.open) {
     return null;
   }
 
-  const content = (
+  return (
     <AccountsSidePanelContent
       key={`${props.mode}:${props.account?.account_id ?? "new"}`}
       account={props.account}
@@ -1399,5 +1401,4 @@ export const AccountsSidePanel = (props: AccountsSidePanelProps) => {
       onNotice={props.onNotice}
     />
   );
-  return <Activity mode={entryOpen ? "hidden" : "visible"}>{content}</Activity>;
 };

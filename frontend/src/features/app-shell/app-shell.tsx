@@ -65,7 +65,6 @@ import {
 import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
-  type DefinitionNavigationGuard,
   refreshAfterRecurringDefinitionMutation,
   refreshMountedRecurringDefinitions,
 } from "@/features/recurring";
@@ -76,6 +75,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { TransactionEntryType } from "@/models/ui-state";
 import {
+  canLaunchEditor,
   closeCommandPalette,
   closeRecurringDefinitionEditor,
   closeTemplateEditor,
@@ -96,10 +96,10 @@ import {
   upsertTransactionTemplate,
   useAuthenticationView,
   useCommandPaletteOpen,
-  useDirtyPanel,
+  useEditorNavigation,
   useLastTransactionsPageSearch,
   usePreferencesView,
-  useRecurringDefinitionEditorView,
+  useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
   useTransactionEntryPanelView,
 } from "@/store";
@@ -433,10 +433,7 @@ export const AppShell = () => {
   const authentication = useAuthenticationView();
   const commandPaletteOpen = useCommandPaletteOpen();
   const entryModal = useTransactionEntryPanelView();
-  const recurringDefinitionEditor = useRecurringDefinitionEditorView();
-  const definitionNavigationGuardRef = useRef<DefinitionNavigationGuard | null>(
-    null,
-  );
+  const definitionLaunch = useRecurringDefinitionEditorLaunch();
   const templateEditor = useTemplateEditorView();
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
@@ -463,37 +460,51 @@ export const AppShell = () => {
   );
   const location = useLocation();
   const navigate = useNavigate();
-  const definitionOriginPathname =
-    recurringDefinitionEditor.launch?.originPathname;
-  const dirtyPanel = useDirtyPanel();
-  const editorBlocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const definitionOriginPathname = definitionLaunch?.originPathname;
+  const definitionEditorHere = location.pathname === definitionOriginPathname;
+  const editorNavigation = useEditorNavigation();
+  const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const editor = getEditorGuardSnapshot().editor;
+    return (
       nextLocation.pathname !== currentLocation.pathname &&
-      Boolean(
-        getEditorGuardSnapshot().editor?.dirtyPanel ||
-        definitionNavigationGuardRef.current?.dirty ||
-        definitionNavigationGuardRef.current?.saving,
-      ),
-  );
+      Boolean(editor?.dirty || editor?.saving)
+    );
+  });
+  const discardPromptOpen =
+    editorBlocker.state === "blocked" &&
+    editorNavigation.dirtyLabel !== undefined &&
+    !editorNavigation.saving;
+  const keepEditingControlRef = useRef<Element | null>(null);
+  const keepEditingRef = useRef(false);
 
   useLayoutEffect(() => {
-    const guard = definitionNavigationGuardRef.current;
-    if (editorBlocker.state !== "blocked") {
-      guard?.clearPendingNavigation();
+    if (discardPromptOpen) {
+      keepEditingControlRef.current = document.activeElement;
       return;
     }
-    if (!guard) {
-      if (!dirtyPanel) editorBlocker.proceed();
-      return;
-    }
-    guard.requestDiscard(editorBlocker.proceed, editorBlocker.reset);
-  }, [editorBlocker, dirtyPanel, recurringDefinitionEditor.launch]);
+    // The prompt closes when the router's reset commits, so Keep editing refocuses only once it stops trapping focus.
+    if (!keepEditingRef.current) return;
+    keepEditingRef.current = false;
+    const editor = getEditorGuardSnapshot().editor;
+    const control = keepEditingControlRef.current;
+    if (editor)
+      window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(() => editor.focus(control)),
+      );
+  }, [discardPromptOpen]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    // A held change with nothing left to protect stays on this page, as when a save ends unchanged or under the prompt.
     if (
-      definitionOriginPathname !== undefined &&
-      location.pathname !== definitionOriginPathname
-    ) {
+      editorBlocker.state === "blocked" &&
+      editorNavigation.dirtyLabel === undefined &&
+      !editorNavigation.saving
+    )
+      editorBlocker.reset();
+  }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
+
+  useLayoutEffect(() => {
+    if (definitionOriginPathname !== undefined && !definitionEditorHere) {
       closeRecurringDefinitionEditor();
       window.requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
@@ -503,7 +514,7 @@ export const AppShell = () => {
         );
       });
     }
-  }, [definitionOriginPathname, location.pathname]);
+  }, [definitionOriginPathname, definitionEditorHere]);
   const [searchParams, setSearchParams] = useSearchParams();
   const entryParam =
     location.pathname === "/" ? null : searchParams.get("entry");
@@ -722,6 +733,20 @@ export const AppShell = () => {
     if (routeAlreadyOpen) {
       return;
     }
+    const removeEntryParam = () => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete("entry");
+          return next;
+        },
+        { replace: true },
+      );
+    };
+    if (!canLaunchEditor("entry")) {
+      removeEntryParam();
+      return;
+    }
 
     if (entryParam === "new") {
       openTransactionEntryRoute(
@@ -745,14 +770,7 @@ export const AppShell = () => {
 
     const match = savedEntryPattern.exec(entryParam);
     if (!match) {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete("entry");
-          return next;
-        },
-        { replace: true },
-      );
+      removeEntryParam();
       return;
     }
 
@@ -1077,7 +1095,7 @@ export const AppShell = () => {
             <div
               inert={
                 location.pathname === "/recurring" &&
-                recurringDefinitionEditor.launch !== undefined
+                definitionLaunch !== undefined
               }
               className="mx-auto flex w-full max-w-7xl flex-col gap-6"
             >
@@ -1163,7 +1181,7 @@ export const AppShell = () => {
       </main>
       <CommandPalette />
       <KeyboardShortcutsDialog />
-      {dirtyPanel && editorBlocker.state === "blocked" && (
+      {discardPromptOpen && (
         <ConfirmationDialog
           confirmIcon={<Trash aria-hidden="true" />}
           confirmLabel="Discard changes"
@@ -1172,29 +1190,32 @@ export const AppShell = () => {
           open
           pending={false}
           pendingLabel="Saving"
-          title={`Discard ${dirtyPanel} changes?`}
+          title={`Discard ${editorNavigation.dirtyLabel} changes?`}
           onConfirm={editorBlocker.proceed}
           onOpenChange={(open) => {
             if (open) return;
+            keepEditingRef.current = true;
             editorBlocker.reset();
             if (commandPaletteOpen) closeCommandPalette();
-            const editor = getEditorGuardSnapshot().editor;
-            if (editor)
-              window.requestAnimationFrame(() =>
-                window.requestAnimationFrame(editor.focus),
-              );
           }}
         >
-          <p>Your unsaved {dirtyPanel} changes will be lost.</p>
+          <p>
+            Your unsaved {editorNavigation.dirtyLabel} changes will be lost.
+          </p>
         </ConfirmationDialog>
       )}
-      {recurringDefinitionEditor.launch ? (
+      {definitionLaunch && definitionEditorHere ? (
         <DefinitionEditorPanel
-          key={recurringDefinitionEditor.launch.key}
-          definition={recurringDefinitionEditor.launch.definition}
-          navigationGuardRef={definitionNavigationGuardRef}
-          initialRecords={recurringDefinitionEditor.launch.initialRecords}
+          key={definitionLaunch.key}
+          definition={definitionLaunch.definition}
+          initialRecords={definitionLaunch.initialRecords}
           onClose={() => {
+            // A navigation held during a save goes on instead, and the editor closes without touching its fragment.
+            if (editorBlocker.state === "blocked") {
+              closeRecurringDefinitionEditor();
+              editorBlocker.proceed();
+              return;
+            }
             if (
               location.pathname === "/recurring" &&
               /^#definition-[1-9][0-9]*$/.test(location.hash)
@@ -1222,8 +1243,7 @@ export const AppShell = () => {
               refreshMountedRecurringDefinitions,
             );
           }}
-          open={recurringDefinitionEditor.open && !entryModal.open}
-          opener={recurringDefinitionEditor.launch.opener}
+          opener={definitionLaunch.opener}
         />
       ) : null}
       {templateEditor.launch ? (
@@ -1233,7 +1253,7 @@ export const AppShell = () => {
           loadingLookups={lookups.loading}
           lookups={lookups.snapshot}
           lookupsErrorMessage={lookups.errorMessage}
-          open={templateEditor.open && !entryModal.open}
+          open={templateEditor.open}
           onClose={closeTemplateEditor}
           onLookupsRetry={refreshLedgerLookups}
           onSaved={(message, template) => {

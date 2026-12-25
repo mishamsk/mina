@@ -115,8 +115,8 @@ export {
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   type RecurringDefinitionEditorLaunch,
+  useRecurringDefinitionEditorLaunch,
   useRecurringDefinitionEditorStore,
-  useRecurringDefinitionEditorView,
 } from "./recurring-definition-editor";
 export {
   clearTagsPageLoading,
@@ -182,7 +182,6 @@ export {
   type TransactionEntryRecentTransaction,
   type TransactionEntryRegisterSummary,
   transactionEntryWillOpenEvent,
-  useTransactionEntryPanelStore,
   useTransactionEntryPanelView,
 } from "./transaction-entry";
 export type {

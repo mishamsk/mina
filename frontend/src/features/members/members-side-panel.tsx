@@ -1,6 +1,5 @@
 import { Check, Close, Trash } from "pixelarticons/react";
 import {
-  Activity,
   type ReactNode,
   useCallback,
   useEffect,
@@ -23,7 +22,6 @@ import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEditor } from "@/features/overlay-focus";
-import { useTransactionEntryPanelStore } from "@/store";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import { refreshMembersAfterMutation } from "./use-members-resource";
@@ -119,7 +117,7 @@ const MembersSidePanelContent = ({
   const [form, setForm] = useState<MemberFormState>(() =>
     mode === "create" ? blankForm() : formFromMember(member),
   );
-  useEditor("member", panelRef, true, form);
+  useEditor({ label: "member", panel: panelRef, open: true, draft: form });
   const [fieldErrors, setFieldErrors] = useState<MemberFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
@@ -513,12 +511,11 @@ const MembersSidePanelContent = ({
 };
 
 export const MembersSidePanel = (props: MembersSidePanelProps) => {
-  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   if (!props.open) {
     return null;
   }
 
-  const content = (
+  return (
     <MembersSidePanelContent
       key={`${props.mode}:${props.member?.member_id ?? "new"}`}
       includeHidden={props.includeHidden}
@@ -528,5 +525,4 @@ export const MembersSidePanel = (props: MembersSidePanelProps) => {
       onNotice={props.onNotice}
     />
   );
-  return <Activity mode={entryOpen ? "hidden" : "visible"}>{content}</Activity>;
 };

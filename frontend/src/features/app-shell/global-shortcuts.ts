@@ -1,5 +1,5 @@
 import { resolveShortcutWidget, widgetIdFor } from "@/features/overlay-focus";
-import type { ShortcutGroup } from "@/store";
+import { getEditorGuardSnapshot, type ShortcutGroup } from "@/store";
 
 export const modalOverlaySelector =
   "[role='alertdialog'], [role='dialog'][aria-modal='true'], [data-global-shortcut-blocking-overlay], [data-recurring-definition-editor], [data-page-help-content], [data-slot='popover-content'], [data-slot='select-content'][data-state='open']";
@@ -7,20 +7,24 @@ export const modalOverlaySelector =
 export const isVisibleOverlay = (element: Element): boolean =>
   element instanceof HTMLElement && element.getClientRects().length > 0;
 
-export const hasActiveOverlay = (shortcut?: "entry"): boolean =>
+const hasOverlayBesides = (skipped?: Element | null): boolean =>
   Array.from(document.querySelectorAll(modalOverlaySelector)).some(
-    (element) =>
-      (shortcut !== "entry" ||
-        !element.hasAttribute("data-recurring-definition-editor")) &&
-      isVisibleOverlay(element),
+    (element) => element !== skipped && isVisibleOverlay(element),
   );
 
-export const hasHelpBlockingOverlay = (): boolean =>
-  Array.from(document.querySelectorAll(modalOverlaySelector)).some(
-    (element) =>
-      !element.hasAttribute("data-transaction-entry-modal") &&
-      isVisibleOverlay(element),
+/** `launching` names the editor a shortcut opens; any other open editor is left to the guard, which refuses and refocuses it. */
+export const hasActiveOverlay = (launching?: string): boolean => {
+  const editor = getEditorGuardSnapshot().editor;
+  return hasOverlayBesides(
+    launching !== undefined && editor && editor.id !== launching
+      ? editor.root.current
+      : undefined,
   );
+};
+
+/** Help opens from inside any editor; every other overlay, the editor's own popovers and confirmations included, blocks it. */
+export const hasHelpBlockingOverlay = (): boolean =>
+  hasOverlayBesides(getEditorGuardSnapshot().editor?.root.current);
 
 export const isEditableTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&

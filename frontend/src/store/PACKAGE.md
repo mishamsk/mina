@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The [editor guard](../../../docs/frontend-architecture.md#overlays-and-focus) checks user launches before entry leaves Edit mode. It retains only the active id, focus callback and dirty local panel name. URL launches bypass refusal.
+- The [editor guard](../../../docs/frontend-architecture.md#overlays-and-focus) checks every launch, from a control or the address, before entry leaves Edit mode. It retains only the open editor's id, prompt label, dirty and saving state, root element and focus callback. A launch that never relaunches the open editor asks with `relaunch: false`.
 - Generic transaction-entry launches carry no tab; ledger selects the saved draft tab or Spend. Entry tabs belong to saved drafts, not UI preferences.
 
 - Transient shortcut groups register and unregister by owner and group id. Closing help retains the launch opener for close-time focus restoration.

@@ -27,9 +27,6 @@ import {
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   useCommandPaletteOpen,
-  useRecurringDefinitionEditorView,
-  useTemplateEditorView,
-  useTransactionEntryPanelStore,
 } from "@/store";
 
 import {
@@ -69,9 +66,6 @@ export const RecurringListWidget = ({
   const [searchToolbarGeneration, setSearchToolbarGeneration] = useState(0);
   const recurringDefinitions = useRecurringDefinitionsResource(search);
   const commandPaletteOpen = useCommandPaletteOpen();
-  const recurringDefinitionEditor = useRecurringDefinitionEditorView();
-  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
-  const templateEditor = useTemplateEditorView();
   const [notice, setNotice] = useState<Notice | undefined>();
   const [fragmentLookupFailure, setFragmentLookupFailure] =
     useState<FragmentLookupFailure>();
@@ -129,12 +123,7 @@ export const RecurringListWidget = ({
     if (handledFragmentNavigationRef.current === fragmentNavigation) {
       return;
     }
-    if (
-      entryOpen ||
-      commandPaletteOpen ||
-      recurringDefinitionEditor.open ||
-      templateEditor.open
-    ) {
+    if (commandPaletteOpen) {
       deferredFragmentNavigationRef.current = fragmentNavigation;
       return;
     }
@@ -169,12 +158,20 @@ export const RecurringListWidget = ({
           return;
         }
         setFragmentLookupFailure(undefined);
+        handledFragmentNavigationRef.current = fragmentNavigation;
+        deferredFragmentNavigationRef.current = undefined;
+        // A fragment never replaces an open definition editor either.
+        if (!canLaunchEditor("definition", { relaunch: false })) {
+          void navigate(
+            { pathname: location.pathname, search: location.search },
+            { replace: true },
+          );
+          return;
+        }
         const opener = document.getElementById(`definition-${definitionId}`);
         if (opener instanceof HTMLElement) {
           revealRecurringDefinitionActionRow(opener);
         }
-        handledFragmentNavigationRef.current = fragmentNavigation;
-        deferredFragmentNavigationRef.current = undefined;
         openEditRecurringDefinitionEditor(
           definition,
           opener instanceof HTMLElement ? opener : undefined,
@@ -226,19 +223,16 @@ export const RecurringListWidget = ({
       }
     };
   }, [
-    entryOpen,
     commandPaletteOpen,
     location.hash,
     location.key,
     location.pathname,
     location.search,
     navigate,
-    recurringDefinitionEditor.open,
     recurringDefinitions.loading,
     recurringDefinitions.snapshot,
     fragmentLookupRetryVersion,
     search,
-    templateEditor.open,
   ]);
 
   const clearDefinitionFragment = () => {
