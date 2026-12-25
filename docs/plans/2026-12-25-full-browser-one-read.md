@@ -22,7 +22,7 @@ mina#t3wh follows and puts this browser on any page with any binding. The read t
   - One module in `features/ledger` is the keyed transactions read for previews and browse tables. Its key is the whole normalized server request and nothing else: filter, classes, search, sort, direction, offset and page size. Its snapshot holds transactions and the total.
   - A table that reads through it reads on mount and on every request change, joining a read in flight, and shows rows held for the request meanwhile. An instance keeps the result it last settled on while another request of the same bound entity loads. Rows of the same request stay beside a failed read, rows of another request give way to it, and Retry repeats that key's read. The refresh never joins a read in flight, and Retry does nothing while one is pending. `useListResource` returns `whenSettled` for awaiting a key.
   - Its one refresh starts a newer read for every key asked for, removes every other key, and settles when those reads settle. `refreshOverview`, Member writes and both recurring-definition fan-outs in `features/recurring` call it.
-  - One function builds a request's filter from a form's default, a binding and the table's own filter. It refuses a filter that does not parse only where a term must be joined to it; given no binding it sends the table's filter as written.
+  - One function, `transactionListRequest`, builds a request's filter from a form's default, a binding and the table's own filter. It refuses every filter that does not parse, with or without a binding.
   - The browse form's parameters are the full form's without `anchor_date`. `use-transaction-list-url.ts` owns the list operations of both forms, and the full browser's Edit mode follows its own operations, not the address.
   - `TransactionBrowser` knows apart whether it pages and whether it writes. A table that does not write renders no amount input and keeps no row for a conflict.
   - Mounted transactions widgets publish the rows they display for Entry's Recent rows, without projected rows and rows kept for a conflict, and `entry-launch-context.ts` no longer reads `lastLoadedPageKey`.
@@ -61,6 +61,7 @@ For the PR owner to copy into the pull request.
 - The shell publishes a saved transaction before it refreshes, for every operation, so the editor's patch always precedes the read that replaces it. After a conflict closed in the modal it therefore reads the latest transaction before the refresh, not after.
 - Go to day asks the server where the day lands and stores nothing; the table then reads the landing page like any request. No result is ever set from outside the read.
 - The Member browser's request is the one it sends today. Joining the Member outside the filter is mina#t3wh's.
+- The one function refuses a filter that does not parse only where a binding's term must join it. Without a binding a browse table and a preview send it as written and show the server's error with Retry, as Transactions does.
 - A failed lookups read keeps its place and wording and gains Retry, which repeats the lookups read alone.
 - A module or export of the keyed read that still says "preview" is renamed, in a commit of its own.
 
@@ -71,6 +72,8 @@ For the PR owner to copy into the pull request.
 - The full browser asks the keyed transactions read for its request, through the hook a browse table calls. `useTransactionsResource`'s page read, its retained key and its relative-time stale mark are deleted.
 - The request is built by the one function, with the full form's default, which is every lifecycle as for a browse table, the browser's own filter, and no binding. A Member browser's filter already carries its Member by id through `withMemberScope`. So the server receives the request it receives today, on both pages.
 - An unparsable filter is handled as today on each page. Transactions sends it as written and shows the server's error with Retry. A Member browser, whose Member term must join it, shows its filter error and sends no request.
+  - So the one function refuses a filter that does not parse only where it joins a binding's term to it. Without a binding every form sends the filter as written.
+  - `withMemberScope` returns such a filter without its Member term, so the Member browser's own check is what withholds the request, as today.
 - The key gains `anchor_date`, the one parameter only the full form has, and the snapshot keeps the offset the server returned. Nothing else joins the key: the Member's id and name, the widget, the form and Edit mode are not in it. `includeExpectedByDefault` stays in the request: it stands for the every-lifecycle filter a paged table without a filter sends.
 - `store/transactions.ts` loses its pages: `pages`, `stalePageKeys`, `refreshFailedPageKeys`, `pageErrors`, the loading key, `pageGeneration`, `lastLoadedPageKey` and every function over them. Its ledger lookups, featured balances and session search stay as they are.
 - A full browser and a browse table with the same request ask for one key, so one read serves both and one refresh rereads it once.
@@ -175,8 +178,9 @@ For the PR owner to copy into the pull request.
 
 ### Changes a person can see
 
-On Transactions and Member, and nothing else.
+On Transactions and Member, and in one state of a browse table or preview.
 
+- From the one function, on any page: a browse table or a preview without a binding, given a filter that does not parse, sends it and shows the server's error with Retry. Today it shows "This transaction filter could not be applied." and sends no request.
 - From reading on mount and on every request change:
   - Returning to the page or to an earlier search, filter, sort or page always replaces the held rows with a fresh answer. Today a held page shows again without a read unless a write, a changed reread or a relative date marked it stale. Changes made in another tab or through REST, CLI or MCP therefore show on return.
   - Returning to a list whose filter no longer resolves shows the filter's error with Retry, beside the held rows when there are any, and in Edit mode nothing in it can be selected or changed. Today the old rows can show as current.
@@ -246,6 +250,7 @@ Manual checks, recorded with their results for the PR owner and not automated:
 - Edit a row from its detail panel, and create a transaction with `n`, on Transactions and on a Member page: the tables update without a reload or loading rows, and focus returns to the row or the opener.
 - In Edit mode a tag added through the dock keeps the selection, and the checkboxes stay available throughout.
 - Go to a past day and to a future day: the landing page, the focused row and paging are as on the base. Going to the day already shown sends its request again.
+- With `filter=(` in the address, Transactions shows the server's error with Retry, as on the base, and so does a primary browse table without a binding. A Member page and a primary browse table bound to an entity show their filter error and send no transactions request.
 - With the lookups requests blocked in the browser, Transactions shows the lookups failure with Retry. After unblocking, Retry loads the page without a reload and sends no transactions request of its own.
 
 Screenshots, each at 1440x900:
