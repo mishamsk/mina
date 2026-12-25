@@ -13,7 +13,7 @@ import (
 
 func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 	client := apptest.New(t)
-	const headerControls = `{"id":"controls","kind":"controls","area":"header","show_header":false,"config":{}}`
+	const headerControls = `{"id":"controls","kind":"controls","area":"header","config":{}}`
 	list := func(id, title, kind, label string) string {
 		return `{"id":"` + id + `","title":"` + title + `","header":{"action":{"label":"` + label + `","target":{"widget":"list","command":"create"}}},` +
 			`"primary_widget":"list","widgets":[` + headerControls + `,{"id":"list","kind":"` + kind + `","show_header":false,"show_add":false,"fill":true,"controls":"controls","config":{}}]}`
@@ -36,7 +36,7 @@ func TestBuiltinPagesSetWidgetSwitchesAndHeaderActions(t *testing.T) {
 		"transactions": `{"id":"transactions","title":"Transactions","header":{"action":{"label":"New transaction","target":{"editor":"transaction"}}},` +
 			`"primary_widget":"list","widgets":[` + headerControls + `,{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"controls":"controls","config":{"form":"full"}}]}`,
 		"member": `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list",` +
-			`"widgets":[{"id":"controls","kind":"controls","show_header":false,"config":{}},` +
+			`"widgets":[{"id":"controls","kind":"controls","config":{}},` +
 			`{"id":"list","kind":"transactions","show_header":false,"show_add":false,"fill":true,"controls":"controls","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
 		"category": `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"primary_widget":"recent","widgets":[` +
 			`{"id":"flow","kind":"flow_report","show_header":false,"scope":{"source":"shell"},"config":{}},` +
