@@ -14,7 +14,7 @@ An address launch obeys the one-editor rule exactly as a click does, so no edito
 ## Constraints
 
 - Build exactly what is written here. A behaviour this plan does not state is a design question for the PR owner, not an implementation choice.
-- Delete paths; add no check beside the existing guard. No pending or deferred launch, no hidden-but-mounted editor, no save wait for the widget-local panels, no compatibility code.
+- Delete paths; add no check beside the existing guard. No pending or deferred launch, no hidden-but-mounted editor, no record of a held navigation outside the router's blocker, no save wait for the widget-local panels, no compatibility code.
 - An editor's `id` is never drawn. Its `label` is the only guard value that reaches the screen.
 - No rule added here reads a page id, widget position, primary status or sibling widget, or names a route. The definition editor's existing launch-pathname comparison is reused as it is.
 - Out of scope: opener capture and restore (`frontend/src/features/overlay-focus/overlay-opener.ts` and per-overlay fallbacks, Fix PR E) and editor shortcut and help rules (`frontend/src/features/app-shell/global-shortcuts.ts`, audit S14).
@@ -48,9 +48,9 @@ What must be true:
 
 - The shell's entry-parameter effect asks the guard before any URL open. Refused, it removes only the `entry` parameter with a history replace, as its invalid-value branch already does (`app-shell.tsx:746-757`), and the guard focuses the open editor.
 - Entry's own relaunch is unchanged: with entry open, a different `entry` value arriving through history still returns the address to the open entry (`app-shell.tsx:662-689`).
-- A `#definition-<id>` launch asks the guard as row Edit does (`recurring-list-widget.tsx:324`). A refused one, with another editor open or the definition editor already holding a draft, removes its fragment with a history replace. The backlink that opened the current editor is already handled and keeps its fragment.
+- A `#definition-<id>` launch asks the guard as row Edit does (`recurring-list-widget.tsx:324`). A refused one, with another editor open or the definition editor already open, removes its fragment with a history replace. The guard lets the same id through (`frontend/src/store/editor-guard.ts:34`), so the already-open case needs its own check. The backlink that opened the current editor is already handled and keeps its fragment.
 - The fragment launch still waits for the command palette, which is not an editor. The widget stops reading the entry and template stores.
-- The definition editor is mounted only on its launch pathname. The shell renders it from the origin comparison it already makes (`app-shell.tsx:492-506`), so it unmounts with the navigation that leaves that pathname and a stale registration never refuses a launch arriving with the new page.
+- The definition editor is mounted only on its launch pathname, so it unmounts with the navigation that leaves that pathname and a stale registration never refuses a launch arriving with the new page. Its mount condition and the existing closing effect (`app-shell.tsx:492-506`) use one comparison, and leaving still clears the launch from the store.
 - The four `Activity` wrappers and their `entryOpen` reads are deleted, as is `&& !entryModal.open` on both shell editors. `DefinitionEditorPanel`'s `open` prop is then always true: delete it with its `if (!open)` branches.
 - The comment at `editor-guard.ts:31` states the one rule.
 - `docs/webui-design.md:72`: replace "Deep links and history can still open editors." with "A deep link or history entry is a launch too: a refused one opens nothing and removes its own `entry` parameter or definition fragment from the address."
@@ -75,16 +75,13 @@ What must be true:
 - A draft, not where the id came from, makes an editor dirty-tracked. The guard store names its prompt text as a label.
 - The definition editor registers id `definition`, label `definition` and its draft, so the shared prompt reads exactly as its own does today: "Discard definition changes?" and "Your unsaved definition changes will be lost."
 - Its draft keeps today's baseline: after a write succeeds and the follow-up pause or resume fails, it is dirty only against the saved values (`definition-editor-panel.tsx:630-655`), not the opening values that `use-editor.ts:13-15` compares with today.
+- There is one dirty computation: the hook alone decides dirty for the guard and takes the saved baseline from the caller that moves it. The panel's own `dirty` (`definition-editor-panel.tsx:261`) goes.
 - `DefinitionNavigationGuard` is deleted with its export (`recurring/index.ts:3`), the `navigationGuardRef` prop and ref, the panel's own discard state, deferred-navigation callback and dialog, and the shell's branches on the ref.
-- "Keep editing" follows one rule for every editor: focus returns to the surviving control inside the editor that had it when the prompt opened, and otherwise to the editor's focus target.
-- A pathname change during a definition save goes through the shared blocker on the editor's existing `saving` signal: it waits without a prompt, continues after a successful save and prompts after a failed one. The held navigation survives the editor's own close, including the fragment removal after a backlink launch. The four widget-local panels are unchanged.
-- `docs/frontend-architecture.md:143`: replace "The app shell blocks pathname changes for dirty panels." with "The app shell blocks pathname changes for a dirty or saving editor and shows the one discard prompt, titled with that editor's label."
+- "Keep editing" follows one rule for every editor, per `docs/webui-design.md:76`: focus returns to the surviving control inside the editor that had it when the prompt opened, and otherwise to the editor's focus target. The remembered control moves from the definition panel (`definition-editor-panel.tsx:267,280-285`) into the one shared prompt. Nothing new goes into `overlay-opener.ts`.
+- A pathname change during a definition save behaves as today, through the shared blocker on the editor's existing `saving` signal: it waits without a prompt, and a failed save then prompts. The four widget-local panels are unchanged.
+- When a save succeeds while the router holds a pathname change, the shell continues that navigation in place of the editor's own close. Leaving then closes the editor, and the fragment stays on the history entry. The router's blocker is the only holder: no ref, callback or store field records the navigation.
+- `docs/frontend-architecture.md:143`: replace "The app shell blocks pathname changes for dirty panels." with "The app shell holds a pathname change while an editor saves, and for a dirty editor shows the one discard prompt, titled with that editor's label."
 - Package docs: restate `overlay-focus/PACKAGE.md:9`, `store/PACKAGE.md:9`, `app-shell/PACKAGE.md:17` and `recurring/PACKAGE.md:14` for the one path.
 
 - [ ] `frontend/tests/e2e/recurring-page.spec.ts:223` and `:268` pass against the shared prompt. One assertion moves: `:259` expects the Definition FQN field instead of the panel. `:289` holds.
 - [ ] Commit as `refactor(ui): register the recurring editor through the shared editor guard`.
-
-## Pending owner confirmation
-
-- **"Keep editing" focus:** planned as the control inside the editor that had focus, else the editor's focus target. Alternative: always the editor's first field, which also moves `recurring-page.spec.ts:289`.
-- **Definition save wait:** planned as kept through the shared blocker. Alternative: no saving state, so a pathname change during a definition save prompts at once like the widget-local panels, and the `saving` clause leaves the line-143 sentence.
