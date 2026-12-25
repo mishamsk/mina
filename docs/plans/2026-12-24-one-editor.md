@@ -2,7 +2,7 @@
 
 ## Goal
 
-An address launch obeys the one-editor rule exactly as a click does, so no editor is ever hidden with its draft. The recurring-definition editor registers like every other editor, so one prompt guards unsaved drafts on navigation. This carries design-audit findings M4 (owner decision A1) and S13. It is frontend and docs only.
+An address launch obeys the one-editor rule exactly as a click does, so no editor is ever hidden with its draft. The recurring-definition editor registers like every other editor, so one prompt guards unsaved drafts on navigation. Help opens from every editor alike. This carries design-audit findings M4 (owner decision A1), S13 and S14 (owner decision 1a). It is frontend and docs only.
 
 | Audit ledger requirement, Fix PR B | Where |
 | --- | --- |
@@ -10,6 +10,7 @@ An address launch obeys the one-editor rule exactly as a click does, so no edito
 | No "suspended" editor state remains | Task 1 |
 | One navigation-discard path | Task 2 |
 | Docs state the rule once | Task 1, one clause in Task 2 |
+| Help in every editor; attribute exemptions gone | Task 3 |
 
 ## Constraints
 
@@ -17,8 +18,8 @@ An address launch obeys the one-editor rule exactly as a click does, so no edito
 - Delete paths; add no check beside the existing guard. No pending or deferred launch, no hidden-but-mounted editor, no record of a held navigation outside the router's blocker, no save wait for the widget-local panels, no compatibility code.
 - An editor's `id` is never drawn. Its `label` is the only guard value that reaches the screen.
 - No rule added here reads a page id, widget position, primary status or sibling widget, or names a route. The definition editor's existing launch-pathname comparison is reused as it is.
-- Out of scope: opener capture and restore (`frontend/src/features/overlay-focus/overlay-opener.ts` and per-overlay fallbacks, Fix PR E) and editor shortcut and help rules (`frontend/src/features/app-shell/global-shortcuts.ts`, audit S14).
-- Docs: touch only lines 72 and 398 of `docs/webui-design.md` and line 143 of `docs/frontend-architecture.md`; Fix PR A edits other lines of both. Replace sentences, add none, keep them evergreen, run `just prose-fmt`.
+- Out of scope: opener capture and restore (`frontend/src/features/overlay-focus/overlay-opener.ts` and per-overlay fallbacks, Fix PR E), and every shortcut rule but help and `n` in `frontend/src/features/app-shell/global-shortcuts.ts`.
+- Docs: touch only lines 72, 398 and 419 of `docs/webui-design.md` and line 143 of `docs/frontend-architecture.md`; Fix PR A edits other lines of both. Replace sentences, add none, keep them evergreen, run `just prose-fmt`.
 - Package docs of every touched package follow the `write-package-docs` skill.
 - Tests follow `docs/FRONTEND-TESTING.md`: no new browser test and nothing for injected failures or timing. An existing assertion changes only where a rule below moves it.
 
@@ -28,6 +29,7 @@ An address launch obeys the one-editor rule exactly as a click does, so no edito
 - [ ] No feature outside the store reads `useTransactionEntryPanelStore`, no editor is wrapped in `Activity`, and no editor's `open` depends on another editor.
 - [ ] `DefinitionNavigationGuard` is gone. The shell's `useBlocker` reads only the guard store, and one `ConfirmationDialog` asks about unsaved drafts on navigation.
 - [ ] Each of `docs/webui-design.md` and `docs/frontend-architecture.md` states the launch rule once. No doc or package doc mentions suspension, URL precedence or an editor-owned navigation guard.
+- [ ] `?` opens help from the entry, template and recurring-definition editors alike, and `global-shortcuts.ts` holds no attribute exemption.
 - [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass. `just test-integration` is not needed: no CLI, REST or startup change.
 - [ ] The pull request states `UI impact: yes` and shows, on `just ui-evidence` data, browser Forward onto `/members?entry=new` with an unsaved member draft open.
 - [ ] Record the pull request on mina#y1f8 and leave it open.
@@ -85,3 +87,22 @@ What must be true:
 
 - [ ] `frontend/tests/e2e/recurring-page.spec.ts:223` and `:268` pass against the shared prompt. One assertion moves: `:259` expects the Definition FQN field instead of the panel. `:289` holds.
 - [ ] Commit as `refactor(ui): register the recurring editor through the shared editor guard`.
+
+### Task 3: Help works in every editor (S14)
+
+Today's exception, on `main` at `8ec4b0c2`:
+
+- `frontend/src/features/app-shell/global-shortcuts.ts:10-23`: `hasActiveOverlay("entry")` exempts `data-recurring-definition-editor`, so `n` reaches the guard, and `hasHelpBlockingOverlay` exempts `data-transaction-entry-modal`, so `?` works in entry alone. The template editor's help group (`templates/template-editor-modal.tsx:47-53,212-217`) never shows.
+
+What must be true:
+
+- The guard knows the open editor's registered root element.
+- For `?`, the overlay check skips only that root element itself, by identity, not containment: other overlays, including popovers and confirmations inside the editor, still block help (`docs/webui-design.md:190-192`).
+- For `n`, the overlay check skips the open editor's root only when `n` targets a different editor than the open one. With entry open, its modal still blocks `n` as today.
+- The guard is not asked before the overlay check. Once no other overlay blocks, the existing chord path and launch run (`app-shell.tsx:925-972`, `transaction-entry.ts:104`), and the guard refuses and refocuses, as `docs/webui-design.md:72` states, the template editor included.
+- The palette, `/` list search and table-entry focus keep the full blocking selector. No attribute exemption remains in `global-shortcuts.ts`.
+- `docs/webui-design.md:419`: state the editor-independent help rule and drop both obsolete exclusions; `:188` and `:192` stay consistent.
+- Package docs: restate the help and entry-chord overlay rules in `app-shell/PACKAGE.md` and the guard's retained fields in `store/PACKAGE.md`.
+
+- [ ] No browser test asserts the old suppression, so none changes.
+- [ ] Commit as `fix(ui): open keyboard help from every editor`.
