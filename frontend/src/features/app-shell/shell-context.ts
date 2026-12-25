@@ -35,4 +35,4 @@ const icons: Readonly<Record<string, typeof Home>> = {
   members: User,
   templates: CardText,
 };
-export const pageIcon = (id: string) => icons[id] ?? Notes;
+export const pageIcon = (role?: string) => (role && icons[role]) || Notes;

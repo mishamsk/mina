@@ -124,6 +124,6 @@ export const Landing = () => {
   const { data } = useShell();
   const target = data?.default_page.effective;
   if (data && target?.kind === "last") return <LastVisit shell={data} />;
-  const link = data && target && resolveDestination(data, target);
+  const link = data && target && resolveDestination(data, target).link;
   return <Navigate to={link?.to ?? "/overview"} replace />;
 };
