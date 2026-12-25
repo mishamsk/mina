@@ -275,8 +275,9 @@ export const useTransactionBrowserPage = ({
     previousKey.current = mountedKey;
   }, [editKey, mountedKey]);
   const afterRefresh = useCallback(
-    async (refresh: Promise<void>) => {
-      await refresh;
+    (refresh: Promise<void>) => {
+      // The refresh starts this key synchronously. Other widgets own their errors.
+      void refresh.catch(() => undefined);
       return new Promise<TransactionListSnapshot | null | undefined>(
         (resolve) =>
           whenSettled(
@@ -295,17 +296,10 @@ export const useTransactionBrowserPage = ({
     anchorDate && currentPage
       ? transactionPageFromOffset(currentPage.offset, pageSize)
       : page;
-  const displayedAnchor = useMemo(() => {
-    if (
-      !landing ||
-      !currentPage ||
-      currentPage.generation <= (landing.before ?? 0)
-    )
-      return;
-    return displayedPage === page
+  const displayedAnchor =
+    landing && currentPage && currentPage.generation > (landing.before ?? 0)
       ? landing
-      : { ...landing, page: displayedPage };
-  }, [landing, currentPage, displayedPage, page]);
+      : undefined;
 
   // A failed action refresh must never offer the old row's actions again.
   const [actionRead, setActionRead] = useState<{
