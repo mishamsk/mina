@@ -35,6 +35,8 @@ type widgetKind struct {
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
+	// providesPeriod marks a window that reads.period may name.
+	providesPeriod bool
 }
 
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
@@ -83,10 +85,11 @@ var widgetKinds = map[string]*widgetKind{
 		decode: decodeEmptyConfig, takes: headingFields,
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
-	controlsKind: {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
-	"divider":    {decode: decodeEmptyConfig},
+	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
+	"divider":        {decode: decodeEmptyConfig},
 	"flow_report": {
-		decode: decodeFlowReportConfig, takes: headingFields,
+		decode: decodeFlowReportConfig, takes: slices.Concat(headingFields, []string{"reads"}),
 		inherits:  []string{entityCategory, entityTag},
 		fixedHint: "fix its selection with its include and exclude Category and Tag selectors",
 	},
@@ -119,6 +122,16 @@ func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, e
 	return emptyConfig{}, nil
 }
 
+var periodFields = []string{"grain", "period_count", "anchor_date"}
+
+// A control stores just the window of a report request, including its save-only anchor check.
+func decodePeriodConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+	if err := config.only(periodFields...); err != nil {
+		return nil, err
+	}
+	return decodeFlowReportConfig(config, scope, now)
+}
+
 // flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
 type flowReportConfig struct {
 	anchor *values.CivilDate
@@ -126,8 +139,8 @@ type flowReportConfig struct {
 }
 
 func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetConfig, error) {
-	keys := []string{"breakdown", "grain", "period_count", "anchor_date", "named_series_count",
-		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"}
+	keys := slices.Concat(periodFields, []string{"breakdown", "named_series_count",
+		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"})
 	var input dataaggregates.ReportConfigurationInput
 	decoded := flowReportConfig{}
 	if scope == nil {

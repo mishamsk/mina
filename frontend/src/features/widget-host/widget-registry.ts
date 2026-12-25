@@ -11,6 +11,7 @@ import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
 import { TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { PeriodControlWidget } from "@/features/period-control";
 import { RecurringListWidget } from "@/features/recurring";
 import { SqlWidget } from "@/features/sql-widget";
 import { TagListWidget } from "@/features/tags";
@@ -41,9 +42,14 @@ export const widgetRegistry: WidgetRegistry = {
   markdown: MarkdownWidget,
   month_pulse: MonthPulseWidget,
   member_list: MemberListWidget,
+  period_control: PeriodControlWidget,
   recurring_list: RecurringListWidget,
   sql: SqlWidget,
   tag_list: TagListWidget,
   template_list: TemplateListWidget,
   transactions: TransactionsWidget,
 };
+
+/** A row moved to the compact Controls sheet reserves no place in a shared row or the header band. */
+export const widgetPlacement = (kind: WidgetKind) =>
+  widgetRegistry[kind] === ControlsWidget ? "compact-shell:hidden" : undefined;

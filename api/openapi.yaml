@@ -7893,6 +7893,7 @@ components:
         - $ref: "#/components/schemas/MarkdownPageWidget"
         - $ref: "#/components/schemas/DividerPageWidget"
         - $ref: "#/components/schemas/ControlsPageWidget"
+        - $ref: "#/components/schemas/PeriodControlPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict."
       oneOf:
@@ -8007,7 +8008,7 @@ components:
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -8123,6 +8124,57 @@ components:
         - narrow
         - wide
       x-enum-varnames: [PageWidgetWidthFull, PageWidgetWidthNarrow, PageWidgetWidthWide]
+    PeriodControlPageWidget:
+      type: object
+      additionalProperties: false
+      description: Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - period_control
+          x-enum-varnames: [PeriodControlPageWidgetKindPeriodControl]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        area:
+          type: string
+          enum: [header]
+          x-enum-varnames: [PeriodControlPageWidgetAreaHeader]
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/PeriodControlWidgetConfig"
+    PeriodControlWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: Starting report window. Defaults to 12 months through the current month.
+      properties:
+        grain:
+          $ref: "#/components/schemas/HouseholdFlowGrain"
+        period_count:
+          type: integer
+          minimum: 3
+          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+        anchor_date:
+          type: string
+          format: date
+          description: Date whose month or year is the final visible period; cannot be in the future when saved.
+    PageWidgetReads:
+      type: object
+      additionalProperties: false
+      description: The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+      required: [period]
+      properties:
+        period:
+          $ref: "#/components/schemas/PageWidgetID"
     FlowReportPageWidget:
       type: object
       additionalProperties: false
@@ -8147,6 +8199,8 @@ components:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
+        reads:
+          $ref: "#/components/schemas/PageWidgetReads"
         config:
           $ref: "#/components/schemas/FlowReportWidgetConfig"
     BalancesPageWidget:

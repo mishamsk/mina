@@ -1,15 +1,13 @@
 import { Slider } from "radix-ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import type {
   AccountingHistoryRange,
   HouseholdFlowDataset,
   HouseholdFlowSelection,
 } from "@/api";
-import { apiErrorMessage, fetchAccountingHistoryRange } from "@/api";
 import { Button } from "@/components/ui/button";
-import { transactionEntrySavedEvent } from "@/features/ledger";
-import { localYearMonth } from "@/utils/date";
+import { cn } from "@/lib/utils";
 
 export const monthLabel = (value: string, long = false): string => {
   const [year = "0", month = "1"] = value.split("-");
@@ -43,63 +41,46 @@ const ordinalPeriod = (
   return `${year}-${String(month).padStart(2, "0")}`;
 };
 
-const anchorDateFromPeriod = (value: string): string =>
+export const anchorDateFromPeriod = (value: string): string =>
   value.length === 4 ? `${value}-01-01` : `${value}-01`;
 
+export type PeriodWindow = Pick<
+  HouseholdFlowSelection,
+  "grain" | "periodCount" | "anchorDate"
+>;
+
+export const defaultCount = (grain: PeriodWindow["grain"]) =>
+  grain === "month" ? 12 : 6;
+
 export const FlowWindowControl = ({
-  acceptedAnchor,
-  dataset,
+  endDate,
+  inline,
   historyRange,
   onSelectionChange,
   selection,
 }: {
-  readonly acceptedAnchor?: string;
-  readonly dataset: HouseholdFlowDataset;
+  readonly endDate: string;
+  readonly inline?: boolean;
   readonly historyRange: AccountingHistoryRange;
-  readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
-  readonly selection: HouseholdFlowSelection;
+  readonly onSelectionChange: (next: PeriodWindow) => void;
+  readonly selection: PeriodWindow;
 }) => {
-  const grain = dataset.configuration.grain;
+  const { grain, periodCount, anchorDate } = selection;
   const minimumSteps = grain === "month" ? 5 : 2;
-  const rangeStart = periodOrdinal(
-    grain === "month"
-      ? historyRange.start_date.slice(0, 7)
-      : historyRange.start_date.slice(0, 4),
-    grain,
-  );
-  const domainEnd = periodOrdinal(
-    grain === "month"
-      ? historyRange.end_date.slice(0, 7)
-      : historyRange.end_date.slice(0, 4),
-    grain,
-  );
-  const selectedStart = periodOrdinal(
-    dataset.periods[0]?.label ?? dataset.configuration.anchor_period,
-    grain,
-  );
-  const selectedEnd = periodOrdinal(dataset.configuration.anchor_period, grain);
+  const rangeStart = periodOrdinal(historyRange.start_date, grain);
+  const domainEnd = periodOrdinal(historyRange.end_date, grain);
+  const selectedEnd = periodOrdinal(anchorDate ?? endDate, grain);
+  const selectedStart = selectedEnd - periodCount + 1;
   const domainStart = Math.min(
     rangeStart,
     selectedStart,
     domainEnd - minimumSteps,
   );
-  // During a drag only the thumbs have a draft. It is cleared in the bubbling
-  // pointer-up handler that runs just before Radix commits, so the commit still
-  // sees the dragged values. Released drags and keyboard commits then follow the
-  // outstanding selection until the server accepts or rejects it. The draft holds
-  // period ordinals, so history bounds arriving mid-drag keep its calendar dates.
+  // A draft holds calendar periods so a change in history bounds preserves its dates until Radix commits.
   const [drag, setDrag] = useState<[number, number]>();
-  const endPeriod =
-    selection.grain === grain && selection.anchorDate
-      ? periodOrdinal(selection.anchorDate, grain)
-      : selectedEnd;
-  const startPeriod =
-    selection.grain === grain
-      ? endPeriod - selection.periodCount + 1
-      : selectedStart;
   const selectedWindow: [number, number] = [
-    startPeriod - domainStart,
-    endPeriod - domainStart,
+    selectedStart - domainStart,
+    selectedEnd - domainStart,
   ];
   const windowValue: [number, number] = drag
     ? [drag[0] - domainStart, drag[1] - domainStart]
@@ -110,13 +91,6 @@ export const FlowWindowControl = ({
   ];
   const maximumSteps = grain === "month" ? 23 : undefined;
   const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
-
-  const updateStructure = (changes: Partial<HouseholdFlowSelection>): void =>
-    onSelectionChange({
-      ...selection,
-      ...changes,
-      excludedContributorIds: [],
-    });
 
   const boundedWindow = (nextValue: number[]): [number, number] => {
     const [rawStart = 0, rawEnd = minimumSteps] = nextValue;
@@ -130,7 +104,12 @@ export const FlowWindowControl = ({
   };
 
   return (
-    <div className="mt-3 grid items-end gap-4 border-t-2 border-[var(--border-ink)] pt-3 @xl:grid-cols-[auto_minmax(0,1fr)]">
+    <div
+      className={cn(
+        "grid items-end gap-4 @xl:grid-cols-[auto_minmax(0,1fr)]",
+        inline && "mt-3 border-t-2 border-[var(--border-ink)] pt-3",
+      )}
+    >
       <div>
         <span className="font-heading block text-xs font-semibold uppercase">
           Grain
@@ -146,14 +125,15 @@ export const FlowWindowControl = ({
               key={nextGrain}
               aria-pressed={selection.grain === nextGrain}
               className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              onClick={() =>
-                updateStructure({
-                  grain: nextGrain,
-                  periodCount: nextGrain === "month" ? 12 : 6,
-                  trend:
-                    nextGrain === "month" ? "rolling_average" : "rolling_sum",
-                })
-              }
+              onClick={() => {
+                const count = defaultCount(nextGrain);
+                if (grain !== nextGrain || count !== periodCount)
+                  onSelectionChange({
+                    grain: nextGrain,
+                    periodCount: count,
+                    anchorDate,
+                  });
+              }}
               size="xs"
               type="button"
               variant="outline"
@@ -200,10 +180,11 @@ export const FlowWindowControl = ({
             if (start === selectedWindow[0] && end === selectedWindow[1]) {
               return;
             }
-            updateStructure({
+            onSelectionChange({
+              grain,
               anchorDate:
                 domainStart + end === selectedEnd
-                  ? acceptedAnchor
+                  ? anchorDate
                   : anchorDateFromPeriod(
                       ordinalPeriod(domainStart + end, grain),
                     ),
@@ -228,54 +209,4 @@ export const FlowWindowControl = ({
       </div>
     </div>
   );
-};
-
-export const useHistoryRange = (dataset: HouseholdFlowDataset) => {
-  const [historyRange, setHistoryRange] = useState<AccountingHistoryRange>(
-    () => ({
-      start_date: anchorDateFromPeriod(
-        dataset.periods[0]?.label ?? dataset.configuration.anchor_period,
-      ),
-      end_date: anchorDateFromPeriod(dataset.configuration.anchor_period),
-    }),
-  );
-  const [historyRangeErrorMessage, setHistoryRangeErrorMessage] =
-    useState<string>();
-  const historyRangeGeneration = useRef(0);
-
-  const requestHistoryRange = useCallback(async (): Promise<void> => {
-    const generation = ++historyRangeGeneration.current;
-    const result = await fetchAccountingHistoryRange();
-    if (generation !== historyRangeGeneration.current) return;
-    if (result.data) {
-      setHistoryRangeErrorMessage(undefined);
-      setHistoryRange(result.data);
-      return;
-    }
-    setHistoryRangeErrorMessage(
-      apiErrorMessage(
-        result.error,
-        "The full accounting history range could not be loaded.",
-      ),
-    );
-  }, []);
-
-  // History grows with the calendar, so a new local month rereads the bounds.
-  const month = localYearMonth();
-  useEffect(() => {
-    const refresh = () => void requestHistoryRange();
-    refresh();
-    window.addEventListener(transactionEntrySavedEvent, refresh);
-    return () => {
-      window.removeEventListener(transactionEntrySavedEvent, refresh);
-      historyRangeGeneration.current += 1;
-    };
-  }, [requestHistoryRange, month]);
-
-  return {
-    historyRange,
-    historyRangeErrorMessage,
-    requestHistoryRange,
-    setHistoryRangeErrorMessage,
-  };
 };

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useMemo } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import type {
   EntityOverviewRequest,
-  HouseholdFlowDataset,
   HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
@@ -13,11 +12,11 @@ import {
   householdFlowSelectionFromDataset,
   householdFlowSelectionQuery,
 } from "@/api";
+import { periodWindow, usePeriodWindow } from "@/features/period-control";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
   clearHouseholdFlowWidgetSessions,
-  getLoadedPageWidgets,
-  getLoadedWidgetResourceKeys,
+  getPagesSnapshot,
   getWidgetResource,
   getWidgetsSnapshot,
   type HouseholdFlowSnapshot,
@@ -51,11 +50,6 @@ const queryEntries = (query: HouseholdFlowReportQuery) =>
 export const householdFlowRequestKey = (
   query: HouseholdFlowReportQuery,
 ): string => JSON.stringify(queryEntries(query));
-
-export const householdFlowQueryFromKey = (
-  key: string,
-): HouseholdFlowReportQuery =>
-  Object.fromEntries(JSON.parse(key) as [string, unknown][]);
 
 /** An entity as `[entity_kind, scope_kind, id or path]`, or null for the household. */
 const entityKey = (entity: ResolvedScope | undefined) =>
@@ -159,33 +153,38 @@ const loadFlowRead = async (read: FlowRead): Promise<void> => {
   }
 };
 
-/**
- * Overview reads a mounted report shows, with how many show each. Mutation refresh reloads them, and one
- * that no mounted widget shows any more is dropped, so the next visit reads fresh.
- */
-const shownOverviews = new Map<string, { read: FlowRead; count: number }>();
+/** Release a bound snapshot with its last viewer so each visit starts fresh. */
+const shownOverviews = new Map<string, number>();
 
 /** One shared read: the first mounted consumer loads it, the others wait on it, and each may retry it. */
-const useFlowRead = (read: FlowRead) => {
+const useFlowRead = (read: FlowRead, enabled: boolean) => {
   const key = flowReadKey(read);
   const view = useWidgetResourceView("householdFlow", key);
   const month = localYearMonth();
   const currentRead = useEffectEvent(() => read);
-  const overview = read.entity !== undefined;
+  const overview = enabled && read.entity !== undefined;
 
-  useEffect(() => {
-    if (widgetResourceNeedsLoad("householdFlow", key))
+  const previous = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const changed = previous.current !== undefined && previous.current !== key;
+    previous.current = key;
+    if (
+      widgetResourceNeedsLoad("householdFlow", key) ||
+      (changed && !getWidgetResource("householdFlow", key).loading)
+    )
       void loadFlowRead(currentRead());
-  }, [key, month]);
+  }, [key, month, enabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!overview) return;
-    const shown = shownOverviews.get(key) ?? { read: currentRead(), count: 0 };
-    shown.count += 1;
-    shownOverviews.set(key, shown);
+    shownOverviews.set(key, (shownOverviews.get(key) ?? 0) + 1);
     return () => {
-      shown.count -= 1;
-      if (shown.count > 0) return;
+      const remaining = (shownOverviews.get(key) ?? 1) - 1;
+      if (remaining > 0) {
+        shownOverviews.set(key, remaining);
+        return;
+      }
       shownOverviews.delete(key);
       invalidateWidgetResource("householdFlow", key);
     };
@@ -194,263 +193,203 @@ const useFlowRead = (read: FlowRead) => {
   return { ...view, retry: () => loadFlowRead(read) };
 };
 
-/** Counts entity report visits; each new session of an entity report starts one. */
-let flowVisits = 0;
+type WindowQuery = NonNullable<ReturnType<typeof periodWindow>>;
 
-/** Whether a session belongs to this configuration and entity. */
-const sessionMatches = (
-  session: HouseholdFlowWidgetSession,
+/** Apply the same ranking and trend rules to an inline change and to a resolved control. */
+const changeWindow = (
   config: HouseholdFlowReportQuery,
-  entity: ResolvedScope | undefined,
-): boolean =>
-  householdFlowRequestKey(session.config) === householdFlowRequestKey(config) &&
-  sameEntity(session.entity, entity);
-
-type FlowResources = ReturnType<
-  typeof getWidgetsSnapshot
->["resources"]["householdFlow"];
-
-const commitFlowSelection = (
-  widgetKey: string,
-  config: HouseholdFlowReportQuery,
-  entity: ResolvedScope | undefined,
-  visit: number | undefined,
-  snapshot: HouseholdFlowSnapshot,
-  anchorDate: string | undefined,
-  before: FlowResources,
-  sourceKey?: string,
+  previous: HouseholdFlowReportQuery,
+  next: HouseholdFlowReportQuery,
 ) => {
-  const session = getWidgetsSnapshot().householdFlowSessions[widgetKey];
-  // A response for a replaced definition or entity leaves the replacement's session alone, and one an entity report
-  // requested in an earlier visit is dropped.
+  const grain = next.grain ?? "month";
+  const changedGrain = grain !== (previous.grain ?? "month");
   if (
-    session
-      ? !sessionMatches(session, config, entity) || session.visit !== visit
-      : entity !== undefined
-  ) {
-    return;
-  }
-  const controls = householdFlowSelectionQuery(
-    householdFlowSelectionFromDataset(snapshot.dataset, {
-      anchor_date: anchorDate,
-    }),
-  );
-  const read = { entity, query: householdFlowWidgetQuery(config, controls) };
-  const key = flowReadKey(read);
-  const destination = getWidgetResource("householdFlow", key);
-  const sourceRefreshed =
-    sourceKey !== undefined &&
-    getWidgetResource("householdFlow", sourceKey).generation !==
-      before[sourceKey]?.generation;
-  // Follow the chosen controls, but never publish old totals over a newer read.
-  // The accepted key may differ from the requested one after exclusions clear.
-  if (
-    !destination.loading &&
-    destination.generation === (before[key]?.generation ?? 0)
-  ) {
-    setWidgetResource("householdFlow", key, snapshot);
-    // A refresh landed during the request, so the shown response is reread in place.
-    if (sourceRefreshed) void loadFlowRead(read);
-  }
-  setHouseholdFlowWidgetSession(widgetKey, {
-    config,
-    controls,
-    displayed: snapshot.dataset,
-    entity,
-    visit,
-  });
+    !changedGrain &&
+    previous.period_count === next.period_count &&
+    previous.anchor_date === next.anchor_date
+  )
+    return next;
+  return {
+    ...next,
+    excluded_contributor_id: [],
+    trend: changedGrain
+      ? (config.trend ??
+        (grain === "month" ? "rolling_average" : "rolling_sum"))
+      : next.trend,
+  };
 };
 
-/** Configuration key of every flow widget in a loaded page definition, by widget state key. */
-const loadedFlowWidgetConfigKeys = (): ReadonlyMap<string, string> =>
-  new Map(
-    getLoadedPageWidgets().flatMap(({ pageId, widget }) =>
-      widget.kind === "flow_report"
-        ? [
-            [
-              widgetStateKey(pageId, widget.id),
-              householdFlowRequestKey(widget.config),
-            ] as const,
-          ]
-        : [],
-    ),
-  );
+const requestFor = (
+  config: HouseholdFlowReportQuery,
+  session: HouseholdFlowWidgetSession | undefined,
+  window: WindowQuery | undefined,
+) => {
+  const request = session?.request ?? config;
+  if (!window) return request;
+  const next = { ...request, ...window };
+  return session ? changeWindow(config, request, next) : next;
+};
 
-/**
- * Mutation refresh fan-out: reloads each flow widget's loaded request and every overview a mounted widget shows, and
- * never bootstraps one. Sessions of widgets that a replaced, failed or deleted page definition no longer holds with the
- * same configuration retire.
- */
+/** Refresh the requested selections, including failed first reads. */
 export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
-  const loadedWidgets = loadedFlowWidgetConfigKeys();
-  const loaded = new Set(getLoadedWidgetResourceKeys("householdFlow"));
   const reads = new Map<string, FlowRead>();
   const retired: string[] = [];
-  const keep = (read: FlowRead) => {
-    const key = flowReadKey(read);
-    if (loaded.has(key)) reads.set(key, read);
-  };
   for (const [widgetKey, session] of Object.entries(
     getWidgetsSnapshot().householdFlowSessions,
   )) {
-    if (
-      loadedWidgets.get(widgetKey) !== householdFlowRequestKey(session.config)
-    ) {
+    if (!getPagesSnapshot().records[session.pageId]?.record) {
       retired.push(widgetKey);
       continue;
     }
-    keep({
-      entity: session.entity,
-      query: householdFlowWidgetQuery(session.config, session.controls),
-    });
+    const window = session.period
+      ? periodWindow(session.pageId, session.period)
+      : undefined;
+    if (session.period && !window) continue;
+    const query = requestFor(session.config, session, window);
+    if (
+      householdFlowRequestKey(query) !==
+      householdFlowRequestKey(session.request)
+    )
+      setHouseholdFlowWidgetSession(widgetKey, { ...session, request: query });
+    const read = { entity: session.entity, query };
+    reads.set(flowReadKey(read), read);
   }
-  for (const { read } of shownOverviews.values()) keep(read);
   clearHouseholdFlowWidgetSessions(retired);
-  for (const key of loaded) {
+  for (const key of Object.keys(getWidgetsSnapshot().resources.householdFlow)) {
     if (!reads.has(key)) invalidateWidgetResource("householdFlow", key);
   }
-  await Promise.all([...reads.values()].map((read) => loadFlowRead(read)));
+  await Promise.all([...reads.values()].map(loadFlowRead));
 };
 
-/**
- * Loads one flow widget's report, for the household or the Category or Tag `entity`. Control changes become session
- * state keyed by `widgetKey`; a reload returns to `config`, and so does a new visit for an entity report.
- */
+/** Every selection is a keyed read. Only that key can replace the session's displayed result. */
 export const useHouseholdFlowWidget = (
-  widgetKey: string,
+  pageId: string,
+  widgetId: string,
   config: HouseholdFlowReportQuery,
   entity?: ResolvedScope,
 ) => {
-  const session = useHouseholdFlowWidgetSession(widgetKey);
-  const configKey = householdFlowRequestKey(config);
-  const sameConfig =
-    session !== undefined && sessionMatches(session, config, entity);
-  const query = householdFlowWidgetQuery(
-    config,
-    sameConfig ? session.controls : undefined,
-  );
-  const visit = sameConfig ? session.visit : undefined;
-  const queryKey = householdFlowRequestKey(query);
-  const requestKey = flowReadKey({ entity, query });
-  const view = useFlowRead({ entity, query });
-
-  // Refresh finds loaded flow widgets through their sessions.
-  useEffect(() => {
-    if (!sameConfig) {
-      setHouseholdFlowWidgetSession(widgetKey, {
-        config,
-        controls: undefined,
-        entity,
-        visit: entity ? ++flowVisits : undefined,
-      });
-    }
-  }, [config, entity, sameConfig, widgetKey]);
-
-  // An entity report keeps its selection for the visit only.
-  const bound = entity !== undefined;
-  useEffect(() => {
-    if (!bound) return;
-    return () => clearHouseholdFlowWidgetSessions([widgetKey]);
-  }, [bound, widgetKey]);
-
-  const loadSelection = useCallback(
-    async (selection: HouseholdFlowSelection) => {
-      const before = getWidgetsSnapshot().resources.householdFlow;
-      const result = await fetchFlowRead({
-        entity,
-        query: householdFlowWidgetQuery(
-          config,
-          householdFlowSelectionQuery(selection),
-        ),
-      });
-      return {
-        data: result.data?.dataset,
-        error: result.error,
-        commit: (dataset: HouseholdFlowDataset) =>
-          commitFlowSelection(
-            widgetKey,
-            config,
-            entity,
-            visit,
-            { dataset },
-            selection.anchorDate,
-            before,
-            requestKey,
-          ),
-      };
-    },
-    [config, entity, visit, widgetKey, requestKey],
-  );
-
-  // Each widget compares a settled report with the one it last displayed or accepted. A newly opened widget has none,
-  // so its saved selection stands as on reload. When the window or CPI disclosure moved under its exclusions, the
-  // report controller requests the same selection with none excluded, like any control change; otherwise the report
-  // becomes the displayed one.
-  const dataset = view.snapshot?.dataset;
-  const controls = sameConfig ? session.controls : undefined;
-  const displayed = sameConfig ? session.displayed : undefined;
-  const changed =
-    sameConfig &&
-    dataset !== undefined &&
-    !view.loading &&
-    displayed !== dataset
-      ? dataset
+  const widgetKey = widgetStateKey(pageId, widgetId);
+  const binding = usePeriodWindow(pageId);
+  const { period, window, waiting } = binding;
+  const stored = useHouseholdFlowWidgetSession(widgetKey);
+  const session =
+    stored &&
+    stored.period === period &&
+    sameEntity(stored.entity, entity) &&
+    householdFlowRequestKey(stored.config) === householdFlowRequestKey(config)
+      ? stored
       : undefined;
-  const staleExclusionReset = useMemo(
-    () =>
-      changed &&
-      displayed &&
-      changed.configuration.excluded_contributor_ids.length > 0 &&
-      rankedUniverseChanged(displayed, changed)
-        ? {
-            ...householdFlowSelectionFromDataset(
-              changed,
-              householdFlowQueryFromKey(queryKey),
-            ),
-            excludedContributorIds: [],
-          }
-        : undefined,
-    [changed, displayed, queryKey],
-  );
-  useEffect(() => {
-    if (changed && !staleExclusionReset) {
-      setHouseholdFlowWidgetSession(widgetKey, {
-        config,
-        controls,
-        displayed: changed,
-        entity,
-        visit,
-      });
+  const query = requestFor(config, session, window);
+  const read = { entity, query };
+  const key = flowReadKey(read);
+  const view = useFlowRead(read, !waiting);
+  const displayed = session?.displayed;
+  const select = (request: HouseholdFlowReportQuery) =>
+    setHouseholdFlowWidgetSession(widgetKey, {
+      pageId,
+      config,
+      entity,
+      period,
+      request,
+      displayed,
+    });
+
+  // Read the live generation after useFlowRead starts any load for this selection.
+  useLayoutEffect(() => {
+    if (waiting) return;
+    const resource = getWidgetResource("householdFlow", key);
+    const dataset = resource.snapshot?.dataset;
+    const current = {
+      pageId,
+      config,
+      entity,
+      period,
+      request: query,
+      displayed,
+    };
+    if (
+      dataset &&
+      !resource.loading &&
+      !resource.errorMessage &&
+      displayed?.dataset !== dataset
+    ) {
+      if (
+        displayed &&
+        dataset.configuration.excluded_contributor_ids.length &&
+        rankedUniverseChanged(displayed.dataset, dataset)
+      ) {
+        setHouseholdFlowWidgetSession(widgetKey, {
+          ...current,
+          request: { ...query, excluded_contributor_id: [] },
+        });
+      } else {
+        setHouseholdFlowWidgetSession(widgetKey, {
+          ...current,
+          displayed: { dataset, request: query },
+        });
+      }
+    } else if (
+      !session ||
+      householdFlowRequestKey(session.request) !==
+        householdFlowRequestKey(query)
+    ) {
+      setHouseholdFlowWidgetSession(widgetKey, current);
     }
   }, [
-    changed,
+    pageId,
     config,
-    controls,
+    displayed,
     entity,
-    staleExclusionReset,
-    visit,
+    key,
+    period,
+    query,
+    session,
+    view.snapshot,
+    view.loading,
+    view.errorMessage,
+    waiting,
     widgetKey,
   ]);
 
-  // Nominal stays available when a Real report fails before any dataset shows its toggle.
-  const showNominal = () =>
-    setHouseholdFlowWidgetSession(widgetKey, {
-      config,
-      controls: {
-        ...(sameConfig ? session.controls : undefined),
-        excluded_contributor_id: [],
-        inflation_adjustment: "none",
-      },
-      entity,
-      visit,
-    });
+  const bound = entity !== undefined;
+  useLayoutEffect(() => {
+    if (bound) return () => clearHouseholdFlowWidgetSessions([widgetKey]);
+  }, [bound, widgetKey]);
 
+  const loadSelection = (selection: HouseholdFlowSelection) => {
+    const next = householdFlowWidgetQuery(
+      config,
+      householdFlowSelectionQuery(selection),
+    );
+    const previous = displayed
+      ? householdFlowSelectionQuery(
+          householdFlowSelectionFromDataset(
+            displayed.dataset,
+            displayed.request,
+          ),
+        )
+      : query;
+    select(
+      window ? { ...next, ...window } : changeWindow(config, previous, next),
+    );
+  };
   return {
     ...view,
     query,
-    reportKey: JSON.stringify([widgetKey, configKey, entityKey(entity)]),
+    displayed: waiting ? undefined : displayed,
+    following: period !== undefined,
     loadSelection,
-    showNominal,
-    staleExclusionReset,
+    errorMessage: waiting ? binding.errorMessage : view.errorMessage,
+    notFound: !waiting && view.notFound,
+    retry: waiting ? binding.retry : view.retry,
+    canShowNominal:
+      !waiting && !displayed && query.inflation_adjustment === "cpi",
+    showNominal: () =>
+      select({
+        ...query,
+        excluded_contributor_id: [],
+        inflation_adjustment: "none",
+        inflation_base_period: undefined,
+      }),
   };
 };

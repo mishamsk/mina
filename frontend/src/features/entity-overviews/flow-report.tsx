@@ -1,13 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
-import { Eye, EyeOff, Minus, Plus, Reload } from "pixelarticons/react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Eye, EyeOff, Minus, Plus } from "pixelarticons/react";
+import { useId, useMemo } from "react";
 import { Link } from "react-router";
 import {
   Bar,
@@ -27,7 +20,7 @@ import type {
   HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
-import { apiErrorMessage, householdFlowSelectionFromDataset } from "@/api";
+import { householdFlowSelectionFromDataset } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,13 +39,13 @@ import {
 } from "@/components/ui/select";
 import { formatDecimalAmount } from "@/features/ledger";
 import {
+  anchorDateFromPeriod,
   FlowWindowControl,
   monthLabel,
   periodLabel,
   useHistoryRange,
 } from "@/features/period-control";
 
-import { fetchFlowReportForDisplayed } from "./flow-report-refetch";
 import {
   type InflationIndexReadinessState,
   useInflationIndexReadiness,
@@ -653,7 +646,6 @@ const InflationAdjustmentControl = ({
 };
 
 const FlowChart = ({
-  acceptedAnchor,
   dataset,
   historyRange,
   onRetryReadiness,
@@ -661,9 +653,8 @@ const FlowChart = ({
   readiness,
   selection,
 }: {
-  readonly acceptedAnchor?: string;
   readonly dataset: HouseholdFlowDataset;
-  readonly historyRange: AccountingHistoryRange;
+  readonly historyRange?: AccountingHistoryRange;
   readonly onRetryReadiness: () => void;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
   readonly readiness: InflationIndexReadinessState;
@@ -943,15 +934,18 @@ const FlowChart = ({
           />
         </ComposedChart>
       </ChartContainer>
-      {/* A change of displayed grain remounts the window control, discarding a drag draft counted in the other grain. */}
-      <FlowWindowControl
-        key={dataset.configuration.grain}
-        acceptedAnchor={acceptedAnchor}
-        dataset={dataset}
-        historyRange={historyRange}
-        onSelectionChange={onSelectionChange}
-        selection={selection}
-      />
+      {historyRange && (
+        <FlowWindowControl
+          inline
+          key={selection.grain}
+          endDate={anchorDateFromPeriod(dataset.configuration.anchor_period)}
+          historyRange={historyRange}
+          onSelectionChange={(next) =>
+            onSelectionChange({ ...selection, ...next })
+          }
+          selection={selection}
+        />
+      )}
       <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {dataset.excluded_activity.adjustment_transaction_count > 0 ? (
           <span>
@@ -970,110 +964,56 @@ const FlowChart = ({
   );
 };
 
-interface FlowReportLoadResult {
-  readonly data?: HouseholdFlowDataset;
-  readonly commit: (dataset: HouseholdFlowDataset) => void;
-  readonly error?: unknown;
-}
-
-type FlowReportLoader = (
-  selection: HouseholdFlowSelection,
-) => Promise<FlowReportLoadResult>;
-
-/**
- * Latest control request per report key. A response still commits after the
- * report unmounts, so a selection survives navigation, unless a newer request
- * for the same report superseded it.
- */
-const reportRequestGenerations = new Map<string, number>();
-
-const FlowReportController = ({
+export const FlowReportVisualization = ({
   categoriesUnavailable,
   dataset,
-  load,
-  onRetryReadiness,
-  readiness,
-  reportKey,
+  displayedRequest,
+  following,
+  load: requestReport,
+  pending,
+  failed,
   request,
-  staleExclusionReset,
 }: {
-  readonly categoriesUnavailable: boolean;
+  readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
-  readonly load: FlowReportLoader;
-  readonly request?: HouseholdFlowReportQuery;
-  readonly onRetryReadiness: () => void;
-  readonly readiness: InflationIndexReadinessState;
-  readonly reportKey: string;
-  readonly staleExclusionReset?: HouseholdFlowSelection;
+  readonly displayedRequest?: HouseholdFlowReportQuery;
+  readonly following: boolean;
+  readonly load: (selection: HouseholdFlowSelection) => void;
+  readonly pending: boolean;
+  readonly failed: boolean;
+  readonly request: HouseholdFlowReportQuery;
 }) => {
+  const { state: readiness, retry: onRetryReadiness } =
+    useInflationIndexReadiness();
+  const history = useHistoryRange(!following);
   const displayedSelection = householdFlowSelectionFromDataset(
     dataset,
-    request,
+    displayedRequest,
   );
-  const [pending, setPending] = useState<HouseholdFlowSelection>();
-  const selection = pending ?? displayedSelection;
-  const [errorMessage, setErrorMessage] = useState<string>();
-  const {
-    historyRange,
-    historyRangeErrorMessage,
-    requestHistoryRange,
-    setHistoryRangeErrorMessage,
-  } = useHistoryRange(dataset);
-  const failedSelection = useRef<
-    | { selection: HouseholdFlowSelection; basis: HouseholdFlowDataset }
-    | undefined
-  >(undefined);
-
-  const requestReport = useCallback(
-    async (next: HouseholdFlowSelection, basis = dataset): Promise<void> => {
-      const generation = (reportRequestGenerations.get(reportKey) ?? 0) + 1;
-      reportRequestGenerations.set(reportKey, generation);
-      setPending(next);
-      setErrorMessage(undefined);
-      failedSelection.current = undefined;
-      const result = await fetchFlowReportForDisplayed(
-        basis,
-        next,
-        load,
-        (data) => data,
-      );
-      if (reportRequestGenerations.get(reportKey) !== generation) return;
-      setPending(undefined);
-      if (!result.data) {
-        failedSelection.current = { selection: next, basis };
-        setErrorMessage(
-          apiErrorMessage(
-            result.error,
-            "The flow report could not be refreshed.",
-          ),
-        );
-        return;
-      }
-      result.commit(result.data);
-    },
-    [dataset, load, reportKey],
-  );
-
-  // Exclusions outlived their ranked window: clear them like any control change, so a newer selection wins and a
-  // failure shows its error and Retry.
-  useEffect(() => {
-    // Only this reset's own failure waits for Retry; an unrelated failed control does not block it.
-    if (
-      !staleExclusionReset ||
-      pending ||
-      (errorMessage &&
-        failedSelection.current?.selection === staleExclusionReset)
-    ) {
-      return;
-    }
-    let active = true;
-    queueMicrotask(() => {
-      if (active) void requestReport(staleExclusionReset);
-    });
-    return () => {
-      active = false;
-    };
-  }, [errorMessage, pending, requestReport, staleExclusionReset]);
+  const selection: HouseholdFlowSelection =
+    failed && !following
+      ? displayedSelection
+      : {
+          breakdown: request.breakdown ?? displayedSelection.breakdown,
+          grain: request.grain ?? displayedSelection.grain,
+          periodCount: request.period_count ?? displayedSelection.periodCount,
+          anchorDate: request.anchor_date,
+          inflationAdjustment:
+            request.inflation_adjustment ??
+            displayedSelection.inflationAdjustment,
+          namedSeriesCount:
+            request.named_series_count ?? displayedSelection.namedSeriesCount,
+          trend: request.trend ?? displayedSelection.trend,
+          excludedContributorIds:
+            request.excluded_contributor_id ??
+            displayedSelection.excludedContributorIds,
+        };
+  const historyRange = history.snapshot ?? {
+    start_date: anchorDateFromPeriod(
+      dataset.periods[0]?.label ?? dataset.configuration.anchor_period,
+    ),
+    end_date: anchorDateFromPeriod(dataset.configuration.anchor_period),
+  };
 
   // A stored exclusion may name a series the dataset does not return.
   const includedCount = dataset.breakdown.filter(
@@ -1092,33 +1032,6 @@ const FlowReportController = ({
     selection.namedSeriesCount !== displayedSelection.namedSeriesCount;
   return (
     <div className="space-y-3" data-testid="flow-report-visualization">
-      {errorMessage ? (
-        <div
-          className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3"
-          data-testid="flow-report-error"
-          role="alert"
-        >
-          <div>
-            <p className="text-destructive font-semibold">
-              Flow report could not be refreshed.
-            </p>
-            <p className="text-muted-foreground mt-1 text-xs">{errorMessage}</p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              void requestReport(
-                failedSelection.current?.selection ?? selection,
-                failedSelection.current?.basis,
-              )
-            }
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        </div>
-      ) : null}
       {pending ? (
         <span className="sr-only" role="status">
           Updating report…
@@ -1126,33 +1039,34 @@ const FlowReportController = ({
       ) : null}
       <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
         <BreakdownControl
-          categoriesUnavailable={categoriesUnavailable}
+          categoriesUnavailable={
+            categoriesUnavailable ??
+            dataset.configuration.scope?.categories_available === false
+          }
           dataset={dataset}
           disabled={contributorActionsDisabled}
           excludedContributorIds={selection.excludedContributorIds}
           onExcludedChange={(excludedContributorIds) =>
-            void requestReport({ ...selection, excludedContributorIds })
+            requestReport({ ...selection, excludedContributorIds })
           }
-          onSelectionChange={(next) => void requestReport(next)}
+          onSelectionChange={requestReport}
           selection={selection}
         />
         <FlowChart
-          acceptedAnchor={displayedSelection.anchorDate}
           dataset={dataset}
-          historyRange={historyRange}
+          historyRange={following ? undefined : historyRange}
           onRetryReadiness={onRetryReadiness}
-          onSelectionChange={(next) => void requestReport(next)}
+          onSelectionChange={requestReport}
           readiness={readiness}
           selection={selection}
         />
       </div>
-      {historyRangeErrorMessage ? (
+      {!following && history.errorMessage ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--frame-muted)]">
-          <span>{historyRangeErrorMessage}</span>
+          <span>{history.errorMessage}</span>
           <Button
             onClick={() => {
-              setHistoryRangeErrorMessage(undefined);
-              void requestHistoryRange();
+              void history.retry();
             }}
             size="xs"
             type="button"
@@ -1172,41 +1086,5 @@ const FlowReportController = ({
         chart totals and trend reflect these filters.
       </div>
     </div>
-  );
-};
-
-interface FlowReportVisualizationProps {
-  readonly categoriesUnavailable?: boolean;
-  readonly dataset: HouseholdFlowDataset;
-  readonly load: FlowReportLoader;
-  readonly request?: HouseholdFlowReportQuery;
-  readonly reportKey: string;
-  readonly staleExclusionReset?: HouseholdFlowSelection;
-}
-
-export const FlowReportVisualization = ({
-  categoriesUnavailable,
-  dataset,
-  load,
-  reportKey,
-  request,
-  staleExclusionReset,
-}: FlowReportVisualizationProps) => {
-  const readiness = useInflationIndexReadiness();
-  return (
-    <FlowReportController
-      key={reportKey}
-      request={request}
-      categoriesUnavailable={
-        categoriesUnavailable ??
-        dataset.configuration.scope?.categories_available === false
-      }
-      dataset={dataset}
-      load={load}
-      onRetryReadiness={readiness.retry}
-      readiness={readiness.state}
-      reportKey={reportKey}
-      staleExclusionReset={staleExclusionReset}
-    />
   );
 };
