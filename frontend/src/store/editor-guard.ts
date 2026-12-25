@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
@@ -8,6 +9,8 @@ interface Editor {
   readonly label: string;
   readonly dirty: boolean;
   readonly saving: boolean;
+  /** The editor's own element, which help and launches of another editor do not count as a blocking overlay. */
+  readonly root: RefObject<HTMLElement | null>;
   /** Focuses `control` while it is still inside the editor, else the editor's focus target. */
   readonly focus: (control?: Element | null) => void;
 }

@@ -44,6 +44,7 @@ export const useEditor = ({
       label,
       dirty,
       saving,
+      root: panel,
       focus: (control) => {
         const root = panel.current;
         if (
