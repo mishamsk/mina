@@ -87,9 +87,10 @@ Each decision below is the PR owner's, with its reason.
 Page instance:
 
 - A page instance is a page id plus the shell entity its address names. `frontend/src/store/page-instance.ts` holds the showing one: `usePageInstanceKey()`, `getPageInstance()` and `leavesPageInstance(current, next)`.
-- `StoredPage` takes its page id, publishes the instance, and keys its widgets and its header widgets by the key. The four route-level keys (`account-page.tsx`, `account-group-page.tsx`, `entity-overview-page.tsx`, `member-page.tsx`) are deleted, and a custom page now resets when its entity changes, like a detail page.
+- `StoredPage` takes its page id, publishes the instance, and keys the whole page frame by the key, header included, so page help and other header state close when the entity changes, as on a detail page today. The four route-level keys (`account-page.tsx`, `account-group-page.tsx`, `entity-overview-page.tsx`, `member-page.tsx`) are deleted, and a custom page now resets when its entity changes, like a detail page.
+- The key's entity part is the route's entity, or the value read through a declared URL scope. A fixed declared scope is constant for its page id and adds nothing.
 - Status and Settings publish their page id too, so every route has an instance.
-- Before a definition's first read completes, the entity is the route's own, if any; a custom page with a URL scope gains its entity when the definition arrives. Nothing can be dirty on a page in that state, and an entry opened in that moment closes to the primary widget or the heading.
+- Before a definition's first read completes, the entity is the route's own, if any. A custom page with a URL scope gains its entity when the definition arrives and remounts its frame once; the custom route's heading focus runs per page instance, so it survives that. Nothing can be dirty on a page in that state, and an entry opened in that moment closes to the primary widget or the heading.
 - The key replaces every pathname comparison that S12 names:
   - the opener record (`overlay-opener.ts:75,120,168`): `pathname` becomes the key at capture.
   - the recurring-definition editor: `originPathname` becomes the origin key, which decides both the mount test (`app-shell.tsx:463-464`) and closing an editor left behind (`:507-515`).
