@@ -7,7 +7,6 @@ export {
 } from "./account-register-widget";
 export {
   AccountHeaderSkeleton,
-  AccountPageError,
   AccountSummaryWidget,
 } from "./account-summary-widget";
 export { AccountTypeBadge } from "./account-type-badge";
