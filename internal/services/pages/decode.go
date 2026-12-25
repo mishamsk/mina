@@ -211,7 +211,7 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 		}
 		spec, ok = spec.forms[*form]
 		if !ok {
-			return invalid(config.field("form"), "must be preview or full")
+			return invalid(config.field("form"), "must be preview, browse or full")
 		}
 	}
 	binding, scope, err := decodeWidgetScope(widget, *kind, spec, page.Scope)

@@ -66,7 +66,7 @@ func admit(page decodedPage, index int, home editorHome, isHome bool) error {
 		case isHome:
 			return invalid(field, fmt.Sprintf("is not allowed; page %q holds exactly %s as its editor", page.ID, home.holds))
 		default:
-			return invalid(field+".config.form", fmt.Sprintf("must be preview on page %q", page.ID))
+			return invalid(field+".config.form", fmt.Sprintf("must be preview or browse on page %q", page.ID))
 		}
 	}
 	switch {

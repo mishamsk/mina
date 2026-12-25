@@ -46,8 +46,9 @@ type widgetConfig interface {
 }
 
 var (
-	headingFields = []string{"title", "show_header"}
-	tableFields   = slices.Concat(headingFields, []string{"fill", "controls"})
+	transactionBindings = []string{entityAccount, entityCategory, entityTag, entityMember}
+	headingFields       = []string{"title", "show_header"}
+	tableFields         = slices.Concat(headingFields, []string{"fill", "controls"})
 )
 
 // widgetKinds lists every supported kind and is the only statement of what each takes.
@@ -64,9 +65,13 @@ var widgetKinds = map[string]*widgetKind{
 				decode: decodeTransactionsFullConfig, takes: tableFields, label: "a full transactions browser",
 				editor: true, binds: []string{entityMember},
 			},
+			"browse": {
+				decode: decodePagedTransactionsConfig, takes: tableFields, label: "a transactions browse table",
+				binds: transactionBindings,
+			},
 			"preview": {
 				decode: decodeTransactionsPreviewConfig, takes: headingFields, label: "a transactions preview",
-				binds: []string{entityAccount, entityCategory, entityTag, entityMember},
+				binds: transactionBindings,
 			},
 		},
 	},
@@ -308,8 +313,7 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
-// transactionsPreviewConfig records filter references for either row style.
-type transactionsPreviewConfig struct {
+type transactionFilterConfig struct {
 	expression transactions.FilterExpression
 }
 
@@ -331,18 +335,22 @@ func decodeTransactionsPreviewConfig(config object, _ *Scope, now time.Time) (wi
 	if style != nil && *style != "compact" && *style != "table" {
 		return nil, invalid(config.field("style"), "must be compact or table")
 	}
+	return decodeTransactionFilter(config, now)
+}
+
+func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error) {
 	filter, err := config.text("filter", false)
 	if err != nil || filter == nil {
-		return transactionsPreviewConfig{}, err
+		return transactionFilterConfig{}, err
 	}
 	expression, err := transactions.ParseFilter(*filter, now)
 	if err != nil {
 		return nil, invalid(config.field("filter"), err.Error())
 	}
-	return transactionsPreviewConfig{expression: expression}, nil
+	return transactionFilterConfig{expression: expression}, nil
 }
 
-func (c transactionsPreviewConfig) references() []reference {
+func (c transactionFilterConfig) references() []reference {
 	if c.expression == nil {
 		return nil
 	}
@@ -406,13 +414,19 @@ func (o object) flagsAndSearch(flags ...string) error {
 	return err
 }
 
-// transactionsFullConfig is the full browser's default filter, classes, search and sort. An empty search is kept as
-// written and means no search.
-type transactionsFullConfig struct {
-	expression transactions.FilterExpression
+func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+	decoded, err := decodePagedTransactionsConfig(config, scope, now)
+	if err == nil && scope != nil {
+		for _, ref := range decoded.references() {
+			if ref.kind == referenceMember {
+				return nil, invalid(config.field("filter"), "must not name a member when the browser is bound to a member")
+			}
+		}
+	}
+	return decoded, err
 }
 
-func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+func decodePagedTransactionsConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}
@@ -447,28 +461,5 @@ func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (w
 	if direction != nil && *direction != string(services.SortDirectionAsc) && *direction != string(services.SortDirectionDesc) {
 		return nil, invalid(config.field("sort_dir"), "must be asc or desc")
 	}
-	filter, err := config.text("filter", false)
-	if err != nil || filter == nil {
-		return transactionsFullConfig{}, err
-	}
-	expression, err := transactions.ParseFilter(*filter, now)
-	if err != nil {
-		return nil, invalid(config.field("filter"), err.Error())
-	}
-	decoded := transactionsFullConfig{expression: expression}
-	if scope != nil {
-		for _, ref := range decoded.references() {
-			if ref.kind == referenceMember {
-				return nil, invalid(config.field("filter"), "must not name a member when the browser is bound to a member")
-			}
-		}
-	}
-	return decoded, nil
-}
-
-func (c transactionsFullConfig) references() []reference {
-	if c.expression == nil {
-		return nil
-	}
-	return filterReferences("filter", c.expression, false)
+	return decodeTransactionFilter(config, now)
 }

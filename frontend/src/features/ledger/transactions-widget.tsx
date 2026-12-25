@@ -341,6 +341,7 @@ export const TransactionsWidget = ({
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const resolved = useBoundScope(props.scope);
+  if (config.form === "browse") return null;
   if (config.form === "full") {
     const memberId =
       resolved &&
