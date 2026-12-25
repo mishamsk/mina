@@ -1186,6 +1186,36 @@ func (e PageWidgetWidth) Valid() bool {
 	}
 }
 
+// Defines values for PeriodControlPageWidgetArea.
+const (
+	PeriodControlPageWidgetAreaHeader PeriodControlPageWidgetArea = "header"
+)
+
+// Valid indicates whether the value is a known member of the PeriodControlPageWidgetArea enum.
+func (e PeriodControlPageWidgetArea) Valid() bool {
+	switch e {
+	case PeriodControlPageWidgetAreaHeader:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeriodControlPageWidgetKind.
+const (
+	PeriodControlPageWidgetKindPeriodControl PeriodControlPageWidgetKind = "period_control"
+)
+
+// Valid indicates whether the value is a known member of the PeriodControlPageWidgetKind enum.
+func (e PeriodControlPageWidgetKind) Valid() bool {
+	switch e {
+	case PeriodControlPageWidgetKindPeriodControl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReconciliationStatus.
 const (
 	Reconciled   ReconciliationStatus = "reconciled"
@@ -2615,7 +2645,7 @@ type AccountListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2669,7 +2699,7 @@ type AccountRegisterPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2733,7 +2763,7 @@ type AccountSummaryPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2872,7 +2902,7 @@ type BalancesPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3031,7 +3061,7 @@ type CategoryListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3138,7 +3168,7 @@ type ControlsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3725,13 +3755,16 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
+	// Reads The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+	Reads *PageWidgetReads `json:"reads,omitempty"`
+
 	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4210,7 +4243,7 @@ type MarkdownPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4260,7 +4293,7 @@ type MemberListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4316,7 +4349,7 @@ type MonthPulsePageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4563,6 +4596,12 @@ type PageWidgetFill = bool
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
+// PageWidgetReads The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+type PageWidgetReads struct {
+	// Period Unique within the page; keys the widget's state, URL parameters and notices.
+	Period PageWidgetID `json:"period"`
+}
+
 // PageWidgetScope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 type PageWidgetScope struct {
 	union json.RawMessage
@@ -4574,11 +4613,48 @@ type PageWidgetShowAdd = bool
 // PageWidgetShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 type PageWidgetShowHeader = bool
 
-// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 type PageWidgetTitle = string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
+
+// PeriodControlPageWidget Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+type PeriodControlPageWidget struct {
+	Area *PeriodControlPageWidgetArea `json:"area,omitempty"`
+
+	// Config Starting report window. Defaults to 12 months through the current month.
+	Config PeriodControlWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	Id   PageWidgetID                `json:"id"`
+	Kind PeriodControlPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// PeriodControlPageWidgetArea defines model for PeriodControlPageWidget.Area.
+type PeriodControlPageWidgetArea string
+
+// PeriodControlPageWidgetKind defines model for PeriodControlPageWidget.Kind.
+type PeriodControlPageWidgetKind string
+
+// PeriodControlWidgetConfig Starting report window. Defaults to 12 months through the current month.
+type PeriodControlWidgetConfig struct {
+	// AnchorDate Date whose month or year is the final visible period; cannot be in the future when saved.
+	AnchorDate *openapi_types.Date `json:"anchor_date,omitempty"`
+	Grain      *HouseholdFlowGrain `json:"grain,omitempty"`
+
+	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	PeriodCount *int `json:"period_count,omitempty"`
+}
 
 // ReconciliationStatus Whether a journal record has been reconciled with its external or expected source.
 type ReconciliationStatus string
@@ -4795,7 +4871,7 @@ type RecurringListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4845,7 +4921,7 @@ type SQLPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5019,7 +5095,7 @@ type TagListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5097,7 +5173,7 @@ type TemplateListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5395,7 +5471,7 @@ type TransactionsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -7247,6 +7323,32 @@ func (t *PageWidget) FromControlsPageWidget(v ControlsPageWidget) error {
 
 // MergeControlsPageWidget performs a merge with any union data inside the PageWidget, using the provided ControlsPageWidget
 func (t *PageWidget) MergeControlsPageWidget(v ControlsPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPeriodControlPageWidget returns the union data inside the PageWidget as a PeriodControlPageWidget
+func (t PageWidget) AsPeriodControlPageWidget() (PeriodControlPageWidget, error) {
+	var body PeriodControlPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPeriodControlPageWidget overwrites any union data inside the PageWidget as the provided PeriodControlPageWidget
+func (t *PageWidget) FromPeriodControlPageWidget(v PeriodControlPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePeriodControlPageWidget performs a merge with any union data inside the PageWidget, using the provided PeriodControlPageWidget
+func (t *PageWidget) MergePeriodControlPageWidget(v PeriodControlPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

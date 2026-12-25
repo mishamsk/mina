@@ -1595,7 +1595,7 @@ export type PageDefinition = {
     widgets: Array<PageWidget>;
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -1651,7 +1651,7 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
  */
 export type PageWidgetTitle = string;
 
@@ -1748,6 +1748,41 @@ export type PageLinkActionTarget = {
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
+ * Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+ */
+export type PeriodControlPageWidget = {
+    id: PageWidgetId;
+    kind: 'period_control';
+    width?: PageWidgetWidth;
+    area?: 'header';
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: PeriodControlWidgetConfig;
+};
+
+/**
+ * Starting report window. Defaults to 12 months through the current month.
+ */
+export type PeriodControlWidgetConfig = {
+    grain?: HouseholdFlowGrain;
+    /**
+     * Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+     */
+    period_count?: number;
+    /**
+     * Date whose month or year is the final visible period; cannot be in the future when saved.
+     */
+    anchor_date?: string;
+};
+
+/**
+ * The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+ */
+export type PageWidgetReads = {
+    period: PageWidgetId;
+};
+
+/**
  * Flow report for the household, a selection or the bound entity.
  */
 export type FlowReportPageWidget = {
@@ -1757,6 +1792,7 @@ export type FlowReportPageWidget = {
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     scope?: PageWidgetScope;
+    reads?: PageWidgetReads;
     config: FlowReportWidgetConfig;
 };
 

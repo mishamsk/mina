@@ -13,11 +13,14 @@ import { useShallow } from "zustand/react/shallow";
 import type {
   Account,
   AccountBalance,
+  AccountingHistoryRange,
   Category,
   GroupState,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
   Member,
+  PageWidget,
+  PeriodControlWidgetConfig,
   RecurringDefinition,
   SqlWidgetResult,
   Tag,
@@ -28,6 +31,7 @@ import type {
 import type { ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
 
+import { usePagesStore } from "./page-definitions";
 import { createSelectors } from "./selectors";
 
 export interface BalanceRow {
@@ -85,6 +89,7 @@ const listKinds: readonly ListKind[] = [
 ];
 
 interface WidgetSnapshots extends ListSnapshots {
+  readonly historyRange: AccountingHistoryRange;
   readonly balances: BalancesSnapshot;
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
@@ -111,14 +116,16 @@ export interface WidgetResource<TSnapshot> {
 
 /** Flow report session state for one page widget: its configuration, its entity and the person's control changes. */
 export interface HouseholdFlowWidgetSession {
+  readonly pageId: string;
   readonly config: HouseholdFlowReportQuery;
-  readonly controls: HouseholdFlowReportQuery | undefined;
-  /** The Category or Tag the report is bound to; a household or selection report has none. */
+  readonly period?: string;
   readonly entity?: ResolvedScope;
-  /** Identifies an entity report's visit, so a response requested in an earlier one is dropped. */
-  readonly visit?: number;
-  /** The settled report the widget last displayed; a newly opened widget has none. */
-  readonly displayed?: HouseholdFlowDataset;
+  /** The last request, including a pending or failed selection, and the result on screen with its own request. */
+  readonly request: HouseholdFlowReportQuery;
+  readonly displayed?: {
+    readonly dataset: HouseholdFlowDataset;
+    readonly request: HouseholdFlowReportQuery;
+  };
 }
 
 type WidgetResources = {
@@ -137,6 +144,7 @@ export interface WidgetControlSession {
 }
 
 interface WidgetsState {
+  readonly periods: Readonly<Record<string, PeriodControlWidgetConfig>>;
   readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
     Record<string, HouseholdFlowWidgetSession>
@@ -145,6 +153,7 @@ interface WidgetsState {
 }
 
 const initialWidgetsState: WidgetsState = {
+  periods: {},
   controlSessions: {},
   householdFlowSessions: {},
   resources: {
@@ -155,6 +164,7 @@ const initialWidgetsState: WidgetsState = {
     categories: {},
     members: {},
     tags: {},
+    historyRange: {},
     householdFlow: {},
     monthPulse: {},
     sql: {},
@@ -184,6 +194,63 @@ export const widgetStateKey = (pageId: string, widgetId: string): string =>
   `${pageId}/${widgetId}`;
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
+
+export const setPeriodWindow = (
+  pageId: string,
+  widgetId: string,
+  window: PeriodControlWidgetConfig,
+) => {
+  const key = widgetStateKey(pageId, widgetId);
+  widgetsStore.setState(
+    (state) => ({
+      periods: { ...state.periods, [key]: window },
+    }),
+    false,
+    "WidgetsStore/setPeriodWindow",
+  );
+};
+
+const reportSource = (widget: PageWidget) =>
+  JSON.stringify([
+    widget.kind,
+    widget.config,
+    "reads" in widget ? widget.reads : undefined,
+  ]);
+
+// A definition may change while its widgets are unmounted. A report follows its own config and binding,
+// while a control resets for any change to its entry. Changing a control alone preserves report sessions.
+usePagesStore.subscribe(({ records }, previous) => {
+  for (const [pageId, view] of Object.entries(records)) {
+    const before = previous.records[pageId];
+    if (view === before || (!view.missing && !view.record)) continue;
+    const entries = new Map(
+      view.record?.definition.widgets.map((widget) => [widget.id, widget]),
+    );
+    const { periods, householdFlowSessions } = getWidgetsSnapshot();
+    const retired: string[] = [];
+    for (const widget of before?.record?.definition.widgets ?? []) {
+      const key = widgetStateKey(pageId, widget.id);
+      const next = entries.get(widget.id);
+      if (periods[key] && JSON.stringify(widget) !== JSON.stringify(next)) {
+        widgetsStore.setState(
+          (state) => {
+            const periods = { ...state.periods };
+            delete periods[key];
+            return { periods };
+          },
+          false,
+          "WidgetsStore/clearPeriodWindow",
+        );
+      }
+      if (
+        householdFlowSessions[key] &&
+        (!next || reportSource(next) !== reportSource(widget))
+      )
+        retired.push(key);
+    }
+    clearHouseholdFlowWidgetSessions(retired);
+  }
+});
 
 export const setWidgetControlSession = (
   key: string,

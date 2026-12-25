@@ -196,6 +196,7 @@ export {
   invalidateWidgetResource,
   refreshManagementLists,
   setHouseholdFlowWidgetSession,
+  setPeriodWindow,
   setWidgetControlSession,
   setWidgetResource,
   setWidgetResourceError,

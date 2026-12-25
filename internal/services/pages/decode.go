@@ -144,6 +144,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := checkControls(page.Definition); err != nil {
 		return decodedPage{}, err
 	}
+	if err := checkPeriods(page); err != nil {
+		return decodedPage{}, err
+	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
@@ -175,7 +178,7 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 		return invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
-	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "reads", "scope", "config"); err != nil {
 		return err
 	}
 	id, err := widget.text("id", true)
@@ -222,11 +225,18 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 	if err != nil {
 		return err
 	}
-	decoded, err := spec.decode(config, scope, now)
+	result, err := decodeSwitches(widget, *kind, resolved, width)
 	if err != nil {
 		return err
 	}
-	result, err := decodeSwitches(widget, *kind, resolved, width)
+	if result.Reads != nil {
+		for _, key := range periodFields {
+			if _, present := config.values[key]; present {
+				return invalid(config.field(key), "is supplied by reads.period")
+			}
+		}
+	}
+	decoded, err := spec.decode(config, scope, now)
 	if err != nil {
 		return err
 	}
@@ -259,6 +269,43 @@ func checkControls(page Definition) error {
 	for index, widget := range page.Widgets {
 		if _, ok := named[widget.ID]; widget.Kind == controlsKind && !ok {
 			return invalid(fmt.Sprintf("widgets[%d]", index), "is a controls widget no table names")
+		}
+	}
+	return nil
+}
+
+// checkPeriods allows any number of followers, including ones placed before the control.
+func checkPeriods(page decodedPage) error {
+	controls := map[string]bool{}
+	for i, kind := range page.kinds {
+		if kind.row.providesPeriod {
+			controls[page.Widgets[i].ID] = false
+		}
+	}
+	for i, widget := range page.Widgets {
+		if widget.Reads == nil {
+			continue
+		}
+		if _, ok := controls[widget.Reads.Period]; !ok {
+			return invalid(fmt.Sprintf("widgets[%d].reads.period", i), "must name a period control on the page")
+		}
+		controls[widget.Reads.Period] = true
+	}
+	titles := map[string]bool{}
+	for i, widget := range page.Widgets {
+		followed, ok := controls[widget.ID]
+		if !ok {
+			continue
+		}
+		field := fmt.Sprintf("widgets[%d]", i)
+		if !followed {
+			return invalid(field, "is a period control no widget follows")
+		}
+		if len(controls) > 1 {
+			if widget.Title == nil || titles[*widget.Title] {
+				return invalid(field+".title", "each period control needs a distinct title")
+			}
+			titles[*widget.Title] = true
 		}
 	}
 	return nil
@@ -310,6 +357,23 @@ func decodeSwitches(widget object, kind string, spec resolvedKind, width *string
 	}
 	if decoded.Controls != nil && !spec.takes("controls") {
 		return Widget{}, invalid(widget.field("controls"), spec.label+" has no search and filter row")
+	}
+	reads, present, err := widget.optionalObject("reads")
+	if err != nil {
+		return Widget{}, err
+	}
+	if present {
+		if !spec.takes("reads") {
+			return Widget{}, invalid(reads.path, "is not supported by "+spec.label)
+		}
+		if len(reads.values) != 1 || reads.only("period") != nil {
+			return Widget{}, invalid(reads.path, "must contain only period")
+		}
+		period, err := reads.text("period", true)
+		if err != nil {
+			return Widget{}, err
+		}
+		decoded.Reads = &Reads{Period: *period}
 	}
 	return decoded, nil
 }

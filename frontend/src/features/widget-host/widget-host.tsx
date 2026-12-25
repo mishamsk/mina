@@ -4,6 +4,7 @@ import { type ComponentType, useContext } from "react";
 import type { PageDefinition, PageNotice, PageScope, PageWidget } from "@/api";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
+import { WidgetReadsContext } from "@/features/period-control";
 import {
   ControlsTargetContext,
   ControlsTargetsContext,
@@ -11,9 +12,10 @@ import {
   WidgetSwitchesContext,
 } from "@/features/widget-frame";
 import { PrimaryWidgetContext } from "@/features/widget-url";
+import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
 
-import { widgetRegistry } from "./widget-registry";
+import { widgetPlacement, widgetRegistry } from "./widget-registry";
 
 type FieldOf<TWidget> = TWidget extends unknown ? keyof TWidget : never;
 type FieldValue<TWidget, TField> = TWidget extends unknown
@@ -123,12 +125,14 @@ const HostedWidget = ({
           title: widget.title,
         }}
       >
-        <Widget
-          config={widget.config}
-          pageId={pageId}
-          scope={widget.scope}
-          widgetId={widget.id}
-        />
+        <WidgetReadsContext value={widget.reads}>
+          <Widget
+            config={widget.config}
+            pageId={pageId}
+            scope={widget.scope}
+            widgetId={widget.id}
+          />
+        </WidgetReadsContext>
       </WidgetSwitchesContext>
     </ControlsTargetContext>
   );
@@ -136,13 +140,14 @@ const HostedWidget = ({
     notices?.filter((notice) => notice.widget_id === widget.id) ?? [];
   return (
     <div
-      className={
+      className={cn(
+        !shared && widgetPlacement(widget.kind),
         shared
           ? "flex min-w-0 flex-col gap-3"
           : widget.fill
             ? fillClassName
-            : naturalClassName
-      }
+            : naturalClassName,
+      )}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
       data-widget-fill={widget.fill ? "" : undefined}
       data-widget-id={widget.id}
@@ -188,11 +193,12 @@ const WidgetRows = ({
         {row.map((widget) => (
           <div
             key={widget.id}
-            className={
+            className={cn(
+              widgetPlacement(widget.kind),
               widget.width === "narrow"
                 ? "min-w-0 xl:flex-[2_1_18rem]"
-                : "min-w-0 xl:flex-[3_1_27rem]"
-            }
+                : "min-w-0 xl:flex-[3_1_27rem]",
+            )}
           >
             <HostedWidget
               notices={notices}

@@ -11,7 +11,6 @@ import {
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import { widgetStateKey } from "@/store";
 
 import {
   FlowReportTopLine,
@@ -68,7 +67,8 @@ export const FlowReportWidget = ({
     <HouseholdFlowWidget
       config={config}
       entity={bound}
-      widgetKey={widgetStateKey(pageId, widgetId)}
+      pageId={pageId}
+      widgetId={widgetId}
     />
   );
 };
@@ -113,14 +113,16 @@ const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
 const HouseholdFlowWidget = ({
   config,
   entity,
-  widgetKey,
+  pageId,
+  widgetId,
 }: {
   readonly config: FlowReportWidgetConfig;
   readonly entity?: ResolvedScope;
-  readonly widgetKey: string;
+  readonly pageId: string;
+  readonly widgetId: string;
 }) => {
-  const flow = useHouseholdFlowWidget(widgetKey, config, entity);
-  const dataset = flow.snapshot?.dataset;
+  const flow = useHouseholdFlowWidget(pageId, widgetId, config, entity);
+  const dataset = flow.displayed?.dataset;
   const scope = dataset?.configuration.scope;
   const selected =
     entity !== undefined ||
@@ -172,7 +174,7 @@ const HouseholdFlowWidget = ({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!dataset && flow.query.inflation_adjustment === "cpi" ? (
+            {flow.canShowNominal ? (
               <Button
                 type="button"
                 variant="outline"
@@ -202,10 +204,12 @@ const HouseholdFlowWidget = ({
               entity.scope_kind === "leaf"
             }
             dataset={dataset}
-            reportKey={flow.reportKey}
+            following={flow.following}
+            displayedRequest={flow.displayed?.request}
+            pending={flow.loading}
+            failed={!!flow.errorMessage}
             request={flow.query}
             load={flow.loadSelection}
-            staleExclusionReset={flow.staleExclusionReset}
           />
         </>
       ) : flow.errorMessage ? null : (

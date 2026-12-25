@@ -10,7 +10,7 @@
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
-- Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget.
+- Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.
 - Profiles report a page's declared scope and editor for the shell's page roles, from the same decoder, for every current page, a built-in default and a prepared write; writes are prepared, then stored, so the shell checks the candidate in between. Pages names no role.
 - The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.
 - Markdown text is checked only for being nonblank and is never parsed or sanitized here; the browser's Markdown widget owns safe rendering.
@@ -39,14 +39,14 @@
 | `transactions` preview | Heading | None, Account, Category, Tag or Member | — |
 | `account_register` | Heading and `fill` | Required Account | — |
 | `account_summary` | Heading | Required Account | — |
-| `controls` | Heading and `area` | None | — |
+| `controls`, `period_control` | Heading and `area` | None | — |
 | `divider` | None | None | — |
-| `flow_report` | Heading | None or follow the page's Category or Tag | — |
+| `flow_report` | Heading and `reads` | None or follow the page's Category or Tag | — |
 | `balances`, `markdown`, `month_pulse`, `sql` | Heading | None | — |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - Both preview styles take an optional filter. A full browser bound to a Member rejects member filter terms.
-- Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
+- Reports following a period control omit its three window fields. Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 
