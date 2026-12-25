@@ -20,7 +20,7 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - `editorHomes` in `placement.go` is the one table keyed by page id, and the six list decoders return an empty configuration.
   - `internal/services/pages/PACKAGE.md` owns the binding and placement rule as a table by kind, and the contract states it once, in the `PageWidgetScope` and `PageDefinition` descriptions.
   - The page types the frontend uses come from the generated client; `frontend/src/models/page-definition.ts` holds only UI-owned shapes.
-  - Every list reads through the keyed resource in `frontend/src/store/widgets.ts`, with one refresh per kind, and takes its control parameters from `widget-url`.
+  - Every list reads through the keyed resource in `frontend/src/store/widgets.ts`, with one refresh shared by the six kinds, and takes its control parameters from `widget-url`.
   - The Recurring list's search input has a fixed DOM id, its rows carry `definition-<id>` ids and it resolves the `#definition-<id>` address.
 - No users until the pages roadmap ends. Add no migration, no compatibility shim for older page documents, PUTs or links, and no tests for them.
 - `defaults.go` stays as it is. Evidence uses stored or scratch definitions.
