@@ -45,10 +45,10 @@ Confirm each before writing code; if one is missing or materially different, sto
   - `frontend/src/features/widget-host` returns, for a definition, the address owner's parameters and how its kind takes its page's defaults, from one declaration per kind and form in `widget-registry.ts`: `visit` for the `full` form of `transactions`, `mount` for the six lists. `frontend/src/features/page-scope` returns the URL inputs a definition declares.
   - `useBrowserPageDefinition` takes the page read and that declaration, and reads no page id and no `hasTransactionListParams`.
   - The screen keeps the session Transactions search effect while the showing address is the row of the `transactions` role.
-- **M13 part 2 ([local controls](2026-12-25-local-controls.md)):** the Recurring list's search write keeps the address's fragment.
+- **M13 part 2 ([local controls](2026-12-25-local-controls.md)):** the Recurring list's search write keeps the address's fragment. `useWidgetControls` in `features/widget-url` gives the primary the address and every other widget a session, and reads `WidgetDefaultsPendingContext`, which the page sets while its address owner's wait is running.
 - **M13 part 3 ([read-only lists](2026-12-25-read-only-lists.md)):** a read-only Recurring list never resolves a definition address and its rows carry no `definition-<id>` DOM id. The field that makes a list read-only is the one this plan's "list editor" test reads.
 - **M13 part 4 ([previews, one read](2026-12-25-previews-one-read.md)):** `captureTransactionEntryLaunchContext` takes Recent rows from what mounted widgets publish and computes the launch date first, on `/transactions` only. That date line is what this plan replaces.
-- **M13 part 5 ([browse table](2026-12-24-browse-transactions-table.md)):** each `transactions` form owns one list of its parameters; prefill is all or nothing against that list; a primary browse table prefills from its page's loaded definition; one list-state module owns every list write.
+- **M13 part 5 ([browse table](2026-12-24-browse-transactions-table.md)):** each `transactions` form owns one list of its parameters; prefill is all or nothing against that list; a primary browse table prefills from its page's loaded definition; one list-state module, `use-transaction-list-url.ts`, owns every list write and holds the `full` form's prefill while `WidgetDefaultsPendingContext` is set.
 - **mina#7tmw, whichever lands first:** the session search stays in `frontend/src/store/transactions.ts` as one value with `setLastTransactionsPageSearch`, and the full browser still dispatches Confirm next and Defer on a projection through `confirmNextRecurringDefinitionPosted` and `deferRecurringDefinition`. If mina#7tmw moved either, apply the rule at the new place.
 
 ### Files
@@ -57,7 +57,8 @@ Confirm each before writing code; if one is missing or materially different, sto
   - `frontend/src/pages/`: the page screen and `stored-page-widgets.tsx`.
   - `frontend/src/store/`: `page-instance.ts`, `transaction-entry.ts`, `recurring-definition-editor.ts` for the launch rule, `transactions.ts` only for what the search memory holds.
   - `frontend/src/features/widget-host/` (`widget-registry.ts` and the function beside it).
-  - `frontend/src/features/ledger/`: `entry-launch-context.ts`, the callers of `captureTransactionEntryLaunchContext` only where its result's shape changes, `transactions-widget.tsx` for the missing-input notice of a bound full browser, and the list-state module only if a write drops a key it does not own.
+  - `frontend/src/features/ledger/`: `entry-launch-context.ts`, the callers of `captureTransactionEntryLaunchContext` only where its result's shape changes, `transactions-widget.tsx` for the missing-input notice of a bound full browser, and `use-transaction-list-url.ts` for [what holds a prefill](#the-wait-before-a-primary-prefills).
+  - `frontend/src/features/widget-url/widget-url.ts` for the hold its controls report.
   - `frontend/src/features/app-shell/app-shell.tsx`.
   - `frontend/src/features/command-palette/command-palette.tsx`.
   - `frontend/src/features/recurring/`: `recurring-list-widget.tsx`, `recurring-page-content.tsx`, one new module for the outside actions, `index.ts`; and the two dispatch sites in `frontend/src/features/ledger/`.
@@ -75,7 +76,7 @@ Confirm each before writing code; if one is missing or materially different, sto
   - Stored list and detail pages: "A full browser waits for the current definition and applies its defaults only when the URL carries no list parameter." becomes the [prefill rule](#the-wait-before-a-primary-prefills).
   - Shareable state: "Sidebar and palette links restore this session's last Transactions search." gains what the search holds: the list's own parameters, remembered at the Transactions address.
 - `docs/frontend-architecture.md`, Pages and Widgets: the prefill bullet states the one rule and where it is declared.
-- Package docs: `frontend/src/pages`, `frontend/src/store`, `frontend/src/features/widget-host`, `frontend/src/features/ledger` (the launch-date sentences), `frontend/src/features/app-shell` (the captured route date, the inert Recurring route and the fragment), `frontend/src/features/recurring`, `frontend/src/features/command-palette`.
+- Package docs: `frontend/src/pages`, `frontend/src/store`, `frontend/src/features/widget-host`, `frontend/src/features/widget-url` (the hold its controls report), `frontend/src/features/ledger` (the launch-date sentences, and which form waits on a bare address), `frontend/src/features/app-shell` (the captured route date, the inert Recurring route and the fragment), `frontend/src/features/recurring`, `frontend/src/features/command-palette`.
 - `PROJECT_STATE.md`: its launch-date sentence, if it has one after M13, takes the rule above; one clause says every page opens at its exact address and a definition's page stays usable under its editor.
 
 ### Tests
@@ -99,6 +100,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 - **The second-change rule lives in one module of `features/recurring` that every outside action goes through.** The list's four row actions and the full browser's two projection actions call it. Reason: "checked when the action is dispatched" then has one place, and a dialog opened earlier is covered because the check is in the dispatch, not in the button.
 - **A refused action says so where that action's failure shows today**, with one sentence: "This definition is open in its editor. Save or close the editor first." Reason: no new surface.
 - **The `browse` form joins the `full` form's declaration, `visit`.** mina#qwr4 already put the declaration in the registry, because its one screen had to choose the wait by something. Reason: the issue asks for one declaration per kind and form, and one rule for every primary that prefills its address.
+- **A paged form holds its prefill by its controls, not by its form.** The list-state module holds for the `full` form only today, which stood for "the address owner" while the full browser was the one paged form. `useWidgetControls` already chooses the address or a session and already reads the page's pending defaults, so it reports the hold and the list-state module asks nothing else. Reason: a primary browse table then waits as the full browser does, a browse table on session controls shows at once as it does today, and no code asks whether a browse table is primary. Removing the form test alone would hold every browse table on a waiting page for nothing: a changed definition already retires a session.
 - **The editor panel stays where it is, over the right side of the list.** At 1440 wide it covers the list from its schedule column on, the row actions included, and at 390 the whole list, as the Categories panel covers most of its list. Under the panel the list is reached from the keyboard. Reason: the issue's measure is "as beside every other editor" and "as reachable as the Categories list is beside its editor at that width"; room beside a side panel is a layout change for every editor and no part of this step.
 - **A second definition launch while one is open is refused by the editor guard and changes no address.** New definition and a row's Edit clear the fragment before they launch today, which was harmless while the page was inert. Reason: every launch asks the guard before it changes state, and a refused launch must leave the open definition's address alone.
 - **A bound full browser that lacks its Member shows the missing-input notice.** It renders nothing today, which no address could reach. Reason: `/pages/member` is an address now, and every other widget already says what it lacks.
@@ -120,7 +122,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 ### Page inputs survive list edits
 
 - An address owner's write changes its own parameters and the overlay keys its rule names, and keeps every other key, the page's declared URL inputs included.
-- So at `/pages/member?member=7` the browser stays on Member 7 through filter changes, search, paging, sorting, Go to day and Clear. Fix any list write that rebuilds the query from its own keys alone, in the list-state module, once.
+- So at `/pages/member?member=7` the browser stays on Member 7 through filter changes, search, paging, sorting, Go to day and Clear. The list-state module's write, the day jump and prefill already write onto the live query and remove only their own keys, so this is a check and no change: fix a write only where the check proves it drops a key.
 
 ### The session Transactions search
 
@@ -150,6 +152,10 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
   - when a bare address changes page instance.
 - Opening or closing an entry or a detail stays within the visit, and prefill's own replacement starts none.
 - A widget that is not the address owner never delays a definition and never prefills the address.
+- A paged `transactions` form holds its prefill, and stays not ready, while its controls are the address and its page's defaults are pending:
+  - `useWidgetControls` in `features/widget-url/widget-url.ts` reports that on the controls it returns. It is false for session controls, whatever the page waits for.
+  - `useTransactionListUrl` holds on that report alone. Its `config.form === "full"` test and its own read of `WidgetDefaultsPendingContext` go.
+  - So a primary browse table at a bare address shows nothing of the cached definition's filter and prefills once the fresh one is read, and a browse table that is not the address owner is never held.
 - `useBrowserPageDefinition` holds no page id, no kind and no parameter name.
 
 ### The recurring definition editor
@@ -165,7 +171,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 - A definition's link targets the Recurring role's address with `#definition-<id>` and opens the editor there. No link changes: the detail panel's already does.
 - The editable Recurring list resolves the fragment, and only it: a read-only list never does.
   - It reads the definition by id with `getRecurringDefinition`, whatever the list shows, searches or is still loading. The lookup in the list's snapshot and the branch on a search go.
-  - It resolves once for a visit or a changed target: once per page instance mount and definition id. A search write, which keeps the fragment, resolves nothing again, and returning to the history entry from another page resolves afresh.
+  - It resolves once for a visit or a changed target: once per page instance mount and definition id. A search write, which keeps the fragment, resolves nothing again, and returning to the history entry from another page resolves afresh. The list remembers a resolved fragment by history entry today, so each search write would resolve again and, with an editor open, clear its fragment; that memory becomes the mount and the id.
   - Unchanged: it waits behind the command palette, a fragment never replaces an open definition editor, an unknown id clears the fragment and shows "Recurring definition is no longer available.", and a failed read shows its alert with Retry.
 - A search write keeps the draft and the fragment. Closing the editor removes its fragment and keeps the query, at any address: the pathname test in the panel's `onClose` goes. Leaving the page leaves that history entry as it was, so Back returns to the editor's address.
 - Neither rule reads a pathname or the primary. The fragment is acted on by the page that holds the Recurring list editor because that editor is what acts.
@@ -190,7 +196,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 ### Task 1: Exact addresses and the one prefill rule
 
-Land [every page opens at `/pages/<id>`](#every-page-opens-at-pagesid), [page inputs survive list edits](#page-inputs-survive-list-edits) and [the wait before a primary prefills](#the-wait-before-a-primary-prefills). Update the `pages` and `widget-host` package docs, the prefill bullet in `docs/frontend-architecture.md`, and the custom-pages and prefill sentences in `docs/webui-design.md`.
+Land [every page opens at `/pages/<id>`](#every-page-opens-at-pagesid), [page inputs survive list edits](#page-inputs-survive-list-edits) and [the wait before a primary prefills](#the-wait-before-a-primary-prefills). Update the `pages`, `widget-host`, `widget-url` and `ledger` package docs, the prefill bullet in `docs/frontend-architecture.md`, and the custom-pages and prefill sentences in `docs/webui-design.md`.
 
 - [ ] Transactions, Member and the six list pages wait exactly as they do before this task at their role addresses, and a page whose primary is a browse table waits on a bare visit.
 - [ ] `just frontend-check`, `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
