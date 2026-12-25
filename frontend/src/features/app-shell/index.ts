@@ -1,11 +1,7 @@
 export { AppShell } from "./app-shell";
+export { resolveDestination } from "./destinations";
 export { PageHeader, pageHeaderProps } from "./page-header";
-export {
-  pagePath,
-  ShellContext,
-  type ShellView,
-  useShell,
-} from "./shell-context";
+export { ShellContext, type ShellView, useShell } from "./shell-context";
 export { useListSearchShortcuts } from "./use-list-search-shortcuts";
 export { useTableEntryFocus } from "./use-table-entry-focus";
 export { WidgetToolbar } from "./widget-header-controls";

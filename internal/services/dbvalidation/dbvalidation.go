@@ -345,6 +345,10 @@ func (s *Service) Validate(ctx context.Context, level Level) (Report, error) {
 		return Report{}, err
 	}
 	report.Findings = append(report.Findings, shellFindings...)
+	if hasErrorFindings(report.Findings) {
+		sortFindings(report.Findings)
+		return report, nil
+	}
 	classificationFindings, err := s.classificationFindings(ctx)
 	if err != nil {
 		return Report{}, err

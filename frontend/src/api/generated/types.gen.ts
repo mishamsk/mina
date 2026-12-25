@@ -2286,24 +2286,103 @@ export type ShellNotice = {
     message: string;
 };
 
-export type NavigationItem = {
-    kind: 'page' | 'separator';
-    page_id?: string;
-    label?: string;
+/**
+ * Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+ */
+export type DestinationInputs = {
+    account?: number;
+    category?: number;
+    tag?: number;
+    member?: number;
+    prefix?: string;
 };
 
+export type Destination = {
+    kind: 'role' | 'page';
+    /**
+     * Required only for role. See PageRoles for role names.
+     */
+    role?: string;
+    /**
+     * Required only for page. Opens its sole role or its exact address when it serves none.
+     */
+    page_id?: string;
+    /**
+     * Path ID required only for leaf roles.
+     */
+    entity?: number;
+    inputs?: DestinationInputs;
+};
+
+export type NavigationItem = {
+    kind: 'role' | 'page' | 'separator';
+    /**
+     * Only separators take a label. They take no destination fields.
+     */
+    label?: string;
+    /**
+     * Required only for role. See PageRoles for role names.
+     */
+    role?: string;
+    /**
+     * Required only for page. Opens its sole role or its exact address when it serves none.
+     */
+    page_id?: string;
+    /**
+     * Path ID required only for leaf roles.
+     */
+    entity?: number;
+    inputs?: DestinationInputs;
+};
+
+/**
+ * Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
+ */
 export type Navigation = {
     order: Array<NavigationItem>;
-    hidden: Array<string>;
+    hidden: Array<Destination>;
     show_featured_balances: boolean;
 };
 
+/**
+ * A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
+ */
 export type DefaultPage = {
-    target: string;
+    kind: 'role' | 'page' | 'last';
+    /**
+     * Required only for role. See PageRoles for role names.
+     */
+    role?: string;
+    /**
+     * Required only for page. Opens its sole role or its exact address when it serves none.
+     */
+    page_id?: string;
+    /**
+     * Path ID required only for leaf roles.
+     */
+    entity?: number;
+    inputs?: DestinationInputs;
+};
+
+export type ShellPage = {
+    id: string;
+    title: string;
+    source: PageSource;
+    /**
+     * One entry per URL key. Page scope is required and takes precedence over widget inputs.
+     */
+    address_inputs: Array<AddressInput>;
+};
+
+export type AddressInput = {
+    key: string;
+    entity_kind: PageScopeEntityKind;
+    scope_kind: HouseholdFlowScopeKind;
+    required: boolean;
 };
 
 export type ShellResponse = {
-    pages: Array<PageSummary>;
+    pages: Array<ShellPage>;
     navigation: NavigationSetting;
     default_page: DefaultPageSetting;
     page_roles: PageRolesSetting;
@@ -2334,7 +2413,7 @@ export type DefaultPageReplacement = {
 };
 
 /**
- * Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+ * Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
  */
 export type PageRoles = {
     overview?: string;

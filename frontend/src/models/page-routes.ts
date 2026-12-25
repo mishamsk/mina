@@ -45,6 +45,9 @@ export const pageRoutes: PageRoute[] = [
 
 export const exactPagePath = "/pages/:pageId";
 
+export const exactPageAddress = (id: string) =>
+  exactPagePath.replace(":pageId", encodeURIComponent(id));
+
 export const pageAddress = (role: PageRole, entity?: ResolvedScope) => {
   const { path } = pageRoutes.find((row) => row.role === role)!;
   if (!entity) return path;
