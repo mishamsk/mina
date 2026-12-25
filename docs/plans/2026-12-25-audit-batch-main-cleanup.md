@@ -29,7 +29,7 @@ Each decision below is the PR owner's, with its reason.
 | `editor` | The kind edits household data: a page holds at most one, as its primary. |
 | `create` | The kind offers the create command a page header action may press. |
 | `needsScope` | The kind has no default entity, so its `scope` is required. |
-| `readOnly` | The kind takes `config.read_only`, which must be true unless the widget follows its page. |
+| `readOnly` | The kind takes `config.read_only`. For a kind that is not an `editor` it must be true unless the widget follows its page. |
 | `label` | How messages name the kind or form. |
 | `forms` | Rows by `config.form`, for a kind whose form changes these facts; only `transactions` has them. |
 
@@ -173,7 +173,7 @@ One commit each, in this order; every commit passes the checks its change needs 
 
 ### Task 6: one full browser
 
-- S5 as designed, with the ledger and pages package docs and `docs/webui-design.md` lines that describe the Member browser separately.
+- S5 as designed, with the ledger and pages package docs and the `docs/webui-design.md` lines that describe the Member browser separately or name pages where a full browser is meant, such as line 294.
 - Commit: `refactor(ui): serve the bound and unbound full browser from one component`
 
 ### Task 7: page-instance key
