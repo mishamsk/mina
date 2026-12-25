@@ -2558,8 +2558,11 @@ type AccountListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -2606,8 +2609,11 @@ type AccountRegisterPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On every other page those kinds may fix their own. On Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On Category, Category group, Tag and Tag group a preview or `flow_report` may inherit the page's entity with `shell`. On Member a preview may inherit the page's member with `shell`. A full `transactions` browser binds only `shell`, which only Member resolves, and requires it there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -2667,8 +2673,11 @@ type AccountSummaryPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On every other page those kinds may fix their own. On Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On Category, Category group, Tag and Tag group a preview or `flow_report` may inherit the page's entity with `shell`. On Member a preview may inherit the page's member with `shell`. A full `transactions` browser binds only `shell`, which only Member resolves, and requires it there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -2803,8 +2812,11 @@ type BalancesPageWidget struct {
 	Id   PageWidgetID           `json:"id"`
 	Kind BalancesPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -2959,8 +2971,11 @@ type CategoryListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -3060,8 +3075,11 @@ type ControlsPageWidget struct {
 	Id   PageWidgetID           `json:"id"`
 	Kind ControlsPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -3527,7 +3545,7 @@ type DisplayAmount struct {
 	Currency  string  `json:"currency"`
 }
 
-// DividerPageWidget A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+// DividerPageWidget A horizontal rule across its column, with no heading. It takes no title, switch or scope binding.
 type DividerPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
@@ -3650,8 +3668,11 @@ type FlowReportPageWidget struct {
 	// Scope Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On every other page those kinds may fix their own. On Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On Category, Category group, Tag and Tag group a preview or `flow_report` may inherit the page's entity with `shell`. On Member a preview may inherit the page's member with `shell`. A full `transactions` browser binds only `shell`, which only Member resolves, and requires it there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4118,7 +4139,7 @@ type LoginRequest struct {
 	Password *string `json:"password,omitempty"`
 }
 
-// MarkdownPageWidget The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+// MarkdownPageWidget The household's Markdown text in a card. It takes no scope binding.
 type MarkdownPageWidget struct {
 	Config MarkdownWidgetConfig `json:"config"`
 
@@ -4126,8 +4147,11 @@ type MarkdownPageWidget struct {
 	Id   PageWidgetID           `json:"id"`
 	Kind MarkdownPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4173,8 +4197,11 @@ type MemberListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4223,8 +4250,11 @@ type MonthPulsePageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind MonthPulsePageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4343,7 +4373,7 @@ type PageHeaderActionTarget struct {
 	union json.RawMessage
 }
 
-// PageLinkActionTarget An in-app path starting with `/` or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
+// PageLinkActionTarget An in-app path, a `/` followed by neither `/` nor `\` and without control characters, or an `https` URL. `{id}` stands for the page scope entity's ID, URL-encoded, and needs a scope naming one entity.
 type PageLinkActionTarget struct {
 	Link string `json:"link"`
 }
@@ -4478,8 +4508,11 @@ type PageWidgetScope struct {
 // PageWidgetShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 type PageWidgetShowAdd = bool
 
-// PageWidgetShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+// PageWidgetShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 type PageWidgetShowHeader = bool
+
+// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+type PageWidgetTitle = string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
@@ -4696,8 +4729,11 @@ type RecurringListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4740,8 +4776,11 @@ type SQLPageWidget struct {
 	Id   PageWidgetID      `json:"id"`
 	Kind SQLPageWidgetKind `json:"kind"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4911,8 +4950,11 @@ type TagListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -4983,8 +5025,11 @@ type TemplateListPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`
@@ -5247,8 +5292,11 @@ type TransactionsPageWidget struct {
 	// ShowAdd Whether a management list or the full browser draws its own add button; defaults to true.
 	ShowAdd *PageWidgetShowAdd `json:"show_add,omitempty"`
 
-	// ShowHeader Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 	Width *PageWidgetWidth `json:"width,omitempty"`

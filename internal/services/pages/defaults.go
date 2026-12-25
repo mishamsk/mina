@@ -88,14 +88,14 @@ var builtinDefinitions = map[string]Definition{
 		ID: "member", Title: "Member", Scope: urlScope(entityMember, scopeLeaf), PrimaryWidget: new("list"),
 		Header: entityHeader("Reference drill-down", "Member pages show transactions attributed to that household member."),
 		Widgets: []Widget{
-			{ID: "controls", Kind: controlsKind, ShowHeader: new(false), Config: json.RawMessage(`{}`)},
+			{ID: "controls", Kind: controlsKind, Config: json.RawMessage(`{}`)},
 			{ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Controls: new("controls"), Scope: new(shellScope), Config: json.RawMessage(`{"form":"full"}`)},
 		},
 	},
 }
 
-// headerControls draws its table's search and filter row in the header band, without a heading of its own.
-var headerControls = Widget{ID: "controls", Kind: controlsKind, Area: new("header"), ShowHeader: new(false), Config: json.RawMessage(`{}`)}
+// headerControls draws its table's search and filter row in the header band.
+var headerControls = Widget{ID: "controls", Kind: controlsKind, Area: new("header"), Config: json.RawMessage(`{}`)}
 
 // managementList is a native list page: its list fills the page without its own heading or add button, and the page
 // header's button presses the list's create command.

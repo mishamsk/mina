@@ -68,17 +68,19 @@ func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing
 		older   = `{"id":"older","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":4,"style":"table"}}`
 		balance = `{"id":"balances","kind":"balances","config":{}}`
 	)
-	definition := tag("recent", flow, recent, balance, yearly, older)
-	putPage(t, client, "tag", definition)
-	stored := getPage(t, client, "tag", nil)
-	requireDefinition(t, "tag page with two reports and two previews", stored.Definition, definition)
-	if len(stored.Notices) != 0 {
-		t.Fatalf("notices = %+v, want none", stored.Notices)
+	for _, primary := range []string{"recent", "older"} {
+		definition := tag(primary, flow, recent, balance, yearly, older)
+		putPage(t, client, "tag", definition)
+		stored := getPage(t, client, "tag", nil)
+		requireDefinition(t, "tag page with two reports and two previews, primary "+primary, stored.Definition, definition)
+		if len(stored.Notices) != 0 {
+			t.Fatalf("notices = %+v, want none", stored.Notices)
+		}
 	}
 
 	requireRejections(t, client, "tag", []rejection{
 		{name: "only report unbound", body: tag("recent", `{"id":"flow","kind":"flow_report","config":{}}`, recent), fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "tag"`},
-		{name: "primary report", body: tag("flow", flow, recent), fragment: `primary_widget: must be "recent" on page "tag"`},
+		{name: "primary report", body: tag("flow", flow, recent), fragment: `primary_widget: must be a transactions preview without a filter bound to the shell on page "tag"`},
 		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2]: is not allowed; page "tag" holds at least`},
 	})
 }

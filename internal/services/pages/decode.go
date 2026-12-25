@@ -140,7 +140,7 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 		return Widget{}, nil, invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
-	if err := widget.only("id", "kind", "width", "area", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
 		return Widget{}, nil, err
 	}
 	id, err := widget.text("id", true)
@@ -180,7 +180,7 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 	if _, full := decoded.(transactionsFullConfig); full && binding != nil && binding.Source != scopeSourceShell {
 		return Widget{}, nil, invalid(widget.field("scope"), "must be omitted or "+scopeText(shellScope)+" on a full transactions widget")
 	}
-	switches, err := decodeSwitches(widget, *kind, decoded, width)
+	switches, err := decodeSwitches(widget, *kind, spec, decoded, width)
 	if err != nil {
 		return Widget{}, nil, err
 	}
@@ -227,17 +227,27 @@ func checkControls(page Definition) error {
 	return nil
 }
 
-// decodeSwitches reads show_header, which every kind but divider takes, and show_add and fill, which only editors
-// take; fill also fits account_register and needs full width.
-func decodeSwitches(widget object, kind string, config widgetConfig, width *string) (Widget, error) {
+// decodeSwitches reads title and show_header, which every kind with a heading takes, and show_add and fill, which only
+// editors take; fill also fits account_register and needs full width.
+func decodeSwitches(widget object, kind string, spec widgetKind, config widgetConfig, width *string) (Widget, error) {
 	var decoded Widget
+	if _, ok := widget.values["title"]; ok {
+		if spec.headless {
+			return Widget{}, invalid(widget.field("title"), "is not supported by "+kind)
+		}
+		title, err := widget.plainText("title")
+		if err != nil {
+			return Widget{}, err
+		}
+		decoded.Title = &title
+	}
 	var err error
 	for _, flag := range []struct {
 		key   string
 		value **bool
 		takes bool
 	}{
-		{"show_header", &decoded.ShowHeader, kind != "divider"},
+		{"show_header", &decoded.ShowHeader, !spec.headless},
 		{"show_add", &decoded.ShowAdd, editorKind(kind, config)},
 		{"fill", &decoded.Fill, editorKind(kind, config) || kind == "account_register"},
 	} {
@@ -339,7 +349,7 @@ func decodeActionTarget(target object, page decodedPage) (ActionTarget, error) {
 	case "editor":
 		decoded.Editor, err = text("editor", func(editor string) bool { return slices.Contains(headerEditors, editor) }, "must be transaction, template or recurring")
 	case "link":
-		decoded.Link, err = text("link", validLink, "must be an in-app path starting with / or an https URL")
+		decoded.Link, err = text("link", validLink, "must be an https URL or an in-app path, a / followed by neither / nor \\ and without control characters")
 		if err == nil && strings.Contains(*decoded.Link, "{id}") && (page.Scope == nil || page.Scope.ScopeKind != scopeLeaf) {
 			err = invalid(target.field("link"), "uses {id}, which needs a page scope naming one entity")
 		}
@@ -376,9 +386,14 @@ func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage)
 	return nil
 }
 
-// validLink accepts an in-app path or an https URL, which excludes script URLs.
+// validLink accepts an https URL, which excludes script URLs, or an in-app path: a / followed by neither / nor \,
+// without control characters, which browsers drop, so the path cannot reach another host the way //host does.
 func validLink(link string) bool {
-	return strings.HasPrefix(link, "/") || strings.HasPrefix(link, "https://")
+	if strings.HasPrefix(link, "https://") {
+		return true
+	}
+	path, ok := strings.CutPrefix(link, "/")
+	return ok && !strings.HasPrefix(path, "/") && !strings.HasPrefix(path, `\`) && !strings.ContainsFunc(path, unicode.IsControl)
 }
 
 // decodePageScope reads the optional shell scope. A detail template declares exactly the URL scope its route supplies,

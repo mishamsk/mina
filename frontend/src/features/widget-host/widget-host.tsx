@@ -81,7 +81,7 @@ const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
 
 /**
  * Every widget sits in one wrapper that names it for overlay focus return, so a warning appearing or clearing never
- * remounts it, and receives its heading and add button switches and the element of the controls widget it names.
+ * remounts it, and receives its title, heading and add button switches and the element of the controls widget it names.
  */
 const HostedWidget = ({
   notices,
@@ -112,6 +112,7 @@ const HostedWidget = ({
         value={{
           showAdd: widget.show_add ?? true,
           showHeader: widget.show_header ?? true,
+          title: widget.title,
         }}
       >
         <Widget

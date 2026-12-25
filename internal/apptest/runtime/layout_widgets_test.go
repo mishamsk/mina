@@ -21,7 +21,8 @@ func TestMarkdownAndDividerWidgetsRoundTripAsWritten(t *testing.T) {
 			`{"id":"aside","kind":"markdown","width":"wide","show_header":false,"config":{"text":"- [ ] file taxes\n- [x] ~~renew~~ <i>card</i>"}}]}`},
 		{"custom_household_notes", `{"id":"custom_household_notes","title":"Notes","widgets":[` +
 			`{"id":"recent","kind":"transactions","width":"wide","config":{"form":"preview","limit":3}},` +
-			`{"id":"plan","kind":"markdown","width":"narrow","show_header":true,"config":{"text":` + notes + `}},` +
+			`{"id":"plan","kind":"markdown","width":"narrow","title":"Household plan","show_header":true,"config":{"text":` + notes + `}},` +
+			`{"id":"funds","kind":"balances","title":"Where the money sits","config":{}},` +
 			`{"id":"top_rule","kind":"divider","width":"full","config":{}},` +
 			`{"id":"second_rule","kind":"divider","config":{}},` +
 			`{"id":"quiet","kind":"markdown","show_header":false,"config":{"text":"---\ntitle: not front matter\n---"}}]}`},
@@ -47,11 +48,14 @@ func TestMarkdownAndDividerWidgetsRejectWhatTheyDoNotTake(t *testing.T) {
 		{name: "markdown blank text", body: custom(`{"id":"notes","kind":"markdown","config":{"text":" \n\t"}}`), fragment: "widgets[0].config.text: must be nonblank Markdown text"},
 		{name: "markdown non-string text", body: custom(`{"id":"notes","kind":"markdown","config":{"text":["# Plan"]}}`), fragment: "widgets[0].config.text: must be a string"},
 		{name: "markdown other config key", body: custom(`{"id":"notes","kind":"markdown","config":{"text":"Plan","title":"Plan"}}`), fragment: "widgets[0].config.title: is not a supported property"},
+		{name: "markdown blank title", body: custom(`{"id":"notes","kind":"markdown","title":" \t","config":{"text":"Plan"}}`), fragment: "widgets[0].title: must be nonblank plain text"},
+		{name: "markdown non-string title", body: custom(`{"id":"notes","kind":"markdown","title":true,"config":{"text":"Plan"}}`), fragment: "widgets[0].title: must be a string"},
 		{name: "markdown show_add", body: custom(`{"id":"notes","kind":"markdown","show_add":false,"config":{"text":"Plan"}}`), fragment: "widgets[0].show_add: is not supported by markdown"},
 		{name: "markdown fill", body: custom(`{"id":"notes","kind":"markdown","fill":true,"config":{"text":"Plan"}}`), fragment: "widgets[0].fill: is not supported by markdown"},
 		{name: "markdown scope", body: custom(`{"id":"notes","kind":"markdown","scope":` + tagScope + `,"config":{"text":"Plan"}}`), fragment: "widgets[0].scope: markdown cannot take a fixed tag scope"},
 		{name: "divider config key", body: custom(`{"id":"rule","kind":"divider","config":{"style":"dashed"}}`), fragment: "widgets[0].config.style: is not a supported property"},
 		{name: "divider show_header", body: custom(`{"id":"rule","kind":"divider","show_header":true,"config":{}}`), fragment: "widgets[0].show_header: is not supported by divider"},
+		{name: "divider title", body: custom(`{"id":"rule","kind":"divider","title":"Rule","config":{}}`), fragment: "widgets[0].title: is not supported by divider"},
 		{name: "divider show_add", body: custom(`{"id":"rule","kind":"divider","show_add":false,"config":{}}`), fragment: "widgets[0].show_add: is not supported by divider"},
 		{name: "divider fill", body: custom(`{"id":"rule","kind":"divider","fill":false,"config":{}}`), fragment: "widgets[0].fill: is not supported by divider"},
 		{name: "divider scope", body: custom(`{"id":"rule","kind":"divider","scope":` + tagScope + `,"config":{}}`), fragment: "widgets[0].scope: divider cannot take a fixed tag scope"},

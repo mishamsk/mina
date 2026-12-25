@@ -59,14 +59,16 @@ type Scope struct {
 }
 
 // Widget is one placed widget. Config is the stored configuration text, kept as written so omitted fields stay
-// omitted; Width is nil when omitted, which renders full; Area places a controls widget, nil in the page; the switches
-// are nil when omitted, which shows the heading and add button and does not fill; Controls names the controls widget
-// that draws a table's row, nil for none; Scope is nil when the widget takes its domain default.
+// omitted; Width is nil when omitted, which renders full; Area places a controls widget, nil in the page; Title replaces
+// the kind's own heading, nil for that heading or none; the switches are nil when omitted, which shows the heading and
+// add button and does not fill; Controls names the controls widget that draws a table's row, nil for none; Scope is nil
+// when the widget takes its domain default.
 type Widget struct {
 	ID         string          `json:"id"`
 	Kind       string          `json:"kind"`
 	Width      *string         `json:"width,omitempty"`
 	Area       *string         `json:"area,omitempty"`
+	Title      *string         `json:"title,omitempty"`
 	ShowHeader *bool           `json:"show_header,omitempty"`
 	ShowAdd    *bool           `json:"show_add,omitempty"`
 	Fill       *bool           `json:"fill,omitempty"`

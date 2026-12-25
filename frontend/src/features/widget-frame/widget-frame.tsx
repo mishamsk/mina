@@ -19,11 +19,12 @@ import { Button } from "@/components/ui/button";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { cn } from "@/lib/utils";
 
-/** A hosted widget's heading and add button switches; outside a host both show. */
-export const WidgetSwitchesContext = createContext({
-  showAdd: true,
-  showHeader: true,
-});
+/** A hosted widget's heading and add button switches and its title; outside a host both show under the kind's heading. */
+export const WidgetSwitchesContext = createContext<{
+  readonly showAdd: boolean;
+  readonly showHeader: boolean;
+  readonly title?: string;
+}>({ showAdd: true, showHeader: true });
 
 /** Starts a widget's new item, as its own add button does, with the control that asked for it as the opener. */
 export type CreateCommand = (opener: HTMLElement) => void;
@@ -56,10 +57,6 @@ export const widgetFocusFallback = (widgetId: string) => {
     .find((element) => element.getClientRects().length > 0);
 };
 
-/** The heading of a kind without a domain title, from its widget id: `household_notes` reads `Household notes`. */
-export const widgetTitle = (widgetId: string) =>
-  widgetId.charAt(0).toUpperCase() + widgetId.slice(1).replaceAll("_", " ");
-
 const headingClassName = {
   section:
     "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase",
@@ -68,10 +65,11 @@ const headingClassName = {
 };
 
 /**
- * Draws a widget's own `h2`, the links or status beside it, and its add button, each hidden by the host's switches; a
- * hidden heading still names the section. A widget whose heading sits inside its content, such as a label in a card,
- * passes a function as children and places the heading it receives. The add action is also the page's create command,
- * and the widget's controls join the compact Controls sheet under its title.
+ * Draws a widget's `h2`, the links or status beside it, and its add button, each hidden by the host's switches. The
+ * heading is the widget's title, else the kind's own, and its text names the section even while hidden; without either
+ * there is no heading, so no links or status beside it and no section name. A widget whose heading sits inside its
+ * content, such as a label in a card, passes a function as children and places the heading it receives. The add action
+ * is also the page's create command, and the widget's controls join the compact Controls sheet under its heading text.
  */
 export const WidgetFrame = ({
   add,
@@ -92,15 +90,20 @@ export const WidgetFrame = ({
   readonly children: ReactNode | ((heading: ReactNode) => ReactNode);
   /** A line under the heading. */
   readonly description?: ReactNode;
-  /** Visible heading content when richer than the title. */
+  /** Visible heading content when richer than the kind's heading text. */
   readonly heading?: ReactNode;
-  /** The heading text and the section's name while the heading is hidden or inside the content. */
-  readonly title: string;
+  /** The kind's own heading text, which a widget title replaces; omitted for kinds without one. */
+  readonly title?: string;
   readonly trailing?: ReactNode;
   /** `table` is the compact heading above a full-width table. */
   readonly variant?: keyof typeof headingClassName;
 }) => {
-  const { showAdd, showHeader } = useContext(WidgetSwitchesContext);
+  const {
+    showAdd,
+    showHeader,
+    title: configured,
+  } = useContext(WidgetSwitchesContext);
+  const name = configured ?? title;
   const widgetId = useContext(WidgetIdContext);
   const setCommands = useContext(PageCommandsContext);
   const headingId = useId();
@@ -123,14 +126,15 @@ export const WidgetFrame = ({
     };
   }, [hasAdd, setCommands, widgetId]);
 
-  const headingElement = showHeader ? (
-    <h2
-      id={headingId}
-      className={inline ? "min-w-0" : headingClassName[variant]}
-    >
-      {heading ?? title}
-    </h2>
-  ) : null;
+  const headingElement =
+    showHeader && name !== undefined ? (
+      <h2
+        id={headingId}
+        className={inline ? "min-w-0" : headingClassName[variant]}
+      >
+        {configured ?? heading ?? title}
+      </h2>
+    ) : null;
   const button = add ? (
     <Button
       type="button"
@@ -157,7 +161,7 @@ export const WidgetFrame = ({
   return (
     <section
       {...section}
-      aria-label={headingElement && !inline ? undefined : title}
+      aria-label={headingElement && !inline ? undefined : name}
       aria-labelledby={headingElement && !inline ? headingId : undefined}
     >
       {inline ? null : headingElement || addButton ? (
@@ -182,7 +186,7 @@ export const WidgetFrame = ({
         </div>
       ) : null}
       <TableControlsGroupContext
-        value={{ id: widgetId ?? headingId, label: title }}
+        value={{ id: widgetId ?? headingId, label: name }}
       >
         {inline ? children(headingElement) : children}
       </TableControlsGroupContext>

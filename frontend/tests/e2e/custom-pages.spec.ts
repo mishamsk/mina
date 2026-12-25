@@ -222,8 +222,9 @@ test("a saved report shows exact cells and labeled series", async ({
   await expect(
     page.getByRole("cell", { name: "1,234,567,890.12345678" }),
   ).toBeVisible();
-  const history = page.getByRole("region", { name: "History" });
+  const history = page.locator('[data-widget-id="history"]');
   await expect(history.getByRole("application")).toBeVisible();
+  await expect(history.getByRole("heading")).toHaveCount(0);
   await expect(history.getByText("Visits")).toBeVisible();
   const chart = history.getByRole("application");
   await chart.focus();

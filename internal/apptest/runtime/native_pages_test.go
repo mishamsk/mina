@@ -212,7 +212,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "report primary",
 			id:       "tag",
 			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"flow","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
-			fragment: `primary_widget: must be "recent" on page "tag"`,
+			fragment: `primary_widget: must be a transactions preview without a filter bound to the shell on page "tag"`,
 		},
 		{
 			name:     "missing page scope",
