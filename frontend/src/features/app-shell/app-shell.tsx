@@ -478,16 +478,6 @@ export const AppShell = () => {
   const keepEditingControlRef = useRef<Element | null>(null);
 
   useLayoutEffect(() => {
-    // Once the editor has nothing left to protect, such as after its save, the held navigation goes on.
-    if (
-      editorBlocker.state === "blocked" &&
-      editorNavigation.dirtyLabel === undefined &&
-      !editorNavigation.saving
-    )
-      editorBlocker.proceed();
-  }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
-
-  useLayoutEffect(() => {
     if (discardPromptOpen)
       keepEditingControlRef.current = document.activeElement;
   }, [discardPromptOpen]);
@@ -1204,8 +1194,12 @@ export const AppShell = () => {
           definition={recurringDefinitionEditor.launch.definition}
           initialRecords={recurringDefinitionEditor.launch.initialRecords}
           onClose={() => {
-            // Leaving closes the editor and keeps its fragment, so a navigation held during a save goes on instead.
-            if (editorBlocker.state === "blocked") return;
+            // A navigation held during a save goes on instead, and the editor closes without touching its fragment.
+            if (editorBlocker.state === "blocked") {
+              closeRecurringDefinitionEditor();
+              editorBlocker.proceed();
+              return;
+            }
             if (
               location.pathname === "/recurring" &&
               /^#definition-[1-9][0-9]*$/.test(location.hash)
