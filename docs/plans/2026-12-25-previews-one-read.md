@@ -16,7 +16,7 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - r:pj51.r1: a block is configured by its own fields. Nothing depends on position, siblings or page id.
   - r:phq2.r1: an id is never user text.
   - r:epmr.r1: no page requires a preview, and none forbids one.
-- One owner question is open on what Mina's default Category and Tag pages show (see [Default pages](#default-pages)). Build the recommended answer; if the owner has answered otherwise before this PR starts, the PR owner says so and only the two default definitions differ.
+- One owner question is open on what Mina's default Category and Tag pages show (see [Default pages](#default-pages)). Do not start until the PR owner passes on the owner's answer. Only the two default definitions differ between the answers.
 - Start after part 1 merges, on a branch from origin/main. First confirm these shapes; if one is missing or materially different, stop and report to the PR owner before writing code.
   - `transactions` has one row in `widgetKinds` with `forms` for `preview` and `full`, and the preview decoder in `internal/services/pages/widgets.go` rejects `style: "table"` without a Category or Tag binding and rejects `filter` on it.
   - A compact preview reads through `use-transaction-preview-resource.ts`, keyed by filter and limit. The hook keeps its own count of mounted keys, its refresh also rebuilds requests from loaded page definitions and the current address, and a preview with a filter starts a read on every mount.
@@ -90,10 +90,10 @@ Part 4 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
 
 - The kind has one default heading. Mina's default Category and Tag definitions keep "Recent transactions" by setting it as the preview's `title`.
 - Their preview keeps `style: "table"`, `limit` 8 and its shell binding, and stays `primary_widget`.
-- What changes on those pages, pending the owner's answer:
+- What changes on those pages if the owner takes the recommended answer:
   - The rows follow the preview rule, so a cancelled or a future-dated transaction can appear. Today's rows are active transactions dated through the server's today.
   - The caption is the shared one.
-- If the owner keeps today's rows, the two default definitions also set a `filter` for active transactions initiated through today, and nothing else differs. The filter's "today" is the filter language's, which is UTC, so near midnight it can differ from the server's date by a day. The owner question says so.
+- If the owner keeps today's rows, the two default definitions also set a `filter` for active transactions initiated through today, and nothing else differs. The filter's "today" is the filter language's, which is UTC, so for part of each day it is a day off the server's date. The owner question says so.
 
 ### Contract text
 
