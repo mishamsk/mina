@@ -1228,7 +1228,7 @@ export const useTransactionBrowserPage = ({
     postTransaction,
     refreshErrorMessage,
     retryPageLoad: lookups.errorMessage
-      ? undefined
+      ? () => void refreshLedgerLookups()
       : pageResource.errorMessage
         ? pageResource.retry
         : retryAnchor,
