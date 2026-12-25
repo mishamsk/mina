@@ -258,7 +258,7 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly rowTestId?: string;
 }
 
-const referenceShortcuts: ShortcutGroup = {
+const referenceNavigation: ShortcutGroup = {
   id: "reference-tables",
   title: "Reference tables",
   order: 10,
@@ -269,6 +269,13 @@ const referenceShortcuts: ShortcutGroup = {
       keys: ["Home", "End"],
       label: "Focus first or last row",
     },
+  ],
+};
+
+const referenceShortcuts: ShortcutGroup = {
+  ...referenceNavigation,
+  shortcuts: [
+    ...referenceNavigation.shortcuts,
     {
       id: "reference-tables-0",
       keys: ["Enter", "Space"],
@@ -307,11 +314,13 @@ export const ReferenceTree = <
   renderBadge,
   rowTestId = "reference-tree-row",
 }: ReferenceTreeProps<TLeaf, TGroup>) => {
+  const shortcuts =
+    rowHref || onRowClick ? referenceShortcuts : referenceNavigation;
   const shortcutGroup = useMemo(
-    () => ({ ...referenceShortcuts, title: shortcutGroupTitle }),
-    [shortcutGroupTitle],
+    () => ({ ...shortcuts, title: shortcutGroupTitle }),
+    [shortcuts, shortcutGroupTitle],
   );
-  useWidgetShortcutGroup(shortcutGroup, Boolean(rowHref || onRowClick));
+  useWidgetShortcutGroup(shortcutGroup);
   const hasBadgeColumn = Boolean(badgeHeader);
   const rows = useMemo(
     () => (leaves ? referenceTreeRows(leaves, groups ?? []) : []),

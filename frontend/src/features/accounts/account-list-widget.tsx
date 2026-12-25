@@ -225,7 +225,7 @@ export const AccountListWidget = ({
           opener={panelOpener}
         />
       )}
-      {!config.read_only && restructure ? (
+      {restructure ? (
         <RestructureDialog
           key={restructure.fqn}
           entityLabel="Account path"

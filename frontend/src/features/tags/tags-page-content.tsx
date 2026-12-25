@@ -319,7 +319,7 @@ export const TagsPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete tag"
         errorMessage={deleteErrorMessage}
-        open={Boolean(editor && deleteTarget)}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete tag"

@@ -356,7 +356,7 @@ const MembersList = ({
                             icon: <MagicEdit aria-hidden="true" />,
                             label: "Edit member",
                             onSelect: (opener) => {
-                              editor?.onEditMember(member, opener);
+                              editor.onEditMember(member, opener);
                             },
                           },
                           {
@@ -403,7 +403,7 @@ const MembersList = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete member"
         errorMessage={deleteErrorMessage}
-        open={Boolean(editor && deleteTarget)}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete member"

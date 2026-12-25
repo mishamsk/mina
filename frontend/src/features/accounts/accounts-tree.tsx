@@ -783,7 +783,7 @@ export const AccountsTree = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete account"
         errorMessage={deleteErrorMessage}
-        open={Boolean(editor && deleteTarget)}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete account"

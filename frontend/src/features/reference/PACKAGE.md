@@ -10,7 +10,7 @@
 
 - Full-page trees opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); navigation and leaf editor activation preserve the row opener and native link gestures. Members, Categories and Tags include saved defaults in the entry identity and wait for the matching list result or error.
 
-- Reference trees register row help for their widget under the caller’s title only with a destination or activation handler. Toolbar search shares the same owner across portals.
+- Reference trees register row navigation help for their widget under the caller’s title and include activation help only with a destination or activation handler. Toolbar search shares the same owner across portals.
 
 - Reference trees follow the [fill scroller](../../components/PACKAGE.md) in every state; callers place the tree directly in a growing flex column beneath headers and banners. The scroller is the containing block for absolutely positioned screen-reader labels, so they never extend the page.
 - Reference lists use the first search and hidden values from [widget controls](../widget-url/PACKAGE.md). Toolbar writes start from the live parameters so consecutive actions preserve changes made before render.
