@@ -33,6 +33,7 @@ export const AccountPage = () => {
       <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
+        pageId="account"
         title="Account"
         titleId="account-title"
       >
@@ -43,7 +44,7 @@ export const AccountPage = () => {
 
   return (
     <StoredPage
-      key={accountId}
+      pageId="account"
       entity={entity}
       fallbackTitle="Account"
       reserveEyebrow

@@ -83,6 +83,8 @@ import {
   failTransactionEntryRoute,
   getCommandPaletteSnapshot,
   getEditorGuardSnapshot,
+  getPageInstance,
+  leavesPageInstance,
   loadTransactionEntryRoute,
   logoutAuthentication,
   openCommandPalette,
@@ -98,6 +100,7 @@ import {
   useCommandPaletteOpen,
   useEditorNavigation,
   useLastTransactionsPageSearch,
+  usePageInstanceKey,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
@@ -460,14 +463,13 @@ export const AppShell = () => {
   );
   const location = useLocation();
   const navigate = useNavigate();
-  const definitionOriginPathname = definitionLaunch?.originPathname;
-  const definitionEditorHere = location.pathname === definitionOriginPathname;
+  const pageInstanceKey = usePageInstanceKey();
   const editorNavigation = useEditorNavigation();
   const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
     const editor = getEditorGuardSnapshot().editor;
     return (
-      nextLocation.pathname !== currentLocation.pathname &&
-      Boolean(editor?.dirty || editor?.saving)
+      Boolean(editor?.dirty || editor?.saving) &&
+      leavesPageInstance(currentLocation, nextLocation)
     );
   });
   const discardPromptOpen =
@@ -504,17 +506,21 @@ export const AppShell = () => {
   }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
 
   useLayoutEffect(() => {
-    if (definitionOriginPathname !== undefined && !definitionEditorHere) {
-      closeRecurringDefinitionEditor();
-      window.requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        focusWithoutTooltip(
-          document.querySelector<HTMLElement>("main h1[tabindex='-1']"),
-          { preventScroll: true },
-        );
-      });
-    }
-  }, [definitionOriginPathname, definitionEditorHere]);
+    // The page this commit shows has published its instance since the render read the key.
+    if (
+      !definitionLaunch ||
+      definitionLaunch.originKey === getPageInstance()?.key
+    )
+      return;
+    closeRecurringDefinitionEditor();
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      focusWithoutTooltip(
+        document.querySelector<HTMLElement>("main h1[tabindex='-1']"),
+        { preventScroll: true },
+      );
+    });
+  }, [definitionLaunch, location, pageInstanceKey]);
   const [searchParams, setSearchParams] = useSearchParams();
   const entryParam =
     location.pathname === "/" ? null : searchParams.get("entry");
@@ -1204,7 +1210,7 @@ export const AppShell = () => {
           </p>
         </ConfirmationDialog>
       )}
-      {definitionLaunch && definitionEditorHere ? (
+      {definitionLaunch && definitionLaunch.originKey === pageInstanceKey ? (
         <DefinitionEditorPanel
           key={definitionLaunch.key}
           definition={definitionLaunch.definition}

@@ -5,7 +5,7 @@ import type { PageScope } from "@/api";
 import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { ScopeTitle } from "@/features/ledger";
 import type { PageResource } from "@/features/page-definitions";
-import { boundScope, isMissingScope } from "@/features/page-scope";
+import { boundScope, isMissingScope, scopeUrlKey } from "@/features/page-scope";
 import {
   ControlsTargetsContext,
   PageCommandsContext,
@@ -17,11 +17,18 @@ import { cn } from "@/lib/utils";
 import type { ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
+import { usePageInstance } from "./use-page-instance";
 
 type PageFrameProps = ComponentProps<typeof PageHeader> & {
   readonly children: ReactNode;
   readonly titleId: string;
 };
+
+interface PageAddressProps {
+  /** The query input a route reads its entity from, if any; an entity in the address path has none. */
+  readonly entityParam?: string;
+  readonly pageId: string;
+}
 
 /**
  * The header above the page's content, both sharing the page's create commands and controls widgets. A page with a
@@ -50,7 +57,14 @@ const PageFrame = ({
 };
 
 /** The shared frame for a route's content without a definition, such as an invalid-address message. */
-export const PageShell = (frame: PageFrameProps) => <PageFrame {...frame} />;
+export const PageShell = ({
+  entityParam,
+  pageId,
+  ...frame
+}: PageFrameProps & PageAddressProps) => {
+  usePageInstance(pageId, { entityParam });
+  return <PageFrame {...frame} />;
+};
 
 const verbatimTitleClassName = "wrap-anywhere normal-case!";
 
@@ -60,12 +74,14 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
  * header-area widgets in the toolbar row, and its title, verbatim when stored, or the page scope entity's name when the
  * definition asks for it; the route's fallback title shows before that. The declared scope decides the effective shell
  * scope for the title, `{id}` links and both hosts; a detail route's entity only supplies the value of a URL scope of
- * its entity kind and leaf or group.
+ * its entity kind and leaf or group. The page instance keys the whole frame, so another entity starts the page afresh.
  */
 export const StoredPage = ({
   entity,
+  entityParam,
   fallbackTitle,
   missingTitle = fallbackTitle,
+  pageId,
   reserveEyebrow = false,
   reserveToolbar = false,
   resource,
@@ -73,7 +89,7 @@ export const StoredPage = ({
   titleClassName,
   titleId,
   titleRef,
-}: {
+}: PageAddressProps & {
   /** A detail route's entity, the value of a URL page scope of its entity kind and leaf or group. */
   readonly entity?: ResolvedScope;
   readonly fallbackTitle: string;
@@ -104,6 +120,12 @@ export const StoredPage = ({
   const [params] = useSearchParams();
   const bound = boundScope({ source: "shell" }, shellScope, params);
   const scope = isMissingScope(bound) ? undefined : bound;
+  const instanceKey = usePageInstance(
+    pageId,
+    !entity && declared?.source === "url"
+      ? { entity: scope, entityParam: scopeUrlKey(declared) }
+      : { entity, entityParam },
+  );
   const title = definition
     ? definition.title
     : resource.status === "missing"
@@ -112,6 +134,7 @@ export const StoredPage = ({
   const entityTitle = definition?.header?.entity_title === true;
   return (
     <PageFrame
+      key={instanceKey}
       {...pageHeaderProps(resource)}
       fills={definition ? fillsScreen(definition) : false}
       reserveEyebrow={reserveEyebrow && resource.status === "loading"}

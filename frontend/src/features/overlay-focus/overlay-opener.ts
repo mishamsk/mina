@@ -1,5 +1,6 @@
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { scrollRowIntoView } from "@/hooks/use-roving-rows";
+import { getPageInstance } from "@/store";
 
 import { widgetIdFor } from "./shortcut-widget";
 
@@ -8,7 +9,8 @@ export interface OverlayOpener {
   /** The control's accessible label, used to find the same control in a re-rendered row. */
   readonly control: string | undefined;
   readonly element: HTMLElement | undefined;
-  readonly pathname: string;
+  /** The page instance it opened on; closing on another one skips the control and its widget. */
+  readonly pageKey: string | undefined;
   /** The row's position among its widget's rows at launch, or -1 outside a row. */
   readonly rowIndex: number;
   readonly rowKey: string | undefined;
@@ -72,7 +74,7 @@ export const captureOverlayOpener = (
         ? (element.getAttribute("aria-label") ?? undefined)
         : undefined,
     element,
-    pathname: window.location.pathname,
+    pageKey: getPageInstance()?.key,
     rowIndex: rows.findIndex((candidate) =>
       row ? candidate === row : candidate.dataset.focusRow === rowKey,
     ),
@@ -117,7 +119,7 @@ export const resolveOverlayOpener = (
   opener: OverlayOpener | undefined,
   fallback?: RestoreOptions["fallback"],
 ): HTMLElement | undefined => {
-  if (opener?.pathname === window.location.pathname) {
+  if (opener && opener.pageKey === getPageInstance()?.key) {
     if (isFocusable(opener.element)) return opener.element;
     const widget = opener.widgetId ? widgetElement(opener.widgetId) : null;
     const inWidget = widget ? resolveInWidget(opener, widget) : undefined;
@@ -139,7 +141,7 @@ const focusTarget = (target: HTMLElement) => {
 
 /**
  * Returns focus to the opener, else the same control or row in its widget, the row now at its index, the widget's
- * restore target, `fallback`, and finally the page heading. A changed pathname skips the opener and its widget. Nothing
+ * restore target, `fallback`, and finally the page heading. Another page instance skips the opener and its widget. Nothing
  * happens once focus has moved on to another control outside the closing overlay. Until the user acts, a change in the
  * opener's widget that removes the restored element, or brings back a row where only a fallback was left, resolves the
  * opener again.
@@ -165,7 +167,7 @@ export const restoreOverlayOpener = (
   if (restored) focusTarget(restored);
 
   const widget =
-    opener?.widgetId && opener.pathname === window.location.pathname
+    opener?.widgetId && opener.pageKey === getPageInstance()?.key
       ? widgetElement(opener.widgetId)
       : null;
   if (!widget) return;

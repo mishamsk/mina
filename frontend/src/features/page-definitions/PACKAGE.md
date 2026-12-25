@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Every mount repeats the definition read. The cached record stays mounted and callers supplying a defaults visit can distinguish it from the fresh read. Bare full browsers defer prefill and the list read until the fresh record arrives, including a new bare history entry on the same route. Only the latest read per page can publish. Its visit token must match before prefill, including when a notice refresh supersedes the initial read. Inline creation and recurring editor saves recheck the current page’s unresolved references, on Overview, custom pages and native pages whose saved configuration names entities.
+- Every mount repeats the definition read. The cached record stays mounted and callers supplying a defaults visit can distinguish it from the fresh read. Bare full browsers defer prefill and the list read until the fresh record arrives, including a new bare history entry on the same route. Only the latest read per page can publish. Its visit token must match before prefill, including when a notice refresh supersedes the initial read. Inline creation and recurring editor saves recheck the showing page’s unresolved references.
 - A 404 read is a missing page, distinct from a failed read with Retry.
 
 ## Boundaries
