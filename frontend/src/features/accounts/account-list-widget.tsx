@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   type Account,
@@ -15,7 +14,7 @@ import {
   type RestructureTarget,
 } from "@/features/hierarchy";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -37,11 +36,11 @@ interface Notice {
 /** The chart of accounts as a page widget: toolbar, tree, editor, restructure dialog and notices. */
 export const AccountListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<AccountListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const filters = readAccountListFilters(searchParams, widgetUrl, config);
+  const controls = useWidgetControls(pageId, widgetId);
+  const filters = readAccountListFilters(controls.params, controls, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({
     accountTypes: typeFilter,
@@ -159,9 +158,8 @@ export const AccountListWidget = ({
       config={config}
       filters={filters}
       searchInputId={searchInputId}
-      setSearchParams={setSearchParams}
       typeInputId={`${idPrefix}type`}
-      widgetUrl={widgetUrl}
+      controls={controls}
     />
   );
 

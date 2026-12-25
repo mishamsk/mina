@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -28,7 +27,7 @@ import {
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -50,17 +49,17 @@ const movedCategoryMessage = (count: number): string =>
 
 export const CategoryListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<CategoryListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
+  const controls = useWidgetControls(pageId, widgetId);
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
-    readReferenceListFilters(searchParams, widgetUrl, config);
+    readReferenceListFilters(controls, config);
   const intentId = useId();
   const defaultIntent = [config.economic_intent ?? ""];
-  const intent = widgetUrl.read(
-    searchParams,
+  const intent = controls.read(
+    controls.params,
     referenceKeys.intent,
     defaultIntent,
   )[0];
@@ -108,8 +107,8 @@ export const CategoryListWidget = ({
       : selectedCategory;
 
   const setEconomicIntent = (value: string) => {
-    setSearchParams((current) => {
-      return widgetUrl.write(
+    controls.setParams((current) => {
+      return controls.write(
         current,
         referenceKeys.intent,
         [value === "all" ? "" : value],
@@ -225,11 +224,10 @@ export const CategoryListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full category path"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden categories"
           toggleOnTooltip="Hide hidden categories"

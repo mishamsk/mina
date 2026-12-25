@@ -1,33 +1,33 @@
 import { Eye, EyeOff, Search } from "pixelarticons/react";
 import { type ReactNode, useState } from "react";
-import type { SetURLSearchParams } from "react-router";
 
-import type { CategoryListWidgetConfig, TagListWidgetConfig } from "@/api";
+import type { CategoryListWidgetConfig } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { useListSearchShortcuts } from "@/features/app-shell";
-import { unprefixedUrl, type WidgetUrl } from "@/features/widget-url";
+import type { WidgetControls } from "@/features/widget-url";
 
 export const readReferenceListFilters = (
-  params: URLSearchParams,
-  url: WidgetUrl,
-  config: CategoryListWidgetConfig | TagListWidgetConfig,
+  controls: WidgetControls,
+  config: Pick<CategoryListWidgetConfig, "q" | "include_hidden">,
 ) => {
+  const { params } = controls;
   const defaultSearch = config.q?.trim() ?? "";
   const defaultIncludeHidden = config.include_hidden ?? false;
   return {
     defaultSearch,
     defaultIncludeHidden,
     includeHidden:
-      url.read(params, referenceKeys.hidden, [
+      controls.read(params, referenceKeys.hidden, [
         String(defaultIncludeHidden),
       ])[0] === "true",
-    search: url.read(params, referenceKeys.search, [defaultSearch])[0] ?? "",
+    search:
+      controls.read(params, referenceKeys.search, [defaultSearch])[0] ?? "",
   };
 };
 
 interface ReferenceToolbarProps {
-  readonly widgetUrl?: WidgetUrl;
+  readonly controls: WidgetControls;
   readonly defaultSearch?: string;
   readonly defaultIncludeHidden?: boolean;
   readonly extraControls?: ReactNode;
@@ -36,7 +36,6 @@ interface ReferenceToolbarProps {
   readonly searchDraftResetVersion?: number;
   readonly searchInputId: string;
   readonly searchPlaceholder: string;
-  readonly setSearchParams: SetURLSearchParams;
   readonly showIncludeHiddenToggle?: boolean;
   readonly toggleLabel?: string;
   readonly toggleOffTooltip?: string;
@@ -44,7 +43,7 @@ interface ReferenceToolbarProps {
 }
 
 export const ReferenceToolbar = ({
-  widgetUrl = unprefixedUrl,
+  controls,
   defaultSearch = "",
   defaultIncludeHidden = false,
   extraControls,
@@ -53,7 +52,6 @@ export const ReferenceToolbar = ({
   searchDraftResetVersion = 0,
   searchInputId,
   searchPlaceholder,
-  setSearchParams,
   showIncludeHiddenToggle = true,
   toggleLabel,
   toggleOffTooltip,
@@ -74,9 +72,9 @@ export const ReferenceToolbar = ({
       resetVersion: searchDraftResetVersion,
       value,
     });
-    setSearchParams(
-      widgetUrl.write(
-        new URLSearchParams(window.location.search),
+    controls.setParams((current) =>
+      controls.write(
+        current,
         referenceKeys.search,
         [value.trim()],
         [defaultSearch],
@@ -85,9 +83,9 @@ export const ReferenceToolbar = ({
   };
 
   const setIncludeHidden = (enabled: boolean) => {
-    setSearchParams(
-      widgetUrl.write(
-        new URLSearchParams(window.location.search),
+    controls.setParams((current) =>
+      controls.write(
+        current,
         referenceKeys.hidden,
         [String(enabled)],
         [String(defaultIncludeHidden)],

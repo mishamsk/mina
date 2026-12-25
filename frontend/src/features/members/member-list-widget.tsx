@@ -1,16 +1,15 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import type { Member, MemberListWidgetConfig } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
-  referenceKeys,
+  readReferenceListFilters,
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -26,20 +25,13 @@ interface Notice {
 
 export const MemberListWidget = ({
   config,
+  pageId,
   widgetId,
 }: WidgetProps<MemberListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
-  const defaultIncludeHidden = config.include_hidden ?? false;
-  const includeHidden =
-    widgetUrl.read(searchParams, referenceKeys.hidden, [
-      String(defaultIncludeHidden),
-    ])[0] === "true";
+  const controls = useWidgetControls(pageId, widgetId);
+  const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
+    readReferenceListFilters(controls, config);
   const membersPage = useMembersResource({ includeHidden, q: search });
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedMemberId, setSelectedMemberId] = useState<
@@ -104,11 +96,10 @@ export const MemberListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Member name"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden members"
           toggleOnTooltip="Hide hidden members"

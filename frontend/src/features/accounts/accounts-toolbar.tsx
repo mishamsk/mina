@@ -7,7 +7,6 @@ import {
   Search,
 } from "pixelarticons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SetURLSearchParams } from "react-router";
 
 import type { AccountListWidgetConfig, AccountType } from "@/api";
 import { Tooltip } from "@/components/tooltip";
@@ -19,7 +18,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useListSearchShortcuts } from "@/features/app-shell";
-import type { WidgetUrl } from "@/features/widget-url";
+import type { WidgetControls } from "@/features/widget-url";
 
 import {
   type AccountListFilters,
@@ -41,18 +40,16 @@ interface AccountsToolbarProps {
   readonly config: AccountListWidgetConfig;
   readonly filters: AccountListFilters;
   readonly searchInputId: string;
-  readonly setSearchParams: SetURLSearchParams;
   readonly typeInputId: string;
-  readonly widgetUrl: WidgetUrl;
+  readonly controls: WidgetControls;
 }
 
 export const AccountsToolbar = ({
   config,
   filters: { hideZeroBalances, includeHidden, search, typeFilter },
   searchInputId,
-  setSearchParams,
   typeInputId,
-  widgetUrl,
+  controls,
 }: AccountsToolbarProps) => {
   useListSearchShortcuts();
   const [searchInputDraft, setSearchInputDraft] = useState<
@@ -82,35 +79,35 @@ export const AccountsToolbar = ({
       return;
     }
     requestedSearchRef.current = normalizedSearch;
-    setSearchParams((current) =>
-      writeAccountListSearch(current, widgetUrl, config, normalizedSearch),
+    controls.setParams((current) =>
+      writeAccountListSearch(current, controls, config, normalizedSearch),
     );
   };
 
   const toggleTypeFilter = useCallback(
     (type: AccountType) => {
-      setSearchParams((current) => {
+      controls.setParams((current) => {
         const selectedTypes = new Set(
-          readAccountListFilters(current, widgetUrl, config).typeFilter,
+          readAccountListFilters(current, controls, config).typeFilter,
         );
         if (selectedTypes.has(type)) {
           selectedTypes.delete(type);
         } else {
           selectedTypes.add(type);
         }
-        return writeAccountListTypes(current, widgetUrl, config, [
+        return writeAccountListTypes(current, controls, config, [
           ...selectedTypes,
         ]);
       });
     },
-    [config, setSearchParams, widgetUrl],
+    [config, controls],
   );
 
   const setHideZeroBalances = (nextHideZeroBalances: boolean) => {
-    setSearchParams((current) =>
+    controls.setParams((current) =>
       writeAccountListFlag(
         current,
-        widgetUrl,
+        controls,
         config,
         "nonzero",
         nextHideZeroBalances,
@@ -125,17 +122,17 @@ export const AccountsToolbar = ({
 
   const setIncludeHidden = useCallback(
     (nextIncludeHidden: boolean) => {
-      setSearchParams((current) =>
+      controls.setParams((current) =>
         writeAccountListFlag(
           current,
-          widgetUrl,
+          controls,
           config,
           "hidden",
           nextIncludeHidden,
         ),
       );
     },
-    [config, setSearchParams, widgetUrl],
+    [config, controls],
   );
 
   return (

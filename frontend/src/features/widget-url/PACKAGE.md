@@ -2,16 +2,17 @@
 
 ## Purpose
 
-- Scopes a widget's URL parameters per the [page and widget contract](../../../../docs/frontend-architecture.md#pages-and-widgets): unprefixed for the page's primary widget, `<widget id>.<name>` otherwise, including when the page names no primary.
+- Selects the address or widget session for controls under the [page and widget contract](../../../../docs/frontend-architecture.md#pages-and-widgets).
 
 ## Implicit Contracts
 
-- The widget host supplies the primary widget id through `PrimaryWidgetContext`; outside a host every widget is prefixed. Header control placement is the host's and app-shell's, not this context's.
+- The host supplies `PrimaryWidgetContext` for detail keys. Bound controls take the resolved entity from `useBoundScope`, including a missing input.
 - Kinds pass canonical values and defaults, element order included, and own normalization and clear encodings, such as one empty value for a cleared selection or search; there is no universal empty-value rule.
 - During a native list definition refresh, `WidgetDefaultsPendingContext` keeps control edits explicit, even clears matching the cached default. Once fresh, writes omit defaults as usual.
-- Neither operation navigates: callers choose push or replace and keep overlay history policy. Callers that manage a key themselves, such as a detail overlay, take its scoped name from `key`.
+- Updaters and delayed handlers read live parameters. Address writes preserve the fragment and follow the caller's push or replace choice. Session writes belong to the captured session even when another session reuses its widget id and entity.
+- Definition publication retires sessions even for removed widgets that cannot observe the change themselves. Unmounting alone leaves the session intact.
 
 ## Boundaries
 
-- Owns: parameter naming per widget and default-aware reading and writing.
+- Owns control parameter reads and writes against defaults and detail key naming. The router owns detail navigation.
 - Does not own: parsing or encoding a kind's values (kind features), built-in definitions ([pages service](../../../../internal/services/pages/defaults.go)), definition types (generated client), or rendering widgets (widget-host).

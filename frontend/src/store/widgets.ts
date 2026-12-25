@@ -131,7 +131,17 @@ type WidgetResources = {
   >;
 };
 
+export interface WidgetControlSession {
+  readonly pageId: string;
+  readonly widgetId: string;
+  readonly entry: string;
+  readonly entity: string | undefined;
+  readonly token: symbol;
+  readonly params: URLSearchParams;
+}
+
 interface WidgetsState {
+  readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
     Record<string, HouseholdFlowWidgetSession>
   >;
@@ -139,6 +149,7 @@ interface WidgetsState {
 }
 
 const initialWidgetsState: WidgetsState = {
+  controlSessions: {},
   householdFlowSessions: {},
   resources: {
     accounts: {},
@@ -177,6 +188,22 @@ export const widgetStateKey = (pageId: string, widgetId: string): string =>
   `${pageId}/${widgetId}`;
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
+
+export const setWidgetControlSession = (
+  key: string,
+  session: WidgetControlSession | undefined,
+): void => {
+  widgetsStore.setState(
+    (state) => {
+      const controlSessions = { ...state.controlSessions };
+      if (session) controlSessions[key] = session;
+      else delete controlSessions[key];
+      return { controlSessions };
+    },
+    false,
+    "WidgetsStore/setWidgetControlSession",
+  );
+};
 
 export const getWidgetResource = <TKind extends WidgetResourceKind>(
   kind: TKind,

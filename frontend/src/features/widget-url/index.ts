@@ -1,7 +1,7 @@
 export {
   PrimaryWidgetContext,
-  unprefixedUrl,
+  useWidgetControls,
   useWidgetUrl,
+  type WidgetControls,
   WidgetDefaultsPendingContext,
-  type WidgetUrl,
 } from "./widget-url";
