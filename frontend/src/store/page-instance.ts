@@ -1,19 +1,28 @@
+import { matchRoutes } from "react-router";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import type { PageRead } from "@/models/page-definition";
+import type { PageRolesEffective } from "@/api";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
+import {
+  exactPagePath,
+  type PageRoute,
+  pageRoutes,
+  readEntity,
+  scopeUrlKey,
+} from "@/models/page-routes";
 
-/** The page showing now: its page id plus the shell entity its address names. */
+import { getPagesSnapshot, pageReadKey } from "./page-definitions";
+
 export interface PageInstance {
-  /** The query input the entity is read from; undefined when the address path or the definition alone decides it. */
-  readonly entityParam: string | undefined;
-  /** Differs between any two pages, and between two entities on one page. */
   readonly key: string;
-  readonly pageRead: PageRead;
+  readonly pageRead?: PageRead;
+  readonly entity?: ResolvedScope;
 }
 
 interface PageInstanceState {
   readonly instance: PageInstance | undefined;
+  readonly roles?: PageRolesEffective;
 }
 
 export const usePageInstanceStore = create<PageInstanceState>()(
@@ -48,19 +57,62 @@ interface Address {
   readonly search: string;
 }
 
-/**
- * Whether going from the showing page's address to another leaves its instance: the path differs, or the query input its
- * entity is read from holds another value.
- */
-export const leavesPageInstance = (
-  current: Address,
-  next: Address,
-): boolean => {
-  if (current.pathname !== next.pathname) return true;
-  const param = getPageInstance()?.entityParam;
-  return (
-    param !== undefined &&
-    new URLSearchParams(current.search).get(param) !==
-      new URLSearchParams(next.search).get(param)
+export const setPageRoles = (roles: PageRolesEffective | undefined) =>
+  usePageInstanceStore.setState(
+    { roles },
+    false,
+    "PageInstanceStore/setPageRoles",
   );
+
+interface ShowingPage extends PageInstance {
+  readonly row?: PageRoute;
+  /** A malformed canonical address uses only the mapped page's placeholder title. */
+  readonly invalidTarget?: PageRead;
+}
+
+const routes: (PageRoute | { path: string })[] = [
+  ...pageRoutes,
+  { path: exactPagePath },
+];
+
+export const resolvePage = (
+  { pathname, search }: Address,
+  records = getPagesSnapshot().records,
+): ShowingPage => {
+  const match = matchRoutes(routes, { pathname })?.[0];
+  const row = match && "role" in match.route ? match.route : undefined;
+  const empty = { key: pathname, row };
+  const params = new URLSearchParams(search);
+  let pageRead: PageRead;
+  let entity: ResolvedScope | undefined;
+  if (row) {
+    const target = usePageInstanceStore.getState().roles?.[row.role];
+    if (!target) return empty;
+    if (row.entity) {
+      entity = readEntity(
+        row.entity,
+        row.entity.scope_kind === "leaf"
+          ? match?.params.id
+          : params.get(scopeUrlKey(row.entity)),
+      );
+      if (!entity) return { ...empty, invalidTarget: target };
+    }
+    pageRead = target;
+  } else {
+    const id = match?.params.pageId;
+    if (!id?.startsWith("custom_")) return empty;
+    pageRead = { page_id: id };
+    const scope = records[pageReadKey(pageRead)]?.record?.definition.scope;
+    if (scope?.source === "url")
+      entity = readEntity(scope, params.get(scopeUrlKey(scope)));
+  }
+  return {
+    key: JSON.stringify([pageReadKey(pageRead), entity]),
+    pageRead,
+    entity,
+    row,
+  };
 };
+
+export const leavesPageInstance = (current: Address, next: Address): boolean =>
+  resolvePage(current).key !== resolvePage(next).key;

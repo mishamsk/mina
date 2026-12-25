@@ -1,32 +1,22 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
+import { useLocation } from "react-router";
 
-import type { PageRead, ResolvedScope } from "@/models/page-definition";
-import { clearPageInstance, pageReadKey, setPageInstance } from "@/store";
+import {
+  clearPageInstance,
+  type PageInstance,
+  resolvePage,
+  setPageInstance,
+} from "@/store";
 
-/**
- * Publishes the route's page instance while it shows and returns its key. `entity` is the shell entity the address
- * names, and `entityParam` the query input it is read from, given even while the address lacks it.
- */
-export const usePageInstance = (
-  pageId: string,
-  {
-    entity,
-    entityParam,
-    view,
-  }: {
-    readonly entity?: ResolvedScope;
-    readonly entityParam?: string;
-    readonly view?: PageRead["view"];
-  } = {},
-): string => {
-  const id = pageReadKey({ page_id: pageId, view });
-  const key = entity
-    ? `${id}/${entity.entity_kind}/${entity.scope_kind === "leaf" ? entity.id : entity.path}`
-    : id;
+/** Keep the published object stable while mounted widgets contribute Entry rows to it. */
+export const usePageInstance = (page: PageInstance | "status" | "settings") => {
+  const location = useLocation();
+  const showing = typeof page === "string" ? resolvePage(location) : page;
+  const [instance, setInstance] = useState(showing);
+  if (instance.key !== showing.key) setInstance(showing);
   useLayoutEffect(() => {
-    const instance = { entityParam, key, pageRead: { page_id: pageId, view } };
     setPageInstance(instance);
     return () => clearPageInstance(instance);
-  }, [entityParam, key, pageId, view]);
-  return key;
+  }, [instance]);
+  return instance;
 };

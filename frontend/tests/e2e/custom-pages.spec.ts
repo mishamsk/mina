@@ -445,3 +445,56 @@ test("a custom page header action opens the transaction editor", async ({
   await expect(editor).toHaveCount(0);
   await expect(launcher).toBeFocused();
 });
+
+const mapAccountPage = async (page: Page) => {
+  const id = "custom_checking";
+  const original = await page.request.get("/api/pages/account?view=default");
+  expect(original.ok(), await original.text()).toBe(true);
+  const { definition } = (await original.json()) as {
+    definition: { header: object };
+  };
+  await putPage(page, {
+    ...definition,
+    id,
+    header: { ...definition.header, eyebrow: "Household accounts" },
+  });
+  const roles = await page.request.put("/api/shell/page-roles", {
+    data: { expected_revision: 1, value: { account: id } },
+  });
+  expect(roles.ok(), await roles.text()).toBe(true);
+  const { revision } = (await roles.json()) as { revision: number };
+  return async () => {
+    const reset = await page.request.delete("/api/shell/page-roles", {
+      params: { expected_revision: revision },
+    });
+    expect(reset.ok(), await reset.text()).toBe(true);
+    await deletePage(page, id);
+  };
+};
+
+test("an account link opens the household page for that account", async ({
+  page,
+}) => {
+  const cleanup = await mapAccountPage(page);
+  try {
+    await page.goto("/accounts");
+    await page
+      .getByRole("link", { name: "bank:Chase:joint_checking", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/accounts\/\d+$/);
+    await expect(
+      page.getByText("Household accounts", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "joint_checking",
+    );
+    await expect(page.getByTestId("account-header")).toContainText(
+      "joint_checking",
+    );
+    await expect(
+      page.getByTestId("account-register-row").first(),
+    ).toBeVisible();
+  } finally {
+    await cleanup();
+  }
+});

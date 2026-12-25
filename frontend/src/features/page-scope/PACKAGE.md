@@ -12,5 +12,5 @@
 
 ## Boundaries
 
-- Owns: the shell scope context, binding resolution, standard URL input keys and the missing-input notice.
-- Does not own: save validation ([pages service](../../../../internal/services/pages/PACKAGE.md)), a detail route's entity (route screens), or how a kind applies its entity (kind features).
+- Owns: the shell scope context, binding resolution, declared URL inputs and the missing-input notice.
+- Does not own: save validation ([pages service](../../../../internal/services/pages/PACKAGE.md)), entity parsing (models) or the showing entity (store), or how a kind applies its entity (kind features).

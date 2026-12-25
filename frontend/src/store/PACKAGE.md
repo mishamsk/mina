@@ -29,7 +29,7 @@
 - Shareable Status state stays in the route URL and has no Zustand persistence lifecycle.
 - Featured balances survive shell remounts until a refresh or invalidation, including changes made while the strip is hidden.
 - Page definition records are transient REST snapshots keyed by page id and view, tagged with the visit that requested them. Ledger launch contexts read loaded records outside React. A missing page is recorded separately from a failed read so routes can offer Overview instead of Retry.
-- The showing page instance is published by route screens in a layout effect, so mount-time passive effects and later handlers read the new page while render and child layout effects still see the previous one.
+- The resolver reads only the effective role targets published before rendering routes. The showing page instance is published in a layout effect, so mount-time passive effects and later handlers read the new page while render and child layout effects still see the previous one.
 
 ## Boundaries
 
