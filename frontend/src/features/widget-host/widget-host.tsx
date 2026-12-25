@@ -106,7 +106,7 @@ const HostedWidget = ({
   readonly pageRead: PageRead;
   readonly widget: HostWidget;
 }) => {
-  const Widget = widgetRegistry[widget.kind] as ComponentType<
+  const Widget = widgetRegistry[widget.kind].render as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
   const primary = widget.id === page.primary;

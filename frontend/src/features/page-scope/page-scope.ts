@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { useSearchParams } from "react-router";
 
 import type {
+  PageDefinition,
   PageScope,
   PageScopeEntityKind,
   PageUrlScope,
@@ -36,6 +37,18 @@ export const scopeUrlKeys: readonly string[] = [
 export const scopeUrlKey = (
   scope: Pick<PageUrlScope, "entity_kind" | "scope_kind">,
 ): string => (scope.scope_kind === "group" ? "prefix" : scope.entity_kind);
+
+/** Only URL inputs declared by the page or by a widget itself belong to the address. */
+export const pageUrlInputs = (definition: PageDefinition) => {
+  const keys = new Set<string>();
+  if (definition.scope?.source === "url")
+    keys.add(scopeUrlKey(definition.scope));
+  for (const widget of definition.widgets) {
+    if ("scope" in widget && widget.scope?.source === "url")
+      keys.add(scopeUrlKey(widget.scope));
+  }
+  return [...keys];
+};
 
 const readUrlInput = (
   scope: PageUrlScope,
