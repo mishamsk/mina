@@ -4,12 +4,13 @@
 
 Part 1 of M13 in the pages program, on the [lego pages design](2026-12-23-lego-pages.md). Tags, Categories, Members, Accounts, Templates and Recurring each keep one current request today, so a page can hold one list of a kind (design audit S7). After this PR every list reads its rows through the keyed widget resource by its own request, and two lists of one kind can load side by side.
 
-Nothing in the contract changes and built-in pages look as on main. Four things a person can meet differ:
+Nothing in the contract changes and built-in pages look as on main. Five things a person can meet differ:
 
 - A failed read shows its error with Retry at once instead of after eight silent attempts.
 - All six lists follow one rule for which rows stay beside a failed read.
 - A list rereads when a person returns to it, showing the rows it holds meanwhile.
 - A row's Delete follows a template or recurring-definition write without a reload.
+- When an inline row action removes its row, such as hiding a tag or a member, focus moves to the row now in its place, by the rule every overlay follows. Today it goes to the search field or the Controls button.
 
 [Part 2](2026-12-25-local-controls.md) keeps the controls of widgets that are not primary out of the address. [Part 3](2026-12-25-read-only-lists.md) gives all six lists a read-only form. [Part 4](2026-12-25-previews-one-read.md) gives transaction previews one read. [Part 5](2026-12-24-browse-transactions-table.md) adds the `browse` transactions table.
 
@@ -24,6 +25,7 @@ Nothing in the contract changes and built-in pages look as on main. Four things 
   - Tags, Categories, Members and the Accounts `list` chart each keep one slot in their own store with a `stale` mark, plus a module-level generation and current parameters in their resource hook and a loop that repeats a failed read.
   - The Accounts `unfiltered` chart is a second slot that only group summaries read, and the summary that started its read drops the answer when it unmounts.
   - Templates draws the complete rows of `store/templates.ts` without a search and keeps a search's rows in component state. Recurring keeps its rows in hook state, with one generation, one mounted refresh callback and a search-focus fallback by fixed DOM id at module level.
+  - After an inline row action, Tags and Members return focus through a local `restoreToggleFocus` and Recurring through a local `restoreFocus`, which its Cancel and Defer confirmations use too. Each falls back to a search field found by DOM id and then to the compact Controls trigger found anywhere in the document. `captureOverlayOpener` and `restoreOverlayOpener` in `features/overlay-focus` are the one rule every overlay closes by.
   - Tags, Categories, Members and Accounts reuse a loaded result when they mount, a Templates search and Recurring read on every mount, and resource generations in `store/widgets.ts` are kept per key.
   - Transaction saves mark all four reference lists stale through one function in `features/ledger/use-transactions-resource.ts`. Template and recurring-definition writes refresh none of them.
   - `frontend/src/store/page-instance.ts` publishes the showing page instance, and `StoredPage` keys the whole page frame, header included, by it. A custom page with a URL scope remounts its frame once, when its definition first arrives.
@@ -42,6 +44,7 @@ Nothing in the contract changes and built-in pages look as on main. Four things 
 - If a rule here cannot land without another file, stop and report what and why to the PR owner.
 - Docs: edit only these, through the `write-package-docs` skill for package docs. Replace sentences; add none that repeat another doc. Never edit `docs/architecture.md`, `VISION.md` or `SCOPE.md`.
   - `docs/frontend-architecture.md`, Pages and Widgets: the fetched-data bullet and the refresh bullet, only if a sentence becomes false.
+  - `docs/webui-design.md`, the overlay close bullets: one clause, that an inline row action of the Tags, Members and Recurring lists and Recurring's Cancel and Defer confirmations return focus in the same order.
   - Only the sentences that become false or the contracts that are new in the `PACKAGE.md` of `store`, `accounts`, `categories`, `tags`, `members`, `templates` and `recurring`. Each list's "one current request" and "at most one list per page" sentences go.
 - Tests follow `docs/TESTING.md` and `docs/FRONTEND-TESTING.md`. Add no test: no journey changes, and the existing browser specs are the proof. Nothing for injected, delayed or unrealistic failures.
 - Size is about 800 non-generated lines added or rewritten, and about twice that deleted. If the work heads past about 1,000, stop and tell the PR owner.
@@ -71,6 +74,10 @@ Nothing in the contract changes and built-in pages look as on main. Four things 
   - Focus and success feedback follow that key's read, and only while the list still asks for that key. No other list's read affects them.
   - The mutation's success is reported as today even when the refresh fails. The list then shows the read's error.
 - No DOM focus is moved from inside a fetch. The list that asked moves focus once its key settles.
+- An inline row action is a mutation like any other: hiding, unhiding or featuring a tag, hiding or unhiding a tag group or a member, and a recurring definition's row actions with their Cancel and Defer confirmations.
+  - It records its opener with `captureOverlayOpener` and returns focus with `restoreOverlayOpener` once its key settles. When the read removes the row, focus goes on in the overlay close order: the row now in its place, what the widget shows instead of rows, its add button, the page heading.
+  - `restoreToggleFocus` in the Tags and Members content and `restoreFocus` in the Recurring content are deleted, with their lookups of a search field by DOM id and of the Controls trigger. So a list without a controls widget, or beside a second list, returns focus inside itself.
+  - This closes the inline-toggle item of mina#k5m9. `features/overlay-focus` is used as it is; if it must change, stop and report.
 
 ### Each list
 
@@ -89,7 +96,7 @@ Nothing in the contract changes and built-in pages look as on main. Four things 
 - Recurring:
   - The read keeps its restart when paging turns out inconsistent. That is the only repeat of a read left in the six.
   - The definition address still resolves against the list's own request, as today, and only against a successful result of it. Rows kept beside an error do not count.
-  - The mounted refresh callback and the search-focus fallback become the list instance's, so nothing about a Recurring list is held once per page.
+  - The mounted refresh callback becomes the list instance's, and the search-focus fallback goes with `restoreFocus`, so nothing about a Recurring list is held once per page.
 - Every caller that marks one of the six lists stale or refreshes one calls the shared refresh instead: transaction saves and conflict winners, inline creation in Entry, recurring confirmation, deferral and projection changes, and account mutations. Template and recurring-definition writes call it too, which they do not today.
 - If an existing spec fails once the retry loops are gone, stop and report the failing read to the PR owner. Do not restore a retry.
 
@@ -131,7 +138,8 @@ Move the other three lists and the unfiltered accounts onto the resource as [eac
 
 Serve demo data with `just ui-evidence <free port>`. Manual checks, recorded with their results in the PR and not automated:
 
-- Renaming a tag, hiding a member, creating an account and editing a template each update their list without a reload, and focus lands where it does on main.
+- Renaming a tag, hiding a member, creating an account and editing a template each update their list without a reload, and focus stays on the control used.
+- With hidden members not shown, hiding a member removes its row and focus lands on the row now in its place. The same on a Members page saved without a controls widget, and after Cancel on a recurring definition's row.
 - On Categories, saving a template that uses a category from the entry modal removes that category's Delete without a reload.
 - A Templates search that held rows before a template was deleted keeps them inert until its reload succeeds.
 - Saving a transaction from the entry modal on Accounts updates the list's balances.
