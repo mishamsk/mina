@@ -1,6 +1,15 @@
 import { WarningDiamond } from "pixelarticons/react";
 
+import type { PageScopeEntityKind } from "@/api";
+
 import type { MissingScope } from "./page-scope";
+
+const entityLabel: Record<PageScopeEntityKind, string> = {
+  account: "an account",
+  category: "a category",
+  member: "a member",
+  tag: "a tag",
+};
 
 /** Stands in for a widget whose URL input the page address lacks, naming the query key that supplies it. */
 export const MissingScopeNotice = ({
@@ -14,7 +23,7 @@ export const MissingScopeNotice = ({
   >
     <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
     <span className="min-w-0 wrap-anywhere">
-      Add a {scope.entity_kind}{" "}
+      Add {entityLabel[scope.entity_kind]}{" "}
       {scope.scope_kind === "group" ? "group path" : "ID"} to the page address
       as <code className="font-mono">?{scope.key}=</code> to show this widget.
     </span>
