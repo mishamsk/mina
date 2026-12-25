@@ -476,10 +476,22 @@ export const AppShell = () => {
     editorNavigation.dirtyLabel !== undefined &&
     !editorNavigation.saving;
   const keepEditingControlRef = useRef<Element | null>(null);
+  const keepEditingRef = useRef(false);
 
   useLayoutEffect(() => {
-    if (discardPromptOpen)
+    if (discardPromptOpen) {
       keepEditingControlRef.current = document.activeElement;
+      return;
+    }
+    // The prompt closes when the router's reset commits, so Keep editing refocuses only once it stops trapping focus.
+    if (!keepEditingRef.current) return;
+    keepEditingRef.current = false;
+    const editor = getEditorGuardSnapshot().editor;
+    const control = keepEditingControlRef.current;
+    if (editor)
+      window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(() => editor.focus(control)),
+      );
   }, [discardPromptOpen]);
 
   useLayoutEffect(() => {
@@ -1173,14 +1185,9 @@ export const AppShell = () => {
           onConfirm={editorBlocker.proceed}
           onOpenChange={(open) => {
             if (open) return;
+            keepEditingRef.current = true;
             editorBlocker.reset();
             if (commandPaletteOpen) closeCommandPalette();
-            const editor = getEditorGuardSnapshot().editor;
-            const control = keepEditingControlRef.current;
-            if (editor)
-              window.requestAnimationFrame(() =>
-                window.requestAnimationFrame(() => editor.focus(control)),
-              );
           }}
         >
           <p>
