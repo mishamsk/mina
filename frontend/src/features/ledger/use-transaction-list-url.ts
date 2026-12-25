@@ -1,12 +1,7 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiErrorMessage, getMember, type Member } from "@/api";
-import { WidgetIdContext } from "@/features/overlay-focus";
-import {
-  PrimaryWidgetContext,
-  type WidgetControls,
-  WidgetDefaultsPendingContext,
-} from "@/features/widget-url";
+import type { WidgetControls } from "@/features/widget-url";
 import {
   addRequiredTransactionFilterMembership,
   addTransactionFilterMembership,
@@ -51,13 +46,9 @@ interface MemberLookup {
 /** The same bare list keys and operations drive both address and session controls. */
 export const useTransactionListUrl = (
   config: TransactionListConfig,
-  { params, currentParams, setParams }: WidgetControls,
+  { params, currentParams, setParams, defaultsPending }: WidgetControls,
   memberId?: number,
 ) => {
-  const waiting = useContext(WidgetDefaultsPendingContext);
-  const primary =
-    useContext(PrimaryWidgetContext) === useContext(WidgetIdContext);
-  const defaultsPending = primary && waiting;
   // Each bare entry starts a fresh definition read, and a Member browser rereads its Member with it.
   const [entry, setEntry] = useState({ count: 0, pending: defaultsPending });
   if (entry.pending !== defaultsPending)
