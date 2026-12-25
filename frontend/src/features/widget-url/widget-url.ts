@@ -1,5 +1,9 @@
 import { createContext, useContext, useLayoutEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import {
+  type NavigateOptions,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 
 import type { PageDefinition } from "@/api";
 import type { MissingScope } from "@/features/page-scope";
@@ -33,7 +37,7 @@ export const useWidgetUrl = (widgetId: string) => {
 
 type SetParams = (
   next: URLSearchParams | ((current: URLSearchParams) => URLSearchParams),
-  options?: { replace?: boolean },
+  options?: Pick<NavigateOptions, "replace" | "flushSync">,
 ) => void;
 
 export interface WidgetControls {
