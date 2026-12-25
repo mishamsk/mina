@@ -58,35 +58,37 @@ The work is one plan in two task groups and a closing proof. [Group A](#group-a-
 
 Earlier steps are being built while this plan is written. Confirm each shape below before writing code; if one is missing or materially different, stop and report to the PR owner.
 
-- **M13 part 2 ([local controls](2026-12-25-local-controls.md)):** `features/widget-url` gives the page's primary the router's parameters with the caller's push or replace, a setter and a reader of the current value, and gives every other widget one session value in `store/widgets.ts`. Its address writer keeps the fragment. A detail key is still named through `key("transaction")`.
+- **M13 part 2 ([local controls](2026-12-25-local-controls.md)):** `useWidgetControls` in `features/widget-url` gives the page's primary the router's parameters, a setter that takes the caller's `replace` and `flushSync`, and a reader of the current value, and gives every other widget one session value in `store/widgets.ts`. Its address writer keeps the fragment. A detail key is still named through `key("transaction")`.
 - **M13 part 3 ([read-only lists](2026-12-25-read-only-lists.md)):** each of the six lists has a read-only form that is not an editor. `checkPlacement` reports an editable list off its home page at `widgets[i].config.read_only`, after the second-editor check and before the check that a home page holds its editor. `read_only_lists_test.go` holds a row for each.
 - **M13 part 4 ([previews, one read](2026-12-25-previews-one-read.md)):**
   - One function in `features/ledger` says whether the shared ledger lookups know an entity: a leaf or Member when they hold it and it is not deleted, a path while a leaf that is not deleted lies at or under it. `ScopeTitle` and both preview styles ask it and keep four cases apart: a missing URL input, lookups loading, not found without Retry, and a failed lookups read with Retry.
-  - One frame draws the caption that names a bound entity and prints a configured filter as written, and the caption stays when `show_header` is false.
-  - One function joins a bound entity's term outside a filter, and "View all" is composed in the filter model.
+  - `useReadOnlyTransactions` in `report-preview.tsx` serves both read-only forms. It asks that function, keeps the four cases apart, draws the caption that names a bound entity and prints a preview's configured filter as written, composes the destination that "View all" and a jumping chip use, and also reads the rows. The caption stays when `show_header` is false. The full browser uses none of it.
+  - The entity's term is joined outside a filter in two places and no third: by id for a request, in the one request function, and by name for a destination, in the filter model.
 - **M13 part 5 ([browse table](2026-12-24-browse-transactions-table.md)):**
   - `transactions` has three forms. Each paged form owns one list of its parameters, the `browse` form's being the `full` form's without `anchor_date`.
-  - One list-state module (`use-transaction-list-url.ts`) owns every list operation of both paged forms, prefill included, and one function in it rewrites the entry behind an open detail.
-  - One function builds a request's filter from the form's default, a binding and the table's own filter, and refuses an unparsable filter only where a term must be joined.
-  - One function decides what an entity chip does by whether the table has a filter bar, with one extra case for a term of a kind the table's filter refuses.
+  - One list-state module (`use-transaction-list-url.ts`) owns the filter, search, class, sort and paging operations of both paged forms and their prefill, which is one in-place replace.
+  - `pushTransactionList` in `transaction-page-position.ts` rewrites the entry behind an open detail. Its callers are the list-state module's write and the day jump. The day jump's cancel and the Edit-mode cleanup of a historical page each drop `anchor_date` by a plain replace of their own.
+  - One function, `transactionListRequest` in `use-transaction-list-resource.ts`, builds a request's filter from the form's default, a binding, a followed window and the table's own filter, and refuses an unparsable filter only where a term must be joined. A binding alone lists every lifecycle.
+  - One function, `useTransactionChips`, decides what an entity chip does by whether the table has a filter bar, which it tells by the controls element, with one extra case for a term of a kind the table's filter refuses. A chip of a table without a filter bar jumps to the destination its caller hands in.
   - A bound browse table names its entity in its caption, follows part 4's four cases, and shows its loading state when its entity changes.
   - Ids inside a table and its toolbar derive from the widget id. The toolbar draws go to day and Edit mode only when given them. `TransactionBrowser` knows apart whether it pages and whether it writes.
-- **mina#7tmw ([full browser, one read](2026-12-25-full-browser-one-read.md)):** the full browser reads through the keyed transactions read with the full form's default and no binding. `withMemberScope` and the Member browser's own Member read are still there. The read's key holds no Member. A failed lookups read offers Retry that repeats the lookups read alone. The Edit read and the write rule decide what is writable.
-- **mina#qwr4 ([role addresses](2026-12-25-role-addresses.md)):** `frontend/src/models/page-routes.ts` is the only list of canonical addresses, one resolver in `frontend/src/store/page-instance.ts` says which page an address shows, and one screen renders every page. Every transaction jump targets `/transactions`, the Transactions role's address. A page instance's key holds the page's own entity and no widget's URL input.
+- **mina#7tmw ([full browser, one read](2026-12-25-full-browser-one-read.md)):** the full browser reads through the keyed transactions read with the full form's default and no binding. `withMemberScope` and the Member browser's own Member read are still there. The read's key is the server request and nothing else. The rows a table keeps while it loads are its instance's, so `TransactionsWidget` gives the browse form one instance per binding; the full form has no key of its own and is remounted only with its page instance. A failed lookups read offers Retry that repeats the lookups read alone. The Edit read and the write rule decide what is writable.
+- **mina#qwr4 ([role addresses](2026-12-25-role-addresses.md)):** `frontend/src/models/page-routes.ts` is the only list of canonical addresses, one resolver in `frontend/src/store/page-instance.ts` says which page an address shows, and one screen renders every page. Every transaction jump targets `/transactions`, the Transactions role's address. A page instance's key holds the page read and the page's own entity, and no widget's URL input. Each widget kind declares in `features/widget-host` what it owns as its page's address owner, and a page's visit is decided from that declaration.
 - **mina#5m5t ([exact page addresses](2026-12-25-exact-page-addresses.md)):**
   - An address owner's write keeps every key it does not own, the page's URL inputs included.
   - The session Transactions search is remembered at the Transactions role's address and holds the address owner's parameters only.
   - A new entry's date comes from the showing page's definition and the address, through the one test in `features/ledger` for "this definition holds a full browser".
   - `TransactionsWidget` shows the missing-input notice for a bound full browser before it chooses a form.
   - Both paged forms declare `visit`, and a visit starts when an address becomes bare from explicit.
+  - `useWidgetControls` reports the hold, address controls while the page's defaults are pending, and the list-state module holds its prefill and stays not ready on that report alone.
 - **mina#1nce ([navigation destinations](2026-12-25-navigation-destinations.md)):** the role guard has no `listed` requirement and reads no navigation. The destinations module in `features/app-shell` names an entity and decides that it is gone through part 4's function, for a destination's `entity` and for each id in its `inputs`.
 - **M18 ([period control](2026-12-25-period-control.md)):** only `flow_report` and the `browse` form take `reads`. A following browse table's caption shows its window's dates and always describes the rows on screen. A window change returns a primary table to page one by a replacing write through the list-state module, which under an open detail rewrites the entry behind the panel.
 
 ### Files
 
 - Group A, browser only:
-  - `frontend/src/features/widget-url/` and the callers of its writer: `frontend/src/features/reference/reference-toolbar.tsx`, `frontend/src/features/accounts/` (`accounts-toolbar.tsx`, `account-register-widget.tsx`), `frontend/src/features/categories/category-list-widget.tsx`, the Recurring list's search, and the list-state module in `frontend/src/features/ledger/`.
-  - `frontend/src/features/ledger/`: `transaction-browser.tsx`, `transaction-browser-toolbar.tsx`, `transactions-browser-widget.tsx`, the browse table's widget file, the shared caption, the list-state module and the chip function.
+  - `frontend/src/features/widget-url/` and the callers of its writer: `frontend/src/features/reference/reference-toolbar.tsx`, `frontend/src/features/accounts/` (`accounts-toolbar.tsx`, `account-register-widget.tsx`), `frontend/src/features/categories/category-list-widget.tsx`, `frontend/src/features/recurring/recurring-list-widget.tsx`, and in `frontend/src/features/ledger/` the list-state module, `transaction-page-position.ts`, `use-transaction-date-jump.ts` and `use-transaction-browser-page.ts` for its one in-place write.
+  - `frontend/src/features/ledger/`: `transaction-browser.tsx`, `transaction-browser-toolbar.tsx`, `transactions-browser-widget.tsx`, `browse-transactions-widget.tsx`, `report-preview.tsx` for the caption and the chip function, and the list-state module.
   - `frontend/src/features/widget-host/widget-host.tsx` and `frontend/src/features/widget-frame/controls.tsx`, for one fact: whether a widget names a controls widget.
   - `frontend/src/components/mobile-table-controls.tsx` only if the Edit controls need a slot it lacks.
   - `frontend/src/features/overlay-focus/`, only to share its fallback inside a widget with Reset list.
@@ -95,7 +97,7 @@ Earlier steps are being built while this plan is written. Confirm each shape bel
   - `internal/services/pages/` (`placement.go`, `widgets.go`, `PACKAGE.md`), `internal/services/shell/` (`roles.go` for its comment, `PACKAGE.md`).
   - `api/openapi.yaml`, `api/client-surfaces.yaml` and generated code.
   - `internal/apptest/runtime/`: new `editor_placement_test.go`, and the rows named under [rejection rows](#rejection-rows) in `account_pages_test.go`, `member_pages_test.go`, `native_pages_test.go`, `report_pages_test.go`, `page_roles_test.go`, `page_scopes_test.go` and `read_only_lists_test.go`.
-  - `frontend/src/features/ledger/`: the known-entity function and its hook, `use-transactions-resource.ts`, `scope-title.tsx`, `report-preview.tsx`, `transactions-widget.tsx`, the browse table's widget file, `transactions-browser-widget.tsx`, the list-state module, `use-transaction-browser-page.ts`, `transaction-filter-controls.tsx`, the chip function, `index.ts`.
+  - `frontend/src/features/ledger/`: the known-entity function and its hook, `use-transactions-resource.ts`, `scope-title.tsx`, `report-preview.tsx`, `transactions-widget.tsx`, `browse-transactions-widget.tsx`, `transactions-browser-widget.tsx`, the list-state module, `use-transaction-browser-page.ts`, `transaction-browser-toolbar.tsx`, `transaction-filter-controls.tsx`, `index.ts`.
   - `frontend/src/store/transactions.ts`, for the lookups read only.
   - `frontend/src/features/app-shell/`: the destinations module and the component that resolves its destinations, only for how they ask the hook and hand its answers on.
   - `frontend/src/models/transaction-filters.ts`, to delete what only the Member rewrite called.
@@ -109,7 +111,7 @@ Quoted sentences are as on the branch when this plan was written. Where an earli
 
 - `docs/webui-design.md`:
   - Layout & Structure: "A table's search and filter row sits in its own controls widget, in the header band's toolbar row or in the page, and a table without one shows no row." gains: its caption, and for a full browser its Edit mode button, stay with the table.
-  - Entity chips: "except that the member chips of a browser bound to a Member are inert" goes.
+  - Entity chips: "or when the table refuses that dimension, as a full Member browser does for Member" goes.
   - Keyboard: "Toggling Edit mode is available from the toolbar and the command palette" becomes: every full browser offers Edit mode through its own button and the command palette.
   - Transaction Edit mode:
     - "Entering swaps the toolbar for a compact `EDIT MODE` header…" becomes the [Edit controls rule](#edit-mode-without-a-controls-widget): the button sits in the browser's toolbar when it has one and above its rows otherwise, and entering replaces the toolbar, or that button, with the same header.
@@ -130,8 +132,8 @@ Quoted sentences are as on the branch when this plan was written. Where an earli
   - The `ScopeTitle` bullet and the Retry bullet take [the fresh answer](#one-answer-on-whether-an-entity-exists).
   - The `widget-url` bullet says the writer owns the push, the replace and the entry behind an open overlay.
 - `api/openapi.yaml` and `api/client-surfaces.yaml`: the texts under [contract text](#contract-text).
-- Package docs: `internal/services/pages`, `internal/services/shell`, `frontend/src/features/widget-url` (its "Neither operation navigates: callers choose push or replace and keep overlay history policy" becomes the writer's rule), `frontend/src/features/ledger`, `frontend/src/features/widget-frame`, `frontend/src/features/widget-host`, and `frontend/src/store`, `frontend/src/features/overlay-focus` and `frontend/src/features/app-shell` only where what they state changes.
-- `PROJECT_STATE.md`: "composed freely around each page's own editor" becomes: one editor, the full Transactions browser or an editable list, on any page, with the browser bound to any entity a preview takes.
+- Package docs: `internal/services/pages`, `internal/services/shell`, `frontend/src/features/widget-url` (its "Address writes preserve the fragment and follow the caller's push or replace choice." becomes the writer's rule), `frontend/src/features/ledger`, `frontend/src/features/widget-frame`, `frontend/src/features/widget-host`, and `frontend/src/store`, `frontend/src/features/overlay-focus` and `frontend/src/features/app-shell` only where what they state changes.
+- `PROJECT_STATE.md`: in the pages bullet, "and the page's own editor" becomes: and one editor, the full Transactions browser or an editable list, on any page, with the browser bound to any entity a preview takes.
 
 ### Tests
 
@@ -154,22 +156,22 @@ Quoted sentences are as on the branch when this plan was written. Where an earli
 
 ### Size
 
-About 1,300 handwritten lines new or rewritten and about 400 deleted, generated code excluded. It is more than one sitting should hold, which is why it is two groups.
+About 1,350 handwritten lines new or rewritten and about 400 deleted, generated code excluded. It is more than one sitting should hold, which is why it is two groups.
 
 | Group | Part | Lines |
 | --- | --- | --- |
-| A | The address writer, its three operations and its callers | 110 |
+| A | The address writer, its three operations and its callers | 120 |
 | A | Edit controls without a controls widget | 120 |
-| A | The caption, Reset list and the controls fact | 150 |
+| A | The caption as one component, Reset list and the controls fact | 160 |
 | A | Layout against the widget's width, and the bounded height in Edit mode | 130 |
 | B | The fresh known-entity answer: the lookups read, the awaited refresh, the hook and its readers | 200 |
-| B | Every binding in the full browser, the Member rewrite deleted | 130 |
+| B | Every binding in the full browser, the bound-entity part shared, the Member rewrite deleted | 150 |
 | B | `pages` and `shell`, contract text | 90 |
 | B | Go app tests across eight files | 200 |
 | B | The browser journey and changed assertions | 100 |
 | both | Docs and package docs | 70 |
 
-The width work is the least certain line: it depends on how much of the table's layout parts 4 and 5 already moved off the viewport. If group A heads past about 640 lines or group B past about 900, stop and tell the PR owner.
+The width work is the least certain line: the browser's frame, table and dock are all still laid out by the viewport. If group A heads past about 640 lines or group B past about 900, stop and tell the PR owner.
 
 ## Decisions
 
@@ -203,12 +205,12 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 #### One address writer for every primary
 
-- `features/widget-url` owns how a primary's write reaches the address. A caller hands it the next parameters and names the write as one of three: a control write that pushes, a control write that replaces, or prefill. No caller holds history code.
+- `features/widget-url` owns how a primary's write reaches the address. A caller hands it the next parameters and names the write as one of three: a control write that pushes, a control write that replaces, or an in-place write. A caller may still ask for the address to be committed before the next interaction, as paging does with `flushSync`. No caller holds history code.
 - With no overlay key in the address, a pushed write pushes one entry and a replacing write replaces the current one, as today.
 - With an overlay key in the address, a control write, pushed or replacing, replaces the current entry with the new list without any overlay key, then pushes the new list with the overlay keys. Both writes stay synchronous. Back then closes the overlay onto the new list.
 - The overlay keys are `entry` and every detail key, the bare `transaction` and each `<widget id>.transaction`.
-- Prefill is the writer's third operation, because a replacing control write and prefill are both a replace and only the caller knows which it is. It fills a bare address in place by one replace that keeps the overlay keys and adds no entry, as today.
-- This is the function part 5 leaves in the list-state module, moved here. The list-state module calls it and keeps none of its own. M18's return to page one goes through it unchanged.
+- The in-place write is the writer's third operation, because it and a replacing control write are both a replace and only the caller knows which it is. It is one replace that keeps the overlay keys and adds no entry. Its callers do exactly that today: prefill, the day jump's cancel, and the Edit-mode cleanup of a historical page in `use-transaction-browser-page.ts`.
+- The control write is `pushTransactionList`, moved here from `transaction-page-position.ts`. Its two callers, the list-state module's write and the day jump, call the writer. M18's return to page one is the list-state module's replacing write and goes through it unchanged.
 - Every primary follows it: both paged `transactions` forms, an account register's paging, and the controls of the six lists, which are search, include hidden, the account type, nonzero and hidden filters, the category intent and the Recurring search.
 - What each of those does today under an open detail, and what changes:
 
@@ -236,7 +238,8 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 #### What narrows a table without a filter bar
 
 - A table has a filter bar when it pages and names a controls widget. This rule is for a paged transactions table without one, in either form, primary or not.
-- Its caption, the line part 4 lands that stays when the heading is hidden, says what narrows its rows, after the bound entity and a followed period when it has them:
+- The caption is the line `useReadOnlyTransactions` draws today, which stays when the heading is hidden. It becomes one component that all three forms draw, so the full browser, which does not use that hook, shows the same line.
+- For a table without a filter bar it says what narrows its rows, after the bound entity and a followed period when it has them:
   - `matching <filter>`, the filter as written, in the caption's code style;
   - `search “<text>”`, the trimmed search;
   - `classes <names>`, by the names the class control shows.
@@ -245,7 +248,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 - The caption shows in every state. In the filter-error state it prints the filter that could not be applied.
 - "Reset list" shows on the caption's line while the table's filter, search or classes differ from the ones its configuration prefills. Its tooltip is "Restore this table's defaults and return to page 1."
   - The two are compared as the list-state module reads them from the parameters, the configured ones being those prefill would write. Sort, direction, page and page size are not compared.
-  - The list compared is the one the table is showing or loading. An address that is bare until prefill writes it stands for the configured list, so the button does not show for that moment.
+  - The list compared is the one the table is showing or loading. An address that is bare until prefill writes it stands for the configured list, so the button does not show for that moment, the hold on pending defaults included.
   - An address that carries list parameters without a configured restriction differs, so the button shows even when the caption has nothing to print.
 - Reset list is one operation of the list-state module: it removes every list parameter of the table's form.
   - For a primary it is a pushed write. The address becomes bare, which starts a visit, and prefill writes the configured list.
@@ -291,8 +294,9 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 - The `full` form binds what the `preview` and `browse` forms bind: nothing, the page's scope through `shell`, a fixed entity or a URL input, of an Account, Category, Tag or Member, leaf or group. In `widgetKinds` the three forms name one list.
 - `TransactionsWidget` resolves the binding once for every form and hands the full browser the resolved entity, where it hands it a Member id today.
-- A bound full browser is one instance per entity: `TransactionsWidget` keys it by the resolved entity's kind and id or path. When the entity changes, the new instance starts in browse mode with no selection, draft, conflict row or pending work of the earlier one.
-- The full browser passes its binding to the one function that builds a request's filter. The request is the full form's default, every lifecycle, with the entity's term joined outside the browser's own filter. The filter is never rewritten.
+- A bound full browser is one instance per entity: `TransactionsWidget` keys both paged forms by the resolved binding, as it keys the browse form today. The page instance no longer does it, because a widget's own URL input changes without a new page instance. When the entity changes, the new instance starts in browse mode with no selection, draft, conflict row, kept rows or pending work of the earlier one.
+- The full browser passes its binding to `transactionListRequest`, where it passes none today. The request is the full form's default, every lifecycle, with the entity's term joined outside the browser's own filter. The filter is never rewritten.
+- The bound-entity part of `useReadOnlyTransactions`, which is the question to the hook, the four cases, the caption's entity and the destination, is split from its read of rows, and the full browser takes that part and keeps its own read. No second copy of the four cases or of the destination is written.
 - A filter that does not parse cannot be joined: a bound browser shows the filter error the browse table shows and sends no request. An unbound one sends its filter as written, as today.
 - Deleted with the Member rewrite:
   - `withMemberScope`, and `withoutTransactionFilterMembership` when nothing else calls it;
@@ -302,6 +306,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
   - the filter error's words "the member's".
 - A bound full browser otherwise behaves as a bound browse table does:
   - it names its entity in its caption;
+  - without a filter bar, its chips jump to the destination that carries its entity by name, where the Member browser's carry `member:#<id>` today;
   - a missing URL input shows the missing-input notice;
   - an entity that is loading shows the loading state, and one that is gone shows the not-found notice in place of its toolbar and rows, without Retry;
   - it reads rows only for an entity the hook reports as known, and never lists unscoped rows.
@@ -310,7 +315,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 #### Editor placement
 
-- `editorHomes`, `editorHome`, `kindIs`, `unboundBrowser`, `shellBrowser` and the home branches of `admit` in `internal/services/pages/placement.go` are deleted. So is part 3's rejection of an editable list off its home page.
+- `editorHomes`, `editorHome`, `widgetTest`, `kindIs`, `fullBrowser`, `unboundBrowser`, `shellBrowser`, the home branches of `admit` and the check that a home page holds its editor, all in `internal/services/pages/placement.go`, are deleted. The home branches include part 3's rejection of an editable list off its home page.
 - `checkPlacement` keeps, in this order:
   - a second editor is rejected at `widgets[i]`, as today;
   - each widget's own checks: a required scope, and an account widget's `read_only`;
@@ -332,7 +337,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 #### Contract text
 
-- `PageDefinition` in `api/openapi.yaml`: "Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor." becomes: any page may hold one editor, and a page that serves a role must also hold what the role needs, see `PageRoles`.
+- `PageDefinition` in `api/openapi.yaml`: "Accounts, Categories, Tags, Members, Templates and Recurring each require their own editable management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{"source":"shell"}`. No other page takes an editor." becomes: any page may hold one editor, and a page that serves a role must also hold what the role needs, see `PageRoles`.
 - `TransactionsFullWidgetConfig`: any words that place the browser on the Transactions and Member pages go. Its `filter` description loses "A browser bound to a Member rejects member terms."
 - `PageWidgetScope`: "A full `transactions` browser takes no binding or a Member." becomes: it binds what a preview binds. The `pages put` text takes the same where it says what a full browser binds.
 - "Only their built-in pages do." goes from the `replacePageRoles` description, the `PageRoles` schema and `set-page-roles` in `api/client-surfaces.yaml`.
@@ -395,13 +400,13 @@ Rows are named as on the branch when this plan was written; parts 3 and 5 change
 
 ### Group A: the editor works wherever it is placed
 
-Nothing under `internal/` or `api/` changes in this group. Each task can be seen on a page the contract already takes: Transactions or Member stored without a controls widget, or without `fill` and beside a sibling widget of the other width hint. A width hint alone on a line grows to the whole line, and `fill` needs full width.
+Nothing under `internal/` or `api/` changes in this group. It reads no shape mina#1nce leaves, so it may be built once mina#5m5t has landed; group B needs all three M14 steps. Each task can be seen on a page the contract already takes: Transactions or Member stored without a controls widget, or without `fill` and beside a sibling widget of the other width hint. A width hint alone on a line grows to the whole line, and `fill` needs full width.
 
 #### Task A1: One address writer for every primary
 
 Land [one address writer](#one-address-writer-for-every-primary). Update the `widget-url` package doc, the package doc of each caller whose sentence on history becomes false, and the `widget-url` bullet of `docs/frontend-architecture.md`.
 
-- [ ] The list-state module, the register and the six lists' controls hold no history code of their own.
+- [ ] The list-state module, the day jump, the register and the six lists' controls hold no history code of their own.
 - [ ] On a page whose primary browse table follows a period control, on page two with a row's detail open, a window change keeps the panel and Back closes it onto page one, as M18's own check says.
 - [ ] `just frontend-check`, `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
 - [ ] Commit as `refactor(ui): rewrite the entry behind an open detail in the one address writer`.
