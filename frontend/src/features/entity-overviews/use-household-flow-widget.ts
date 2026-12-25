@@ -9,7 +9,6 @@ import {
   apiErrorMessage,
   fetchEntityOverview,
   fetchHouseholdFlowReport,
-  householdFlowSelectionFromDataset,
   householdFlowSelectionQuery,
 } from "@/api";
 import { periodWindow, usePeriodWindow } from "@/features/period-control";
@@ -284,7 +283,11 @@ export const useHouseholdFlowWidget = (
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
-  const select = (request: HouseholdFlowReportQuery) =>
+  const select = (request: HouseholdFlowReportQuery) => {
+    if (view.errorMessage && flowReadKey({ entity, query: request }) === key) {
+      void view.retry();
+      return;
+    }
     setHouseholdFlowWidgetSession(widgetKey, {
       pageId,
       config,
@@ -293,6 +296,7 @@ export const useHouseholdFlowWidget = (
       request,
       displayed,
     });
+  };
 
   // Read the live generation after useFlowRead starts any load for this selection.
   useLayoutEffect(() => {
@@ -356,21 +360,18 @@ export const useHouseholdFlowWidget = (
     if (bound) return () => clearHouseholdFlowWidgetSessions([widgetKey]);
   }, [bound, widgetKey]);
 
-  const loadSelection = (selection: HouseholdFlowSelection) => {
+  const loadSelection = (
+    previous: HouseholdFlowSelection,
+    selection: HouseholdFlowSelection,
+  ) => {
     const next = householdFlowWidgetQuery(
       config,
       householdFlowSelectionQuery(selection),
     );
-    const previous = displayed
-      ? householdFlowSelectionQuery(
-          householdFlowSelectionFromDataset(
-            displayed.dataset,
-            displayed.request,
-          ),
-        )
-      : query;
     select(
-      window ? { ...next, ...window } : changeWindow(config, previous, next),
+      window
+        ? { ...next, ...window }
+        : changeWindow(config, householdFlowSelectionQuery(previous), next),
     );
   };
   return {

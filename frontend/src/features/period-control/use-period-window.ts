@@ -10,7 +10,6 @@ import {
 import { transactionEntrySavedEvent } from "@/features/ledger";
 import {
   getPagesSnapshot,
-  getWidgetResource,
   getWidgetsSnapshot,
   setWidgetResource,
   setWidgetResourceError,
@@ -29,7 +28,6 @@ export const WidgetReadsContext = createContext<PageWidgetReads | undefined>(
 );
 
 const requestHistoryRange = async () => {
-  if (getWidgetResource("historyRange", "").loading) return;
   const generation = setWidgetResourceLoading("historyRange", "");
   const result = await fetchAccountingHistoryRange();
   if (result.data)
@@ -46,12 +44,24 @@ const requestHistoryRange = async () => {
     );
 };
 
+// Multiple controls can mount or receive the same save together. Share that refresh,
+// but supersede any read already sent to the server.
+let refreshQueued = false;
+const refreshHistoryRange = () => {
+  if (refreshQueued) return;
+  refreshQueued = true;
+  queueMicrotask(() => {
+    refreshQueued = false;
+    void requestHistoryRange();
+  });
+};
+
 export const useHistoryRange = (enabled = true) => {
   const view = useWidgetResourceView("historyRange", "");
   const month = localYearMonth();
   useEffect(() => {
     if (!enabled) return;
-    const refresh = () => void requestHistoryRange();
+    const refresh = () => refreshHistoryRange();
     refresh();
     window.addEventListener(transactionEntrySavedEvent, refresh);
     return () =>

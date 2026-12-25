@@ -29,9 +29,7 @@ export const PeriodControlWidget = ({
       >
         {history.snapshot ? (
           <FlowWindowControl
-            key={grain}
             historyRange={history.snapshot}
-            endDate={history.snapshot.end_date}
             selection={{
               grain,
               periodCount: window.period_count ?? defaultCount(grain),
