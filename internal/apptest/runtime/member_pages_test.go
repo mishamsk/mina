@@ -50,13 +50,13 @@ func TestBuiltInPagesKeepTheirEditorAndTheMemberBrowserItsShell(t *testing.T) {
 	client := apptest.New(t)
 	avery := client.Scenario().Member("Avery").MemberId
 	requireRejections(t, client, "members", []rejection{
-		{name: "full browser for the list", body: `{"id":"members","title":"Members","primary_widget":"list","widgets":[` + unboundBrowser + `]}`, fragment: `widgets[0]: is not allowed; page "members" holds exactly one member_list widget, plus read-only widgets`},
+		{name: "full browser for the list", body: `{"id":"members","title":"Members","primary_widget":"list","widgets":[` + unboundBrowser + `]}`, fragment: `widgets[0]: is not allowed; page "members" holds exactly one member_list widget as its editor`},
 	})
 	requireRejections(t, client, "transactions", []rejection{
 		{name: "list beside the browser", body: `{"id":"transactions","title":"Transactions","primary_widget":"list","widgets":[` + unboundBrowser + `,{"id":"tags","kind":"tag_list","config":{}}]}`, fragment: "widgets[1]: is a second editable widget"},
 	})
 	requireRejections(t, client, "member", []rejection{
 		{name: "unbound browser", body: memberPage(unboundBrowser), fragment: `widgets[0]: is not allowed; page "member" holds exactly one full transactions widget bound to the shell`},
-		{name: "browser fixed to a member", body: memberPage(fmt.Sprintf(`{"id":"list","kind":"transactions","scope":{"source":"fixed","entity_kind":"member","scope_kind":"leaf","id":%d},"config":{"form":"full"}}`, avery)), fragment: `widgets[0].scope: must be omitted or {"source":"shell"} on a full transactions widget`},
+		{name: "browser fixed to a member", body: memberPage(fmt.Sprintf(`{"id":"list","kind":"transactions","scope":{"source":"fixed","entity_kind":"member","scope_kind":"leaf","id":%d},"config":{"form":"full"}}`, avery)), fragment: `widgets[0]: is not allowed; page "member" holds exactly one full transactions widget bound to the shell as its editor`},
 	})
 }

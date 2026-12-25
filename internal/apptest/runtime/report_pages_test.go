@@ -79,9 +79,7 @@ func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing
 	}
 
 	requireRejections(t, client, "tag", []rejection{
-		{name: "only report unbound", body: tag("recent", `{"id":"flow","kind":"flow_report","config":{}}`, recent), fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "tag"`},
-		{name: "primary report", body: tag("flow", flow, recent), fragment: `primary_widget: must be a transactions preview without a filter bound to the shell on page "tag"`},
-		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2]: is not allowed; page "tag" holds at least`},
+		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2].kind: tag_list is not allowed on page "tag"`},
 	})
 }
 
