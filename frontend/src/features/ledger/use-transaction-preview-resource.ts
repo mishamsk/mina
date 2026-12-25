@@ -1,6 +1,10 @@
 import { useState } from "react";
 
-import { apiErrorMessage, fetchTransactionPage } from "@/api";
+import {
+  allTransactionLifecycles,
+  apiErrorMessage,
+  fetchTransactionPage,
+} from "@/api";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
   type InitiatedRange,
@@ -24,7 +28,7 @@ export const refreshTransactionPreviews = () =>
 
 type Position = ReturnType<typeof readTransactionPageFromSearchParams>;
 
-/** Only a complete expression can be enclosed safely. A scope alone already includes every lifecycle. */
+/** Only a complete expression can be enclosed safely. A scope or date range alone includes every lifecycle. */
 export const transactionListRequest = (
   { classes, search, filterText, expression }: TransactionFilters,
   scope: ResolvedScope | undefined,
@@ -43,8 +47,11 @@ export const transactionListRequest = (
   if (terms.length && filter) terms.push(`(${filter})`);
   const scoped = terms.length ? terms.join(" and ") : filter;
   return {
-    filters: { classes, search, filterText: scoped },
-    includeExpectedByDefault: scoped === undefined && !preview,
+    filters: {
+      classes,
+      search,
+      filterText: scoped ?? (preview ? undefined : allTransactionLifecycles),
+    },
     limit: preview ? position.limit : position.pageSize,
     offset: preview
       ? 0

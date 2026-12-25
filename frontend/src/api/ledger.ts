@@ -342,6 +342,9 @@ const listAllMembersForLookups = async () => {
   };
 };
 
+export const allTransactionLifecycles =
+  "(lifecycle:active or lifecycle:expected or lifecycle:cancelled)";
+
 const transactionFilterQuery = (
   filters: Partial<TransactionFilters> | undefined,
   includeExpectedByDefault = false,
@@ -351,10 +354,7 @@ const transactionFilterQuery = (
     ...(normalized.filterText !== undefined
       ? { filter: normalized.filterText }
       : includeExpectedByDefault
-        ? {
-            filter:
-              "(lifecycle:active or lifecycle:expected or lifecycle:cancelled)",
-          }
+        ? { filter: allTransactionLifecycles }
         : {}),
     ...(normalized.classes.length > 0
       ? { transaction_class: [...normalized.classes] }
