@@ -91,7 +91,7 @@ interface TransactionDetailPanelProps {
   readonly loading: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onClose: () => void;
-  readonly onChangeLifecycle: (
+  readonly onChangeLifecycle?: (
     transaction: Transaction,
     action: "cancel" | "restore",
   ) => Promise<void>;
@@ -106,14 +106,14 @@ interface TransactionDetailPanelProps {
     transaction: Transaction,
     request: RecurringDefinitionDeferRequest,
   ) => Promise<number | undefined>;
-  readonly onDelete: (transaction: Transaction) => Promise<void>;
+  readonly onDelete?: (transaction: Transaction) => Promise<void>;
   readonly onDismissExpected?: (transaction: Transaction) => Promise<void>;
   readonly onDuplicate?: (
     transaction: Transaction,
     opener: HTMLElement,
   ) => void;
   readonly onEdit?: (transaction: Transaction, opener: HTMLElement) => void;
-  readonly onPost: (
+  readonly onPost?: (
     transaction: Transaction,
     postedDate?: string,
   ) => Promise<void>;
@@ -1138,7 +1138,7 @@ export const TransactionDetailPanel = ({
   };
 
   const confirmDelete = async () => {
-    if (!transaction) {
+    if (!transaction || !onDelete) {
       return;
     }
 
@@ -1295,7 +1295,7 @@ export const TransactionDetailPanel = ({
   };
 
   const changeLifecycle = async (action: "cancel" | "restore") => {
-    if (!transaction) {
+    if (!transaction || !onChangeLifecycle) {
       return;
     }
     restoreLifecycleFocusRef.current = true;
@@ -1342,7 +1342,7 @@ export const TransactionDetailPanel = ({
   };
 
   const confirmPost = async () => {
-    if (!postDialogTransaction) {
+    if (!postDialogTransaction || !onPost) {
       return;
     }
     const postedDate = settlementDateTimeToISO(

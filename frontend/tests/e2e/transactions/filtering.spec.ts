@@ -138,7 +138,7 @@ test("transactions class control narrows and restores visible rows", async ({
   await expect(spendRow).toBeVisible();
   await expect(incomeRow).toBeVisible();
 
-  const classControl = page.locator("#transactions-class");
+  const classControl = page.getByRole("button", { name: /^Class:/ });
   await classControl.click();
   const classPopover = page.getByRole("dialog", {
     name: "Transaction classes",

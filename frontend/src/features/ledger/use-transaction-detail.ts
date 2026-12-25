@@ -209,7 +209,9 @@ export const useTransactionDetail = ({
           navigationPending: true,
           transaction: nextTransaction,
         });
-        setSearchParams(next, { replace: selectedTransactionId !== undefined });
+        setSearchParams(next, {
+          replace: details.length > 0 || selectedTransactionId !== undefined,
+        });
         return;
       }
       if (
@@ -227,7 +229,9 @@ export const useTransactionDetail = ({
       );
       setSourceRowKey(detailOpenerRef.current.rowKey);
       next.set(detailKey, String(nextTransactionId));
-      setSearchParams(next, { replace: selectedTransactionId !== undefined });
+      setSearchParams(next, {
+        replace: details.length > 0 || selectedTransactionId !== undefined,
+      });
     },
     [
       closeTransactionDetail,

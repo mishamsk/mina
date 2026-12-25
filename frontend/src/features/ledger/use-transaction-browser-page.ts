@@ -45,10 +45,6 @@ import {
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
 import type { TransactionFilters } from "@/models/transaction-filters";
-import type {
-  TransactionSort,
-  TransactionSortDirection,
-} from "@/models/transaction-sorting";
 import {
   freshTransactionPage,
   getTransactionsSnapshot,
@@ -77,10 +73,9 @@ import {
 } from "./transaction-amount-update";
 import type { EditDockUpdate } from "./transaction-edit-dock";
 import {
-  defaultTransactionPage,
   readLiveSearchParams,
   readTransactionAnchorDateFromSearchParams,
-  readTransactionPageFromSearchParams,
+  type readTransactionPageFromSearchParams,
   transactionListKey,
   transactionOffsetFromPage,
   transactionPageFromOffset,
@@ -135,6 +130,7 @@ interface UseTransactionBrowserPageOptions {
   readonly memberScope?: string;
   readonly filterError?: string;
   readonly filters: TransactionFilters;
+  readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
   readonly searchParams: URLSearchParams;
   readonly setSearchParams: SetURLSearchParams;
 }
@@ -146,7 +142,7 @@ export const useTransactionBrowserPage = ({
   memberScope,
   filterError,
   filters,
-
+  position,
   searchParams,
   setSearchParams,
 }: UseTransactionBrowserPageOptions) => {
@@ -162,7 +158,8 @@ export const useTransactionBrowserPage = ({
     [ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
-  const previousLocationKeyRef = useRef(location.key);
+  const ownLocation = JSON.stringify([listKey, searchParams.get(detailKey)]);
+  const previousLocationKeyRef = useRef(ownLocation);
   const historyNavigationRef = useRef(false);
   const editModeCleanupPendingRef = useRef(false);
   const [notice, setNotice] = useState<Notice | undefined>();
@@ -181,8 +178,7 @@ export const useTransactionBrowserPage = ({
   const confirmingProjectionDefinitionId = pendingProjectionConfirmationIds
     .values()
     .next().value;
-  const { page, pageSize, sort, sortDirection } =
-    readTransactionPageFromSearchParams(searchParams);
+  const { page, pageSize, sort, sortDirection } = position;
   const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
   const unanchoredParams: TransactionPageParams = useMemo(
     () => ({
@@ -401,11 +397,11 @@ export const useTransactionBrowserPage = ({
   useLayoutEffect(() => () => setTransactionEditModeAvailable(false), []);
 
   useLayoutEffect(() => {
-    const locationChanged = previousLocationKeyRef.current !== location.key;
+    const locationChanged = previousLocationKeyRef.current !== ownLocation;
     const historyNavigation =
       locationChanged && navigationType === NavigationType.Pop;
     historyNavigationRef.current = historyNavigation;
-    previousLocationKeyRef.current = location.key;
+    previousLocationKeyRef.current = ownLocation;
     const editModeCleanup =
       locationChanged && editModeCleanupPendingRef.current;
     if (locationChanged) {
@@ -419,7 +415,7 @@ export const useTransactionBrowserPage = ({
     ) {
       setTransactionEditModeEnabled(false);
     }
-  }, [editMode, location.key, navigationType]);
+  }, [editMode, ownLocation, navigationType]);
 
   useLayoutEffect(() => {
     if (
@@ -1137,105 +1133,6 @@ export const useTransactionBrowserPage = ({
     ],
   );
 
-  const setPage = useCallback(
-    (nextPage: number) => {
-      if (pagingDisabledReason || !canChangeList()) return;
-      const next = readLiveSearchParams();
-      if (historical) next.delete("anchor_date");
-      clearTransactionSelection();
-      next.set("page", String(nextPage));
-      next.set("pageSize", String(pageSize));
-      // Commit the requested page before another click reads the footer.
-      setSearchParams(next, { flushSync: true });
-    },
-    [
-      historical,
-      canChangeList,
-      clearTransactionSelection,
-      pageSize,
-      pagingDisabledReason,
-      setSearchParams,
-    ],
-  );
-
-  const setPageSize = useCallback(
-    (nextPageSize: number) => {
-      if (!canChangeList()) return;
-      cancelDateJump();
-      clearTransactionSelection();
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        next.delete("anchor_date");
-        next.set("page", String(defaultTransactionPage));
-        next.set("pageSize", String(nextPageSize));
-        return next;
-      });
-    },
-    [cancelDateJump, canChangeList, clearTransactionSelection, setSearchParams],
-  );
-
-  const setSort = useCallback(
-    (nextSort: TransactionSort) => {
-      if (!canChangeList() || nextSort === sort) {
-        return;
-      }
-      cancelDateJump();
-      clearTransactionSelection();
-      const current = readLiveSearchParams();
-      const next = new URLSearchParams(current);
-      next.delete("anchor_date");
-      next.set("page", String(defaultTransactionPage));
-      next.set("sort", nextSort);
-      next.set("sortDir", sortDirection);
-      if (current.has(detailKey)) {
-        const background = new URLSearchParams(next);
-        background.delete(detailKey);
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
-    },
-    [
-      cancelDateJump,
-      clearTransactionSelection,
-      canChangeList,
-      detailKey,
-      setSearchParams,
-      sort,
-      sortDirection,
-    ],
-  );
-
-  const setSortDirection = useCallback(
-    (nextSortDirection: TransactionSortDirection) => {
-      if (!canChangeList() || nextSortDirection === sortDirection) {
-        return;
-      }
-      cancelDateJump();
-      clearTransactionSelection();
-      const current = readLiveSearchParams();
-      const next = new URLSearchParams(current);
-      next.delete("anchor_date");
-      next.set("page", String(defaultTransactionPage));
-      next.set("sort", sort);
-      next.set("sortDir", nextSortDirection);
-      if (current.has(detailKey)) {
-        const background = new URLSearchParams(next);
-        background.delete(detailKey);
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
-    },
-    [
-      cancelDateJump,
-      clearTransactionSelection,
-      canChangeList,
-      detailKey,
-      setSearchParams,
-      sort,
-      sortDirection,
-    ],
-  );
-
   const changeDateJumpValue = useCallback(
     (value: string) => {
       setDateJumpValue(value);
@@ -1292,10 +1189,7 @@ export const useTransactionBrowserPage = ({
     selectableTransactions,
     selectionAnchorId: selection.anchor,
     amountEditPage: editablePage ? selectionPage : undefined,
-    setPage,
-    setPageSize,
-    setSort,
-    setSortDirection,
+    historical,
     setEditMode: (enabled: boolean) => {
       if (!enabled || canChangeList()) setTransactionEditModeEnabled(enabled);
     },

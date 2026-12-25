@@ -46,14 +46,15 @@ import { TransactionSearchInput } from "./transaction-search-input";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
 interface TransactionBrowserToolbarProps {
+  readonly bare: boolean;
   readonly ready: boolean;
   readonly amountDisplayMode: TransactionAmountDisplayMode;
-  readonly amountSavePending: boolean;
-  readonly editMode: boolean;
-  readonly dateJumpLoading: boolean;
-  readonly dateJumpEnabled: boolean;
+  readonly amountSavePending?: boolean;
+  readonly editMode?: boolean;
+  readonly dateJumpLoading?: boolean;
+  readonly dateJumpEnabled?: boolean;
   readonly dateJumpError?: string;
-  readonly dateJumpValue: string;
+  readonly dateJumpValue?: string;
   readonly extraControls?: ReactNode;
   readonly filterControls: ReactNode;
   readonly filterError?: string;
@@ -61,28 +62,29 @@ interface TransactionBrowserToolbarProps {
   readonly filters: TransactionFilters;
   readonly idPrefix: string;
   readonly onClearFilterChips: () => void;
-  readonly onClearSelection: () => void;
-  readonly onDateJumpNext: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpPrevious: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpToday: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpValueChange: (value: string) => void;
-  readonly onSelectPage: () => void;
+  readonly onClearSelection?: () => void;
+  readonly onDateJumpNext?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpPrevious?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpToday?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpValueChange?: (value: string) => void;
+  readonly onSelectPage?: () => void;
   readonly onSearchChange: (value: string) => void;
-  readonly onSetEditMode: (enabled: boolean) => void;
+  readonly onSetEditMode?: (enabled: boolean) => void;
   readonly onSortChange: (sort: TransactionSort) => void;
   readonly onSortDirectionChange: (direction: TransactionSortDirection) => void;
   readonly onToggleAmountDisplayMode: () => void;
   readonly onTransactionClassesChange: (
     classes: TransactionFilters["classes"],
   ) => void;
-  readonly selectableCount: number;
-  readonly selectedCount: number;
+  readonly selectableCount?: number;
+  readonly selectedCount?: number;
   readonly sort: TransactionSort;
   readonly sortDirection: TransactionSortDirection;
 }
 
 export const TransactionBrowserToolbar = ({
   ready,
+  bare,
   amountDisplayMode,
   amountSavePending,
   editMode,
@@ -109,8 +111,8 @@ export const TransactionBrowserToolbar = ({
   onSortDirectionChange,
   onToggleAmountDisplayMode,
   onTransactionClassesChange,
-  selectableCount,
-  selectedCount,
+  selectableCount = 0,
+  selectedCount = 0,
   sort,
   sortDirection,
 }: TransactionBrowserToolbarProps) => {
@@ -154,7 +156,7 @@ export const TransactionBrowserToolbar = ({
   const previousEditModeRef = useRef(editMode);
   const showFilterBar = !editMode && (filterBarOpen || hasActiveFilterChips);
   const clearSelectionAndRestoreFocus = () => {
-    onClearSelection();
+    onClearSelection?.();
     window.requestAnimationFrame(() => {
       doneButtonRef.current?.focus({ preventScroll: true });
     });
@@ -275,7 +277,7 @@ export const TransactionBrowserToolbar = ({
               size="sm"
               data-edit-mode-done
               onClick={() => {
-                onSetEditMode(false);
+                onSetEditMode?.(false);
               }}
             >
               Done
@@ -295,108 +297,114 @@ export const TransactionBrowserToolbar = ({
               Search
             </label>
             <TransactionSearchInput
+              bare={bare}
               ready={ready}
               id={`${idPrefix}-search`}
               onSearchChange={onSearchChange}
               value={filters.search ?? ""}
             />
           </div>
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor={`${idPrefix}-date-jump`}
-              className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase"
-            >
-              Go to day
-            </label>
-            <div className="flex items-center gap-1">
-              <AppTooltip
-                asChild
-                label={dateJumpDisabledReason ?? "Previous day"}
+          {onDateJumpValueChange ? (
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor={`${idPrefix}-date-jump`}
+                className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase"
               >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  aria-label="Previous day"
-                  aria-disabled={dateJumpDisabled || undefined}
-                  onClick={(event) => {
-                    if (dateJumpDisabled) return;
-                    onDateJumpPrevious(event.currentTarget);
-                  }}
+                Go to day
+              </label>
+              <div className="flex items-center gap-1">
+                <AppTooltip
+                  asChild
+                  label={dateJumpDisabledReason ?? "Previous day"}
                 >
-                  <ChevronLeft aria-hidden="true" />
-                </Button>
-              </AppTooltip>
-              <AppTooltip
-                asChild
-                label={dateJumpDisabledReason ?? "Choose a day"}
-              >
-                <input
-                  id={`${idPrefix}-date-jump`}
-                  type="date"
-                  className="bg-card text-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] aria-disabled:cursor-not-allowed aria-disabled:border-[var(--muted-foreground)] aria-disabled:shadow-none"
-                  value={dateJumpValue}
-                  aria-busy={dateJumpLoading}
-                  aria-describedby={
-                    dateJumpError ? `${idPrefix}-date-jump-error` : undefined
-                  }
-                  aria-invalid={dateJumpError ? true : undefined}
-                  aria-disabled={dateJumpDisabled || undefined}
-                  readOnly={dateJumpDisabled}
-                  onChange={(event) => {
-                    onDateJumpValueChange(event.target.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || dateJumpDisabled) {
-                      return;
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    aria-label="Previous day"
+                    aria-disabled={dateJumpDisabled || undefined}
+                    onClick={(event) => {
+                      if (dateJumpDisabled) return;
+                      onDateJumpPrevious?.(event.currentTarget);
+                    }}
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                  </Button>
+                </AppTooltip>
+                <AppTooltip
+                  asChild
+                  label={dateJumpDisabledReason ?? "Choose a day"}
+                >
+                  <input
+                    id={`${idPrefix}-date-jump`}
+                    type="date"
+                    className="bg-card text-foreground aria-disabled:bg-muted aria-disabled:text-muted-foreground h-9 border-2 border-[var(--border-ink)] px-2 font-mono text-sm shadow-[var(--shadow-pixel)] aria-disabled:cursor-not-allowed aria-disabled:border-[var(--muted-foreground)] aria-disabled:shadow-none"
+                    value={dateJumpValue}
+                    aria-busy={dateJumpLoading}
+                    aria-describedby={
+                      dateJumpError ? `${idPrefix}-date-jump-error` : undefined
                     }
-                    event.preventDefault();
-                    onDateJumpValueChange(event.currentTarget.value);
-                  }}
-                />
-              </AppTooltip>
-              <AppTooltip asChild label={dateJumpDisabledReason ?? "Next day"}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  aria-label="Next day"
-                  aria-disabled={dateJumpDisabled || undefined}
-                  onClick={(event) => {
-                    if (dateJumpDisabled) return;
-                    onDateJumpNext(event.currentTarget);
-                  }}
+                    aria-invalid={dateJumpError ? true : undefined}
+                    aria-disabled={dateJumpDisabled || undefined}
+                    readOnly={dateJumpDisabled}
+                    onChange={(event) => {
+                      onDateJumpValueChange(event.target.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || dateJumpDisabled) {
+                        return;
+                      }
+                      event.preventDefault();
+                      onDateJumpValueChange(event.currentTarget.value);
+                    }}
+                  />
+                </AppTooltip>
+                <AppTooltip
+                  asChild
+                  label={dateJumpDisabledReason ?? "Next day"}
                 >
-                  <ChevronRight aria-hidden="true" />
-                </Button>
-              </AppTooltip>
-              <AppTooltip asChild label={dateJumpDisabledReason ?? "Today"}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  aria-label="Today"
-                  aria-disabled={dateJumpDisabled || undefined}
-                  onClick={(event) => {
-                    if (dateJumpDisabled) return;
-                    onDateJumpToday(event.currentTarget);
-                  }}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    aria-label="Next day"
+                    aria-disabled={dateJumpDisabled || undefined}
+                    onClick={(event) => {
+                      if (dateJumpDisabled) return;
+                      onDateJumpNext?.(event.currentTarget);
+                    }}
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </AppTooltip>
+                <AppTooltip asChild label={dateJumpDisabledReason ?? "Today"}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    aria-label="Today"
+                    aria-disabled={dateJumpDisabled || undefined}
+                    onClick={(event) => {
+                      if (dateJumpDisabled) return;
+                      onDateJumpToday?.(event.currentTarget);
+                    }}
+                  >
+                    <Calendar data-icon="inline-start" aria-hidden="true" />
+                    <span className="hidden sm:inline">Today</span>
+                  </Button>
+                </AppTooltip>
+              </div>
+              {dateJumpError ? (
+                <p
+                  id={`${idPrefix}-date-jump-error`}
+                  className="bg-card text-destructive border-destructive max-w-72 border-2 px-2 py-1 text-xs"
+                  role="alert"
                 >
-                  <Calendar data-icon="inline-start" aria-hidden="true" />
-                  <span className="hidden sm:inline">Today</span>
-                </Button>
-              </AppTooltip>
+                  {dateJumpError}
+                </p>
+              ) : null}
             </div>
-            {dateJumpError ? (
-              <p
-                id={`${idPrefix}-date-jump-error`}
-                className="bg-card text-destructive border-destructive max-w-72 border-2 px-2 py-1 text-xs"
-                role="alert"
-              >
-                {dateJumpError}
-              </p>
-            ) : null}
-          </div>
+          ) : null}
           <div className="flex flex-col gap-1">
             <label
               htmlFor={`${idPrefix}-class`}
@@ -632,24 +640,26 @@ export const TransactionBrowserToolbar = ({
                 )}
               </Button>
             </AppTooltip>
-            <AppTooltip
-              asChild
-              disabled={ready}
-              label={transactionDefaultsLoadingLabel}
-            >
-              <Button
-                ref={editModeButtonRef}
-                {...pendingProps}
-                type="button"
-                variant="outline"
-                size="lg"
-                aria-pressed="false"
-                onClick={() => onSetEditMode(true)}
+            {onSetEditMode ? (
+              <AppTooltip
+                asChild
+                disabled={ready}
+                label={transactionDefaultsLoadingLabel}
               >
-                <Check aria-hidden="true" />
-                Edit mode
-              </Button>
-            </AppTooltip>
+                <Button
+                  ref={editModeButtonRef}
+                  {...pendingProps}
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  aria-pressed="false"
+                  onClick={() => onSetEditMode(true)}
+                >
+                  <Check aria-hidden="true" />
+                  Edit mode
+                </Button>
+              </AppTooltip>
+            ) : null}
             <AppTooltip
               asChild
               label={

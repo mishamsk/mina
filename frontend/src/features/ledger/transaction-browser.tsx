@@ -126,120 +126,122 @@ import type { TransactionAmountDisplayMode } from "./use-transaction-browser-pag
 
 interface TransactionBrowserProps {
   readonly amountDisplayMode: TransactionAmountDisplayMode;
-  readonly confirmingProjectionDefinitionId?: number;
-  readonly preview?: boolean;
-  readonly editMode: boolean;
   readonly dateJumpAnchor?: {
     readonly date: string;
     readonly page: number;
   };
-  readonly errorMessage: string | undefined;
+  readonly errorMessage?: string | undefined;
   readonly filterError?: string;
-  readonly hasNextPage: boolean;
-  readonly loading: boolean;
+  readonly loading?: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
-  readonly onConfirmExpectedTransaction: (
-    transaction: Transaction,
-    actualDate: string,
-  ) => Promise<void>;
-  readonly onConfirmNextRecurringProjection?: (
-    transaction: Transaction,
-    origin?: "detail" | "row",
-  ) => Promise<number>;
-  readonly onDeferRecurringProjection?: (
-    transaction: Transaction,
-    request: RecurringDefinitionDeferRequest,
-  ) => Promise<number | undefined>;
-  readonly onChangeTransactionLifecycle: (
-    transaction: Transaction,
-    action: "cancel" | "restore",
-  ) => Promise<void>;
   readonly onFilterCategory?: (categoryId: number) => void;
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;
-  readonly onClearSelection: () => void;
-  readonly onNewTransaction?: (opener: HTMLElement) => void;
-  readonly onDeleteTransaction: (transaction: Transaction) => Promise<void>;
-  readonly onDismissExpectedTransaction: (
-    transaction: Transaction,
-  ) => Promise<void>;
-  readonly onLoadRecurringDefinitionForProjection?: (
-    transaction: Transaction,
-  ) => Promise<RecurringDefinition>;
-  readonly onDuplicateTransaction?: (
-    transaction: Transaction,
-    opener: HTMLElement,
-  ) => void;
-  readonly onEditTransaction?: (
-    transaction: Transaction,
-    opener: HTMLElement,
-  ) => void;
-  readonly onNextPage: () => void;
   readonly onOpenTransaction: (
     transaction: Transaction,
     opener?: HTMLElement,
   ) => void;
   readonly ready?: boolean;
-  readonly pagingDisabledReason?: string;
-  readonly onPageSizeChange: (pageSize: number) => void;
-  readonly onPreviousPage: () => void;
   readonly onRetryRefresh?: () => void;
-  readonly onPostTransaction: (
-    transaction: Transaction,
-    postedDate?: string,
-  ) => Promise<void>;
-  readonly onSetEditMode: (enabled: boolean) => void;
-  readonly onRecoverTransactionAmountConflict?: (
-    transaction: Transaction,
-    records: readonly [JournalRecord, JournalRecord],
-    amount: string,
-    opener: HTMLElement,
-  ) => void;
-  readonly onDiscardTransactionAmountConflict?: (
-    transaction: Transaction,
-    onPageRefresh?: AmountSavePageRefresh,
-  ) => Promise<void>;
-  readonly onSplitTransaction?: (
-    transaction: Transaction,
-    opener: HTMLElement,
-  ) => void;
-  /** Selects the selectable rows from the anchor, or from the fallback row without one, to the target. */
-  readonly onExtendSelection: (
-    transactionId: number,
-    fallbackAnchorId?: number,
-  ) => void;
-  readonly onSelectPage: () => void;
-  readonly onTogglePageSelection: () => void;
-  readonly onToggleSelection: (transactionId: number) => void;
-  readonly onUpdateTransactionAmount: (
-    transaction: Transaction,
-    amount: string,
-    onPageRefresh?: AmountSavePageRefresh,
-  ) => Promise<boolean | void>;
-  readonly onUpdateTransactionsEditReferences?: (
-    transactions: readonly Transaction[],
-    update: EditDockUpdate,
-  ) => Promise<void>;
-  readonly onUpdateTransactionsEditRecordState: (
-    transactions: readonly Transaction[],
-    update:
-      | {
-          readonly kind: "reconciliation";
-          readonly value: "reconciled" | "unreconciled";
-        }
-      | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
-  ) => Promise<void>;
-  readonly page: number;
   readonly pageStale?: boolean;
-  readonly pageSize: number;
-  readonly refreshErrorMessage: string | undefined;
-  readonly amountEditPage?: string;
-  readonly selectableTransactions: ReadonlyMap<number, Transaction>;
-  readonly selectedTransactionIds: ReadonlySet<number>;
-  readonly selectedTransactions: readonly Transaction[];
-  readonly selectionAnchorId?: number;
-  readonly totalCount: number | undefined;
+  readonly refreshErrorMessage?: string | undefined;
   readonly transactions: readonly Transaction[] | undefined;
+  readonly paging?: {
+    readonly widgetId: string;
+    readonly onPageChange: (page: number) => void;
+    readonly pagingDisabledReason?: string;
+    readonly onPageSizeChange: (pageSize: number) => void;
+    readonly page: number;
+    readonly pageSize: number;
+    readonly totalCount: number | undefined;
+  };
+  readonly editor?: {
+    readonly confirmingProjectionDefinitionId?: number;
+    readonly editMode: boolean;
+    readonly onConfirmExpectedTransaction: (
+      transaction: Transaction,
+      actualDate: string,
+    ) => Promise<void>;
+    readonly onConfirmNextRecurringProjection?: (
+      transaction: Transaction,
+      origin?: "detail" | "row",
+    ) => Promise<number>;
+    readonly onDeferRecurringProjection?: (
+      transaction: Transaction,
+      request: RecurringDefinitionDeferRequest,
+    ) => Promise<number | undefined>;
+    readonly onChangeTransactionLifecycle: (
+      transaction: Transaction,
+      action: "cancel" | "restore",
+    ) => Promise<void>;
+    readonly onClearSelection: () => void;
+    readonly onNewTransaction?: (opener: HTMLElement) => void;
+    readonly onDeleteTransaction: (transaction: Transaction) => Promise<void>;
+    readonly onDismissExpectedTransaction: (
+      transaction: Transaction,
+    ) => Promise<void>;
+    readonly onLoadRecurringDefinitionForProjection?: (
+      transaction: Transaction,
+    ) => Promise<RecurringDefinition>;
+    readonly onDuplicateTransaction?: (
+      transaction: Transaction,
+      opener: HTMLElement,
+    ) => void;
+    readonly onEditTransaction?: (
+      transaction: Transaction,
+      opener: HTMLElement,
+    ) => void;
+    readonly onPostTransaction: (
+      transaction: Transaction,
+      postedDate?: string,
+    ) => Promise<void>;
+    readonly onSetEditMode: (enabled: boolean) => void;
+    readonly onRecoverTransactionAmountConflict?: (
+      transaction: Transaction,
+      records: readonly [JournalRecord, JournalRecord],
+      amount: string,
+      opener: HTMLElement,
+    ) => void;
+    readonly onDiscardTransactionAmountConflict?: (
+      transaction: Transaction,
+      onPageRefresh?: AmountSavePageRefresh,
+    ) => Promise<void>;
+    readonly onSplitTransaction?: (
+      transaction: Transaction,
+      opener: HTMLElement,
+    ) => void;
+    /** Selects the selectable rows from the anchor, or from the fallback row without one, to the target. */
+    readonly onExtendSelection: (
+      transactionId: number,
+      fallbackAnchorId?: number,
+    ) => void;
+    readonly onSelectPage: () => void;
+    readonly onTogglePageSelection: () => void;
+    readonly onToggleSelection: (transactionId: number) => void;
+    readonly onUpdateTransactionAmount: (
+      transaction: Transaction,
+      amount: string,
+      onPageRefresh?: AmountSavePageRefresh,
+    ) => Promise<boolean | void>;
+    readonly onUpdateTransactionsEditReferences?: (
+      transactions: readonly Transaction[],
+      update: EditDockUpdate,
+    ) => Promise<void>;
+    readonly onUpdateTransactionsEditRecordState: (
+      transactions: readonly Transaction[],
+      update:
+        | {
+            readonly kind: "reconciliation";
+            readonly value: "reconciled" | "unreconciled";
+          }
+        | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
+    ) => Promise<void>;
+    readonly amountEditPage?: string;
+    readonly selectableTransactions: ReadonlyMap<number, Transaction>;
+    readonly selectedTransactionIds: ReadonlySet<number>;
+    readonly selectedTransactions: readonly Transaction[];
+    readonly selectionAnchorId?: number;
+  };
 }
 
 const unavailableCheckboxClassName =
@@ -324,17 +326,17 @@ const noRowsRestoreTarget = {
 const BrowserFrame = ({
   children,
   dock,
-  preview,
+  paged,
   ...root
 }: ComponentProps<"div"> & {
   readonly dock: ReactNode;
-  readonly preview: boolean;
+  readonly paged: boolean;
 }) => (
   <div
     {...root}
     className={cn(
       "grid min-h-0 min-w-0 flex-1 gap-3",
-      preview ? "overflow-visible" : "overflow-x-auto",
+      paged ? "overflow-x-auto" : "overflow-visible",
       dock && "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
     )}
     data-transaction-browser="true"
@@ -661,60 +663,62 @@ const transactionEditShortcuts: ShortcutGroup = {
 
 export const TransactionBrowser = ({
   amountDisplayMode,
-  confirmingProjectionDefinitionId,
-  preview = false,
-  editMode,
   dateJumpAnchor,
   errorMessage,
   filterError,
-  hasNextPage,
   loading,
   lookups,
-  onConfirmNextRecurringProjection,
-  onConfirmExpectedTransaction,
-  onDeferRecurringProjection,
-  onChangeTransactionLifecycle,
-  onClearSelection,
   onFilterCategory,
   onFilterMember,
   onFilterTag,
-  onNewTransaction,
-  onDeleteTransaction,
-  onDiscardTransactionAmountConflict,
-  onDismissExpectedTransaction,
-  onDuplicateTransaction,
-  onEditTransaction,
-  onNextPage,
   onOpenTransaction,
   ready = true,
-  pagingDisabledReason,
-  onPageSizeChange,
-  onPreviousPage,
   onRetryRefresh,
-  onPostTransaction,
-  onLoadRecurringDefinitionForProjection,
-  onRecoverTransactionAmountConflict,
-  onSetEditMode,
-  onSplitTransaction,
-  onExtendSelection,
-  onSelectPage,
-  onTogglePageSelection,
-  onToggleSelection,
-  onUpdateTransactionAmount,
-  onUpdateTransactionsEditReferences,
-  onUpdateTransactionsEditRecordState,
-  page,
   pageStale = false,
-  pageSize,
   refreshErrorMessage,
-  amountEditPage,
-  selectableTransactions,
-  selectedTransactionIds,
-  selectedTransactions,
-  selectionAnchorId,
-  totalCount,
   transactions,
+  paging,
+  editor,
 }: TransactionBrowserProps) => {
+  const {
+    confirmingProjectionDefinitionId,
+    editMode = false,
+    onConfirmExpectedTransaction,
+    onConfirmNextRecurringProjection,
+    onDeferRecurringProjection,
+    onChangeTransactionLifecycle,
+    onClearSelection,
+    onNewTransaction,
+    onDeleteTransaction,
+    onDismissExpectedTransaction,
+    onLoadRecurringDefinitionForProjection,
+    onDuplicateTransaction,
+    onEditTransaction,
+    onPostTransaction,
+    onSetEditMode,
+    onRecoverTransactionAmountConflict,
+    onDiscardTransactionAmountConflict,
+    onSplitTransaction,
+    onExtendSelection,
+    onSelectPage,
+    onTogglePageSelection,
+    onToggleSelection,
+    onUpdateTransactionAmount,
+    onUpdateTransactionsEditReferences,
+    onUpdateTransactionsEditRecordState,
+    amountEditPage,
+    selectableTransactions = new Map<number, Transaction>(),
+    selectedTransactionIds = new Set<number>(),
+    selectedTransactions = [],
+    selectionAnchorId,
+  } = editor ?? {};
+  const page = paging?.page ?? 1;
+  const { pageSize = 1, totalCount, pagingDisabledReason } = paging ?? {};
+  const hasNextPage =
+    transactions &&
+    (totalCount === undefined
+      ? transactions.length === pageSize
+      : page * pageSize < totalCount);
   useWidgetShortcutGroup(transactionEditShortcuts, editMode);
   useWidgetShortcutGroup(
     editMode ? transactionRowShortcuts : transactionBrowseShortcuts,
@@ -995,7 +999,7 @@ export const TransactionBrowser = ({
   const rowProps = useRovingRows({
     containerRef: rootRef,
     rowSelector: transactionRowSelector,
-    entryFocus: preview ? undefined : entryFocus,
+    entryFocus: paging ? entryFocus : undefined,
     onKeyDown: (transactionIndex, _row, event) => {
       const transaction = visibleTransactions[transactionIndex];
       if (!transaction) return;
@@ -1032,8 +1036,8 @@ export const TransactionBrowser = ({
       if (!editMode) onOpenTransaction(transaction, row);
       else if (selectableTransactions.has(transaction.transaction_id)) {
         if (event.key === " " && event.shiftKey)
-          onExtendSelection(transaction.transaction_id);
-        else onToggleSelection(transaction.transaction_id);
+          onExtendSelection?.(transaction.transaction_id);
+        else onToggleSelection?.(transaction.transaction_id);
       }
     },
     onActiveChange: (index, _row, event) => {
@@ -1050,7 +1054,7 @@ export const TransactionBrowser = ({
       );
       const next = visibleTransactions[index];
       if (next)
-        onExtendSelection(next.transaction_id, previous?.transaction_id);
+        onExtendSelection?.(next.transaction_id, previous?.transaction_id);
     },
   });
 
@@ -1079,7 +1083,7 @@ export const TransactionBrowser = ({
         (rootRef.current?.contains(activeElement) || editControlsFocused)
       ) {
         event.preventDefault();
-        onSelectPage();
+        onSelectPage?.();
         return;
       }
       if (event.key === "Escape" && !event.defaultPrevented) {
@@ -1103,9 +1107,9 @@ export const TransactionBrowser = ({
               document.querySelector<HTMLElement>("[data-edit-mode-done]");
             focusTarget?.focus({ preventScroll: true });
           }
-          onClearSelection();
+          onClearSelection?.();
         } else {
-          onSetEditMode(false);
+          onSetEditMode?.(false);
         }
       }
     };
@@ -1160,7 +1164,7 @@ export const TransactionBrowser = ({
   };
 
   const confirmDelete = useCallback(async () => {
-    if (!deleteDialog) {
+    if (!deleteDialog || !onDeleteTransaction) {
       return;
     }
 
@@ -1205,7 +1209,7 @@ export const TransactionBrowser = ({
 
   const confirmExpected = useCallback(
     async (actualDate: string) => {
-      if (!confirmDialog) {
+      if (!confirmDialog || !onConfirmExpectedTransaction) {
         return;
       }
       const { rowIndex, transaction } = confirmDialog;
@@ -1337,6 +1341,7 @@ export const TransactionBrowser = ({
       action: "cancel" | "restore",
       opener: HTMLElement,
     ) => {
+      if (!onChangeTransactionLifecycle) return;
       focusWithoutTooltip(opener, { preventScroll: true });
       setLifecycleActionsBusy((current) =>
         new Map(current).set(transaction.transaction_id, action),
@@ -1421,7 +1426,7 @@ export const TransactionBrowser = ({
   };
 
   const confirmPost = async () => {
-    if (!postDialog) {
+    if (!postDialog || !onPostTransaction) {
       return;
     }
     const postedDate = settlementDateTimeToISO(
@@ -1456,7 +1461,7 @@ export const TransactionBrowser = ({
   };
 
   const confirmDismiss = useCallback(async () => {
-    if (!dismissDialog) {
+    if (!dismissDialog || !onDismissExpectedTransaction) {
       return;
     }
 
@@ -1558,57 +1563,58 @@ export const TransactionBrowser = ({
     };
   }, [dateJumpHighlight]);
 
-  const editDockSurface = editMode ? (
-    <MobileTableEditPanel>
-      <TransactionEditDock
-        activeEditor={activeEditDock}
-        accountReplaceBlocked={amountDraftRetained}
-        // Nothing is selectable until an editable result exists, so a visible selection waits for it.
-        blocked={
-          amountSaveBlocksDock ||
-          pendingDockTransactionIds.size > 0 ||
-          selectableTransactions.size === 0
-        }
-        blockedReason={
-          selectableTransactions.size === 0 && refreshErrorMessage
-            ? "Transactions could not be refreshed"
-            : undefined
-        }
-        maps={maps}
-        onApply={applyEditDockUpdate}
-        onEditorChange={changeActiveEditDock}
-        onSetReconciliation={(value) =>
-          runDockMutation(selectedTransactions, () =>
-            onUpdateTransactionsEditRecordState(selectedTransactions, {
-              kind: "reconciliation",
-              value,
-            }),
-          )
-        }
-        onSetSettlement={(value) =>
-          runDockMutation(selectedTransactions, () =>
-            onUpdateTransactionsEditRecordState(selectedTransactions, {
-              kind: "settlement",
-              value,
-            }),
-          )
-        }
-        selectedCount={selectedCount}
-        selectedTransactions={selectedTransactions}
-        selectedRowIndex={selectedRowFocusIndex}
-        restoreFocusToRow={editDockOpenedFromRow}
-        skipSummary={skipSummaryByAction}
-      />
-    </MobileTableEditPanel>
-  ) : null;
+  const editDockSurface =
+    editMode && onUpdateTransactionsEditRecordState ? (
+      <MobileTableEditPanel>
+        <TransactionEditDock
+          activeEditor={activeEditDock}
+          accountReplaceBlocked={amountDraftRetained}
+          // Nothing is selectable until an editable result exists, so a visible selection waits for it.
+          blocked={
+            amountSaveBlocksDock ||
+            pendingDockTransactionIds.size > 0 ||
+            selectableTransactions.size === 0
+          }
+          blockedReason={
+            selectableTransactions.size === 0 && refreshErrorMessage
+              ? "Transactions could not be refreshed"
+              : undefined
+          }
+          maps={maps}
+          onApply={applyEditDockUpdate}
+          onEditorChange={changeActiveEditDock}
+          onSetReconciliation={(value) =>
+            runDockMutation(selectedTransactions, () =>
+              onUpdateTransactionsEditRecordState(selectedTransactions, {
+                kind: "reconciliation",
+                value,
+              }),
+            )
+          }
+          onSetSettlement={(value) =>
+            runDockMutation(selectedTransactions, () =>
+              onUpdateTransactionsEditRecordState(selectedTransactions, {
+                kind: "settlement",
+                value,
+              }),
+            )
+          }
+          selectedCount={selectedCount}
+          selectedTransactions={selectedTransactions}
+          selectedRowIndex={selectedRowFocusIndex}
+          restoreFocusToRow={editDockOpenedFromRow}
+          skipSummary={skipSummaryByAction}
+        />
+      </MobileTableEditPanel>
+    ) : null;
 
-  const scrollerClassName = !preview && fillScrollerClassName;
+  const scrollerClassName = paging && fillScrollerClassName;
   if (filterError) {
     return (
       <BrowserFrame
         {...noRowsRestoreTarget}
         dock={editDockSurface}
-        preview={preview}
+        paged={Boolean(paging)}
       >
         <div className={cn(scrollerClassName)}>
           <div className="border-destructive bg-card border-2 p-4" role="alert">
@@ -1619,7 +1625,7 @@ export const TransactionBrowser = ({
     );
   }
 
-  const paginationFooter = !preview ? (
+  const paginationFooter = paging ? (
     <MobileTableControls order="pagination">
       <div
         className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
@@ -1627,7 +1633,10 @@ export const TransactionBrowser = ({
         tabIndex={-1}
       >
         <div className="flex items-center gap-2 text-sm">
-          <label htmlFor="transactions-page-size" className="font-medium">
+          <label
+            htmlFor={`${paging.widgetId}-page-size`}
+            className="font-medium"
+          >
             Rows
           </label>
           <Tooltip {...paginationTooltip}>
@@ -1635,7 +1644,7 @@ export const TransactionBrowser = ({
               disabled={amountDraftRetained}
               value={String(pageSize)}
               onValueChange={(value) => {
-                if (ready) onPageSizeChange(Number(value));
+                if (ready) paging.onPageSizeChange(Number(value));
               }}
             >
               <SelectTrigger
@@ -1651,7 +1660,7 @@ export const TransactionBrowser = ({
                   if (!ready && event.key !== "Tab" && event.key !== "Escape")
                     event.preventDefault();
                 }}
-                id="transactions-page-size"
+                id={`${paging.widgetId}-page-size`}
                 size="compact"
               >
                 <SelectValue />
@@ -1687,7 +1696,9 @@ export const TransactionBrowser = ({
               type="button"
               variant="outline"
               size="sm"
-              onClick={pagingPending ? undefined : onPreviousPage}
+              onClick={
+                pagingPending ? undefined : () => paging.onPageChange(page - 1)
+              }
               aria-disabled={pagingPending || undefined}
               disabled={amountDraftRetained || (!pagingPending && page <= 1)}
             >
@@ -1699,7 +1710,9 @@ export const TransactionBrowser = ({
               type="button"
               variant="outline"
               size="sm"
-              onClick={pagingPending ? undefined : onNextPage}
+              onClick={
+                pagingPending ? undefined : () => paging.onPageChange(page + 1)
+              }
               aria-disabled={pagingPending || undefined}
               disabled={amountDraftRetained || (!pagingPending && !hasNextPage)}
             >
@@ -1716,7 +1729,7 @@ export const TransactionBrowser = ({
       <BrowserFrame
         {...noRowsRestoreTarget}
         dock={editDockSurface}
-        preview={preview}
+        paged={Boolean(paging)}
       >
         <div className={cn(scrollerClassName)}>
           <LoadingRows />
@@ -1730,7 +1743,7 @@ export const TransactionBrowser = ({
       <BrowserFrame
         {...noRowsRestoreTarget}
         dock={editDockSurface}
-        preview={preview}
+        paged={Boolean(paging)}
       >
         <div className={cn(scrollerClassName)}>
           <TransactionErrorCard
@@ -1750,7 +1763,7 @@ export const TransactionBrowser = ({
         {...(onNewTransaction ? undefined : noRowsRestoreTarget)}
         ref={rootRef}
         dock={editDockSurface}
-        preview={preview}
+        paged={Boolean(paging)}
       >
         {refreshErrorMessage ? (
           <TransactionErrorCard
@@ -1807,7 +1820,7 @@ export const TransactionBrowser = ({
         pageStale && !refreshErrorMessage ? "true" : undefined
       }
       dock={editDockSurface}
-      preview={preview}
+      paged={Boolean(paging)}
     >
       {refreshErrorMessage ? (
         <TransactionErrorCard
@@ -1830,8 +1843,7 @@ export const TransactionBrowser = ({
             "transactions-table w-full table-fixed border-collapse text-sm",
             editMode &&
               "transactions-table--edit-mode roomy-shell:min-w-[23rem]",
-            preview &&
-              "transactions-table--preview [&_.transactions-actions-column]:hidden",
+            !editor && "transactions-table--preview",
           )}
         >
           <colgroup>
@@ -1845,13 +1857,12 @@ export const TransactionBrowser = ({
             <col className="transactions-tags-column" />
             <col className="transactions-member-column" />
             <col className="transactions-amount-column" />
-            <col className="transactions-actions-column" />
+            {editor ? <col className="transactions-actions-column" /> : null}
           </colgroup>
           <thead
             className={cn(
               "bg-[var(--table-header)]",
-              !preview &&
-                "roomy-shell:sticky roomy-shell:top-0 roomy-shell:z-10",
+              paging && "roomy-shell:sticky roomy-shell:top-0 roomy-shell:z-10",
             )}
           >
             <tr className="font-heading text-foreground border-b-2 border-[var(--border-ink)] text-left text-xs font-semibold uppercase">
@@ -1889,7 +1900,9 @@ export const TransactionBrowser = ({
               <th className="transactions-amount-column px-3 py-2 text-right">
                 Amount
               </th>
-              <th className="transactions-actions-column px-3 py-2 text-right" />
+              {editor ? (
+                <th className="transactions-actions-column px-3 py-2 text-right" />
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -2037,9 +2050,9 @@ export const TransactionBrowser = ({
                         return;
                       }
                       if (event.shiftKey) {
-                        onExtendSelection(transaction.transaction_id);
+                        onExtendSelection?.(transaction.transaction_id);
                       } else {
-                        onToggleSelection(transaction.transaction_id);
+                        onToggleSelection?.(transaction.transaction_id);
                       }
                       return;
                     }
@@ -2060,9 +2073,9 @@ export const TransactionBrowser = ({
                             event.stopPropagation();
                             if (!selectable) return;
                             if (event.shiftKey) {
-                              onExtendSelection(transaction.transaction_id);
+                              onExtendSelection?.(transaction.transaction_id);
                             } else {
-                              onToggleSelection(transaction.transaction_id);
+                              onToggleSelection?.(transaction.transaction_id);
                             }
                           }}
                         />
@@ -2193,7 +2206,9 @@ export const TransactionBrowser = ({
                       {hasMoreParts ? (
                         <MorePartsIndicator transaction={transaction} />
                       ) : null}
-                      {editMode && amountEditable ? (
+                      {editMode &&
+                      amountEditable &&
+                      onUpdateTransactionAmount ? (
                         <TransactionAmountInput
                           disabled={
                             (!selectable && !canRetryAmount) ||
@@ -2325,310 +2340,318 @@ export const TransactionBrowser = ({
                       )}
                     </div>
                   </td>
-                  <td className="transactions-actions-column px-3 py-2 text-right align-middle">
-                    {editMode ||
-                    (projectedRecurring &&
-                      !projectionConfirmAvailable &&
-                      !projectionDeferAvailable) ? null : (
-                      <RowActions
-                        foldable
-                        actions={
-                          materializedExpected
-                            ? [
-                                {
-                                  disabled: expectedActionBusy,
-                                  disabledReason: expectedActionBusy
-                                    ? "Expected transaction action in progress."
-                                    : undefined,
-                                  icon: <Check aria-hidden="true" />,
-                                  label: expectedActionBusy
-                                    ? "Confirming"
-                                    : "Confirm expected",
-                                  onSelect: (opener) => {
-                                    setExpectedActionErrorMessage(undefined);
-                                    setConfirmDialog({
-                                      opener,
-                                      rowIndex: transactionIndex,
-                                      transaction,
-                                    });
-                                  },
-                                },
-                                {
-                                  disabled: expectedActionBusy,
-                                  disabledReason: expectedActionBusy
-                                    ? "Expected transaction action in progress."
-                                    : undefined,
-                                  icon: <Close aria-hidden="true" />,
-                                  label: "Dismiss expected",
-                                  onSelect: (opener) => {
-                                    setExpectedActionErrorMessage(undefined);
-                                    setDismissErrorMessage(undefined);
-                                    setDismissDialog({
-                                      opener,
-                                      rowIndex: transactionIndex,
-                                      transaction,
-                                    });
-                                  },
-                                },
-                              ]
-                            : projectionConfirmAvailable ||
-                                projectionDeferAvailable
+                  {editor ? (
+                    <td className="transactions-actions-column px-3 py-2 text-right align-middle">
+                      {editMode ||
+                      (projectedRecurring &&
+                        !projectionConfirmAvailable &&
+                        !projectionDeferAvailable) ? null : (
+                        <RowActions
+                          foldable
+                          actions={
+                            materializedExpected
                               ? [
-                                  ...(projectionConfirmAvailable
-                                    ? [
-                                        {
-                                          disabled: projectionActionBusy,
-                                          disabledReason:
-                                            projectionActionDisabledReason,
-                                          id: "confirm-next",
-                                          icon: <Check aria-hidden="true" />,
-                                          label:
-                                            confirmingProjectionDefinitionId ===
-                                            transaction.recurring_definition_id
-                                              ? "Confirming"
-                                              : "Confirm next",
-                                          onSelect: () => {
-                                            void confirmNextProjection(
-                                              transaction,
-                                              transactionIndex,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(projectionDeferAvailable
-                                    ? [
-                                        {
-                                          disabled: projectionActionBusy,
-                                          disabledReason:
-                                            projectionActionDisabledReason,
-                                          icon: <Calendar aria-hidden="true" />,
-                                          label: "Defer",
-                                          onSelect: (opener: HTMLElement) => {
-                                            openDeferProjection(
-                                              transaction,
-                                              transactionIndex,
-                                              opener,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
+                                  {
+                                    disabled: expectedActionBusy,
+                                    disabledReason: expectedActionBusy
+                                      ? "Expected transaction action in progress."
+                                      : undefined,
+                                    icon: <Check aria-hidden="true" />,
+                                    label: expectedActionBusy
+                                      ? "Confirming"
+                                      : "Confirm expected",
+                                    onSelect: (opener) => {
+                                      setExpectedActionErrorMessage(undefined);
+                                      setConfirmDialog({
+                                        opener,
+                                        rowIndex: transactionIndex,
+                                        transaction,
+                                      });
+                                    },
+                                  },
+                                  {
+                                    disabled: expectedActionBusy,
+                                    disabledReason: expectedActionBusy
+                                      ? "Expected transaction action in progress."
+                                      : undefined,
+                                    icon: <Close aria-hidden="true" />,
+                                    label: "Dismiss expected",
+                                    onSelect: (opener) => {
+                                      setExpectedActionErrorMessage(undefined);
+                                      setDismissErrorMessage(undefined);
+                                      setDismissDialog({
+                                        opener,
+                                        rowIndex: transactionIndex,
+                                        transaction,
+                                      });
+                                    },
+                                  },
                                 ]
-                              : [
-                                  ...(actionApplicability.edit &&
-                                  onEditTransaction
-                                    ? [
-                                        {
-                                          disabled:
-                                            lifecycleBusyAction === "post",
-                                          disabledReason:
-                                            lifecycleBusyAction === "post"
-                                              ? "Posting transaction."
-                                              : undefined,
-                                          icon: <Pencil aria-hidden="true" />,
-                                          label: "Edit transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            onEditTransaction(
-                                              transaction,
-                                              opener,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.duplicate &&
-                                  onDuplicateTransaction
-                                    ? [
-                                        {
-                                          icon: <Copy aria-hidden="true" />,
-                                          label: "Duplicate transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            onDuplicateTransaction(
-                                              transaction,
-                                              opener,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.createTemplate
-                                    ? [
-                                        {
-                                          alwaysOverflow: true,
-                                          icon: <CardText aria-hidden="true" />,
-                                          label: "Create template",
-                                          onSelect: (opener: HTMLElement) => {
-                                            openNewTemplateEditor(
-                                              opener,
-                                              transactionTemplateRecordsFromTransaction(
+                              : projectionConfirmAvailable ||
+                                  projectionDeferAvailable
+                                ? [
+                                    ...(projectionConfirmAvailable
+                                      ? [
+                                          {
+                                            disabled: projectionActionBusy,
+                                            disabledReason:
+                                              projectionActionDisabledReason,
+                                            id: "confirm-next",
+                                            icon: <Check aria-hidden="true" />,
+                                            label:
+                                              confirmingProjectionDefinitionId ===
+                                              transaction.recurring_definition_id
+                                                ? "Confirming"
+                                                : "Confirm next",
+                                            onSelect: () => {
+                                              void confirmNextProjection(
                                                 transaction,
-                                              ),
-                                            );
+                                                transactionIndex,
+                                              );
+                                            },
                                           },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.createRecurring
-                                    ? [
-                                        {
-                                          alwaysOverflow: true,
-                                          icon: <Repeat aria-hidden="true" />,
-                                          label: "Create recurring",
-                                          onSelect: (opener: HTMLElement) => {
-                                            window.setTimeout(() => {
-                                              openNewRecurringDefinitionEditor(
+                                        ]
+                                      : []),
+                                    ...(projectionDeferAvailable
+                                      ? [
+                                          {
+                                            disabled: projectionActionBusy,
+                                            disabledReason:
+                                              projectionActionDisabledReason,
+                                            icon: (
+                                              <Calendar aria-hidden="true" />
+                                            ),
+                                            label: "Defer",
+                                            onSelect: (opener: HTMLElement) => {
+                                              openDeferProjection(
+                                                transaction,
+                                                transactionIndex,
                                                 opener,
-                                                recurringDefinitionRecordsFromTransaction(
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                  ]
+                                : [
+                                    ...(actionApplicability.edit &&
+                                    onEditTransaction
+                                      ? [
+                                          {
+                                            disabled:
+                                              lifecycleBusyAction === "post",
+                                            disabledReason:
+                                              lifecycleBusyAction === "post"
+                                                ? "Posting transaction."
+                                                : undefined,
+                                            icon: <Pencil aria-hidden="true" />,
+                                            label: "Edit transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              onEditTransaction(
+                                                transaction,
+                                                opener,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.duplicate &&
+                                    onDuplicateTransaction
+                                      ? [
+                                          {
+                                            icon: <Copy aria-hidden="true" />,
+                                            label: "Duplicate transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              onDuplicateTransaction(
+                                                transaction,
+                                                opener,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.createTemplate
+                                      ? [
+                                          {
+                                            alwaysOverflow: true,
+                                            icon: (
+                                              <CardText aria-hidden="true" />
+                                            ),
+                                            label: "Create template",
+                                            onSelect: (opener: HTMLElement) => {
+                                              openNewTemplateEditor(
+                                                opener,
+                                                transactionTemplateRecordsFromTransaction(
                                                   transaction,
                                                 ),
                                               );
-                                            }, 0);
+                                            },
                                           },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.split &&
-                                  onSplitTransaction
-                                    ? [
-                                        {
-                                          alwaysOverflow: true,
-                                          disabled:
-                                            lifecycleBusyAction === "post",
-                                          disabledReason:
-                                            lifecycleBusyAction === "post"
-                                              ? "Posting transaction."
-                                              : undefined,
-                                          icon: <Scissors aria-hidden="true" />,
-                                          label: "Split transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            onSplitTransaction(
-                                              transaction,
-                                              opener,
-                                            );
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.createRecurring
+                                      ? [
+                                          {
+                                            alwaysOverflow: true,
+                                            icon: <Repeat aria-hidden="true" />,
+                                            label: "Create recurring",
+                                            onSelect: (opener: HTMLElement) => {
+                                              window.setTimeout(() => {
+                                                openNewRecurringDefinitionEditor(
+                                                  opener,
+                                                  recurringDefinitionRecordsFromTransaction(
+                                                    transaction,
+                                                  ),
+                                                );
+                                              }, 0);
+                                            },
                                           },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(whollyPending
-                                    ? [
-                                        {
-                                          disabled:
-                                            Boolean(lifecycleBusyAction),
-                                          disabledReason:
-                                            lifecycleBusyAction === "cancel"
-                                              ? "Cancelling transaction."
-                                              : lifecycleBusyAction ===
-                                                  "restore"
-                                                ? "Restoring transaction."
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.split &&
+                                    onSplitTransaction
+                                      ? [
+                                          {
+                                            alwaysOverflow: true,
+                                            disabled:
+                                              lifecycleBusyAction === "post",
+                                            disabledReason:
+                                              lifecycleBusyAction === "post"
+                                                ? "Posting transaction."
                                                 : undefined,
-                                          id: "post-transaction",
-                                          icon: <Check aria-hidden="true" />,
-                                          label:
-                                            lifecycleBusyAction === "post"
-                                              ? "Posting transaction"
-                                              : "Post transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            setPostErrorMessage(undefined);
-                                            const postedDate =
-                                              defaultPostSettlementDateTimeValue();
-                                            const openPostDialog = () => {
-                                              setPostDialog({
+                                            icon: (
+                                              <Scissors aria-hidden="true" />
+                                            ),
+                                            label: "Split transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              onSplitTransaction(
+                                                transaction,
                                                 opener,
-                                                postedDateTime:
-                                                  postedDate.dateTime,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(whollyPending
+                                      ? [
+                                          {
+                                            disabled:
+                                              Boolean(lifecycleBusyAction),
+                                            disabledReason:
+                                              lifecycleBusyAction === "cancel"
+                                                ? "Cancelling transaction."
+                                                : lifecycleBusyAction ===
+                                                    "restore"
+                                                  ? "Restoring transaction."
+                                                  : undefined,
+                                            id: "post-transaction",
+                                            icon: <Check aria-hidden="true" />,
+                                            label:
+                                              lifecycleBusyAction === "post"
+                                                ? "Posting transaction"
+                                                : "Post transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              setPostErrorMessage(undefined);
+                                              const postedDate =
+                                                defaultPostSettlementDateTimeValue();
+                                              const openPostDialog = () => {
+                                                setPostDialog({
+                                                  opener,
+                                                  postedDateTime:
+                                                    postedDate.dateTime,
+                                                  rowIndex: transactionIndex,
+                                                  sourcePostedDate:
+                                                    postedDate.sourceDate,
+                                                  transaction,
+                                                });
+                                              };
+                                              if (
+                                                opener.classList.contains(
+                                                  "row-actions-overflow",
+                                                )
+                                              ) {
+                                                window.setTimeout(
+                                                  openPostDialog,
+                                                  0,
+                                                );
+                                              } else {
+                                                openPostDialog();
+                                              }
+                                            },
+                                          },
+                                          {
+                                            disabled:
+                                              Boolean(lifecycleBusyAction),
+                                            disabledReason:
+                                              lifecycleBusyAction === "post"
+                                                ? "Posting transaction."
+                                                : undefined,
+                                            id: "cancel-transaction",
+                                            icon: <Close aria-hidden="true" />,
+                                            label:
+                                              lifecycleBusyAction === "cancel"
+                                                ? "Cancelling transaction"
+                                                : "Cancel transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              void changeLifecycle(
+                                                transaction,
+                                                "cancel",
+                                                opener,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.restore
+                                      ? [
+                                          {
+                                            disabled:
+                                              Boolean(lifecycleBusyAction),
+                                            id: "restore-transaction",
+                                            icon: <Reload aria-hidden="true" />,
+                                            label:
+                                              lifecycleBusyAction === "restore"
+                                                ? "Restoring transaction"
+                                                : "Restore transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              void changeLifecycle(
+                                                transaction,
+                                                "restore",
+                                                opener,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    ...(actionApplicability.delete
+                                      ? [
+                                          {
+                                            alwaysOverflow: true,
+                                            disabled:
+                                              lifecycleBusyAction === "post",
+                                            disabledReason:
+                                              lifecycleBusyAction === "post"
+                                                ? "Posting transaction."
+                                                : undefined,
+                                            icon: <Trash aria-hidden="true" />,
+                                            label: "Delete transaction",
+                                            onSelect: (opener: HTMLElement) => {
+                                              setDeleteErrorMessage(undefined);
+                                              setDeleteDialog({
+                                                opener,
                                                 rowIndex: transactionIndex,
-                                                sourcePostedDate:
-                                                  postedDate.sourceDate,
                                                 transaction,
                                               });
-                                            };
-                                            if (
-                                              opener.classList.contains(
-                                                "row-actions-overflow",
-                                              )
-                                            ) {
-                                              window.setTimeout(
-                                                openPostDialog,
-                                                0,
-                                              );
-                                            } else {
-                                              openPostDialog();
-                                            }
+                                            },
                                           },
-                                        },
-                                        {
-                                          disabled:
-                                            Boolean(lifecycleBusyAction),
-                                          disabledReason:
-                                            lifecycleBusyAction === "post"
-                                              ? "Posting transaction."
-                                              : undefined,
-                                          id: "cancel-transaction",
-                                          icon: <Close aria-hidden="true" />,
-                                          label:
-                                            lifecycleBusyAction === "cancel"
-                                              ? "Cancelling transaction"
-                                              : "Cancel transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            void changeLifecycle(
-                                              transaction,
-                                              "cancel",
-                                              opener,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.restore
-                                    ? [
-                                        {
-                                          disabled:
-                                            Boolean(lifecycleBusyAction),
-                                          id: "restore-transaction",
-                                          icon: <Reload aria-hidden="true" />,
-                                          label:
-                                            lifecycleBusyAction === "restore"
-                                              ? "Restoring transaction"
-                                              : "Restore transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            void changeLifecycle(
-                                              transaction,
-                                              "restore",
-                                              opener,
-                                            );
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                  ...(actionApplicability.delete
-                                    ? [
-                                        {
-                                          alwaysOverflow: true,
-                                          disabled:
-                                            lifecycleBusyAction === "post",
-                                          disabledReason:
-                                            lifecycleBusyAction === "post"
-                                              ? "Posting transaction."
-                                              : undefined,
-                                          icon: <Trash aria-hidden="true" />,
-                                          label: "Delete transaction",
-                                          onSelect: (opener: HTMLElement) => {
-                                            setDeleteErrorMessage(undefined);
-                                            setDeleteDialog({
-                                              opener,
-                                              rowIndex: transactionIndex,
-                                              transaction,
-                                            });
-                                          },
-                                        },
-                                      ]
-                                    : []),
-                                ]
-                        }
-                      />
-                    )}
-                  </td>
+                                        ]
+                                      : []),
+                                  ]
+                          }
+                        />
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
@@ -2671,105 +2694,110 @@ export const TransactionBrowser = ({
       ) : null}
 
       {paginationFooter}
-      {postDialog ? (
-        <TransactionPostDialog
-          errorMessage={postErrorMessage}
-          onConfirm={() => {
-            void confirmPost();
-          }}
-          onOpenChange={(open) => {
-            if (!open) {
-              closePostConfirmation();
-            }
-          }}
-          onPostedDateTimeChange={(postedDateTime) => {
-            setPostDialog((current) =>
-              current ? { ...current, postedDateTime } : current,
-            );
-            setPostErrorMessage(undefined);
-          }}
-          pending={
-            lifecycleActionsBusy.get(postDialog.transaction.transaction_id) ===
-            "post"
-          }
-          postedDateTime={postDialog.postedDateTime}
-          transaction={postDialog.transaction}
-        />
-      ) : null}
-      <ConfirmationDialog
-        confirmIcon={<Trash aria-hidden="true" />}
-        confirmLabel="Delete transaction"
-        errorMessage={deleteErrorMessage}
-        onConfirm={() => {
-          void confirmDelete();
-        }}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeDeleteConfirmation();
-          }
-        }}
-        open={Boolean(deleteDialog)}
-        pending={deleting}
-        pendingLabel="Deleting"
-        title="Delete transaction"
-      >
-        {deleteDialog ? (
-          <TransactionDeleteDescription
-            transaction={deleteDialog.transaction}
+      {editor ? (
+        <>
+          {postDialog ? (
+            <TransactionPostDialog
+              errorMessage={postErrorMessage}
+              onConfirm={() => {
+                void confirmPost();
+              }}
+              onOpenChange={(open) => {
+                if (!open) {
+                  closePostConfirmation();
+                }
+              }}
+              onPostedDateTimeChange={(postedDateTime) => {
+                setPostDialog((current) =>
+                  current ? { ...current, postedDateTime } : current,
+                );
+                setPostErrorMessage(undefined);
+              }}
+              pending={
+                lifecycleActionsBusy.get(
+                  postDialog.transaction.transaction_id,
+                ) === "post"
+              }
+              postedDateTime={postDialog.postedDateTime}
+              transaction={postDialog.transaction}
+            />
+          ) : null}
+          <ConfirmationDialog
+            confirmIcon={<Trash aria-hidden="true" />}
+            confirmLabel="Delete transaction"
+            errorMessage={deleteErrorMessage}
+            onConfirm={() => {
+              void confirmDelete();
+            }}
+            onOpenChange={(open) => {
+              if (!open) {
+                closeDeleteConfirmation();
+              }
+            }}
+            open={Boolean(deleteDialog)}
+            pending={deleting}
+            pendingLabel="Deleting"
+            title="Delete transaction"
+          >
+            {deleteDialog ? (
+              <TransactionDeleteDescription
+                transaction={deleteDialog.transaction}
+              />
+            ) : null}
+          </ConfirmationDialog>
+          <ExpectedTransactionConfirmDialog
+            errorMessage={expectedActionErrorMessage}
+            onConfirm={(actualDate) => {
+              void confirmExpected(actualDate);
+            }}
+            onOpenChange={(open) => {
+              if (!open) closeConfirmExpected();
+            }}
+            open={Boolean(confirmDialog)}
+            pending={confirmingExpectedTransactionId !== undefined}
+            transaction={confirmDialog?.transaction}
           />
-        ) : null}
-      </ConfirmationDialog>
-      <ExpectedTransactionConfirmDialog
-        errorMessage={expectedActionErrorMessage}
-        onConfirm={(actualDate) => {
-          void confirmExpected(actualDate);
-        }}
-        onOpenChange={(open) => {
-          if (!open) closeConfirmExpected();
-        }}
-        open={Boolean(confirmDialog)}
-        pending={confirmingExpectedTransactionId !== undefined}
-        transaction={confirmDialog?.transaction}
-      />
-      <RecurringDefinitionDeferDialog
-        definition={deferDefinition}
-        errorMessage={deferErrorMessage}
-        loading={deferLoading}
-        onConfirm={(request) => {
-          void confirmDeferProjection(request);
-        }}
-        onOpenChange={(open) => {
-          if (!open) closeDeferProjection();
-        }}
-        open={Boolean(deferDialog)}
-        pending={deferring}
-      />
-      <ConfirmationDialog
-        confirmIcon={<Close aria-hidden="true" />}
-        confirmLabel="Dismiss expected transaction"
-        errorMessage={dismissErrorMessage}
-        onConfirm={() => {
-          void confirmDismiss();
-        }}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeDismissConfirmation();
-          }
-        }}
-        open={Boolean(dismissDialog)}
-        pending={dismissing}
-        pendingLabel="Dismissing"
-        title="Dismiss expected transaction"
-      >
-        <p>
-          {dismissDialog
-            ? `${dismissDialog.transaction.display_title} scheduled ${formatInitiatedDate(
-                dismissDialog.transaction.initiated_date,
-              )}`
-            : ""}
-        </p>
-        <p>This skips only this expected transaction.</p>
-      </ConfirmationDialog>
+          <RecurringDefinitionDeferDialog
+            definition={deferDefinition}
+            errorMessage={deferErrorMessage}
+            loading={deferLoading}
+            onConfirm={(request) => {
+              void confirmDeferProjection(request);
+            }}
+            onOpenChange={(open) => {
+              if (!open) closeDeferProjection();
+            }}
+            open={Boolean(deferDialog)}
+            pending={deferring}
+          />
+          <ConfirmationDialog
+            confirmIcon={<Close aria-hidden="true" />}
+            confirmLabel="Dismiss expected transaction"
+            errorMessage={dismissErrorMessage}
+            onConfirm={() => {
+              void confirmDismiss();
+            }}
+            onOpenChange={(open) => {
+              if (!open) {
+                closeDismissConfirmation();
+              }
+            }}
+            open={Boolean(dismissDialog)}
+            pending={dismissing}
+            pendingLabel="Dismissing"
+            title="Dismiss expected transaction"
+          >
+            <p>
+              {dismissDialog
+                ? `${dismissDialog.transaction.display_title} scheduled ${formatInitiatedDate(
+                    dismissDialog.transaction.initiated_date,
+                  )}`
+                : ""}
+            </p>
+            <p>This skips only this expected transaction.</p>
+          </ConfirmationDialog>
+        </>
+      ) : null}
     </BrowserFrame>
   );
 };

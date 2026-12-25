@@ -354,6 +354,7 @@ export const TransactionsWidget = ({
       <TransactionsBrowserWidget
         config={config}
         memberId={memberId}
+        pageId={props.pageId}
         widgetId={props.widgetId}
       />
     );
