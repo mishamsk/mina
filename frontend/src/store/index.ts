@@ -60,6 +60,7 @@ export * from "./keyboard-shortcuts";
 export {
   getLoadedPageWidgets,
   getPagesSnapshot,
+  pageReadKey,
   type PageRecordView,
   setPageRecord,
   setPageRecordError,
@@ -206,5 +207,6 @@ export {
   useWidgetResourceView,
   useWidgetsStore,
   widgetResourceNeedsLoad,
+  widgetStateIds,
   widgetStateKey,
 } from "./widgets";

@@ -25,11 +25,11 @@ interface Notice {
 
 export const MemberListWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<MemberListWidgetConfig>) => {
   const searchInputId = useId();
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
     readReferenceListFilters(controls, config);
   const membersPage = useMembersResource({ includeHidden, q: search });

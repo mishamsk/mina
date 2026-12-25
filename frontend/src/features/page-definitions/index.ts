@@ -1,5 +1,4 @@
 export {
-  currentStoredPageId,
   type PageResource,
   refreshPageNotices,
   usePageDefinition,

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { matchRoutes } from "react-router";
 
 import {
   apiErrorMessage,
@@ -8,9 +7,11 @@ import {
   type PageNotice,
   type PageRecord,
 } from "@/api";
+import type { PageRead } from "@/models/page-definition";
 import {
   getPageInstance,
   getPagesSnapshot,
+  pageReadKey,
   setPageRecord,
   setPageRecordError,
   setPageRecordMissing,
@@ -37,20 +38,24 @@ export type PageResource =
 const pendingReads = new Map<string, { visit: symbol }>();
 
 const loadPageDefinition = async (
-  pageId: string,
+  pageRead: PageRead,
   visit: symbol,
 ): Promise<void> => {
+  const key = pageReadKey(pageRead);
   const request = { visit };
-  pendingReads.set(pageId, request);
-  const result = await getPage({ path: { page_id: pageId } });
-  if (pendingReads.get(pageId) !== request) return;
-  pendingReads.delete(pageId);
+  pendingReads.set(key, request);
+  const result = await getPage({
+    path: { page_id: pageRead.page_id },
+    query: { view: pageRead.view },
+  });
+  if (pendingReads.get(key) !== request) return;
+  pendingReads.delete(key);
   if (result.data) {
-    setPageRecord(pageId, result.data, visit);
+    setPageRecord(pageRead, result.data, visit);
   } else if (result.response?.status === 404) {
-    setPageRecordMissing(pageId);
+    setPageRecordMissing(pageRead);
   } else {
-    setPageRecordError(pageId, apiErrorMessage(result.error));
+    setPageRecordError(pageRead, apiErrorMessage(result.error));
   }
 };
 
@@ -59,26 +64,27 @@ const loadPageDefinition = async (
  * definition stays mounted while the caller waits for a fresh record before applying defaults.
  */
 export const usePageDefinition = (
-  pageId: string,
+  pageRead: PageRead,
   defaultsVisit?: string,
 ): PageResource => {
-  const view = usePageRecordView(pageId);
+  const view = usePageRecordView(pageRead);
+  const { page_id, view: mode } = pageRead;
   // Each bare entry owns a new read, even when Back returns to the same history key.
   // Prefill's own replacement keeps the token and does not start another read.
   const [visit, setVisit] = useState(() => ({
     defaultsVisit,
-    token: Symbol(pageId),
+    token: Symbol(page_id),
   }));
   if (visit.defaultsVisit !== defaultsVisit) {
     setVisit({
       defaultsVisit,
-      token: defaultsVisit ? Symbol(pageId) : visit.token,
+      token: defaultsVisit ? Symbol(page_id) : visit.token,
     });
   }
 
   useEffect(() => {
-    void loadPageDefinition(pageId, visit.token);
-  }, [pageId, visit.token]);
+    void loadPageDefinition({ page_id, view: mode }, visit.token);
+  }, [page_id, mode, visit.token]);
 
   if (view.missing) {
     return { status: "missing" };
@@ -96,28 +102,20 @@ export const usePageDefinition = (
     return {
       status: "error",
       message: view.errorMessage,
-      retry: () => void loadPageDefinition(pageId, visit.token),
+      retry: () => void loadPageDefinition(pageRead, visit.token),
     };
   }
   return { status: "loading" };
 };
 
-/** Match the same decoded params, casing and trailing slashes as the page router. */
-export const currentStoredPageId = (): string | undefined => {
-  const match = matchRoutes(
-    [{ path: "/overview" }, { path: "/pages/:pageId" }],
-    window.location.pathname,
-  )?.[0];
-  return match?.route.path === "/overview" ? "overview" : match?.params.pageId;
-};
-
 /** Inline creation may restore a missing saved path while entry covers the page. */
 export const refreshPageNotices = () => {
-  const id = getPageInstance()?.pageId;
-  if (!id) return;
+  const pageRead = getPageInstance()?.pageRead;
+  if (!pageRead) return;
+  const id = pageReadKey(pageRead);
   const view = getPagesSnapshot().records[id];
   const visit =
     pendingReads.get(id)?.visit ??
     (view?.record?.notices.length ? view.visit : undefined);
-  if (visit) void loadPageDefinition(id, visit);
+  if (visit) void loadPageDefinition(pageRead, visit);
 };

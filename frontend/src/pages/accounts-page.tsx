@@ -6,7 +6,7 @@ import { StoredPage } from "./page-shell";
 export const AccountsPage = () => (
   <StoredPage
     pageId="accounts"
-    resource={usePageDefinition("accounts", "accounts")}
+    resource={usePageDefinition({ page_id: "accounts" }, "accounts")}
     reserveToolbar
     fallbackTitle="Accounts"
     titleId="accounts-title"

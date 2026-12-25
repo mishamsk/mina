@@ -49,13 +49,13 @@ const definitionIdFromFragment = (hash: string): number | undefined => {
 
 export const RecurringListWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
   const searchInputId = useId();
   const location = useLocation();
   const navigate = useNavigate();
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [searchToolbarGeneration, setSearchToolbarGeneration] = useState(0);
   const recurringDefinitions = useRecurringDefinitionsResource(search);

@@ -60,13 +60,13 @@ interface RegisterProps {
  */
 export const AccountRegisterWidget = ({
   config,
-  pageId,
+  pageRead,
   scope,
   widgetId,
 }: WidgetProps<AccountRegisterWidgetConfig>) => {
   const resolved = useBoundScope(scope);
   const lookups = useLedgerLookupsResource();
-  const controls = useWidgetControls(pageId, widgetId, resolved);
+  const controls = useWidgetControls(pageRead, widgetId, resolved);
   const page = parsePositiveInteger(
     controls.read(controls.params, pageKey, [])[0] ?? null,
     1,

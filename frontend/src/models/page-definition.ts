@@ -1,4 +1,11 @@
-import type { PageScopeEntityKind, PageWidget, PageWidgetScope } from "@/api";
+import type {
+  PageRoleTarget,
+  PageScopeEntityKind,
+  PageWidget,
+  PageWidgetScope,
+} from "@/api";
+
+export type PageRead = PageRoleTarget;
 
 export type WidgetKind = PageWidget["kind"];
 
@@ -23,7 +30,7 @@ export type ResolvedScope =
 /** Everything a widget receives. */
 export interface WidgetProps<TConfig> {
   readonly config: TConfig;
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   /** The declared binding: `shell` inherits the page scope, `fixed` names its own entity; a bound widget never widens without its entity. */
   readonly scope?: PageWidgetScope;
   readonly widgetId: string;

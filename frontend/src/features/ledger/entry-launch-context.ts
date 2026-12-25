@@ -7,6 +7,7 @@ import {
   getPageInstance,
   getPagesSnapshot,
   type PageInstance,
+  pageReadKey,
   type TransactionEntryLaunchContext,
   type TransactionEntryRecentTransaction,
 } from "@/store";
@@ -38,7 +39,7 @@ const recentTransactions = (): TransactionEntryRecentTransaction[] => {
   const widgets = displayed.get(page);
   if (!widgets) return [];
   const definition =
-    getPagesSnapshot().records[page.pageId]?.record?.definition;
+    getPagesSnapshot().records[pageReadKey(page.pageRead)]?.record?.definition;
   const { transactionCache } = getAccountsSnapshot();
   const recent = new Map<number, TransactionEntryRecentTransaction>();
   for (const { id } of definition?.widgets ?? []) {

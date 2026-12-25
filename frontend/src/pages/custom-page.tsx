@@ -26,7 +26,7 @@ const focusHeading = (heading: HTMLHeadingElement | null) => {
 const CustomPageContent = ({ pageId }: { readonly pageId: string }) => (
   <StoredPage
     pageId={pageId}
-    resource={usePageDefinition(pageId)}
+    resource={usePageDefinition({ page_id: pageId })}
     fallbackTitle="Page"
     missingTitle="Page not found"
     titleClassName="wrap-anywhere normal-case!"

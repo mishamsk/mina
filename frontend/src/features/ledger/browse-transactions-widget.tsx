@@ -19,12 +19,12 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 export const BrowseTransactionsWidget = ({
   config,
   resolved,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<TransactionsBrowseWidgetConfig> & {
   readonly resolved?: ResolvedScope | MissingScope;
 }) => {
-  const controls = useWidgetControls(pageId, widgetId, resolved);
+  const controls = useWidgetControls(pageRead, widgetId, resolved);
   const list = useTransactionListUrl(config, controls);
   const { filters, position } = list;
   const actions = list.operations();

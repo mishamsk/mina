@@ -12,7 +12,7 @@ import {
   householdFlowSelectionQuery,
 } from "@/api";
 import { periodWindow, usePeriodWindow } from "@/features/period-control";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import {
   clearHouseholdFlowWidgetSessions,
   getPagesSnapshot,
@@ -22,6 +22,7 @@ import {
   type HouseholdFlowWidgetSession,
   invalidateWidgetResource,
   setHouseholdFlowWidgetSession,
+  pageReadKey,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -236,12 +237,12 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
   for (const [widgetKey, session] of Object.entries(
     getWidgetsSnapshot().householdFlowSessions,
   )) {
-    if (!getPagesSnapshot().records[session.pageId]?.record) {
+    if (!getPagesSnapshot().records[pageReadKey(session.pageRead)]?.record) {
       retired.push(widgetKey);
       continue;
     }
     const window = session.period
-      ? periodWindow(session.pageId, session.period)
+      ? periodWindow(session.pageRead, session.period)
       : undefined;
     if (session.period && !window) continue;
     const query = requestFor(session.config, session, window);
@@ -262,13 +263,13 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
 
 /** Every selection is a keyed read. Only that key can replace the session's displayed result. */
 export const useHouseholdFlowWidget = (
-  pageId: string,
+  pageRead: PageRead,
   widgetId: string,
   config: HouseholdFlowReportQuery,
   entity?: ResolvedScope,
 ) => {
-  const widgetKey = widgetStateKey(pageId, widgetId);
-  const binding = usePeriodWindow(pageId);
+  const widgetKey = widgetStateKey(pageRead, widgetId);
+  const binding = usePeriodWindow(pageRead);
   const { period, window, waiting } = binding;
   const stored = useHouseholdFlowWidgetSession(widgetKey);
   const session =
@@ -289,7 +290,7 @@ export const useHouseholdFlowWidget = (
       return;
     }
     setHouseholdFlowWidgetSession(widgetKey, {
-      pageId,
+      pageRead,
       config,
       entity,
       period,
@@ -304,7 +305,7 @@ export const useHouseholdFlowWidget = (
     const resource = getWidgetResource("householdFlow", key);
     const dataset = resource.snapshot?.dataset;
     const current = {
-      pageId,
+      pageRead,
       config,
       entity,
       period,
@@ -340,7 +341,7 @@ export const useHouseholdFlowWidget = (
       setHouseholdFlowWidgetSession(widgetKey, current);
     }
   }, [
-    pageId,
+    pageRead,
     config,
     displayed,
     entity,

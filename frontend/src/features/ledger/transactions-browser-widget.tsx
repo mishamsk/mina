@@ -40,16 +40,16 @@ import {
 export const TransactionsBrowserWidget = ({
   config,
   memberId,
-  pageId,
+  pageRead,
   widgetId,
 }: Pick<
   WidgetProps<TransactionsFullWidgetConfig>,
-  "config" | "widgetId" | "pageId"
+  "config" | "widgetId" | "pageRead"
 > & {
   /** The Member the widget's binding resolves to; omitted for an unbound browser. */
   readonly memberId?: number;
 }) => {
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const list = useTransactionListUrl(config, controls, memberId);
   const {
     memberLookup,

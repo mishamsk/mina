@@ -42,11 +42,11 @@ const movedTemplateMessage = (count: number): string =>
 
 export const TemplateListWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<TemplateListWidgetConfig>) => {
   const searchInputId = useId();
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [restructure, setRestructure] = useState<RestructureTarget>();
   const [restructureError, setRestructureError] = useState<string>();

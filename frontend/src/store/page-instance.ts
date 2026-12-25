@@ -1,13 +1,15 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
+import type { PageRead } from "@/models/page-definition";
+
 /** The page showing now: its page id plus the shell entity its address names. */
 export interface PageInstance {
   /** The query input the entity is read from; undefined when the address path or the definition alone decides it. */
   readonly entityParam: string | undefined;
   /** Differs between any two pages, and between two entities on one page. */
   readonly key: string;
-  readonly pageId: string;
+  readonly pageRead: PageRead;
 }
 
 interface PageInstanceState {

@@ -49,10 +49,10 @@ const movedCategoryMessage = (count: number): string =>
 
 export const CategoryListWidget = ({
   config,
-  pageId,
+  pageRead,
   widgetId,
 }: WidgetProps<CategoryListWidgetConfig>) => {
-  const controls = useWidgetControls(pageId, widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
     readReferenceListFilters(controls, config);
