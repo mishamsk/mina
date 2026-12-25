@@ -54,6 +54,9 @@ export interface MonthPulseSnapshot {
 }
 
 export interface TransactionListSnapshot {
+  readonly generation: number;
+  readonly listKey: string;
+  readonly offset: number;
   readonly totalCount: number;
   readonly transactions: readonly Transaction[];
 }
@@ -463,16 +466,24 @@ export const invalidateWidgetResource = (
   );
 };
 
+/** Start a newer read of one mounted list, even when a read is pending. */
+export const refreshListResource = (kind: ListKind, key: string) =>
+  getWidgetResource(kind, key).mounted?.reload();
+
+export const retryListResource = (kind: ListKind, key: string) => {
+  if (!getWidgetResource(kind, key).loading)
+    void refreshListResource(kind, key);
+};
+
 /** Refresh every requested list key, including failed reads, and retire the rest. */
 export const refreshListResources = async (
   kinds: readonly ListKind[],
 ): Promise<void> => {
   const reads: Promise<void>[] = [];
   for (const kind of kinds) {
-    for (const [key, resource] of Object.entries<WidgetResource<unknown>>(
-      getWidgetsSnapshot().resources[kind],
-    )) {
-      if (resource.mounted) reads.push(resource.mounted.reload());
+    for (const key of Object.keys(getWidgetsSnapshot().resources[kind])) {
+      const read = refreshListResource(kind, key);
+      if (read) reads.push(read);
       else invalidateWidgetResource(kind, key);
     }
   }
@@ -484,11 +495,11 @@ export const refreshManagementLists = () => refreshListResources(listKinds);
 const readList = async <K extends ListKind>(
   kind: K,
   key: string,
-  fetchSnapshot: () => Promise<WidgetSnapshots[K]>,
+  fetchSnapshot: (generation: number) => Promise<WidgetSnapshots[K]>,
 ) => {
   const generation = setWidgetResourceLoading(kind, key);
   try {
-    setWidgetResource(kind, key, await fetchSnapshot(), generation);
+    setWidgetResource(kind, key, await fetchSnapshot(generation), generation);
   } catch (error) {
     setWidgetResourceError(
       kind,
@@ -503,9 +514,10 @@ const readList = async <K extends ListKind>(
 export const useListResource = <K extends ListKind>(
   kind: K,
   key: string,
-  fetchSnapshot: () => Promise<WidgetSnapshots[K]>,
+  fetchSnapshot: (generation: number) => Promise<WidgetSnapshots[K]>,
   hasRows: (snapshot: WidgetSnapshots[K]) => boolean,
   enabled = true,
+  options?: { pending?: boolean; forceOnMount?: boolean },
 ) => {
   const resource: WidgetResource<WidgetSnapshots[K]> = useWidgetsStore(
     (state) =>
@@ -514,14 +526,17 @@ export const useListResource = <K extends ListKind>(
         : emptyWidgetResource,
   );
   const current = useRef<string | undefined>(undefined);
-  const getFetch = useEffectEvent(() => fetchSnapshot);
+  const getRead = useEffectEvent(() => ({
+    fetchSnapshot,
+    force: options?.forceOnMount,
+  }));
   useLayoutEffect(() => {
     current.current = key;
     if (!enabled)
       return () => {
         current.current = undefined;
       };
-    const fetch = getFetch();
+    const { fetchSnapshot: fetch, force } = getRead();
     const reload = () => readList(kind, key, fetch);
     updateWidgetResource(
       kind,
@@ -532,7 +547,7 @@ export const useListResource = <K extends ListKind>(
       }),
       "mountList",
     );
-    if (!getWidgetResource(kind, key).loading) void reload();
+    if (force || !getWidgetResource(kind, key).loading) void reload();
     return () => {
       current.current = undefined;
       updateWidgetResource(
@@ -559,7 +574,8 @@ export const useListResource = <K extends ListKind>(
   const entering = visit.key !== key || visit.enabled !== enabled;
   if (entering) setVisit({ key, enabled, before: resource });
   const loading =
-    enabled && (entering || visit.before === resource || resource.loading);
+    options?.pending ||
+    (enabled && (entering || visit.before === resource || resource.loading));
   const errorMessage = enabled && !loading ? resource.errorMessage : undefined;
   const held = useMemo(
     () =>
@@ -571,20 +587,18 @@ export const useListResource = <K extends ListKind>(
   if (!loading && last !== rows) setLast(rows);
   const snapshot = loading ? (held ?? last) : errorMessage ? rows : held;
 
-  const retry = useCallback(() => {
-    const entry = getWidgetResource(kind, key);
-    if (!entry.loading) void entry.mounted?.reload();
-  }, [kind, key]);
+  const retry = useCallback(() => retryListResource(kind, key), [kind, key]);
   // Another write may have superseded the refresh this action awaited.
   const whenSettled = useCallback(
-    (apply: () => void) => {
-      if (current.current !== key) return;
+    (apply: () => void, onLeave?: () => void) => {
+      if (current.current !== key) return onLeave?.();
       if (!enabled || !getWidgetResource(kind, key).loading) return apply();
       const stop = widgetsStore.subscribe(() => {
         if (current.current === key && getWidgetResource(kind, key).loading)
           return;
         stop();
         if (current.current === key) apply();
+        else onLeave?.();
       });
     },
     [enabled, kind, key],
@@ -592,6 +606,7 @@ export const useListResource = <K extends ListKind>(
 
   return {
     key,
+    resource,
     loading,
     errorMessage,
     snapshot,

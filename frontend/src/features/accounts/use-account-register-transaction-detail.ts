@@ -13,7 +13,7 @@ import {
 } from "@/api";
 import {
   isMaterializedExpectedRecurringTransaction,
-  refreshViewsAfterEntrySave,
+  refreshAfterTransactionWrite,
   useTransactionDetail,
 } from "@/features/ledger";
 import { seedAccountTransactionCache } from "@/store";
@@ -59,7 +59,7 @@ export const useAccountRegisterTransactionDetail = ({
       transaction.transaction_id,
       transaction,
     );
-    await refreshViewsAfterEntrySave(transaction, [previousTransaction], {
+    await refreshAfterTransactionWrite([transaction], [previousTransaction], {
       retainAccountTransactionSnapshot: true,
     });
   };
@@ -103,8 +103,8 @@ export const useAccountRegisterTransactionDetail = ({
     const postedTransaction = await detail.refreshSelectedTransactionDetail(
       transaction.transaction_id,
     );
-    await refreshViewsAfterEntrySave(
-      postedTransaction ?? transaction,
+    await refreshAfterTransactionWrite(
+      [postedTransaction ?? transaction],
       [transaction],
       {
         retainAccountTransactionSnapshot: Boolean(postedTransaction),
@@ -120,7 +120,7 @@ export const useAccountRegisterTransactionDetail = ({
     }
     detail.closeTransactionDetail({ suppressFetch: true });
     showNotice("Transaction deleted.");
-    await refreshViewsAfterEntrySave(transaction, [transaction]);
+    await refreshAfterTransactionWrite([transaction], [transaction]);
   };
 
   const confirmExpectedTransaction = async (
@@ -144,7 +144,7 @@ export const useAccountRegisterTransactionDetail = ({
         ),
       );
     }
-    await refreshViewsAfterEntrySave(transaction, [transaction]);
+    await refreshAfterTransactionWrite([transaction], [transaction]);
     await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
     showNotice("Expected transaction confirmed.");
   };
@@ -167,7 +167,7 @@ export const useAccountRegisterTransactionDetail = ({
       );
     }
     detail.closeTransactionDetail();
-    await refreshViewsAfterEntrySave(transaction, [transaction]);
+    await refreshAfterTransactionWrite([transaction], [transaction]);
     showNotice("Expected transaction dismissed.");
   };
 

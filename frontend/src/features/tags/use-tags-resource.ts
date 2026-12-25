@@ -5,11 +5,7 @@ import {
 } from "@/api";
 import { refreshLedgerLookups } from "@/features/ledger";
 import { refreshOverview } from "@/features/overview";
-import {
-  invalidateTransactionPages,
-  refreshManagementLists,
-  useListResource,
-} from "@/store";
+import { refreshManagementLists, useListResource } from "@/store";
 
 const normalizedTagsPageParams = (
   params: TagsManagementParams,
@@ -38,10 +34,7 @@ export const useTagsResource = (requested: TagsManagementParams) => {
   );
 };
 
-export const refreshTagsAfterMutation = async (options?: {
-  readonly restructure?: boolean;
-}): Promise<void> => {
-  if (options?.restructure) invalidateTransactionPages();
+export const refreshTagsAfterMutation = async (): Promise<void> => {
   await Promise.all([
     refreshManagementLists(),
     refreshLedgerLookups(),

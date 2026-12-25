@@ -177,7 +177,7 @@ export const CategoryListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      await refreshCategoriesAfterMutation({ bulk: true });
+      await refreshCategoriesAfterMutation();
       showNotice(movedCategoryMessage(result.data.moved_count));
       return;
     }

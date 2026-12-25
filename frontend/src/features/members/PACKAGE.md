@@ -13,7 +13,7 @@
 
 - The list flexes within its `fill` wrapper beneath refresh banners; every state follows the [fill scroller](../../components/PACKAGE.md).
 - Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.
-- Every successful member mutation refreshes [management lists](../../store/PACKAGE.md), ledger lookups and loaded transaction previews; a rename also invalidates transaction snapshots so cached member labels cannot persist.
+- Every successful member mutation refreshes [management lists](../../store/PACKAGE.md), ledger lookups and mounted transaction lists.
 - Creating a hidden member is a create followed by a hidden-state update; if the second request fails, refresh the list before reporting the partial failure.
 - Delete affordances trust only the API `deletable` signal; dependency rules remain backend-owned.
 - Only an editable member list adds a narrow actions column after the name; compact shells scroll the document and fold the action cluster into overflow when it cannot fit.

@@ -55,9 +55,8 @@ import {
   canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
-  invalidateAccountRegistersForTransaction,
+  refreshAfterTransactionWrite,
   refreshLedgerLookups,
-  refreshViewsAfterEntrySave,
   transactionDetailParams,
   transactionEntrySavedEvent,
   useLedgerLookupsResource,
@@ -1322,38 +1321,10 @@ export const AppShell = () => {
           setEntrySaveNotice(undefined);
         }}
         onSaved={async (transaction, context) => {
-          const editedRow =
-            context.operation === "updated"
-              ? document.querySelector<HTMLElement>(
-                  `[data-transaction-row='true'][data-transaction-id="${transaction.transaction_id}"]`,
-                )
-              : null;
-          // The closing modal returns focus and follows this refresh if it removes the edited row.
-          await refreshViewsAfterEntrySave(
-            transaction,
-            context.previousTransactions,
-            {
-              pageRefreshMode:
-                context.operation === "updated" &&
-                location.pathname === "/transactions" &&
-                editedRow
-                  ? "background"
-                  : "blocking",
-            },
-          );
-          let publishedTransaction =
-            context.operation === "refreshed" ? undefined : transaction;
-          if (context.operation === "refreshed") {
-            const latest = await fetchTransactionById(
-              transaction.transaction_id,
-            );
-            publishedTransaction = latest.data;
-            if (latest.data) {
-              invalidateAccountRegistersForTransaction(latest.data, [
-                transaction,
-              ]);
-            }
-          }
+          const publishedTransaction =
+            context.operation === "refreshed"
+              ? (await fetchTransactionById(transaction.transaction_id)).data
+              : transaction;
           if (publishedTransaction) {
             window.dispatchEvent(
               new CustomEvent(transactionEntrySavedEvent, {
@@ -1361,6 +1332,12 @@ export const AppShell = () => {
               }),
             );
           }
+          await refreshAfterTransactionWrite(
+            [publishedTransaction ?? transaction],
+            context.operation === "refreshed"
+              ? [...(context.previousTransactions ?? []), transaction]
+              : context.previousTransactions,
+          );
           if (context.operation === "refreshed") {
             return;
           }

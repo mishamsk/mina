@@ -305,9 +305,7 @@ const MembersSidePanelContent = ({
       });
       if (!result.data) {
         if (nameChanged) {
-          await refreshMembersAfterMutation({
-            invalidateTransactions: true,
-          });
+          await refreshMembersAfterMutation();
         }
         if (!panelSessionActiveRef.current) {
           return;
@@ -327,9 +325,7 @@ const MembersSidePanelContent = ({
 
     const closesAfterRefresh = hiddenChanged && form.isHidden && !includeHidden;
 
-    await refreshMembersAfterMutation({
-      invalidateTransactions: nameChanged,
-    });
+    await refreshMembersAfterMutation();
     if (closesAfterRefresh) {
       onClose();
       onNotice("Member updated.");
