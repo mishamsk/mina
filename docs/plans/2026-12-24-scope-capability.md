@@ -70,7 +70,7 @@ Each row is Mina's default, read with `view=default` and saved under a `custom_`
 | Member | URL Member scope. A controls widget and a full browser bound to `shell`, primary with `fill`. | Rejected before and after at `widgets[1].config.form`: an editor off its home page (mina#t3wh). |
 
 - Backend: each accepted page maps to its role with `replacePageRoles`, which asks only for the scope.
-- Browser, from code reading: at its own address, `/pages/<id>?account=<ID>`, `?category=<ID>`, `?tag=<ID>` or `?prefix=<path>`, each accepted page draws its default's content: entity title, `{id}` link, screen-height frame from `fill`, bare URL keys for the primary, writes from `read_only` alone, the report and preview of the address's entity. The four scope-taking kinds resolve their entity through `useBoundScope` (`account-register-widget.tsx:66`, `account-summary-widget.tsx:86`, `household-flow-widget.tsx:61`, `transactions-widget.tsx:333`). Task 4's screenshots prove it.
+- Browser, from code reading: at its own address, `/pages/<id>?account=<ID>`, `?category=<ID>`, `?tag=<ID>` or `?prefix=<path>`, each accepted page draws its default's content: entity title, `{id}` link, screen-height frame from `fill`, bare URL keys for the primary, writes from `read_only` alone, the report and preview of the address's entity. The four scope-taking kinds resolve their entity through `useBoundScope` (`account-register-widget.tsx:66`, `account-summary-widget.tsx:86`, `household-flow-widget.tsx:61`, `transactions-widget.tsx:333`). Task 5's screenshots prove it.
 - A role's route keeps loading the built-in page until mina#qwr4 (S18). What else differs between the two addresses is listed with its owner in the [frontend sweep](#frontend-sweep).
 - A custom page serving the Member role can hold its URL Member scope, `entity_title`, `{id}` links, compact previews bound to `shell` (the member's newest 1–8 lines, with filters) and every other non-editor widget. It cannot hold the Member's full browser: search, filters, paging, Edit mode and detail writes.
 
@@ -162,7 +162,7 @@ Left by audit fix C (mina#g6fy, design audit M3):
 - [ ] In the browser a URL-bound widget resolves on a built-in route and keeps its input through a search in the full browser and a last-visit restore, and a flow report without its URL input shows the missing-input notice.
 - [ ] `internal/services/pages/PACKAGE.md`, the REST contract and the docs named in the tasks state the rule once and name no page where the rule no longer does.
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass; the browser suite runs because URL inputs now resolve on every route.
-- [ ] One ready pull request, `UI impact: yes`, with the Task 4 screenshots; it is recorded on mina#g6fy as `work.pr_url` and the issue stays open.
+- [ ] One ready pull request, `UI impact: yes`, with the Task 5 screenshots; it is recorded on mina#g6fy as `work.pr_url` and the issue stays open.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
@@ -197,11 +197,18 @@ Land [the rule](#the-rule) and every row of [the table](#every-id-keyed-rule) in
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass.
 - [ ] Commit as `feat(pages): let widget capability follow the declared scope and binding`.
 
-### Task 4: Evidence and pull request
+### Task 4: Long widget titles stay inside their widget
+
+A long configured `title` overflows the `table` heading, which lacks `wrap-anywhere`, and the inline heading of the account summary's card, which has only `min-w-0` (`features/widget-frame/widget-frame.tsx`). Add `wrap-anywhere` to both, so a long title wraps inside its widget in every heading variant on narrow and wide screens. No new test; Task 5 shows it.
+
+- [ ] `just pre-commit`, `just test` and `just test-frontend-e2e` pass.
+- [ ] Commit as `fix(widget-frame): keep long widget titles inside their widget`.
+
+### Task 5: Evidence and pull request
 
 Serve demo data with `just ui-evidence` on a port no other worktree uses. Save scratch pages through REST; they are evidence, never committed.
 
-- Capture at 1440x900: the Account default under a custom id at `?account=<ID>` with detail open and its write actions showing; the Tag default under a custom id at `?tag=<ID>`; the same page without the key, showing the notices; Transactions holding a URL-bound preview at `?tag=<ID>` after a search in its browser; the Tags page with its list narrow beside a wide widget.
+- Capture at 1440x900: the Account default under a custom id at `?account=<ID>` with detail open and its write actions showing; the Tag default under a custom id at `?tag=<ID>`; the same page without the key, showing the notices; Transactions holding a URL-bound preview at `?tag=<ID>` after a search in its browser; the Tags page with its list narrow beside a wide widget; a long configured title on a `table` preview and on an account summary heading.
 - Check by hand that reopening Mina on the last visit keeps `?tag=<ID>` on Transactions.
 
 - [ ] `just test-frontend-e2e` passes on the final tree.
