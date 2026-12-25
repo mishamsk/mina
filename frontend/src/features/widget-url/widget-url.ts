@@ -43,6 +43,8 @@ type SetParams = (
 
 export interface WidgetControls {
   readonly params: URLSearchParams;
+  /** The address waits for its page's fresh defaults, so nothing may prefill it yet; never set for a session. */
+  readonly defaultsPending: boolean;
   readonly setParams: SetParams;
   /** A fresh copy for handlers that run after render. */
   readonly currentParams: () => URLSearchParams;
@@ -178,6 +180,7 @@ export const useWidgetControls = (
   return {
     ...actions,
     params: session?.params ?? address,
+    defaultsPending: pending && !session,
     read,
     write: writer(pending),
   };
