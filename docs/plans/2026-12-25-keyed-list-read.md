@@ -10,7 +10,7 @@ Nothing in the contract changes and built-in pages look as on main. Five things 
 - All six lists follow one rule for which rows stay beside a failed read.
 - A list rereads when a person returns to it, showing the rows it holds meanwhile.
 - A row's Delete follows a template or recurring-definition write without a reload.
-- When an inline row action removes its row, such as hiding a tag or a member, focus moves to the row now in its place, by the rule every overlay follows. Today it goes to the search field or the Controls button.
+- When an inline row action removes its row, such as hiding a tag or a member, focus moves to the row now in its place, by the rule every overlay follows. Today it goes to the list itself for a tag or a recurring definition, and to the search field or the Controls button for a member.
 
 [Part 2](2026-12-25-local-controls.md) keeps the controls of widgets that are not primary out of the address. [Part 3](2026-12-25-read-only-lists.md) gives all six lists a read-only form. [Part 4](2026-12-25-previews-one-read.md) gives transaction previews one read. [Part 5](2026-12-24-browse-transactions-table.md) adds the `browse` transactions table.
 
@@ -25,7 +25,7 @@ Nothing in the contract changes and built-in pages look as on main. Five things 
   - Tags, Categories, Members and the Accounts `list` chart each keep one slot in their own store with a `stale` mark, plus a module-level generation and current parameters in their resource hook and a loop that repeats a failed read.
   - The Accounts `unfiltered` chart is a second slot that only group summaries read, and the summary that started its read drops the answer when it unmounts.
   - Templates draws the complete rows of `store/templates.ts` without a search and keeps a search's rows in component state. Recurring keeps its rows in hook state, with one generation, one mounted refresh callback and a search-focus fallback by fixed DOM id at module level.
-  - After an inline row action, Tags and Members return focus through a local `restoreToggleFocus` and Recurring through a local `restoreFocus`, which its Cancel and Defer confirmations use too. Each falls back to a search field found by DOM id and then to the compact Controls trigger found anywhere in the document. `captureOverlayOpener` and `restoreOverlayOpener` in `features/overlay-focus` are the one rule every overlay closes by.
+  - After an inline row action, Tags and Members return focus through a local `restoreToggleFocus` and Recurring through a local `restoreFocus`, which its Cancel and Defer confirmations use too. Tags and Recurring fall back to their own container through a `focusFallbackRef`. Members falls back to a search field found by DOM id and then to the compact Controls trigger found anywhere in the document. `captureOverlayOpener` and `restoreOverlayOpener` in `features/overlay-focus` are the one rule every overlay closes by.
   - Tags, Categories, Members and Accounts reuse a loaded result when they mount, a Templates search and Recurring read on every mount, and resource generations in `store/widgets.ts` are kept per key.
   - Transaction saves mark all four reference lists stale through one function in `features/ledger/use-transactions-resource.ts`. Template and recurring-definition writes refresh none of them.
   - `frontend/src/store/page-instance.ts` publishes the showing page instance, and `StoredPage` keys the whole page frame, header included, by it. A custom page with a URL scope remounts its frame once, when its definition first arrives.
@@ -76,7 +76,7 @@ Nothing in the contract changes and built-in pages look as on main. Five things 
 - No DOM focus is moved from inside a fetch. The list that asked moves focus once its key settles.
 - An inline row action is a mutation like any other: hiding, unhiding or featuring a tag, hiding or unhiding a tag group or a member, and a recurring definition's row actions with their Cancel and Defer confirmations.
   - It records its opener with `captureOverlayOpener` and returns focus with `restoreOverlayOpener` once its key settles. When the read removes the row, focus goes on in the overlay close order: the row now in its place, what the widget shows instead of rows, its add button, the page heading.
-  - `restoreToggleFocus` in the Tags and Members content and `restoreFocus` in the Recurring content are deleted, with their lookups of a search field by DOM id and of the Controls trigger. So a list without a controls widget, or beside a second list, returns focus inside itself.
+  - `restoreToggleFocus` in the Tags and Members content and `restoreFocus` in the Recurring content are deleted. With them go the `focusFallbackRef` of the Tags and Recurring content, with the `tabIndex` their containers carry only for it, and Members' lookups of a search field by DOM id and of the Controls trigger. So every list returns focus inside itself in one order, without a controls widget and beside a second list too.
   - This closes the inline-toggle item of mina#k5m9. `features/overlay-focus` is used as it is; if it must change, stop and report.
 
 ### Each list
