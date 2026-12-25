@@ -29,7 +29,7 @@ Each decision below is the PR owner's, with its reason.
 | `editor` | The kind edits household data: a page holds at most one, as its primary. |
 | `create` | The kind offers the create command a page header action may press. |
 | `needsScope` | The kind has no default entity, so its `scope` is required. |
-| `readOnly` | The kind takes `config.read_only`. For a kind that is not an `editor` it must be true unless the widget follows its page. |
+| `readOnly` | The kind takes `config.read_only`, which must be true unless the widget follows its page. |
 | `label` | How messages name the kind or form. |
 | `forms` | Rows by `config.form`, for a kind whose form changes these facts; only `transactions` has them. |
 
@@ -89,7 +89,7 @@ Page instance:
 - A page instance is a page id plus the shell entity its address names. `frontend/src/store/page-instance.ts` holds the showing one: `usePageInstanceKey()`, `getPageInstance()` and `leavesPageInstance(current, next)`.
 - `StoredPage` takes its page id, publishes the instance, and keys its widgets and its header widgets by the key. The four route-level keys (`account-page.tsx`, `account-group-page.tsx`, `entity-overview-page.tsx`, `member-page.tsx`) are deleted, and a custom page now resets when its entity changes, like a detail page.
 - Status and Settings publish their page id too, so every route has an instance.
-- Before a definition's first read completes, the entity is the route's own, if any; a custom page with a URL scope gains its entity when the definition arrives. Nothing can be dirty on a page in that state, so the change is harmless.
+- Before a definition's first read completes, the entity is the route's own, if any; a custom page with a URL scope gains its entity when the definition arrives. Nothing can be dirty on a page in that state, and an entry opened in that moment closes to the primary widget or the heading.
 - The key replaces every pathname comparison that S12 names:
   - the opener record (`overlay-opener.ts:75,120,168`): `pathname` becomes the key at capture.
   - the recurring-definition editor: `originPathname` becomes the origin key, which decides both the mount test (`app-shell.tsx:463-464`) and closing an editor left behind (`:507-515`).
@@ -104,10 +104,10 @@ Focus return:
 - `captureOverlayOpener` and `restoreOverlayOpener` are the only mechanism. The restore order is: the opener, the same control in its row, the row, the row now at its index, the widget's restore target, a row, the widget's add control, then the page heading.
 - An opener is explicit. Every transaction-entry open function takes the launching control: the pressed button, the focused element for the `n` shortcut, and the palette's own opener for a palette command. An address launch has none.
 - A launch with no control inside a widget belongs to the page's primary widget, the same widget that takes page-entry focus. Transaction detail opened from the address belongs to its own widget and its transaction's row.
-- A palette command that stays on the page instance hands the palette's opener to the overlay it opens (mina#rxs7).
+- A palette command whose target stays on the page instance, as `leavesPageInstance` decides, hands the palette's opener to the overlay it opens (mina#rxs7). The palette's own `commandIsCurrent` (`command-palette.tsx:984-994`) stays: it asks whether the target is the current address, path and query, which is not a page-instance test.
 - Closing never takes focus from another open overlay, so closing the recurring editor leaves an open transaction detail focused (mina#rxs7).
 - Widget-local panels and restructure dialogs in the account, category, tag, member and template lists use the same pair.
-- The shared discard prompt records its opener with the same pair and restores it on Keep editing. `keepEditingControlRef` goes, and the editor guard's `focus` loses its control argument.
+- The shared discard prompt belongs to the open editor, so its opener is the control focused inside that editor when the prompt opens, captured with `captureOverlayOpener`; a control outside the editor, such as the link that started the navigation, is never an opener. Keep editing restores that record with `restoreOverlayOpener`, and with no record calls the editor's `focus()`, the call a refused launch already makes. The outcome is unchanged: the control inside the editor that had focus, else the editor's focus target, and `recurring-page.spec.ts` keeps its Keep editing assertions as they are. `keepEditingControlRef` goes, and the editor guard's `focus` loses its control argument and its inside-the-editor test.
 - Deleted: the `fallback` option and its four callers, `widgetFocusFallback` and its seven call sites, the entry modal's pointer tracker, `data-entry-modal-restore-target`, `data-template-editor-restore-target` and `data-widget-add`, and the use of `data-transaction-detail-restore-target` as an overlay fallback. That marker keeps its two other readers.
 - Rows are keyed by entity: the reference and accounts trees key a leaf row by entity id and a group row by its path, for both `data-focus-row` and the React key. Members, recurring, transactions and the register already key by id.
 - The comment at `app-shell.tsx:497` says what happens: a held navigation with nothing left to protect is released, and the page stays.
@@ -122,7 +122,7 @@ Focus return:
 - Renaming a category, tag, template or account keeps focus on its row.
 - Transaction detail opened from an address closes onto its transaction's row.
 - The Member page's browser offers the direct Confirm next and otherwise behaves like Transactions.
-- In a filling table a long error or empty state scrolls inside the table.
+- In a filling table a long error or empty state scrolls inside the table. A full browser that does not fill no longer reserves a minimum height.
 - Saved-reference warnings refresh after inline creation on every page, not only on some.
 
 ## Not in this PR
@@ -178,7 +178,8 @@ One commit each, in this order; every commit passes the checks its change needs 
 
 ### Task 7: page-instance key
 
-- The S12 page-instance half, including `refreshPageNotices`.
+- The S12 page-instance half, including `refreshPageNotices`, which keeps no route matching.
+- The design sentences that say "pathname" state the page instance: `docs/webui-design.md:73,77,402` (leaving the page, and what the recurring-definition editor is bound to) and `docs/frontend-architecture.md:140,143` (the opener record, and what the app shell holds while an editor saves).
 - Commit: `fix(ui): identify the showing page by its id and entity`
 
 ### Task 8: one focus-return rule
