@@ -65,11 +65,13 @@ export const TagListWidget = ({
     snapshotTag ??
     (openedTag?.tag_id === selectedTagId ? openedTag : undefined);
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-      tone,
-    }));
+    tagsPage.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+        tone,
+      }));
+    });
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -130,9 +132,7 @@ export const TagListWidget = ({
     if (result.data) {
       closeRestructureDialog();
       await refreshTagsAfterMutation({ restructure: true });
-      if (tagsPage.isCurrent()) {
-        showNotice(movedTagMessage(result.data.moved_count));
-      }
+      showNotice(movedTagMessage(result.data.moved_count));
       return;
     }
 

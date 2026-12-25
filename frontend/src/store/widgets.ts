@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -18,10 +19,12 @@ import type {
   HouseholdFlowReportQuery,
   HouseholdFlowScope,
   Member,
+  RecurringDefinition,
   SqlWidgetResult,
   Tag,
   Transaction,
   TransactionMonthTotalsResponse,
+  TransactionTemplate,
 } from "@/api";
 import type { ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
@@ -55,6 +58,16 @@ export interface TransactionPreviewSnapshot {
 }
 
 interface ListSnapshots {
+  readonly accounts: {
+    readonly accounts: readonly Account[];
+    readonly balances: readonly AccountBalance[];
+    readonly groups: readonly GroupState[];
+  };
+  readonly recurring: { readonly definitions: readonly RecurringDefinition[] };
+  readonly templates: {
+    readonly templates: readonly TransactionTemplate[];
+    readonly mutationVersion: number;
+  };
   readonly categories: {
     readonly categories: readonly Category[];
     readonly groups: readonly GroupState[];
@@ -66,7 +79,14 @@ interface ListSnapshots {
   };
 }
 type ListKind = keyof ListSnapshots;
-const listKinds: readonly ListKind[] = ["categories", "members", "tags"];
+const listKinds: readonly ListKind[] = [
+  "accounts",
+  "categories",
+  "members",
+  "recurring",
+  "tags",
+  "templates",
+];
 
 interface WidgetSnapshots extends ListSnapshots {
   readonly balances: BalancesSnapshot;
@@ -121,7 +141,10 @@ interface WidgetsState {
 const initialWidgetsState: WidgetsState = {
   householdFlowSessions: {},
   resources: {
+    accounts: {},
     balances: {},
+    recurring: {},
+    templates: {},
     categories: {},
     members: {},
     tags: {},
@@ -384,13 +407,19 @@ export const useListResource = <K extends ListKind>(
   enabled = true,
 ) => {
   const resource: WidgetResource<WidgetSnapshots[K]> = useWidgetsStore(
-    (state) => state.resources[kind][key] ?? emptyWidgetResource,
+    (state) =>
+      enabled
+        ? (state.resources[kind][key] ?? emptyWidgetResource)
+        : emptyWidgetResource,
   );
   const current = useRef<string | undefined>(undefined);
   const getFetch = useEffectEvent(() => fetchSnapshot);
   useLayoutEffect(() => {
-    if (!enabled) return;
     current.current = key;
+    if (!enabled)
+      return () => {
+        current.current = undefined;
+      };
     const fetch = getFetch();
     const reload = () => readList(kind, key, fetch);
     updateWidgetResource(
@@ -431,8 +460,12 @@ export const useListResource = <K extends ListKind>(
   const loading =
     enabled && (entering || visit.before === resource || resource.loading);
   const errorMessage = enabled && !loading ? resource.errorMessage : undefined;
-  const [last, setLast] = useState<WidgetSnapshots[K]>();
-  const held = enabled ? resource.snapshot : undefined;
+  const held = useMemo(
+    () =>
+      enabled && resource.snapshot ? { ...resource.snapshot, key } : undefined,
+    [enabled, resource.snapshot, key],
+  );
+  const [last, setLast] = useState<typeof held>();
   const rows = held && hasRows(held) ? held : undefined;
   if (!loading && last !== rows) setLast(rows);
   const snapshot = loading ? (rows ?? last) : errorMessage ? rows : held;
@@ -441,9 +474,19 @@ export const useListResource = <K extends ListKind>(
     const entry = getWidgetResource(kind, key);
     if (!entry.loading) void entry.mounted?.reload();
   }, [kind, key]);
-  const isCurrent = useCallback(
-    () => current.current === key && !getWidgetResource(kind, key).loading,
-    [kind, key],
+  // Another write may have superseded the refresh this action awaited.
+  const whenSettled = useCallback(
+    (apply: () => void) => {
+      if (current.current !== key) return;
+      if (!enabled || !getWidgetResource(kind, key).loading) return apply();
+      const stop = widgetsStore.subscribe(() => {
+        if (current.current === key && getWidgetResource(kind, key).loading)
+          return;
+        stop();
+        if (current.current === key) apply();
+      });
+    },
+    [enabled, kind, key],
   );
 
   return {
@@ -451,8 +494,8 @@ export const useListResource = <K extends ListKind>(
     requestKey: key,
     loading,
     errorMessage,
-    snapshot: snapshot && { ...snapshot, key },
+    snapshot,
     retry,
-    isCurrent,
+    whenSettled,
   };
 };

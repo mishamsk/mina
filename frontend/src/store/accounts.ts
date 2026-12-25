@@ -8,31 +8,11 @@ import type {
   AccountRecordsPageParams,
   CreditLimitHistory,
   GroupRecordsPageParams,
-  GroupState,
   JournalRecord,
   Transaction,
 } from "@/api";
 
 import { createSelectors } from "./selectors";
-
-export interface AccountsPageSnapshot {
-  readonly accounts: readonly Account[];
-  readonly balances: readonly AccountBalance[];
-  readonly groups: readonly GroupState[];
-  readonly key: string;
-  readonly loadedAt: string;
-}
-
-/** The Accounts list's current request, or the unfiltered chart that every group summary shares. */
-export type AccountChart = "list" | "unfiltered";
-
-export interface AccountChartState {
-  readonly errorMessage: string | undefined;
-  readonly loading: boolean;
-  readonly requestKey: string | undefined;
-  readonly snapshot: AccountsPageSnapshot | undefined;
-  readonly stale: boolean;
-}
 
 export interface AccountHeaderSnapshot {
   readonly account: Account;
@@ -56,9 +36,6 @@ export interface AccountTransactionSnapshot {
 }
 
 interface AccountsState {
-  /** Advances on every chart invalidation; a chart load commits only if none happened since it started. */
-  readonly chartInvalidation: number;
-  readonly charts: Readonly<Record<AccountChart, AccountChartState>>;
   readonly accountHeaderErrors: Readonly<Record<number, string>>;
   readonly accountHeaderGeneration: number;
   readonly accountHeaderLoading: Readonly<Record<number, boolean>>;
@@ -73,17 +50,7 @@ interface AccountsState {
   >;
 }
 
-const emptyChart: AccountChartState = {
-  errorMessage: undefined,
-  loading: false,
-  requestKey: undefined,
-  snapshot: undefined,
-  stale: false,
-};
-
 const initialAccountsState: AccountsState = {
-  chartInvalidation: 0,
-  charts: { list: emptyChart, unfiltered: emptyChart },
   accountHeaderErrors: {},
   accountHeaderGeneration: 1,
   accountHeaderLoading: {},
@@ -100,9 +67,6 @@ const accountsStore = create<AccountsState>()(
 );
 
 export const useAccountsStore = createSelectors(accountsStore);
-
-export const useAccountChartView = (chart: AccountChart) =>
-  useAccountsStore(useShallow((state) => state.charts[chart]));
 
 export const accountRegisterPageKey = (
   params: AccountRecordsPageParams & { readonly accountId: number },
@@ -144,100 +108,6 @@ export const useAccountTransactionCacheView = () =>
 
 export const getAccountsSnapshot = (): AccountsState =>
   useAccountsStore.getState();
-
-const setChart = (
-  chart: AccountChart,
-  update: Partial<AccountChartState>,
-  action: string,
-): void => {
-  useAccountsStore.setState(
-    (state) => ({
-      charts: {
-        ...state.charts,
-        [chart]: { ...state.charts[chart], ...update },
-      },
-    }),
-    false,
-    `AccountsStore/${action}`,
-  );
-};
-
-export const setAccountChartLoading = (
-  chart: AccountChart,
-  key: string,
-): void => {
-  setChart(
-    chart,
-    { errorMessage: undefined, loading: true, requestKey: key },
-    "setAccountChartLoading",
-  );
-};
-
-export const clearAccountChartLoading = (chart: AccountChart): void => {
-  setChart(
-    chart,
-    { loading: false, requestKey: undefined },
-    "clearAccountChartLoading",
-  );
-};
-
-export const setAccountChartFromCache = (
-  chart: AccountChart,
-  key: string,
-): void => {
-  setChart(
-    chart,
-    { errorMessage: undefined, loading: false, requestKey: key },
-    "setAccountChartFromCache",
-  );
-};
-
-export const setAccountChart = (
-  chart: AccountChart,
-  snapshot: Omit<AccountsPageSnapshot, "loadedAt">,
-): void => {
-  setChart(
-    chart,
-    {
-      errorMessage: undefined,
-      loading: false,
-      requestKey: snapshot.key,
-      snapshot: { ...snapshot, loadedAt: new Date().toISOString() },
-      stale: false,
-    },
-    "setAccountChart",
-  );
-};
-
-export const setAccountChartError = (
-  chart: AccountChart,
-  errorMessage: string,
-): void => {
-  setChart(chart, { errorMessage, loading: false }, "setAccountChartError");
-};
-
-/** Stales both charts. */
-export const invalidateAccountsPage = (): void => {
-  useAccountsStore.setState(
-    (state) => {
-      const stale = (chart: AccountChartState): AccountChartState => ({
-        ...chart,
-        errorMessage: undefined,
-        loading: false,
-        stale: true,
-      });
-      return {
-        chartInvalidation: state.chartInvalidation + 1,
-        charts: {
-          list: stale(state.charts.list),
-          unfiltered: stale(state.charts.unfiltered),
-        },
-      };
-    },
-    false,
-    "AccountsStore/invalidateAccountsPage",
-  );
-};
 
 export const setAccountHeaderLoading = (accountId: number): number => {
   const generation = useAccountsStore.getState().accountHeaderGeneration;

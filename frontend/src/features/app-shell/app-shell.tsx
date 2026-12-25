@@ -71,10 +71,9 @@ import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   refreshAfterRecurringDefinitionMutation,
-  refreshMountedRecurringDefinitions,
 } from "@/features/recurring";
 import {
-  refreshTransactionTemplates,
+  refreshAfterTemplateMutation,
   TemplateEditorModal,
 } from "@/features/templates";
 import { cn } from "@/lib/utils";
@@ -1258,9 +1257,7 @@ export const AppShell = () => {
           }}
           onSaved={() => {
             refreshPageNotices();
-            return refreshAfterRecurringDefinitionMutation(
-              refreshMountedRecurringDefinitions,
-            );
+            return refreshAfterRecurringDefinitionMutation();
           }}
           opener={definitionLaunch.opener}
         />
@@ -1286,7 +1283,7 @@ export const AppShell = () => {
               message,
               tone: "success",
             });
-            void refreshTransactionTemplates().then((refreshed) => {
+            void refreshAfterTemplateMutation().then((refreshed) => {
               if (!refreshed && entrySaveNoticeIdRef.current === noticeId) {
                 entrySaveNoticeIdRef.current += 1;
                 setEntrySaveNotice({

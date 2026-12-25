@@ -600,6 +600,7 @@ export const DefinitionEditorPanel = ({
             },
           });
       if (!lifecycle.data) {
+        await onSaved();
         setGeneralError(
           apiErrorMessage(
             lifecycle.error,

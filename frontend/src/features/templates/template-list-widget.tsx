@@ -25,7 +25,10 @@ import {
 } from "@/store";
 
 import { TemplatesPageContent } from "./templates-page-content";
-import { refreshTransactionTemplates } from "./use-transaction-templates-resource";
+import {
+  refreshAfterTemplateMutation,
+  useTemplateList,
+} from "./use-transaction-templates-resource";
 
 interface Notice {
   readonly id: number;
@@ -49,13 +52,16 @@ export const TemplateListWidget = ({
   const [restructure, setRestructure] = useState<RestructureTarget>();
   const [restructureError, setRestructureError] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
+  const templatesResource = useTemplateList(search);
   const templateEditor = useTemplateEditorView();
 
   const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+    templatesResource.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+      }));
+    });
   };
 
   const closeRestructureDialog = () => {
@@ -75,8 +81,8 @@ export const TemplateListWidget = ({
     if (result.data) {
       restructureTransactionTemplates(fromFqn, toFqn);
       closeRestructureDialog();
+      await refreshAfterTemplateMutation();
       showNotice(movedTemplateMessage(result.data.moved_count));
-      void refreshTransactionTemplates();
       return;
     }
     setRestructureError(
@@ -104,6 +110,7 @@ export const TemplateListWidget = ({
       </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
+          templatesResource={templatesResource}
           defaultSearch={defaultSearch}
           searchInputId={searchInputId}
           onCreateTemplate={openNewTemplateEditor}

@@ -99,7 +99,7 @@ export const TagsPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        tagsPage.whenSettled(() => restoreOverlayOpener(deleteTarget.opener));
       });
       return;
     }
@@ -119,11 +119,8 @@ export const TagsPageContent = ({
       return;
     }
     await refreshTagsAfterMutation();
-    if (!tagsPage.isCurrent()) {
-      return;
-    }
     window.requestAnimationFrame(() => {
-      if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+      tagsPage.whenSettled(() => restoreOverlayOpener(source));
     });
     onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
   };
@@ -145,11 +142,8 @@ export const TagsPageContent = ({
         return;
       }
       await refreshTagsAfterMutation();
-      if (!tagsPage.isCurrent()) {
-        return;
-      }
       window.requestAnimationFrame(() => {
-        if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+        tagsPage.whenSettled(() => restoreOverlayOpener(source));
       });
       onNotice(result.data.is_featured ? "Tag featured." : "Tag unfeatured.");
     } finally {
@@ -172,11 +166,8 @@ export const TagsPageContent = ({
       return;
     }
     await refreshTagsAfterMutation();
-    if (!tagsPage.isCurrent()) {
-      return;
-    }
     window.requestAnimationFrame(() => {
-      if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+      tagsPage.whenSettled(() => restoreOverlayOpener(source));
     });
     onNotice(group.is_hidden ? "Tag group unhidden." : "Tag group hidden.");
   };
@@ -291,13 +282,7 @@ export const TagsPageContent = ({
               Showing the last loaded tag tree.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              tagsPage.retry();
-            }}
-          >
+          <Button type="button" variant="outline" onClick={tagsPage.retry}>
             Retry
           </Button>
         </div>
@@ -316,9 +301,7 @@ export const TagsPageContent = ({
         leaves={tagsPage.snapshot?.tags}
         loading={tagsPage.loading}
         loadErrorTitle="Tags could not be loaded."
-        onRetry={() => {
-          tagsPage.retry();
-        }}
+        onRetry={tagsPage.retry}
         rowHref={(row) =>
           row.leaf
             ? `/tags/${row.leaf.tag_id}`

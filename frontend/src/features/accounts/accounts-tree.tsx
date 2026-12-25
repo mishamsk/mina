@@ -49,7 +49,7 @@ import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 interface AccountsTreeProps {
   readonly focusIdentity: string;
-  readonly resultReady: boolean;
+  readonly whenSettled: (apply: () => void) => void;
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
   readonly errorMessage?: string;
@@ -293,7 +293,7 @@ const accountsShortcuts: ShortcutGroup = {
 
 export const AccountsTree = ({
   focusIdentity,
-  resultReady,
+  whenSettled,
   accounts,
   balances,
   errorMessage,
@@ -318,7 +318,8 @@ export const AccountsTree = ({
   const accountsTableScrollRef = useRef<HTMLDivElement | null>(null);
   const entryFocus = useTableEntryFocus({
     identity: focusIdentity,
-    initialResultReady: !loading && resultReady,
+    initialResultReady:
+      !loading && (accounts !== undefined || errorMessage !== undefined),
   });
   const rowProps = useRovingRows({
     containerRef: accountsTableScrollRef,
@@ -426,7 +427,7 @@ export const AccountsTree = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        whenSettled(() => restoreOverlayOpener(deleteTarget.opener));
       });
       return;
     }
@@ -445,39 +446,38 @@ export const AccountsTree = ({
     );
   }
 
-  if (errorMessage) {
-    return (
-      <div className={fillStateClassName}>
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            Accounts could not be loaded.
-          </p>
-          <details className="text-muted-foreground mt-3 text-sm">
-            <summary className="text-foreground cursor-pointer">
-              API error
-            </summary>
-            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-              {errorMessage}
-            </pre>
-          </details>
-          {onRetry ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4"
-              onClick={onRetry}
-            >
-              <Reload aria-hidden="true" />
-              Retry
-            </Button>
-          ) : null}
-        </div>
+  const error = errorMessage ? (
+    <div className={accounts ? undefined : fillStateClassName}>
+      <div
+        className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+        role="alert"
+      >
+        <p className="text-destructive font-semibold">
+          Accounts could not be loaded.
+        </p>
+        <details className="text-muted-foreground mt-3 text-sm">
+          <summary className="text-foreground cursor-pointer">
+            API error
+          </summary>
+          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+            {errorMessage}
+          </pre>
+        </details>
+        {onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={onRetry}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        ) : null}
       </div>
-    );
-  }
+    </div>
+  ) : null;
+  if (error && (!accounts || rows.length === 0)) return error;
 
   if (!accounts || rows.length === 0) {
     return (
@@ -511,6 +511,7 @@ export const AccountsTree = ({
 
   return (
     <>
+      {error}
       <div
         className={referenceTableFrameClassName}
         data-testid="accounts-table-frame"

@@ -187,7 +187,9 @@ const MembersList = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        membersPage.whenSettled(() =>
+          restoreOverlayOpener(deleteTarget.opener),
+        );
       });
       return;
     }
@@ -212,11 +214,8 @@ const MembersList = ({
       return;
     }
     await refreshMembersAfterMutation();
-    if (!membersPage.isCurrent()) {
-      return;
-    }
     window.requestAnimationFrame(() => {
-      if (membersPage.isCurrent()) restoreOverlayOpener(source);
+      membersPage.whenSettled(() => restoreOverlayOpener(source));
     });
     onNotice(result.data.is_hidden ? "Member hidden." : "Member unhidden.");
   };
@@ -255,9 +254,7 @@ const MembersList = ({
             type="button"
             variant="outline"
             className="mt-4"
-            onClick={() => {
-              membersPage.retry();
-            }}
+            onClick={membersPage.retry}
           >
             <Reload aria-hidden="true" />
             Retry
@@ -456,13 +453,7 @@ export const MembersPageContent = ({
               Showing the last loaded member list.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              membersPage.retry();
-            }}
-          >
+          <Button type="button" variant="outline" onClick={membersPage.retry}>
             Retry
           </Button>
         </div>

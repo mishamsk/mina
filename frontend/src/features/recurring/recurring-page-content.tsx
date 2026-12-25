@@ -34,7 +34,6 @@ import {
   referenceTableFrameClassName,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
@@ -47,16 +46,21 @@ import {
   MixedAmounts,
   refreshTransactionPreviews,
 } from "@/features/ledger";
-import { useWidgetShortcutGroup } from "@/features/overlay-focus";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+  useWidgetShortcutGroup,
+} from "@/features/overlay-focus";
 import { refreshOverview } from "@/features/overview";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
 import {
   invalidateAccountHeaders,
-  invalidateAccountsPage,
   invalidateAllAccountRegisterPages,
   invalidateAllAccountTransactionCache,
   invalidateGroupRegisterPages,
+  refreshManagementLists,
   type ShortcutGroup,
 } from "@/store";
 import { formatLocalCivilDate } from "@/utils/date";
@@ -66,7 +70,7 @@ import {
   type RecurringDefinitionIntervalCadence,
   recurringDefinitionIntervalCadence,
 } from "./recurring-definition-defer-dialog";
-import type { RecurringDefinitionsSnapshot } from "./use-recurring-definitions-resource";
+import type { useRecurringDefinitionsResource } from "./use-recurring-definitions-resource";
 
 interface RecurringPageContentProps {
   readonly errorMessage: string | undefined;
@@ -78,18 +82,16 @@ interface RecurringPageContentProps {
     opener: HTMLElement,
   ) => void;
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
-  readonly refresh: () => Promise<boolean>;
-  readonly snapshot: RecurringDefinitionsSnapshot | undefined;
+  readonly retry: () => void;
+  readonly whenSettled: (apply: () => void) => void;
+  readonly snapshot: ReturnType<
+    typeof useRecurringDefinitionsResource
+  >["snapshot"];
 }
 
-interface CancelTarget {
+interface ActionTarget {
   readonly definition: RecurringDefinition;
-  readonly opener: HTMLElement;
-}
-
-interface DeferTarget {
-  readonly definition: RecurringDefinition;
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
 }
 
 type DefinitionAction = "cancel" | "confirm" | "defer" | "pause" | "resume";
@@ -98,8 +100,6 @@ type DefinitionActionResult = Promise<{
   readonly data?: unknown;
   readonly error?: unknown;
 }>;
-
-type RefreshDefinitions = () => Promise<boolean>;
 
 const ruleValue = (rule: RecurringScheduleRule, key: string): unknown =>
   rule[key];
@@ -160,15 +160,9 @@ export const invalidateRecurringDefinitionMutationCaches = () => {
   invalidateGroupRegisterPages();
 };
 
-export const refreshAfterRecurringDefinitionMutation = async (
-  refresh: RefreshDefinitions,
-): Promise<boolean> => {
+export const refreshAfterRecurringDefinitionMutation = async () => {
   invalidateRecurringDefinitionMutationCaches();
-  const [refreshed] = await Promise.all([
-    refresh(),
-    refreshTransactionPreviews(),
-  ]);
-  return refreshed;
+  await Promise.all([refreshManagementLists(), refreshTransactionPreviews()]);
 };
 
 type PostedRecurringDefinitionConfirmationRequest = ReturnType<
@@ -249,18 +243,14 @@ export const confirmNextRecurringDefinitionPosted = (
   };
 };
 
-export const refreshAfterRecurringDefinitionConfirmation = async (
-  refresh: RefreshDefinitions,
-): Promise<boolean> => {
+export const refreshAfterRecurringDefinitionConfirmation = async () => {
   invalidateAccountHeaders();
-  invalidateAccountsPage();
   invalidateRecurringDefinitionMutationCaches();
-  const [, , definitionsRefreshed] = await Promise.all([
+  await Promise.all([
     refreshFeaturedBalances(),
     refreshOverview(),
-    refresh(),
+    refreshManagementLists(),
   ]);
-  return definitionsRefreshed;
 };
 
 export const revealRecurringDefinitionActionRow = (opener: HTMLElement) => {
@@ -349,13 +339,14 @@ export const RecurringPageContent = ({
   onClearFilter,
   onEdit,
   onNotice,
-  refresh,
+  whenSettled,
+  retry,
   snapshot,
 }: RecurringPageContentProps) => {
   useWidgetShortcutGroup(recurringShortcuts);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
-  const [cancelTarget, setCancelTarget] = useState<CancelTarget>();
-  const [deferTarget, setDeferTarget] = useState<DeferTarget>();
+  const [cancelTarget, setCancelTarget] = useState<ActionTarget>();
+  const [deferTarget, setDeferTarget] = useState<ActionTarget>();
   const [inFlight, setInFlight] = useState<{
     readonly action: DefinitionAction;
     readonly definitionId: number;
@@ -366,7 +357,6 @@ export const RecurringPageContent = ({
     getPendingPostedRecurringDefinitionConfirmationIds,
   );
   const inFlightRef = useRef<number | undefined>(undefined);
-  const focusFallbackRef = useRef<HTMLDivElement>(null);
 
   const definitions = snapshot?.definitions ?? [];
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
@@ -383,43 +373,14 @@ export const RecurringPageContent = ({
       if (definition) onEdit(definition, opener);
     },
   });
-  const restoreFocus = useCallback((opener: HTMLElement | undefined) => {
-    window.requestAnimationFrame(() => {
-      const activeElement = document.activeElement;
-      if (
-        activeElement instanceof HTMLElement &&
-        activeElement !== document.body &&
-        activeElement !== document.documentElement &&
-        !opener?.contains(activeElement)
-      ) {
-        return;
-      }
-      if (opener?.isConnected) {
-        revealRecurringDefinitionActionRow(opener);
-        focusWithoutTooltip(opener, { preventScroll: true });
-        window.requestAnimationFrame(() => {
-          if (opener.isConnected && document.activeElement === opener) {
-            revealRecurringDefinitionActionRow(opener);
-          }
-        });
-        return;
-      }
-      focusFallbackRef.current?.focus({ preventScroll: true });
-    });
-  }, []);
-
-  const refreshAfterConfirm = useCallback(async () => {
-    return refreshAfterRecurringDefinitionConfirmation(refresh);
-  }, [refresh]);
-
   const runAction = useCallback(
     async (
       action: DefinitionAction,
       definition: RecurringDefinition,
-      opener: HTMLElement,
+      opener: OverlayOpener,
       run: () => DefinitionActionResult,
       successMessage: string,
-      refreshAfter = () => refreshAfterRecurringDefinitionMutation(refresh),
+      refreshAfter = refreshAfterRecurringDefinitionMutation,
       onSettled?: () => void,
     ) => {
       if (inFlightRef.current !== undefined) {
@@ -432,7 +393,7 @@ export const RecurringPageContent = ({
         const result = await run();
         if (result.data !== undefined || !result.error) {
           await refreshAfter();
-          onNotice(successMessage);
+          whenSettled(() => onNotice(successMessage));
           return true;
         }
         setActionErrorMessage(
@@ -446,10 +407,12 @@ export const RecurringPageContent = ({
         onSettled?.();
         inFlightRef.current = undefined;
         setInFlight(undefined);
-        restoreFocus(opener);
+        window.requestAnimationFrame(() => {
+          whenSettled(() => restoreOverlayOpener(opener));
+        });
       }
     },
-    [onNotice, refresh, restoreFocus],
+    [whenSettled, onNotice],
   );
 
   const actionByDefinition = useMemo(
@@ -467,7 +430,7 @@ export const RecurringPageContent = ({
     const opener = cancelTarget?.opener;
     setCancelTarget(undefined);
     setActionErrorMessage(undefined);
-    restoreFocus(opener);
+    window.requestAnimationFrame(() => restoreOverlayOpener(opener));
   };
 
   const closeDefer = () => {
@@ -477,7 +440,7 @@ export const RecurringPageContent = ({
     const opener = deferTarget?.opener;
     setDeferTarget(undefined);
     setActionErrorMessage(undefined);
-    restoreFocus(opener);
+    window.requestAnimationFrame(() => restoreOverlayOpener(opener));
   };
 
   if (loading && !snapshot) {
@@ -488,49 +451,45 @@ export const RecurringPageContent = ({
     );
   }
 
-  if (errorMessage) {
-    return (
-      <div className={fillStateClassName}>
-        <div
-          ref={focusFallbackRef}
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-          tabIndex={-1}
+  const error = errorMessage ? (
+    <div className={snapshot ? undefined : fillStateClassName}>
+      <div
+        className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+        role="alert"
+      >
+        <p className="text-destructive font-semibold">
+          Recurring definitions could not be loaded.
+        </p>
+        <details className="text-muted-foreground mt-3 text-sm">
+          <summary className="text-foreground cursor-pointer">
+            API error
+          </summary>
+          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+            {errorMessage}
+          </pre>
+        </details>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          onClick={retry}
+          data-widget-restore-target
         >
-          <p className="text-destructive font-semibold">
-            Recurring definitions could not be loaded.
-          </p>
-          <details className="text-muted-foreground mt-3 text-sm">
-            <summary className="text-foreground cursor-pointer">
-              API error
-            </summary>
-            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-              {errorMessage}
-            </pre>
-          </details>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4"
-            onClick={() => void refresh()}
-          >
-            <Reload aria-hidden="true" />
-            Retry
-          </Button>
-        </div>
+          <Reload aria-hidden="true" />
+          Retry
+        </Button>
       </div>
-    );
-  }
+    </div>
+  ) : null;
+  if (error && !snapshot) return error;
 
   if (definitions.length === 0) {
     return (
       <div
-        ref={focusFallbackRef}
         className={cn(
           fillScrollerClassName,
           "bg-card flex flex-col items-start justify-center-safe gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]",
         )}
-        tabIndex={-1}
       >
         <Repeat
           className="size-8 text-[var(--color-class-transfer-ink)]"
@@ -555,6 +514,7 @@ export const RecurringPageContent = ({
             onMouseDown={(event) => {
               event.preventDefault();
             }}
+            data-widget-restore-target
             onClick={onClearFilter}
           >
             Clear search
@@ -567,6 +527,7 @@ export const RecurringPageContent = ({
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
+        {error}
         {actionErrorMessage ? (
           <div
             className="border-destructive bg-card border-2 p-3 shadow-[var(--shadow-pixel)]"
@@ -581,10 +542,8 @@ export const RecurringPageContent = ({
           </div>
         ) : null}
         <div
-          ref={focusFallbackRef}
           className={referenceTableFrameClassName}
           data-testid="recurring-definitions-table"
-          tabIndex={-1}
         >
           <div
             className={fillScrollerClassName}
@@ -658,7 +617,7 @@ export const RecurringPageContent = ({
                         void runAction(
                           "confirm",
                           definition,
-                          opener,
+                          captureOverlayOpener(opener),
                           () => {
                             const confirmation =
                               confirmNextRecurringDefinitionPosted(
@@ -668,7 +627,7 @@ export const RecurringPageContent = ({
                             return confirmation.result;
                           },
                           "Next occurrence confirmed.",
-                          refreshAfterConfirm,
+                          refreshAfterRecurringDefinitionConfirmation,
                           () => releaseConfirmation?.(),
                         );
                       },
@@ -692,7 +651,7 @@ export const RecurringPageContent = ({
                         void runAction(
                           action,
                           definition,
-                          opener,
+                          captureOverlayOpener(opener),
                           () =>
                             definition.paused_at
                               ? resumeRecurringDefinition({
@@ -727,7 +686,10 @@ export const RecurringPageContent = ({
                       label: "Defer",
                       onSelect: (opener: HTMLElement) => {
                         setActionErrorMessage(undefined);
-                        setDeferTarget({ definition, opener });
+                        setDeferTarget({
+                          definition,
+                          opener: captureOverlayOpener(opener),
+                        });
                       },
                     },
                     {
@@ -739,7 +701,10 @@ export const RecurringPageContent = ({
                       label: "Cancel definition",
                       onSelect: (opener) => {
                         setActionErrorMessage(undefined);
-                        setCancelTarget({ definition, opener });
+                        setCancelTarget({
+                          definition,
+                          opener: captureOverlayOpener(opener),
+                        });
                       },
                     },
                   ];

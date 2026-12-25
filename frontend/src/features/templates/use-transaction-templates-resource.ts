@@ -1,12 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { apiErrorDetails, fetchAllTransactionTemplates } from "@/api";
 import {
   getTransactionTemplatesSnapshot,
   isCurrentTransactionTemplatesLoad,
+  refreshManagementLists,
   setTransactionTemplates,
   setTransactionTemplatesError,
   startTransactionTemplatesLoad,
+  useListResource,
+  useTransactionTemplatesStore,
   useTransactionTemplatesView,
 } from "@/store";
 
@@ -30,7 +33,7 @@ const loadTransactionTemplates = async (
   return true;
 };
 
-export const refreshTransactionTemplates = async (): Promise<boolean> =>
+const refreshTransactionTemplates = async (): Promise<boolean> =>
   loadTransactionTemplates(startTransactionTemplatesLoad());
 
 export const useTransactionTemplatesResource = (enabled = true) => {
@@ -64,4 +67,58 @@ export const useTransactionTemplatesResource = (enabled = true) => {
   ]);
 
   return resource;
+};
+
+export const refreshAfterTemplateMutation = async () => {
+  const [choices] = await Promise.all([
+    refreshTransactionTemplates(),
+    refreshManagementLists(),
+  ]);
+  return choices;
+};
+
+export const useTemplateList = (search: string) => {
+  const q = search.trim();
+  const lookup = useTransactionTemplatesStore((state) =>
+    q ? undefined : state,
+  );
+  const version = useTransactionTemplatesStore(
+    (state) => state.mutationVersion,
+  );
+  const filtered = useListResource(
+    "templates",
+    JSON.stringify(q),
+    async () => {
+      const mutationVersion = getTransactionTemplatesSnapshot().mutationVersion;
+      const result = await fetchAllTransactionTemplates(q);
+      if (!result.data)
+        throw new Error(
+          apiErrorDetails(result.error, "Templates could not be searched."),
+        );
+      return { templates: result.data.transaction_templates, mutationVersion };
+    },
+    (snapshot) => snapshot.templates.length > 0,
+    Boolean(q),
+  );
+  useLayoutEffect(() => {
+    if (!q && !getTransactionTemplatesSnapshot().loading)
+      void refreshTransactionTemplates();
+  }, [q, lookup?.invalidationVersion]);
+  if (!lookup)
+    return {
+      ...filtered,
+      actionable: filtered.snapshot?.mutationVersion === version,
+    };
+  return {
+    ...lookup,
+    snapshot:
+      lookup.loading && !lookup.snapshot?.templates.length
+        ? undefined
+        : lookup.snapshot,
+    actionable: true,
+    whenSettled: filtered.whenSettled,
+    retry: () => {
+      void refreshTransactionTemplates();
+    },
+  };
 };
