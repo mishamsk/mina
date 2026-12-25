@@ -307,7 +307,7 @@ test("account register walks transaction detail by keyboard", async ({
   await expect(oldestRow).toBeFocused();
 
   const shortcut = page
-    .locator('section[aria-labelledby="account-title"]')
+    .locator('section[aria-labelledby="page-title"]')
     .getByRole("link", { name: "Transactions", exact: true });
   await shortcut.focus();
   await expect(shortcut).toBeFocused();

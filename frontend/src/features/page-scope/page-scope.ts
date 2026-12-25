@@ -9,6 +9,7 @@ import type {
   PageWidgetScope,
 } from "@/api";
 import type { ResolvedScope } from "@/models/page-definition";
+import { readEntity, scopeUrlKey } from "@/models/page-routes";
 
 /** A URL input the page address lacks or holds in an invalid form; the widget that needs it renders only a notice. */
 export interface MissingScope {
@@ -33,11 +34,6 @@ export const scopeUrlKeys: readonly string[] = [
   "prefix",
 ] satisfies readonly (PageScopeEntityKind | "prefix")[];
 
-/** The standard query key a URL input reads: the entity kind for a leaf ID, `prefix` for a group path. */
-export const scopeUrlKey = (
-  scope: Pick<PageUrlScope, "entity_kind" | "scope_kind">,
-): string => (scope.scope_kind === "group" ? "prefix" : scope.entity_kind);
-
 /** Only URL inputs declared by the page or by a widget itself belong to the address. */
 export const pageUrlInputs = (definition: PageDefinition) => {
   const keys = new Set<string>();
@@ -56,20 +52,14 @@ const readUrlInput = (
 ): MissingScope | ResolvedScope => {
   const { entity_kind, scope_kind } = scope;
   const key = scopeUrlKey(scope);
-  const value = params.get(key) ?? "";
-  if (scope_kind === "leaf" && /^[1-9]\d*$/.test(value)) {
-    const id = Number(value);
-    if (Number.isSafeInteger(id)) return { entity_kind, scope_kind, id };
-  }
-  if (
-    scope_kind === "group" &&
-    entity_kind !== "member" &&
-    value !== "" &&
-    value.split(":").every((part) => part !== "" && part.trim() === part)
-  ) {
-    return { entity_kind, scope_kind, path: value };
-  }
-  return { missing: true, entity_kind, scope_kind, key };
+  return (
+    readEntity(scope, params.get(key)) ?? {
+      missing: true,
+      entity_kind,
+      scope_kind,
+      key,
+    }
+  );
 };
 
 export const isMissingScope = (

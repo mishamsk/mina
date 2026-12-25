@@ -11,8 +11,7 @@ import {
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
 import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
-import { TransactionsWidget } from "@/features/ledger";
-import { listParamNames } from "@/features/ledger/transaction-page-position";
+import { listParamNames, TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
 import { PeriodControlWidget } from "@/features/period-control";

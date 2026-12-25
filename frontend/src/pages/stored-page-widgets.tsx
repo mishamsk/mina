@@ -13,37 +13,41 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { hasTransactionListParams } from "@/features/ledger";
 import {
   type PageResource,
   usePageDefinition,
 } from "@/features/page-definitions";
-import { WidgetHost } from "@/features/widget-host";
+import { type AddressOwner, WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { PageRead } from "@/models/page-definition";
 import { leavesPageInstance } from "@/store";
 
-/**
- * A full Transactions browser fills a bare location from its configuration, so there it waits for this visit's
- * definition read rather than a cached earlier one. Explicit list parameters render at once.
- */
+/** The first read serves both the mount and its opening visit before we know the owner. */
 export const useBrowserPageDefinition = (
-  pageId: "transactions" | "member",
-  params: URLSearchParams,
+  pageRead: PageRead,
+  owner: AddressOwner | undefined,
 ) => {
   const location = useLocation();
   // Opening or dismissing detail and entry stays within the same bare visit.
-  const bare = !hasTransactionListParams(params);
+  const [mount] = useState(location.key);
+  const params = new URLSearchParams(location.search);
+  const bare =
+    !owner ||
+    (owner.wait === "visit" && !owner.params.some((key) => params.has(key)));
   const [visit, setVisit] = useState(bare ? location : undefined);
   const navigation = useNavigationType();
   const reselected =
+    bare &&
     location !== visit &&
     ((navigation === NavigationType.Push && !location.search) ||
       (visit !== undefined && leavesPageInstance(visit, location)));
   if (bare !== Boolean(visit) || reselected)
     setVisit(bare ? location : undefined);
-  return usePageDefinition({ page_id: pageId }, visit?.key);
+  return usePageDefinition(
+    pageRead,
+    owner?.wait === "mount" ? mount : visit?.key,
+  );
 };
 
 /**

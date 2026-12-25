@@ -20,6 +20,7 @@
 - Category and Tag scopes encode exact FQNs or explicit `:*` prefixes in the expression; entity-ID literals retain their `#<entity-id>` representation independently from human-readable values.
 - Status view selection, filters, pagination, and detail identity are URL query state rather than frontend-owned persisted models.
 - Editable journal-record drafts retain server record identities; only newly introduced draft records lack an identity.
+- The router, page resolver and canonical address builder share one role table. Entity addresses and URL inputs share the same leaf and group validation.
 - `WidgetKind` and `WidgetConfig` derive from the generated `PageWidget` union, so a kind or configuration field added to the contract needs no edit here. `ResolvedScope` is the entity a widget's binding came to, never the binding itself.
 - Converted journal drafts retain the originating shorthand input fingerprint so saving can distinguish unchanged source input from later edits, including after reload.
 

@@ -35,7 +35,7 @@ export const useEntryRows = (rows: Rows | undefined) => {
 
 const recentTransactions = (): TransactionEntryRecentTransaction[] => {
   const page = getPageInstance();
-  if (!page) return [];
+  if (!page?.pageRead) return [];
   const widgets = displayed.get(page);
   if (!widgets) return [];
   const definition =
