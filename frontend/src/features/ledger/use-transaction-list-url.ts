@@ -16,7 +16,6 @@ import type {
 import {
   listParamNames,
   prefillTransactionListUrl,
-  pushTransactionList,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
   type TransactionListConfig,
@@ -46,7 +45,13 @@ interface MemberLookup {
 /** The same bare list keys and operations drive both address and session controls. */
 export const useTransactionListUrl = (
   config: TransactionListConfig,
-  { params, currentParams, setParams, defaultsPending }: WidgetControls,
+  {
+    params,
+    currentParams,
+    setParams,
+    setParamsInPlace,
+    defaultsPending,
+  }: WidgetControls,
   memberId?: number,
 ) => {
   // Each bare entry starts a fresh definition read, and a Member browser rereads its Member with it.
@@ -99,8 +104,8 @@ export const useTransactionListUrl = (
       currentParams().toString() !== params.toString()
     )
       return;
-    setParams(prefilled, { replace: true });
-  }, [currentParams, params, prefilled, setParams]);
+    setParamsInPlace(prefilled);
+  }, [currentParams, params, prefilled, setParamsInPlace]);
   const readFilters = useCallback(
     (source: URLSearchParams) => {
       const filters = readTransactionFiltersFromSearchParams(source);
@@ -136,7 +141,7 @@ export const useTransactionListUrl = (
       for (const key of names) target.delete(key);
       for (const [key, value] of owned(next)) target.append(key, value);
       // Commit the requested page before another click reads the footer.
-      pushTransactionList(target, setParams, {
+      setParams(target, {
         flushSync: paging,
         replace: change === "resetPage",
       });

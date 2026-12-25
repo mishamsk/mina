@@ -66,12 +66,12 @@ export const TransactionsBrowserWidget = ({
       : undefined;
   const detailKey = useWidgetUrl(widgetId).key("transaction");
   const browser = useTransactionBrowserPage({
+    controls,
     detailKey,
     ready,
     filterError,
     filters: requestFilters,
     position,
-    searchParams: controls.params,
     setSearchParams,
   });
   const actions = operations(browser);

@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo } from "react";
 import {
+  type NavigateFunction,
   type NavigateOptions,
   useNavigate,
   useSearchParams,
@@ -36,8 +37,16 @@ export const useWidgetUrl = (widgetId: string) => {
   };
 };
 
+/** Transaction detail is exclusive across the page's primary and scoped widget keys. */
+export const transactionDetailParams = (params: URLSearchParams) =>
+  Array.from(params).filter(([key]) =>
+    /^(?:[a-z][a-z0-9_]*\.)?transaction$/.test(key),
+  );
+
+type NextParams =
+  URLSearchParams | ((current: URLSearchParams) => URLSearchParams);
 type SetParams = (
-  next: URLSearchParams | ((current: URLSearchParams) => URLSearchParams),
+  next: NextParams,
   options?: Pick<NavigateOptions, "replace" | "flushSync">,
 ) => void;
 
@@ -45,7 +54,10 @@ export interface WidgetControls {
   readonly params: URLSearchParams;
   /** The address waits for its page's fresh defaults, so nothing may prefill it yet; never set for a session. */
   readonly defaultsPending: boolean;
+  /** A control write, which pushes unless asked to replace; Back from an open overlay closes it onto the new list. */
   readonly setParams: SetParams;
+  /** Rewrites the current entry alone, open overlay included, for what no control asked for, such as prefill. */
+  readonly setParamsInPlace: (next: NextParams) => void;
   /** A fresh copy for handlers that run after render. */
   readonly currentParams: () => URLSearchParams;
   readonly read: (
@@ -123,7 +135,34 @@ const sessionActions = (key: string, token: symbol) => {
     const params = typeof next === "function" ? next(currentParams()) : next;
     setWidgetControlSession(key, { ...session, params });
   };
-  return { currentParams, setParams };
+  return { currentParams, setParams, setParamsInPlace: setParams };
+};
+
+const addressActions = (navigate: NavigateFunction) => {
+  const go = (params: URLSearchParams, options?: NavigateOptions) =>
+    void navigate(
+      { search: params.toString(), hash: window.location.hash },
+      options,
+    );
+  const resolve = (next: NextParams) =>
+    typeof next === "function" ? next(addressParams()) : next;
+  // Both writes stay synchronous, so the overlay never leaves the address between two interactions.
+  const setParams: SetParams = (next, options) => {
+    const params = resolve(next);
+    const background = new URLSearchParams(params);
+    background.delete("entry");
+    for (const [key] of transactionDetailParams(params)) background.delete(key);
+    const overlay = background.size < params.size;
+    if (overlay) go(background, { replace: true });
+    go(params, overlay ? { ...options, replace: false } : options);
+  };
+  return {
+    currentParams: addressParams,
+    setParams,
+    setParamsInPlace: (next: NextParams) => {
+      go(resolve(next), { replace: true });
+    },
+  };
 };
 
 /** One source for control reads and writes. Bound widgets pass the entity from useBoundScope. */
@@ -165,17 +204,10 @@ export const useWidgetControls = (
   }, [key, session, stored]);
 
   const token = session?.token;
-  const actions = useMemo(() => {
-    if (token) return sessionActions(key, token);
-    const setParams: SetParams = (next, options) => {
-      const params = typeof next === "function" ? next(addressParams()) : next;
-      void navigate(
-        { search: params.toString(), hash: window.location.hash },
-        options,
-      );
-    };
-    return { currentParams: addressParams, setParams };
-  }, [key, navigate, token]);
+  const actions = useMemo(
+    () => (token ? sessionActions(key, token) : addressActions(navigate)),
+    [key, navigate, token],
+  );
 
   return {
     ...actions,

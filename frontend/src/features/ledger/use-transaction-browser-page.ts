@@ -43,6 +43,7 @@ import {
   refreshAfterRecurringDefinitionMutation,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
+import type { WidgetControls } from "@/features/widget-url";
 import type { TransactionFilters } from "@/models/transaction-filters";
 import {
   getTransactionEditModeSnapshot,
@@ -71,7 +72,6 @@ import {
 } from "./transaction-amount-update";
 import type { EditDockUpdate } from "./transaction-edit-dock";
 import {
-  readLiveSearchParams,
   readTransactionAnchorDateFromSearchParams,
   type readTransactionPageFromSearchParams,
   transactionListKey,
@@ -150,24 +150,25 @@ const pruneSelection = (
 };
 
 interface UseTransactionBrowserPageOptions {
+  readonly controls: WidgetControls;
   readonly detailKey: string;
   readonly ready: boolean;
   readonly filterError?: string;
   readonly filters: TransactionFilters;
   readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
-  readonly searchParams: URLSearchParams;
   readonly setSearchParams: SetURLSearchParams;
 }
 
 export const useTransactionBrowserPage = ({
+  controls,
   detailKey,
   ready,
   filterError,
   filters,
   position,
-  searchParams,
   setSearchParams,
 }: UseTransactionBrowserPageOptions) => {
+  const { currentParams, params: searchParams, setParamsInPlace } = controls;
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
   const location = useLocation();
   const listKey = transactionListKey(searchParams);
@@ -176,8 +177,8 @@ export const useTransactionBrowserPage = ({
     () =>
       ready &&
       location.pathname === window.location.pathname &&
-      listKey === transactionListKey(readLiveSearchParams()),
-    [ready, location.pathname, listKey],
+      listKey === transactionListKey(currentParams()),
+    [currentParams, ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
   const ownLocation = JSON.stringify([listKey, searchParams.get(detailKey)]);
@@ -225,11 +226,11 @@ export const useTransactionBrowserPage = ({
     anchorDate,
     blocked: !ready || Boolean(filterError) || editMode,
     canChangeList,
+    controls,
     locationKey: listKey,
     page,
     pageSize,
     params: request,
-    setSearchParams,
   });
   const dateJumpEnabled = sort === "initiated_date" && sortDirection === "desc";
   useEffect(() => {
@@ -544,19 +545,20 @@ export const useTransactionBrowserPage = ({
       !canChangeList()
     )
       return;
-    const next = readLiveSearchParams();
+    const next = currentParams();
     next.delete("anchor_date");
     next.set("page", String(displayedPage));
     editModeCleanupPendingRef.current = true;
-    setSearchParams(next, { replace: true });
+    setParamsInPlace(next);
   }, [
     historical,
     canChangeList,
     displayedPage,
     editMode,
     currentPage,
+    currentParams,
     selectedTransactionId,
-    setSearchParams,
+    setParamsInPlace,
   ]);
 
   useEffect(() => {

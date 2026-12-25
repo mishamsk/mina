@@ -3,7 +3,6 @@ import type {
   TransactionsBrowseWidgetConfig,
   TransactionsFullWidgetConfig,
 } from "@/api";
-import type { WidgetControls } from "@/features/widget-url";
 import {
   normalizeTransactionFilters,
   transactionClasses,
@@ -18,6 +17,8 @@ import {
   transactionSortDirectionOptions,
   transactionSortOptions,
 } from "@/models/transaction-sorting";
+
+export { transactionDetailParams } from "@/features/widget-url";
 
 export const defaultTransactionPage = 1;
 export const defaultTransactionPageSize = 50;
@@ -135,29 +136,6 @@ export const readTransactionFiltersFromSearchParams = (
 
 export const readLiveSearchParams = (): URLSearchParams =>
   new URLSearchParams(window.location.search);
-
-/** Transaction detail is exclusive across the page's primary and scoped widget keys. */
-export const transactionDetailParams = (params: URLSearchParams) =>
-  Array.from(params).filter(([key]) =>
-    /^(?:[a-z][a-z0-9_]*\.)?transaction$/.test(key),
-  );
-
-/** Back dismisses the top overlay onto the updated list. Keep both writes synchronous. */
-export const pushTransactionList = (
-  next: URLSearchParams,
-  setSearchParams: WidgetControls["setParams"],
-  options?: { flushSync: boolean; replace: boolean },
-) => {
-  const details = transactionDetailParams(next);
-  const overlay = next.has("entry") || details.length > 0;
-  if (overlay) {
-    const background = new URLSearchParams(next);
-    background.delete("entry");
-    for (const [key] of details) background.delete(key);
-    setSearchParams(background, { replace: true });
-  }
-  setSearchParams(next, overlay ? { ...options, replace: false } : options);
-};
 
 export const writeTransactionFiltersToSearchParams = (
   searchParams: URLSearchParams,

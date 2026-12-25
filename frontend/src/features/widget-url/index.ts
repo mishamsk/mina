@@ -1,5 +1,6 @@
 export {
   PrimaryWidgetContext,
+  transactionDetailParams,
   useWidgetControls,
   useWidgetUrl,
   type WidgetControls,
