@@ -21,6 +21,7 @@ import { useMembersResource } from "./use-members-resource";
 interface Notice {
   readonly id: number;
   readonly message: string;
+  readonly tone: "error" | "success";
 }
 
 export const MemberListWidget = ({
@@ -54,13 +55,11 @@ export const MemberListWidget = ({
     snapshotMember ??
     (openedMember?.member_id === selectedMemberId ? openedMember : undefined);
 
-  const showNotice = (message: string) => {
-    membersPage.whenSettled(() => {
-      setNotice((current) => ({
-        id: (current?.id ?? 0) + 1,
-        message,
-      }));
-    });
+  const showNotice = (message: string, tone: Notice["tone"] = "success") => {
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else membersPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -127,7 +126,11 @@ export const MemberListWidget = ({
       </div>
       <Toast
         key={notice?.id ?? "empty"}
-        className="text-[var(--color-money-in)]"
+        className={
+          notice?.tone === "error"
+            ? "text-destructive"
+            : "text-[var(--color-money-in)]"
+        }
         durationMs={toastDurationMs}
         message={notice?.message}
         onDismiss={() => {

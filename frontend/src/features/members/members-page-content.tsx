@@ -46,7 +46,7 @@ interface MembersPageContentProps {
   readonly membersPage: ReturnType<typeof useMembersResource>;
   readonly onEditMember: (member: Member, opener: HTMLElement) => void;
   readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string) => void;
+  readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly search: string;
 }
 
@@ -138,7 +138,7 @@ const MembersList = ({
   readonly filtered: boolean;
   readonly onEditMember: (member: Member, opener: HTMLElement) => void;
   readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string) => void;
+  readonly onNotice: (message: string, tone?: "error" | "success") => void;
 }) => {
   const { loading, snapshot } = membersPage;
   const members = snapshot?.members;
@@ -210,6 +210,7 @@ const MembersList = ({
           result.error,
           "Member hidden state was not saved.",
         ),
+        "error",
       );
       return;
     }

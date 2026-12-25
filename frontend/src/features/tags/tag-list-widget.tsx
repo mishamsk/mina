@@ -65,13 +65,10 @@ export const TagListWidget = ({
     snapshotTag ??
     (openedTag?.tag_id === selectedTagId ? openedTag : undefined);
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    tagsPage.whenSettled(() => {
-      setNotice((current) => ({
-        id: (current?.id ?? 0) + 1,
-        message,
-        tone,
-      }));
-    });
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else tagsPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {

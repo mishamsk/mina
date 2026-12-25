@@ -59,7 +59,7 @@ interface AccountsTreeProps {
   readonly loading: boolean;
   readonly onCreateAccount?: (opener: HTMLElement) => void;
   readonly onEditAccount?: (account: Account, opener: HTMLElement) => void;
-  readonly onNotice?: (message: string) => void;
+  readonly onNotice?: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath?: (fqn: string, opener: HTMLElement) => void;
   readonly onRetry?: () => void;
 }
@@ -358,12 +358,8 @@ export const AccountsTree = ({
     });
   }, [deleteTarget?.opener, deleting]);
 
-  const showNotice = (message: string) => {
-    onNotice?.(message);
-  };
-
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    showNotice(apiErrorMessage(error, fallback));
+    onNotice?.(apiErrorMessage(error, fallback), "error");
   };
 
   const toggleAccountHidden = async (account: Account) => {
@@ -375,7 +371,7 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ account: result.data });
-    showNotice(result.data.is_hidden ? "Account hidden." : "Account unhidden.");
+    onNotice?.(result.data.is_hidden ? "Account hidden." : "Account unhidden.");
   };
 
   const toggleAccountFeatured = async (account: Account) => {
@@ -387,7 +383,7 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ account: result.data });
-    showNotice(
+    onNotice?.(
       result.data.is_featured ? "Account featured." : "Account unfeatured.",
     );
   };
@@ -405,7 +401,7 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ bulk: true });
-    showNotice(
+    onNotice?.(
       group.is_hidden ? "Account group unhidden." : "Account group hidden.",
     );
   };
@@ -423,7 +419,7 @@ export const AccountsTree = ({
 
     if (result.data !== undefined || !result.error) {
       await refreshAccountsAfterMutation();
-      showNotice("Account deleted.");
+      onNotice?.("Account deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {

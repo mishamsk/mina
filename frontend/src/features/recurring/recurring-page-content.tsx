@@ -358,6 +358,12 @@ export const RecurringPageContent = ({
   );
   const inFlightRef = useRef<number | undefined>(undefined);
 
+  const actionable = !loading && errorMessage === undefined;
+  if (errorMessage !== undefined && (cancelTarget || deferTarget)) {
+    setCancelTarget(undefined);
+    setDeferTarget(undefined);
+  }
+
   const definitions = snapshot?.definitions ?? [];
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
   const entryFocus = useTableEntryFocus({
@@ -370,7 +376,7 @@ export const RecurringPageContent = ({
     entryFocus,
     onActivate: (index, opener) => {
       const definition = definitions[index];
-      if (definition) onEdit(definition, opener);
+      if (actionable && definition) onEdit(definition, opener);
     },
   });
   const runAction = useCallback(
@@ -581,31 +587,29 @@ export const RecurringPageContent = ({
                   const rowBusy =
                     rowAction !== undefined || confirmationPending;
                   const actionDisabled =
-                    (inFlight !== undefined ||
-                      pendingConfirmationIds.size > 0) &&
-                    !rowBusy;
+                    !actionable ||
+                    inFlight !== undefined ||
+                    pendingConfirmationIds.size > 0;
+                  const disabledReason = !actionable
+                    ? "Wait for definitions to load."
+                    : rowBusy
+                      ? "Definition action in progress."
+                      : "Another definition action is in progress.";
                   const amounts = definition.display_amounts;
                   const status = definition.paused_at ? "Paused" : "Active";
                   const actions: readonly RowAction[] = [
                     {
-                      disabled: actionDisabled || rowBusy,
-                      disabledReason: rowBusy
-                        ? "Definition action in progress."
-                        : "Another definition action is in progress.",
+                      disabled: actionDisabled,
+                      disabledReason,
                       icon: <MagicEdit aria-hidden="true" />,
                       label: "Edit definition",
                       onSelect: (opener) => onEdit(definition, opener),
                     },
                     {
-                      disabled:
-                        actionDisabled ||
-                        rowBusy ||
-                        Boolean(definition.paused_at),
+                      disabled: actionDisabled || Boolean(definition.paused_at),
                       disabledReason: definition.paused_at
                         ? "Resume the definition before confirming its next occurrence."
-                        : rowBusy
-                          ? "Definition action in progress."
-                          : "Another definition action is in progress.",
+                        : disabledReason,
                       id: "confirm-next",
                       icon: <Check aria-hidden="true" />,
                       label:
@@ -633,10 +637,8 @@ export const RecurringPageContent = ({
                       },
                     },
                     {
-                      disabled: actionDisabled || rowBusy,
-                      disabledReason: rowBusy
-                        ? "Definition action in progress."
-                        : "Another definition action is in progress.",
+                      disabled: actionDisabled,
+                      disabledReason,
                       id: "pause-resume",
                       icon: definition.paused_at ? (
                         <Play aria-hidden="true" />
@@ -673,15 +675,10 @@ export const RecurringPageContent = ({
                       },
                     },
                     {
-                      disabled:
-                        actionDisabled ||
-                        rowBusy ||
-                        Boolean(definition.paused_at),
+                      disabled: actionDisabled || Boolean(definition.paused_at),
                       disabledReason: definition.paused_at
                         ? "Resume the definition before deferring it."
-                        : rowBusy
-                          ? "Definition action in progress."
-                          : "Another definition action is in progress.",
+                        : disabledReason,
                       icon: <Calendar aria-hidden="true" />,
                       label: "Defer",
                       onSelect: (opener: HTMLElement) => {
@@ -693,10 +690,8 @@ export const RecurringPageContent = ({
                       },
                     },
                     {
-                      disabled: actionDisabled || rowBusy,
-                      disabledReason: rowBusy
-                        ? "Definition action in progress."
-                        : "Another definition action is in progress.",
+                      disabled: actionDisabled,
+                      disabledReason,
                       icon: <Close aria-hidden="true" />,
                       label: "Cancel definition",
                       onSelect: (opener) => {
@@ -724,6 +719,7 @@ export const RecurringPageContent = ({
                       {...rowProps(index, definition.recurring_definition_id)}
                       onClick={(event) => {
                         if (
+                          actionable &&
                           !isInteractiveTarget(
                             event.target,
                             event.currentTarget,
