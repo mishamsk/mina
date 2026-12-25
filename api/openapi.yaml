@@ -7900,7 +7900,7 @@ components:
         - $ref: "#/components/schemas/PageFixedLeafScope"
         - $ref: "#/components/schemas/PageFixedGroupScope"
     PageWidgetScope:
-      description: "A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind."
+      description: "A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind."
       oneOf:
         - $ref: "#/components/schemas/PageShellScope"
         - $ref: "#/components/schemas/PageURLScope"
@@ -8016,11 +8016,11 @@ components:
       description: Only an editor takes this switch. It draws its own add button by default.
     PageWidgetFill:
       type: boolean
-      description: Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+      description: Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
     PageWidgetControls:
       allOf:
         - $ref: "#/components/schemas/PageWidgetID"
-      description: The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+      description: The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
     ControlsPageWidget:
       type: object
       additionalProperties: false
@@ -8200,7 +8200,7 @@ components:
     TransactionsPageWidget:
       type: object
       additionalProperties: false
-      description: Transaction preview or full browser. Only the full browser takes `show_add`, `fill` and `controls`.
+      description: Transaction preview, browse table or full browser.
       required:
         - id
         - kind
@@ -8410,6 +8410,7 @@ components:
     TransactionsWidgetConfig:
       oneOf:
         - $ref: "#/components/schemas/TransactionsPreviewWidgetConfig"
+        - $ref: "#/components/schemas/TransactionsBrowseWidgetConfig"
         - $ref: "#/components/schemas/TransactionsFullWidgetConfig"
     TransactionsPreviewWidgetConfig:
       type: object
@@ -8777,6 +8778,44 @@ components:
         read_only:
           type: boolean
           description: Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions. Row navigation, detail and paging remain available.
+    TransactionsBrowseWidgetConfig:
+      description: "A read-only transactions table with paging and detail. Defaults apply when no list parameter is present."
+      type: object
+      additionalProperties: false
+      required:
+        - form
+      properties:
+        form:
+          type: string
+          enum:
+            - browse
+          x-enum-varnames: [TransactionsBrowseWidgetConfigFormBrowse]
+        filter:
+          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          type: string
+        transaction_class:
+          description: "Default transaction classes."
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionClass"
+        search:
+          description: "Default search text; see the transaction list `search` parameter. An empty search means no search."
+          type: string
+        sort:
+          description: "Default sort field."
+          type: string
+          enum:
+            - initiated_date
+            - created_at
+            - updated_at
+          x-enum-varnames: [TransactionsBrowseWidgetConfigSortInitiatedDate, TransactionsBrowseWidgetConfigSortCreatedAt, TransactionsBrowseWidgetConfigSortUpdatedAt]
+        sort_dir:
+          description: "Default sort direction."
+          type: string
+          enum:
+            - asc
+            - desc
+          x-enum-varnames: [TransactionsBrowseWidgetConfigSortDirAsc, TransactionsBrowseWidgetConfigSortDirDesc]
     TransactionsFullWidgetConfig:
       description: "The full transaction browser with detail and Edit mode. Fields are named as the transaction list request names them and apply only when the location carries no list parameter."
       type: object

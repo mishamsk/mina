@@ -237,7 +237,7 @@ func TestCustomPagesServeEntityRolesAsMinasDefaultsDo(t *testing.T) {
 
 	member := withPageID(t, getPage(t, client, "member", &httpclient.GetPageParams{View: &defaultView}).Definition, "custom_member")
 	requireRejections(t, client, "custom_member", []rejection{
-		{name: "Member browser off its home page", body: member, fragment: `widgets[1].config.form: must be preview on page "custom_member"`},
+		{name: "Member browser off its home page", body: member, fragment: `widgets[1].config.form: must be preview or browse on page "custom_member"`},
 	})
 	putPage(t, client, "custom_member", `{"id":"custom_member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`)
 	remapped["member"] = "custom_member"

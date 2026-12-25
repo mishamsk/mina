@@ -1603,7 +1603,7 @@ export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulseP
 export type PageScope = PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
 /**
- * A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
+ * A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
  */
 export type PageWidgetScope = PageShellScope | PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
@@ -1666,12 +1666,12 @@ export type PageWidgetShowHeader = boolean;
 export type PageWidgetShowAdd = boolean;
 
 /**
- * Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+ * Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
  */
 export type PageWidgetFill = boolean;
 
 /**
- * The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
  */
 export type PageWidgetControls = PageWidgetId;
 
@@ -1785,7 +1785,7 @@ export type MonthPulsePageWidget = {
 };
 
 /**
- * Transaction preview or full browser. Only the full browser takes `show_add`, `fill` and `controls`.
+ * Transaction preview, browse table or full browser.
  */
 export type TransactionsPageWidget = {
     id: PageWidgetId;
@@ -1909,7 +1909,7 @@ export type FlowReportWidgetConfig = {
     inflation_base_period?: string;
 };
 
-export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsFullWidgetConfig;
+export type TransactionsWidgetConfig = TransactionsPreviewWidgetConfig | TransactionsBrowseWidgetConfig | TransactionsFullWidgetConfig;
 
 /**
  * A read-only list of the newest matching lines, narrowed by the optional binding and filter. Style determines how rows are drawn and what they open.
@@ -2174,6 +2174,33 @@ export type AccountRegisterWidgetConfig = {
      * Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions. Row navigation, detail and paging remain available.
      */
     read_only?: boolean;
+};
+
+/**
+ * A read-only transactions table with paging and detail. Defaults apply when no list parameter is present.
+ */
+export type TransactionsBrowseWidgetConfig = {
+    form: 'browse';
+    /**
+     * Default transaction filter expression; see the transaction list `filter` parameter.
+     */
+    filter?: string;
+    /**
+     * Default transaction classes.
+     */
+    transaction_class?: Array<TransactionClass>;
+    /**
+     * Default search text; see the transaction list `search` parameter. An empty search means no search.
+     */
+    search?: string;
+    /**
+     * Default sort field.
+     */
+    sort?: 'initiated_date' | 'created_at' | 'updated_at';
+    /**
+     * Default sort direction.
+     */
+    sort_dir?: 'asc' | 'desc';
 };
 
 /**
@@ -2994,7 +3021,7 @@ export type LoginRequestWritable = {
 };
 
 /**
- * The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
  */
 export type PageWidgetControlsWritable = PageWidgetId;
 
