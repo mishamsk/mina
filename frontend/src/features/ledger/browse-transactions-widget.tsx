@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import type { TransactionsBrowseWidgetConfig } from "@/api";
 import { WidgetToolbar } from "@/features/app-shell";
 import type { MissingScope } from "@/features/page-scope";
+import { usePeriodWindow } from "@/features/period-control";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
+import type { InitiatedRange } from "@/models/transaction-filters";
 
 import { useReadOnlyTable, useReadOnlyTransactions } from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
@@ -15,6 +17,19 @@ import {
 } from "./transaction-browser-toolbar";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 import { useTransactionListUrl } from "./use-transaction-list-url";
+
+/** The resolved anchor is the first day of the final month or year. */
+const initiatedRange = (
+  window: NonNullable<ReturnType<typeof usePeriodWindow>["window"]>,
+): InitiatedRange => {
+  const months = window.grain === "year" ? 12 : 1;
+  const date = new Date(window.anchor_date);
+  const end = date.getUTCMonth() + months;
+  date.setUTCMonth(end, 0);
+  const to = date.toISOString().slice(0, 10);
+  date.setUTCMonth(date.getUTCMonth() + 1 - window.period_count * months, 1);
+  return { from: date.toISOString().slice(0, 10), to };
+};
 
 export const BrowseTransactionsWidget = ({
   config,
@@ -28,6 +43,27 @@ export const BrowseTransactionsWidget = ({
   const list = useTransactionListUrl(config, controls);
   const { filters, position } = list;
   const actions = list.operations();
+  const binding = usePeriodWindow(pageRead);
+  const { period, window, waiting } = binding;
+  const range = window && initiatedRange(window);
+  const selection = window && JSON.stringify(window);
+  const [previous, setPrevious] = useState({ period, selection });
+  // Rewiring starts a session. Only a change between resolved selections resets paging.
+  const resetting =
+    previous.period === period &&
+    previous.selection !== undefined &&
+    selection !== undefined &&
+    previous.selection !== selection &&
+    position.page !== 1;
+  if (
+    !resetting &&
+    (previous.period !== period || previous.selection !== selection)
+  )
+    setPrevious({ period, selection });
+  useLayoutEffect(() => {
+    if (resetting) actions.resetPage();
+  }, [actions, resetting]);
+  const enabled = list.ready && !waiting && !resetting;
   const {
     caption,
     destination,
@@ -36,13 +72,14 @@ export const BrowseTransactionsWidget = ({
     ready,
     resource,
     transactions,
-  } = useReadOnlyTransactions(resolved, filters, position, list.ready);
+  } = useReadOnlyTransactions(resolved, filters, position, enabled, range);
+  const errorMessage = waiting ? binding.errorMessage : resource.errorMessage;
   const { table, panel, onClearFilterChips } = useReadOnlyTable(
     widgetId,
     transactions,
     lookups,
     destination,
-    { filters, actions },
+    { filters, actions, range },
   );
   const [amountDisplayMode, setAmountDisplayMode] =
     useState<TransactionAmountDisplayMode>("native");
@@ -75,12 +112,12 @@ export const BrowseTransactionsWidget = ({
         <TransactionBrowser
           {...table}
           amountDisplayMode={amountDisplayMode}
-          ready={list.ready && ready}
-          loading={!list.ready || !lookups || resource.loading}
-          filterError={resource.filterError}
-          errorMessage={!transactions ? resource.errorMessage : undefined}
-          refreshErrorMessage={transactions ? resource.errorMessage : undefined}
-          onRetryRefresh={resource.retry}
+          ready={enabled && ready}
+          loading={!errorMessage && (!enabled || !lookups || resource.loading)}
+          filterError={waiting ? undefined : resource.filterError}
+          errorMessage={!transactions ? errorMessage : undefined}
+          refreshErrorMessage={transactions ? errorMessage : undefined}
+          onRetryRefresh={waiting ? binding.retry : resource.retry}
           paging={{
             widgetId,
             page: position.page,
@@ -91,7 +128,7 @@ export const BrowseTransactionsWidget = ({
           }}
         />
       ) : null}
-      {ready && lookups ? panel : null}
+      {ready && lookups && !waiting ? panel : null}
     </WidgetFrame>
   );
 };

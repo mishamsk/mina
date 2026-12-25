@@ -35,7 +35,7 @@
 | `tag_list` | Table | None | Tags |
 | `template_list` | Table | None | Templates |
 | `transactions` full | Table | None or Member | Transactions unbound, Member bound to `shell` |
-| `transactions` browse | Table | None, Account, Category, Tag or Member | — |
+| `transactions` browse | Table and `reads` | None, Account, Category, Tag or Member | — |
 | `transactions` preview | Heading | None, Account, Category, Tag or Member | — |
 | `account_register` | Heading and `fill` | Required Account | — |
 | `account_summary` | Heading | Required Account | — |

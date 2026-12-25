@@ -19,13 +19,16 @@ import { ControlsTargetContext } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
+  addRequiredInitiatedRange,
   addRequiredTransactionFilterMembership,
+  type InitiatedRange,
   transactionFilterRows,
   type TransactionFilters,
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
 
 import { useEntryRows } from "./entry-launch-context";
+import { formatInitiatedDate } from "./format";
 import { scopeEntity } from "./scope-title";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -53,6 +56,7 @@ export const useTransactionChips = (
     filters: TransactionFilters;
     actions: TransactionListActions;
     refusesMember?: boolean;
+    range?: InitiatedRange;
   },
 ) => {
   const target = useContext(ControlsTargetContext);
@@ -108,9 +112,14 @@ export const useTransactionChips = (
       return;
     }
     if (local) return local.actions.addEntity(kind, value);
+    const filters = addRequiredTransactionFilterMembership(
+      destination,
+      kind,
+      value,
+    );
     void navigate(
       previewDestination(
-        addRequiredTransactionFilterMembership(destination, kind, value),
+        list?.range ? addRequiredInitiatedRange(filters, list.range) : filters,
       ),
     );
   };
@@ -142,6 +151,7 @@ export const useReadOnlyTransactions = (
   filters: TransactionFilters,
   position: Parameters<typeof transactionListRequest>[2],
   enabled = true,
+  range?: InitiatedRange,
 ) => {
   const missing = isMissingScope(resolved);
   const scope = missing ? undefined : resolved;
@@ -149,8 +159,9 @@ export const useReadOnlyTransactions = (
   const entity = scopeEntity(scope, lookups.snapshot);
   const ready = !missing && (!scope || Boolean(entity));
   const resource = useTransactionListResource(
-    transactionListRequest(filters, scope, position),
+    transactionListRequest(filters, scope, position, range),
     enabled && ready,
+    range,
   );
   const preview = "limit" in position;
   const transactions =
@@ -169,7 +180,8 @@ export const useReadOnlyTransactions = (
         )
       : filters;
   const caption =
-    ready && (scope || (preview && filters.filterText !== undefined)) ? (
+    ready &&
+    (scope || range || (preview && filters.filterText !== undefined)) ? (
       <p
         className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
         data-testid={preview ? "transactions-preview-scope" : undefined}
@@ -185,6 +197,9 @@ export const useReadOnlyTransactions = (
             </code>
           </>
         ) : null}
+        {range
+          ? ` · ${formatInitiatedDate(range.from)} – ${formatInitiatedDate(range.to)}`
+          : null}
         {preview && filters.filterText !== undefined ? (
           <>
             {" "}

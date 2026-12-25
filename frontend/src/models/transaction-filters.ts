@@ -1350,6 +1350,34 @@ export const withoutTransactionFilterMembership = (
   );
 };
 
+export interface InitiatedRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A drill-down requires both dates even when the filter already restricts initiated. */
+export const addRequiredInitiatedRange = (
+  filters: TransactionFilters,
+  range: InitiatedRange,
+): TransactionFilters => {
+  const rows = transactionFilterRows(filters);
+  if (rows)
+    return withTransactionFilterRows(
+      filters,
+      (rows.length ? rows : [{ chips: [] }]).map(({ chips }) => ({
+        chips: [...chips, { field: "initiated", kind: "range", ...range }],
+      })),
+    );
+  return withTransactionFilterExpression(
+    filters,
+    joinedExpression("and", [
+      filters.expression,
+      term("initiated", ">=", range.from),
+      term("initiated", "<=", range.to),
+    ]),
+  );
+};
+
 /** Requires one membership in every alternative, by name, stable ID literal or group path. */
 export const addRequiredTransactionFilterMembership = (
   filters: TransactionFilters,
