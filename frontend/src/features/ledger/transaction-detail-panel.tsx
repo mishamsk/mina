@@ -15,6 +15,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -30,6 +31,7 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WidgetReadsContext } from "@/features/period-control";
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
@@ -958,6 +960,7 @@ export const TransactionDetailPanel = ({
     onClose();
   }, [onClose]);
 
+  const period = useContext(WidgetReadsContext)?.period;
   useOutsidePointerClose({
     enabled:
       !confirmDeleteOpen &&
@@ -965,7 +968,9 @@ export const TransactionDetailPanel = ({
       !confirmExpectedOpen &&
       !confirmPostOpen &&
       !deferOpen,
-    floatingOverlaySelectors,
+    floatingOverlaySelectors: period
+      ? [...floatingOverlaySelectors, `[data-widget-id="${period}"]`]
+      : floatingOverlaySelectors,
     onOutsideClose: () => {
       restoreFocusOnCloseRef.current = false;
       closePanel();

@@ -32,6 +32,20 @@ func TestFlowReportsFollowPeriodControls(t *testing.T) {
 	}
 }
 
+func TestBrowseTableFollowsPeriodControl(t *testing.T) {
+	client := apptest.New(t)
+	client.Scenario().Category("Food:Dining")
+	const page = `{"id":"custom_review","title":"Review","primary_widget":"lines","widgets":[
+		{"id":"review","kind":"period_control","config":{}},
+		{"id":"row","kind":"controls","config":{}},
+		{"id":"lines","kind":"transactions","controls":"row","reads":{"period":"review"},
+		 "scope":{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food"},
+		 "config":{"form":"browse","filter":"initiated<=+0d"}}]}`
+	putPage(t, client, "custom_review", page)
+	got := getPage(t, client, "custom_review", nil)
+	requireDefinition(t, "custom_review", got.Definition, page)
+}
+
 func TestPeriodControlRejections(t *testing.T) {
 	client := apptest.New(t)
 	const control = `{"id":"period","kind":"period_control","config":{}}`

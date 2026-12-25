@@ -68,7 +68,7 @@ var widgetKinds = map[string]*widgetKind{
 				editor: true, binds: []string{entityMember},
 			},
 			"browse": {
-				decode: decodePagedTransactionsConfig, takes: tableFields, label: "a transactions browse table",
+				decode: decodePagedTransactionsConfig, takes: slices.Concat(tableFields, []string{"reads"}), label: "a transactions browse table",
 				binds: transactionBindings,
 			},
 			"preview": {

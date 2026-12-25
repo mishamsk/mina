@@ -1,6 +1,9 @@
+import { useState } from "react";
+
 import { apiErrorMessage, fetchTransactionPage } from "@/api";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
+  type InitiatedRange,
   type TransactionFilters,
   transactionFilterScopeTerm,
 } from "@/models/transaction-filters";
@@ -26,13 +29,19 @@ export const transactionListRequest = (
   { classes, search, filterText, expression }: TransactionFilters,
   scope: ResolvedScope | undefined,
   position: Position | { limit: number },
+  range?: InitiatedRange,
 ) => {
-  if (filterText !== undefined && !expression) return;
+  if ((scope || range) && filterText !== undefined && !expression) return;
   const preview = "limit" in position;
   const filter =
     filterText ?? (preview && scope ? "not lifecycle:expected" : undefined);
-  const term = scope && transactionFilterScopeTerm(scope);
-  const scoped = term && filter ? `${term} and (${filter})` : (term ?? filter);
+  const terms = [
+    scope && transactionFilterScopeTerm(scope),
+    range && `initiated>=${range.from}`,
+    range && `initiated<=${range.to}`,
+  ].filter(Boolean);
+  if (terms.length && filter) terms.push(`(${filter})`);
+  const scoped = terms.length ? terms.join(" and ") : filter;
   return {
     filters: { classes, search, filterText: scoped },
     includeExpectedByDefault: scoped === undefined && !preview,
@@ -51,6 +60,7 @@ export const transactionListRequest = (
 export const useTransactionListResource = (
   request: ReturnType<typeof transactionListRequest>,
   enabled: boolean,
+  range?: InitiatedRange,
 ) => {
   const { snapshot, key, loading, errorMessage, retry } = useListResource(
     "transactionList",
@@ -66,9 +76,14 @@ export const useTransactionListResource = (
     (snapshot) => snapshot.transactions.length > 0,
     enabled && !!request,
   );
+  // The list holds the last settled rows during paging. Never carry those across windows.
+  const dates = range && `${range.from}/${range.to}`;
+  const [settledDates, setSettledDates] = useState(dates);
+  if (!loading && dates !== settledDates) setSettledDates(dates);
+  const matching = snapshot?.key === key;
   return {
-    snapshot,
-    matching: snapshot?.key === key,
+    snapshot: matching || dates === settledDates ? snapshot : undefined,
+    matching,
     loading,
     errorMessage,
     retry,

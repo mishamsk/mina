@@ -3755,7 +3755,7 @@ type FlowReportPageWidget struct {
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
-	// Reads The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+	// Reads The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
 	Reads *PageWidgetReads `json:"reads,omitempty"`
 
 	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
@@ -4596,7 +4596,7 @@ type PageWidgetFill = bool
 // PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
 type PageWidgetID = string
 
-// PageWidgetReads The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+// PageWidgetReads The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
 type PageWidgetReads struct {
 	// Period Unique within the page; keys the widget's state, URL parameters and notices.
 	Period PageWidgetID `json:"period"`
@@ -4619,7 +4619,7 @@ type PageWidgetTitle = string
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
 type PageWidgetWidth string
 
-// PeriodControlPageWidget Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+// PeriodControlPageWidget Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
 type PeriodControlPageWidget struct {
 	Area *PeriodControlPageWidgetArea `json:"area,omitempty"`
 
@@ -5448,7 +5448,7 @@ type TransactionsFullWidgetConfigSort string
 // TransactionsFullWidgetConfigSortDir Default sort direction.
 type TransactionsFullWidgetConfigSortDir string
 
-// TransactionsPageWidget Transaction preview, browse table or full browser.
+// TransactionsPageWidget Transaction preview, browse table or full browser. Only the browse form accepts reads.
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
 
@@ -5461,6 +5461,9 @@ type TransactionsPageWidget struct {
 	// Id Unique within the page; keys the widget's state, URL parameters and notices.
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
+
+	// Reads The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
+	Reads *PageWidgetReads `json:"reads,omitempty"`
 
 	// Scope A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` preview of either style or browse table may bind an Account, Category, Tag or Member. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind.
 	Scope *PageWidgetScope `json:"scope,omitempty"`

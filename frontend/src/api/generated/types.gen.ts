@@ -1748,7 +1748,7 @@ export type PageLinkActionTarget = {
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+ * Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
  */
 export type PeriodControlPageWidget = {
     id: PageWidgetId;
@@ -1776,7 +1776,7 @@ export type PeriodControlWidgetConfig = {
 };
 
 /**
- * The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+ * The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
  */
 export type PageWidgetReads = {
     period: PageWidgetId;
@@ -1821,7 +1821,7 @@ export type MonthPulsePageWidget = {
 };
 
 /**
- * Transaction preview, browse table or full browser.
+ * Transaction preview, browse table or full browser. Only the browse form accepts reads.
  */
 export type TransactionsPageWidget = {
     id: PageWidgetId;
@@ -1833,6 +1833,7 @@ export type TransactionsPageWidget = {
     fill?: PageWidgetFill;
     controls?: PageWidgetControls;
     scope?: PageWidgetScope;
+    reads?: PageWidgetReads;
     config: TransactionsWidgetConfig;
 };
 

@@ -145,8 +145,12 @@ export const useTransactionListUrl = (
     historical?: boolean;
     pagingDisabledReason?: string;
   }) => {
-    const write = (next: URLSearchParams, paging = false) => {
+    const write = (
+      next: URLSearchParams,
+      change: "list" | "page" | "resetPage" = "list",
+    ) => {
       if (!ready) return;
+      const paging = change === "page";
       if (!paging) {
         editor?.cancelDateJump();
         next.set("page", "1");
@@ -157,7 +161,10 @@ export const useTransactionListUrl = (
       for (const key of names) target.delete(key);
       for (const [key, value] of owned(next)) target.append(key, value);
       // Commit the requested page before another click reads the footer.
-      pushTransactionList(target, setParams, { flushSync: paging });
+      pushTransactionList(target, setParams, {
+        flushSync: paging,
+        replace: change === "resetPage",
+      });
     };
     const current = () => owned(currentParams());
     const canChange = () => ready && (!editor || editor.canChangeList());
@@ -180,6 +187,11 @@ export const useTransactionListUrl = (
     };
     return {
       canChange,
+      resetPage: () => {
+        const next = current();
+        if (canChange() && readTransactionPageFromSearchParams(next).page !== 1)
+          write(next, "resetPage");
+      },
       addEntity: (kind: "category" | "tag" | "member", value: string) =>
         updateFilters(
           addTransactionFilterMembership(readFilters(current()), kind, value),
@@ -204,7 +216,7 @@ export const useTransactionListUrl = (
         const next = current();
         next.set("page", String(page));
         next.set("pageSize", String(pageSize));
-        write(next, true);
+        write(next, "page");
       },
       onPageSizeChange: (size: number) => {
         if (!canChange()) return;

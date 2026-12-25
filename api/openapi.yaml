@@ -8127,7 +8127,7 @@ components:
     PeriodControlPageWidget:
       type: object
       additionalProperties: false
-      description: Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one report must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+      description: Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
       required:
         - id
         - kind
@@ -8170,7 +8170,7 @@ components:
     PageWidgetReads:
       type: object
       additionalProperties: false
-      description: The period control on this page that supplies the window instead of an inline control. Omit grain, period_count and anchor_date from the report config.
+      description: The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
       required: [period]
       properties:
         period:
@@ -8254,7 +8254,7 @@ components:
     TransactionsPageWidget:
       type: object
       additionalProperties: false
-      description: Transaction preview, browse table or full browser.
+      description: Transaction preview, browse table or full browser. Only the browse form accepts reads.
       required:
         - id
         - kind
@@ -8281,6 +8281,8 @@ components:
           $ref: "#/components/schemas/PageWidgetControls"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
+        reads:
+          $ref: "#/components/schemas/PageWidgetReads"
         config:
           $ref: "#/components/schemas/TransactionsWidgetConfig"
     SQLPageWidget:
