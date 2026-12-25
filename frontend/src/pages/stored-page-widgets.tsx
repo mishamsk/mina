@@ -29,25 +29,21 @@ export const useBrowserPageDefinition = (
   owner: AddressOwner | undefined,
 ) => {
   const location = useLocation();
-  // Opening or dismissing detail and entry stays within the same bare visit.
-  const [mount] = useState(location.key);
   const params = new URLSearchParams(location.search);
   const bare =
-    !owner ||
-    (owner.wait === "visit" && !owner.params.some((key) => params.has(key)));
-  const [visit, setVisit] = useState(bare ? location : undefined);
+    owner?.wait === "visit" && !owner.params.some((key) => params.has(key));
+  const wait = owner?.wait === "mount" || bare;
+  const [visit, setVisit] = useState(!owner || wait ? location : undefined);
   const navigation = useNavigationType();
+  // Opening or dismissing detail and entry stays within the same bare visit.
   const reselected =
     bare &&
     location !== visit &&
     ((navigation === NavigationType.Push && !location.search) ||
       (visit !== undefined && leavesPageInstance(visit, location)));
-  if (bare !== Boolean(visit) || reselected)
-    setVisit(bare ? location : undefined);
-  return usePageDefinition(
-    pageRead,
-    owner?.wait === "mount" ? mount : visit?.key,
-  );
+  if (owner && (wait !== Boolean(visit) || reselected))
+    setVisit(wait ? location : undefined);
+  return usePageDefinition(pageRead, visit?.key);
 };
 
 /**

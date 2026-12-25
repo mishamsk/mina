@@ -9,9 +9,9 @@ import {
 } from "@/store";
 
 /** Keep the published object stable while mounted widgets contribute Entry rows to it. */
-export const usePageInstance = (page: PageInstance | "status" | "settings") => {
+export const usePageInstance = (page?: PageInstance) => {
   const location = useLocation();
-  const showing = typeof page === "string" ? resolvePage(location) : page;
+  const showing = page ?? resolvePage(location);
   const [instance, setInstance] = useState(showing);
   if (instance.key !== showing.key) setInstance(showing);
   useLayoutEffect(() => {
