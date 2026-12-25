@@ -10,16 +10,41 @@
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and keeps that row with the decoded config for placement, header actions and profiles.
-- Editability follows the kind and form: the six management lists and the full browser are editors. A page holds at most one, and it is the page's primary. `editorHomes` is the one rule keyed by page ID: Transactions holds exactly one unbound full browser, each list page its management list and Member a full browser bound to `shell`, and an editor sits on no other page. Past that and a nonempty `widgets`, a page requires no particular widget, primary or width; `fill` still needs full width.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget.
 - Profiles report a page's declared scope and editor for the shell's page roles, from the same decoder, for every current page, a built-in default and a prepared write; writes are prepared, then stored, so the shell checks the candidate in between. Pages names no role.
-- Widget switches are checked against each widget's decoded kind and form, and the header after placement: only a management list on the page offers `create`, and `entity_title` and `{id}` links need a page scope, `{id}` one naming a leaf or member. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host. Every kind takes an optional plain-text `title` replacing its own heading, except the `divider`, which takes no title or switches.
+- The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.
 - Markdown text is checked only for being nonblank and is never parsed or sanitized here; the browser's Markdown widget owns safe rendering.
-- Scope is declared, never inferred from IDs: any page declares no scope, one fixed entity or one read from the URL, and the shell's page roles reject a write that leaves a role without its scope. On every page a widget binds nothing, `shell`, which resolves to the page scope and needs one, a fixed entity or a URL input; it follows the page when it binds `shell` and the page's scope comes from the URL. A kind takes the scope its binding resolves to when its `widgetKinds` row's `binds` names the entity kind, or its `inherits` does and the widget follows the page: previews take an Account, Category, Tag or Member; account widgets take an Account, always bind one and write only when they follow the page, otherwise needing `read_only` true; flow reports take a Category or Tag only by following the page, since their selectors fix a selection; a full browser takes no scope or a Member; other kinds take none. Group URL inputs on one page, its own scope included, read the shared `prefix` key, so they must name one entity kind. The resolved scope drives config checks, so a Category leaf needs the Accounts breakdown, a Category group names child categories by group and child path, and a Member browser rejects member filter terms.
 - A fixed scope is a reference checked like configuration: a leaf or member by ID, a group by path at or under. A page scope problem is reported at `scope.*` on save and as a `scope` notice on every widget that inherits it.
 - Writes check references while holding the shared reference lease through the upsert, and reject the first unresolved one by indexed field. Reads and validation report each distinct problem once per widget and field as notices and warnings without changing the document.
-- References use IDs, exact names, or at-or-under paths per [hierarchy semantics](../../../docs/hierarchy-semantics.md); filter terms come from the transaction DSL parser, and flow-report checks come from `dataaggregates`, and saved previews take 1–8 rows; a `table` preview needs a scope resolving to a Category or Tag and takes no filter. Only unbound flow reports accept selectors. Saved chart exclusions match the breakdown independently of rank or membership. A single included Category path accepts both IDs and immediate child paths.
+- References use IDs, exact names, or at-or-under paths per [hierarchy semantics](../../../docs/hierarchy-semantics.md). Filter terms come from the transaction DSL parser and flow-report checks from `dataaggregates`. Saved previews take 1–8 rows. Saved chart exclusions match the breakdown independently of rank or membership. A single included Category path accepts both IDs and immediate child paths.
 - A future anchor date is rejected only on save; the omitted CPI base is never written, so it keeps following the latest published month.
+
+### Widget binding and placement
+
+- A page may declare a fixed entity or read one from its address. An omitted widget binding uses the kind's default. A widget can bind its own fixed or URL entity or inherit the declared page scope with `shell`. It follows the page only when it binds `shell` and the page reads its scope from the URL. Group URL inputs share `prefix` and must name the same entity kind.
+- A page needs at least one widget. Only the pages in `editorHomes` hold an editor, exactly one as `primary_widget`. Other widgets can sit on any page.
+- Heading fields are `title` and `show_header`. Table fields add `show_add`, `fill` and `controls`. Filling requires full width. Only management lists offer the header's `create` command.
+
+| Widget | Optional fields | Binding | Editor home |
+| --- | --- | --- | --- |
+| `account_list` | Table | None | Accounts |
+| `category_list` | Table | None | Categories |
+| `member_list` | Table | None | Members |
+| `recurring_list` | Table | None | Recurring |
+| `tag_list` | Table | None | Tags |
+| `template_list` | Table | None | Templates |
+| `transactions` full | Table | None or Member | Transactions unbound, Member bound to `shell` |
+| `transactions` preview | Heading | None, Account, Category, Tag or Member | — |
+| `account_register` | Heading and `fill` | Required Account | — |
+| `account_summary` | Heading | Required Account | — |
+| `controls` | Heading and `area` | None | — |
+| `divider` | None | None | — |
+| `flow_report` | Heading | None or follow the page's Category or Tag | — |
+| `balances`, `markdown`, `month_pulse`, `sql` | Heading | None | — |
+
+- Account summaries and registers require `config.read_only` true unless they follow the page.
+- A `table` preview requires a Category or Tag and takes no filter. A full browser bound to a Member rejects member filter terms.
+- Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 
