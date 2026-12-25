@@ -102,7 +102,6 @@ export {
 export { refreshTransactionPreviews } from "./use-transaction-preview-resource";
 export {
   invalidateAccountRegistersForTransaction,
-  invalidateReferencePagesAfterTransactionMutation,
   invalidateTransactionsForRecurringDefinitionMutation,
   jumpToTransactionDatePage,
   refreshLedgerLookups,

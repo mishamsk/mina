@@ -25,7 +25,6 @@ import { AccountsToolbar } from "./accounts-toolbar";
 import { AccountsTree } from "./accounts-tree";
 import {
   refreshAccountsAfterMutation,
-  refreshAccountsPage,
   useAccountsResource,
 } from "./use-accounts-resource";
 
@@ -148,10 +147,12 @@ export const AccountListWidget = ({
   };
 
   const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+    accountsPage.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+      }));
+    });
   };
 
   const toolbar = (
@@ -177,7 +178,7 @@ export const AccountListWidget = ({
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       <AccountsTree
         focusIdentity={JSON.stringify(config)}
-        resultReady={accountsPage.resultReady}
+        whenSettled={accountsPage.whenSettled}
         accounts={accountsPage.snapshot?.accounts}
         balances={accountsPage.snapshot?.balances}
         errorMessage={accountsPage.errorMessage}
@@ -191,9 +192,7 @@ export const AccountListWidget = ({
         onEditAccount={openEditPanel}
         onNotice={showNotice}
         onRestructurePath={openRestructureDialog}
-        onRetry={() => {
-          void refreshAccountsPage();
-        }}
+        onRetry={accountsPage.retry}
       />
       <Toast
         key={notice?.id ?? "empty"}

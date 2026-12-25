@@ -42,7 +42,6 @@ import {
   getPendingPostedRecurringDefinitionConfirmationIds,
   invalidateRecurringDefinitionMutationCaches,
   refreshAfterRecurringDefinitionConfirmation,
-  refreshMountedRecurringDefinitions,
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
 import type { TransactionFilters } from "@/models/transaction-filters";
@@ -54,6 +53,7 @@ import {
   freshTransactionPage,
   getTransactionsSnapshot,
   invalidateTransactionPages,
+  refreshManagementLists,
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
   transactionEntryWillOpenEvent,
@@ -704,9 +704,7 @@ export const useTransactionBrowserPage = ({
         let refreshedTransactions: readonly Transaction[];
         try {
           [, refreshedTransactions] = await Promise.all([
-            refreshAfterRecurringDefinitionConfirmation(
-              refreshMountedRecurringDefinitions,
-            ),
+            refreshAfterRecurringDefinitionConfirmation(),
             refreshTransactionPagePreservingSnapshot(displayedPageParams),
           ]);
         } catch {
@@ -783,7 +781,7 @@ export const useTransactionBrowserPage = ({
       let refreshedTransactions: readonly Transaction[];
       try {
         [, refreshedTransactions] = await Promise.all([
-          refreshMountedRecurringDefinitions(),
+          refreshManagementLists(),
           refreshTransactionPagePreservingSnapshot(displayedPageParams),
         ]);
       } catch {

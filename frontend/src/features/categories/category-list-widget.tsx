@@ -119,11 +119,13 @@ export const CategoryListWidget = ({
   };
 
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-      tone,
-    }));
+    categoriesPage.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+        tone,
+      }));
+    });
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -180,9 +182,7 @@ export const CategoryListWidget = ({
     if (result.data) {
       closeRestructureDialog();
       await refreshCategoriesAfterMutation({ bulk: true });
-      if (categoriesPage.isCurrent()) {
-        showNotice(movedCategoryMessage(result.data.moved_count));
-      }
+      showNotice(movedCategoryMessage(result.data.moved_count));
       return;
     }
 

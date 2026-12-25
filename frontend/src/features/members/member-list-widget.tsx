@@ -55,10 +55,12 @@ export const MemberListWidget = ({
     (openedMember?.member_id === selectedMemberId ? openedMember : undefined);
 
   const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+    membersPage.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+      }));
+    });
   };
 
   const openCreatePanel = (opener: HTMLElement) => {

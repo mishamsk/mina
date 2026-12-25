@@ -113,7 +113,9 @@ export const CategoriesPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        categoriesPage.whenSettled(() =>
+          restoreOverlayOpener(deleteTarget.opener),
+        );
       });
       return;
     }
@@ -135,9 +137,6 @@ export const CategoriesPageContent = ({
       return;
     }
     await refreshCategoriesAfterMutation();
-    if (!categoriesPage.isCurrent()) {
-      return;
-    }
     onNotice(result.data.is_hidden ? "Category hidden." : "Category unhidden.");
   };
 
@@ -160,9 +159,6 @@ export const CategoriesPageContent = ({
         return;
       }
       await refreshCategoriesAfterMutation();
-      if (!categoriesPage.isCurrent()) {
-        return;
-      }
       onNotice(
         result.data.is_featured ? "Category featured." : "Category unfeatured.",
       );
@@ -185,9 +181,6 @@ export const CategoriesPageContent = ({
       return;
     }
     await refreshCategoriesAfterMutation({ bulk: true });
-    if (!categoriesPage.isCurrent()) {
-      return;
-    }
     onNotice(
       group.is_hidden ? "Category group unhidden." : "Category group hidden.",
     );
@@ -308,9 +301,7 @@ export const CategoriesPageContent = ({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              categoriesPage.retry();
-            }}
+            onClick={categoriesPage.retry}
           >
             Retry
           </Button>
@@ -336,9 +327,7 @@ export const CategoriesPageContent = ({
         leaves={categoriesPage.snapshot?.categories}
         loading={categoriesPage.loading}
         loadErrorTitle="Categories could not be loaded."
-        onRetry={() => {
-          categoriesPage.retry();
-        }}
+        onRetry={categoriesPage.retry}
         rowHref={(row) =>
           row.leaf
             ? `/categories/${row.leaf.category_id}`

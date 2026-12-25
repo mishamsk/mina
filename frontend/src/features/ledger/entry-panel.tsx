@@ -79,7 +79,6 @@ import {
 } from "@/store";
 import {
   getTransactionEntryPanelSnapshot,
-  invalidateAccountsPage,
   invalidateTransactionPagesPreservingSnapshots,
   openTransactionEntryLaunch,
   refreshManagementLists,
@@ -3684,7 +3683,6 @@ export const EntryPanel = ({
         (account) => account.account_id,
       ),
     }));
-    invalidateAccountsPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.account_id);
   };

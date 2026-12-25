@@ -17,7 +17,6 @@ import {
   getTransactionsSnapshot,
   invalidateAccountHeader,
   invalidateAccountRegisterPages,
-  invalidateAccountsPage,
   invalidateAccountTransactionCache,
   invalidateGroupRegisterPages,
   invalidateTransactionPages,
@@ -480,11 +479,6 @@ export const invalidateTransactionsForRecurringDefinitionMutation =
     window.dispatchEvent(new Event(recurringDefinitionMutationEvent));
   };
 
-export const invalidateReferencePagesAfterTransactionMutation = (): void => {
-  invalidateAccountsPage();
-  void refreshManagementLists();
-};
-
 export const invalidateAccountRegistersForTransaction = (
   transaction: Transaction,
   previousTransactions: readonly Transaction[] = [],
@@ -515,7 +509,7 @@ export const refreshTransactionPageAfterSave = async (
       "background" | "blocking" | "blocking-preserving";
   } = {},
 ): Promise<boolean> => {
-  invalidateReferencePagesAfterTransactionMutation();
+  void refreshManagementLists();
   if (transaction) {
     invalidateAccountRegistersForTransaction(transaction, previousTransactions);
   }
@@ -592,7 +586,7 @@ export const publishTransactionConflictWinner = (
   ) {
     return false;
   }
-  invalidateReferencePagesAfterTransactionMutation();
+  void refreshManagementLists();
   invalidateAccountRegistersForTransaction(transaction, [previousTransaction]);
   updateDisplayedTransactionPage(params, transaction);
   void Promise.all([refreshFeaturedBalances(), refreshOverview()]);
@@ -638,7 +632,7 @@ export const refreshViewsAfterEntrySave = async (
     return refresh;
   }
 
-  invalidateReferencePagesAfterTransactionMutation();
+  void refreshManagementLists();
   invalidateAccountRegistersForTransaction(transaction, previousTransactions);
   retainAccountTransactionSnapshot();
   cancelAllPageRefreshCallbacks();
@@ -652,7 +646,7 @@ export const refreshTransactionPageAfterEditModeSave = async (
   transactions: readonly Transaction[],
   additionalAccountIds: readonly number[] = [],
 ): Promise<BackgroundPageRefresh> => {
-  invalidateReferencePagesAfterTransactionMutation();
+  void refreshManagementLists();
   markOtherTransactionPagesStale(params);
   for (const transaction of transactions) {
     invalidateAccountRegistersForTransaction(transaction);
