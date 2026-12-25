@@ -22,28 +22,8 @@ export const defaultTransactionPageSize = 50;
 export const transactionPageSizeOptions = [25, 50, 100] as const;
 export const transactionPageSizes = new Set<number>(transactionPageSizeOptions);
 
-const filterParamNames = [
-  "account",
-  "amountMax",
-  "amountMin",
-  "amountUsdMax",
-  "amountUsdMin",
-  "category",
-  "categoryPrefix",
-  "class",
-  "currency",
-  "filter",
-  "lifecycle",
-  "initiatedFrom",
-  "initiatedTo",
-  "member",
-  "q",
-  "role",
-  "shape",
-  "settlement",
-  "tag",
-  "tagPrefix",
-] as const;
+/** The parameters the browser's filter writes set; every other parameter, such as a URL input, stays. */
+const filterParamNames = ["class", "filter", "q"] as const;
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -3,7 +3,11 @@ import { Reload } from "pixelarticons/react";
 import type { HouseholdFlowDataset } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isMissingScope, useBoundScope } from "@/features/page-scope";
+import {
+  isMissingScope,
+  MissingScopeNotice,
+  useBoundScope,
+} from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type {
@@ -51,7 +55,10 @@ export const FlowReportSkeleton = ({
   </div>
 );
 
-/** The household or selection report, or with a binding the Category or Tag it resolves to; unresolved, it renders nothing. */
+/**
+ * The household or selection report, or with a binding the Category or Tag it resolves to; one missing its URL input
+ * shows the notice naming that input.
+ */
 export const FlowReportWidget = ({
   config,
   pageId,
@@ -59,12 +66,12 @@ export const FlowReportWidget = ({
   widgetId,
 }: WidgetProps<FlowReportWidgetConfig>) => {
   const bound = useBoundScope(scope);
-  const entity = isMissingScope(bound) ? undefined : bound;
-  if (scope && !entity) return null;
+  if (isMissingScope(bound)) return <MissingScopeNotice scope={bound} />;
+  if (scope && !bound) return null;
   return (
     <HouseholdFlowWidget
       config={config}
-      entity={entity}
+      entity={bound}
       widgetKey={widgetStateKey(pageId, widgetId)}
     />
   );

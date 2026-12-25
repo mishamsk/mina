@@ -6,16 +6,16 @@
 
 ## Implicit Contracts
 
-- Only root resolves the household destination. Matched routes update the bookmark on navigation and persisted browser history restores. Only decoded scope and list parameters survive, including the standard URL input keys of Overview and custom pages, excluding overlays, fragments and Status state.
+- Only root resolves the household destination. Matched routes update the bookmark on navigation and persisted browser history restores. Only decoded scope and list parameters survive, including the standard URL input keys on every route, a group route's `prefix` once, excluding overlays, fragments and Status state.
 
 - `page-shell` frames Overview, Transactions, custom pages, the six list pages and the Account and Account group pages. `StoredPage` shows the definition read's skeleton, failed read with Retry, or deleted page with a link back to Overview, then the widgets with their notices. The definition's title replaces the route's fallback once loaded, verbatim when stored. A loaded definition with a `fill` widget takes the roomy screen-height frame; otherwise, and while loading, the page scrolls as a document. Header-area widgets render in the toolbar row through a second host sharing the page's controls registry; a route may reserve that row while the definition loads. `PageShell` frames a route's content without a definition, such as an invalid-address message. Routes keep their definition read and policy and address validation; built-in routes reserve the eyebrow line while it loads.
 - Every route that reads a definition draws its `header`; `StoredPage` also owns the create commands its widgets register and, with `entity_title`, titles the page by its effective scope.
-- Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. Detail headers show the entity's identity while the definition asks for an entity title, and give a link's `{id}` the route's entity ID.
+- Detail routes validate IDs or trimmed group prefixes and pass their entity to `StoredPage`, which uses it only as the value of a declared URL scope of its entity kind and leaf or group; the declared scope decides the effective shell scope, resolved once for the entity title, a link's `{id}` and both hosts.
 - Account and group routes give `StoredPage` their validated ID or prefix as its entity, keyed by it so another account or group remounts the header and widgets, and reserve their default summary and register while definitions load.
 - Category, Tag and Member routes only validate the address and render `StoredPage` with its entity, keyed by it; they read no overview or Member and gate no widget.
 
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.
-- Overview and custom pages (`/pages/:pageId`) render through `StoredPage` and let their widgets read URL inputs from standard query keys; the definition supplies the title and header, and loading shows skeletons rather than a default.
+- Overview and custom pages (`/pages/:pageId`) render through `StoredPage`; the definition supplies the title and header, and loading shows skeletons rather than a default.
 - Accounts, Categories, Members, Recurring, Tags and Templates render through `StoredPage` and reserve the roomy toolbar while the definition loads. Native management lists keep control edits explicit while cached defaults refresh.
 - Transactions renders through `StoredPage` with its own read policy; its browser's frame carries the detail restore marker that entry seeding reads.
 - Native routes read their definition through `page-definitions`; headers render before it loads. Transactions and Member keep the browser mounted and defer bare-URL prefill and list reads until the definition refreshes. Overlay changes stay within the same list visit.

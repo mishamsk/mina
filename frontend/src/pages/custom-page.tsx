@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 
 import { usePageDefinition } from "@/features/page-definitions";
-import { UrlInputsContext } from "@/features/page-scope";
 
 import { StoredPage } from "./page-shell";
 
@@ -27,15 +26,13 @@ const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
   const page = usePageDefinition(pageId);
 
   return (
-    <UrlInputsContext value>
-      <StoredPage
-        resource={page}
-        fallbackTitle="Page"
-        missingTitle="Page not found"
-        titleClassName="wrap-anywhere normal-case!"
-        titleId="custom-page-title"
-        titleRef={heading}
-      />
-    </UrlInputsContext>
+    <StoredPage
+      resource={page}
+      fallbackTitle="Page"
+      missingTitle="Page not found"
+      titleClassName="wrap-anywhere normal-case!"
+      titleId="custom-page-title"
+      titleRef={heading}
+    />
   );
 };

@@ -209,8 +209,7 @@ export const fillsScreen = (definition: PageDefinition): boolean =>
 
 /**
  * Renders a page definition's widgets in order, laid out from their width hints, with each widget's reference notices
- * above it. Tells them which widget is primary and what the shell scope is: the route's effective scope when given,
- * otherwise the declared one.
+ * above it. Tells them which widget is primary and what the page's effective shell scope is.
  */
 export const WidgetHost = ({
   area,
@@ -222,6 +221,7 @@ export const WidgetHost = ({
   readonly area?: "header";
   readonly definition: PageDefinition;
   readonly notices?: readonly PageNotice[];
+  /** The page's effective shell scope; none when the page declares none. */
   readonly shellScope?: PageScope;
 }) => {
   const ownRegistry = useControlsTargets();
@@ -234,7 +234,7 @@ export const WidgetHost = ({
   return (
     <ControlsTargetsContext value={registry}>
       <PrimaryWidgetContext value={definition.primary_widget}>
-        <ShellScopeContext value={shellScope ?? definition.scope}>
+        <ShellScopeContext value={shellScope}>
           <WidgetRows
             notices={notices}
             page={page}
