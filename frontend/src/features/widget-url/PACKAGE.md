@@ -9,7 +9,7 @@
 - The host supplies `PrimaryWidgetContext` for detail keys. Bound controls take the resolved entity from `useBoundScope`, including a missing input.
 - Kinds pass canonical values and defaults, element order included, and own normalization and clear encodings, such as one empty value for a cleared selection or search; there is no universal empty-value rule.
 - During a native list definition refresh, `WidgetDefaultsPendingContext` keeps control edits explicit, even clears matching the cached default. Once fresh, writes omit defaults as usual.
-- Updaters and delayed handlers read live parameters. Address writes preserve the fragment and follow the caller's push or replace choice. Session writes belong to the captured session even when another session reuses its widget id and entity.
+- Updaters and delayed handlers read live parameters. Address writes preserve the fragment and follow the caller's push or replace choice. Pass `flushSync: true` to commit the address before the next interaction reads the controls. Session writes are synchronous and belong to the captured session even when another session reuses its widget id and entity.
 - Definition publication retires sessions even for removed widgets that cannot observe the change themselves. Unmounting alone leaves the session intact.
 
 ## Boundaries

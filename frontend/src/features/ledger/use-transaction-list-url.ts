@@ -156,7 +156,8 @@ export const useTransactionListUrl = (
       const target = currentParams();
       for (const key of names) target.delete(key);
       for (const [key, value] of owned(next)) target.append(key, value);
-      pushTransactionList(target, setParams);
+      // Commit the requested page before another click reads the footer.
+      pushTransactionList(target, setParams, { flushSync: paging });
     };
     const current = () => owned(currentParams());
     const canChange = () => ready && (!editor || editor.canChangeList());

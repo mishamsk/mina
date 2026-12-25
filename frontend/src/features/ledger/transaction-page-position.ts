@@ -146,6 +146,7 @@ export const transactionDetailParams = (params: URLSearchParams) =>
 export const pushTransactionList = (
   next: URLSearchParams,
   setSearchParams: WidgetControls["setParams"],
+  options?: { flushSync: boolean },
 ) => {
   const details = transactionDetailParams(next);
   if (next.has("entry") || details.length) {
@@ -154,7 +155,7 @@ export const pushTransactionList = (
     for (const [key] of details) background.delete(key);
     setSearchParams(background, { replace: true });
   }
-  setSearchParams(next);
+  setSearchParams(next, options);
 };
 
 export const writeTransactionFiltersToSearchParams = (
