@@ -24,7 +24,10 @@ import {
 } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
-import { captureTransactionEntryLaunchContext } from "./entry-launch-context";
+import {
+  captureTransactionEntryLaunchContext,
+  useEntryRows,
+} from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -278,7 +281,10 @@ export const TransactionsBrowserWidget = ({
     ],
   );
 
-  if (memberLookup.notFound || memberLookup.errorMessage !== undefined)
+  const memberUnavailable =
+    memberLookup.notFound || memberLookup.errorMessage !== undefined;
+  useEntryRows(memberUnavailable ? undefined : browser.transactions);
+  if (memberUnavailable)
     return (
       <WidgetFrame
         title="Transactions"

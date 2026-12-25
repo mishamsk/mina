@@ -22,6 +22,7 @@ import {
   withTransactionFilterEntityScope,
 } from "@/models/transaction-filters";
 
+import { useEntryRows } from "./entry-launch-context";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
@@ -55,6 +56,7 @@ export const ReportPreview = ({
     () => snapshot?.transactions?.slice(0, limit),
     [snapshot?.transactions, limit],
   );
+  useEntryRows(transactions);
   const scope = snapshot?.scope;
   const filters = scope
     ? withTransactionFilterEntityScope(

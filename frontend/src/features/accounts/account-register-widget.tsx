@@ -23,6 +23,7 @@ import {
   useLedgerLookupsResource,
   writeTransactionFiltersToSearchParams,
 } from "@/features/ledger";
+import { useEntryRows } from "@/features/ledger/entry-launch-context";
 import {
   isMissingScope,
   MissingScopeNotice,
@@ -226,6 +227,9 @@ const Register = ({
     [resource.lookups.snapshot],
   );
   const registerSnapshot = resource.register.displayedSnapshot;
+  useEntryRows(
+    resource.register.errorMessage ? undefined : registerSnapshot?.records,
+  );
   const pageCount =
     registerSnapshot?.totalCount === undefined
       ? 1

@@ -1,139 +1,76 @@
-import { currentStoredPageId } from "@/features/page-definitions";
+import { useContext, useEffect } from "react";
+
+import type { JournalRecord, Transaction } from "@/api";
+import { WidgetIdContext } from "@/features/overlay-focus";
 import {
   getAccountsSnapshot,
+  getPageInstance,
   getPagesSnapshot,
-  getTransactionsSnapshot,
+  type PageInstance,
   type TransactionEntryLaunchContext,
   type TransactionEntryRecentTransaction,
 } from "@/store";
 import { localTodayISODate } from "@/utils/date";
 
-import {
-  readLiveSearchParams,
-  readTransactionAnchorDateFromSearchParams,
-} from "./transaction-page-position";
-import { loadedPagePreviewTransactions } from "./use-transaction-preview-resource";
+import { readTransactionAnchorDateFromSearchParams } from "./transaction-page-position";
 
-const currentRegisterRecords = () => {
-  const accountsSnapshot = getAccountsSnapshot();
-  const registerPages = Object.values(accountsSnapshot.registerPages);
-  const pathname = window.location.pathname.replace(/\/+$/, "");
-  if (pathname === "/accounts/group") {
-    const prefix = new URLSearchParams(window.location.search)
-      .get("prefix")
-      ?.trim();
-    return {
-      accountsSnapshot,
-      records: prefix
-        ? registerPages.flatMap((page) =>
-            "accountFqnPrefix" in page.params &&
-            page.params.accountFqnPrefix === prefix
-              ? page.records
-              : [],
-          )
-        : [],
+type Rows = readonly Transaction[] | readonly JournalRecord[];
+const displayed = new WeakMap<PageInstance, Map<string, Rows>>();
+
+/** The route publishes its instance in a layout effect, before these rows register. */
+export const useEntryRows = (rows: Rows | undefined) => {
+  const widgetId = useContext(WidgetIdContext);
+  useEffect(() => {
+    const page = getPageInstance();
+    if (!page || !widgetId || !rows?.length) return;
+    const widgets = displayed.get(page) ?? new Map<string, Rows>();
+    displayed.set(page, widgets);
+    widgets.set(widgetId, rows);
+    return () => {
+      widgets.delete(widgetId);
     };
-  }
-
-  const accountMatch = /^\/accounts\/(\d+)$/.exec(pathname);
-  const accountId = accountMatch ? Number(accountMatch[1]) : undefined;
-  return {
-    accountsSnapshot,
-    records: accountId
-      ? registerPages.flatMap((page) =>
-          "accountId" in page.params && page.params.accountId === accountId
-            ? page.records
-            : [],
-        )
-      : [],
-  };
+  }, [rows, widgetId]);
 };
 
-/** This page's loaded previews in widget then row order, each transaction once, up to 12. */
-const storedPageRecentTransactions = (pageId: string) => {
-  const seen = new Set<number>();
-  return loadedPagePreviewTransactions(
-    getPagesSnapshot().records[pageId]?.record?.definition,
-    readLiveSearchParams(),
-  )
-    .filter((transaction) => {
-      if (seen.has(transaction.transaction_id)) {
-        return false;
+const recentTransactions = (): TransactionEntryRecentTransaction[] => {
+  const page = getPageInstance();
+  if (!page) return [];
+  const widgets = displayed.get(page);
+  if (!widgets) return [];
+  const definition =
+    getPagesSnapshot().records[page.pageId]?.record?.definition;
+  const { transactionCache } = getAccountsSnapshot();
+  const recent = new Map<number, TransactionEntryRecentTransaction>();
+  for (const { id } of definition?.widgets ?? []) {
+    for (const row of widgets.get(id) ?? []) {
+      const transactionId = row.transaction_id;
+      if (transactionId < 0) continue;
+      // Replacing a register summary keeps its first position, even across widgets.
+      if ("records" in row) recent.set(transactionId, row);
+      else if (!recent.has(transactionId)) {
+        const cached = transactionCache[transactionId]?.transaction;
+        if (cached) recent.set(transactionId, cached);
+        else if (row.transaction_display_title)
+          recent.set(transactionId, {
+            accountIds: row.transaction_account_ids ?? [],
+            displayTitle: row.transaction_display_title,
+            initiatedDate: row.initiated_date,
+            kind: "register-summary",
+            transactionId,
+          });
       }
-      seen.add(transaction.transaction_id);
-      return true;
-    })
-    .slice(0, 12);
+    }
+  }
+  return [...recent.values()].slice(0, 12);
 };
 
 export const captureTransactionEntryLaunchContext =
-  (): TransactionEntryLaunchContext => {
-    const initiatedDate =
+  (): TransactionEntryLaunchContext => ({
+    initiatedDate:
       window.location.pathname === "/transactions"
         ? (readTransactionAnchorDateFromSearchParams(
             new URLSearchParams(window.location.search),
           ) ?? localTodayISODate())
-        : undefined;
-    const transactionsSnapshot = getTransactionsSnapshot();
-    const storedPageId = currentStoredPageId();
-    if (storedPageId !== undefined) {
-      return { recentTransactions: storedPageRecentTransactions(storedPageId) };
-    }
-
-    const registerTransactionIds = [
-      ...new Set(
-        Array.from(
-          document.querySelectorAll<HTMLElement>(
-            "[data-testid='account-register-row'][data-transaction-id]",
-          ),
-        )
-          .map((row) => Number(row.dataset.transactionId))
-          .filter((transactionId) => Number.isInteger(transactionId)),
-      ),
-    ];
-    if (registerTransactionIds.length > 0) {
-      const { accountsSnapshot, records } = currentRegisterRecords();
-      const recordsByTransactionId = new Map(
-        records.map((record) => [record.transaction_id, record] as const),
-      );
-      return {
-        recentTransactions: registerTransactionIds
-          .map(
-            (transactionId): TransactionEntryRecentTransaction | undefined => {
-              const cached =
-                accountsSnapshot.transactionCache[transactionId]?.transaction;
-              if (cached) {
-                return cached;
-              }
-              const record = recordsByTransactionId.get(transactionId);
-              if (!record?.transaction_display_title) {
-                return undefined;
-              }
-              return {
-                accountIds: record.transaction_account_ids ?? [],
-                displayTitle: record.transaction_display_title,
-                initiatedDate: record.initiated_date,
-                kind: "register-summary",
-                transactionId,
-              };
-            },
-          )
-          .filter(
-            (transaction): transaction is TransactionEntryRecentTransaction =>
-              transaction !== undefined,
-          )
-          .slice(0, 12),
-      };
-    }
-
-    if (!document.querySelector("[data-transaction-detail-restore-target]")) {
-      return { initiatedDate, recentTransactions: [] };
-    }
-    const page = transactionsSnapshot.lastLoadedPageKey
-      ? transactionsSnapshot.pages[transactionsSnapshot.lastLoadedPageKey]
-      : undefined;
-    return {
-      initiatedDate,
-      recentTransactions: page?.transactions.slice(0, 12) ?? [],
-    };
-  };
+        : undefined,
+    recentTransactions: recentTransactions(),
+  });

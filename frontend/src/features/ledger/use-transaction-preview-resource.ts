@@ -6,10 +6,8 @@ import {
   fetchMissingAccounts,
   fetchTransactionPage,
   type PageDefinition,
-  type Transaction,
   type TransactionsPreviewWidgetConfig,
 } from "@/api";
-import { loadedFlowRead } from "@/features/entity-overviews";
 import { boundScope, isMissingScope } from "@/features/page-scope";
 import type { ResolvedScope } from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
@@ -20,7 +18,6 @@ import {
 import {
   getLoadedWidgetResourceKeys,
   getPagesSnapshot,
-  getWidgetsSnapshot,
   invalidateWidgetResource,
   setWidgetResource,
   setWidgetResourceError,
@@ -186,27 +183,6 @@ export const refreshTransactionPreviews = async (): Promise<void> => {
       ),
   );
 };
-
-/**
- * Transactions one page's loaded previews show, in widget then row order: a compact preview's own snapshot, and a
- * `table` preview's overview rows up to its limit.
- */
-export const loadedPagePreviewTransactions = (
-  definition: PageDefinition | undefined,
-  urlInputs: URLSearchParams,
-): readonly Transaction[] =>
-  pagePreviews(definition, urlInputs).flatMap(({ config, scope }) =>
-    config.style === "table"
-      ? ((scope &&
-          loadedFlowRead({ entity: scope, query: {} })?.transactions?.slice(
-            0,
-            config.limit,
-          )) ??
-        [])
-      : (getWidgetsSnapshot().resources.transactionPreview[
-          transactionPreviewKey(transactionPreviewParams(config, scope))
-        ]?.snapshot?.transactions ?? []),
-  );
 
 export const retryTransactionPreview = (
   params: TransactionPreviewParams,
