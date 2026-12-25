@@ -12,7 +12,6 @@ import {
   invalidateAccountRegisterPages,
   invalidateAllAccountRegisterPages,
   invalidateAllAccountTransactionCache,
-  invalidateTransactionPages,
   invalidateTransactionTemplates,
   mergeAccountHeaderAccount,
   refreshManagementLists,
@@ -71,7 +70,6 @@ export const refreshAccountsAfterMutation = async (options?: {
   if (options?.bulk) {
     invalidateAllAccountRegisterPages();
     invalidateAllAccountTransactionCache();
-    invalidateTransactionPages();
   } else if (options?.registerAccountId !== undefined) {
     invalidateAccountRegisterPages(options.registerAccountId);
   }

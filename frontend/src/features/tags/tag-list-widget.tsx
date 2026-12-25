@@ -127,7 +127,7 @@ export const TagListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      await refreshTagsAfterMutation({ restructure: true });
+      await refreshTagsAfterMutation();
       showNotice(movedTagMessage(result.data.moved_count));
       return;
     }

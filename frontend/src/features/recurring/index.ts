@@ -11,7 +11,6 @@ export { RecurringListWidget } from "./recurring-list-widget";
 export {
   confirmNextRecurringDefinitionPosted,
   getPendingPostedRecurringDefinitionConfirmationIds,
-  invalidateRecurringDefinitionMutationCaches,
   refreshAfterRecurringDefinitionConfirmation,
   refreshAfterRecurringDefinitionMutation,
   subscribePendingPostedRecurringDefinitionConfirmations,

@@ -5,11 +5,7 @@ import {
 } from "@/api";
 import { refreshLedgerLookups } from "@/features/ledger";
 import { refreshOverview } from "@/features/overview";
-import {
-  invalidateTransactionPages,
-  refreshManagementLists,
-  useListResource,
-} from "@/store";
+import { refreshManagementLists, useListResource } from "@/store";
 
 const normalizedCategoriesPageParams = (
   params: CategoriesManagementParams,
@@ -47,10 +43,7 @@ export const useCategoriesResource = (
   );
 };
 
-export const refreshCategoriesAfterMutation = async (options?: {
-  readonly bulk?: boolean;
-}): Promise<void> => {
-  if (options?.bulk) invalidateTransactionPages();
+export const refreshCategoriesAfterMutation = async (): Promise<void> => {
   await Promise.all([
     refreshManagementLists(),
     refreshLedgerLookups(),

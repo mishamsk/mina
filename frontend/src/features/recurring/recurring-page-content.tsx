@@ -42,8 +42,8 @@ import {
   AmountText,
   displayAmountKey,
   FqnPath,
-  invalidateTransactionsForRecurringDefinitionMutation,
   MixedAmounts,
+  publishRecurringDefinitionMutation,
   refreshTransactionPreviews,
 } from "@/features/ledger";
 import {
@@ -155,8 +155,8 @@ const ordinalSuffix = (day: number): string => {
   }
 };
 
-export const invalidateRecurringDefinitionMutationCaches = () => {
-  invalidateTransactionsForRecurringDefinitionMutation();
+const invalidateRecurringDefinitionMutationCaches = () => {
+  publishRecurringDefinitionMutation();
   invalidateAllAccountRegisterPages();
   invalidateAllAccountTransactionCache();
   invalidateGroupRegisterPages();

@@ -11,7 +11,7 @@
 - The `category_list` widget owns scoped search, hidden visibility and economic intent. Only the first intent value counts, and an empty or unknown value selects All.
 - An empty intent-filtered response uses the filtered-empty explanation even when the ledger contains categories under another intent.
 - Category resource snapshots are keyed by normalized search, hidden visibility, and economic intent; loads follow every filtered page and derive ancestors only from returned leaves.
-- Every category mutation refreshes [management lists](../../store/PACKAGE.md), ledger lookups and Overview; picker candidates are request-scoped and need no client cache invalidation. Hierarchy-wide hide or restructure mutations must also invalidate transaction-page snapshots.
+- Every category mutation refreshes [management lists](../../store/PACKAGE.md), ledger lookups and Overview; picker candidates are request-scoped and need no client cache invalidation.
 - Editing changes hidden state and the optional display-label override: blank clears to the backend-derived fallback; FQN moves or renames use the hierarchy workflow, and economic intent is fixed when the category is created.
 - New category starts with the effective intent, unselected for All. Filtering preserves an open editor and reconciles only delete eligibility, using the hidden-inclusive, unsearched request for the category's intent when the leaf leaves the tree.
 - Use only the API `deletable` signal to enable deletion; the backend owns dependency rules.

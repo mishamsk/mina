@@ -79,7 +79,6 @@ import {
 } from "@/store";
 import {
   getTransactionEntryPanelSnapshot,
-  invalidateTransactionPagesPreservingSnapshots,
   openTransactionEntryLaunch,
   refreshManagementLists,
 } from "@/store";
@@ -134,6 +133,7 @@ import {
   localSettlementDateTimeValue,
   settlementDateTimeToISO,
 } from "./settlement-date";
+import { refreshTransactionPreviews } from "./use-transaction-preview-resource";
 import { refreshLedgerLookups } from "./use-transactions-resource";
 
 export interface EntryPanelProps {
@@ -250,8 +250,7 @@ const refreshAfterInlineCreation = () => {
   void refreshLedgerLookups();
   refreshPageNotices();
   // An exact filter can start resolving even when the entry is discarded.
-  if (Object.keys(getTransactionsSnapshot().pageErrors).length > 0)
-    invalidateTransactionPagesPreservingSnapshots();
+  void refreshTransactionPreviews();
 };
 
 const entryTypes: readonly TransactionEntryType[] = [

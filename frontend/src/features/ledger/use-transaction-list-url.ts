@@ -15,7 +15,6 @@ import type {
   TransactionSort,
   TransactionSortDirection,
 } from "@/models/transaction-sorting";
-import { markTransactionFilterPagesStale } from "@/store";
 
 import {
   listParamNames,
@@ -87,8 +86,6 @@ export const useTransactionListUrl = (
   const answer = lookup?.entry === entry.count ? lookup : undefined;
   const pending =
     defaultsPending || (memberId !== undefined && !answer?.member);
-  // Requests scope by ID; a rename keeps the retained rows while the new name rereads searches that match it.
-  const memberScope = memberId === undefined ? undefined : String(memberId);
   const names: readonly string[] = listParamNames[config.form];
   const owned = useCallback(
     (source: URLSearchParams) =>
@@ -107,25 +104,8 @@ export const useTransactionListUrl = (
       currentParams().toString() !== params.toString()
     )
       return;
-    if (config.form === "full") {
-      const filters = readTransactionFiltersFromSearchParams(prefilled);
-      if (filters.filterText) {
-        const { filterText } =
-          memberId === undefined ? filters : withMemberScope(memberId, filters);
-        if (filterText)
-          markTransactionFilterPagesStale(filterText, memberScope);
-      }
-    }
     setParams(prefilled, { replace: true });
-  }, [
-    config.form,
-    currentParams,
-    memberId,
-    memberScope,
-    params,
-    prefilled,
-    setParams,
-  ]);
+  }, [currentParams, params, prefilled, setParams]);
   const readFilters = useCallback(
     (source: URLSearchParams) => {
       const filters = readTransactionFiltersFromSearchParams(source);
@@ -239,8 +219,6 @@ export const useTransactionListUrl = (
         setEntry((current) => ({ ...current, count: current.count + 1 }));
       },
     },
-    memberName: lookup?.member?.name,
-    memberScope,
     ready,
   };
 };

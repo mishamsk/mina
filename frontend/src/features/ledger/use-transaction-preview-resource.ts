@@ -15,7 +15,7 @@ import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
 } from "@/models/transaction-sorting";
-import { useListResource } from "@/store";
+import { getWidgetResource, useListResource } from "@/store";
 import { refreshListResources } from "@/store/widgets";
 
 import {
@@ -34,6 +34,7 @@ export const transactionListRequest = (
   scope: ResolvedScope | undefined,
   position: Position | { limit: number },
   range?: InitiatedRange,
+  anchorDate?: string,
 ) => {
   if ((scope || range) && filterText !== undefined && !expression) return;
   const preview = "limit" in position;
@@ -47,6 +48,7 @@ export const transactionListRequest = (
   if (terms.length && filter) terms.push(`(${filter})`);
   const scoped = terms.length ? terms.join(" and ") : filter;
   return {
+    anchorDate,
     filters: {
       classes,
       search,
@@ -63,33 +65,66 @@ export const transactionListRequest = (
   };
 };
 
+export type TransactionListRequest = NonNullable<
+  ReturnType<typeof transactionListRequest>
+>;
+
+export const transactionRequestKey = (request: TransactionListRequest) =>
+  JSON.stringify(request);
+
+export const fetchTransactionList = async (request: TransactionListRequest) => {
+  const result = await fetchTransactionPage(request);
+  if (!result.data) throw new Error(apiErrorMessage(result.error));
+  return result.data;
+};
+
+export const transactionListResource = (key: string) =>
+  getWidgetResource("transactionList", key);
+
 /** A table remounts on binding changes, so retained rows always belong to the same entity. */
 export const useTransactionListResource = (
-  request: ReturnType<typeof transactionListRequest>,
+  request: TransactionListRequest | undefined,
   enabled: boolean,
   range?: InitiatedRange,
+  options?: { pending?: boolean; forceOnMount?: boolean },
 ) => {
-  const { snapshot, key, loading, errorMessage, retry } = useListResource(
-    "transactionList",
-    request ? JSON.stringify(request) : "",
-    async () => {
-      const result = await fetchTransactionPage(request!);
-      if (!result.data) throw new Error(apiErrorMessage(result.error));
-      return {
-        transactions: result.data.transactions,
-        totalCount: result.data.total_count,
-      };
-    },
-    (snapshot) => snapshot.transactions.length > 0,
-    enabled && !!request,
-  );
+  const key = request ? transactionRequestKey(request) : "";
+  const fetchSnapshot = async (generation: number) => {
+    const { transactions, total_count, offset } = await fetchTransactionList(
+      request!,
+    );
+    return {
+      generation,
+      transactions,
+      totalCount: total_count,
+      offset,
+      listKey: transactionRequestKey({
+        ...request!,
+        anchorDate: undefined,
+        offset,
+      }),
+    };
+  };
+
+  const { snapshot, resource, loading, errorMessage, retry, whenSettled } =
+    useListResource(
+      "transactionList",
+      key,
+      fetchSnapshot,
+      (snapshot) => snapshot.transactions.length > 0,
+      enabled && !!request,
+      options,
+    );
   // The list holds the last settled rows during paging. Never carry those across windows.
   const dates = range && `${range.from}/${range.to}`;
   const [settledDates, setSettledDates] = useState(dates);
   if (!loading && dates !== settledDates) setSettledDates(dates);
   const matching = snapshot?.key === key;
   return {
+    key,
+    resource,
     snapshot: matching || dates === settledDates ? snapshot : undefined,
+    whenSettled,
     matching,
     loading,
     errorMessage,

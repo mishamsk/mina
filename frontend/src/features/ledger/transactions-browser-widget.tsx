@@ -51,15 +51,7 @@ export const TransactionsBrowserWidget = ({
 }) => {
   const controls = useWidgetControls(pageRead, widgetId);
   const list = useTransactionListUrl(config, controls, memberId);
-  const {
-    memberLookup,
-    memberName,
-    memberScope,
-    ready,
-    filters,
-    operations,
-    position,
-  } = list;
+  const { memberLookup, ready, filters, operations, position } = list;
   const [, setSearchParams] = useSearchParams();
   const bound = memberId !== undefined;
   const requestFilters = useMemo(
@@ -76,8 +68,6 @@ export const TransactionsBrowserWidget = ({
   const browser = useTransactionBrowserPage({
     detailKey,
     ready,
-    memberName,
-    memberScope,
     filterError,
     filters: requestFilters,
     position,

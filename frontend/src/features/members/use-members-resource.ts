@@ -7,11 +7,7 @@ import {
   refreshLedgerLookups,
   refreshTransactionPreviews,
 } from "@/features/ledger";
-import {
-  invalidateTransactionPages,
-  refreshManagementLists,
-  useListResource,
-} from "@/store";
+import { refreshManagementLists, useListResource } from "@/store";
 
 const normalizedMembersPageParams = (
   params: MembersManagementParams,
@@ -37,10 +33,7 @@ export const useMembersResource = (requested: MembersManagementParams) => {
   );
 };
 
-export const refreshMembersAfterMutation = async (options?: {
-  readonly invalidateTransactions?: boolean;
-}): Promise<void> => {
-  if (options?.invalidateTransactions) invalidateTransactionPages();
+export const refreshMembersAfterMutation = async (): Promise<void> => {
   await Promise.all([
     refreshManagementLists(),
     refreshLedgerLookups(),

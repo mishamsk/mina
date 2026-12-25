@@ -181,7 +181,7 @@ export const CategoriesPageContent = ({
       );
       return;
     }
-    await refreshCategoriesAfterMutation({ bulk: true });
+    await refreshCategoriesAfterMutation();
     editor?.onNotice(
       group.is_hidden ? "Category group unhidden." : "Category group hidden.",
     );
