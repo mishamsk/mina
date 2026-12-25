@@ -20,7 +20,7 @@ mina#t3wh follows and puts this browser on any page with any binding. The read t
 - Start after parts 1, 4 and 5 of mina#c57y are on the integration branch. First confirm these shapes there; if one is missing or materially different, stop and report to the PR owner before writing code.
   - `frontend/src/store/widgets.ts` counts the consumers that ask for each kind and key, takes generations from one counter for the store and deletes a removed key's entry.
   - One module in `features/ledger` is the keyed transactions read for previews and browse tables. Its key is the whole normalized server request and nothing else: filter, classes, search, sort, direction, offset and page size. Its snapshot holds transactions and the total.
-  - A table that reads through it reads on mount and on every request change, joining a read in flight, and shows rows held for the request meanwhile. An instance keeps the result it last settled on while another request of the same bound entity loads. Rows of the same request stay beside a failed read, rows of another request give way to it, and Retry repeats that key's read. Neither Retry nor the refresh joins a read in flight.
+  - A table that reads through it reads on mount and on every request change, joining a read in flight, and shows rows held for the request meanwhile. An instance keeps the result it last settled on while another request of the same bound entity loads. Rows of the same request stay beside a failed read, rows of another request give way to it, and Retry repeats that key's read. The refresh never joins a read in flight, and Retry does nothing while one is pending. `useListResource` returns `whenSettled` for awaiting a key.
   - Its one refresh starts a newer read for every key asked for, removes every other key, and settles when those reads settle. `refreshOverview`, Member writes and both recurring-definition fan-outs in `features/recurring` call it.
   - One function builds a request's filter from a form's default, a binding and the table's own filter. It refuses a filter that does not parse only where a term must be joined to it; given no binding it sends the table's filter as written.
   - The browse form's parameters are the full form's without `anchor_date`. `use-transaction-list-url.ts` owns the list operations of both forms, and the full browser's Edit mode follows its own operations, not the address.
@@ -54,7 +54,7 @@ mina#t3wh follows and puts this browser on any page with any binding. The read t
 
 For the PR owner to copy into the pull request.
 
-- The Edit read is the read the editor starts when Edit mode reaches a request. Rows are writable only from that read or a later one, and only while the result on screen is the read's own. A pending or failed read leaves nothing writable; the one exception is today's, the refresh of the editor's own dock change while it runs.
+- The Edit read is the newer read that starts when Edit mode reaches a request. Rows are writable only from that read or a later one, and only while the result on screen is the read's own. A pending or failed read leaves nothing writable; the one exception is today's, the refresh of the editor's own dock change while it runs.
 - The editor's patched rows live in the editor instance and are never written into the shared read, so no other table can show them.
 - Every write is followed by the same refresh with rows left on screen, and the shell waits for it after every entry save. The loading rows that show today after a delete, cancel, restore, post, dismiss or entry save go. This is a visible change beyond the two kinds the issue names; the shell's page test cannot go without it.
 - When the refresh after a row or detail action fails, the error replaces the rows, as today: a row read before the write still offers its actions, and confirming a projection again would confirm the following occurrence.
@@ -71,7 +71,7 @@ For the PR owner to copy into the pull request.
 - The full browser asks the keyed transactions read for its request, through the hook a browse table calls. `useTransactionsResource`'s page read, its retained key and its relative-time stale mark are deleted.
 - The request is built by the one function, with the full form's default, which is every lifecycle as for a browse table, the browser's own filter, and no binding. A Member browser's filter already carries its Member by id through `withMemberScope`. So the server receives the request it receives today, on both pages.
 - An unparsable filter is handled as today on each page. Transactions sends it as written and shows the server's error with Retry. A Member browser, whose Member term must join it, shows its filter error and sends no request.
-- The key gains `anchor_date`, the one parameter only the full form has, and the snapshot keeps the offset the server returned. Nothing else joins the key: the Member's id and name, the default's flag, the widget, the form and Edit mode are not in it.
+- The key gains `anchor_date`, the one parameter only the full form has, and the snapshot keeps the offset the server returned. Nothing else joins the key: the Member's id and name, the widget, the form and Edit mode are not in it. `includeExpectedByDefault` stays in the request: it stands for the every-lifecycle filter a paged table without a filter sends.
 - `store/transactions.ts` loses its pages: `pages`, `stalePageKeys`, `refreshFailedPageKeys`, `pageErrors`, the loading key, `pageGeneration`, `lastLoadedPageKey` and every function over them. Its ledger lookups, featured balances and session search stay as they are.
 - A full browser and a browse table with the same request ask for one key, so one read serves both and one refresh rereads it once.
 
@@ -90,8 +90,10 @@ For the PR owner to copy into the pull request.
 ### The Edit read and the write rule
 
 - Edit mode reaches a request when Edit is entered while the browser's request is ready, and whenever that request changes while Edit stays on: paging, a page size change and the cleanup after a historical go to day.
-- Each time, the editor starts a newer read of that request and notes its generation. This is the Edit read. It never joins: it starts as Retry does, through one function of the read's module for a single key, added there if Retry and the refresh do not already share one. A read already in flight when Edit reached the request is superseded and can never commit, by the store's one counter.
-- One request is sent per arrival. On a request change the browser's ordinary read joins the Edit read; it does not send a second.
+- Each time, a newer read of that request starts and the editor notes its generation. This is the Edit read. It never joins, so a read already in flight when Edit reached the request is superseded and can never commit, by the store's one counter.
+  - Entering Edit on a request already shown starts it through one function in `store/widgets.ts` that starts a mounted key's read whether or not one is pending, the function the refresh calls for each key. Retry is not that function: it does nothing while a read is pending.
+  - On a request change the Edit read is the table's own read of the new key, which `useListResource` starts when the key mounts. While Edit is on, that read starts a newer read where it otherwise joins one in flight.
+- One request is sent per arrival. The editor never sends a second beside the table's own.
 - The rows are writable only while all of these hold. Each action checks them against the store when it runs, not against the last render, and again after every wait that precedes its write, as the settlement and Category writes do today.
   - The browser's request is the one the Edit read was started for.
   - That key's last read succeeded, and it was the Edit read or a read started after it.
@@ -132,9 +134,9 @@ For the PR owner to copy into the pull request.
   - The register detail's five calls and the option that seeds the account transaction cache move to it unchanged.
   - Settlement and reconciliation pass the selected transactions, as the dock's other changes do, and their read of each transaction after the write is deleted: the accounts involved are the selection's. A successful write therefore always reaches the refresh.
 - Rows stay on screen while a refresh is pending. Nothing empties a table before rereading it.
-- After its own write the editor waits for its request to settle: the read the refresh started, or a newer read that superseded it. It waits on the key, through the keyed read's own way of awaiting one if part 1 left it and one added to the read's module if not. No second tracker of refreshes is kept.
+- After its own write the editor waits for its request to settle: the read the refresh started, or a newer read that superseded it. It waits on the key through `whenSettled`, which the transactions hook passes on from `useListResource`. No second tracker of refreshes is kept.
   - It then takes its key's result, if it still shows the request the write started from. That result feeds every step that needs refreshed rows: the count of rows that left the view, the answer an amount input waits for (`AmountSavePageRefresh`), the focus that follows a removed row and the reconciliation of an open projected detail.
-  - When that result is not available, because the read failed or the editor has left the request, those steps run as they do today after a failed refresh: an open projected detail reconciles against no rows.
+  - When that result is not available, because the read failed or the editor has left the request, those steps run as they do today after a failed refresh: an open projected detail reconciles against no rows. `whenSettled` never answers once the table has left the key, so the editor ends its wait then, without a result.
   - After a failed read each write keeps today's feedback. The three confirmations, of an expected transaction and of confirming or deferring the next projection, show their "could not be refreshed" warning. A dock change reports its completed counts without the rows that left the view. After leaving the request, the write shows its plain success notice.
   - Each write keeps today's order of its notice, its detail update and its focus relative to that wait.
 - When the refresh after a row or detail action fails, the editor shows the read's error without rows, as today: delete, cancel, restore, post, dismiss and the three confirmations. A row read before the write still offers its actions, and confirming a projection again would confirm the following occurrence.
@@ -151,7 +153,7 @@ For the PR owner to copy into the pull request.
 
 - A jump keeps its shape: it asks the server before the address changes, a rejected jump stays beside the control, and the address is written only after an answer.
 - The jump asks one question, where the day lands. It builds its request with the one function, fetches it with the read's own fetch function, and stores nothing. `jumpToTransactionDatePage` no longer writes a page, compares page generations or marks other pages stale. A jump that is no longer the active one drops its answer, as today.
-- The address then names the landing page, and the table reads it by the ordinary rule: one more local request per jump. A jump whose landing is the request already shown rereads it as Retry does.
+- The address then names the landing page, and the table reads it by the ordinary rule: one more local request per jump. A jump whose landing is the request already shown starts a newer read of it, through the function that starts the Edit read.
 - The page hook hands the jump's anchor to the table, which finds and marks the day's row as today, only once a read of the landing request that started after the jump has succeeded. The day's row is never looked for among the rows of the list being left, nor among rows held for the landing page from an earlier visit. Focus returns to the control that started the jump, as today.
 - A rejected jump rereads the browser's current request as Retry does, so a request that stopped resolving shows its error.
 
