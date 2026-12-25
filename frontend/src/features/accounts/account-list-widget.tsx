@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 
 import {
   type Account,
+  type AccountListWidgetConfig,
   apiErrorMessage,
   restructureLedgerAccounts,
 } from "@/api";
@@ -15,10 +16,7 @@ import {
 } from "@/features/hierarchy";
 import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  AccountListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { readAccountListFilters } from "./account-list-filters";

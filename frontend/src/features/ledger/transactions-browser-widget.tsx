@@ -7,15 +7,13 @@ import {
   getTag,
   type JournalRecord,
   type Transaction,
+  type TransactionsFullWidgetConfig,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  TransactionsFullConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import {
   addTransactionFilterMembership,
   emptyTransactionFilters,
@@ -51,7 +49,7 @@ import { useTransactionListUrl } from "./use-transaction-list-url";
 export const TransactionsBrowserWidget = ({
   config,
   widgetId,
-}: WidgetProps<TransactionsFullConfig>) => {
+}: WidgetProps<TransactionsFullWidgetConfig>) => {
   const { searchParams, setSearchParams, ready } =
     useTransactionListUrl(config);
   const filters = useMemo(

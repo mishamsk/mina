@@ -8,7 +8,8 @@ import {
   useState,
 } from "react";
 
-import type { EmptyWidgetConfig, WidgetProps } from "@/models/page-definition";
+import type { EmptyWidgetConfig } from "@/api";
+import type { WidgetProps } from "@/models/page-definition";
 
 import { WidgetFrame } from "./widget-frame";
 

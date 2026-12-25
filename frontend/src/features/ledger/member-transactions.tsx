@@ -6,13 +6,13 @@ import {
   getTag,
   type JournalRecord,
   type Transaction,
+  type TransactionsFullWidgetConfig,
 } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type { TransactionsFullConfig } from "@/models/page-definition";
 import {
   addTransactionFilterMembership,
   emptyTransactionFilters,
@@ -53,7 +53,7 @@ export const MemberTransactions = ({
   memberId,
   widgetId,
 }: {
-  readonly config: TransactionsFullConfig;
+  readonly config: TransactionsFullWidgetConfig;
   readonly memberId: number;
   readonly widgetId: string;
 }) => {

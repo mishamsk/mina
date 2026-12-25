@@ -1,7 +1,11 @@
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { apiErrorMessage, restructureLedgerTransactionTemplates } from "@/api";
+import {
+  apiErrorMessage,
+  restructureLedgerTransactionTemplates,
+  type TemplateListWidgetConfig,
+} from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { WidgetToolbar } from "@/features/app-shell";
@@ -12,10 +16,7 @@ import {
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
 import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  TemplateListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import {
   openEditTemplateEditor,
   openNewTemplateEditor,

@@ -1,7 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { apiErrorMessage, restructureLedgerTags, type Tag } from "@/api";
+import {
+  apiErrorMessage,
+  restructureLedgerTags,
+  type Tag,
+  type TagListWidgetConfig,
+} from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { WidgetToolbar } from "@/features/app-shell";
@@ -16,10 +21,7 @@ import {
 } from "@/features/reference";
 import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  TagListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { TagsPageContent } from "./tags-page-content";

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import {
   apiErrorMessage,
   type Category,
+  type CategoryListWidgetConfig,
   fetchCategoriesForManagement,
   restructureLedgerCategories,
 } from "@/api";
@@ -29,10 +30,7 @@ import {
 } from "@/features/reference";
 import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  CategoryListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { CategoriesPageContent } from "./categories-page-content";

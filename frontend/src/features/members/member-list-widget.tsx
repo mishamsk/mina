@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import type { Member } from "@/api";
+import type { Member, MemberListWidgetConfig } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
@@ -11,10 +11,7 @@ import {
 } from "@/features/reference";
 import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  MemberListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { MembersPageContent } from "./members-page-content";

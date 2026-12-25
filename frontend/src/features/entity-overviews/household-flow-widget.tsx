@@ -1,6 +1,6 @@
 import { Reload } from "pixelarticons/react";
 
-import type { HouseholdFlowDataset } from "@/api";
+import type { FlowReportWidgetConfig, HouseholdFlowDataset } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -10,11 +10,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type {
-  FlowReportWidgetConfig,
-  ResolvedScope,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { widgetStateKey } from "@/store";
 
 import {

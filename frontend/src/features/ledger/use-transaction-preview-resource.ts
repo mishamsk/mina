@@ -7,13 +7,11 @@ import {
   fetchTransactionPage,
   type PageDefinition,
   type Transaction,
+  type TransactionsPreviewWidgetConfig,
 } from "@/api";
 import { loadedFlowRead } from "@/features/entity-overviews";
 import { boundScope, isMissingScope } from "@/features/page-scope";
-import type {
-  ResolvedScope,
-  TransactionsPreviewConfig,
-} from "@/models/page-definition";
+import type { ResolvedScope } from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 import {
   defaultTransactionSort,
@@ -36,7 +34,7 @@ import { localYearMonth } from "@/utils/date";
 import { readLiveSearchParams } from "./transaction-page-position";
 
 export type TransactionPreviewParams = Pick<
-  TransactionsPreviewConfig,
+  TransactionsPreviewWidgetConfig,
   "filter" | "limit"
 >;
 
@@ -114,7 +112,7 @@ const loadTransactionPreview = async (
  * configured filter a scoped request keeps leaving out expected transactions, as an unfiltered one does.
  */
 export const transactionPreviewParams = (
-  config: TransactionsPreviewConfig,
+  config: TransactionsPreviewWidgetConfig,
   scope: ResolvedScope | undefined,
 ): TransactionPreviewParams => {
   if (!scope) return { filter: config.filter, limit: config.limit };

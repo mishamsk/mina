@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 
-import type { Transaction } from "@/api";
+import type {
+  Transaction,
+  TransactionsPreviewWidgetConfig,
+  TransactionsWidgetConfig,
+} from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,12 +17,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type {
-  ResolvedScope,
-  TransactionsPreviewConfig,
-  TransactionsWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
@@ -201,7 +200,7 @@ const TransactionsPreview = ({
   pageId,
   resolved,
   widgetId,
-}: WidgetProps<TransactionsPreviewConfig> & {
+}: WidgetProps<TransactionsPreviewWidgetConfig> & {
   readonly resolved?: ResolvedScope;
 }) => {
   const { filter, limit } = config;

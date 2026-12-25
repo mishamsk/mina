@@ -1,7 +1,6 @@
 import type { SetURLSearchParams } from "react-router";
 
-import type { TransactionClass } from "@/api";
-import type { TransactionsFullConfig } from "@/models/page-definition";
+import type { TransactionClass, TransactionsFullWidgetConfig } from "@/api";
 import {
   normalizeTransactionFilters,
   transactionClasses,
@@ -216,7 +215,7 @@ export const hasTransactionListParams = (params: URLSearchParams): boolean =>
  */
 export const prefillTransactionListUrl = (
   params: URLSearchParams,
-  config: TransactionsFullConfig,
+  config: TransactionsFullWidgetConfig,
 ): URLSearchParams => {
   if (hasTransactionListParams(params)) {
     return params;
