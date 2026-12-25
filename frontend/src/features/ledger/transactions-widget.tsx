@@ -32,7 +32,6 @@ import {
   transactionHasMoreParts,
 } from "./format";
 import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
-import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import { ReportPreview } from "./report-preview";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
@@ -331,18 +330,20 @@ export const TransactionsWidget = ({
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const resolved = useBoundScope(props.scope);
   if (config.form === "full") {
-    if (!props.scope)
-      return <TransactionsBrowserWidget config={config} {...props} />;
-    return resolved &&
+    const memberId =
+      resolved &&
       !isMissingScope(resolved) &&
       resolved.entity_kind === "member" &&
-      resolved.scope_kind === "leaf" ? (
-      <MemberTransactions
+      resolved.scope_kind === "leaf"
+        ? resolved.id
+        : undefined;
+    return props.scope && memberId === undefined ? null : (
+      <TransactionsBrowserWidget
         config={config}
-        memberId={resolved.id}
+        memberId={memberId}
         widgetId={props.widgetId}
       />
-    ) : null;
+    );
   }
   if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;
   if (config.style === "table")

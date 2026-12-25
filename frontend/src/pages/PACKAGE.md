@@ -17,7 +17,7 @@
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.
 - Overview and custom pages (`/pages/:pageId`) render through `StoredPage`; the definition supplies the title and header, and loading shows skeletons rather than a default.
 - Accounts, Categories, Members, Recurring, Tags and Templates render through `StoredPage` and reserve the roomy toolbar while the definition loads. Native management lists keep control edits explicit while cached defaults refresh.
-- Transactions renders through `StoredPage` with its own read policy; its browser's frame carries the detail restore marker that entry seeding reads.
+- Transactions and Member render through `StoredPage` with the full browser's read policy; the browser's frame carries the detail restore marker that entry seeding reads.
 - Native routes read their definition through `page-definitions`; headers render before it loads. Transactions and Member keep the browser mounted and defer bare-URL prefill and list reads until the definition refreshes. Overlay changes stay within the same list visit.
 - Transactions records its exact search, empty and overlay parameters included, for AppShell and palette restoration whenever it changes; no widget replaces that memory.
 - Route-local query updates preserve parameters owned by other layers.
