@@ -32,7 +32,9 @@ interface PageWidgetOf<TKind extends string, TConfig extends object> {
   readonly width?: WidgetWidth;
   /** `header` places a controls widget in the header band; omitted, it sits in the page. */
   readonly area?: "header";
-  /** Whether the widget draws its own heading; omitted means it does. */
+  /** Plain-text heading replacing the kind's own; omitted, the kind's own heading, which `markdown`, `sql` and `controls` lack. */
+  readonly title?: string;
+  /** Whether the widget draws its heading; omitted means it does. */
   readonly show_header?: boolean;
   /** Whether a list or full browser draws its own add button; omitted means it does. */
   readonly show_add?: boolean;

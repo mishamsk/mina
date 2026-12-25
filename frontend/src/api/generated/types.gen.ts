@@ -1651,7 +1651,12 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+ */
+export type PageWidgetTitle = string;
+
+/**
+ * Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
  */
 export type PageWidgetShowHeader = boolean;
 
@@ -1678,6 +1683,7 @@ export type ControlsPageWidget = {
     kind: 'controls';
     width?: PageWidgetWidth;
     area?: 'header';
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     config: EmptyWidgetConfig;
 };
@@ -1748,6 +1754,7 @@ export type FlowReportPageWidget = {
     id: PageWidgetId;
     kind: 'flow_report';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     scope?: PageWidgetScope;
     config: FlowReportWidgetConfig;
@@ -1760,6 +1767,7 @@ export type BalancesPageWidget = {
     id: PageWidgetId;
     kind: 'balances';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     config: EmptyWidgetConfig;
 };
@@ -1771,6 +1779,7 @@ export type MonthPulsePageWidget = {
     id: PageWidgetId;
     kind: 'month_pulse';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     config: EmptyWidgetConfig;
 };
@@ -1782,6 +1791,7 @@ export type TransactionsPageWidget = {
     id: PageWidgetId;
     kind: 'transactions';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -1797,17 +1807,19 @@ export type SqlPageWidget = {
     id: PageWidgetId;
     kind: 'sql';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     config: SqlWidgetConfig;
 };
 
 /**
- * The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+ * The household's Markdown text in a card. It takes no scope binding.
  */
 export type MarkdownPageWidget = {
     id: PageWidgetId;
     kind: 'markdown';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     config: MarkdownWidgetConfig;
 };
@@ -1820,7 +1832,7 @@ export type MarkdownWidgetConfig = {
 };
 
 /**
- * A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+ * A horizontal rule across its column, with no heading. It takes no title, switch or scope binding.
  */
 export type DividerPageWidget = {
     id: PageWidgetId;
@@ -1925,6 +1937,7 @@ export type AccountListPageWidget = {
     id: PageWidgetId;
     kind: 'account_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -1961,6 +1974,7 @@ export type CategoryListPageWidget = {
     id: PageWidgetId;
     kind: 'category_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -1990,6 +2004,7 @@ export type TagListPageWidget = {
     id: PageWidgetId;
     kind: 'tag_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -2018,6 +2033,7 @@ export type MemberListPageWidget = {
     id: PageWidgetId;
     kind: 'member_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -2046,6 +2062,7 @@ export type TemplateListPageWidget = {
     id: PageWidgetId;
     kind: 'template_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -2070,6 +2087,7 @@ export type RecurringListPageWidget = {
     id: PageWidgetId;
     kind: 'recurring_list';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     show_add?: PageWidgetShowAdd;
     fill?: PageWidgetFill;
@@ -2094,6 +2112,7 @@ export type AccountSummaryPageWidget = {
     id: PageWidgetId;
     kind: 'account_summary';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     scope?: PageWidgetScope;
     config: AccountSummaryWidgetConfig;
@@ -2116,6 +2135,7 @@ export type AccountRegisterPageWidget = {
     id: PageWidgetId;
     kind: 'account_register';
     width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
     fill?: PageWidgetFill;
     scope?: PageWidgetScope;

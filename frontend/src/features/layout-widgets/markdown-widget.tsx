@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { Link } from "react-router";
 
 import type { MarkdownWidgetConfig } from "@/api";
-import { WidgetFrame, widgetTitle } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
 import { isInAppPath } from "@/utils/link";
 
@@ -42,15 +42,11 @@ const options: MarkdownToJSX.Options = {
   },
 };
 
-/** The household's Markdown text in a card, headed by its widget id; it reads nothing and has no loading state. */
+/** The household's Markdown text in a card, headed only by a widget title; it reads nothing and has no loading state. */
 export const MarkdownWidget = ({
   config,
-  widgetId,
 }: WidgetProps<MarkdownWidgetConfig>) => (
-  <WidgetFrame
-    title={widgetTitle(widgetId)}
-    className="flex min-w-0 flex-col gap-3"
-  >
+  <WidgetFrame className="flex min-w-0 flex-col gap-3">
     <Markdown
       options={options}
       className="markdown-text bg-card text-card-foreground min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)]"

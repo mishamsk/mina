@@ -28,6 +28,8 @@ type widgetKind struct {
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
+	// headless kinds draw no heading, so they take neither show_header nor title.
+	headless bool
 }
 
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
@@ -47,7 +49,7 @@ var widgetKinds = map[string]widgetKind{
 	"balances":         {decode: decodeEmptyConfig},
 	"category_list":    {decode: decodeCategoryListConfig},
 	controlsKind:       {decode: decodeEmptyConfig},
-	"divider":          {decode: decodeEmptyConfig},
+	"divider":          {decode: decodeEmptyConfig, headless: true},
 	"flow_report": {
 		decode:    decodeFlowReportConfig,
 		inherits:  []string{entityCategory, entityTag},

@@ -9,7 +9,7 @@ import {
   ChartTooltip,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { WidgetFrame, widgetTitle } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
 import { useWidgetResourceView, widgetStateKey } from "@/store";
@@ -28,10 +28,8 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
   useEffect(() => {
     void loadReport(key);
   }, [key, config.query, config.display]);
-  const title = widgetTitle(widgetId);
   return (
     <WidgetFrame
-      title={title}
       ref={focusTarget}
       tabIndex={-1}
       aria-busy={loading}
@@ -70,9 +68,9 @@ export const SqlWidget = ({ pageId, widgetId, config }: Props) => {
               {result.display === "trend" && result.rows.length === 0 ? (
                 <p className="p-4">No rows returned.</p>
               ) : result.display === "trend" ? (
-                <Trend {...result} title={title} />
+                <Trend {...result} />
               ) : (
-                <Table {...result} title={title} />
+                <Table {...result} />
               )}
             </>
           ) : result === null && !loading ? (
@@ -143,11 +141,7 @@ const reportInstant = (value: string) => {
 const numeric = (type: string) => type === "integer" || type === "decimal";
 const alignment = (type: string) =>
   numeric(type) ? "text-right" : "text-left";
-const Table = ({
-  title,
-  columns,
-  rows,
-}: SqlWidgetResult & { title: string }) => {
+const Table = ({ columns, rows }: SqlWidgetResult) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const rowProps = useRovingRows({
     containerRef,
@@ -162,7 +156,7 @@ const Table = ({
   });
   return (
     <div ref={containerRef} className="overflow-x-auto">
-      <table aria-label={title} className="w-full font-mono text-sm">
+      <table className="w-full font-mono text-sm">
         <thead
           className={
             "bg-[var(--table-header)] text-xs" +
@@ -235,11 +229,7 @@ const Table = ({
 };
 
 const strokes = [undefined, "6 3", "2 3"];
-const Trend = ({
-  title,
-  columns,
-  rows,
-}: SqlWidgetResult & { title: string }) => {
+const Trend = ({ columns, rows }: SqlWidgetResult) => {
   // Recharts retains cursor coordinates when the periods move. Reset the
   // chart on a new timeline, keeping focus only if it was on the old SVG.
   const restoreFocus = useRef(false);
@@ -308,7 +298,6 @@ const Trend = ({
         <LineChart
           key={rows.map((row) => row[0]).join(",")}
           ref={chartRef}
-          aria-label={title}
           data={points}
           accessibilityLayer
           margin={{ right: 16, top: 8 }}

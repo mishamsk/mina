@@ -8004,9 +8004,13 @@ components:
       type: string
       pattern: ^[a-z][a-z0-9_]*$
       description: Unique within the page; keys the widget's state, URL parameters and notices.
+    PageWidgetTitle:
+      type: string
+      minLength: 1
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
-      description: Whether the widget draws its own heading and the links beside it; defaults to true. A hidden heading still names the widget for assistive technology.
+      description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
     PageWidgetShowAdd:
       type: boolean
       description: Whether a management list or the full browser draws its own add button; defaults to true.
@@ -8039,6 +8043,8 @@ components:
           type: string
           enum: [header]
           x-enum-varnames: [ControlsPageWidgetAreaHeader]
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
@@ -8135,6 +8141,8 @@ components:
           x-enum-varnames: [FlowReportPageWidgetKindFlowReport]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
@@ -8159,6 +8167,8 @@ components:
           x-enum-varnames: [BalancesPageWidgetKindBalances]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
@@ -8181,6 +8191,8 @@ components:
           x-enum-varnames: [MonthPulsePageWidgetKindMonthPulse]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
@@ -8203,6 +8215,8 @@ components:
           x-enum-varnames: [TransactionsPageWidgetKindTransactions]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8233,6 +8247,8 @@ components:
           x-enum-varnames: [SQLPageWidgetKindSQL]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
@@ -8240,7 +8256,7 @@ components:
     MarkdownPageWidget:
       type: object
       additionalProperties: false
-      description: The household's Markdown text in a card headed by its widget ID. It takes no scope binding.
+      description: The household's Markdown text in a card. It takes no scope binding.
       required:
         - id
         - kind
@@ -8255,6 +8271,8 @@ components:
           x-enum-varnames: [MarkdownPageWidgetKindMarkdown]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         config:
@@ -8271,7 +8289,7 @@ components:
     DividerPageWidget:
       type: object
       additionalProperties: false
-      description: A horizontal rule across its column, with no heading. It takes no switch or scope binding.
+      description: A horizontal rule across its column, with no heading. It takes no title, switch or scope binding.
       required:
         - id
         - kind
@@ -8439,6 +8457,8 @@ components:
           x-enum-varnames: [AccountListPageWidgetKindAccountList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8486,6 +8506,8 @@ components:
           x-enum-varnames: [CategoryListPageWidgetKindCategoryList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8527,6 +8549,8 @@ components:
           x-enum-varnames: [TagListPageWidgetKindTagList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8566,6 +8590,8 @@ components:
           x-enum-varnames: [MemberListPageWidgetKindMemberList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8605,6 +8631,8 @@ components:
           x-enum-varnames: [TemplateListPageWidgetKindTemplateList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8641,6 +8669,8 @@ components:
           x-enum-varnames: [RecurringListPageWidgetKindRecurringList]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         show_add:
@@ -8677,6 +8707,8 @@ components:
           x-enum-varnames: [AccountSummaryPageWidgetKindAccountSummary]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
@@ -8709,6 +8741,8 @@ components:
           x-enum-varnames: [AccountRegisterPageWidgetKindAccountRegister]
         width:
           $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         fill:

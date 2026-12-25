@@ -8,7 +8,7 @@
 
 - The one `markdown-to-jsx` options object is the only Markdown setup: raw HTML stays literal text, overrides name only standard lowercase elements and nothing uses `dangerouslySetInnerHTML`, per the [frontend rule](../../../../docs/frontend-architecture.md#package-boundaries).
 - Images render only their alt text, so opening a page fetches nothing remote; links keep the library's URL sanitizer before choosing a router link for what `utils` calls an in-app path.
-- Markdown headings start at `h3` under the widget's `h2`; the card's own styles live in `.markdown-text` in `src/styles.css`.
+- A Markdown widget has no heading of its own, only its `title`; Markdown headings start at `h3` under that `h2`; the card's own styles live in `.markdown-text` in `src/styles.css`.
 - Both kinds read nothing, write no URL parameters and register no shortcuts; the divider never draws through `WidgetFrame`.
 
 ## Boundaries

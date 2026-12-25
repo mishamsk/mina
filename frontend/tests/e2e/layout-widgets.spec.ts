@@ -20,6 +20,7 @@ test("Markdown notes and a divider sit beside data widgets and stack on a phone"
         {
           id: "household_plan",
           kind: "markdown",
+          title: "Household plan",
           width: "narrow",
           config: {
             text: [
@@ -43,7 +44,6 @@ test("Markdown notes and a divider sit beside data widgets and stack on a phone"
         {
           id: "aside",
           kind: "markdown",
-          show_header: false,
           config: { text: "Reconcile the card on Fridays." },
         },
       ],
@@ -59,10 +59,9 @@ test("Markdown notes and a divider sit beside data widgets and stack on a phone"
     page.getByRole("heading", { level: 3, name: "Monthly plan" }),
   ).toBeVisible();
   await expect(page.getByText(rawHTML)).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Aside" }).getByText("Reconcile the card"),
-  ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Aside" })).toHaveCount(0);
+  const aside = page.locator('[data-widget-id="aside"]');
+  await expect(aside.getByText("Reconcile the card")).toBeVisible();
+  await expect(aside.getByRole("heading")).toHaveCount(0);
   await expect(
     page.locator('[data-widget-id="rule"]').getByRole("separator"),
   ).toBeVisible();
