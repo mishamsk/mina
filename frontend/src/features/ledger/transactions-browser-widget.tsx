@@ -112,17 +112,19 @@ export const TransactionsBrowserWidget = ({
     completeEntityFilterRequest,
   } = useEntityFilterRequestGuard();
 
-  const openEntryPanel = useCallback(() => {
+  const openEntryPanel = useCallback((opener: HTMLElement) => {
     openTransactionEntryPanel(
+      opener,
       undefined,
       captureTransactionEntryLaunchContext(),
     );
   }, []);
 
   const editTransaction = useCallback(
-    (transaction: Transaction, opener?: HTMLElement) => {
+    (transaction: Transaction, opener: HTMLElement) => {
       openTransactionEntryLaunch(
-        { opener, transaction, type: "edit" },
+        opener,
+        { transaction, type: "edit" },
         captureTransactionEntryLaunchContext(),
       );
     },
@@ -130,9 +132,10 @@ export const TransactionsBrowserWidget = ({
   );
 
   const duplicateTransaction = useCallback(
-    (transaction: Transaction, opener?: HTMLElement) => {
+    (transaction: Transaction, opener: HTMLElement) => {
       openTransactionEntryLaunch(
-        { opener, transaction, type: "duplicate" },
+        opener,
+        { transaction, type: "duplicate" },
         captureTransactionEntryLaunchContext(),
       );
     },
@@ -143,8 +146,10 @@ export const TransactionsBrowserWidget = ({
     transaction: Transaction,
     records: readonly [JournalRecord, JournalRecord],
     amount: string,
+    opener: HTMLElement,
   ) => {
     openTransactionEntryLaunch(
+      opener,
       {
         amountConflict: {
           amount,
@@ -158,9 +163,10 @@ export const TransactionsBrowserWidget = ({
   };
 
   const splitTransaction = useCallback(
-    (transaction: Transaction, opener?: HTMLElement) => {
+    (transaction: Transaction, opener: HTMLElement) => {
       openTransactionEntryLaunch(
-        { opener, transaction, type: "split" },
+        opener,
+        { transaction, type: "split" },
         captureTransactionEntryLaunchContext(),
       );
     },
@@ -274,7 +280,12 @@ export const TransactionsBrowserWidget = ({
 
   if (memberLookup.notFound || memberLookup.errorMessage !== undefined)
     return (
-      <WidgetFrame title="Transactions" className="flex flex-col gap-3">
+      <WidgetFrame
+        title="Transactions"
+        className="flex flex-col gap-3"
+        data-widget-restore-target
+        tabIndex={-1}
+      >
         {memberLookup.errorMessage === undefined ? (
           <p
             className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"

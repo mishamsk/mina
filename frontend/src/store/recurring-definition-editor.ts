@@ -37,7 +37,7 @@ export const useRecurringDefinitionEditorLaunch = () =>
   useRecurringDefinitionEditorStore((state) => state.launch);
 
 export const openNewRecurringDefinitionEditor = (
-  opener?: HTMLElement,
+  opener: HTMLElement,
   initialRecords: readonly RecurringDefinitionRecordRequest[] = [],
 ): void => {
   if (!canLaunchEditor("definition")) return;

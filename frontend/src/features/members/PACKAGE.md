@@ -9,7 +9,7 @@
 - The member panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus).
 - Member rows opt into the shared guarded [reference-list focus contract](../reference/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md).
 
-- The `member_list` widget owns search and hidden visibility, panel focus recovery and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
+- The `member_list` widget owns search and hidden visibility and both row and toolbar search help, including in the page header. It keeps the opened member available when filtering removes its row.
 
 - The list flexes within its `fill` wrapper beneath refresh banners; every state follows the [fill scroller](../../components/PACKAGE.md).
 - The resource tracks one current request. Member snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical name order without browser substring matching.
@@ -17,8 +17,8 @@
 - Every successful member mutation refreshes the member list, ledger lookups and loaded transaction previews; a rename also invalidates transaction snapshots so cached member labels cannot persist.
 - Creating a hidden member is a create followed by a hidden-state update; if the second request fails, refresh the list before reporting the partial failure.
 - Delete affordances trust only the API `deletable` signal; dependency rules remain backend-owned.
-- The full-page member list uses a name column plus a narrow trailing actions column; compact shells scroll the document and fold the action cluster into overflow when it cannot fit, and removing a focused row by hiding or deletion restores focus to the visible search field or compact Controls trigger.
-- The editor moves focus into its panel, defers Escape to an open confirmation dialog, and cannot close while saving; its hover-only close hint scopes Escape outside confirmations, and callers restore focus to the panel opener after close.
+- The full-page member list uses a name column plus a narrow trailing actions column; compact shells scroll the document and fold the action cluster into overflow when it cannot fit, and hiding a focused row moves focus to the visible search field or compact Controls trigger.
+- The editor moves focus into its panel, defers Escape to an open confirmation dialog, and cannot close while saving; its hover-only close hint scopes Escape outside confirmations, and it and list deletion return focus through [overlay-focus](../overlay-focus/PACKAGE.md).
 
 ## Boundaries
 

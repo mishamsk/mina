@@ -24,7 +24,12 @@ import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
-import { useWidgetShortcutGroup } from "@/features/overlay-focus";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+  useWidgetShortcutGroup,
+} from "@/features/overlay-focus";
 import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
@@ -53,7 +58,7 @@ interface MembersPageContentProps {
 
 type MemberDeleteTarget = {
   readonly member: Member;
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
 };
 
 const memberListClickableRowClassName =
@@ -175,9 +180,7 @@ const MembersList = ({
     setDeleteTarget(undefined);
     setDeleteErrorMessage(undefined);
     window.requestAnimationFrame(() => {
-      if (opener?.isConnected) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-      }
+      restoreOverlayOpener(opener);
     });
   }, [deleteTarget?.opener, deleting]);
 
@@ -195,15 +198,7 @@ const MembersList = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById(searchInputId);
-        const focusTarget =
-          searchField instanceof HTMLElement &&
-          searchField.getClientRects().length > 0
-            ? searchField
-            : document.querySelector<HTMLElement>(
-                "[data-mobile-table-controls-trigger]",
-              );
-        focusWithoutTooltip(focusTarget, { preventScroll: true });
+        restoreOverlayOpener(deleteTarget.opener);
       });
       return;
     }
@@ -415,7 +410,10 @@ const MembersList = ({
                           label: "Delete member",
                           onSelect: (opener) => {
                             setDeleteErrorMessage(undefined);
-                            setDeleteTarget({ member, opener });
+                            setDeleteTarget({
+                              member,
+                              opener: captureOverlayOpener(opener),
+                            });
                           },
                         },
                       ] satisfies readonly RowAction[]

@@ -161,7 +161,9 @@ export const ReportPreview = ({
       }
       className="flex flex-col gap-3"
       data-transaction-detail-restore-target
-      data-widget-restore-target
+      data-widget-restore-target={
+        snapshot || !overview.errorMessage ? undefined : ""
+      }
       data-testid="entity-overview-transactions"
       tabIndex={-1}
     >

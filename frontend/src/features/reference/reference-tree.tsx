@@ -237,6 +237,8 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly filtered: boolean;
   readonly groups: readonly TGroup[] | undefined;
   readonly indicatorSlots?: readonly RowActionIndicatorSlot[];
+  /** Names a leaf across a rename, so its row keeps its identity. */
+  readonly leafId: (leaf: TLeaf) => number;
   readonly leaves: readonly TLeaf[] | undefined;
   readonly loading: boolean;
   readonly loadErrorTitle: string;
@@ -295,6 +297,7 @@ export const ReferenceTree = <
   filtered,
   groups,
   indicatorSlots,
+  leafId,
   leaves,
   loading,
   loadErrorTitle,
@@ -452,6 +455,9 @@ export const ReferenceTree = <
           </thead>
           <tbody ref={tableBodyRef}>
             {rows.map((row, index) => {
+              const rowKey = row.leaf
+                ? String(leafId(row.leaf))
+                : `group:${row.fqn}`;
               const rowHidden =
                 row.leaf?.is_hidden ?? row.group?.is_hidden ?? false;
               const actions = renderActions?.(row) ?? [];
@@ -470,7 +476,7 @@ export const ReferenceTree = <
               );
               return (
                 <tr
-                  key={row.fqn}
+                  key={rowKey}
                   data-testid={rowTestId}
                   className={cn(
                     "group/reference-row compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] align-middle focus-visible:outline-none data-[active=true]:focus-within:bg-[color-mix(in_srgb,var(--band),var(--table-header)_28%)]",
@@ -490,7 +496,7 @@ export const ReferenceTree = <
                       ? (rowActivationLabel?.(row) ?? `Open ${row.fqn}`)
                       : undefined
                   }
-                  {...rowProps(index, row.fqn)}
+                  {...rowProps(index, rowKey)}
                   onClick={(event) => {
                     if (href) {
                       activateRowLink(event);

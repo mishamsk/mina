@@ -168,6 +168,12 @@ const registerShortcuts: ShortcutGroup = {
   ],
 };
 
+/** Marks where focus returns while the register shows no rows. */
+const noRowsRestoreTarget = {
+  "data-widget-restore-target": "",
+  tabIndex: -1,
+};
+
 export const AccountRegisterTable = ({
   entryIdentity,
   errorMessage,
@@ -223,7 +229,11 @@ export const AccountRegisterTable = ({
 
   if (loading && !records) {
     return (
-      <div ref={rootRef} className="flex min-h-0 flex-1 flex-col gap-3">
+      <div
+        {...noRowsRestoreTarget}
+        ref={rootRef}
+        className="flex min-h-0 flex-1 flex-col gap-3"
+      >
         <AccountRegisterSkeleton
           showAccount={showAccount}
           showRemainingCredit={showRemainingCredit}
@@ -235,7 +245,11 @@ export const AccountRegisterTable = ({
 
   if (errorMessage) {
     return (
-      <div ref={rootRef} className={fillStateClassName}>
+      <div
+        {...noRowsRestoreTarget}
+        ref={rootRef}
+        className={fillStateClassName}
+      >
         <div
           className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
           role="alert"
@@ -267,7 +281,11 @@ export const AccountRegisterTable = ({
 
   if (!records || records.length === 0) {
     return (
-      <div ref={rootRef} className={fillStateClassName}>
+      <div
+        {...noRowsRestoreTarget}
+        ref={rootRef}
+        className={fillStateClassName}
+      >
         <div className="bg-card flex flex-col items-start gap-3 border-2 border-[var(--border-ink)] p-6 shadow-[var(--shadow-pixel)]">
           <div className="space-y-1">
             <p className="font-heading text-base font-semibold uppercase">

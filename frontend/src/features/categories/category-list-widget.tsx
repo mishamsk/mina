@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -9,7 +9,6 @@ import {
   restructureLedgerCategories,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import {
   Select,
   SelectContent,
@@ -21,6 +20,7 @@ import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
+  type RestructureTarget,
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
@@ -28,7 +28,7 @@ import {
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
-import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
@@ -76,13 +76,14 @@ export const CategoryListWidget = ({
   const [selectedCategory, setSelectedCategory] = useState<
     Category | undefined
   >();
-  const [restructurePath, setRestructurePath] = useState<string | undefined>();
+  const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
+  const [restructure, setRestructure] = useState<
+    RestructureTarget | undefined
+  >();
   const [restructureError, setRestructureError] = useState<
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const panelOpenerRef = useRef<HTMLElement | null>(null);
-  const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const categoriesSnapshot = categoriesPage.snapshot;
   const selectedCategoryId = selectedCategory?.category_id;
   const selectedCategoryEconomicIntent = selectedCategory?.economic_intent;
@@ -155,38 +156,20 @@ export const CategoryListWidget = ({
     }));
   };
 
-  const restorePanelOpenerFocus = () => {
-    const opener = panelOpenerRef.current;
-    panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        if (
-          document.activeElement === document.body ||
-          document.activeElement === document.documentElement
-        ) {
-          target.focus({ preventScroll: true });
-        }
-      });
-    }
-  };
-
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedCategory(undefined);
     setPanelMode("create");
   };
 
   const openEditPanel = (category: Category, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedCategory(category);
     setPanelMode("edit");
   };
@@ -194,7 +177,6 @@ export const CategoryListWidget = ({
   const closePanel = () => {
     setPanelMode(undefined);
     setSelectedCategory(undefined);
-    restorePanelOpenerFocus();
   };
 
   const closeDeletedCategoryEditor = (categoryId: number) => {
@@ -206,31 +188,13 @@ export const CategoryListWidget = ({
   const openRestructureDialog = (fqn: string, opener: HTMLElement) => {
     setPanelMode(undefined);
     setSelectedCategory(undefined);
-    panelOpenerRef.current = null;
-    restructureOpenerRef.current = opener;
     setRestructureError(undefined);
-    setRestructurePath(fqn);
+    setRestructure({ fqn, opener });
   };
 
-  const restoreRestructureOpenerFocus = () => {
-    const opener = restructureOpenerRef.current;
-    restructureOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        focusWithoutTooltip(target, { preventScroll: true });
-      });
-    }
-  };
-
-  const closeRestructureDialog = ({
-    restoreFocus = true,
-  }: { readonly restoreFocus?: boolean } = {}) => {
-    setRestructurePath(undefined);
+  const closeRestructureDialog = () => {
+    setRestructure(undefined);
     setRestructureError(undefined);
-    if (restoreFocus) {
-      restoreRestructureOpenerFocus();
-    }
   };
 
   const submitRestructure = async ({
@@ -244,12 +208,11 @@ export const CategoryListWidget = ({
     });
 
     if (result.data) {
-      closeRestructureDialog({ restoreFocus: false });
+      closeRestructureDialog();
       const refreshed = await refreshCategoriesAfterMutation({ bulk: true });
       if (refreshed) {
         showNotice(movedCategoryMessage(result.data.moved_count));
       }
-      restoreRestructureOpenerFocus();
       return;
     }
 
@@ -308,7 +271,6 @@ export const CategoryListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <CategoriesPageContent
           entry={referenceListEntry(config, categoriesPage)}
-          searchInputId={searchInputId}
           categoriesPage={categoriesPage}
           economicIntent={economicIntent}
           onCategoryDeleted={closeDeletedCategoryEditor}
@@ -338,19 +300,20 @@ export const CategoryListWidget = ({
         open={Boolean(panelMode)}
         onClose={closePanel}
         onNotice={showNotice}
+        opener={panelOpener}
       />
-      {restructurePath ? (
+      {restructure ? (
         <RestructureDialog
-          key={restructurePath}
+          key={restructure.fqn}
           entityLabel="Category path"
           errorMessage={restructureError}
-          fromFqn={restructurePath}
           hint="The whole category subtree moves with this path."
           onClearError={() => {
             setRestructureError(undefined);
           }}
           onClose={closeRestructureDialog}
           onSubmit={submitRestructure}
+          target={restructure}
         />
       ) : null}
     </WidgetFrame>

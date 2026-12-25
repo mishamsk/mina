@@ -18,8 +18,12 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import type { RowAction } from "@/components/row-actions";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import type { CategoriesPageSnapshot } from "@/store";
 
 import {
@@ -46,12 +50,11 @@ interface CategoriesPageContentProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
-  readonly searchInputId: string;
 }
 
 type CategoryDeleteTarget = {
   readonly category: Category;
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
 };
 
 const renderCategoryBadge = (row: ReferenceTreeRow<Category, GroupState>) => {
@@ -70,7 +73,6 @@ export const CategoriesPageContent = ({
   onNotice,
   onRestructurePath,
   search,
-  searchInputId,
 }: CategoriesPageContentProps) => {
   const [deleteTarget, setDeleteTarget] = useState<
     CategoryDeleteTarget | undefined
@@ -96,9 +98,7 @@ export const CategoriesPageContent = ({
     setDeleteTarget(undefined);
     setDeleteErrorMessage(undefined);
     window.requestAnimationFrame(() => {
-      if (opener?.isConnected) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-      }
+      restoreOverlayOpener(opener);
     });
   };
 
@@ -118,15 +118,7 @@ export const CategoriesPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById(searchInputId);
-        const focusTarget =
-          searchField instanceof HTMLElement &&
-          searchField.getClientRects().length > 0
-            ? searchField
-            : document.querySelector<HTMLElement>(
-                "[data-mobile-table-controls-trigger]",
-              );
-        focusWithoutTooltip(focusTarget, { preventScroll: true });
+        restoreOverlayOpener(deleteTarget.opener);
       });
       return;
     }
@@ -267,7 +259,10 @@ export const CategoriesPageContent = ({
           label: "Delete category",
           onSelect: (opener: HTMLElement) => {
             setDeleteErrorMessage(undefined);
-            setDeleteTarget({ category: row.leaf as Category, opener });
+            setDeleteTarget({
+              category: row.leaf as Category,
+              opener: captureOverlayOpener(opener),
+            });
           },
         },
       ];
@@ -342,6 +337,7 @@ export const CategoriesPageContent = ({
         }
         filtered={economicIntent !== undefined || search.trim() !== ""}
         groups={categoriesPage.snapshot?.groups}
+        leafId={(category) => category.category_id}
         leaves={categoriesPage.snapshot?.categories}
         loading={categoriesPage.loading}
         loadErrorTitle="Categories could not be loaded."

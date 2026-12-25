@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -7,14 +7,14 @@ import {
   type TemplateListWidgetConfig,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
+  type RestructureTarget,
 } from "@/features/hierarchy";
 import { referenceKeys, ReferenceToolbar } from "@/features/reference";
-import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import {
@@ -46,10 +46,9 @@ export const TemplateListWidget = ({
   const search =
     widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
     "";
-  const [restructurePath, setRestructurePath] = useState<string>();
+  const [restructure, setRestructure] = useState<RestructureTarget>();
   const [restructureError, setRestructureError] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
-  const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const templateEditor = useTemplateEditorView();
 
   const showNotice = (message: string) => {
@@ -59,25 +58,9 @@ export const TemplateListWidget = ({
     }));
   };
 
-  const restoreRestructureFocus = () => {
-    const opener = restructureOpenerRef.current;
-    restructureOpenerRef.current = null;
-    window.requestAnimationFrame(() => {
-      focusWithoutTooltip(
-        opener?.isConnected && opener.getClientRects().length
-          ? opener
-          : widgetFocusFallback(widgetId),
-        { preventScroll: true },
-      );
-    });
-  };
-
-  const closeRestructureDialog = (restoreFocus = true) => {
-    setRestructurePath(undefined);
+  const closeRestructureDialog = () => {
+    setRestructure(undefined);
     setRestructureError(undefined);
-    if (restoreFocus) {
-      restoreRestructureFocus();
-    }
   };
 
   const submitRestructure = async ({
@@ -129,9 +112,8 @@ export const TemplateListWidget = ({
           }}
           onNotice={showNotice}
           onRestructurePath={(fqn, opener) => {
-            restructureOpenerRef.current = opener;
             setRestructureError(undefined);
-            setRestructurePath(fqn);
+            setRestructure({ fqn, opener });
           }}
           search={search}
         />
@@ -145,21 +127,19 @@ export const TemplateListWidget = ({
           setNotice(undefined);
         }}
       />
-      {restructurePath ? (
+      {restructure ? (
         <RestructureDialog
-          key={restructurePath}
+          key={restructure.fqn}
           entityLabel="Template path"
           errorMessage={restructureError}
           escapeDisabled={templateEditor.open}
-          fromFqn={restructurePath}
           hint="Rename this template path or move its full subtree to an unoccupied destination."
           onClearError={() => {
             setRestructureError(undefined);
           }}
-          onClose={() => {
-            closeRestructureDialog();
-          }}
+          onClose={closeRestructureDialog}
           onSubmit={submitRestructure}
+          target={restructure}
         />
       ) : null}
     </WidgetFrame>

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -8,18 +8,18 @@ import {
   type TagListWidgetConfig,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
+  type RestructureTarget,
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
-import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
@@ -50,13 +50,14 @@ export const TagListWidget = ({
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedTagId, setSelectedTagId] = useState<number | undefined>();
   const [openedTag, setOpenedTag] = useState<Tag | undefined>();
-  const [restructurePath, setRestructurePath] = useState<string | undefined>();
+  const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
+  const [restructure, setRestructure] = useState<
+    RestructureTarget | undefined
+  >();
   const [restructureError, setRestructureError] = useState<
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const panelOpenerRef = useRef<HTMLElement | null>(null);
-  const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotTag = tagsPage.snapshot?.tags.find(
     (tag) => tag.tag_id === selectedTagId,
   );
@@ -71,23 +72,11 @@ export const TagListWidget = ({
     }));
   };
 
-  const restorePanelOpenerFocus = () => {
-    const opener = panelOpenerRef.current;
-    panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        target.focus({ preventScroll: true });
-      });
-    }
-  };
-
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedTagId(undefined);
     setOpenedTag(undefined);
     setPanelMode("create");
@@ -95,10 +84,9 @@ export const TagListWidget = ({
 
   const openEditPanel = (tag: Tag, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedTagId(tag.tag_id);
     setOpenedTag(tag);
     setPanelMode("edit");
@@ -108,7 +96,6 @@ export const TagListWidget = ({
     setPanelMode(undefined);
     setSelectedTagId(undefined);
     setOpenedTag(undefined);
-    restorePanelOpenerFocus();
   };
 
   const closeDeletedTagEditor = (tagId: number) => {
@@ -121,31 +108,13 @@ export const TagListWidget = ({
     setPanelMode(undefined);
     setSelectedTagId(undefined);
     setOpenedTag(undefined);
-    panelOpenerRef.current = null;
-    restructureOpenerRef.current = opener;
     setRestructureError(undefined);
-    setRestructurePath(fqn);
+    setRestructure({ fqn, opener });
   };
 
-  const restoreRestructureOpenerFocus = () => {
-    const opener = restructureOpenerRef.current;
-    restructureOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        focusWithoutTooltip(target, { preventScroll: true });
-      });
-    }
-  };
-
-  const closeRestructureDialog = ({
-    restoreFocus = true,
-  }: { readonly restoreFocus?: boolean } = {}) => {
-    setRestructurePath(undefined);
+  const closeRestructureDialog = () => {
+    setRestructure(undefined);
     setRestructureError(undefined);
-    if (restoreFocus) {
-      restoreRestructureOpenerFocus();
-    }
   };
 
   const submitRestructure = async ({
@@ -159,12 +128,11 @@ export const TagListWidget = ({
     });
 
     if (result.data) {
-      closeRestructureDialog({ restoreFocus: false });
+      closeRestructureDialog();
       const refreshed = await refreshTagsAfterMutation({ restructure: true });
       if (refreshed) {
         showNotice(movedTagMessage(result.data.moved_count));
       }
-      restoreRestructureOpenerFocus();
       return;
     }
 
@@ -200,7 +168,6 @@ export const TagListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <TagsPageContent
           entry={referenceListEntry(config, tagsPage)}
-          searchInputId={searchInputId}
           onEditTag={openEditPanel}
           onTagDeleted={closeDeletedTagEditor}
           onNotice={showNotice}
@@ -227,20 +194,21 @@ export const TagListWidget = ({
         onClose={closePanel}
         onNotice={showNotice}
         open={Boolean(panelMode)}
+        opener={panelOpener}
         tag={selectedTag}
       />
-      {restructurePath ? (
+      {restructure ? (
         <RestructureDialog
-          key={restructurePath}
+          key={restructure.fqn}
           entityLabel="Tag path"
           errorMessage={restructureError}
-          fromFqn={restructurePath}
           hint="The whole tag subtree moves with this path."
           onClearError={() => {
             setRestructureError(undefined);
           }}
           onClose={closeRestructureDialog}
           onSubmit={submitRestructure}
+          target={restructure}
         />
       ) : null}
     </WidgetFrame>

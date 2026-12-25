@@ -137,13 +137,13 @@ Rules:
 
 ## Overlays and Focus
 
-- The widget host wraps each widget in one element carrying `data-widget-id`, and a table's row and a header button pressing a widget's create command carry that widget's id in `data-widget-slot-for`. Keyboard table rows that open overlays carry a stable `data-focus-row` key, and transaction detail carries the key of the row that opened it, or else its own transaction's, in `data-focus-row-source`.
-- `frontend/src/features/overlay-focus` records each overlay's opener at launch and returns focus to it on close. The opener is its page instance, widget, row and control. Transaction entry, the template and recurring-definition editors, transaction detail, keyboard help and the command palette use it. Widget-local confirmations, panels and inline edits restore their own opener or a fallback inside the widget.
+- The widget host wraps each widget in one element carrying `data-widget-id`, and a table's row and every button pressing a widget's create command, its own or the header's, carry that widget's id in `data-widget-slot-for`. Keyboard table rows that open overlays carry a `data-focus-row` key naming their entity, or their path for a group, and transaction detail carries the key of the row that opened it, or else its own transaction's, in `data-focus-row-source`.
+- `frontend/src/features/overlay-focus` records each overlay's opener at launch and returns focus to it on close, by the one restore order in [webui-design](webui-design.md#layout--structure). The opener is its page instance, widget, row and control, and every launch passes its control; only an address launch has none. An overlay adds no fallback of its own. Dialogs opened inside another overlay and inline edits restore their own opener there.
 - `overlay-focus` resolves shortcuts from the nearest widget wrapper or `data-widget-slot-for` element, then the marked primary. The shell routes list search from current focus and help from the recorded help opener.
 - The host supplies each widget id through React context, including across portals. The shortcut store keys groups by owner and id. The shell orders and filters them per the [keyboard rules](webui-design.md#keyboard).
 - The transient Zustand editor guard tracks the open editor's id and focus callback. Every launch, from a control or the address, checks it before changing state, and a refused address launch removes its own parameter or fragment with a history replace. The app shell holds a navigation that leaves the page instance while an editor saves, and for a dirty editor shows the one discard prompt, titled with that editor's label.
 - Detail owners take `transaction` from `useWidgetUrl(widgetId).key("transaction")`. Opening detail clears all other widget detail keys in the same URL write, keeping the source's history and focus rules.
-- A widget marks its no-row fallback with `data-widget-restore-target`, and an overlay may add a last fallback before the page heading.
+- A widget with something better than its add button to focus marks it with `data-widget-restore-target` while it shows no rows.
 
 ## Zustand Stores
 

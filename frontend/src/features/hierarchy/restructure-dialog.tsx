@@ -1,24 +1,38 @@
 import { Check, Close } from "pixelarticons/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { FqnPath } from "@/features/ledger";
+import { useOverlayOpener } from "@/features/overlay-focus";
 
 export interface RestructureSubmitInput {
   readonly fromFqn: string;
   readonly toFqn: string;
 }
 
+/** The path a list is moving, and the control that asked for it. */
+export interface RestructureTarget {
+  readonly fqn: string;
+  readonly opener: HTMLElement;
+}
+
 interface RestructureDialogProps {
   readonly entityLabel: string;
   readonly errorMessage?: string;
   readonly escapeDisabled?: boolean;
-  readonly fromFqn: string;
   readonly hint: string;
   readonly onClearError?: () => void;
   readonly onClose: () => void;
   readonly onSubmit: (input: RestructureSubmitInput) => void | Promise<void>;
+  readonly target: RestructureTarget;
 }
 
 const submitLabel = "Move";
@@ -28,11 +42,11 @@ export const RestructureDialog = ({
   entityLabel,
   errorMessage,
   escapeDisabled = false,
-  fromFqn,
   hint,
   onClearError,
   onClose,
   onSubmit,
+  target: { fqn: fromFqn, opener },
 }: RestructureDialogProps) => {
   const titleId = useId();
   const descriptionId = useId();
@@ -50,11 +64,10 @@ export const RestructureDialog = ({
     onClose();
   }, [onClose, saving]);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      toInputRef.current?.focus({ preventScroll: true });
-      toInputRef.current?.select();
-    });
+  useOverlayOpener(opener);
+  useLayoutEffect(() => {
+    toInputRef.current?.focus({ preventScroll: true });
+    toInputRef.current?.select();
   }, []);
 
   useEffect(() => {

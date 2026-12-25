@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -21,7 +22,7 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEditor } from "@/features/overlay-focus";
+import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import { refreshMembersAfterMutation } from "./use-members-resource";
@@ -41,6 +42,8 @@ interface MembersSidePanelProps {
   readonly onClose: () => void;
   readonly onNotice: (message: string) => void;
   readonly open: boolean;
+  /** The control the panel opened from. */
+  readonly opener: HTMLElement | undefined;
 }
 
 const blankForm = (): MemberFormState => ({
@@ -110,6 +113,7 @@ const MembersSidePanelContent = ({
   mode,
   onClose,
   onNotice,
+  opener,
 }: Omit<MembersSidePanelProps, "open">) => {
   const panelRef = useRef<HTMLElement | null>(null);
   const panelSessionActiveRef = useRef(true);
@@ -133,11 +137,10 @@ const MembersSidePanelContent = ({
     };
   }, []);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
-  }, [member?.member_id, mode]);
+  useOverlayOpener(opener);
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const closeMemberDelete = useCallback(() => {
     if (!deletingMember) {
@@ -523,6 +526,7 @@ export const MembersSidePanel = (props: MembersSidePanelProps) => {
       mode={props.mode}
       onClose={props.onClose}
       onNotice={props.onNotice}
+      opener={props.opener}
     />
   );
 };

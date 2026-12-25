@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
@@ -101,11 +102,7 @@ const ToggleIcon = ({ icon }: { readonly icon: ReactNode }) => (
   </span>
 );
 
-const selectAction = (
-  action: ActionableRowAction,
-  opener: HTMLElement,
-  close?: () => void,
-) => {
+const selectAction = (action: ActionableRowAction, opener: HTMLElement) => {
   if (isActionDisabled(action)) {
     return;
   }
@@ -114,7 +111,6 @@ const selectAction = (
   } else {
     action.onToggle(opener);
   }
-  close?.();
 };
 
 export const RowActions = ({
@@ -458,13 +454,13 @@ export const RowActions = ({
                         event.preventDefault();
                         return;
                       }
-                      selectAction(
-                        action,
-                        overflowTriggerRef.current ?? event.currentTarget,
-                        () => {
-                          setNextOverflowOpen(false);
-                        },
-                      );
+                      const opener =
+                        overflowTriggerRef.current ?? event.currentTarget;
+                      // The menu traps focus while open, so it closes before the action opens an overlay.
+                      flushSync(() => {
+                        setNextOverflowOpen(false);
+                      });
+                      selectAction(action, opener);
                     }}
                   >
                     <span

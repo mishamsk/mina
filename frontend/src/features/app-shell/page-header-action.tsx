@@ -16,8 +16,9 @@ import { isInAppPath } from "@/utils/link";
 const openEditor = {
   recurring: openNewRecurringDefinitionEditor,
   template: openNewTemplateEditor,
-  transaction: () => {
+  transaction: (opener: HTMLElement) => {
     openTransactionEntryPanel(
+      opener,
       undefined,
       captureTransactionEntryLaunchContext(),
     );
@@ -26,8 +27,8 @@ const openEditor = {
 
 /**
  * A page's configured header button. A link draws as an outline link, opening an in-app path in place, with `{id}`
- * standing for the page scope entity's ID and nothing drawn until it is known. Editor and widget targets draw as one New button that the editors fall back
- * to: an editor opens a new item as `n`, the palette and each list's own button do, and a widget target presses that
+ * standing for the page scope entity's ID and nothing drawn until it is known. Editor and widget targets draw as one New
+ * button: an editor opens a new item as `n`, the palette and each list's own button do, and a widget target presses that
  * widget's registered create command.
  */
 export const PageHeaderAction = ({
@@ -63,8 +64,6 @@ export const PageHeaderAction = ({
     <Button
       type="button"
       disabled={!create}
-      data-entry-modal-restore-target=""
-      data-template-editor-restore-target=""
       data-widget-slot-for={"widget" in target ? target.widget : undefined}
       onClick={(event) => create?.(event.currentTarget)}
     >

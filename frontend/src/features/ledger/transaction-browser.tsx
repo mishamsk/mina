@@ -158,7 +158,7 @@ interface TransactionBrowserProps {
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;
   readonly onClearSelection: () => void;
-  readonly onNewTransaction?: () => void;
+  readonly onNewTransaction?: (opener: HTMLElement) => void;
   readonly onDeleteTransaction: (transaction: Transaction) => Promise<void>;
   readonly onDismissExpectedTransaction: (
     transaction: Transaction,
@@ -168,11 +168,11 @@ interface TransactionBrowserProps {
   ) => Promise<RecurringDefinition>;
   readonly onDuplicateTransaction?: (
     transaction: Transaction,
-    opener?: HTMLElement,
+    opener: HTMLElement,
   ) => void;
   readonly onEditTransaction?: (
     transaction: Transaction,
-    opener?: HTMLElement,
+    opener: HTMLElement,
   ) => void;
   readonly onNextPage: () => void;
   readonly onOpenTransaction: (
@@ -193,6 +193,7 @@ interface TransactionBrowserProps {
     transaction: Transaction,
     records: readonly [JournalRecord, JournalRecord],
     amount: string,
+    opener: HTMLElement,
   ) => void;
   readonly onDiscardTransactionAmountConflict?: (
     transaction: Transaction,
@@ -200,7 +201,7 @@ interface TransactionBrowserProps {
   ) => Promise<void>;
   readonly onSplitTransaction?: (
     transaction: Transaction,
-    opener?: HTMLElement,
+    opener: HTMLElement,
   ) => void;
   /** Selects the selectable rows from the anchor, or from the fallback row without one, to the target. */
   readonly onExtendSelection: (
@@ -312,6 +313,12 @@ const TransactionErrorCard = ({
     ) : null}
   </div>
 );
+
+/** Marks where focus returns while the browser shows no rows; the empty state's own button takes the mark instead. */
+const noRowsRestoreTarget = {
+  "data-widget-restore-target": "",
+  tabIndex: -1,
+};
 
 /** The browser's layout in every state: the rows or what stands in for them, with paging, beside the Edit dock. */
 const BrowserFrame = ({
@@ -1598,7 +1605,11 @@ export const TransactionBrowser = ({
   const scrollerClassName = !preview && fillScrollerClassName;
   if (filterError) {
     return (
-      <BrowserFrame dock={editDockSurface} preview={preview}>
+      <BrowserFrame
+        {...noRowsRestoreTarget}
+        dock={editDockSurface}
+        preview={preview}
+      >
         <div className={cn(scrollerClassName)}>
           <div className="border-destructive bg-card border-2 p-4" role="alert">
             {filterError}
@@ -1702,7 +1713,11 @@ export const TransactionBrowser = ({
 
   if (loading && !transactions) {
     return (
-      <BrowserFrame dock={editDockSurface} preview={preview}>
+      <BrowserFrame
+        {...noRowsRestoreTarget}
+        dock={editDockSurface}
+        preview={preview}
+      >
         <div className={cn(scrollerClassName)}>
           <LoadingRows />
         </div>
@@ -1712,7 +1727,11 @@ export const TransactionBrowser = ({
 
   if (errorMessage) {
     return (
-      <BrowserFrame dock={editDockSurface} preview={preview}>
+      <BrowserFrame
+        {...noRowsRestoreTarget}
+        dock={editDockSurface}
+        preview={preview}
+      >
         <div className={cn(scrollerClassName)}>
           <TransactionErrorCard
             heading="Transactions could not be loaded."
@@ -1727,7 +1746,12 @@ export const TransactionBrowser = ({
 
   if (visibleTransactions.length === 0) {
     return (
-      <BrowserFrame ref={rootRef} dock={editDockSurface} preview={preview}>
+      <BrowserFrame
+        {...(onNewTransaction ? undefined : noRowsRestoreTarget)}
+        ref={rootRef}
+        dock={editDockSurface}
+        preview={preview}
+      >
         {refreshErrorMessage ? (
           <TransactionErrorCard
             heading="Transactions may be stale."
@@ -1759,7 +1783,9 @@ export const TransactionBrowser = ({
                 className="mt-5"
                 data-transaction-empty-action
                 data-widget-restore-target
-                onClick={onNewTransaction}
+                onClick={(event) => {
+                  onNewTransaction(event.currentTarget);
+                }}
               >
                 <Plus aria-hidden="true" />
                 New transaction
