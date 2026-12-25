@@ -21,10 +21,6 @@ interface RecurringDefinitionEditorState {
   readonly launch: RecurringDefinitionEditorLaunch | undefined;
 }
 
-interface RecurringDefinitionEditorView extends RecurringDefinitionEditorState {
-  readonly open: boolean;
-}
-
 export const useRecurringDefinitionEditorStore =
   create<RecurringDefinitionEditorState>()(
     devtools(
@@ -37,11 +33,10 @@ export const useRecurringDefinitionEditorStore =
 
 let nextRecurringDefinitionEditorLaunchKey = 0;
 export const useRecurringDefinitionEditorView =
-  (): RecurringDefinitionEditorView =>
+  (): RecurringDefinitionEditorState =>
     useRecurringDefinitionEditorStore(
       useShallow((state) => ({
         launch: state.launch,
-        open: state.launch !== undefined,
       })),
     );
 

@@ -106,7 +106,6 @@ interface DefinitionEditorPanelProps {
   readonly onClose: () => void;
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onSaved: () => unknown;
-  readonly open: boolean;
   /** Where the launch came from, recorded when the editor mounts. */
   readonly opener: HTMLElement | undefined;
 }
@@ -239,7 +238,6 @@ export const DefinitionEditorPanel = ({
   onClose,
   onNotice,
   onSaved,
-  open,
   opener: openerElement,
 }: DefinitionEditorPanelProps) => {
   const [opener] = useState(() => captureOverlayOpener(openerElement));
@@ -247,11 +245,10 @@ export const DefinitionEditorPanel = ({
     definitionShortcuts,
     registerShortcutGroup,
     unregisterShortcutGroup,
-    open,
   );
   const lookups = useLedgerLookupsResource();
   const panelRef = useRef<HTMLElement | null>(null);
-  useEditor("definition", panelRef, open);
+  useEditor("definition", panelRef, true);
   const [draft, setDraft] = useState<DefinitionDraft>(() =>
     definitionDraft(definition, initialRecords),
   );
@@ -331,18 +328,12 @@ export const DefinitionEditorPanel = ({
   }, [onClose, opener]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
     window.requestAnimationFrame(() => {
       panelRef.current?.focus({ preventScroll: true });
     });
-  }, [open]);
+  }, []);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) {
         return;
@@ -367,7 +358,7 @@ export const DefinitionEditorPanel = ({
     return () => {
       document.removeEventListener("keydown", onKeyDown, { capture: true });
     };
-  }, [closeEditor, open, saving]);
+  }, [closeEditor, saving]);
 
   const categoryFqnById = useMemo(
     () =>
@@ -669,7 +660,6 @@ export const DefinitionEditorPanel = ({
     }
   };
 
-  if (!open) return null;
   return (
     <>
       <aside

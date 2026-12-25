@@ -1,6 +1,5 @@
 import { Check, Close, Trash } from "pixelarticons/react";
 import {
-  Activity,
   type ReactNode,
   useCallback,
   useEffect,
@@ -23,7 +22,6 @@ import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEditor } from "@/features/overlay-focus";
-import { useTransactionEntryPanelStore } from "@/store";
 
 import { refreshTagsAfterMutation } from "./use-tags-resource";
 
@@ -476,12 +474,11 @@ const TagsSidePanelContent = ({
 };
 
 export const TagsSidePanel = (props: TagsSidePanelProps) => {
-  const entryOpen = useTransactionEntryPanelStore((state) => state.open);
   if (!props.open) {
     return null;
   }
 
-  const content = (
+  return (
     <TagsSidePanelContent
       key={`${props.mode}:${props.tag?.tag_id ?? "new"}`}
       mode={props.mode}
@@ -490,5 +487,4 @@ export const TagsSidePanel = (props: TagsSidePanelProps) => {
       tag={props.tag}
     />
   );
-  return <Activity mode={entryOpen ? "hidden" : "visible"}>{content}</Activity>;
 };

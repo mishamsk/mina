@@ -182,7 +182,6 @@ export {
   type TransactionEntryRecentTransaction,
   type TransactionEntryRegisterSummary,
   transactionEntryWillOpenEvent,
-  useTransactionEntryPanelStore,
   useTransactionEntryPanelView,
 } from "./transaction-entry";
 export type {

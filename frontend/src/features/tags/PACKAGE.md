@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The tag panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
+- The tag panel registers its widget and compares its form with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus).
 - The management content flexes within its `fill` wrapper, reserving room for refresh banners; tree layout follows the [reference package contract](../reference/PACKAGE.md).
 - The `tag_list` widget owns scoped search, hidden visibility and the opened tag, retaining the editor when filtering removes its row. One current request serves the list, so mount at most one tag list per page.
 - Tag snapshots are keyed by normalized search and hidden visibility; each load follows every server-filtered page in canonical FQN order and derives ancestors only from returned leaves, while group reads supply canonical hidden metadata without creating orphan rows.

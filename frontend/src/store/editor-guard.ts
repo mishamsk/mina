@@ -28,7 +28,7 @@ export const clearEditor = (id: string) => {
     );
 };
 
-/** User actions only. URL launches and the current editor's own relaunch rules take precedence. */
+/** Every launch, from a control or the address, asks first; a refusal focuses the open editor, and relaunching it follows its own draft rules. */
 export const canLaunchEditor = (id: string): boolean => {
   const { editor } = getEditorGuardSnapshot();
   if (!editor || editor.id === id) return true;

@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The account panel registers its widget and compares the account form and credit-limit draft with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus). History can suspend the panel for transaction entry without losing the draft.
+- The account panel registers its widget and compares the account form and credit-limit draft with opening values for [navigation](../../../../docs/frontend-architecture.md#overlays-and-focus).
 - The account list and register expose their separate URL keys for browser return navigation.
 
 - Account trees and account/group registers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md); a group prefix extends the route identity. The account tree includes saved list defaults in its focus identity and waits for the matching result. Register roving focus keeps an open detail panel following the walked record, including Home/End; Enter and Space share pointer activation.

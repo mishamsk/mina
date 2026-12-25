@@ -76,6 +76,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { TransactionEntryType } from "@/models/ui-state";
 import {
+  canLaunchEditor,
   closeCommandPalette,
   closeRecurringDefinitionEditor,
   closeTemplateEditor,
@@ -465,6 +466,7 @@ export const AppShell = () => {
   const navigate = useNavigate();
   const definitionOriginPathname =
     recurringDefinitionEditor.launch?.originPathname;
+  const definitionEditorHere = location.pathname === definitionOriginPathname;
   const dirtyPanel = useDirtyPanel();
   const editorBlocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -490,10 +492,7 @@ export const AppShell = () => {
   }, [editorBlocker, dirtyPanel, recurringDefinitionEditor.launch]);
 
   useLayoutEffect(() => {
-    if (
-      definitionOriginPathname !== undefined &&
-      location.pathname !== definitionOriginPathname
-    ) {
+    if (definitionOriginPathname !== undefined && !definitionEditorHere) {
       closeRecurringDefinitionEditor();
       window.requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
@@ -503,7 +502,7 @@ export const AppShell = () => {
         );
       });
     }
-  }, [definitionOriginPathname, location.pathname]);
+  }, [definitionOriginPathname, definitionEditorHere]);
   const [searchParams, setSearchParams] = useSearchParams();
   const entryParam =
     location.pathname === "/" ? null : searchParams.get("entry");
@@ -722,6 +721,20 @@ export const AppShell = () => {
     if (routeAlreadyOpen) {
       return;
     }
+    const removeEntryParam = () => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete("entry");
+          return next;
+        },
+        { replace: true },
+      );
+    };
+    if (!canLaunchEditor("entry")) {
+      removeEntryParam();
+      return;
+    }
 
     if (entryParam === "new") {
       openTransactionEntryRoute(
@@ -745,14 +758,7 @@ export const AppShell = () => {
 
     const match = savedEntryPattern.exec(entryParam);
     if (!match) {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete("entry");
-          return next;
-        },
-        { replace: true },
-      );
+      removeEntryParam();
       return;
     }
 
@@ -1188,7 +1194,7 @@ export const AppShell = () => {
           <p>Your unsaved {dirtyPanel} changes will be lost.</p>
         </ConfirmationDialog>
       )}
-      {recurringDefinitionEditor.launch ? (
+      {recurringDefinitionEditor.launch && definitionEditorHere ? (
         <DefinitionEditorPanel
           key={recurringDefinitionEditor.launch.key}
           definition={recurringDefinitionEditor.launch.definition}
@@ -1222,7 +1228,6 @@ export const AppShell = () => {
               refreshMountedRecurringDefinitions,
             );
           }}
-          open={recurringDefinitionEditor.open && !entryModal.open}
           opener={recurringDefinitionEditor.launch.opener}
         />
       ) : null}
@@ -1233,7 +1238,7 @@ export const AppShell = () => {
           loadingLookups={lookups.loading}
           lookups={lookups.snapshot}
           lookupsErrorMessage={lookups.errorMessage}
-          open={templateEditor.open && !entryModal.open}
+          open={templateEditor.open}
           onClose={closeTemplateEditor}
           onLookupsRetry={refreshLedgerLookups}
           onSaved={(message, template) => {
