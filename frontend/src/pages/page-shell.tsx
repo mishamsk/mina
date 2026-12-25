@@ -1,21 +1,11 @@
-import {
-  type ComponentProps,
-  type ReactNode,
-  type Ref,
-  useContext,
-  useMemo,
-} from "react";
+import { type ComponentProps, type ReactNode, type Ref, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import type { PageScope } from "@/api";
 import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { ScopeTitle } from "@/features/ledger";
 import type { PageResource } from "@/features/page-definitions";
-import {
-  boundScope,
-  isMissingScope,
-  UrlInputsContext,
-} from "@/features/page-scope";
+import { boundScope, isMissingScope } from "@/features/page-scope";
 import {
   ControlsTargetsContext,
   PageCommandsContext,
@@ -68,7 +58,9 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
  * A page rendered from its definition read: the shell shows the loading skeleton, the failed read with Retry, the
  * deleted page, or the widgets with their notices. The header shows the definition's eyebrow, help and action, its
  * header-area widgets in the toolbar row, and its title, verbatim when stored, or the page scope entity's name when the
- * definition asks for it; the route's fallback title shows before that.
+ * definition asks for it; the route's fallback title shows before that. The declared scope decides the effective shell
+ * scope for the title, `{id}` links and both hosts; a detail route's entity only supplies the value of a URL scope of
+ * its entity kind and leaf or group.
  */
 export const StoredPage = ({
   entity,
@@ -82,7 +74,7 @@ export const StoredPage = ({
   titleId,
   titleRef,
 }: {
-  /** A detail route's entity, which every widget bound to the shell resolves. */
+  /** A detail route's entity, the value of a URL page scope of its entity kind and leaf or group. */
   readonly entity?: ResolvedScope;
   readonly fallbackTitle: string;
   readonly missingTitle?: string;
@@ -98,19 +90,19 @@ export const StoredPage = ({
 }) => {
   const ready = resource.status === "ready" ? resource : undefined;
   const definition = ready?.definition;
+  const declared = definition?.scope;
   const shellScope = useMemo<PageScope | undefined>(
-    () => (entity ? { ...entity, source: "fixed" } : undefined),
-    [entity],
+    () =>
+      entity &&
+      declared?.source === "url" &&
+      declared.entity_kind === entity.entity_kind &&
+      declared.scope_kind === entity.scope_kind
+        ? { ...entity, source: "fixed" }
+        : declared,
+    [declared, entity],
   );
-  const urlInputs = useContext(UrlInputsContext);
   const [params] = useSearchParams();
-  const bound =
-    definition &&
-    boundScope(
-      { source: "shell" },
-      shellScope ?? definition.scope,
-      urlInputs ? params : undefined,
-    );
+  const bound = boundScope({ source: "shell" }, shellScope, params);
   const scope = isMissingScope(bound) ? undefined : bound;
   const title = definition
     ? definition.title

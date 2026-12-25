@@ -186,6 +186,12 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	if !strings.Contains(string(saved.Body), `page \"overview\" serves the overview role`) {
 		t.Fatal(string(saved.Body))
 	}
+	const leafCategoryGroup = `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`
+	saved, err = client.REST().PutPageWithBodyWithResponse(ctx, "category_group", "application/json", strings.NewReader(leafCategoryGroup))
+	requireClientResponse(t, "scope Category group by a leaf while it serves category_group", err, saved.StatusCode(), http.StatusConflict, saved.Body)
+	if !strings.Contains(string(saved.Body), `page \"category_group\" serves the category_group role, which needs scope`) {
+		t.Fatal(string(saved.Body))
+	}
 	putPage(t, client, "custom_notes", notesPage)
 	setPageRoles(t, client, 3, map[string]string{"overview": "custom_notes"}, http.StatusOK)
 	putPage(t, client, "overview", tagOverview)
@@ -209,4 +215,47 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 			t.Fatalf("%s missing %s", response.Body, want)
 		}
 	}
+}
+
+func TestCustomPagesServeEntityRolesAsMinasDefaultsDo(t *testing.T) {
+	client := apptest.New(t)
+	defaultView := httpclient.PageViewModeDefault
+	remapped := map[string]string{}
+	for _, role := range []string{"account", "account_group", "category", "category_group", "tag", "tag_group"} {
+		id := "custom_" + role
+		definition := withPageID(t, getPage(t, client, role, &httpclient.GetPageParams{View: &defaultView}).Definition, id)
+		putPage(t, client, id, definition)
+		stored := getPage(t, client, id, nil)
+		requireDefinition(t, id, stored.Definition, definition)
+		if len(stored.Notices) != 0 {
+			t.Fatalf("%s notices = %+v, want none", id, stored.Notices)
+		}
+		remapped[role] = id
+	}
+	setPageRoles(t, client, 1, remapped, http.StatusOK)
+	requireEffectiveRoles(t, readPageRoles(t, client), remapped)
+
+	member := withPageID(t, getPage(t, client, "member", &httpclient.GetPageParams{View: &defaultView}).Definition, "custom_member")
+	requireRejections(t, client, "custom_member", []rejection{
+		{name: "Member browser off its home page", body: member, fragment: `widgets[1].config.form: must be preview on page "custom_member"`},
+	})
+	putPage(t, client, "custom_member", `{"id":"custom_member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`)
+	remapped["member"] = "custom_member"
+	setPageRoles(t, client, 2, remapped, http.StatusOK)
+	requireEffectiveRoles(t, readPageRoles(t, client), remapped)
+}
+
+// withPageID is a page definition stored under another page ID, with nothing else changed.
+func withPageID(t *testing.T, definition json.RawMessage, id string) string {
+	t.Helper()
+	var page map[string]any
+	if err := json.Unmarshal(definition, &page); err != nil {
+		t.Fatal(err)
+	}
+	page["id"] = id
+	renamed, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(renamed)
 }

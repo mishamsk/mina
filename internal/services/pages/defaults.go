@@ -12,8 +12,8 @@ var builtinPageIDs = []string{
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
 }
 
-// Scope vocabulary: a detail page's shell takes one entity from the URL and an Overview or custom page's shell may fix
-// one; widgets inherit the shell or fix their own. A member is always a single entity, so its scope kind is leaf.
+// Scope vocabulary: a page's shell declares no entity, one fixed entity or one read from the URL; a widget binds the
+// shell, a fixed entity or a URL input. A member is always a single entity, so its scope kind is leaf.
 const (
 	scopeSourceURL   = "url"
 	scopeSourceShell = "shell"
@@ -136,16 +136,6 @@ func entityHeader(eyebrow, help string) *Header {
 func (h *Header) with(action HeaderAction) *Header {
 	h.Action = &action
 	return h
-}
-
-// detailTemplate reports whether id is a built-in detail page, whose shell takes its route's entity.
-func detailTemplate(id string) bool {
-	return builtinDefinitions[id].Scope != nil
-}
-
-// dashboard reports whether id is Overview or a custom page, which compose dashboard widgets and may fix a scope.
-func dashboard(id string) bool {
-	return id == "overview" || customPageIDPattern.MatchString(id)
 }
 
 // catalogued reports whether id is a built-in page with a default.

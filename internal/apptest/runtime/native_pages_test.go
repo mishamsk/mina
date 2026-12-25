@@ -119,6 +119,25 @@ func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 	}
 }
 
+func TestBuiltInPagesTakeWhatCustomPagesTake(t *testing.T) {
+	client := apptest.New(t)
+	client.Scenario().Tag("Trips:Summer")
+	for id, definition := range map[string]string{
+		"tags": `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","width":"narrow","config":{}},{"id":"notes","kind":"markdown","width":"wide","config":{"text":"Plan"}}]}`,
+		"transactions": `{"id":"transactions","title":"Transactions","scope":{"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"},"primary_widget":"list","widgets":[` +
+			`{"id":"list","kind":"transactions","config":{"form":"full"}},` +
+			`{"id":"trips","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}},` +
+			`{"id":"trip","kind":"transactions","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"config":{"form":"preview","limit":5}}]}`,
+	} {
+		putPage(t, client, id, definition)
+		stored := getPage(t, client, id, nil)
+		requireDefinition(t, id, stored.Definition, definition)
+		if len(stored.Notices) != 0 {
+			t.Fatalf("%s notices = %+v, want none", id, stored.Notices)
+		}
+	}
+}
+
 func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
@@ -167,30 +186,6 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "primary_widget",
 		},
 		{
-			name:     "missing scoped preview",
-			id:       "tag",
-			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}}]}`,
-			fragment: "widgets: must hold at least",
-		},
-		{
-			name:     "fixed filter on a scoped preview",
-			id:       "category",
-			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8,"filter":"tag:*"}}]}`,
-			fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "category"`,
-		},
-		{
-			name:     "second account chart",
-			id:       "account",
-			body:     `{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"register","widgets":[{"id":"summary","kind":"account_summary","scope":{"source":"shell"},"config":{}},{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}},{"id":"again","kind":"account_summary","scope":{"source":"shell"},"config":{}}]}`,
-			fragment: "widgets[2]",
-		},
-		{
-			name:     "shared row on a list page",
-			id:       "members",
-			body:     `{"id":"members","title":"Members","primary_widget":"list","widgets":[{"id":"list","kind":"member_list","width":"wide","config":{}}]}`,
-			fragment: "widgets[0].width",
-		},
-		{
 			name:     "member term on the member template",
 			id:       "member",
 			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
@@ -209,40 +204,16 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "widgets[0].config.excluded_contributor_id[0]",
 		},
 		{
-			name:     "report primary",
-			id:       "tag",
-			body:     `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"flow","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
-			fragment: `primary_widget: must be a transactions preview without a filter bound to the shell on page "tag"`,
-		},
-		{
-			name:     "missing page scope",
-			id:       "category_group",
-			body:     `{"id":"category_group","title":"Category group","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
-			fragment: "scope: is required",
-		},
-		{
-			name:     "wrong page scope",
-			id:       "category_group",
-			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
-			fragment: "scope: must be",
-		},
-		{
 			name:     "member group scope",
 			id:       "member",
 			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"group"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full"}}]}`,
 			fragment: "scope.scope_kind: must be leaf for a member",
 		},
 		{
-			name:     "missing widget binding",
-			id:       "category",
-			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"accounts"}},{"id":"recent","kind":"transactions","config":{"form":"preview","limit":8}}]}`,
-			fragment: `widgets: must hold at least one flow_report and one transactions preview without a filter, each bound to the shell on page "category"`,
-		},
-		{
 			name:     "wrong widget binding",
 			id:       "category_group",
 			body:     `{"id":"category_group","title":"Category group","scope":{"source":"url","entity_kind":"category","scope_kind":"group"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"url"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
-			fragment: "widgets[0].scope.source",
+			fragment: "widgets[0].scope.entity_kind: is required",
 		},
 		{
 			name:     "inheriting binding on an unscoped Overview",
@@ -254,7 +225,7 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			name:     "unsupported widget binding",
 			id:       "account",
 			body:     `{"id":"account","title":"Account","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"primary_widget":"register","widgets":[{"id":"summary","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"register","kind":"account_register","scope":{"source":"shell"},"config":{}}]}`,
-			fragment: "widgets[0].scope: flow_report cannot inherit account scope",
+			fragment: "widgets[0].scope: flow_report cannot take a url account scope",
 		},
 		{
 			name:     "unknown list field",

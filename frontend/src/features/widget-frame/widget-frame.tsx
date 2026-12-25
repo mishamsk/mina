@@ -61,7 +61,7 @@ const headingClassName = {
   section:
     "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase",
   table:
-    "font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase",
+    "font-heading text-sm font-semibold wrap-anywhere text-[var(--frame-foreground)] uppercase",
 };
 
 /**
@@ -130,7 +130,7 @@ export const WidgetFrame = ({
     showHeader && name !== undefined ? (
       <h2
         id={headingId}
-        className={inline ? "min-w-0" : headingClassName[variant]}
+        className={inline ? "min-w-0 wrap-anywhere" : headingClassName[variant]}
       >
         {configured ?? heading ?? title}
       </h2>

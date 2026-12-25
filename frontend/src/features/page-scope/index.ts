@@ -6,6 +6,5 @@ export {
   scopeUrlKey,
   scopeUrlKeys,
   ShellScopeContext,
-  UrlInputsContext,
   useBoundScope,
 } from "./page-scope";

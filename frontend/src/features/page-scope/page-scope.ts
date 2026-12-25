@@ -18,16 +18,10 @@ export interface MissingScope {
   readonly key: string;
 }
 
-/** The page's declared shell scope, supplied by the widget host to the widgets it renders. */
+/** The page's effective shell scope, supplied by the widget host to the widgets it renders. */
 export const ShellScopeContext = createContext<PageScope | undefined>(
   undefined,
 );
-
-/**
- * True on routes whose page address supplies URL inputs through standard query keys, Overview and custom pages.
- * Detail routes pass their entity to the shell instead.
- */
-export const UrlInputsContext = createContext(false);
 
 /** Every standard query key a URL input may read: leaf IDs by entity kind, then the shared group path key. */
 export const scopeUrlKeys: readonly string[] = [
@@ -70,29 +64,26 @@ export const isMissingScope = (
 ): scope is MissingScope => scope !== undefined && "missing" in scope;
 
 /**
- * The entity a binding names: its own fixed scope or URL input, or the shell scope it inherits. URL inputs resolve only
- * when `urlInputs` is given. A binding that resolves to no entity here, such as a detail route's shell, returns
- * undefined, and a missing URL input returns a {@link MissingScope}; either way the widget must not widen to its
- * default.
+ * The entity a binding names: its own fixed scope or URL input, read from `urlInputs`, or the shell scope it inherits.
+ * A binding without one, or a `shell` binding on a page that declares no scope, returns undefined, and a missing URL
+ * input returns a {@link MissingScope}; either way the widget must not widen to its default.
  */
 export const boundScope = (
   binding: PageWidgetScope | undefined,
   shell: PageScope | undefined,
-  urlInputs?: URLSearchParams,
+  urlInputs: URLSearchParams,
 ): MissingScope | ResolvedScope | undefined => {
   const scope = binding?.source === "shell" ? shell : binding;
   if (scope?.source === "fixed") return scope;
-  if (scope?.source === "url" && urlInputs)
-    return readUrlInput(scope, urlInputs);
+  if (scope?.source === "url") return readUrlInput(scope, urlInputs);
   return undefined;
 };
 
-/** {@link boundScope} against the hosting page's shell scope and, where the route supplies them, its URL inputs. */
+/** {@link boundScope} against the hosting page's shell scope and the page address. */
 export const useBoundScope = (
   binding: PageWidgetScope | undefined,
 ): MissingScope | ResolvedScope | undefined => {
   const shell = useContext(ShellScopeContext);
-  const urlInputs = useContext(UrlInputsContext);
   const [params] = useSearchParams();
-  return boundScope(binding, shell, urlInputs ? params : undefined);
+  return boundScope(binding, shell, params);
 };

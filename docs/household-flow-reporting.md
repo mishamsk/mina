@@ -17,11 +17,11 @@ Owning documents:
 - A Category scope includes matching categorized economic-flow records only. A split transaction contributes only the records in the selected leaf or group.
 - A Tag detail report matches a transaction when an active record carries the selected Tag or a descendant Tag. Every categorized economic-flow record in each matched transaction contributes once, even when multiple records or tags match.
 - Hidden state affects ordinary discovery, not reporting attribution.
-- Category and Tag detail pages retain a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
+- Mina's default Category and Tag pages hold a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
 
 ### Selections
 
-- On Overview and custom pages, omitting selectors gives the Household report. Include a single Category or Tag by ID or path to report on that target. Selections have no transaction preview.
+- A report that does not follow its page's Category or Tag gives the Household report when it omits selectors. Include a single Category or Tag by ID or path to report on that target. Selections have no transaction preview.
 - IDs follow active leaves through moves. Literal paths match active leaves at or below them by case-sensitive segments, including a leaf reusing a group path. Hidden leaves participate. Moving only some Categories out of an excluded path brings their otherwise eligible activity back without a notice. Any unresolved selector, including an exclusion, makes the report request invalid.
 - Within Categories and within Tags, take the union of inclusions or start unrestricted when omitted. Count overlaps once. Exclusions win.
 - A Tag inclusion requires a match to at least one included Tag on any active record. An excluded Tag on any active record drops the whole transaction. Tag exclusions alone keep untagged transactions.

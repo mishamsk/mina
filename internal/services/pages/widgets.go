@@ -22,9 +22,9 @@ const maxPreviewLimit = 8
 // widgetKind decodes one kind's closed configuration against the scope it resolves to; nil is unscoped.
 type widgetKind struct {
 	decode func(config object, scope *Scope, now time.Time) (widgetConfig, error)
-	// inherits lists the entity kinds the kind inherits from a detail template's shell, beside binds.
+	// inherits lists the entity kinds the kind takes only when it follows the page, beside binds.
 	inherits []string
-	// binds lists the entity kinds the kind takes from its own fixed or URL binding and from the shell.
+	// binds lists the entity kinds the kind takes from any binding: the shell, a fixed entity or a URL input.
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
@@ -63,9 +63,8 @@ var widgetKinds = map[string]widgetKind{
 	"tag_list":       {decode: decodeVisibleListConfig},
 	"template_list":  {decode: decodeSearchListConfig},
 	"transactions": {
-		decode:   decodeTransactionsConfig,
-		inherits: []string{entityCategory, entityTag, entityMember},
-		binds:    []string{entityAccount, entityCategory, entityTag, entityMember},
+		decode: decodeTransactionsConfig,
+		binds:  []string{entityAccount, entityCategory, entityTag, entityMember},
 	},
 }
 
@@ -427,6 +426,9 @@ type transactionsFullConfig struct {
 }
 
 func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+	if scope != nil && scope.EntityKind != entityMember {
+		return nil, invalid(config.field("form"), "full needs no scope binding or one that resolves to a Member")
+	}
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}

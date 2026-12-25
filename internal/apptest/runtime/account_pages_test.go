@@ -78,10 +78,8 @@ func TestPagePutRejectsAccountWidgetsOutsideTheirRules(t *testing.T) {
 		{name: "read_only omitted on a custom page", id: "custom_bank", body: custom(accountWidget("checking", "account_summary", checking, `{}`)), fragment: "widgets[0].config.read_only: must be true"},
 		{name: "read_only false beside a template's own", id: "account", body: accountTemplate(ownSummary, ownRegister, accountWidget("savings", "account_register", savings, `{"read_only":false}`)), fragment: "widgets[2].config.read_only: must be true"},
 		{name: "account widget without a binding", id: "custom_bank", body: custom(`{"id":"checking","kind":"account_register","config":{"read_only":true}}`), fragment: "widgets[0].scope: is required"},
-		{name: "template register fixes its account", id: "account", body: accountTemplate(ownSummary, accountWidget("register", "account_register", checking, `{"read_only":true}`)), fragment: `widgets: must hold exactly one account_summary and one account_register bound to the shell on page "account"`},
-		{name: "editor off its home page", id: "account", body: accountTemplate(ownSummary, ownRegister, `{"id":"list","kind":"account_list","config":{}}`), fragment: "widgets[2]: is not allowed"},
+		{name: "editor off its home page", id: "account", body: accountTemplate(ownSummary, ownRegister, `{"id":"list","kind":"account_list","config":{}}`), fragment: `widgets[2].kind: account_list is not allowed on page "account"`},
 		{name: "editor that is not primary", id: "accounts", body: accounts("flow", `{"id":"flow","kind":"flow_report","config":{}}`), fragment: `primary_widget: must be "list" on page "accounts"`},
-		{name: "URL binding on Accounts", id: "accounts", body: accounts("list", `{"id":"checking","kind":"account_summary","scope":{"source":"url","entity_kind":"account","scope_kind":"leaf"},"config":{"read_only":true}}`), fragment: "widgets[2].scope.source: must be shell or fixed"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			before := getPage(t, client, testCase.id, nil)

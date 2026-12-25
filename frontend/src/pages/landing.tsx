@@ -13,7 +13,7 @@ import {
 } from "@/features/reference";
 import { readVisit, type Visit, writeVisit } from "@/services/indexeddb";
 
-const listKeys = (route: string, scope?: string): readonly string[] => {
+const routeKeys = (route: string, scope?: string): readonly string[] => {
   switch (route) {
     case "accounts":
       return scope ? registerParamNames : accountListParamNames;
@@ -28,13 +28,15 @@ const listKeys = (route: string, scope?: string): readonly string[] => {
     case "recurring":
     case "templates":
       return searchParamNames;
-    case "overview":
-    case "pages":
-      return scopeUrlKeys;
     default:
       return [];
   }
 };
+/** A route's list keys and every URL input key; a group route stores its prefix once, as its scope. */
+const listKeys = (route: string, scope?: string): readonly string[] => [
+  ...routeKeys(route, scope),
+  ...scopeUrlKeys.filter((key) => scope !== "group" || key !== "prefix"),
+];
 const staticRoutes = [
   "overview",
   "transactions",
