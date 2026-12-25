@@ -133,7 +133,7 @@ import {
   localSettlementDateTimeValue,
   settlementDateTimeToISO,
 } from "./settlement-date";
-import { refreshTransactionPreviews } from "./use-transaction-preview-resource";
+import { refreshTransactionLists } from "./use-transaction-list-resource";
 import { refreshLedgerLookups } from "./use-transactions-resource";
 
 export interface EntryPanelProps {
@@ -250,7 +250,7 @@ const refreshAfterInlineCreation = () => {
   void refreshLedgerLookups();
   refreshPageNotices();
   // An exact filter can start resolving even when the entry is discarded.
-  void refreshTransactionPreviews();
+  void refreshTransactionLists();
 };
 
 const entryTypes: readonly TransactionEntryType[] = [

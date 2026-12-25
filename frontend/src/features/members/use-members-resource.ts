@@ -5,7 +5,7 @@ import {
 } from "@/api";
 import {
   refreshLedgerLookups,
-  refreshTransactionPreviews,
+  refreshTransactionLists,
 } from "@/features/ledger";
 import { refreshManagementLists, useListResource } from "@/store";
 
@@ -37,6 +37,6 @@ export const refreshMembersAfterMutation = async (): Promise<void> => {
   await Promise.all([
     refreshManagementLists(),
     refreshLedgerLookups(),
-    refreshTransactionPreviews(),
+    refreshTransactionLists(),
   ]);
 };

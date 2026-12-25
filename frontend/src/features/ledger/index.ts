@@ -98,7 +98,7 @@ export {
   transactionEntrySavedEvent,
   useTransactionDetail,
 } from "./use-transaction-detail";
-export { refreshTransactionPreviews } from "./use-transaction-preview-resource";
+export { refreshTransactionLists } from "./use-transaction-list-resource";
 export {
   publishRecurringDefinitionMutation,
   refreshAfterTransactionWrite,
