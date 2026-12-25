@@ -3,6 +3,7 @@ package pages
 import (
 	"fmt"
 	"slices"
+	"strconv"
 )
 
 // readOnlyKinds may sit on every page around the widgets it requires: transactions only as previews, and the account
@@ -12,10 +13,11 @@ var readOnlyKinds = []string{"balances", "flow_report", "month_pulse", "transact
 // accountKinds take an Account leaf by ID or a group by path and have no default entity.
 var accountKinds = []string{"account_summary", "account_register"}
 
-// requirement is one widget a host holds exactly once; primary marks the page's primary when it is not an editor.
+// requirement is one test some widget on a host must pass. primary, when set, describes for messages the widget
+// primary_widget must name: one passing test, on pages whose primary is not an editor.
 type requirement struct {
 	test    widgetTest
-	primary bool
+	primary string
 }
 
 // host is a page that takes read-only widgets in any order around the widgets it requires. holds describes those for
@@ -26,8 +28,8 @@ type host struct {
 }
 
 // hosts names the widgets each built-in page but Overview requires. On an Account template the account widgets bound
-// to the shell are its own; every other account widget there fixes its entity. A Category or Tag template requires its
-// first report and first unfiltered preview bound to the shell, and takes more of either.
+// to the shell are its own; every other account widget there fixes its entity. A Category or Tag template requires a
+// report and an unfiltered preview bound to the shell, takes more of either, and its primary is one such preview.
 var hosts = map[string]host{
 	"transactions":   soleWidget(fullTransactions, "one full transactions widget"),
 	"recurring":      soleWidget(kindIs("recurring_list"), "one recurring_list widget"),
@@ -51,12 +53,12 @@ func soleWidget(test widgetTest, holds string) host {
 }
 
 var accountTemplate = host{
-	required: []requirement{{test: ownAccountWidget("account_summary")}, {test: ownAccountWidget("account_register"), primary: true}},
+	required: []requirement{{test: ownAccountWidget("account_summary")}, {test: ownAccountWidget("account_register"), primary: "the account_register bound to the shell"}},
 	holds:    "exactly one account_summary and one account_register bound to the shell",
 }
 
 var reportTemplate = host{
-	required: []requirement{{test: shellBound(kindIs("flow_report"))}, {test: shellBound(scopedPreview), primary: true}},
+	required: []requirement{{test: shellBound(kindIs("flow_report"))}, {test: shellBound(scopedPreview), primary: "a transactions preview without a filter bound to the shell"}},
 	holds:    "at least one flow_report and one transactions preview without a filter, each bound to the shell",
 }
 
@@ -66,7 +68,7 @@ var reportTemplate = host{
 func checkPlacement(page decodedPage) error {
 	editor := -1
 	for index := range page.Widgets {
-		if !editorKind(page.Widgets[index].Kind, page.configs[index]) {
+		if !edits(page, index) {
 			continue
 		}
 		if editor >= 0 {
@@ -80,7 +82,7 @@ func checkPlacement(page decodedPage) error {
 	if editor < 0 {
 		return nil
 	}
-	return requirePrimary(page, editor)
+	return requirePrimary(page, edits, strconv.Quote(page.Widgets[editor].ID))
 }
 
 // compose checks the page's widgets against its host. Every page but Overview and custom pages keeps its widgets full
@@ -105,32 +107,36 @@ func editorKind(kind string, config widgetConfig) bool {
 	return full || slices.Contains(editorListKinds, kind)
 }
 
-// checkHost admits the widgets h requires, each once, and read-only widgets around them. It checks each widget before
-// the required set, then the required primary.
+// edits passes a page's editor.
+func edits(page decodedPage, index int) bool {
+	return editorKind(page.Widgets[index].Kind, page.configs[index])
+}
+
+// checkHost admits the widgets h requires and read-only widgets around them. A requirement is met by any widget passing
+// its test, and the rest passing it must be admitted on their own, so a requirement whose widgets admit rejects, such as
+// an editor or an Account template's own widget, holds exactly one. It checks each widget before the required set, then
+// the required primary.
 func checkHost(page decodedPage, h host) error {
-	found := make([]int, len(h.required))
-	for slot := range found {
-		found[slot] = -1
-	}
+	met := make([]bool, len(h.required))
 	for index, widget := range page.Widgets {
 		if widget.Kind == controlsKind {
 			continue
 		}
 		slot := slices.IndexFunc(h.required, func(want requirement) bool { return want.test(page, index) })
-		if slot >= 0 && found[slot] < 0 {
-			found[slot] = index
+		if slot >= 0 && !met[slot] {
+			met[slot] = true
 			continue
 		}
 		if err := h.admit(page, index); err != nil {
 			return err
 		}
 	}
-	if slices.Contains(found, -1) {
+	if slices.Contains(met, false) {
 		return invalid("widgets", fmt.Sprintf("must hold %s on page %q", h.holds, page.ID))
 	}
-	for slot, want := range h.required {
-		if want.primary {
-			return requirePrimary(page, found[slot])
+	for _, want := range h.required {
+		if want.primary != "" {
+			return requirePrimary(page, want.test, want.primary)
 		}
 	}
 	return nil
@@ -198,10 +204,13 @@ func shellBound(test widgetTest) widgetTest {
 	}
 }
 
-func requirePrimary(page decodedPage, index int) error {
-	want := page.Widgets[index].ID
-	if page.PrimaryWidget == nil || *page.PrimaryWidget != want {
-		return invalid("primary_widget", fmt.Sprintf("must be %q on page %q", want, page.ID))
+// requirePrimary checks that primary_widget names a widget passing test, which wants describes.
+func requirePrimary(page decodedPage, test widgetTest, wants string) error {
+	index := slices.IndexFunc(page.Widgets, func(widget Widget) bool {
+		return page.PrimaryWidget != nil && widget.ID == *page.PrimaryWidget
+	})
+	if index < 0 || !test(page, index) {
+		return invalid("primary_widget", fmt.Sprintf("must be %s on page %q", wants, page.ID))
 	}
 	return nil
 }
