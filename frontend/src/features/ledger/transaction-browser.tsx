@@ -126,10 +126,7 @@ import type { TransactionAmountDisplayMode } from "./use-transaction-browser-pag
 
 interface TransactionBrowserProps {
   readonly amountDisplayMode: TransactionAmountDisplayMode;
-  readonly dateJumpAnchor?: {
-    readonly date: string;
-    readonly page: number;
-  };
+  readonly dateJumpAnchor?: { readonly date: string };
   readonly errorMessage?: string | undefined;
   readonly filterError?: string;
   readonly loading?: boolean;
@@ -222,7 +219,7 @@ interface TransactionBrowserProps {
       transaction: Transaction,
       amount: string,
       onPageRefresh?: AmountSavePageRefresh,
-    ) => Promise<boolean | void>;
+    ) => Promise<void>;
     readonly onUpdateTransactionsEditReferences?: (
       transactions: readonly Transaction[],
       update: EditDockUpdate,
@@ -854,17 +851,16 @@ export const TransactionBrowser = ({
     [transactions],
   );
   const entryFocusRowIndex = useMemo(() => {
-    const entryFocusTransaction =
-      dateJumpAnchor?.page === page
-        ? dateJumpTargetTransaction(visibleTransactions, dateJumpAnchor.date)
-        : undefined;
+    const entryFocusTransaction = dateJumpAnchor
+      ? dateJumpTargetTransaction(visibleTransactions, dateJumpAnchor.date)
+      : undefined;
     return entryFocusTransaction
       ? visibleTransactions.findIndex(
           (transaction) =>
             transaction.transaction_id === entryFocusTransaction.transaction_id,
         )
       : undefined;
-  }, [dateJumpAnchor, page, visibleTransactions]);
+  }, [dateJumpAnchor, visibleTransactions]);
   const entryFocus = useTableEntryFocus({
     // A stale page waits for revalidation so entry focus never lands on a row the refresh removes.
     initialResultReady:
@@ -1515,11 +1511,7 @@ export const TransactionBrowser = ({
       };
     }
 
-    if (
-      consumedDateJumpAnchorRef.current === dateJumpAnchor ||
-      dateJumpAnchor.page !== page ||
-      !transactions
-    ) {
+    if (consumedDateJumpAnchorRef.current === dateJumpAnchor || !transactions) {
       return;
     }
 
@@ -1550,7 +1542,7 @@ export const TransactionBrowser = ({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [dateJumpAnchor, page, transactions]);
+  }, [dateJumpAnchor, transactions]);
 
   // The outline expires on its own clock, so a reread of the same rows cannot keep it.
   useEffect(() => {
