@@ -3,6 +3,7 @@ export {
   boundScope,
   isMissingScope,
   type MissingScope,
+  pageUrlInputs,
   scopeUrlKey,
   scopeUrlKeys,
   ShellScopeContext,
