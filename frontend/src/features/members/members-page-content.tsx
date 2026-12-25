@@ -20,7 +20,7 @@ import {
   referenceTableFrameTestId,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
-import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
+import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
@@ -33,27 +33,21 @@ import {
 import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
-import type { MembersPageSnapshot, ShortcutGroup } from "@/store";
+import type { ShortcutGroup } from "@/store";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import {
   refreshMembersAfterMutation,
-  refreshMembersPage,
+  type useMembersResource,
 } from "./use-members-resource";
 
 interface MembersPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly includeHidden: boolean;
-  readonly membersPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: MembersPageSnapshot | undefined;
-  };
+  readonly membersPage: ReturnType<typeof useMembersResource>;
   readonly onEditMember: (member: Member, opener: HTMLElement) => void;
   readonly onMemberDeleted: (memberId: number) => void;
   readonly onNotice: (message: string) => void;
   readonly search: string;
-  readonly searchInputId: string;
 }
 
 type MemberDeleteTarget = {
@@ -132,28 +126,23 @@ const membersShortcuts: ShortcutGroup = {
 };
 
 const MembersList = ({
+  membersPage,
   entry,
-  errorMessage,
   filtered,
-  includeHidden,
-  loading,
-  members,
   onEditMember,
   onMemberDeleted,
   onNotice,
-  searchInputId,
 }: {
-  readonly searchInputId: string;
   readonly entry: ReferenceListEntry;
-  readonly errorMessage?: string;
+  readonly membersPage: MembersPageContentProps["membersPage"];
   readonly filtered: boolean;
-  readonly includeHidden: boolean;
-  readonly loading: boolean;
-  readonly members: readonly Member[] | undefined;
   readonly onEditMember: (member: Member, opener: HTMLElement) => void;
   readonly onMemberDeleted: (memberId: number) => void;
   readonly onNotice: (message: string) => void;
 }) => {
+  const { loading, snapshot } = membersPage;
+  const members = snapshot?.members;
+  const errorMessage = snapshot ? undefined : membersPage.errorMessage;
   useWidgetShortcutGroup(membersShortcuts);
   const [deleteTarget, setDeleteTarget] = useState<
     MemberDeleteTarget | undefined
@@ -192,7 +181,7 @@ const MembersList = ({
     setDeleteErrorMessage(undefined);
     const result = await deleteLedgerMemberById(deleteTarget.member.member_id);
     if (result.data !== undefined || !result.error) {
-      await refreshMembersAfterMutation({ includeHidden });
+      await refreshMembersAfterMutation();
       onMemberDeleted(deleteTarget.member.member_id);
       onNotice("Member deleted.");
       setDeleting(false);
@@ -208,25 +197,8 @@ const MembersList = ({
     );
   };
 
-  const restoreToggleFocus = (opener: HTMLElement) => {
-    window.requestAnimationFrame(() => {
-      if (opener.isConnected && opener.getClientRects().length > 0) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-        return;
-      }
-      const searchField = document.getElementById(searchInputId);
-      const focusTarget =
-        searchField instanceof HTMLElement &&
-        searchField.getClientRects().length > 0
-          ? searchField
-          : document.querySelector<HTMLElement>(
-              "[data-mobile-table-controls-trigger]",
-            );
-      focusWithoutTooltip(focusTarget, { preventScroll: true });
-    });
-  };
-
   const toggleMemberHidden = async (member: Member, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await updateLedgerMemberHidden(member.member_id, {
       is_hidden: !member.is_hidden,
     });
@@ -239,11 +211,13 @@ const MembersList = ({
       );
       return;
     }
-    const refreshed = await refreshMembersAfterMutation({ includeHidden });
-    if (!refreshed) {
+    await refreshMembersAfterMutation();
+    if (!membersPage.isCurrent()) {
       return;
     }
-    restoreToggleFocus(opener);
+    window.requestAnimationFrame(() => {
+      if (membersPage.isCurrent()) restoreOverlayOpener(source);
+    });
     onNotice(result.data.is_hidden ? "Member hidden." : "Member unhidden.");
   };
 
@@ -282,7 +256,7 @@ const MembersList = ({
             variant="outline"
             className="mt-4"
             onClick={() => {
-              void refreshMembersPage(includeHidden);
+              membersPage.retry();
             }}
           >
             <Reload aria-hidden="true" />
@@ -456,13 +430,11 @@ const MembersList = ({
 
 export const MembersPageContent = ({
   entry,
-  includeHidden,
   membersPage,
   onEditMember,
   onMemberDeleted,
   onNotice,
   search,
-  searchInputId,
 }: MembersPageContentProps) => {
   const currentSnapshot = membersPage.snapshot;
   const refreshErrorMessage = currentSnapshot
@@ -488,7 +460,7 @@ export const MembersPageContent = ({
             type="button"
             variant="outline"
             onClick={() => {
-              void refreshMembersPage(includeHidden);
+              membersPage.retry();
             }}
           >
             Retry
@@ -497,12 +469,8 @@ export const MembersPageContent = ({
       ) : null}
       <MembersList
         entry={entry}
-        searchInputId={searchInputId}
-        errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
+        membersPage={membersPage}
         filtered={search.trim() !== ""}
-        includeHidden={includeHidden}
-        loading={membersPage.loading}
-        members={currentSnapshot?.members}
         onEditMember={onEditMember}
         onMemberDeleted={onMemberDeleted}
         onNotice={onNotice}

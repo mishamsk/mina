@@ -1,3 +1,10 @@
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
@@ -5,10 +12,14 @@ import { useShallow } from "zustand/react/shallow";
 import type {
   Account,
   AccountBalance,
+  Category,
+  GroupState,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
   HouseholdFlowScope,
+  Member,
   SqlWidgetResult,
+  Tag,
   Transaction,
   TransactionMonthTotalsResponse,
 } from "@/api";
@@ -43,7 +54,21 @@ export interface TransactionPreviewSnapshot {
   readonly transactions: readonly Transaction[];
 }
 
-interface WidgetSnapshots {
+interface ListSnapshots {
+  readonly categories: {
+    readonly categories: readonly Category[];
+    readonly groups: readonly GroupState[];
+  };
+  readonly members: { readonly members: readonly Member[] };
+  readonly tags: {
+    readonly tags: readonly Tag[];
+    readonly groups: readonly GroupState[];
+  };
+}
+type ListKind = keyof ListSnapshots;
+const listKinds: readonly ListKind[] = ["categories", "members", "tags"];
+
+interface WidgetSnapshots extends ListSnapshots {
   readonly balances: BalancesSnapshot;
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
@@ -57,6 +82,10 @@ export type WidgetResourceKind = keyof WidgetSnapshots;
 export interface WidgetResource<TSnapshot> {
   readonly errorMessage: string | undefined;
   readonly generation: number;
+  readonly mounted?: {
+    readonly count: number;
+    readonly reload: () => Promise<void>;
+  };
   readonly loadedMonth: string | undefined;
   readonly loading: boolean;
   /** The failed read named nothing the server knows, so retrying cannot help. */
@@ -93,6 +122,9 @@ const initialWidgetsState: WidgetsState = {
   householdFlowSessions: {},
   resources: {
     balances: {},
+    categories: {},
+    members: {},
+    tags: {},
     householdFlow: {},
     monthPulse: {},
     sql: {},
@@ -105,6 +137,8 @@ const widgetsStore = create<WidgetsState>()(
 );
 
 export const useWidgetsStore = createSelectors(widgetsStore);
+
+let nextGeneration = 0;
 
 const emptyWidgetResource: WidgetResource<never> = {
   errorMessage: undefined,
@@ -194,7 +228,7 @@ export const setWidgetResourceLoading = (
   kind: WidgetResourceKind,
   key: string,
 ): number => {
-  const generation = getWidgetResource(kind, key).generation + 1;
+  const generation = ++nextGeneration;
   updateWidgetResource(
     kind,
     key,
@@ -224,11 +258,9 @@ export const setWidgetResource = <TKind extends WidgetResourceKind>(
       generation !== undefined && generation !== resource.generation
         ? undefined
         : {
+            ...resource,
             errorMessage: undefined,
-            generation:
-              generation === undefined
-                ? resource.generation + 1
-                : resource.generation,
+            generation: generation ?? ++nextGeneration,
             loadedMonth: localYearMonth(),
             loading: false,
             notFound: false,
@@ -299,13 +331,128 @@ export const clearHouseholdFlowWidgetSessions = (
 export const invalidateWidgetResource = (
   kind: WidgetResourceKind,
   key: string,
-): void =>
-  updateWidgetResource(
-    kind,
-    key,
-    (resource) => ({
-      ...emptyWidgetResource,
-      generation: resource.generation + 1,
-    }),
-    "invalidateWidgetResource",
+): void => {
+  widgetsStore.setState(
+    (state) => {
+      const entries = { ...state.resources[kind] };
+      delete entries[key];
+      return { resources: { ...state.resources, [kind]: entries } };
+    },
+    false,
+    "WidgetsStore/invalidateWidgetResource",
   );
+};
+
+/** Refresh every requested list key, including failed reads, and retire the rest. */
+export const refreshManagementLists = async (): Promise<void> => {
+  const reads: Promise<void>[] = [];
+  for (const kind of listKinds) {
+    for (const [key, resource] of Object.entries<WidgetResource<unknown>>(
+      getWidgetsSnapshot().resources[kind],
+    )) {
+      if (resource.mounted) reads.push(resource.mounted.reload());
+      else invalidateWidgetResource(kind, key);
+    }
+  }
+  await Promise.all(reads);
+};
+
+const readList = async <K extends ListKind>(
+  kind: K,
+  key: string,
+  fetchSnapshot: () => Promise<WidgetSnapshots[K]>,
+) => {
+  const generation = setWidgetResourceLoading(kind, key);
+  try {
+    setWidgetResource(kind, key, await fetchSnapshot(), generation);
+  } catch (error) {
+    setWidgetResourceError(
+      kind,
+      key,
+      error instanceof Error ? error.message : String(error),
+      generation,
+    );
+  }
+};
+
+/** Count the requested key independently of the rows this instance keeps on screen. */
+export const useListResource = <K extends ListKind>(
+  kind: K,
+  key: string,
+  fetchSnapshot: () => Promise<WidgetSnapshots[K]>,
+  hasRows: (snapshot: WidgetSnapshots[K]) => boolean,
+  enabled = true,
+) => {
+  const resource: WidgetResource<WidgetSnapshots[K]> = useWidgetsStore(
+    (state) => state.resources[kind][key] ?? emptyWidgetResource,
+  );
+  const current = useRef<string | undefined>(undefined);
+  const getFetch = useEffectEvent(() => fetchSnapshot);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    current.current = key;
+    const fetch = getFetch();
+    const reload = () => readList(kind, key, fetch);
+    updateWidgetResource(
+      kind,
+      key,
+      (entry) => ({
+        ...entry,
+        mounted: { count: (entry.mounted?.count ?? 0) + 1, reload },
+      }),
+      "mountList",
+    );
+    if (!getWidgetResource(kind, key).loading) void reload();
+    return () => {
+      current.current = undefined;
+      updateWidgetResource(
+        kind,
+        key,
+        (entry) => {
+          const mounted = entry.mounted;
+          if (!mounted) return;
+          return {
+            ...entry,
+            mounted:
+              mounted.count === 1
+                ? undefined
+                : { ...mounted, count: mounted.count - 1 },
+          };
+        },
+        "unmountList",
+      );
+    };
+  }, [kind, key, enabled]);
+
+  // A held result can paint on entry, but only the read for this visit can settle it.
+  const [visit, setVisit] = useState({ key, enabled, before: resource });
+  const entering = visit.key !== key || visit.enabled !== enabled;
+  if (entering) setVisit({ key, enabled, before: resource });
+  const loading =
+    enabled && (entering || visit.before === resource || resource.loading);
+  const errorMessage = enabled && !loading ? resource.errorMessage : undefined;
+  const [last, setLast] = useState<WidgetSnapshots[K]>();
+  const held = enabled ? resource.snapshot : undefined;
+  const rows = held && hasRows(held) ? held : undefined;
+  if (!loading && last !== rows) setLast(rows);
+  const snapshot = loading ? (rows ?? last) : errorMessage ? rows : held;
+
+  const retry = useCallback(() => {
+    const entry = getWidgetResource(kind, key);
+    if (!entry.loading) void entry.mounted?.reload();
+  }, [kind, key]);
+  const isCurrent = useCallback(
+    () => current.current === key && !getWidgetResource(kind, key).loading,
+    [kind, key],
+  );
+
+  return {
+    key,
+    requestKey: key,
+    loading,
+    errorMessage,
+    snapshot: snapshot && { ...snapshot, key },
+    retry,
+    isCurrent,
+  };
+};

@@ -1,11 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
   type Category,
   type CategoryListWidgetConfig,
-  fetchCategoriesForManagement,
   restructureLedgerCategories,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
@@ -86,10 +85,20 @@ export const CategoryListWidget = ({
   const [notice, setNotice] = useState<Notice | undefined>();
   const categoriesSnapshot = categoriesPage.snapshot;
   const selectedCategoryId = selectedCategory?.category_id;
-  const selectedCategoryEconomicIntent = selectedCategory?.economic_intent;
-  const refreshedSelectedCategory = categoriesSnapshot?.categories.find(
-    (category) => category.category_id === selectedCategoryId,
+  const match = (category: Category) =>
+    category.category_id === selectedCategoryId;
+  const listed = categoriesSnapshot?.categories.find(match);
+  const outsideTree = useCategoriesResource(
+    selectedCategory && categoriesSnapshot && !listed
+      ? {
+          economicIntent: selectedCategory.economic_intent,
+          includeHidden: true,
+          q: "",
+        }
+      : undefined,
   );
+  const refreshedSelectedCategory =
+    listed ?? outsideTree.snapshot?.categories.find(match);
   const selectedCategoryForEditor =
     selectedCategory && refreshedSelectedCategory
       ? {
@@ -97,45 +106,6 @@ export const CategoryListWidget = ({
           deletable: refreshedSelectedCategory.deletable,
         }
       : selectedCategory;
-
-  useEffect(() => {
-    if (
-      selectedCategoryId === undefined ||
-      selectedCategoryEconomicIntent === undefined ||
-      refreshedSelectedCategory ||
-      !categoriesSnapshot
-    ) {
-      return;
-    }
-
-    let current = true;
-    void fetchCategoriesForManagement({
-      economicIntent: selectedCategoryEconomicIntent,
-      includeHidden: true,
-      q: "",
-    }).then((result) => {
-      const refreshedCategory = result.data?.categories.find(
-        (category) => category.category_id === selectedCategoryId,
-      );
-      if (!current || !refreshedCategory) {
-        return;
-      }
-      setSelectedCategory((category) =>
-        category?.category_id === refreshedCategory.category_id
-          ? { ...category, deletable: refreshedCategory.deletable }
-          : category,
-      );
-    });
-
-    return () => {
-      current = false;
-    };
-  }, [
-    categoriesSnapshot,
-    refreshedSelectedCategory,
-    selectedCategoryEconomicIntent,
-    selectedCategoryId,
-  ]);
 
   const setEconomicIntent = (value: string) => {
     setSearchParams((current) => {
@@ -209,8 +179,8 @@ export const CategoryListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      const refreshed = await refreshCategoriesAfterMutation({ bulk: true });
-      if (refreshed) {
+      await refreshCategoriesAfterMutation({ bulk: true });
+      if (categoriesPage.isCurrent()) {
         showNotice(movedCategoryMessage(result.data.moved_count));
       }
       return;

@@ -80,10 +80,9 @@ import {
 import {
   getTransactionEntryPanelSnapshot,
   invalidateAccountsPage,
-  invalidateCategoriesPage,
-  invalidateTagsPage,
   invalidateTransactionPagesPreservingSnapshots,
   openTransactionEntryLaunch,
+  refreshManagementLists,
 } from "@/store";
 
 import { AmountText } from "./amount-text";
@@ -248,6 +247,7 @@ interface TabConfig {
 }
 
 const refreshAfterInlineCreation = () => {
+  void refreshManagementLists();
   void refreshLedgerLookups();
   refreshPageNotices();
   // An exact filter can start resolving even when the entry is discarded.
@@ -3708,7 +3708,6 @@ export const EntryPanel = ({
         (category) => category.category_id,
       ),
     }));
-    invalidateCategoriesPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.category_id);
   };
@@ -3722,7 +3721,6 @@ export const EntryPanel = ({
       ...current,
       tags: mergeLookupEntities(current.tags, [created], (tag) => tag.tag_id),
     }));
-    invalidateTagsPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.tag_id);
   };

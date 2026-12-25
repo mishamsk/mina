@@ -246,9 +246,7 @@ const MembersSidePanelContent = ({
           },
         );
         if (!hiddenResult.data) {
-          await refreshMembersAfterMutation({
-            includeHidden,
-          });
+          await refreshMembersAfterMutation();
           if (!panelSessionActiveRef.current) {
             return;
           }
@@ -264,9 +262,7 @@ const MembersSidePanelContent = ({
           return;
         }
       }
-      await refreshMembersAfterMutation({
-        includeHidden,
-      });
+      await refreshMembersAfterMutation();
       if (!panelSessionActiveRef.current) {
         return;
       }
@@ -310,7 +306,6 @@ const MembersSidePanelContent = ({
       if (!result.data) {
         if (nameChanged) {
           await refreshMembersAfterMutation({
-            includeHidden,
             invalidateTransactions: true,
           });
         }
@@ -333,7 +328,6 @@ const MembersSidePanelContent = ({
     const closesAfterRefresh = hiddenChanged && form.isHidden && !includeHidden;
 
     await refreshMembersAfterMutation({
-      includeHidden,
       invalidateTransactions: nameChanged,
     });
     if (closesAfterRefresh) {
@@ -359,7 +353,7 @@ const MembersSidePanelContent = ({
       return;
     }
     if (result.data !== undefined || !result.error) {
-      await refreshMembersAfterMutation({ includeHidden });
+      await refreshMembersAfterMutation();
       onClose();
       onNotice("Member deleted.");
       return;
