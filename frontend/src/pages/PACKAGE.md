@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Only root resolves the household destination. Matched routes update the bookmark on navigation and persisted browser history restores. Only decoded scope and list parameters survive, including the standard URL input keys on every route, a group route's `prefix` once, excluding overlays, fragments and Status state.
+- Only root restores the bookmark. Once the definition is available, save its declared URL inputs and primary control parameters on navigation and persisted history restores. A canonical group supplies the first prefix. Status and Settings keep only their path.
 
 - One `PageScreen` renders canonical and custom addresses under the [page instance contract](../../../docs/frontend-architecture.md#pages-and-widgets). A changed page read starts a fresh mount. A changed instance remounts the whole frame, including its header and drafts.
 - Invalid entity addresses show the mapped page's placeholder title without reading the definition. A failed shell read leaves exact custom addresses available.

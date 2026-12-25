@@ -4,7 +4,6 @@ export {
   isMissingScope,
   type MissingScope,
   pageUrlInputs,
-  scopeUrlKeys,
   ShellScopeContext,
   useBoundScope,
 } from "./page-scope";

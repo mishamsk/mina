@@ -35,42 +35,23 @@ const report = (
     {table}
   </>
 );
+const list = (fallbackTitle: string, skeleton = table) => ({
+  fallbackTitle,
+  skeleton,
+  reserveToolbar: true,
+});
 const placeholders: Record<
   string,
   { fallbackTitle: string; skeleton?: ReactNode; reserveToolbar?: boolean }
 > = {
   overview: { fallbackTitle: "Overview" },
-  transactions: {
-    fallbackTitle: "Transactions",
-    skeleton: table,
-    reserveToolbar: true,
-  },
-  recurring: {
-    fallbackTitle: "Recurring",
-    skeleton: table,
-    reserveToolbar: true,
-  },
-  accounts: {
-    fallbackTitle: "Accounts",
-    skeleton: table,
-    reserveToolbar: true,
-  },
-  categories: {
-    fallbackTitle: "Categories",
-    skeleton: table,
-    reserveToolbar: true,
-  },
-  tags: { fallbackTitle: "Tags", skeleton: compact, reserveToolbar: true },
-  members: {
-    fallbackTitle: "Members",
-    skeleton: compact,
-    reserveToolbar: true,
-  },
-  templates: {
-    fallbackTitle: "Templates",
-    skeleton: table,
-    reserveToolbar: true,
-  },
+  transactions: list("Transactions"),
+  recurring: list("Recurring"),
+  accounts: list("Accounts"),
+  categories: list("Categories"),
+  tags: list("Tags", compact),
+  members: list("Members", compact),
+  templates: list("Templates"),
   account: {
     fallbackTitle: "Account",
     skeleton: (

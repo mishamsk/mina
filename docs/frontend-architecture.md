@@ -75,7 +75,7 @@ Rules:
 
 - IndexedDB is browser-local operational UI state only.
 - Backend database files remain the only accounting state source.
-- The shell remembers one return location in IndexedDB for this browser profile and origin, even when the household chooses a fixed landing page. It saves only a known route, its scope and supported list parameters, which may include searches. Only the root redirect may use the saved location.
+- The shell remembers one return location in IndexedDB for this browser profile and origin, even when the household chooses a fixed landing page. It saves a system path alone, or a role and entity or an exact page id with the definition’s declared URL inputs and primary control parameters, including searches. Only the root redirect may use the saved location.
 - UI-only caches are disposable and must not contain accounting data copied from REST responses.
 - Authentication cookies are server-owned and `HttpOnly`; the frontend keeps only the current status and user in memory.
 

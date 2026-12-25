@@ -5,6 +5,7 @@ import {
   openDB,
 } from "idb";
 
+import type { PageRole } from "@/models/page-routes";
 import type { TransactionEntryDraft, UiPreferences } from "@/models/ui-state";
 
 export interface StoredTransactionEntryDraft {
@@ -14,12 +15,17 @@ export interface StoredTransactionEntryDraft {
 type TransactionEntryDraftStorageValue =
   StoredTransactionEntryDraft | TransactionEntryDraft;
 
-export interface Visit {
-  route: string;
-  scope?: string;
-  prefix?: string;
-  params: [string, string][];
-}
+type VisitParams = [string, string][];
+export type Visit =
+  | { kind: "system"; path: "/status" | "/settings" }
+  | {
+      kind: "role";
+      role: PageRole;
+      entity?: number | string;
+      params: VisitParams;
+    }
+  | { kind: "page"; pageId: string; params: VisitParams };
+
 interface MinaUiDb extends DBSchema {
   readonly transaction_entry_draft: {
     readonly key: "transaction-entry";
@@ -104,7 +110,7 @@ export const readUiPreferences = async (): Promise<
 > => {
   const database = await openMinaUiDb();
   const value = await database.get("ui_preferences", preferencesKey);
-  return value && !("route" in value) ? value : undefined;
+  return value && !("kind" in value) ? value : undefined;
 };
 
 export const writeUiPreferences = async (
@@ -136,7 +142,7 @@ export const deleteTransactionEntryDraft = async (): Promise<void> => {
 export const readVisit = async () => {
   const db = await openMinaUiDb();
   const value = await db.get("ui_preferences", "last-location");
-  return value && "route" in value ? value : undefined;
+  return value && "kind" in value ? value : undefined;
 };
 export const writeVisit = async (visit: Visit) => {
   try {

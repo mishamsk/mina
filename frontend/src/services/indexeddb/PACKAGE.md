@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The last-location key in ui_preferences is independent of whole preference snapshots and stores only route identity, scope and supported list state.
+- The last-location key in ui_preferences is independent of whole preference snapshots and stores a system path, or a role and entity or exact page id with the page’s address parameters.
 
 - Persist only UI state; never REST-derived accounting data or credentials/session material. See [frontend architecture](../../../../docs/frontend-architecture.md#browser-storage).
 - Transaction-entry draft writes store only `{ draft }`; the draft owns its active tab. Reads accept legacy envelopes and bare drafts without a schema-version change.

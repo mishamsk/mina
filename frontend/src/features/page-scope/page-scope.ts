@@ -25,15 +25,6 @@ export const ShellScopeContext = createContext<PageScope | undefined>(
   undefined,
 );
 
-/** Every standard query key a URL input may read: leaf IDs by entity kind, then the shared group path key. */
-export const scopeUrlKeys: readonly string[] = [
-  "account",
-  "category",
-  "tag",
-  "member",
-  "prefix",
-] satisfies readonly (PageScopeEntityKind | "prefix")[];
-
 /** Only URL inputs declared by the page or by a widget itself belong to the address. */
 export const pageUrlInputs = (definition: PageDefinition) => {
   const keys = new Set<string>();
