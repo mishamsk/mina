@@ -153,7 +153,7 @@ Manual checks, recorded with their results in the PR and not automated:
 - A read-only Recurring list beside the editor on Recurring: a `#definition-<id>` address still opens the editor's row, and Cancel on a definition's row in the editable list removes it from the read-only list.
 - A read-only Templates list offers no Use, edit, move or delete.
 - A read-only list set as `primary_widget` on a custom page writes its bare `q` to the address and keeps it across a reload.
-- `/` focuses the search of the list that holds focus, and arrow keys and Enter work on a read-only list's rows.
+- `/` focuses the search of the list that holds focus, and arrow keys work on a read-only list's rows. Enter opens a row that has a page to open and does nothing on an inert Templates or Recurring row.
 
 Screenshots, each at 1440x900:
 

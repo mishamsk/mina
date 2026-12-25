@@ -92,7 +92,7 @@ Manual checks, recorded with their results in the PR and not automated:
 - On Transactions with a read-only account register after its browser: paging the register leaves the address alone, Back leaves the page rather than undoing the paging, and a reload returns the register to its first page.
 - On an Account page whose register is primary, paging still writes `page` to the address and Back undoes it.
 - On an Account page with a second, read-only register bound to the page's account: paging it and then opening another account starts that register on its first page.
-- On Recurring with a definition's editor open from its `#definition-<id>` address, typing in the search keeps the fragment and the editor.
+- On Recurring opened at `/recurring#top`, typing in the search keeps the fragment. The same check with a definition's editor open belongs to mina#5m5t: the page is inert under that editor until then.
 - `/` focuses the list's search on each of the six list pages.
 
 Screenshot at 1440x900: Transactions with a read-only account register after its browser, paged forward.

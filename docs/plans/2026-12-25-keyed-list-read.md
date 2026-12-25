@@ -84,7 +84,7 @@ Nothing in the contract changes and built-in pages look as on main. Four things 
   - `store/accounts.ts` keeps headers, register pages and the transaction cache. An account mutation keeps every side effect it has today: headers, register pages, the transaction cache, transaction pages, template choices, featured balances, Overview and the ledger lookups.
 - Templates:
   - The complete rows in `store/templates.ts` are a lookup, not a list read. The palette reads them, they keep their own load, their synchronous upsert, delete and restructure, and their refresh, whose result the app shell reports.
-  - A list without a search draws the lookup and asks for no key.
+  - A list without a search draws the lookup and asks for no key. When it mounts it starts the lookup's own refresh, unless a load is in flight, and shows the held rows meanwhile, so it rereads on return as every list does.
   - A search is a keyed read. It never fills or reads the lookup, and it never shows the lookup's rows as its earlier result.
 - Recurring:
   - The read keeps its restart when paging turns out inconsistent. That is the only repeat of a read left in the six.

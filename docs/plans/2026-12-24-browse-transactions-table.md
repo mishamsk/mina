@@ -21,7 +21,7 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
   - Mounted transaction widgets publish the rows they display for Entry's Recent rows.
   - One component, `TransactionsBrowserWidget`, renders the full browser for an unbound or Member binding. Its list state comes from `use-transaction-list-url.ts`, which reads the router's parameters itself under the bare names, counts `anchor_date` among them and prefills through `prefillTransactionListUrl`.
   - `TransactionBrowser` takes a `preview` prop that bundles no paging with no actions, hides its actions column with a class while the row actions still render, and the table preview passes it write callbacks that do nothing.
-  - The full browser's paging, page-size and sort writers live in `use-transaction-browser-page.ts`, and each removes `anchor_date`. Search writes through `pushTransactionList`, filter and chip writes do not, and a sort rewrites the entry behind the browser's own detail only.
+  - The full browser's paging, page-size and sort writers live in `use-transaction-browser-page.ts`. Page size and sort remove `anchor_date`; paging removes it only while the list is browsing history, and the shared operations keep that difference. Search writes through `pushTransactionList`, filter and chip writes do not, and a sort rewrites the entry behind the browser's own detail only.
   - `pushTransactionList` removes one overlay key from the background entry, not every one. Opening a detail replaces the history entry only when the opening widget already had one open, in both detail hooks.
   - A full browser bound to a Member keeps Member chips inert, hides the Member filter dimension and rejects Member terms.
   - Overlays return focus through `captureOverlayOpener` and `restoreOverlayOpener` alone.
@@ -83,13 +83,15 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
 ### History
 
 - The address holds at most one detail. Opening a detail while another is open, from any widget, replaces that history entry. Both detail hooks decide it by whether any detail key is present, not by the opener's own.
-- A primary's list write with a detail open, its own or another widget's, replaces the entry behind the panel with the new list and keeps the panel on top. One function does this for every list operation, and it removes every overlay key from the entry behind. Back then closes the panel onto the new list.
+- A primary transactions table's list write with a detail open, its own or another widget's, replaces the entry behind the panel with the new list and keeps the panel on top. One function in the list-state module does this for every one of its operations, and it removes every overlay key from the entry behind. Back then closes the panel onto the new list.
+- Other primaries' writes under a detail, a register's paging and a management list's controls, are not changed here. mina#t3wh moves the rule into the address writer every primary uses.
 - A session write never touches history, and an open detail stays as it is.
 - This closes the two-detail-keys item of mina#ty9q.
 
 ### The browse table
 
 - One component in `features/ledger` renders it: the frame, the toolbar through `WidgetToolbar` in the controls widget it names and no row when it names none, the shared table, and the read-only detail panel.
+- A primary browse table that names no controls widget still follows the address, so a link can filter it with nothing on screen that shows or clears the filter. mina#t3wh settles that for both forms together; nothing is built for it here.
 - It reads through the one keyed transactions read, now keyed by the whole server request and nothing else: filter, classes, search, sort, direction, offset and page size. No widget id, form or page is in the key. The snapshot keeps the total its paging needs. A preview is that request with its limit and the defaults. There is no second fetch path and no second refresh: a mounted browse table reloads after a mutation as a mounted preview does.
 - One function builds the request's filter for every form, in this order.
   - The form's default stands in for a filter the table does not have: every lifecycle for a browse table, expected left out for a preview.
@@ -100,7 +102,7 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
 - Names come from the shared ledger lookups, as in a preview. The read fetches transactions only.
 - It reads its request when it mounts and whenever the request changes, joining a read already in flight. Rows already held for that request show while it loads, so a table a person returns to is never left on an earlier answer.
 - While another page, search or sort loads, the table keeps the rows it shows. When the entity it is bound to changes it shows its loading state, never another entity's rows.
-- A failed read shows in place with Retry, by the lists' rule from part 1: rows of the same request stay beside the error, and rows of another request give way to it. Ledger lookups come from the shared lookups resource with their own Retry, as in a table preview today. The full browser's missing Retry for that read is an owner question carried by mina#7tmw, not by this PR.
+- A failed read shows in place with Retry, by the lists' rule from part 1: rows of the same request stay beside the error, and rows of another request give way to it. Ledger lookups come from the shared lookups resource with their own Retry, as in a table preview today. The full browser gains its Retry for that read in mina#7tmw (r:rkqe.r1), not in this PR.
 - A bound table names its entity in its frame, shows the missing-input notice for a URL input it lacks, and follows part 4's rule for an entity the lookups do not know. It never lists unscoped rows and never prints an id.
 - It has no go to day. The day jump and its projected future rows stay with the full browser.
 - It publishes the rows it displays for Entry's Recent rows, as every transactions widget does.
