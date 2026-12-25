@@ -24,7 +24,10 @@ export {
   tagPickerLoader,
   tagPickerOption,
 } from "./entity-picker-loaders";
-export { captureTransactionEntryLaunchContext } from "./entry-launch-context";
+export {
+  captureTransactionEntryLaunchContext,
+  newEntryDate,
+} from "./entry-launch-context";
 export { EntryModal } from "./entry-modal";
 export {
   type EntryPanelLaunch,

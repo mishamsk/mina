@@ -55,6 +55,7 @@ import {
   canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
+  newEntryDate,
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
   transactionDetailParams,
@@ -96,6 +97,7 @@ import {
   openTransactionEntryRoute,
   resolveTransactionEntryRoute,
   setSidebarCollapsed,
+  settleTransactionEntryDate,
   toggleCommandPalette,
   transactionEntryWillOpenEvent,
   upsertTransactionTemplate,
@@ -104,6 +106,7 @@ import {
   useEditorNavigation,
   useLastTransactionsPageSearch,
   usePageInstanceKey,
+  usePagesStore,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
@@ -465,6 +468,17 @@ export const AppShell = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pageInstanceKey = usePageInstanceKey();
+  const pageRecords = usePagesStore((state) => state.records);
+  // A create launch opens once its date is settled, because the panel fills blank dates only as it initializes.
+  const entryDateUnsettled =
+    entryModal.open && entryModal.initiatedDate === undefined;
+  const entryDate = entryDateUnsettled
+    ? newEntryDate(location, pageRecords)
+    : entryModal.initiatedDate;
+  useLayoutEffect(() => {
+    if (entryDateUnsettled && entryDate !== undefined)
+      settleTransactionEntryDate(entryDate);
+  }, [entryDate, entryDateUnsettled]);
   const editorNavigation = useEditorNavigation();
   const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
     const editor = getEditorGuardSnapshot().editor;
@@ -1299,7 +1313,7 @@ export const AppShell = () => {
       <EntryModal
         errorMessage={entryModal.errorMessage}
         globalNotice={logoutError}
-        initiatedDate={entryModal.initiatedDate}
+        initiatedDate={entryDate ?? undefined}
         initialTab={entryModal.initialTab}
         initialTemplate={entryModal.initialTemplate}
         launch={entryModal.launch}
@@ -1308,7 +1322,7 @@ export const AppShell = () => {
         lookups={lookups.snapshot}
         lookupsErrorMessage={lookups.errorMessage}
         notice={entrySaveNotice}
-        open={entryModal.open}
+        open={entryModal.open && entryDate !== undefined}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
         opener={entryModal.opener}

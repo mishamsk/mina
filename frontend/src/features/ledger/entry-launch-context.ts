@@ -8,6 +8,8 @@ import {
   getPagesSnapshot,
   type PageInstance,
   pageReadKey,
+  type PageRecordView,
+  resolvePage,
   type TransactionEntryLaunchContext,
   type TransactionEntryRecentTransaction,
 } from "@/store";
@@ -67,11 +69,28 @@ const recentTransactions = (): TransactionEntryRecentTransaction[] => {
 
 export const captureTransactionEntryLaunchContext =
   (): TransactionEntryLaunchContext => ({
-    initiatedDate:
-      window.location.pathname === "/transactions"
-        ? (readTransactionAnchorDateFromSearchParams(
-            new URLSearchParams(window.location.search),
-          ) ?? localTodayISODate())
-        : undefined,
     recentTransactions: recentTransactions(),
   });
+
+/**
+ * The date a new entry's blank dates take on the page an address shows: its full browser's selected day, or today
+ * without one. Null on a page without a full browser, undefined until the page's definition is first read.
+ */
+export const newEntryDate = (
+  address: { readonly pathname: string; readonly search: string },
+  records: Readonly<Record<string, PageRecordView>>,
+): string | null | undefined => {
+  const { pageRead } = resolvePage(address, records);
+  if (!pageRead) return null;
+  const view = records[pageReadKey(pageRead)];
+  if (!view) return undefined;
+  const full = view.record?.definition.widgets.some(
+    (widget) => widget.kind === "transactions" && widget.config.form === "full",
+  );
+  if (!full) return null;
+  return (
+    readTransactionAnchorDateFromSearchParams(
+      new URLSearchParams(address.search),
+    ) ?? localTodayISODate()
+  );
+};

@@ -76,7 +76,6 @@ import {
   StatusIcon,
   transactionAccountFqnContext,
   transactionClassLabel,
-  transactionDetailParams,
   transactionHasMoreParts,
   transactionPartsLabel,
 } from "@/features/ledger";
@@ -250,7 +249,6 @@ const transactionDetailSearch = (
   search: string,
 ): string => {
   const params = new URLSearchParams(search);
-  for (const [key] of transactionDetailParams(params)) params.delete(key);
   params.set("transaction", String(transactionId));
   return `?${params.toString()}`;
 };
@@ -1064,9 +1062,7 @@ export const CommandPalette = () => {
         pathname: "/transactions",
         search: transactionDetailSearch(
           transaction.transaction_id,
-          location.pathname === "/transactions"
-            ? location.search
-            : lastTransactionsPageSearch,
+          lastTransactionsPageSearch,
         ),
       };
       if (leavesPageInstance(location, target)) restoreFocusRef.current = null;
