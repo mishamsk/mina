@@ -937,8 +937,6 @@ const FlowChart = ({
       {historyRange && (
         <FlowWindowControl
           inline
-          key={selection.grain}
-          endDate={anchorDateFromPeriod(dataset.configuration.anchor_period)}
           historyRange={historyRange}
           onSelectionChange={(next) =>
             onSelectionChange({ ...selection, ...next })
@@ -969,7 +967,7 @@ export const FlowReportVisualization = ({
   dataset,
   displayedRequest,
   following,
-  load: requestReport,
+  load,
   pending,
   failed,
   request,
@@ -978,7 +976,10 @@ export const FlowReportVisualization = ({
   readonly dataset: HouseholdFlowDataset;
   readonly displayedRequest?: HouseholdFlowReportQuery;
   readonly following: boolean;
-  readonly load: (selection: HouseholdFlowSelection) => void;
+  readonly load: (
+    previous: HouseholdFlowSelection,
+    next: HouseholdFlowSelection,
+  ) => void;
   readonly pending: boolean;
   readonly failed: boolean;
   readonly request: HouseholdFlowReportQuery;
@@ -1008,6 +1009,7 @@ export const FlowReportVisualization = ({
             request.excluded_contributor_id ??
             displayedSelection.excludedContributorIds,
         };
+  const requestReport = (next: HouseholdFlowSelection) => load(selection, next);
   const historyRange = history.snapshot ?? {
     start_date: anchorDateFromPeriod(
       dataset.periods[0]?.label ?? dataset.configuration.anchor_period,

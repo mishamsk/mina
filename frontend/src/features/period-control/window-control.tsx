@@ -52,57 +52,19 @@ export type PeriodWindow = Pick<
 export const defaultCount = (grain: PeriodWindow["grain"]) =>
   grain === "month" ? 12 : 6;
 
+interface WindowProps {
+  readonly historyRange: AccountingHistoryRange;
+  readonly onSelectionChange: (next: PeriodWindow) => void;
+  readonly selection: PeriodWindow;
+}
+
 export const FlowWindowControl = ({
-  endDate,
   inline,
   historyRange,
   onSelectionChange,
   selection,
-}: {
-  readonly endDate: string;
-  readonly inline?: boolean;
-  readonly historyRange: AccountingHistoryRange;
-  readonly onSelectionChange: (next: PeriodWindow) => void;
-  readonly selection: PeriodWindow;
-}) => {
+}: WindowProps & { readonly inline?: boolean }) => {
   const { grain, periodCount, anchorDate } = selection;
-  const minimumSteps = grain === "month" ? 5 : 2;
-  const rangeStart = periodOrdinal(historyRange.start_date, grain);
-  const domainEnd = periodOrdinal(historyRange.end_date, grain);
-  const selectedEnd = periodOrdinal(anchorDate ?? endDate, grain);
-  const selectedStart = selectedEnd - periodCount + 1;
-  const domainStart = Math.min(
-    rangeStart,
-    selectedStart,
-    domainEnd - minimumSteps,
-  );
-  // A draft holds calendar periods so a change in history bounds preserves its dates until Radix commits.
-  const [drag, setDrag] = useState<[number, number]>();
-  const selectedWindow: [number, number] = [
-    selectedStart - domainStart,
-    selectedEnd - domainStart,
-  ];
-  const windowValue: [number, number] = drag
-    ? [drag[0] - domainStart, drag[1] - domainStart]
-    : selectedWindow;
-  const draftPeriods = ([start, end]: [number, number]): [number, number] => [
-    domainStart + start,
-    domainStart + end,
-  ];
-  const maximumSteps = grain === "month" ? 23 : undefined;
-  const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
-
-  const boundedWindow = (nextValue: number[]): [number, number] => {
-    const [rawStart = 0, rawEnd = minimumSteps] = nextValue;
-    let start = rawStart;
-    let end = rawEnd;
-    if (maximumSteps !== undefined && end - start > maximumSteps) {
-      if (start !== windowValue[0]) start = end - maximumSteps;
-      else end = start + maximumSteps;
-    }
-    return [start, end];
-  };
-
   return (
     <div
       className={cn(
@@ -143,70 +105,121 @@ export const FlowWindowControl = ({
           ))}
         </div>
       </div>
-      <div className="min-w-0">
-        <div className="mb-1 flex items-center justify-between gap-3 text-xs">
-          <span className="font-heading font-semibold uppercase">Window</span>
-          <span className="text-muted-foreground font-mono tabular-nums">
-            {periodLabel(
-              ordinalPeriod(domainStart + windowValue[0], grain),
-              grain,
-            )}
-            {" – "}
-            {periodLabel(
-              ordinalPeriod(domainStart + windowValue[1], grain),
-              grain,
-            )}
-            {" · "}
-            {windowValue[1] - windowValue[0] + 1}{" "}
-            {grain === "month" ? "mo" : "yr"}
-          </span>
-        </div>
-        <Slider.Root
-          aria-label="Visible report window"
-          className="relative flex h-7 w-full touch-none items-center select-none"
-          data-testid="flow-range-slider"
-          max={domainMaximum}
-          min={0}
-          minStepsBetweenThumbs={minimumSteps}
-          onPointerDownCapture={() => setDrag(draftPeriods(windowValue))}
-          onPointerUp={() => setDrag(undefined)}
-          onPointerCancel={() => setDrag(undefined)}
-          onValueChange={(values) =>
-            setDrag((current) => current && draftPeriods(boundedWindow(values)))
-          }
-          onValueCommit={(values) => {
-            const [start, end] = boundedWindow(values);
-            // A step past the window limit clamps back to the current dates.
-            if (start === selectedWindow[0] && end === selectedWindow[1]) {
-              return;
-            }
-            onSelectionChange({
-              grain,
-              anchorDate:
-                domainStart + end === selectedEnd
-                  ? anchorDate
-                  : anchorDateFromPeriod(
-                      ordinalPeriod(domainStart + end, grain),
-                    ),
-              periodCount: end - start + 1,
-            });
-          }}
-          step={1}
-          value={windowValue}
-        >
-          <Slider.Track className="bg-muted relative h-2 grow border-2 border-[var(--border-ink)]">
-            <Slider.Range className="bg-primary absolute h-full" />
-          </Slider.Track>
-          <Slider.Thumb
-            aria-label="First visible period"
-            className="bg-card block size-5 border-2 border-[var(--border-ink)] shadow-[var(--shadow-chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-          />
-          <Slider.Thumb
-            aria-label="Final visible period"
-            className="bg-card block size-5 border-2 border-[var(--border-ink)] shadow-[var(--shadow-chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-          />
-        </Slider.Root>
+      <WindowSlider
+        key={grain}
+        historyRange={historyRange}
+        onSelectionChange={onSelectionChange}
+        selection={selection}
+      />
+    </div>
+  );
+};
+
+const WindowSlider = ({
+  historyRange,
+  onSelectionChange,
+  selection,
+}: WindowProps) => {
+  const { grain, periodCount, anchorDate } = selection;
+  const minimumSteps = grain === "month" ? 5 : 2;
+  const rangeStart = periodOrdinal(historyRange.start_date, grain);
+  const domainEnd = periodOrdinal(historyRange.end_date, grain);
+  const selectedEnd = anchorDate ? periodOrdinal(anchorDate, grain) : domainEnd;
+  const selectedStart = selectedEnd - periodCount + 1;
+  const domainStart = Math.min(
+    rangeStart,
+    selectedStart,
+    domainEnd - minimumSteps,
+  );
+  // A draft holds calendar periods so a change in history bounds preserves its dates until Radix commits.
+  const [drag, setDrag] = useState<[number, number]>();
+  const selectedWindow: [number, number] = [
+    selectedStart - domainStart,
+    selectedEnd - domainStart,
+  ];
+  const windowValue: [number, number] = drag
+    ? [drag[0] - domainStart, drag[1] - domainStart]
+    : selectedWindow;
+  const draftPeriods = ([start, end]: [number, number]): [number, number] => [
+    domainStart + start,
+    domainStart + end,
+  ];
+  const maximumSteps = grain === "month" ? 23 : undefined;
+  const domainMaximum = Math.max(domainEnd, selectedEnd) - domainStart;
+
+  const boundedWindow = (nextValue: number[]): [number, number] => {
+    const [rawStart = 0, rawEnd = minimumSteps] = nextValue;
+    let start = rawStart;
+    let end = rawEnd;
+    if (maximumSteps !== undefined && end - start > maximumSteps) {
+      if (start !== windowValue[0]) start = end - maximumSteps;
+      else end = start + maximumSteps;
+    }
+    return [start, end];
+  };
+
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-3 text-xs">
+        <span className="font-heading font-semibold uppercase">Window</span>
+        <span className="text-muted-foreground font-mono tabular-nums">
+          {periodLabel(
+            ordinalPeriod(domainStart + windowValue[0], grain),
+            grain,
+          )}
+          {" – "}
+          {periodLabel(
+            ordinalPeriod(domainStart + windowValue[1], grain),
+            grain,
+          )}
+          {" · "}
+          {windowValue[1] - windowValue[0] + 1}{" "}
+          {grain === "month" ? "mo" : "yr"}
+        </span>
       </div>
+      <Slider.Root
+        aria-label="Visible report window"
+        className="relative flex h-7 w-full touch-none items-center select-none"
+        data-testid="flow-range-slider"
+        max={domainMaximum}
+        min={0}
+        minStepsBetweenThumbs={minimumSteps}
+        onPointerDownCapture={() => setDrag(draftPeriods(windowValue))}
+        onPointerUp={() => setDrag(undefined)}
+        onPointerCancel={() => setDrag(undefined)}
+        onValueChange={(values) =>
+          setDrag((current) => current && draftPeriods(boundedWindow(values)))
+        }
+        onValueCommit={(values) => {
+          const [start, end] = boundedWindow(values);
+          // A step past the window limit clamps back to the current dates.
+          if (start === selectedWindow[0] && end === selectedWindow[1]) {
+            return;
+          }
+          onSelectionChange({
+            grain,
+            anchorDate:
+              domainStart + end === selectedEnd
+                ? anchorDate
+                : anchorDateFromPeriod(ordinalPeriod(domainStart + end, grain)),
+            periodCount: end - start + 1,
+          });
+        }}
+        step={1}
+        value={windowValue}
+      >
+        <Slider.Track className="bg-muted relative h-2 grow border-2 border-[var(--border-ink)]">
+          <Slider.Range className="bg-primary absolute h-full" />
+        </Slider.Track>
+        <Slider.Thumb
+          aria-label="First visible period"
+          className="bg-card block size-5 border-2 border-[var(--border-ink)] shadow-[var(--shadow-chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        />
+        <Slider.Thumb
+          aria-label="Final visible period"
+          className="bg-card block size-5 border-2 border-[var(--border-ink)] shadow-[var(--shadow-chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        />
+      </Slider.Root>
     </div>
   );
 };
