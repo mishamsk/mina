@@ -1,4 +1,3 @@
-import { Reload } from "pixelarticons/react";
 import { Link } from "react-router";
 
 import {
@@ -38,43 +37,6 @@ export const ReferenceDrilldownSkeleton = ({
         <Skeleton className="h-6" />
       </div>
     ))}
-  </div>
-);
-
-export const ReferenceDrilldownError = ({
-  message,
-  onRetry,
-  title,
-}: {
-  readonly message: string;
-  readonly onRetry?: () => void;
-  readonly title: string;
-}) => (
-  <div
-    className={cn(
-      referenceTableStateClassName,
-      "border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]",
-    )}
-    role="alert"
-  >
-    <p className="text-destructive font-semibold">{title}</p>
-    <details className="text-muted-foreground mt-3 text-sm">
-      <summary className="text-foreground cursor-pointer">API error</summary>
-      <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-        {message}
-      </pre>
-    </details>
-    {onRetry ? (
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-4"
-        onClick={onRetry}
-      >
-        <Reload aria-hidden="true" />
-        Retry
-      </Button>
-    ) : null}
   </div>
 );
 

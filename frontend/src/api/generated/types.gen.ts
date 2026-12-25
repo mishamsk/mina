@@ -1575,7 +1575,7 @@ export type HouseholdConfigReplaceRequest = {
 };
 
 /**
- * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, `transactions` previews in either style, `markdown` text, `divider` rules and read-only `account_summary` and `account_register` widgets. Every other page holds its required widgets, full width and in any order: Accounts, Categories, Tags, Members, Templates and Recurring exactly their own primary list; Transactions and Member exactly one primary full `transactions` browser; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register`, both bound to the shell; Category, Category group, Tag and Tag group at least one `flow_report` and one unfiltered primary `transactions` preview in either style, all bound to the shell. Accounts, Account, Account group, Category, Category group, Tag and Tag group also take read-only widgets, full width and in any order around their own. The read-only widgets are the Overview and custom kinds, with `transactions` only as previews in either style and `account_summary` and `account_register` only with `read_only` true, which an Account or Account group page's own summary and register may omit. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`. The seven detail pages declare their URL `scope`, and their required widgets bind it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and their previews and account widgets may inherit it or bind their own fixed or URL entity. On Accounts, Account and Account group those widgets may fix their own, and on Account and Account group a preview may also inherit the page's with `shell`. On Category, Category group, Tag and Tag group they may fix their own, and a preview or `flow_report` may inherit the page's entity with `shell`. Other pages take no scope. Omitted configuration fields and widget switches mean Mina's defaults.
+ * A page of ordered widgets. Overview and custom pages take any combination of `sql`, `flow_report`, `balances`, `month_pulse`, `transactions` previews in either style, `markdown` text, `divider` rules and read-only `account_summary` and `account_register` widgets. Every other page holds its required widgets and takes read-only widgets around them, all full width and in any order: Accounts, Categories, Tags, Members, Templates and Recurring exactly their own primary list; Transactions exactly one primary full `transactions` browser, and Member one bound to the shell; each also holds the `controls` widget its table names; Account and Account group one `account_summary` and one primary `account_register`, both bound to the shell; Category, Category group, Tag and Tag group at least one `flow_report` and one unfiltered primary `transactions` preview in either style, all bound to the shell. The read-only widgets are the Overview and custom kinds, with `transactions` only as previews in either style and `account_summary` and `account_register` only with `read_only` true, which an Account or Account group page's own summary and register may omit. A page holds at most one editor, a list or a full `transactions` browser, and it is the page's `primary_widget`. The seven detail pages declare their URL `scope`, and their required widgets bind it with `{"source":"shell"}`; a `controls` widget takes no scope. Overview and custom pages may fix a `scope` or read it from the URL, and their previews and account widgets may inherit it or bind their own fixed or URL entity. On every other page those widgets may fix their own. A preview may also inherit the page's entity with `shell` on Account, Account group and Member, and a preview or `flow_report` on Category, Category group, Tag and Tag group. A full `transactions` browser binds only `shell`, which only Member resolves. Transactions and the six lists declare no scope. Omitted configuration fields and widget switches mean Mina's defaults.
  */
 export type PageDefinition = {
     /**
@@ -1603,7 +1603,7 @@ export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulseP
 export type PageScope = PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
 /**
- * Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On Accounts, Account and Account group those kinds may fix their own; on Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On Category, Category group, Tag and Tag group those kinds may fix their own, and a preview or `flow_report` may inherit the page's entity with `shell`. On Member every widget that can show the page's entity requires `{"source":"shell"}`. Group URL inputs on one page share `prefix`, so they must name one entity kind.
+ * Where a widget takes its entity. Omitted means the kind's default, such as the household; `account_summary` and `account_register` have none, so they always bind one. On Overview and custom pages a `transactions` preview, `account_summary` or `account_register` may inherit the page scope with `shell`, fix its own or read its own from the URL; other kinds take none there. On every other page those kinds may fix their own. On Account and Account group a preview may also inherit the page's account with `shell`, and the summary and register bound to it are the page's own. On Category, Category group, Tag and Tag group a preview or `flow_report` may inherit the page's entity with `shell`. On Member a preview may inherit the page's member with `shell`. A full `transactions` browser binds only `shell`, which only Member resolves, and requires it there. Group URL inputs on one page share `prefix`, so they must name one entity kind.
  */
 export type PageWidgetScope = PageShellScope | PageUrlScope | PageFixedLeafScope | PageFixedGroupScope;
 
@@ -1955,7 +1955,7 @@ export type AccountListWidgetConfig = {
 };
 
 /**
- * The Categories list; the Categories page's only widget and its primary widget.
+ * The Categories list; the Categories page's primary widget, beside the `controls` widget it names and any read-only widgets.
  */
 export type CategoryListPageWidget = {
     id: PageWidgetId;
@@ -1984,7 +1984,7 @@ export type CategoryListWidgetConfig = {
 };
 
 /**
- * The Tags list; the Tags page's only widget and its primary widget.
+ * The Tags list; the Tags page's primary widget, beside the `controls` widget it names and any read-only widgets.
  */
 export type TagListPageWidget = {
     id: PageWidgetId;
@@ -2012,7 +2012,7 @@ export type TagListWidgetConfig = {
 };
 
 /**
- * The Members list; the Members page's only widget and its primary widget.
+ * The Members list; the Members page's primary widget, beside the `controls` widget it names and any read-only widgets.
  */
 export type MemberListPageWidget = {
     id: PageWidgetId;
@@ -2040,7 +2040,7 @@ export type MemberListWidgetConfig = {
 };
 
 /**
- * The Templates list; the Templates page's only widget and its primary widget.
+ * The Templates list; the Templates page's primary widget, beside the `controls` widget it names and any read-only widgets.
  */
 export type TemplateListPageWidget = {
     id: PageWidgetId;
@@ -2064,7 +2064,7 @@ export type TemplateListWidgetConfig = {
 };
 
 /**
- * The Recurring list; the Recurring page's only widget and its primary widget.
+ * The Recurring list; the Recurring page's primary widget, beside the `controls` widget it names and any read-only widgets.
  */
 export type RecurringListPageWidget = {
     id: PageWidgetId;
@@ -2088,7 +2088,7 @@ export type RecurringListWidgetConfig = {
 };
 
 /**
- * The account or account group summary: the Account and Account group pages' own when bound to the shell, otherwise read-only and bound to an Account leaf or group on Overview, custom pages, Accounts, Account and Account group.
+ * The account or account group summary: the Account and Account group pages' own when bound to the shell, otherwise read-only and bound to an Account leaf or group on any page.
  */
 export type AccountSummaryPageWidget = {
     id: PageWidgetId;
@@ -2110,7 +2110,7 @@ export type AccountSummaryWidgetConfig = {
 };
 
 /**
- * The account or account group register: the primary widget of the Account and Account group pages when bound to the shell, otherwise read-only and bound to an Account leaf or group on Overview, custom pages, Accounts, Account and Account group. Each register pages under its own URL keys.
+ * The account or account group register: the primary widget of the Account and Account group pages when bound to the shell, otherwise read-only and bound to an Account leaf or group on any page. Each register pages under its own URL keys.
  */
 export type AccountRegisterPageWidget = {
     id: PageWidgetId;

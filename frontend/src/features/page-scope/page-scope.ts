@@ -25,7 +25,7 @@ export const ShellScopeContext = createContext<PageScope | undefined>(
 
 /**
  * True on routes whose page address supplies URL inputs through standard query keys, Overview and custom pages.
- * Detail routes supply their entity through their own context instead.
+ * Detail routes pass their entity to the shell instead.
  */
 export const UrlInputsContext = createContext(false);
 

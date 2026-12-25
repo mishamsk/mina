@@ -28,10 +28,10 @@ export const useControlsTargets = () => {
   return useMemo(() => ({ setTargets, targets }), [targets]);
 };
 
-/** The element of the controls widget a hosted table names: null until it mounts, undefined when it names none. */
-export const ControlsTargetContext = createContext<
-  HTMLElement | null | undefined
->(undefined);
+/** The element of the controls widget a hosted table names, once it mounts; undefined until then or when it names none. */
+export const ControlsTargetContext = createContext<HTMLElement | undefined>(
+  undefined,
+);
 
 /** The `controls` kind: an empty place where the one table that names it draws its search and filter row. */
 export const ControlsWidget = ({

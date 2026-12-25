@@ -12,8 +12,7 @@
 - Every route that reads a definition draws its `header`; `StoredPage` also owns the create commands its widgets register and, with `entity_title`, titles the page by its effective scope.
 - Detail routes validate IDs or trimmed group prefixes and supply required scope separately from the hosted definition. Detail headers show the entity's identity while the definition asks for an entity title, and give a link's `{id}` the route's entity ID.
 - Account and group routes give `StoredPage` their validated ID or prefix as its entity, keyed by it so another account or group remounts the header and widgets, and reserve their default summary and register while definitions load.
-- Category and Tag routes only validate the address and render `StoredPage` with its entity, keyed by it; they read no overview and gate no widget.
-- Member reads the exact member by stable route ID before scoping transactions by that ID and displaying its current name; route changes abort obsolete reads and explicit list edits reuse the resolved identity. It waits for the current name and template together on bare re-entry.
+- Category, Tag and Member routes only validate the address and render `StoredPage` with its entity, keyed by it; they read no overview or Member and gate no widget.
 
 - A custom page focuses its heading and brings it into view on mount only when focus is on the body and no entry is pending.
 - Overview and custom pages (`/pages/:pageId`) render through `StoredPage` and let their widgets read URL inputs from standard query keys; the definition supplies the title and header, and loading shows skeletons rather than a default.
@@ -30,7 +29,7 @@
 - Category and Tag group routes use canonical `/categories/group?prefix=FQN` and `/tags/group?prefix=FQN` forms; leaf routes retain numeric IDs.
 - Status owns the `tab` query parameter, places its Background operations and Audit log feature views directly below the header, and exposes REST-backed runtime, database, and development-build metadata through the Server info popup.
 - Status tabs use roving focus with arrow, Home, and End navigation and label their shared tab panel.
-- Member and stored pages with a `fill` widget, Transactions and the account pages included, use the screen-height `screenPageClassName`, which scrolls the page when the header, controls or warnings leave too little room for the reserved table height. Their designated table/list/register owns vertical scrolling, including bounded loading, error, and empty states; compact layouts keep headers/actions and rows in document flow.
+- Stored pages with a `fill` widget, Transactions, Member and the account pages included, use the screen-height `screenPageClassName`, which scrolls the page when the header, controls or warnings leave too little room for the reserved table height. Their designated table/list/register owns vertical scrolling, including bounded loading, error, and empty states; compact layouts keep headers/actions and rows in document flow.
 - Overview and Category/Tag leaf/group reports scroll the document. Status also scrolls the document while capping its audit table internally; Settings is hybrid, retaining its own bounded route-level internal scroller in every shell.
 
 ## Boundaries

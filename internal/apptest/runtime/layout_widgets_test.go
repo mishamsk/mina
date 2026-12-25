@@ -40,7 +40,6 @@ func TestMarkdownAndDividerWidgetsRejectWhatTheyDoNotTake(t *testing.T) {
 	const tagScope = `{"source":"fixed","entity_kind":"tag","scope_kind":"leaf","id":1}`
 	for _, testCase := range []struct {
 		name     string
-		id       string
 		body     string
 		fragment string
 	}{
@@ -61,25 +60,9 @@ func TestMarkdownAndDividerWidgetsRejectWhatTheyDoNotTake(t *testing.T) {
 			body:     `{"id":"custom_notes","title":"Notes","header":{"action":{"label":"Add","target":{"widget":"notes","command":"create"}}},"widgets":[{"id":"notes","kind":"markdown","config":{"text":"Plan"}}]}`,
 			fragment: "header.action.target.widget: markdown has no create command",
 		},
-		{
-			name:     "markdown on a list page",
-			id:       "tags",
-			body:     `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","config":{}},{"id":"notes","kind":"markdown","config":{"text":"Plan"}}]}`,
-			fragment: `widgets[1]: is not allowed; page "tags" holds exactly one tag_list widget`,
-		},
-		{
-			name:     "divider on a list page",
-			id:       "tags",
-			body:     `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"rule","kind":"divider","config":{}},{"id":"list","kind":"tag_list","config":{}}]}`,
-			fragment: `widgets[0]: is not allowed; page "tags" holds exactly one tag_list widget`,
-		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			id := testCase.id
-			if id == "" {
-				id = "custom_notes"
-			}
-			rejected, err := client.REST().PutPageWithBodyWithResponse(ctx, id, "application/json", strings.NewReader(testCase.body))
+			rejected, err := client.REST().PutPageWithBodyWithResponse(ctx, "custom_notes", "application/json", strings.NewReader(testCase.body))
 			requireClientResponse(t, "reject "+testCase.name, err, rejected.StatusCode(), http.StatusBadRequest, rejected.Body)
 			if rejected.JSON400 == nil || rejected.JSON400.Error.Code != httpclient.APIErrorCodeInvalidRequest || !strings.Contains(rejected.JSON400.Error.Message, testCase.fragment) {
 				t.Fatalf("rejection = %s, want invalid_request naming %q", rejected.Body, testCase.fragment)

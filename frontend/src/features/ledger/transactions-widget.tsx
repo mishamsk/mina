@@ -1,7 +1,7 @@
-import { createContext, useContext, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 
-import type { Member, Transaction } from "@/api";
+import type { Transaction } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -309,8 +309,6 @@ const TransactionsPreview = ({
   );
 };
 
-export const MemberScopeContext = createContext<Member | undefined>(undefined);
-
 /** A preview whose URL input is missing keeps its heading and shows only the notice naming that input. */
 const MissingScopePreview = ({
   scope,
@@ -325,24 +323,25 @@ const MissingScopePreview = ({
 /**
  * The `transactions` kind; mounts only the configured form and its data. A compact preview whose binding resolves to
  * an entity, fixed or from the page address, its own or the page scope it inherits, loads its own narrowed rows; a
- * `table` preview reads its Category or Tag overview. One missing its URL input shows a notice instead. A `shell` full
- * browser reads the route's member. A bound widget without its entity never renders unscoped rows.
+ * `table` preview reads its Category or Tag overview. One missing its URL input shows a notice instead. A bound full
+ * browser shows the Member its binding resolves to. A bound widget without its entity never renders unscoped rows.
  */
 export const TransactionsWidget = ({
   config,
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
-  const member = useContext(MemberScopeContext);
   const resolved = useBoundScope(props.scope);
-  const inherited = props.scope?.source === "shell";
   if (config.form === "full") {
-    if (!inherited)
+    if (!props.scope)
       return <TransactionsBrowserWidget config={config} {...props} />;
-    return member ? (
+    return resolved &&
+      !isMissingScope(resolved) &&
+      resolved.entity_kind === "member" &&
+      resolved.scope_kind === "leaf" ? (
       <MemberTransactions
-        widgetId={props.widgetId}
         config={config}
-        member={member}
+        memberId={resolved.id}
+        widgetId={props.widgetId}
       />
     ) : null;
   }

@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// readOnlyKinds may sit on Overview, custom pages and every host around the widgets it requires: transactions only as
-// previews, and the account kinds only read-only with an entity of their own.
+// readOnlyKinds may sit on every page around the widgets it requires: transactions only as previews, and the account
+// kinds only read-only with an entity of their own.
 var readOnlyKinds = []string{"balances", "flow_report", "month_pulse", "transactions", "sql", "markdown", "divider", "account_summary", "account_register"}
 
 // accountKinds take an Account leaf by ID or a group by path and have no default entity.
@@ -25,27 +25,39 @@ type host struct {
 	holds    string
 }
 
-// hosts names the widgets each built-in page that takes read-only widgets requires. On an Account template the
-// account widgets bound to the shell are its own; every other account widget there fixes its entity. A Category or Tag
-// template requires its first report and first unfiltered preview bound to the shell, and takes more of either.
+// hosts names the widgets each built-in page but Overview requires. On an Account template the account widgets bound
+// to the shell are its own; every other account widget there fixes its entity. A Category or Tag template requires its
+// first report and first unfiltered preview bound to the shell, and takes more of either.
 var hosts = map[string]host{
-	"accounts":       {required: []requirement{{test: kindIs("account_list")}}, holds: "one account_list widget"},
+	"transactions":   soleWidget(fullTransactions, "one full transactions widget"),
+	"recurring":      soleWidget(kindIs("recurring_list"), "one recurring_list widget"),
+	"accounts":       soleWidget(kindIs("account_list"), "one account_list widget"),
+	"categories":     soleWidget(kindIs("category_list"), "one category_list widget"),
+	"tags":           soleWidget(kindIs("tag_list"), "one tag_list widget"),
+	"members":        soleWidget(kindIs("member_list"), "one member_list widget"),
+	"templates":      soleWidget(kindIs("template_list"), "one template_list widget"),
 	"account":        accountTemplate,
 	"account_group":  accountTemplate,
 	"category":       reportTemplate,
 	"category_group": reportTemplate,
 	"tag":            reportTemplate,
 	"tag_group":      reportTemplate,
+	"member":         soleWidget(shellBound(fullTransactions), "one full transactions widget bound to the shell"),
+}
+
+// soleWidget is a host requiring one widget passing test, an editor the editor rule makes primary.
+func soleWidget(test widgetTest, holds string) host {
+	return host{required: []requirement{{test: test}}, holds: "exactly " + holds}
 }
 
 var accountTemplate = host{
 	required: []requirement{{test: ownAccountWidget("account_summary")}, {test: ownAccountWidget("account_register"), primary: true}},
-	holds:    "one account_summary and one account_register bound to the shell",
+	holds:    "exactly one account_summary and one account_register bound to the shell",
 }
 
 var reportTemplate = host{
 	required: []requirement{{test: shellBound(kindIs("flow_report"))}, {test: shellBound(scopedPreview), primary: true}},
-	holds:    "a flow_report and a transactions preview without a filter, both bound to the shell",
+	holds:    "at least one flow_report and one transactions preview without a filter, each bound to the shell",
 }
 
 // checkPlacement applies the editor rule and the page's composition. An editor is its page's primary: a page holds at
@@ -71,26 +83,16 @@ func checkPlacement(page decodedPage) error {
 	return requirePrimary(page, editor)
 }
 
-// compose checks the page's widgets against its host, or against the rule of a page that takes no read-only widgets.
-// Every page but Overview and custom pages keeps its widgets full width. Controls widgets sit beside the table that
-// names them, which decoding already checked.
+// compose checks the page's widgets against its host. Every page but Overview and custom pages keeps its widgets full
+// width. Controls widgets sit beside the table that names them, which decoding already checked.
 func compose(page decodedPage) error {
 	if dashboard(page.ID) {
 		return checkHost(page, host{})
 	}
-	rule, enabled := hosts[page.ID]
-	if detailTemplate(page.ID) && !enabled {
-		if err := inheritShell(page); err != nil {
-			return err
-		}
-	}
 	if err := checkFullWidth(page); err != nil {
 		return err
 	}
-	if enabled {
-		return checkHost(page, rule)
-	}
-	return nativePlacement[page.ID](page)
+	return checkHost(page, hosts[page.ID])
 }
 
 // editorListKinds are the management lists; with the full Transactions browser they are a page's editors. Only the
@@ -124,7 +126,7 @@ func checkHost(page decodedPage, h host) error {
 		}
 	}
 	if slices.Contains(found, -1) {
-		return invalid("widgets", fmt.Sprintf("must hold exactly %s on page %q", h.holds, page.ID))
+		return invalid("widgets", fmt.Sprintf("must hold %s on page %q", h.holds, page.ID))
 	}
 	for slot, want := range h.required {
 		if want.primary {
@@ -156,7 +158,7 @@ func (h host) admit(page decodedPage, index int) error {
 func (h host) reject(page decodedPage, index int) error {
 	switch {
 	case h.holds != "":
-		return invalid(fmt.Sprintf("widgets[%d]", index), fmt.Sprintf("is not allowed; page %q holds exactly %s, plus read-only widgets", page.ID, h.holds))
+		return invalid(fmt.Sprintf("widgets[%d]", index), fmt.Sprintf("is not allowed; page %q holds %s, plus read-only widgets", page.ID, h.holds))
 	case fullTransactions(page, index):
 		return invalid(fmt.Sprintf("widgets[%d].config.form", index), fmt.Sprintf("must be preview on page %q", page.ID))
 	}
@@ -169,28 +171,6 @@ func ownAccountWidget(kind string) widgetTest {
 		widget := page.Widgets[index]
 		return detailTemplate(page.ID) && widget.Kind == kind && widget.Scope != nil && widget.Scope.Source == scopeSourceShell
 	}
-}
-
-// inheritShell requires every widget on a detail template that takes no read-only widgets to inherit the page's
-// entity from the shell when its kind takes it there.
-func inheritShell(page decodedPage) error {
-	for index, widget := range page.Widgets {
-		if widget.Scope == nil && slices.Contains(widgetKinds[widget.Kind].inherits, page.Scope.EntityKind) {
-			return invalid(fmt.Sprintf("widgets[%d].scope", index), fmt.Sprintf("is required on a %s page; use %s", page.Scope.EntityKind, scopeText(shellScope)))
-		}
-	}
-	return nil
-}
-
-// nativePlacement is the composition rule of each built-in page that takes no read-only widgets.
-var nativePlacement = map[string]func(decodedPage) error{
-	"transactions": soleTable(fullTransactions, "one full transactions widget"),
-	"recurring":    soleTable(kindIs("recurring_list"), "one recurring_list widget"),
-	"categories":   soleTable(kindIs("category_list"), "one category_list widget"),
-	"tags":         soleTable(kindIs("tag_list"), "one tag_list widget"),
-	"members":      soleTable(kindIs("member_list"), "one member_list widget"),
-	"templates":    soleTable(kindIs("template_list"), "one template_list widget"),
-	"member":       soleTable(fullTransactions, "one full transactions widget"),
 }
 
 type widgetTest func(page decodedPage, index int) bool
@@ -208,27 +188,6 @@ func fullTransactions(page decodedPage, index int) bool {
 func scopedPreview(page decodedPage, index int) bool {
 	preview, ok := page.configs[index].(transactionsPreviewConfig)
 	return ok && preview.expression == nil
-}
-
-// soleTable admits exactly one editor passing want, which the editor rule makes primary, beside the controls widgets
-// its table names.
-func soleTable(want widgetTest, description string) func(decodedPage) error {
-	return func(page decodedPage) error {
-		table := -1
-		for index, widget := range page.Widgets {
-			if widget.Kind == controlsKind {
-				continue
-			}
-			if table >= 0 || !want(page, index) {
-				return invalid(fmt.Sprintf("widgets[%d]", index), fmt.Sprintf("is not allowed; page %q holds exactly %s", page.ID, description))
-			}
-			table = index
-		}
-		if table < 0 {
-			return invalid("widgets", fmt.Sprintf("must hold exactly %s on page %q", description, page.ID))
-		}
-		return nil
-	}
 }
 
 // shellBound passes a widget passing test that inherits its page's entity.

@@ -177,6 +177,9 @@ func decodeWidget(path string, item any, pageID string, pageScope *Scope, now ti
 	if err != nil {
 		return Widget{}, nil, err
 	}
+	if _, full := decoded.(transactionsFullConfig); full && binding != nil && binding.Source != scopeSourceShell {
+		return Widget{}, nil, invalid(widget.field("scope"), "must be omitted or "+scopeText(shellScope)+" on a full transactions widget")
+	}
 	switches, err := decodeSwitches(widget, *kind, decoded, width)
 	if err != nil {
 		return Widget{}, nil, err
@@ -498,11 +501,7 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		return nil, nil, err
 	}
 	field := widget.field("scope")
-	sources := bindingSources(pageID)
-	if len(sources) == 0 {
-		return nil, nil, invalid(field, fmt.Sprintf("is not supported on page %q", pageID))
-	}
-	binding, err := decodeScope(field, value, sources)
+	binding, err := decodeScope(field, value, bindingSources(pageID))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -514,11 +513,7 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 		resolved = page
 	}
 	if binding.Source == scopeSourceShell && detailTemplate(pageID) {
-		takes := spec.inherits
-		if _, enabled := hosts[pageID]; enabled {
-			takes = slices.Concat(spec.inherits, spec.binds)
-		}
-		if !slices.Contains(takes, page.EntityKind) {
+		if !slices.Contains(slices.Concat(spec.inherits, spec.binds), page.EntityKind) {
 			return nil, nil, invalid(field, fmt.Sprintf("%s cannot inherit %s scope", kind, page.EntityKind))
 		}
 		return binding, resolved, nil
@@ -534,19 +529,12 @@ func decodeWidgetScope(widget object, kind string, spec widgetKind, pageID strin
 }
 
 // bindingSources lists where widgets on page id may take an entity: Overview and custom pages from the shell, a fixed
-// entity or the URL; the pages that take read-only widgets from the shell or a fixed entity; the other detail
-// templates only from the shell; other pages nowhere.
+// entity or the URL; every other page from the shell or a fixed entity.
 func bindingSources(id string) []string {
-	_, enabled := hosts[id]
-	switch {
-	case dashboard(id):
+	if dashboard(id) {
 		return []string{scopeSourceShell, scopeSourceFixed, scopeSourceURL}
-	case enabled:
-		return []string{scopeSourceShell, scopeSourceFixed}
-	case detailTemplate(id):
-		return []string{scopeSourceShell}
 	}
-	return nil
+	return []string{scopeSourceShell, scopeSourceFixed}
 }
 
 // checkURLInputs rejects group URL inputs of different entity kinds on one page, because every group input reads the
