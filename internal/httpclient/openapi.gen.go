@@ -481,6 +481,45 @@ func (e DatabaseBackupStatusResponseState) Valid() bool {
 	}
 }
 
+// Defines values for DefaultPageKind.
+const (
+	LandingLast DefaultPageKind = "last"
+	LandingPage DefaultPageKind = "page"
+	LandingRole DefaultPageKind = "role"
+)
+
+// Valid indicates whether the value is a known member of the DefaultPageKind enum.
+func (e DefaultPageKind) Valid() bool {
+	switch e {
+	case LandingLast:
+		return true
+	case LandingPage:
+		return true
+	case LandingRole:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationKind.
+const (
+	DestinationPage DestinationKind = "page"
+	DestinationRole DestinationKind = "role"
+)
+
+// Valid indicates whether the value is a known member of the DestinationKind enum.
+func (e DestinationKind) Valid() bool {
+	switch e {
+	case DestinationPage:
+		return true
+	case DestinationRole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DevelopmentBuildType.
 const (
 	Development DevelopmentBuildType = "development"
@@ -915,16 +954,19 @@ func (e MonthPulsePageWidgetKind) Valid() bool {
 
 // Defines values for NavigationItemKind.
 const (
-	Page      NavigationItemKind = "page"
-	Separator NavigationItemKind = "separator"
+	ItemPage      NavigationItemKind = "page"
+	ItemRole      NavigationItemKind = "role"
+	ItemSeparator NavigationItemKind = "separator"
 )
 
 // Valid indicates whether the value is a known member of the NavigationItemKind enum.
 func (e NavigationItemKind) Valid() bool {
 	switch e {
-	case Page:
+	case ItemPage:
 		return true
-	case Separator:
+	case ItemRole:
+		return true
+	case ItemSeparator:
 		return true
 	default:
 		return false
@@ -2794,6 +2836,14 @@ type AccountingSchemaResponse struct {
 	Ddl string `json:"ddl"`
 }
 
+// AddressInput defines model for AddressInput.
+type AddressInput struct {
+	EntityKind PageScopeEntityKind    `json:"entity_kind"`
+	Key        string                 `json:"key"`
+	Required   bool                   `json:"required"`
+	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
+}
+
 // AuditLogCompactionRun defines model for AuditLogCompactionRun.
 type AuditLogCompactionRun struct {
 	CompletedAt    *time.Time                       `json:"completed_at,omitempty"`
@@ -3580,23 +3630,42 @@ type DatabaseBackupStatusResponseOperationId string
 // DatabaseBackupStatusResponseState defines model for DatabaseBackupStatusResponse.State.
 type DatabaseBackupStatusResponseState string
 
-// DefaultPage defines model for DefaultPage.
+// DefaultPage A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
 type DefaultPage struct {
-	Target string `json:"target"`
+	// Entity Path ID required only for leaf roles.
+	Entity *int64 `json:"entity,omitempty"`
+
+	// Inputs Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+	Inputs *DestinationInputs `json:"inputs,omitempty"`
+	Kind   DefaultPageKind    `json:"kind"`
+
+	// PageId Required only for page. Opens its sole role or its exact address when it serves none.
+	PageId *string `json:"page_id,omitempty"`
+
+	// Role Required only for role. See PageRoles for role names.
+	Role *string `json:"role,omitempty"`
 }
+
+// DefaultPageKind defines model for DefaultPage.Kind.
+type DefaultPageKind string
 
 // DefaultPageReplacement defines model for DefaultPageReplacement.
 type DefaultPageReplacement struct {
-	ExpectedRevision int64       `json:"expected_revision"`
-	Value            DefaultPage `json:"value"`
+	ExpectedRevision int64 `json:"expected_revision"`
+
+	// Value A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
+	Value DefaultPage `json:"value"`
 }
 
 // DefaultPageSetting defines model for DefaultPageSetting.
 type DefaultPageSetting struct {
+	// Effective A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
 	Effective DefaultPage   `json:"effective"`
 	Notices   []ShellNotice `json:"notices"`
 	Revision  int64         `json:"revision"`
-	Value     *DefaultPage  `json:"value,omitempty"`
+
+	// Value A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
+	Value *DefaultPage `json:"value,omitempty"`
 }
 
 // DemoSeedResponse defines model for DemoSeedResponse.
@@ -3610,6 +3679,34 @@ type DemoSeedResponse struct {
 	Tags                 int `json:"tags"`
 	TransactionTemplates int `json:"transaction_templates"`
 	Transactions         int `json:"transactions"`
+}
+
+// Destination defines model for Destination.
+type Destination struct {
+	// Entity Path ID required only for leaf roles.
+	Entity *int64 `json:"entity,omitempty"`
+
+	// Inputs Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+	Inputs *DestinationInputs `json:"inputs,omitempty"`
+	Kind   DestinationKind    `json:"kind"`
+
+	// PageId Required only for page. Opens its sole role or its exact address when it serves none.
+	PageId *string `json:"page_id,omitempty"`
+
+	// Role Required only for role. See PageRoles for role names.
+	Role *string `json:"role,omitempty"`
+}
+
+// DestinationKind defines model for Destination.Kind.
+type DestinationKind string
+
+// DestinationInputs Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+type DestinationInputs struct {
+	Account  *int64  `json:"account,omitempty"`
+	Category *int64  `json:"category,omitempty"`
+	Member   *int64  `json:"member,omitempty"`
+	Prefix   *string `json:"prefix,omitempty"`
+	Tag      *int64  `json:"tag,omitempty"`
 }
 
 // DevelopmentBuild defines model for DevelopmentBuild.
@@ -4359,18 +4456,30 @@ type MonthPulsePageWidget struct {
 // MonthPulsePageWidgetKind defines model for MonthPulsePageWidget.Kind.
 type MonthPulsePageWidgetKind string
 
-// Navigation defines model for Navigation.
+// Navigation Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
 type Navigation struct {
-	Hidden               []string         `json:"hidden"`
+	Hidden               []Destination    `json:"hidden"`
 	Order                []NavigationItem `json:"order"`
 	ShowFeaturedBalances bool             `json:"show_featured_balances"`
 }
 
 // NavigationItem defines model for NavigationItem.
 type NavigationItem struct {
+	// Entity Path ID required only for leaf roles.
+	Entity *int64 `json:"entity,omitempty"`
+
+	// Inputs Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+	Inputs *DestinationInputs `json:"inputs,omitempty"`
 	Kind   NavigationItemKind `json:"kind"`
-	Label  *string            `json:"label,omitempty"`
-	PageId *string            `json:"page_id,omitempty"`
+
+	// Label Only separators take a label. They take no destination fields.
+	Label *string `json:"label,omitempty"`
+
+	// PageId Required only for page. Opens its sole role or its exact address when it serves none.
+	PageId *string `json:"page_id,omitempty"`
+
+	// Role Required only for role. See PageRoles for role names.
+	Role *string `json:"role,omitempty"`
 }
 
 // NavigationItemKind defines model for NavigationItem.Kind.
@@ -4378,16 +4487,21 @@ type NavigationItemKind string
 
 // NavigationReplacement defines model for NavigationReplacement.
 type NavigationReplacement struct {
-	ExpectedRevision int64      `json:"expected_revision"`
-	Value            Navigation `json:"value"`
+	ExpectedRevision int64 `json:"expected_revision"`
+
+	// Value Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
+	Value Navigation `json:"value"`
 }
 
 // NavigationSetting defines model for NavigationSetting.
 type NavigationSetting struct {
+	// Effective Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
 	Effective Navigation    `json:"effective"`
 	Notices   []ShellNotice `json:"notices"`
 	Revision  int64         `json:"revision"`
-	Value     *Navigation   `json:"value,omitempty"`
+
+	// Value Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
+	Value *Navigation `json:"value,omitempty"`
 }
 
 // OperationRunReferenceResponse defines model for OperationRunReferenceResponse.
@@ -4505,7 +4619,7 @@ type PageRoleTarget struct {
 	View *PageViewMode `json:"view,omitempty"`
 }
 
-// PageRoles Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+// PageRoles Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 type PageRoles = map[string]string
 
 // PageRolesEffective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
@@ -4515,7 +4629,7 @@ type PageRolesEffective = map[string]PageRoleTarget
 type PageRolesReplacement struct {
 	ExpectedRevision int64 `json:"expected_revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value PageRoles `json:"value"`
 }
 
@@ -4526,7 +4640,7 @@ type PageRolesSetting struct {
 	Notices   []ShellNotice      `json:"notices"`
 	Revision  int64              `json:"revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value *PageRoles `json:"value,omitempty"`
 }
 
@@ -5031,12 +5145,23 @@ type ShellNotice struct {
 	Message string `json:"message"`
 }
 
+// ShellPage defines model for ShellPage.
+type ShellPage struct {
+	// AddressInputs One entry per URL key. Page scope is required and takes precedence over widget inputs.
+	AddressInputs []AddressInput `json:"address_inputs"`
+	Id            string         `json:"id"`
+
+	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
+	Source PageSource `json:"source"`
+	Title  string     `json:"title"`
+}
+
 // ShellResponse defines model for ShellResponse.
 type ShellResponse struct {
 	DefaultPage DefaultPageSetting `json:"default_page"`
 	Navigation  NavigationSetting  `json:"navigation"`
 	PageRoles   PageRolesSetting   `json:"page_roles"`
-	Pages       []PageSummary      `json:"pages"`
+	Pages       []ShellPage        `json:"pages"`
 }
 
 // ShellRevision defines model for ShellRevision.

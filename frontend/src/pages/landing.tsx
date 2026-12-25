@@ -2,10 +2,11 @@ import { useLayoutEffect, useState } from "react";
 import { matchPath, Navigate, useLocation } from "react-router";
 
 import type { ShellResponse } from "@/api";
-import { pagePath, useShell } from "@/features/app-shell";
+import { resolveDestination, useShell } from "@/features/app-shell";
 import { pageUrlInputs } from "@/features/page-scope";
 import { addressOwner } from "@/features/widget-host";
 import {
+  exactPageAddress,
   pageAddress,
   pageRoutes,
   readEntity,
@@ -79,7 +80,7 @@ const restore = (visit: Visit | undefined, shell: ShellResponse) => {
       (p) => p.source === "custom" && p.id === visit.pageId,
     );
     if (!page) return "/overview";
-    path = pagePath(page);
+    path = exactPageAddress(page.id);
   } else if (visit.kind === "role") {
     const row = pageRoutes.find((row) => row.role === visit.role);
     if (!row) return "/overview";
@@ -121,8 +122,8 @@ const LastVisit = ({ shell }: { shell: ShellResponse }) => {
 };
 export const Landing = () => {
   const { data } = useShell();
-  const target = data?.default_page.effective.target;
-  if (data && target === "last") return <LastVisit shell={data} />;
-  const page = data?.pages.find((p) => p.id === target);
-  return <Navigate to={page ? pagePath(page) : "/overview"} replace />;
+  const target = data?.default_page.effective;
+  if (data && target?.kind === "last") return <LastVisit shell={data} />;
+  const link = data && target && resolveDestination(data, target);
+  return <Navigate to={link?.to ?? "/overview"} replace />;
 };

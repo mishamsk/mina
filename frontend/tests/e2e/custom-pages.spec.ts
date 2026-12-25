@@ -116,9 +116,11 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
     data: {
       expected_revision: 1,
       value: {
-        order: ["custom_e2e_review", "custom_remaining", "transactions"].map(
-          (page_id) => ({ kind: "page", page_id }),
-        ),
+        order: [
+          { kind: "page", page_id: "custom_e2e_review" },
+          { kind: "page", page_id: "custom_remaining" },
+          { kind: "role", role: "transactions" },
+        ],
         hidden: [],
         show_featured_balances: true,
       },

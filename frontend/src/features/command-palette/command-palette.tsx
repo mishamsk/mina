@@ -54,10 +54,10 @@ import { Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  pageDestination,
-  pageIcon,
-  useShell,
-} from "@/features/app-shell/shell-context";
+  commandDestinations,
+  resolveDestination,
+} from "@/features/app-shell/destinations";
+import { useShell } from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -587,17 +587,23 @@ export const CommandPalette = () => {
       },
     ];
 
-    for (const page of shell?.pages ?? []) {
-      if (shell?.navigation.effective.hidden.includes(page.id)) continue;
-      pageCommands.push({
-        id: "page-" + page.id,
-        group: "Navigation",
-        label: page.title,
-        keywords: pageAliases[page.id],
-        icon: pageIcon(page.id),
-        to: pageDestination(page, lastTransactionsPageSearch),
-      });
-    }
+    if (shell)
+      for (const item of commandDestinations(shell)) {
+        const link = resolveDestination(
+          shell,
+          item,
+          lastTransactionsPageSearch,
+        );
+        if (!link) continue;
+        pageCommands.push({
+          id: "page-" + JSON.stringify(item),
+          group: "Navigation",
+          label: link.page.title,
+          keywords: link.role && pageAliases[link.role],
+          icon: link.icon,
+          to: link.to,
+        });
+      }
     pageCommands.sort((a, b) => {
       const left = caseFold(a.label),
         right = caseFold(b.label);

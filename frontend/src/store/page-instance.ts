@@ -75,6 +75,14 @@ const routes: (PageRoute | { path: string })[] = [
   { path: exactPagePath },
 ];
 
+export const rolesForPage = (id: string) => {
+  const { roles } = usePageInstanceStore.getState();
+  return pageRoutes.filter(({ role }) => {
+    const target = roles?.[role];
+    return target?.page_id === id && !target.view;
+  });
+};
+
 export const resolvePage = (
   { pathname, search }: Address,
   records = getPagesSnapshot().records,

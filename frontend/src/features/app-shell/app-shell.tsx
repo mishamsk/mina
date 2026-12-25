@@ -113,6 +113,7 @@ import {
   useTransactionEntryPanelView,
 } from "@/store";
 
+import { resolveDestination } from "./destinations";
 import {
   hasActiveOverlay,
   hasHelpBlockingOverlay,
@@ -122,7 +123,7 @@ import {
   resolveVisibleListSearchInput,
 } from "./global-shortcuts";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
-import { pageDestination, pageIcon, useShell } from "./shell-context";
+import { useShell } from "./shell-context";
 
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -332,11 +333,11 @@ const HouseholdNavigation = ({
               </div>
             );
           }
-          const page = data.pages.find((p) => p.id === item.page_id);
-          if (!page) {
+          const link = resolveDestination(data, item, search);
+          if (!link) {
             const message = "Missing page: " + item.page_id;
             return collapsed ? (
-              <Tooltip key={item.page_id} label={message} asChild>
+              <Tooltip key={index} label={message} asChild>
                 <span
                   tabIndex={0}
                   className="text-destructive flex h-9 shrink-0 items-center justify-center"
@@ -347,7 +348,7 @@ const HouseholdNavigation = ({
               </Tooltip>
             ) : (
               <p
-                key={item.page_id}
+                key={index}
                 className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold break-all"
               >
                 {message}
@@ -356,14 +357,14 @@ const HouseholdNavigation = ({
           }
           return (
             <SidebarLink
-              key={page.id}
+              key={index}
               collapsed={collapsed}
               onNavigate={onNavigate}
               item={{
-                icon: pageIcon(page.id),
-                label: page.title,
-                customTitle: page.source !== "default",
-                to: pageDestination(page, search),
+                icon: link.icon,
+                label: link.page.title,
+                customTitle: link.page.source !== "default",
+                to: link.to,
               }}
             />
           );

@@ -195,6 +195,15 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	putPage(t, client, "custom_notes", notesPage)
 	setPageRoles(t, client, 3, map[string]string{"overview": "custom_notes"}, http.StatusOK)
 	putPage(t, client, "overview", tagOverview)
+	before := readPageRoles(t, client)
+	for _, body := range [][]byte{
+		setPageRoles(t, client, 4, map[string]string{}, http.StatusBadRequest).Body,
+		resetPageRoles(t, client, 4, http.StatusBadRequest).Body,
+	} {
+		if !strings.Contains(string(body), "value.overview") || !reflect.DeepEqual(before, readPageRoles(t, client)) {
+			t.Fatalf("return to scoped Overview: %s", body)
+		}
+	}
 	setPageRoles(t, client, 4, map[string]string{"overview": "custom_notes", "tag": "overview"}, http.StatusOK)
 	restored, err := client.REST().DeletePageWithResponse(ctx, "overview")
 	requireClientResponse(t, "reset a mapped Overview", err, restored.StatusCode(), http.StatusConflict, restored.Body)
@@ -206,8 +215,8 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	requireClientResponse(t, "reset a remapped Overview", err, restored.StatusCode(), http.StatusNoContent, restored.Body)
 
 	for body, want := range map[string]string{
-		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[{"kind":"page","page_id":"overview"}]}}`:               `value.order: page \"transactions\" serves the transactions role`,
-		`{"expected_revision":1,"value":{"hidden":["transactions"],"show_featured_balances":true,"order":[{"kind":"page","page_id":"overview"}]}}`: `value.hidden[0]: page \"transactions\" serves the transactions role`,
+		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[{"kind":"page","page_id":"transactions"}]}}`:                               "value.order must list the plain transactions role",
+		`{"expected_revision":1,"value":{"hidden":[{"kind":"role","role":"transactions"}],"show_featured_balances":true,"order":[{"kind":"role","role":"overview"}]}}`: "value.order must list the plain transactions role",
 	} {
 		response, err := client.REST().ReplaceNavigationWithBodyWithResponse(ctx, "application/json", strings.NewReader(body))
 		requireClientResponse(t, "unlist Transactions", err, response.StatusCode(), http.StatusBadRequest, response.Body)

@@ -9,9 +9,16 @@ import (
 	"golang.org/x/text/cases"
 )
 
-// Profile is what a link into a page may depend on: its listing, the scope its shell declares and its editor.
+// AddressInput describes a URL key read by the page itself (required) or a widget.
+type AddressInput struct {
+	Key, EntityKind, ScopeKind string
+	Required                   bool
+}
+
+// Profile describes the page to the shell without exposing individual widgets.
 type Profile struct {
 	Summary
+	AddressInputs []AddressInput
 	// Scope is the page's declared shell scope, nil when it declares none.
 	Scope *Scope
 	// Editor is the page's one editable widget, nil when it holds none.
@@ -88,7 +95,21 @@ func (c Candidate) Profile() Profile {
 
 func (page decodedPage) profile(source Source) Profile {
 	profile := Profile{Summary: Summary{ID: page.ID, Title: page.Title, Source: source}, Scope: page.Scope}
+	addInput := func(scope *Scope, required bool) {
+		if scope == nil || scope.Source != scopeSourceURL {
+			return
+		}
+		key := scope.EntityKind
+		if scope.ScopeKind == scopeGroup {
+			key = "prefix"
+		}
+		if !slices.ContainsFunc(profile.AddressInputs, func(input AddressInput) bool { return input.Key == key }) {
+			profile.AddressInputs = append(profile.AddressInputs, AddressInput{key, scope.EntityKind, scope.ScopeKind, required})
+		}
+	}
+	addInput(page.Scope, true)
 	for index, widget := range page.Widgets {
+		addInput(widget.Scope, false)
 		if page.kinds[index].editor {
 			profile.Editor = &Editor{Kind: widget.Kind, Scoped: widget.Scope != nil}
 		}

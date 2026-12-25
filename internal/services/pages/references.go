@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -216,4 +217,23 @@ func (r References) check(ref reference) (string, bool) {
 		message += "; under not, the filter can match every row"
 	}
 	return message, false
+}
+
+// WithScopeCheck supplies one snapshot for checking fixed scopes and holds the shared reference lease through use.
+// The check returns an empty message for a live leaf or path.
+func (s *Service) WithScopeCheck(ctx context.Context, use func(context.Context, func(Scope) string) error) error {
+	read := func(ctx context.Context) error {
+		refs, err := s.repo.References(ctx)
+		if err != nil {
+			return err
+		}
+		return use(ctx, func(scope Scope) string {
+			message, _ := refs.check(*scopeReference(&scope, ""))
+			return message
+		})
+	}
+	if s.refs == nil {
+		return read(ctx)
+	}
+	return s.refs.WithSharedLease(ctx, read)
 }

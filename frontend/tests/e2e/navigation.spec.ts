@@ -1,9 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "@tests/e2e/test";
 
-const chooseLanding = async (page: Page, target: string) => {
+const chooseLanding = async (page: Page, target: "last" | "accounts") => {
   const r = await page.request.put("/api/shell/default-page", {
-    data: { expected_revision: 1, value: { target } },
+    data: {
+      expected_revision: 1,
+      value:
+        target === "last" ? { kind: "last" } : { kind: "role", role: target },
+    },
   });
   expect(r.ok(), await r.text()).toBe(true);
 };
@@ -64,11 +68,11 @@ test("compact navigation uses configured names and the palette includes omitted 
       expected_revision: 1,
       value: {
         order: [
-          { kind: "page", page_id: "transactions" },
+          { kind: "role", role: "transactions" },
           { kind: "separator", label: "Reports" },
-          { kind: "page", page_id: "overview" },
+          { kind: "role", role: "overview" },
         ],
-        hidden: ["templates"],
+        hidden: [{ kind: "role", role: "templates" }],
         show_featured_balances: false,
       },
     },
