@@ -116,8 +116,6 @@ export const MemberListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <MembersPageContent
           entry={referenceListEntry(config, membersPage)}
-          searchInputId={searchInputId}
-          includeHidden={includeHidden}
           membersPage={membersPage}
           onEditMember={openEditPanel}
           onMemberDeleted={closeDeletedMemberEditor}

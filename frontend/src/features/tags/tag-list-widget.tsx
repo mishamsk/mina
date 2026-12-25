@@ -129,8 +129,8 @@ export const TagListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      const refreshed = await refreshTagsAfterMutation({ restructure: true });
-      if (refreshed) {
+      await refreshTagsAfterMutation({ restructure: true });
+      if (tagsPage.isCurrent()) {
         showNotice(movedTagMessage(result.data.moved_count));
       }
       return;

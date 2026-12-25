@@ -19,14 +19,12 @@ import {
   invalidateAccountRegisterPages,
   invalidateAccountsPage,
   invalidateAccountTransactionCache,
-  invalidateCategoriesPage,
   invalidateGroupRegisterPages,
-  invalidateMembersPage,
-  invalidateTagsPage,
   invalidateTransactionPages,
   invalidateTransactionPagesPreservingSnapshots,
   markOtherTransactionPagesStale,
   markTransactionPageStale,
+  refreshManagementLists,
   seedAccountTransactionCache,
   setLastLoadedTransactionPageKey,
   setLedgerLookups,
@@ -484,9 +482,7 @@ export const invalidateTransactionsForRecurringDefinitionMutation =
 
 export const invalidateReferencePagesAfterTransactionMutation = (): void => {
   invalidateAccountsPage();
-  invalidateCategoriesPage();
-  invalidateTagsPage();
-  invalidateMembersPage();
+  void refreshManagementLists();
 };
 
 export const invalidateAccountRegistersForTransaction = (

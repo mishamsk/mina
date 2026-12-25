@@ -24,7 +24,6 @@ import {
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import type { CategoriesPageSnapshot } from "@/store";
 
 import {
   type ReferenceListEntry,
@@ -34,16 +33,12 @@ import {
 import { IntentBadge } from "./intent-badge";
 import {
   refreshCategoriesAfterMutation,
-  refreshCategoriesPage,
+  type useCategoriesResource,
 } from "./use-categories-resource";
 
 interface CategoriesPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly categoriesPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: CategoriesPageSnapshot | undefined;
-  };
+  readonly categoriesPage: ReturnType<typeof useCategoriesResource>;
   readonly economicIntent: CategoryEconomicIntent | undefined;
   readonly onCategoryDeleted: (categoryId: number) => void;
   readonly onEditCategory: (category: Category, opener: HTMLElement) => void;
@@ -139,8 +134,8 @@ export const CategoriesPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshCategoriesAfterMutation();
-    if (!refreshed) {
+    await refreshCategoriesAfterMutation();
+    if (!categoriesPage.isCurrent()) {
       return;
     }
     onNotice(result.data.is_hidden ? "Category hidden." : "Category unhidden.");
@@ -164,8 +159,8 @@ export const CategoriesPageContent = ({
         );
         return;
       }
-      const refreshed = await refreshCategoriesAfterMutation();
-      if (!refreshed) {
+      await refreshCategoriesAfterMutation();
+      if (!categoriesPage.isCurrent()) {
         return;
       }
       onNotice(
@@ -189,8 +184,8 @@ export const CategoriesPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshCategoriesAfterMutation({ bulk: true });
-    if (!refreshed) {
+    await refreshCategoriesAfterMutation({ bulk: true });
+    if (!categoriesPage.isCurrent()) {
       return;
     }
     onNotice(
@@ -314,7 +309,7 @@ export const CategoriesPageContent = ({
             type="button"
             variant="outline"
             onClick={() => {
-              void refreshCategoriesPage();
+              categoriesPage.retry();
             }}
           >
             Retry
@@ -342,7 +337,7 @@ export const CategoriesPageContent = ({
         loading={categoriesPage.loading}
         loadErrorTitle="Categories could not be loaded."
         onRetry={() => {
-          void refreshCategoriesPage();
+          categoriesPage.retry();
         }}
         rowHref={(row) =>
           row.leaf

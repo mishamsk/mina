@@ -18,21 +18,22 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import type { RowAction } from "@/components/row-actions";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
   captureOverlayOpener,
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import type { TagsPageSnapshot } from "@/store";
 
 import {
   type ReferenceListEntry,
   ReferenceTree,
   type ReferenceTreeRow,
 } from "../reference";
-import { refreshTagsAfterMutation, refreshTagsPage } from "./use-tags-resource";
+import {
+  refreshTagsAfterMutation,
+  type useTagsResource,
+} from "./use-tags-resource";
 
 interface TagsPageContentProps {
   readonly entry: ReferenceListEntry;
@@ -41,11 +42,7 @@ interface TagsPageContentProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
-  readonly tagsPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: TagsPageSnapshot | undefined;
-  };
+  readonly tagsPage: ReturnType<typeof useTagsResource>;
 }
 
 type TagDeleteTarget = {
@@ -62,7 +59,6 @@ export const TagsPageContent = ({
   search,
   tagsPage,
 }: TagsPageContentProps) => {
-  const focusFallbackRef = useRef<HTMLDivElement | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TagDeleteTarget>();
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<
     string | undefined
@@ -113,26 +109,8 @@ export const TagsPageContent = ({
     );
   };
 
-  const restoreToggleFocus = (opener: HTMLElement) => {
-    window.requestAnimationFrame(() => {
-      const activeElement = document.activeElement;
-      if (
-        activeElement &&
-        activeElement !== document.body &&
-        activeElement !== opener
-      ) {
-        return;
-      }
-      focusWithoutTooltip(
-        opener.isConnected ? opener : focusFallbackRef.current,
-        {
-          preventScroll: true,
-        },
-      );
-    });
-  };
-
   const toggleTagHidden = async (tag: Tag, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await updateLedgerTag(tag.tag_id, {
       is_hidden: !tag.is_hidden,
     });
@@ -140,15 +118,18 @@ export const TagsPageContent = ({
       showQuickToggleError(result.error, "Tag hidden state was not saved.");
       return;
     }
-    const refreshed = await refreshTagsAfterMutation();
-    if (!refreshed) {
+    await refreshTagsAfterMutation();
+    if (!tagsPage.isCurrent()) {
       return;
     }
-    restoreToggleFocus(opener);
+    window.requestAnimationFrame(() => {
+      if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+    });
     onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
   };
 
   const toggleTagFeatured = async (tag: Tag, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const tagId = tag.tag_id;
     if (pendingFeaturedIdsRef.current.has(tagId)) {
       return;
@@ -163,11 +144,13 @@ export const TagsPageContent = ({
         showQuickToggleError(result.error, "Tag featured state was not saved.");
         return;
       }
-      const refreshed = await refreshTagsAfterMutation();
-      if (!refreshed) {
+      await refreshTagsAfterMutation();
+      if (!tagsPage.isCurrent()) {
         return;
       }
-      restoreToggleFocus(opener);
+      window.requestAnimationFrame(() => {
+        if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+      });
       onNotice(result.data.is_featured ? "Tag featured." : "Tag unfeatured.");
     } finally {
       pendingFeaturedIdsRef.current.delete(tagId);
@@ -176,6 +159,7 @@ export const TagsPageContent = ({
   };
 
   const toggleGroupHidden = async (group: GroupState, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await setLedgerTagHiddenByPath({
       is_hidden: !group.is_hidden,
       path_fqn: group.fqn,
@@ -187,11 +171,13 @@ export const TagsPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshTagsAfterMutation();
-    if (!refreshed) {
+    await refreshTagsAfterMutation();
+    if (!tagsPage.isCurrent()) {
       return;
     }
-    restoreToggleFocus(opener);
+    window.requestAnimationFrame(() => {
+      if (tagsPage.isCurrent()) restoreOverlayOpener(source);
+    });
     onNotice(group.is_hidden ? "Tag group unhidden." : "Tag group hidden.");
   };
 
@@ -291,11 +277,7 @@ export const TagsPageContent = ({
     : undefined;
 
   return (
-    <div
-      ref={focusFallbackRef}
-      className="flex min-h-0 flex-1 flex-col gap-3"
-      tabIndex={-1}
-    >
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {refreshErrorMessage ? (
         <div
           className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3 shadow-[var(--shadow-pixel)]"
@@ -313,7 +295,7 @@ export const TagsPageContent = ({
             type="button"
             variant="outline"
             onClick={() => {
-              void refreshTagsPage();
+              tagsPage.retry();
             }}
           >
             Retry
@@ -335,7 +317,7 @@ export const TagsPageContent = ({
         loading={tagsPage.loading}
         loadErrorTitle="Tags could not be loaded."
         onRetry={() => {
-          void refreshTagsPage();
+          tagsPage.retry();
         }}
         rowHref={(row) =>
           row.leaf
