@@ -78,6 +78,7 @@ import {
   unregisterShortcutGroup,
 } from "@/store";
 import {
+  getTransactionEntryPanelSnapshot,
   invalidateAccountsPage,
   invalidateCategoriesPage,
   invalidateTagsPage,
@@ -2749,6 +2750,15 @@ const mergeLookupEntities = <Entity,>(
   return [...merged.values()];
 };
 
+/** Shows another transaction in the open panel, which still closes to the control that first opened it. */
+const relaunchEntry = (launch: EntryPanelLaunch) => {
+  openTransactionEntryLaunch(
+    getTransactionEntryPanelSnapshot().opener,
+    launch,
+    captureTransactionEntryLaunchContext(),
+  );
+};
+
 const EntryRailRow = ({
   editable,
   maps,
@@ -2831,10 +2841,7 @@ const EntryRailRow = ({
         partsDescription ? `. ${partsDescription}` : ""
       }`}
       onClick={() => {
-        openTransactionEntryLaunch(
-          { transaction, type: "edit" },
-          captureTransactionEntryLaunchContext(),
-        );
+        relaunchEntry({ transaction, type: "edit" });
       }}
     >
       {content}
@@ -7150,10 +7157,7 @@ export const EntryPanel = ({
                 initializedLaunchRef.current = source;
                 setInitializedLaunchKey(sourceKey);
                 setInitializedLaunch(source);
-                openTransactionEntryLaunch(
-                  source,
-                  captureTransactionEntryLaunchContext(),
-                );
+                relaunchEntry(source);
               }
             }
           }

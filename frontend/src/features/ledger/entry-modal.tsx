@@ -58,17 +58,12 @@ interface EntryModalProps {
   };
   readonly onNoticeDismiss: () => void;
   readonly open: boolean;
+  /** The control that launched the panel; none when the address did. */
+  readonly opener: HTMLElement | undefined;
   readonly recentTransactions?: readonly TransactionEntryRecentTransaction[];
   readonly requestCloseRef?: MutableRefObject<(() => void) | null>;
-  readonly returnFocusTo?: HTMLElement;
 }
 
-const listRestoreSelector = "[data-transaction-detail-restore-target]";
-const appShellRestoreSelector = "[data-entry-modal-restore-target]";
-const visibleRestoreTarget = (selector: string): HTMLElement | undefined =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
-    (element) => element.getClientRects().length > 0,
-  );
 const hasMatchingDatalistOption = (input: HTMLInputElement): boolean => {
   const query = input.value.trim().toLocaleLowerCase();
   return Array.from(input.list?.options ?? []).some((option) =>
@@ -160,9 +155,9 @@ export const EntryModal = ({
   notice,
   onNoticeDismiss,
   open,
+  opener,
   recentTransactions,
   requestCloseRef,
-  returnFocusTo,
 }: EntryModalProps) => {
   const [attentionFlash, setAttentionFlash] = useState(false);
   const [clearDraftError, setClearDraftError] = useState<string>();
@@ -175,8 +170,6 @@ export const EntryModal = ({
   const datalistEscapePendingRef = useRef(false);
   const datalistKeyboardCommitTargetRef = useRef<HTMLInputElement | null>(null);
   const datalistPointerTargetRef = useRef<HTMLInputElement | null>(null);
-  const pointerLaunchAtRef = useRef(0);
-  const pointerLaunchTargetRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<OverlayOpener | undefined>(undefined);
   const statusCloseButtonRef = useRef<HTMLButtonElement>(null);
   const clearDraftButtonRef = useRef<HTMLButtonElement>(null);
@@ -184,30 +177,6 @@ export const EntryModal = ({
   const requestClose = useCallback(() => {
     (closeRequestRef.current ?? onClose)();
   }, [onClose]);
-
-  useEffect(() => {
-    if (open) {
-      return;
-    }
-    const rememberPointerLaunchTarget = (event: PointerEvent) => {
-      const target =
-        event.target instanceof HTMLElement
-          ? event.target.closest<HTMLElement>(
-              "button, a[href], input, textarea, select, [tabindex]",
-            )
-          : null;
-      pointerLaunchTargetRef.current = target;
-      pointerLaunchAtRef.current = window.performance.now();
-    };
-    document.addEventListener("pointerdown", rememberPointerLaunchTarget, {
-      capture: true,
-    });
-    return () => {
-      document.removeEventListener("pointerdown", rememberPointerLaunchTarget, {
-        capture: true,
-      });
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!requestCloseRef) {
@@ -296,18 +265,11 @@ export const EntryModal = ({
               return;
             }
             setDraftCleared(false);
-            const opener = openerRef.current;
+            const closing = openerRef.current;
             const overlay = contentRef.current;
-            pointerLaunchAtRef.current = 0;
-            pointerLaunchTargetRef.current = null;
             openerRef.current = undefined;
             window.requestAnimationFrame(() => {
-              restoreOverlayOpener(opener, {
-                fallback: () =>
-                  visibleRestoreTarget(listRestoreSelector) ??
-                  visibleRestoreTarget(appShellRestoreSelector),
-                overlay,
-              });
+              restoreOverlayOpener(closing, { overlay });
             });
           }}
           onEscapeKeyDown={(event) => {
@@ -423,17 +385,7 @@ export const EntryModal = ({
           }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            const activeElement = document.activeElement;
-            const recentPointerTarget =
-              window.performance.now() - pointerLaunchAtRef.current < 500 &&
-              pointerLaunchTargetRef.current?.isConnected
-                ? pointerLaunchTargetRef.current
-                : null;
-            openerRef.current = captureOverlayOpener(
-              (returnFocusTo?.isConnected ? returnFocusTo : null) ??
-                recentPointerTarget ??
-                activeElement,
-            );
+            openerRef.current = captureOverlayOpener(opener);
             focusWithoutTooltip(contentRef.current, { preventScroll: true });
           }}
         >

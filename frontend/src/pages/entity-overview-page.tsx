@@ -14,12 +14,15 @@ export const EntityOverviewPage = ({
   backHref,
   entity,
   entityKindLabel,
+  entityParam,
   pageId,
 }: {
   readonly backHref: string;
   /** The entity the address names, or undefined when it is invalid. */
   readonly entity: ResolvedScope | undefined;
   readonly entityKindLabel: "Category" | "Tag";
+  /** The query input the entity is read from, for a group route. */
+  readonly entityParam?: string;
   readonly pageId: string;
 }) => {
   const page = usePageDefinition(pageId);
@@ -30,6 +33,8 @@ export const EntityOverviewPage = ({
       <PageShell
         {...pageHeaderProps(page)}
         reserveEyebrow={page.status === "loading"}
+        pageId={pageId}
+        entityParam={entityParam}
         title={entityKindLabel}
         titleId={titleId}
       >
@@ -49,8 +54,9 @@ export const EntityOverviewPage = ({
 
   return (
     <StoredPage
-      key={entity.scope_kind === "leaf" ? entity.id : entity.path}
+      pageId={pageId}
       entity={entity}
+      entityParam={entityParam}
       fallbackTitle={entityKindLabel}
       reserveEyebrow
       resource={page}

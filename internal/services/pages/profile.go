@@ -89,7 +89,7 @@ func (c Candidate) Profile() Profile {
 func (page decodedPage) profile(source Source) Profile {
 	profile := Profile{Summary: Summary{ID: page.ID, Title: page.Title, Source: source}, Scope: page.Scope}
 	for index, widget := range page.Widgets {
-		if editorKind(widget.Kind, page.configs[index]) {
+		if page.kinds[index].editor {
 			profile.Editor = &Editor{Kind: widget.Kind, Scoped: widget.Scope != nil}
 		}
 	}

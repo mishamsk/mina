@@ -10,8 +10,7 @@
 - Trailing links and status show only beside a drawn heading: a hidden heading, or none, as on an untitled `markdown`, `sql` or `controls` widget, drops them, and a widget with no heading text at all leaves its section unnamed.
 - A kind whose heading sits inside its content, the account label in its card, passes a function as children and places the `h2` it receives. Every heading, inline ones included, wraps anywhere, so a long title stays inside its widget.
 - A `controls` widget has no heading of its own and draws an empty element it registers by widget id in `ControlsTargetsContext`, which the table that names it draws its row into; it holds no state.
-- A mounted widget's add action is its page's create command in `PageCommandsContext`, whatever `show_add` says; the header button runs it with itself as the opener.
-- `widgetFocusFallback` finds where focus goes when a widget's opener is gone from DOM markers: its add control, its own button or the header button pressing its create command, then a surviving row, its list search or the compact Controls trigger.
+- A mounted widget's add action is its page's create command in `PageCommandsContext`, whatever `show_add` says; the header button runs it with itself as the opener. The widget's own button and that header button both carry its id in `data-widget-slot-for`.
 
 ## Boundaries
 

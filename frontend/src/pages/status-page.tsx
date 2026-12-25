@@ -22,6 +22,7 @@ import {
 } from "../components/ui/popover";
 import { PageHeader } from "../features/app-shell";
 import { StatusAuditLog, StatusOperations } from "../features/status";
+import { usePageInstance } from "./use-page-instance";
 
 interface HealthState {
   readonly data: HealthResponse | undefined;
@@ -330,6 +331,7 @@ const statusShortcuts: ShortcutGroup = {
 };
 
 export const StatusPage = () => {
+  usePageInstance("status");
   useShortcutGroup(
     statusShortcuts,
     registerShortcutGroup,

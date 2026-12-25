@@ -5,6 +5,7 @@ import { StoredPage } from "./page-shell";
 
 export const RecurringPage = () => (
   <StoredPage
+    pageId="recurring"
     resource={usePageDefinition("recurring", "recurring")}
     reserveToolbar
     fallbackTitle="Recurring"

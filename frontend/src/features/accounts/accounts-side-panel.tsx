@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -36,7 +37,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmountText } from "@/features/ledger";
-import { useEditor } from "@/features/overlay-focus";
+import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
 
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
@@ -77,6 +78,8 @@ interface AccountsSidePanelProps {
   readonly onClose: () => void;
   readonly onNotice: (message: string) => void;
   readonly open: boolean;
+  /** The control the panel opened from. */
+  readonly opener: HTMLElement | undefined;
 }
 
 const validCurrencyPattern = /^([A-Z]{3}|C::.+)$/;
@@ -329,6 +332,7 @@ const AccountsSidePanelContent = ({
   mode,
   onClose,
   onNotice,
+  opener,
 }: Omit<AccountsSidePanelProps, "open">) => {
   const panelRef = useRef<HTMLElement | null>(null);
   const panelSessionActiveRef = useRef(true);
@@ -428,11 +432,10 @@ const AccountsSidePanelContent = ({
     };
   }, [loadHistory]);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
-  }, [mode, account?.account_id]);
+  useOverlayOpener(opener);
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (!creditLimitEditorRevealed) {
@@ -1399,6 +1402,7 @@ export const AccountsSidePanel = (props: AccountsSidePanelProps) => {
       mode={props.mode}
       onClose={props.onClose}
       onNotice={props.onNotice}
+      opener={props.opener}
     />
   );
 };

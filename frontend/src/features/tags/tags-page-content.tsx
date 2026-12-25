@@ -20,6 +20,11 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import type { RowAction } from "@/components/row-actions";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import type { TagsPageSnapshot } from "@/store";
 
 import {
@@ -36,7 +41,6 @@ interface TagsPageContentProps {
   readonly onNotice: (message: string, tone?: "error" | "success") => void;
   readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   readonly search: string;
-  readonly searchInputId: string;
   readonly tagsPage: {
     readonly errorMessage: string | undefined;
     readonly loading: boolean;
@@ -45,7 +49,7 @@ interface TagsPageContentProps {
 }
 
 type TagDeleteTarget = {
-  readonly opener: HTMLElement;
+  readonly opener: OverlayOpener;
   readonly tag: Tag;
 };
 
@@ -56,7 +60,6 @@ export const TagsPageContent = ({
   onNotice,
   onRestructurePath,
   search,
-  searchInputId,
   tagsPage,
 }: TagsPageContentProps) => {
   const focusFallbackRef = useRef<HTMLDivElement | null>(null);
@@ -82,9 +85,7 @@ export const TagsPageContent = ({
     setDeleteTarget(undefined);
     setDeleteErrorMessage(undefined);
     window.requestAnimationFrame(() => {
-      if (opener?.isConnected) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-      }
+      restoreOverlayOpener(opener);
     });
   };
 
@@ -102,15 +103,7 @@ export const TagsPageContent = ({
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        const searchField = document.getElementById(searchInputId);
-        const focusTarget =
-          searchField instanceof HTMLElement &&
-          searchField.getClientRects().length > 0
-            ? searchField
-            : document.querySelector<HTMLElement>(
-                "[data-mobile-table-controls-trigger]",
-              );
-        focusWithoutTooltip(focusTarget, { preventScroll: true });
+        restoreOverlayOpener(deleteTarget.opener);
       });
       return;
     }
@@ -261,7 +254,10 @@ export const TagsPageContent = ({
           label: "Delete tag",
           onSelect: (opener: HTMLElement) => {
             setDeleteErrorMessage(undefined);
-            setDeleteTarget({ opener, tag: row.leaf as Tag });
+            setDeleteTarget({
+              opener: captureOverlayOpener(opener),
+              tag: row.leaf as Tag,
+            });
           },
         },
       ];
@@ -324,34 +320,33 @@ export const TagsPageContent = ({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <ReferenceTree
-          entry={entry}
-          shortcutGroupTitle="Tags"
-          compact
-          emptyDescription="The tag tree will show tag paths and hidden state once tags exist."
-          emptyFilteredDescription="No tags match the current search and filters. The tree shows tag paths and hidden state."
-          emptyTitle="No tags"
-          errorMessage={tagsPage.snapshot ? undefined : tagsPage.errorMessage}
-          filtered={search.trim() !== ""}
-          groups={tagsPage.snapshot?.groups}
-          leaves={tagsPage.snapshot?.tags}
-          loading={tagsPage.loading}
-          loadErrorTitle="Tags could not be loaded."
-          onRetry={() => {
-            void refreshTagsPage();
-          }}
-          rowHref={(row) =>
-            row.leaf
-              ? `/tags/${row.leaf.tag_id}`
-              : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
-          }
-          indicatorSlots={["featured", "hidden"]}
-          renderActions={renderActions}
-          rowActivationLabel={(row) => `Open tag ${row.fqn}`}
-          rowTestId="tags-tree-row"
-        />
-      </div>
+      <ReferenceTree
+        entry={entry}
+        shortcutGroupTitle="Tags"
+        compact
+        emptyDescription="The tag tree will show tag paths and hidden state once tags exist."
+        emptyFilteredDescription="No tags match the current search and filters. The tree shows tag paths and hidden state."
+        emptyTitle="No tags"
+        errorMessage={tagsPage.snapshot ? undefined : tagsPage.errorMessage}
+        filtered={search.trim() !== ""}
+        groups={tagsPage.snapshot?.groups}
+        leafId={(tag) => tag.tag_id}
+        leaves={tagsPage.snapshot?.tags}
+        loading={tagsPage.loading}
+        loadErrorTitle="Tags could not be loaded."
+        onRetry={() => {
+          void refreshTagsPage();
+        }}
+        rowHref={(row) =>
+          row.leaf
+            ? `/tags/${row.leaf.tag_id}`
+            : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
+        }
+        indicatorSlots={["featured", "hidden"]}
+        renderActions={renderActions}
+        rowActivationLabel={(row) => `Open tag ${row.fqn}`}
+        rowTestId="tags-tree-row"
+      />
       <ConfirmationDialog
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete tag"

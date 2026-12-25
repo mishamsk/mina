@@ -21,6 +21,7 @@ import {
 import { WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
+import { leavesPageInstance } from "@/store";
 
 /**
  * A full Transactions browser fills a bare location from its configuration, so there it waits for this visit's
@@ -36,9 +37,9 @@ export const useBrowserPageDefinition = (
   const [visit, setVisit] = useState(bare ? location : undefined);
   const navigation = useNavigationType();
   const reselected =
-    navigation === NavigationType.Push &&
-    !location.search &&
-    location !== visit;
+    location !== visit &&
+    ((navigation === NavigationType.Push && !location.search) ||
+      (visit !== undefined && leavesPageInstance(visit, location)));
   if (bare !== Boolean(visit) || reselected)
     setVisit(bare ? location : undefined);
   return usePageDefinition(pageId, visit?.key);

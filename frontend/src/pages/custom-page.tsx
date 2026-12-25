@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 
 import { usePageDefinition } from "@/features/page-definitions";
 
@@ -9,30 +8,29 @@ import { StoredPage } from "./page-shell";
 export const CustomPage = () => {
   const { pageId = "" } = useParams();
   return pageId.startsWith("custom_") ? (
-    <CustomPageContent key={pageId} pageId={pageId} />
+    <CustomPageContent pageId={pageId} />
   ) : (
     <Navigate to="/overview" replace />
   );
 };
 
-const CustomPageContent = ({ pageId }: { readonly pageId: string }) => {
-  const [params] = useSearchParams();
-  const initialEntry = useRef(params.get("entry"));
-  const heading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    if (!initialEntry.current && document.activeElement === document.body)
-      heading.current?.focus();
-  }, []);
-  const page = usePageDefinition(pageId);
-
-  return (
-    <StoredPage
-      resource={page}
-      fallbackTitle="Page"
-      missingTitle="Page not found"
-      titleClassName="wrap-anywhere normal-case!"
-      titleId="custom-page-title"
-      titleRef={heading}
-    />
-  );
+/** Runs as the heading of each page instance mounts, leaving focus alone where a control or a pending entry owns it. */
+const focusHeading = (heading: HTMLHeadingElement | null) => {
+  if (
+    document.activeElement === document.body &&
+    !new URLSearchParams(window.location.search).get("entry")
+  )
+    heading?.focus();
 };
+
+const CustomPageContent = ({ pageId }: { readonly pageId: string }) => (
+  <StoredPage
+    pageId={pageId}
+    resource={usePageDefinition(pageId)}
+    fallbackTitle="Page"
+    missingTitle="Page not found"
+    titleClassName="wrap-anywhere normal-case!"
+    titleId="custom-page-title"
+    titleRef={focusHeading}
+  />
+);

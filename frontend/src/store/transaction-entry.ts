@@ -35,7 +35,6 @@ export interface TransactionEntryLaunch {
     readonly amount: string;
     readonly recordIds: readonly [number, number];
   };
-  readonly opener?: HTMLElement;
   readonly transaction: Transaction;
   readonly type: TransactionEntryLaunchType;
 }
@@ -48,6 +47,8 @@ interface TransactionEntryModalState {
   readonly launch: TransactionEntryLaunch | undefined;
   readonly loading: boolean;
   readonly open: boolean;
+  /** The control that launched the panel; an address launch has none. */
+  readonly opener: HTMLElement | undefined;
   readonly recentTransactions: readonly TransactionEntryRecentTransaction[];
   readonly requestedEntry: string | undefined;
 }
@@ -60,6 +61,7 @@ const initialTransactionEntryModalState: TransactionEntryModalState = {
   launch: undefined,
   loading: false,
   open: false,
+  opener: undefined,
   recentTransactions: [],
   requestedEntry: undefined,
 };
@@ -82,6 +84,7 @@ export const useTransactionEntryPanelView = (): TransactionEntryModalState =>
       launch: state.launch,
       loading: state.loading,
       open: state.open,
+      opener: state.opener,
       recentTransactions: state.recentTransactions,
       requestedEntry: state.requestedEntry,
     })),
@@ -98,6 +101,7 @@ const prepareEntryOpen = (openEntry: () => void): void => {
 };
 
 export const openTransactionEntryPanel = (
+  opener: HTMLElement | undefined,
   initialTab?: TransactionEntryType,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
@@ -112,6 +116,7 @@ export const openTransactionEntryPanel = (
         launch: undefined,
         loading: false,
         open: true,
+        opener,
         recentTransactions: context.recentTransactions,
         requestedEntry: initialTab
           ? `new:${initialTab === "advanced" ? "journal" : initialTab}`
@@ -124,6 +129,7 @@ export const openTransactionEntryPanel = (
 };
 
 export const openTransactionEntryLaunch = (
+  opener: HTMLElement | undefined,
   launch: TransactionEntryLaunch,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
@@ -138,6 +144,7 @@ export const openTransactionEntryLaunch = (
         launch,
         loading: false,
         open: true,
+        opener,
         recentTransactions: context.recentTransactions,
         requestedEntry: `${launch.type}:${launch.transaction.transaction_id}`,
       },
@@ -147,6 +154,7 @@ export const openTransactionEntryLaunch = (
   });
 };
 
+/** Opens the panel for an address that names a saved transaction, before that transaction is read. */
 export const loadTransactionEntryRoute = (
   requestedEntry: string,
   onReady: () => void,
@@ -162,6 +170,7 @@ export const loadTransactionEntryRoute = (
         launch: undefined,
         loading: true,
         open: true,
+        opener: undefined,
         recentTransactions: context.recentTransactions,
         requestedEntry,
       },
@@ -204,6 +213,7 @@ export const failTransactionEntryRoute = (
   );
 };
 
+/** Opens the panel for an address that names a new entry. */
 export const openTransactionEntryRoute = (
   requestedEntry: string,
   initialTab?: TransactionEntryType,
@@ -219,6 +229,7 @@ export const openTransactionEntryRoute = (
         launch: undefined,
         loading: false,
         open: true,
+        opener: undefined,
         recentTransactions: context.recentTransactions,
         requestedEntry,
       },
@@ -229,6 +240,7 @@ export const openTransactionEntryRoute = (
 };
 
 export const openTransactionEntryTemplate = (
+  opener: HTMLElement | undefined,
   template: TransactionTemplate,
   context: TransactionEntryLaunchContext = { recentTransactions: [] },
 ): void => {
@@ -247,6 +259,7 @@ export const openTransactionEntryTemplate = (
         launch: undefined,
         loading: false,
         open: true,
+        opener,
         recentTransactions: context.recentTransactions,
         requestedEntry: `new:${initialTab === "advanced" ? "journal" : initialTab}`,
       },
@@ -267,6 +280,7 @@ export const closeTransactionEntryPanel = (): void => {
       launch: undefined,
       loading: false,
       open: false,
+      opener: undefined,
       recentTransactions: [],
       requestedEntry: undefined,
     },

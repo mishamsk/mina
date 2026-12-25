@@ -14,4 +14,4 @@
 ## Boundaries
 
 - Owns: parameter naming per widget and default-aware reading and writing.
-- Does not own: parsing or encoding a kind's values (kind features), built-in definitions ([pages service](../../../../internal/services/pages/defaults.go)), definition types ([models](../../models/page-definition.ts)), or rendering widgets (widget-host).
+- Does not own: parsing or encoding a kind's values (kind features), built-in definitions ([pages service](../../../../internal/services/pages/defaults.go)), definition types (generated client), or rendering widgets (widget-host).

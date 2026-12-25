@@ -1,24 +1,22 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
   type Account,
+  type AccountListWidgetConfig,
   apiErrorMessage,
   restructureLedgerAccounts,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
+  type RestructureTarget,
 } from "@/features/hierarchy";
-import { widgetFocusFallback, WidgetFrame } from "@/features/widget-frame";
+import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
-import type {
-  AccountListWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
 import { readAccountListFilters } from "./account-list-filters";
@@ -57,13 +55,14 @@ export const AccountListWidget = ({
     number | undefined
   >();
   const [openedAccount, setOpenedAccount] = useState<Account | undefined>();
-  const [restructurePath, setRestructurePath] = useState<string | undefined>();
+  const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
+  const [restructure, setRestructure] = useState<
+    RestructureTarget | undefined
+  >();
   const [restructureError, setRestructureError] = useState<
     string | undefined
   >();
   const [notice, setNotice] = useState<Notice | undefined>();
-  const panelOpenerRef = useRef<HTMLElement | null>(null);
-  const restructureOpenerRef = useRef<HTMLElement | null>(null);
   const snapshotAccount = accountsPage.snapshot?.accounts.find(
     (account) => account.account_id === selectedAccountId,
   );
@@ -87,23 +86,11 @@ export const AccountListWidget = ({
     [accountsPage.snapshot],
   );
 
-  const restorePanelOpenerFocus = () => {
-    const opener = panelOpenerRef.current;
-    panelOpenerRef.current = null;
-    const target = opener?.isConnected ? opener : widgetFocusFallback(widgetId);
-    if (target) {
-      window.requestAnimationFrame(() => {
-        target.focus({ preventScroll: true });
-      });
-    }
-  };
-
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedAccountId(undefined);
     setOpenedAccount(undefined);
     setPanelMode("create");
@@ -111,10 +98,9 @@ export const AccountListWidget = ({
 
   const openEditPanel = (account: Account, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restructureOpenerRef.current = null;
-    panelOpenerRef.current = opener;
+    setPanelOpener(opener);
     setSelectedAccountId(account.account_id);
     setOpenedAccount(account);
     setPanelMode("edit");
@@ -124,33 +110,19 @@ export const AccountListWidget = ({
     setPanelMode(undefined);
     setSelectedAccountId(undefined);
     setOpenedAccount(undefined);
-    restorePanelOpenerFocus();
   };
 
   const openRestructureDialog = (fqn: string, opener: HTMLElement) => {
     setPanelMode(undefined);
     setSelectedAccountId(undefined);
     setOpenedAccount(undefined);
-    panelOpenerRef.current = null;
-    restructureOpenerRef.current = opener;
     setRestructureError(undefined);
-    setRestructurePath(fqn);
-  };
-
-  const restoreRestructureOpenerFocus = () => {
-    const opener = restructureOpenerRef.current;
-    restructureOpenerRef.current = null;
-    if (opener?.isConnected) {
-      window.requestAnimationFrame(() => {
-        focusWithoutTooltip(opener, { preventScroll: true });
-      });
-    }
+    setRestructure({ fqn, opener });
   };
 
   const closeRestructureDialog = () => {
-    setRestructurePath(undefined);
+    setRestructure(undefined);
     setRestructureError(undefined);
-    restoreRestructureOpenerFocus();
   };
 
   const submitRestructure = async ({
@@ -203,29 +175,26 @@ export const AccountListWidget = ({
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
-      <div className="min-h-0 flex-1">
-        <AccountsTree
-          focusIdentity={JSON.stringify(config)}
-          resultReady={accountsPage.resultReady}
-          accounts={accountsPage.snapshot?.accounts}
-          balances={accountsPage.snapshot?.balances}
-          errorMessage={accountsPage.errorMessage}
-          filtered={
-            hideZeroBalances || search.trim() !== "" || typeFilter.length > 0
-          }
-          hideZeroBalances={hideZeroBalances}
-          loading={accountsPage.loading}
-          groups={accountsPage.snapshot?.groups}
-          onCreateAccount={openCreatePanel}
-          onEditAccount={openEditPanel}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
-          onRetry={() => {
-            void refreshAccountsPage();
-          }}
-          searchInputId={searchInputId}
-        />
-      </div>
+      <AccountsTree
+        focusIdentity={JSON.stringify(config)}
+        resultReady={accountsPage.resultReady}
+        accounts={accountsPage.snapshot?.accounts}
+        balances={accountsPage.snapshot?.balances}
+        errorMessage={accountsPage.errorMessage}
+        filtered={
+          hideZeroBalances || search.trim() !== "" || typeFilter.length > 0
+        }
+        hideZeroBalances={hideZeroBalances}
+        loading={accountsPage.loading}
+        groups={accountsPage.snapshot?.groups}
+        onCreateAccount={openCreatePanel}
+        onEditAccount={openEditPanel}
+        onNotice={showNotice}
+        onRestructurePath={openRestructureDialog}
+        onRetry={() => {
+          void refreshAccountsPage();
+        }}
+      />
       <Toast
         key={notice?.id ?? "empty"}
         className="text-[var(--color-money-in)]"
@@ -242,19 +211,20 @@ export const AccountListWidget = ({
         open={Boolean(panelMode)}
         onClose={closePanel}
         onNotice={showNotice}
+        opener={panelOpener}
       />
-      {restructurePath ? (
+      {restructure ? (
         <RestructureDialog
-          key={restructurePath}
+          key={restructure.fqn}
           entityLabel="Account path"
           errorMessage={restructureError}
-          fromFqn={restructurePath}
           hint="The whole account subtree moves with this path."
           onClearError={() => {
             setRestructureError(undefined);
           }}
           onClose={closeRestructureDialog}
           onSubmit={submitRestructure}
+          target={restructure}
         />
       ) : null}
     </WidgetFrame>

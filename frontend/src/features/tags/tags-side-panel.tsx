@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -21,7 +22,7 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEditor } from "@/features/overlay-focus";
+import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
 
 import { refreshTagsAfterMutation } from "./use-tags-resource";
 
@@ -39,6 +40,8 @@ interface TagsSidePanelProps {
   readonly onClose: () => void;
   readonly onNotice: (message: string) => void;
   readonly open: boolean;
+  /** The control the panel opened from. */
+  readonly opener: HTMLElement | undefined;
   readonly tag: Tag | undefined;
 }
 
@@ -129,6 +132,7 @@ const TagsSidePanelContent = ({
   mode,
   onClose,
   onNotice,
+  opener,
   tag,
 }: Omit<TagsSidePanelProps, "open">) => {
   const panelRef = useRef<HTMLElement | null>(null);
@@ -153,11 +157,10 @@ const TagsSidePanelContent = ({
     };
   }, []);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
-  }, [mode, tag?.tag_id]);
+  useOverlayOpener(opener);
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const closeTagDelete = useCallback(() => {
     if (!deletingTag) {
@@ -484,6 +487,7 @@ export const TagsSidePanel = (props: TagsSidePanelProps) => {
       mode={props.mode}
       onClose={props.onClose}
       onNotice={props.onNotice}
+      opener={props.opener}
       tag={props.tag}
     />
   );

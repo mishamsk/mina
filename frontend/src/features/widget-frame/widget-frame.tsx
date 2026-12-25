@@ -38,25 +38,6 @@ export const PageCommandsContext = createContext<
 /** A page's create commands by widget id, filled by its mounted widgets through `PageCommandsContext`. */
 export const usePageCommands = () => useState<PageCommands>(() => new Map());
 
-/**
- * Where focus goes when a widget's opener is gone: its add control, its own button or the header button pressing its
- * create command, then a surviving row, its list search, or the compact Controls trigger.
- */
-export const widgetFocusFallback = (widgetId: string) => {
-  const id = CSS.escape(widgetId);
-  const widget = `[data-widget-id="${id}"]`;
-  return [
-    `${widget} [data-widget-add], button[data-widget-slot-for="${id}"]`,
-    `${widget} [data-focus-row]`,
-    `${widget} [data-list-search-input], [data-widget-slot-for="${id}"] [data-list-search-input]`,
-    "[data-mobile-table-controls-trigger]",
-  ]
-    .flatMap((selector) => [
-      ...document.querySelectorAll<HTMLElement>(selector),
-    ])
-    .find((element) => element.getClientRects().length > 0);
-};
-
 const headingClassName = {
   section:
     "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)] uppercase",
@@ -139,7 +120,7 @@ export const WidgetFrame = ({
     <Button
       type="button"
       className="ml-auto"
-      data-widget-add=""
+      data-widget-slot-for={widgetId}
       onClick={(event) => {
         add.onAdd(event.currentTarget);
       }}

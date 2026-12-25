@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 
-import type { Transaction } from "@/api";
+import type {
+  Transaction,
+  TransactionsPreviewWidgetConfig,
+  TransactionsWidgetConfig,
+} from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,12 +17,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type {
-  ResolvedScope,
-  TransactionsPreviewConfig,
-  TransactionsWidgetConfig,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
@@ -33,7 +32,6 @@ import {
   transactionHasMoreParts,
 } from "./format";
 import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
-import { MemberTransactions } from "./member-transactions";
 import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import { ReportPreview } from "./report-preview";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
@@ -201,7 +199,7 @@ const TransactionsPreview = ({
   pageId,
   resolved,
   widgetId,
-}: WidgetProps<TransactionsPreviewConfig> & {
+}: WidgetProps<TransactionsPreviewWidgetConfig> & {
   readonly resolved?: ResolvedScope;
 }) => {
   const { filter, limit } = config;
@@ -332,18 +330,20 @@ export const TransactionsWidget = ({
 }: WidgetProps<TransactionsWidgetConfig>) => {
   const resolved = useBoundScope(props.scope);
   if (config.form === "full") {
-    if (!props.scope)
-      return <TransactionsBrowserWidget config={config} {...props} />;
-    return resolved &&
+    const memberId =
+      resolved &&
       !isMissingScope(resolved) &&
       resolved.entity_kind === "member" &&
-      resolved.scope_kind === "leaf" ? (
-      <MemberTransactions
+      resolved.scope_kind === "leaf"
+        ? resolved.id
+        : undefined;
+    return props.scope && memberId === undefined ? null : (
+      <TransactionsBrowserWidget
         config={config}
-        memberId={resolved.id}
+        memberId={memberId}
         widgetId={props.widgetId}
       />
-    ) : null;
+    );
   }
   if (isMissingScope(resolved)) return <MissingScopePreview scope={resolved} />;
   if (config.style === "table")

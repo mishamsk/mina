@@ -20,6 +20,7 @@ export const TransactionsPage = () => {
 
   return (
     <StoredPage
+      pageId="transactions"
       resource={page}
       reserveEyebrow
       reserveToolbar

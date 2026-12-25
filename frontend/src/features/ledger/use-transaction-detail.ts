@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -13,6 +14,7 @@ import {
   captureOverlayOpener,
   type OverlayOpener,
   restoreOverlayOpener,
+  WidgetIdContext,
 } from "@/features/overlay-focus";
 
 import {
@@ -30,7 +32,6 @@ const parseOptionalPositiveInteger = (
   return parsed;
 };
 
-const restoreFallbackSelector = "[data-transaction-detail-restore-target]";
 export const transactionEntrySavedEvent = "mina:transaction-entry-saved";
 
 interface FetchedTransactionDetail {
@@ -64,6 +65,7 @@ export const useTransactionDetail = ({
   transactions,
 }: UseTransactionDetailOptions) => {
   const locationKey = useLocation().key;
+  const widgetId = useContext(WidgetIdContext);
   const [autoFocusOnTransactionChange, setAutoFocusOnTransactionChange] =
     useState(
       () =>
@@ -338,10 +340,7 @@ export const useTransactionDetail = ({
       return;
     }
     suppressNextRestoreFocusRef.current = false;
-    restoreOverlayOpener(detailOpenerRef.current, {
-      fallback: () =>
-        document.querySelector<HTMLElement>(restoreFallbackSelector),
-    });
+    restoreOverlayOpener(detailOpenerRef.current);
   }, []);
 
   const isTransactionDetailSelected = useCallback(
@@ -417,14 +416,18 @@ export const useTransactionDetail = ({
       rowOpenedTransactionIdRef.current = undefined;
       return;
     }
-    // The URL changed the selection, from the palette, a link or history. An open panel keeps the row that opened it;
-    // a panel the URL opens has no row opener.
-    if (!panelWasOpen) {
-      detailOpenerRef.current = undefined;
-      setSourceRowKey(undefined);
+    // The URL changed the selection, from the palette, a link or history. An open panel keeps the control that opened
+    // it; one the URL opened belongs to the row of the transaction the URL names.
+    if (!panelWasOpen || detailOpenerRef.current?.transactionId !== undefined) {
+      const opener = captureOverlayOpener(undefined, {
+        transactionId: selectedTransactionId,
+        widgetId,
+      });
+      detailOpenerRef.current = opener;
+      setSourceRowKey(opener.rowKey);
     }
     setAutoFocusOnTransactionChange(true);
-  }, [selectedTransactionId]);
+  }, [selectedTransactionId, widgetId]);
 
   useEffect(() => {
     const onEntrySaved = (event: Event) => {

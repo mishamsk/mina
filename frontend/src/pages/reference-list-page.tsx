@@ -11,6 +11,7 @@ export const ReferenceListPage = ({
   readonly pageId: string;
 }) => (
   <StoredPage
+    pageId={pageId}
     resource={usePageDefinition(pageId, pageId)}
     reserveEyebrow
     reserveToolbar

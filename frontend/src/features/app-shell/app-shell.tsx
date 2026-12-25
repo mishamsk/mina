@@ -62,6 +62,11 @@ import {
   transactionEntrySavedEvent,
   useLedgerLookupsResource,
 } from "@/features/ledger";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
 import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
@@ -83,6 +88,8 @@ import {
   failTransactionEntryRoute,
   getCommandPaletteSnapshot,
   getEditorGuardSnapshot,
+  getPageInstance,
+  leavesPageInstance,
   loadTransactionEntryRoute,
   logoutAuthentication,
   openCommandPalette,
@@ -98,6 +105,7 @@ import {
   useCommandPaletteOpen,
   useEditorNavigation,
   useLastTransactionsPageSearch,
+  usePageInstanceKey,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
@@ -119,7 +127,6 @@ type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
   readonly customTitle?: boolean;
-  readonly entryModalRestoreTarget?: boolean;
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
@@ -149,6 +156,12 @@ const navLinkClass = ({ collapsed }: { collapsed: boolean }) =>
     collapsed && "justify-center px-0",
   );
 
+/** The control a shortcut launches from. */
+const focusedElement = () =>
+  document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : undefined;
+
 const SidebarLink = ({
   collapsed,
   item,
@@ -161,9 +174,6 @@ const SidebarLink = ({
   const navLink = (
     <NavLink
       className={navLinkClass({ collapsed })}
-      data-entry-modal-restore-target={
-        item.entryModalRestoreTarget ? "" : undefined
-      }
       to={item.to}
       onClick={(event) => {
         if (isPlainLinkClick(event)) onNavigate?.();
@@ -197,7 +207,6 @@ const CommandPaletteButton = ({
   readonly collapsed: boolean;
   readonly onOpen?: () => void;
 }) => {
-  const { data } = useShell();
   const [hovered, setHovered] = useState(false);
   const button = (
     <Button
@@ -205,7 +214,6 @@ const CommandPaletteButton = ({
       variant="outline"
       className={cn("w-full", collapsed && "px-0")}
       aria-label="Command palette"
-      data-entry-modal-restore-target={!data ? "" : undefined}
       onClick={onOpen}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -345,7 +353,6 @@ const HouseholdNavigation = ({
               </p>
             );
           }
-          const transactions = page.id === "transactions";
           return (
             <SidebarLink
               key={page.id}
@@ -355,7 +362,6 @@ const HouseholdNavigation = ({
                 icon: pageIcon(page.id),
                 label: page.title,
                 customTitle: page.source !== "default",
-                entryModalRestoreTarget: transactions,
                 to: pageDestination(page, search),
               }}
             />
@@ -460,41 +466,47 @@ export const AppShell = () => {
   );
   const location = useLocation();
   const navigate = useNavigate();
-  const definitionOriginPathname = definitionLaunch?.originPathname;
-  const definitionEditorHere = location.pathname === definitionOriginPathname;
+  const pageInstanceKey = usePageInstanceKey();
   const editorNavigation = useEditorNavigation();
   const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
     const editor = getEditorGuardSnapshot().editor;
     return (
-      nextLocation.pathname !== currentLocation.pathname &&
-      Boolean(editor?.dirty || editor?.saving)
+      Boolean(editor?.dirty || editor?.saving) &&
+      leavesPageInstance(currentLocation, nextLocation)
     );
   });
   const discardPromptOpen =
     editorBlocker.state === "blocked" &&
     editorNavigation.dirtyLabel !== undefined &&
     !editorNavigation.saving;
-  const keepEditingControlRef = useRef<Element | null>(null);
+  const keepEditingOpenerRef = useRef<OverlayOpener | undefined>(undefined);
   const keepEditingRef = useRef(false);
 
   useLayoutEffect(() => {
     if (discardPromptOpen) {
-      keepEditingControlRef.current = document.activeElement;
+      const control = document.activeElement;
+      keepEditingOpenerRef.current =
+        getEditorGuardSnapshot().editor?.root.current?.contains(control)
+          ? captureOverlayOpener(control)
+          : undefined;
       return;
     }
     // The prompt closes when the router's reset commits, so Keep editing refocuses only once it stops trapping focus.
     if (!keepEditingRef.current) return;
     keepEditingRef.current = false;
     const editor = getEditorGuardSnapshot().editor;
-    const control = keepEditingControlRef.current;
+    const opener = keepEditingOpenerRef.current;
     if (editor)
       window.requestAnimationFrame(() =>
-        window.requestAnimationFrame(() => editor.focus(control)),
+        window.requestAnimationFrame(() => {
+          if (opener) restoreOverlayOpener(opener);
+          else editor.focus();
+        }),
       );
   }, [discardPromptOpen]);
 
   useEffect(() => {
-    // A held change with nothing left to protect stays on this page, as when a save ends unchanged or under the prompt.
+    // A held navigation with nothing left to protect is released and the page stays, as when a save ends unchanged or under the prompt.
     if (
       editorBlocker.state === "blocked" &&
       editorNavigation.dirtyLabel === undefined &&
@@ -504,17 +516,21 @@ export const AppShell = () => {
   }, [editorBlocker, editorNavigation.dirtyLabel, editorNavigation.saving]);
 
   useLayoutEffect(() => {
-    if (definitionOriginPathname !== undefined && !definitionEditorHere) {
-      closeRecurringDefinitionEditor();
-      window.requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        focusWithoutTooltip(
-          document.querySelector<HTMLElement>("main h1[tabindex='-1']"),
-          { preventScroll: true },
-        );
-      });
-    }
-  }, [definitionOriginPathname, definitionEditorHere]);
+    // The page this commit shows has published its instance since the render read the key.
+    if (
+      !definitionLaunch ||
+      definitionLaunch.originKey === getPageInstance()?.key
+    )
+      return;
+    closeRecurringDefinitionEditor();
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      focusWithoutTooltip(
+        document.querySelector<HTMLElement>("main h1[tabindex='-1']"),
+        { preventScroll: true },
+      );
+    });
+  }, [definitionLaunch, location, pageInstanceKey]);
   const [searchParams, setSearchParams] = useSearchParams();
   const entryParam =
     location.pathname === "/" ? null : searchParams.get("entry");
@@ -667,7 +683,11 @@ export const AppShell = () => {
 
   const openCommandPaletteFromMobileNavigation = () => {
     setMobileNavigationOpen(false);
-    window.setTimeout(openCommandPalette);
+    window.setTimeout(() => {
+      // The button that asked closed with the navigation, so the palette opens from the navigation's own trigger.
+      focusWithoutTooltip(mobileNavigationButtonRef.current);
+      openCommandPalette();
+    });
   };
 
   useEffect(() => {
@@ -937,7 +957,11 @@ export const AppShell = () => {
       cancel();
       if (hasActiveOverlay("entry") || isEditableTarget(document.activeElement))
         return;
-      openTransactionEntryPanel(tab, captureTransactionEntryLaunchContext());
+      openTransactionEntryPanel(
+        focusedElement(),
+        tab,
+        captureTransactionEntryLaunchContext(),
+      );
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (timer !== undefined) {
@@ -1005,11 +1029,7 @@ export const AppShell = () => {
       )
         return;
       event.preventDefault();
-      openKeyboardShortcuts(
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : undefined,
-      );
+      openKeyboardShortcuts(focusedElement());
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -1122,7 +1142,6 @@ export const AppShell = () => {
                     variant="outline"
                     className="h-11 min-w-0 justify-center bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-pixel)] data-[state=open]:bg-[var(--color-class-adjustment-bright)] data-[state=open]:shadow-[var(--shadow-pixel)]"
                     aria-label="Navigation"
-                    data-entry-modal-restore-target
                   >
                     <Menu aria-hidden="true" />
                     Navigation
@@ -1204,7 +1223,7 @@ export const AppShell = () => {
           </p>
         </ConfirmationDialog>
       )}
-      {definitionLaunch && definitionEditorHere ? (
+      {definitionLaunch && definitionLaunch.originKey === pageInstanceKey ? (
         <DefinitionEditorPanel
           key={definitionLaunch.key}
           definition={definitionLaunch.definition}
@@ -1296,7 +1315,7 @@ export const AppShell = () => {
         open={entryModal.open}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
-        returnFocusTo={entryModal.launch?.opener}
+        opener={entryModal.opener}
         onClose={closeEntryModal}
         onGlobalNoticeDismiss={() => {
           setLogoutError(undefined);

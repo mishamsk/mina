@@ -12,11 +12,12 @@ import (
 
 const pageRoles = "page-roles"
 
-// role is one system link a household page may serve. Its name is the ID of the built-in page that is its shipped
-// definition. A page serves an entity role by declaring the role's URL scope, and any other role by opening without an
-// entity from its address and holding the role's editor, when it names one, without a scope binding.
+// role is one system link and the built-in page that serves it by default.
+// An entity role needs its URL scope. Other roles open without an entity from
+// the address and require an unbound editor when they name one.
 type role struct {
 	name   string
+	page   string
 	scope  *pages.Scope
 	editor string
 	// listed requires navigation to list the page and not hide it.
@@ -24,21 +25,21 @@ type role struct {
 }
 
 var roles = []role{
-	{name: "overview"},
-	{name: "transactions", editor: "transactions", listed: true},
-	{name: "recurring", editor: "recurring_list"},
-	{name: "accounts", editor: "account_list"},
-	{name: "categories", editor: "category_list"},
-	{name: "tags", editor: "tag_list"},
-	{name: "members", editor: "member_list"},
-	{name: "templates", editor: "template_list"},
-	{name: "account", scope: urlScope("account", "leaf")},
-	{name: "account_group", scope: urlScope("account", "group")},
-	{name: "category", scope: urlScope("category", "leaf")},
-	{name: "category_group", scope: urlScope("category", "group")},
-	{name: "tag", scope: urlScope("tag", "leaf")},
-	{name: "tag_group", scope: urlScope("tag", "group")},
-	{name: "member", scope: urlScope("member", "leaf")},
+	{name: "overview", page: "overview"},
+	{name: "transactions", page: "transactions", editor: "transactions", listed: true},
+	{name: "recurring", page: "recurring", editor: "recurring_list"},
+	{name: "accounts", page: "accounts", editor: "account_list"},
+	{name: "categories", page: "categories", editor: "category_list"},
+	{name: "tags", page: "tags", editor: "tag_list"},
+	{name: "members", page: "members", editor: "member_list"},
+	{name: "templates", page: "templates", editor: "template_list"},
+	{name: "account", page: "account", scope: urlScope("account", "leaf")},
+	{name: "account_group", page: "account_group", scope: urlScope("account", "group")},
+	{name: "category", page: "category", scope: urlScope("category", "leaf")},
+	{name: "category_group", page: "category_group", scope: urlScope("category", "group")},
+	{name: "tag", page: "tag", scope: urlScope("tag", "leaf")},
+	{name: "tag_group", page: "tag_group", scope: urlScope("tag", "group")},
+	{name: "member", page: "member", scope: urlScope("member", "leaf")},
 }
 
 func urlScope(entityKind, scopeKind string) *pages.Scope {
@@ -69,14 +70,15 @@ func normalizeRoles(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	value := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(input)) {
-		if !slices.ContainsFunc(roles, func(r role) bool { return r.name == name }) {
+		i := slices.IndexFunc(roles, func(r role) bool { return r.name == name })
+		if i < 0 {
 			return nil, fmt.Errorf("value.%s is not a role; use %s", name, roleNames())
 		}
 		id, ok := input[name].(string)
 		if !ok || strings.TrimSpace(id) == "" {
 			return nil, fmt.Errorf("value.%s must be a nonblank page ID", name)
 		}
-		if id != name {
+		if id != roles[i].page {
 			value[name] = id
 		}
 	}
@@ -137,15 +139,18 @@ type problem struct {
 	lack string
 }
 
-// problems lists, in role order, each role whose page cannot serve it: the mapped page or, when omitted, the built-in
-// page of the role's name, as currently stored.
+func (r role) pageID(mapping map[string]string) string {
+	if id, ok := mapping[r.name]; ok {
+		return id
+	}
+	return r.page
+}
+
+// problems lists, in role order, each role whose selected page cannot serve it.
 func (st State) problems() []problem {
 	var found []problem
 	for _, r := range roles {
-		id := r.name
-		if mapped, ok := st.Roles.Value[r.name]; ok {
-			id = mapped
-		}
+		id := r.pageID(st.Roles.Value)
 		var page *pages.Profile
 		if profile, ok := st.profiles[id]; ok {
 			page = &profile
@@ -175,14 +180,11 @@ func (st *State) resolveRoles() {
 	st.Roles.Effective = map[string]Target{}
 	st.Roles.Notices = []Notice{}
 	for _, r := range roles {
-		target := Target{PageID: r.name}
-		if mapped, ok := st.Roles.Value[r.name]; ok {
-			target.PageID = mapped
-		}
+		target := Target{PageID: r.pageID(st.Roles.Value)}
 		if i := slices.IndexFunc(broken, func(p problem) bool { return p.role.name == r.name }); i >= 0 {
 			p := broken[i]
-			target = Target{PageID: r.name, Default: true}
-			st.Roles.Notices = append(st.Roles.Notices, Notice{"value." + r.name, fmt.Sprintf("page %q %s; the %s role uses Mina's default %q page", p.page, p.lack, r.name, r.name)})
+			target = Target{PageID: r.page, Default: true}
+			st.Roles.Notices = append(st.Roles.Notices, Notice{"value." + r.name, fmt.Sprintf("page %q %s; the %s role uses Mina's default %q page", p.page, p.lack, r.name, r.page)})
 		}
 		st.Roles.Effective[r.name] = target
 	}

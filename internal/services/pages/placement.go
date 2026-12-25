@@ -1,12 +1,6 @@
 package pages
 
-import (
-	"fmt"
-	"slices"
-)
-
-// accountKinds take an Account leaf by ID or a group by path and have no default entity.
-var accountKinds = []string{"account_summary", "account_register"}
+import "fmt"
 
 // editorHome is the one editor a page holds as its primary; holds describes it for messages.
 type editorHome struct {
@@ -33,7 +27,7 @@ var editorHomes = map[string]editorHome{
 func checkPlacement(page decodedPage) error {
 	editor := -1
 	for index := range page.Widgets {
-		if !edits(page, index) {
+		if !page.kinds[index].editor {
 			continue
 		}
 		if editor >= 0 {
@@ -58,38 +52,23 @@ func checkPlacement(page decodedPage) error {
 	return nil
 }
 
-// editorListKinds are the management lists; with the full Transactions browser they are a page's editors. Only the
-// lists offer the create command a page header action may press.
-var editorListKinds = []string{"account_list", "category_list", "tag_list", "member_list", "template_list", "recurring_list"}
+var fullBrowser = widgetKinds["transactions"].forms["full"]
 
-// editorKind reports whether a widget edits: a management list or the full browser. Each has its own add button.
-func editorKind(kind string, config widgetConfig) bool {
-	_, full := config.(transactionsFullConfig)
-	return full || slices.Contains(editorListKinds, kind)
-}
-
-// edits passes a page's editor.
-func edits(page decodedPage, index int) bool {
-	return editorKind(page.Widgets[index].Kind, page.configs[index])
-}
-
-// admit checks one widget: an editor only on a home page, as its own, and an account widget only with a binding of
-// its own and, unless it follows the page, read_only true.
+// admit checks the widget's editor home, required scope and write permission.
 func admit(page decodedPage, index int, home editorHome, isHome bool) error {
 	widget := page.Widgets[index]
+	spec := page.kinds[index]
 	field := fmt.Sprintf("widgets[%d]", index)
 	switch {
-	case edits(page, index) && isHome && !home.test(page, index):
+	case spec.editor && isHome && !home.test(page, index):
 		return invalid(field, fmt.Sprintf("is not allowed; page %q holds exactly %s as its editor", page.ID, home.holds))
-	case edits(page, index) && !isHome && fullTransactions(page, index):
+	case spec.editor && !isHome && spec == fullBrowser:
 		return invalid(field+".config.form", fmt.Sprintf("must be preview on page %q", page.ID))
-	case edits(page, index) && !isHome:
+	case spec.editor && !isHome:
 		return invalid(field+".kind", fmt.Sprintf("%s is not allowed on page %q", widget.Kind, page.ID))
-	case !slices.Contains(accountKinds, widget.Kind):
-		return nil
-	case widget.Scope == nil:
+	case spec.needsScope && widget.Scope == nil:
 		return invalid(field+".scope", "is required; "+widget.Kind+" has no default entity")
-	case !follows(widget.Scope, page.Scope) && !page.configs[index].(accountWidgetConfig).readOnly:
+	case spec.readOnly && !follows(widget.Scope, page.Scope) && !page.configs[index].(accountWidgetConfig).readOnly:
 		return invalid(field+".config.read_only", "must be true; only an account widget bound to the shell of a page whose scope comes from the URL may write")
 	}
 	return nil
@@ -107,18 +86,13 @@ func kindIs(kind string) widgetTest {
 	return func(page decodedPage, index int) bool { return page.Widgets[index].Kind == kind }
 }
 
-func fullTransactions(page decodedPage, index int) bool {
-	_, ok := page.configs[index].(transactionsFullConfig)
-	return ok
-}
-
 // unboundBrowser is a full browser without a binding.
 func unboundBrowser(page decodedPage, index int) bool {
-	return fullTransactions(page, index) && page.Widgets[index].Scope == nil
+	return page.kinds[index] == fullBrowser && page.Widgets[index].Scope == nil
 }
 
 // shellBrowser is a full browser bound to the shell.
 func shellBrowser(page decodedPage, index int) bool {
 	scope := page.Widgets[index].Scope
-	return fullTransactions(page, index) && scope != nil && scope.Source == scopeSourceShell
+	return page.kinds[index] == fullBrowser && scope != nil && scope.Source == scopeSourceShell
 }

@@ -6,14 +6,16 @@ import type {
   RecurringDefinitionRecordRequest,
 } from "@/api";
 
-import { canLaunchEditor } from "./editor-guard";
+import { canLaunchEditor, clearEditor } from "./editor-guard";
+import { getPageInstance } from "./page-instance";
 
 export interface RecurringDefinitionEditorLaunch {
   readonly definition: RecurringDefinition | undefined;
-  readonly originPathname: string;
   readonly initialRecords: readonly RecurringDefinitionRecordRequest[];
   readonly key: number;
   readonly opener: HTMLElement | undefined;
+  /** The page instance it was opened on; leaving that instance closes it. */
+  readonly originKey: string | undefined;
 }
 
 interface RecurringDefinitionEditorState {
@@ -35,7 +37,7 @@ export const useRecurringDefinitionEditorLaunch = () =>
   useRecurringDefinitionEditorStore((state) => state.launch);
 
 export const openNewRecurringDefinitionEditor = (
-  opener?: HTMLElement,
+  opener: HTMLElement,
   initialRecords: readonly RecurringDefinitionRecordRequest[] = [],
 ): void => {
   if (!canLaunchEditor("definition")) return;
@@ -49,8 +51,8 @@ export const openNewRecurringDefinitionEditor = (
         definition: undefined,
         initialRecords,
         key: nextRecurringDefinitionEditorLaunchKey,
-        originPathname: window.location.pathname,
         opener,
+        originKey: getPageInstance()?.key,
       },
     },
     false,
@@ -72,8 +74,8 @@ export const openEditRecurringDefinitionEditor = (
         definition,
         initialRecords: [],
         key: nextRecurringDefinitionEditorLaunchKey,
-        originPathname: window.location.pathname,
         opener,
+        originKey: getPageInstance()?.key,
       },
     },
     false,
@@ -82,6 +84,8 @@ export const openEditRecurringDefinitionEditor = (
 };
 
 export const closeRecurringDefinitionEditor = (): void => {
+  // The page shown next may launch an editor before this one unmounts.
+  clearEditor("definition");
   useRecurringDefinitionEditorStore.setState(
     { launch: undefined },
     false,

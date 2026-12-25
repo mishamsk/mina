@@ -294,10 +294,9 @@ export const DefinitionEditorPanel = ({
     closeEditorRef.current = closeEditor;
   }, [closeEditor]);
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
+  // In the opening commit, so a refused launch of another editor always focuses this one after it.
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
