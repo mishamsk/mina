@@ -103,7 +103,7 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
 - It reads its request when it mounts and whenever the request changes, joining a read already in flight. Rows already held for that request show while it loads, so a table a person returns to is never left on an earlier answer.
 - While another page, search or sort loads, the table keeps the rows it shows. When the entity it is bound to changes it shows its loading state, never another entity's rows.
 - A failed read shows in place with Retry, by the lists' rule from part 1: rows of the same request stay beside the error, and rows of another request give way to it. Ledger lookups come from the shared lookups resource with their own Retry, as in a table preview today. The full browser gains its Retry for that read in mina#7tmw (r:rkqe.r1), not in this PR.
-- A bound table names its entity in its frame, shows the missing-input notice for a URL input it lacks, and follows part 4's rule for an entity the lookups do not know. It never lists unscoped rows and never prints an id.
+- A bound table names its entity in its caption, part 4's line that stays when the heading is hidden, shows the missing-input notice for a URL input it lacks, and follows part 4's rule for an entity the lookups do not know. It never lists unscoped rows and never prints an id.
 - It has no go to day. The day jump and its projected future rows stay with the full browser.
 - It publishes the rows it displays for Entry's Recent rows, as every transactions widget does.
 - `TransactionBrowser` splits what `preview` bundles into two facts: whether it pages and whether it writes.
@@ -143,7 +143,7 @@ Part 5 of M13 in the pages program, after [part 2](2026-12-25-local-controls.md)
   - It states the intent, the validation run, the decisions in [rules](#rules-this-pr-lands), every existing assertion it changed with the rule that changed it, and the Task 4 manual checks with their results.
   - It states `UI impact: yes` and attaches the Task 4 screenshots, served by `just ui-evidence <free port>` with demo data only.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#c57y. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 

@@ -67,7 +67,7 @@ The 6bcz demo predates decision C1, which built no entity header kinds. Its "sta
   - It states the intent, the validation run, the verification map and the Task 4 manual checks with their results.
   - It states `UI impact: no — tests and docs only` and attaches the Task 4 captures as evidence of existing behavior.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#x4vd. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 

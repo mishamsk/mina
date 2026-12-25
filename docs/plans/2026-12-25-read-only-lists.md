@@ -4,7 +4,7 @@
 
 Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md), which gives every list its own request, and [part 2](2026-12-25-local-controls.md), which gives widgets that are not primary session controls. Accounts, Categories, Tags, Members, Templates and Recurring lists gain a read-only form: a page can show any number of them, each with its own filters and its own controls widget or none, beside the page's one editor or on a page without one. A read-only list edits nothing. Built-in pages look and behave as on main.
 
-[Part 4](2026-12-25-previews-one-read.md) gives transaction previews one read, and [part 5](2026-12-24-browse-transactions-table.md) adds the `browse` transactions table.
+Part 4 gives transaction previews one read, and part 5 adds the `browse` transactions table.
 
 ## Constraints
 
@@ -96,7 +96,7 @@ Part 3 of M13 in the pages program, after [part 1](2026-12-25-keyed-list-read.md
   - It states the intent, the validation run, the decisions in [rules](#rules-this-pr-lands), every existing assertion it changed with the rule that changed it, and the Task 3 manual checks with their results.
   - It states `UI impact: yes` and attaches the Task 3 screenshots, served by `just ui-evidence <free port>` with demo data only.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#c57y. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 

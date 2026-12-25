@@ -12,7 +12,7 @@ Nothing in the contract changes and built-in pages look as on main. Five things 
 - A row's Delete follows a template or recurring-definition write without a reload.
 - When an inline row action removes its row, such as hiding a tag or a member, focus moves to the row now in its place, by the rule every overlay follows. Today it goes to the list itself for a tag or a recurring definition, and to the search field or the Controls button for a member.
 
-[Part 2](2026-12-25-local-controls.md) keeps the controls of widgets that are not primary out of the address. [Part 3](2026-12-25-read-only-lists.md) gives all six lists a read-only form. [Part 4](2026-12-25-previews-one-read.md) gives transaction previews one read. [Part 5](2026-12-24-browse-transactions-table.md) adds the `browse` transactions table.
+Part 2 keeps the controls of widgets that are not primary out of the address. Part 3 gives all six lists a read-only form. Part 4 gives transaction previews one read. Part 5 adds the `browse` transactions table.
 
 ## Constraints
 
@@ -112,7 +112,7 @@ Nothing in the contract changes and built-in pages look as on main. Five things 
   - It states the intent, the validation run, the decisions in [rules](#rules-this-pr-lands), the four differences from main named in the Goal, and the Task 3 manual checks with their results.
   - It states `UI impact: no — the lists draw the same rows from one shared read; what differs is a failed read and when a list rereads, and neither is captured`.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#c57y. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 

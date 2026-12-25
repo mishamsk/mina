@@ -6,7 +6,7 @@ Part 2 of M13 in the pages program, on the [lego pages design](2026-12-23-lego-p
 
 No contract changes. Built-in pages behave as on main, with one difference a person can see: a read-only account register no longer puts its paging in the address.
 
-[Part 3](2026-12-25-read-only-lists.md) gives all six lists a read-only form, which is where a list first meets the session side of the switch. [Part 5](2026-12-24-browse-transactions-table.md) moves the transactions list state onto it.
+Part 3 gives all six lists a read-only form, which is where a list first meets the session side of the switch. Part 5 moves the transactions list state onto it.
 
 ## Constraints
 
@@ -69,7 +69,7 @@ No contract changes. Built-in pages behave as on main, with one difference a per
   - It names the `account-widgets.spec.ts` change: a read-only register that is not primary no longer puts paging in the address.
   - It states `UI impact: yes` and attaches the Task 2 screenshot, served by `just ui-evidence <free port>` with demo data only.
 - [ ] Return the pull request URL to the PR owner as soon as it is open; the PR owner records it on mina#c57y. Do not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths.
+- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit, and in that commit point its links at their new relative paths and repoint the links to it in the plans still under `docs/plans/`.
 
 ## Tasks
 
