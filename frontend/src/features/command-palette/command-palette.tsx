@@ -786,7 +786,8 @@ export const CommandPalette = () => {
         item.kind === "leaf"
           ? `Account ${item.fqn}`
           : `Account group ${item.fqn}`,
-      defaultActionLabel: "opens register",
+      defaultActionLabel:
+        item.kind === "leaf" ? "opens account" : "opens account group",
       alternateAction: {
         label: "opens filtered Transactions",
         to: accountTransactionsUrl(
