@@ -133,7 +133,7 @@ Rules:
 - Each widget owns loading and errors for every independent read. A failure appears in place beside any retained snapshot. Each widget offers Retry to repeat the failed read with its current parameters. Tests do not mock one widget failing while others load.
 - An absent control parameter means the configured default and a present one wins. Every configurable default has an explicit cleared value. Writes omit values equal to known defaults.
 - URL parameter names and value formats keep their meaning. A kind may add a value but never reinterprets one. Only the page's `primary_widget` uses the URL for controls, with unprefixed names. Other widgets keep control parameters in memory without changing history. Only their transaction detail uses `<widget id>.transaction`. Shell overlay parameters such as `entry` are never prefixed.
-- `frontend/src/features/widget-url` selects the address or session and reads and writes each key against its defaults. The kind owns parsing, normalization and clear encodings.
+- `frontend/src/features/widget-url` selects the address or session, reads and writes each key against its defaults, and owns what an address write does to history: the push, the replace and the entry behind an open overlay. The kind owns parsing, normalization and clear encodings.
 - URL-owned state has no second copy: a widget derives it from the location on every change, keeps its screen's push-or-replace choice, and preserves parameters it does not own. State not in the URL stays session state.
 
 ## Overlays and Focus

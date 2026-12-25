@@ -5,15 +5,13 @@ import {
   useRef,
   useState,
 } from "react";
-import type { SetURLSearchParams } from "react-router";
 
+import type { WidgetControls } from "@/features/widget-url";
 import { refreshListResource, retryListResource } from "@/store/widgets";
 
 import {
   defaultTransactionPage,
   hasTransactionListParams,
-  pushTransactionList,
-  readLiveSearchParams,
   transactionPageFromOffset,
 } from "./transaction-page-position";
 import {
@@ -47,12 +45,12 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 interface UseTransactionDateJumpOptions {
   readonly blocked: boolean;
   readonly canChangeList: () => boolean;
+  readonly controls: WidgetControls;
   readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
   readonly pageSize: number;
   readonly params?: TransactionListRequest;
-  readonly setSearchParams: SetURLSearchParams;
 }
 
 export interface TransactionDateJumpAnchor {
@@ -65,11 +63,11 @@ export const useTransactionDateJump = ({
   anchorDate,
   blocked,
   canChangeList,
+  controls: { currentParams, setParams, setParamsInPlace },
   locationKey,
   page,
   pageSize,
   params,
-  setSearchParams,
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
   const [dateJumpLoading, setDateJumpLoading] = useState(false);
@@ -118,16 +116,16 @@ export const useTransactionDateJump = ({
     activeDateJumpIdRef.current += 1;
     setDateJumpLoading(false);
     setDateJumpAnchor(undefined);
-    const current = new URLSearchParams(window.location.search);
+    const current = currentParams();
     if (current.has("anchor_date")) {
       current.delete("anchor_date");
       if (!hasTransactionListParams(current))
         current.set("page", String(defaultTransactionPage));
-      setSearchParams(current, { replace: true });
+      setParamsInPlace(current);
       return true;
     }
     return false;
-  }, [setSearchParams]);
+  }, [currentParams, setParamsInPlace]);
 
   const jumpToDate = useCallback(
     async (anchorDate: string, trigger?: HTMLButtonElement) => {
@@ -170,11 +168,11 @@ export const useTransactionDateJump = ({
         if (landing === transactionRequestKey(params))
           void refreshListResource("transactionList", landing);
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
-        const next = readLiveSearchParams();
+        const next = currentParams();
         next.set("page", String(landedPage));
         next.set("pageSize", String(pageSize));
         next.set("anchor_date", anchorDate);
-        pushTransactionList(next, setSearchParams);
+        setParams(next);
         applied = true;
         setDateJumpAnchor({ date: anchorDate, page: landedPage, before });
       } finally {
@@ -184,7 +182,7 @@ export const useTransactionDateJump = ({
         }
       }
     },
-    [blocked, canChangeList, pageSize, params, setSearchParams],
+    [blocked, canChangeList, currentParams, pageSize, params, setParams],
   );
 
   const jumpToAdjacentDate = useCallback(
