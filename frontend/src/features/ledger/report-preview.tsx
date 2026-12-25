@@ -35,11 +35,11 @@ import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionDetail } from "./use-transaction-detail";
-import type { TransactionListActions } from "./use-transaction-list-url";
 import {
   transactionListRequest,
   useTransactionListResource,
-} from "./use-transaction-preview-resource";
+} from "./use-transaction-list-resource";
+import type { TransactionListActions } from "./use-transaction-list-url";
 import {
   refreshLedgerLookups,
   useLedgerLookupsResource,

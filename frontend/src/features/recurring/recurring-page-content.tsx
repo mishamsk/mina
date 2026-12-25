@@ -44,7 +44,7 @@ import {
   FqnPath,
   MixedAmounts,
   publishRecurringDefinitionMutation,
-  refreshTransactionPreviews,
+  refreshTransactionLists,
 } from "@/features/ledger";
 import {
   captureOverlayOpener,
@@ -164,7 +164,7 @@ const invalidateRecurringDefinitionMutationCaches = () => {
 
 export const refreshAfterRecurringDefinitionMutation = async () => {
   invalidateRecurringDefinitionMutationCaches();
-  await Promise.all([refreshManagementLists(), refreshTransactionPreviews()]);
+  await Promise.all([refreshManagementLists(), refreshTransactionLists()]);
 };
 
 type PostedRecurringDefinitionConfirmationRequest = ReturnType<

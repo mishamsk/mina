@@ -21,7 +21,7 @@ import {
   type TransactionListRequest,
   transactionListResource,
   transactionRequestKey,
-} from "./use-transaction-preview-resource";
+} from "./use-transaction-list-resource";
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -86,7 +86,7 @@ import {
   transactionListRequest,
   transactionListResource,
   useTransactionListResource,
-} from "./use-transaction-preview-resource";
+} from "./use-transaction-list-resource";
 import {
   refreshAfterTransactionWrite,
   refreshLedgerLookups,

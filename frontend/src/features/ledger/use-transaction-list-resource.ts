@@ -23,7 +23,7 @@ import {
   transactionOffsetFromPage,
 } from "./transaction-page-position";
 
-export const refreshTransactionPreviews = () =>
+export const refreshTransactionLists = () =>
   refreshListResources(["transactionList"]);
 
 type Position = ReturnType<typeof readTransactionPageFromSearchParams>;
