@@ -128,14 +128,6 @@ export const RecurringListWidget = ({
       deferredFragmentNavigationRef.current = fragmentNavigation;
       return;
     }
-    // The guard lets the definition editor through, yet a fragment never replaces an open one.
-    if (!canLaunchEditor("definition") || getEditorGuardSnapshot().editor) {
-      void navigate(
-        { pathname: location.pathname, search: location.search },
-        { replace: true },
-      );
-      return;
-    }
     if (recurringDefinitions.loading || !recurringDefinitions.snapshot) {
       return;
     }
@@ -167,12 +159,20 @@ export const RecurringListWidget = ({
           return;
         }
         setFragmentLookupFailure(undefined);
+        handledFragmentNavigationRef.current = fragmentNavigation;
+        deferredFragmentNavigationRef.current = undefined;
+        // The guard lets the definition editor through, yet a fragment never replaces an open one.
+        if (!canLaunchEditor("definition") || getEditorGuardSnapshot().editor) {
+          void navigate(
+            { pathname: location.pathname, search: location.search },
+            { replace: true },
+          );
+          return;
+        }
         const opener = document.getElementById(`definition-${definitionId}`);
         if (opener instanceof HTMLElement) {
           revealRecurringDefinitionActionRow(opener);
         }
-        handledFragmentNavigationRef.current = fragmentNavigation;
-        deferredFragmentNavigationRef.current = undefined;
         openEditRecurringDefinitionEditor(
           definition,
           opener instanceof HTMLElement ? opener : undefined,
