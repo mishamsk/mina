@@ -21,6 +21,7 @@ import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { transactionFilterScopeTerm } from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
+import { useEntryRows } from "./entry-launch-context";
 import {
   displayStatusLabel,
   formatInitiatedDateParts,
@@ -212,6 +213,7 @@ const TransactionsPreview = ({
       ? (scopeTerm ?? filter)
       : `${scopeTerm} and (${filter})`;
   const snapshot = preview.snapshot;
+  useEntryRows(snapshot?.transactions);
   const accountsById = useMemo(
     () =>
       new Map(
