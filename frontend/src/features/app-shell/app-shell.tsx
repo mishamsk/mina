@@ -1124,13 +1124,7 @@ export const AppShell = () => {
       >
         <MobileTableControlsProvider>
           <MobileTableEditPanelProvider>
-            <div
-              inert={
-                location.pathname === "/recurring" &&
-                definitionLaunch !== undefined
-              }
-              className="mx-auto flex w-full max-w-7xl flex-col gap-6"
-            >
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
               <Outlet />
             </div>
             <div
@@ -1247,10 +1241,7 @@ export const AppShell = () => {
               editorBlocker.proceed();
               return;
             }
-            if (
-              location.pathname === "/recurring" &&
-              /^#definition-[1-9][0-9]*$/.test(location.hash)
-            ) {
+            if (/^#definition-[1-9][0-9]*$/.test(location.hash)) {
               void navigate(
                 { pathname: location.pathname, search: location.search },
                 { replace: true },

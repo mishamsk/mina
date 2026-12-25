@@ -18,13 +18,8 @@ import {
 
 import {
   apiErrorMessage,
-  confirmNextRecurringDefinition,
-  deferRecurringDefinition,
-  deleteRecurringDefinition,
-  pauseRecurringDefinition,
   type RecurringDefinition,
   type RecurringScheduleRule,
-  resumeRecurringDefinition,
 } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { isInteractiveTarget } from "@/components/link-activation";
@@ -66,6 +61,15 @@ import {
 import { formatLocalCivilDate } from "@/utils/date";
 
 import {
+  cancelDefinition,
+  confirmNextRecurringDefinitionPosted,
+  deferDefinition,
+  type DefinitionActionResult,
+  getPendingPostedRecurringDefinitionConfirmationIds,
+  setDefinitionPaused,
+  subscribePendingPostedRecurringDefinitionConfirmations,
+} from "./recurring-definition-actions";
+import {
   RecurringDefinitionDeferDialog,
   type RecurringDefinitionIntervalCadence,
   recurringDefinitionIntervalCadence,
@@ -97,11 +101,6 @@ interface ActionTarget {
 }
 
 type DefinitionAction = "cancel" | "confirm" | "defer" | "pause" | "resume";
-
-type DefinitionActionResult = Promise<{
-  readonly data?: unknown;
-  readonly error?: unknown;
-}>;
 
 const ruleValue = (rule: RecurringScheduleRule, key: string): unknown =>
   rule[key];
@@ -165,84 +164,6 @@ const invalidateRecurringDefinitionMutationCaches = () => {
 export const refreshAfterRecurringDefinitionMutation = async () => {
   invalidateRecurringDefinitionMutationCaches();
   await Promise.all([refreshManagementLists(), refreshTransactionLists()]);
-};
-
-type PostedRecurringDefinitionConfirmationRequest = ReturnType<
-  typeof confirmNextRecurringDefinition
->;
-
-interface PendingPostedRecurringDefinitionConfirmation {
-  consumers: number;
-  readonly request: PostedRecurringDefinitionConfirmationRequest;
-}
-
-export interface PostedRecurringDefinitionConfirmation {
-  readonly release: () => void;
-  readonly result: PostedRecurringDefinitionConfirmationRequest;
-}
-
-const pendingPostedConfirmations = new Map<
-  number,
-  PendingPostedRecurringDefinitionConfirmation
->();
-const pendingPostedConfirmationListeners = new Set<() => void>();
-let pendingPostedConfirmationIds: ReadonlySet<number> = new Set();
-
-const publishPendingPostedConfirmations = () => {
-  pendingPostedConfirmationIds = new Set(pendingPostedConfirmations.keys());
-  for (const listener of pendingPostedConfirmationListeners) {
-    listener();
-  }
-};
-
-export const getPendingPostedRecurringDefinitionConfirmationIds = () =>
-  pendingPostedConfirmationIds;
-
-export const subscribePendingPostedRecurringDefinitionConfirmations = (
-  listener: () => void,
-) => {
-  pendingPostedConfirmationListeners.add(listener);
-  return () => {
-    pendingPostedConfirmationListeners.delete(listener);
-  };
-};
-
-export const confirmNextRecurringDefinitionPosted = (
-  recurringDefinitionId: number,
-): PostedRecurringDefinitionConfirmation => {
-  let pending = pendingPostedConfirmations.get(recurringDefinitionId);
-  if (!pending) {
-    pending = {
-      consumers: 0,
-      request: confirmNextRecurringDefinition({
-        body: { status: "posted" },
-        path: { recurring_definition_id: recurringDefinitionId },
-      }),
-    };
-    pendingPostedConfirmations.set(recurringDefinitionId, pending);
-    publishPendingPostedConfirmations();
-  }
-  pending.consumers += 1;
-  let released = false;
-  return {
-    release: () => {
-      if (released) {
-        return;
-      }
-      released = true;
-      const current = pendingPostedConfirmations.get(recurringDefinitionId);
-      if (!current) {
-        return;
-      }
-      current.consumers -= 1;
-      if (current.consumers > 0) {
-        return;
-      }
-      pendingPostedConfirmations.delete(recurringDefinitionId);
-      publishPendingPostedConfirmations();
-    },
-    result: pending.request,
-  };
 };
 
 export const refreshAfterRecurringDefinitionConfirmation = async () => {
@@ -669,19 +590,10 @@ export const RecurringPageContent = ({
                               definition,
                               captureOverlayOpener(opener),
                               () =>
-                                definition.paused_at
-                                  ? resumeRecurringDefinition({
-                                      path: {
-                                        recurring_definition_id:
-                                          definition.recurring_definition_id,
-                                      },
-                                    })
-                                  : pauseRecurringDefinition({
-                                      path: {
-                                        recurring_definition_id:
-                                          definition.recurring_definition_id,
-                                      },
-                                    }),
+                                setDefinitionPaused(
+                                  definition.recurring_definition_id,
+                                  action === "pause",
+                                ),
                               definition.paused_at
                                 ? "Definition resumed."
                                 : "Definition paused.",
@@ -828,12 +740,7 @@ export const RecurringPageContent = ({
             cancelTarget.definition,
             cancelTarget.opener,
             () =>
-              deleteRecurringDefinition({
-                path: {
-                  recurring_definition_id:
-                    cancelTarget.definition.recurring_definition_id,
-                },
-              }),
+              cancelDefinition(cancelTarget.definition.recurring_definition_id),
             "Definition cancelled.",
           ).then((success) => {
             if (success) setCancelTarget(undefined);
@@ -863,13 +770,10 @@ export const RecurringPageContent = ({
             deferTarget.definition,
             deferTarget.opener,
             () =>
-              deferRecurringDefinition({
+              deferDefinition(
+                deferTarget.definition.recurring_definition_id,
                 body,
-                path: {
-                  recurring_definition_id:
-                    deferTarget.definition.recurring_definition_id,
-                },
-              }),
+              ),
             "Next occurrence deferred.",
           ).then((success) => {
             if (success) setDeferTarget(undefined);

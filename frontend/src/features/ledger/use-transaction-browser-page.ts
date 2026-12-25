@@ -19,7 +19,6 @@ import {
   apiErrorMessage,
   cancelTransactionById,
   confirmExpectedTransactionById,
-  deferRecurringDefinition,
   deleteTransactionById,
   dismissExpectedTransactionById,
   fetchTransactionById,
@@ -38,6 +37,7 @@ import {
 } from "@/api";
 import {
   confirmNextRecurringDefinitionPosted,
+  deferDefinition,
   getPendingPostedRecurringDefinitionConfirmationIds,
   refreshAfterRecurringDefinitionConfirmation,
   refreshAfterRecurringDefinitionMutation,
@@ -844,10 +844,7 @@ export const useTransactionBrowserPage = ({
           "This transaction is not the next recurring projection.",
         );
       }
-      const result = await deferRecurringDefinition({
-        body: request,
-        path: { recurring_definition_id: definitionId },
-      });
+      const result = await deferDefinition(definitionId, request);
       if (!result.data) {
         throw new Error(
           apiErrorMessage(result.error, "Projection could not be deferred."),
