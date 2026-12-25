@@ -31,6 +31,7 @@ import {
 interface Notice {
   readonly id: number;
   readonly message: string;
+  readonly tone: "error" | "success";
 }
 
 /** The chart of accounts as a page widget: toolbar, tree, editor, restructure dialog and notices. */
@@ -146,13 +147,11 @@ export const AccountListWidget = ({
     );
   };
 
-  const showNotice = (message: string) => {
-    accountsPage.whenSettled(() => {
-      setNotice((current) => ({
-        id: (current?.id ?? 0) + 1,
-        message,
-      }));
-    });
+  const showNotice = (message: string, tone: Notice["tone"] = "success") => {
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else accountsPage.whenSettled(publish);
   };
 
   const toolbar = (
@@ -196,7 +195,11 @@ export const AccountListWidget = ({
       />
       <Toast
         key={notice?.id ?? "empty"}
-        className="text-[var(--color-money-in)]"
+        className={
+          notice?.tone === "error"
+            ? "text-destructive"
+            : "text-[var(--color-money-in)]"
+        }
         durationMs={toastDurationMs}
         message={notice?.message}
         onDismiss={() => {

@@ -119,13 +119,10 @@ export const CategoryListWidget = ({
   };
 
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    categoriesPage.whenSettled(() => {
-      setNotice((current) => ({
-        id: (current?.id ?? 0) + 1,
-        message,
-        tone,
-      }));
-    });
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else categoriesPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {

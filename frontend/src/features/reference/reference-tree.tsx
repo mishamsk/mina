@@ -40,7 +40,6 @@ export const referenceListEntry = (
   config: object,
   page: {
     readonly key: string;
-    readonly requestKey?: string;
     readonly snapshot?: { readonly key: string };
     readonly loading: boolean;
     readonly errorMessage?: string;
@@ -49,8 +48,7 @@ export const referenceListEntry = (
   identity: JSON.stringify(config),
   initialResultReady:
     !page.loading &&
-    (page.snapshot?.key === page.key ||
-      (page.requestKey === page.key && page.errorMessage !== undefined)),
+    (page.snapshot?.key === page.key || page.errorMessage !== undefined),
 });
 
 export interface ReferenceLeaf {

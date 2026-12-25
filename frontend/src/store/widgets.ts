@@ -491,7 +491,6 @@ export const useListResource = <K extends ListKind>(
 
   return {
     key,
-    requestKey: key,
     loading,
     errorMessage,
     snapshot,
