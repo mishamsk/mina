@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import {
+  Link,
   NavLink,
   Outlet,
   type To,
@@ -105,6 +106,7 @@ import {
   useCommandPaletteOpen,
   useEditorNavigation,
   useLastTransactionsPageSearch,
+  useLedgerLookupsView,
   usePageInstanceKey,
   usePagesStore,
   usePreferencesView,
@@ -113,7 +115,7 @@ import {
   useTransactionEntryPanelView,
 } from "@/store";
 
-import { resolveDestination } from "./destinations";
+import { activeItems, menuItems, needsLookups } from "./destinations";
 import {
   hasActiveOverlay,
   hasHelpBlockingOverlay,
@@ -128,6 +130,7 @@ import { useShell } from "./shell-context";
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly active?: boolean;
   readonly customTitle?: boolean;
   readonly icon: PixelIcon;
   readonly label: string;
@@ -173,8 +176,10 @@ const SidebarLink = ({
   readonly item: NavItem;
   readonly onNavigate?: () => void;
 }) => {
+  const Anchor = item.active === undefined ? NavLink : Link;
   const navLink = (
-    <NavLink
+    <Anchor
+      aria-current={item.active ? "page" : undefined}
       className={navLinkClass({ collapsed })}
       to={item.to}
       onClick={(event) => {
@@ -190,7 +195,7 @@ const SidebarLink = ({
       >
         {item.label}
       </span>
-    </NavLink>
+    </Anchor>
   );
 
   return collapsed || item.customTitle ? (
@@ -288,6 +293,8 @@ const HouseholdNavigation = ({
 }) => {
   const { data, errorDetails, pending, retry } = useShell();
   const search = useLastTransactionsPageSearch();
+  const location = useLocation();
+  const lookups = useLedgerLookupsView();
   if (!data && !collapsed)
     return (
       <ErrorState
@@ -311,10 +318,12 @@ const HouseholdNavigation = ({
       </Tooltip>
     );
   const nav = data.navigation.effective;
+  const items = menuItems(data, search, lookups.snapshot);
+  const active = activeItems(items, location);
   return (
     <>
       <nav className="flex flex-col gap-1">
-        {nav.order.map((item, index) => {
+        {items.map(({ item, link, warning: message }, index) => {
           if (item.kind === "separator") {
             return item.label && !collapsed ? (
               <p
@@ -333,11 +342,9 @@ const HouseholdNavigation = ({
               </div>
             );
           }
-          const link = resolveDestination(data, item, search);
           if (!link) {
-            const message = "Missing page: " + item.page_id;
             return collapsed ? (
-              <Tooltip key={index} label={message} asChild>
+              <Tooltip key={index} label={message ?? ""} asChild>
                 <span
                   tabIndex={0}
                   className="text-destructive flex h-9 shrink-0 items-center justify-center"
@@ -362,8 +369,9 @@ const HouseholdNavigation = ({
               onNavigate={onNavigate}
               item={{
                 icon: link.icon,
-                label: link.page.title,
-                customTitle: link.page.source !== "default",
+                active: active[index] ?? false,
+                label: link.label,
+                customTitle: link.customTitle,
                 to: link.to,
               }}
             />
@@ -463,8 +471,9 @@ export const AppShell = () => {
     | undefined
   >();
   const entrySaveNoticeIdRef = useRef(0);
+  const { data: shell } = useShell();
   const lookups = useLedgerLookupsResource(
-    entryModal.open || templateEditor.open,
+    entryModal.open || templateEditor.open || needsLookups(shell),
   );
   const location = useLocation();
   const navigate = useNavigate();

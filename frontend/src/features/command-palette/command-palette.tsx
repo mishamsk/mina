@@ -589,7 +589,7 @@ export const CommandPalette = () => {
 
     if (shell)
       for (const item of commandDestinations(shell)) {
-        const link = resolveDestination(
+        const { link } = resolveDestination(
           shell,
           item,
           lastTransactionsPageSearch,
@@ -598,7 +598,7 @@ export const CommandPalette = () => {
         pageCommands.push({
           id: "page-" + JSON.stringify(item),
           group: "Navigation",
-          label: link.page.title,
+          label: link.label,
           keywords: link.role && pageAliases[link.role],
           icon: link.icon,
           to: link.to,

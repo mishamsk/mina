@@ -134,10 +134,10 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
     has: page.getByRole("link", { name: "Remaining page" }),
   });
   await expect(
-    navigation.getByText("Missing page: custom_e2e_review"),
+    navigation.getByText("A page listed here no longer exists."),
   ).toBeVisible();
   await expect(navigation).toHaveText(
-    /Missing page: custom_e2e_review\s*Remaining page\s*Transactions/i,
+    /A page listed here no longer exists\.\s*Remaining page\s*Transactions/i,
   );
   await expect(page.getByRole("link", { name: "E2E Review" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to Overview" }).click();
