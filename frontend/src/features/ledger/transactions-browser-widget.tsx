@@ -20,19 +20,16 @@ import {
 } from "./entry-launch-context";
 import { useTransactionChips } from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
-import { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
-import { TransactionDetailPanel } from "./transaction-detail-panel";
 import {
-  hasActiveTransactionFilterChips,
-  TransactionFilterControls,
-} from "./transaction-filter-controls";
+  TransactionBrowserToolbar,
+  transactionToolbarProps,
+} from "./transaction-browser-toolbar";
+import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
 import {
   useTransactionListUrl,
   withMemberScope,
 } from "./use-transaction-list-url";
-
-const memberDimension = ["member"] as const;
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
@@ -53,6 +50,7 @@ export const TransactionsBrowserWidget = ({
   readonly memberId?: number;
 }) => {
   const controls = useWidgetControls(pageId, widgetId);
+  const list = useTransactionListUrl(config, controls, memberId);
   const {
     memberLookup,
     memberName,
@@ -61,8 +59,7 @@ export const TransactionsBrowserWidget = ({
     filters,
     operations,
     position,
-    bare,
-  } = useTransactionListUrl(config, controls, memberId);
+  } = list;
   const [, setSearchParams] = useSearchParams();
   const bound = memberId !== undefined;
   const requestFilters = useMemo(
@@ -187,7 +184,12 @@ export const TransactionsBrowserWidget = ({
 
   const toolbar = (
     <TransactionBrowserToolbar
-      ready={ready}
+      {...transactionToolbarProps(
+        list,
+        actions,
+        browser.lookups.snapshot,
+        bound,
+      )}
       amountDisplayMode={browser.amountDisplayMode}
       amountSavePending={browser.pendingAmountSave}
       editMode={browser.editMode}
@@ -197,34 +199,17 @@ export const TransactionsBrowserWidget = ({
       dateJumpLoading={browser.dateJumpLoading}
       dateJumpValue={browser.dateJumpValue}
       onDateJumpToday={browser.jumpToCurrentDate}
-      filterControls={
-        <TransactionFilterControls
-          filters={filters}
-          hiddenDimensions={bound ? memberDimension : undefined}
-          lookups={browser.lookups.snapshot}
-          onChange={actions.onChange}
-        />
-      }
-      hasActiveFilterChips={hasActiveTransactionFilterChips(filters)}
-      filters={filters}
       idPrefix={widgetId}
-      bare={bare}
       onClearFilterChips={onClearFilterChips}
       onClearSelection={browser.clearTransactionSelection}
       onDateJumpNext={browser.jumpToNextDate}
       onDateJumpPrevious={browser.jumpToPreviousDate}
       onDateJumpValueChange={browser.changeDateJumpValue}
       onSelectPage={browser.selectPageTransactions}
-      onSearchChange={actions.onSearchChange}
       onSetEditMode={browser.setEditMode}
-      onSortChange={actions.onSortChange}
-      onSortDirectionChange={actions.onSortDirectionChange}
       onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
-      onTransactionClassesChange={actions.onTransactionClassesChange}
       selectableCount={browser.selectableTransactions.size}
       selectedCount={browser.selectedTransactionIds.size}
-      sort={browser.sort}
-      sortDirection={browser.sortDirection}
     />
   );
   return (
