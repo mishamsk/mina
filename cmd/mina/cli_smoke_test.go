@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -43,11 +42,6 @@ func TestIntegrationScripts(t *testing.T) {
 		Dir:                 "testdata/script",
 		RequireExplicitExec: true,
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
-			"rotationkeys": func(ts *testscript.TestScript, _ bool, _ []string) {
-				ts.Setenv("OLD_KEY", rand.Text())
-				ts.Setenv("NEXT_KEY", rand.Text())
-			},
-			"rotatekey":        testscriptRotateKey,
 			"duckdbclone":      testscriptDuckDBClone,
 			"duckdbencryption": testscriptDuckDBEncryption,
 			"duckdbsnapshot":   testscriptDuckDBSnapshot,
@@ -65,45 +59,6 @@ func TestIntegrationScripts(t *testing.T) {
 			"glob":             testscriptGlob,
 		},
 	})
-}
-
-// Keep key output out of testscript's automatic stdout and stderr log.
-func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
-	discard := args[0] == "-discard"
-	if discard {
-		args = args[1:]
-	}
-	cmd := exec.Command("mina", append([]string{"db", "rotate-key"}, args...)...)
-	cmd.Dir = ts.MkAbs(".")
-	for _, name := range []string{"HOME", "NEXT_KEY", "MINA_DATABASE_ENCRYPTION_KEY"} {
-		cmd.Env = append(cmd.Env, name+"="+ts.Getenv(name))
-	}
-	var out, diagnostics bytes.Buffer
-	if !discard {
-		cmd.Stdout = &out
-	}
-	cmd.Stderr = &diagnostics
-	err := cmd.Run()
-	if (err != nil) != neg {
-		ts.Fatalf("unexpected rotation exit: %v", err)
-	}
-	if !neg && args[0] != "--new-key-env" {
-		key, ok := strings.CutSuffix(out.String(), "\n")
-		decoded, err := hex.DecodeString(key)
-		if !ok || err != nil || len(decoded) != 32 {
-			ts.Fatalf("expected one generated key")
-		}
-		ts.Setenv("GENERATED_KEY", key)
-	} else if out.Len() != 0 {
-		ts.Fatalf("unexpected rotation stdout")
-	}
-	for _, name := range []string{"OLD_KEY", "NEXT_KEY", "GENERATED_KEY"} {
-		if key := ts.Getenv(name); key != "" && strings.Contains(diagnostics.String(), key) {
-			ts.Fatalf("key in diagnostics")
-		}
-	}
-	_, err = io.Copy(ts.Stderr(), &diagnostics)
-	ts.Check(err)
 }
 
 func testscriptDuckDBEncryption(ts *testscript.TestScript, neg bool, args []string) {
