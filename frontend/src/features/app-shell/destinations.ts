@@ -192,16 +192,24 @@ export const activeItems = (
   );
 };
 
-export const commandDestinations = (shell: ShellResponse) => {
+export const commandDestinations = (
+  shell: ShellResponse,
+  search: string,
+  lookups?: LedgerLookupsSnapshot,
+) => {
   const { order, hidden } = shell.navigation.effective;
-  const items = order.filter((item) => item.kind !== "separator");
+  const items = menuItems(shell, search, lookups);
   const add = (item: NavigationItem) => {
     if (
-      ![...items, ...hidden].some(
-        (d) => !d.inputs && d.role === item.role && d.page_id === item.page_id,
+      ![...order, ...hidden].some(
+        (d) =>
+          !d.entity &&
+          !d.inputs &&
+          d.role === item.role &&
+          d.page_id === item.page_id,
       )
     )
-      items.push(item);
+      items.push({ item, ...resolveDestination(shell, item, search, lookups) });
   };
   for (const row of pageRoutes)
     if (!row.entity) add({ kind: "role", role: row.role });

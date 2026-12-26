@@ -356,7 +356,7 @@ const HouseholdNavigation = ({
             ) : (
               <p
                 key={index}
-                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold break-all"
+                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold wrap-anywhere"
               >
                 {message}
               </p>

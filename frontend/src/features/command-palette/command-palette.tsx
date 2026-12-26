@@ -53,10 +53,7 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  commandDestinations,
-  resolveDestination,
-} from "@/features/app-shell/destinations";
+import { commandDestinations } from "@/features/app-shell/destinations";
 import { useShell } from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
@@ -588,12 +585,11 @@ export const CommandPalette = () => {
     ];
 
     if (shell)
-      for (const item of commandDestinations(shell)) {
-        const { link } = resolveDestination(
-          shell,
-          item,
-          lastTransactionsPageSearch,
-        );
+      for (const { item, link } of commandDestinations(
+        shell,
+        lastTransactionsPageSearch,
+        lookups.snapshot,
+      )) {
         if (!link) continue;
         pageCommands.push({
           id: "page-" + JSON.stringify(item),
@@ -914,6 +910,7 @@ export const CommandPalette = () => {
     entitySearch,
     shell,
     lastTransactionsPageSearch,
+    lookups.snapshot,
     openEntryCommand,
     openTemplateCommand,
     query,
