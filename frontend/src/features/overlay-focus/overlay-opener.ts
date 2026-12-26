@@ -37,7 +37,7 @@ interface RestoreOptions {
 
 const rowSelector = "[data-focus-row]";
 const headingSelector = "main h1[tabindex='-1']";
-const overlaySelector =
+export const overlaySelector =
   "[role='dialog'], [role='alertdialog'], [data-recurring-definition-editor]";
 const busySelector =
   "[aria-busy='true'], [data-transaction-refresh-pending='true']";
