@@ -89,10 +89,10 @@ test("recurring transaction detail links back to its definition", async ({
   // The editor covers the row's actions, so the keyboard reaches them.
   await definitionRow.getByRole("button", { name: "More row actions" }).focus();
   await page.keyboard.press("Enter");
-  await page
-    .locator(".row-actions-menu:visible")
-    .getByRole("button", { exact: true, name: "Pause" })
-    .focus();
+  await expect(
+    menu.getByRole("button", { exact: true, name: "Edit definition" }),
+  ).toBeFocused();
+  await menu.getByRole("button", { exact: true, name: "Pause" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText(
     "This definition is open in its editor. Save or close the editor first.",
