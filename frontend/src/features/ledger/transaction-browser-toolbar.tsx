@@ -54,13 +54,10 @@ import type {
   useTransactionListUrl,
 } from "./use-transaction-list-url";
 
-const memberDimension = ["member"] as const;
-
 export const transactionToolbarProps = (
   { filters, ready, bare, position }: ReturnType<typeof useTransactionListUrl>,
   actions: TransactionListActions,
   lookups: LedgerLookupsSnapshot | undefined,
-  refusesMember = false,
 ) => ({
   bare,
   ready,
@@ -71,7 +68,6 @@ export const transactionToolbarProps = (
   filterControls: (
     <TransactionFilterControls
       filters={filters}
-      hiddenDimensions={refusesMember ? memberDimension : undefined}
       lookups={lookups}
       onChange={actions.onChange}
     />

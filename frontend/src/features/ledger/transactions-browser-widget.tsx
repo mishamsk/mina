@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -6,13 +6,12 @@ import {
   type Transaction,
   type TransactionsFullWidgetConfig,
 } from "@/api";
-import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
-import type { WidgetProps } from "@/models/page-definition";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
 import {
@@ -21,6 +20,7 @@ import {
 } from "./entry-launch-context";
 import {
   TransactionsCaption,
+  useBoundEntity,
   useDescribedFilters,
   useTransactionChips,
 } from "./report-preview";
@@ -32,10 +32,7 @@ import {
 } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import {
-  useTransactionListUrl,
-  withMemberScope,
-} from "./use-transaction-list-url";
+import { useTransactionListUrl } from "./use-transaction-list-url";
 
 /** In Edit mode a browser that does not fill takes a screen's height too, so its rows scroll and its dock stays by them. */
 const editHeightClassName =
@@ -44,53 +41,40 @@ const editHeightClassName =
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
  * date jump, Edit mode, inline amounts and detail, on the bare Transactions
- * list parameters. One bound to a Member reads it by ID, requires it in every
- * request, and offers no member filter and no New transaction in its empty state.
+ * list parameters. A bound one joins its entity outside its filter in every
+ * request and offers no New transaction in its empty state.
  */
 export const TransactionsBrowserWidget = ({
   config,
-  memberId,
   pageRead,
+  resolved,
   widgetId,
-}: Pick<
-  WidgetProps<TransactionsFullWidgetConfig>,
-  "config" | "widgetId" | "pageRead"
-> & {
-  /** The Member the widget's binding resolves to; omitted for an unbound browser. */
-  readonly memberId?: number;
+}: WidgetProps<TransactionsFullWidgetConfig> & {
+  readonly resolved?: ResolvedScope;
 }) => {
-  const controls = useWidgetControls(pageRead, widgetId);
-  const list = useTransactionListUrl(config, controls, memberId);
-  const { memberLookup, ready, filters, operations, position } = list;
+  const controls = useWidgetControls(pageRead, widgetId, resolved);
+  const list = useTransactionListUrl(config, controls);
+  const { filters, operations, position } = list;
+  const bound = useBoundEntity(resolved, filters);
+  const ready = list.ready && bound.ready;
   const filterBar = useContext(NamesControlsContext);
   const [, setSearchParams] = useSearchParams();
-  const bound = memberId !== undefined;
-  const requestFilters = useMemo(
-    () =>
-      memberId === undefined ? filters : withMemberScope(memberId, filters),
-    [filters, memberId],
-  );
-  // The Member term cannot join an expression that does not parse.
-  const filterError =
-    bound && filters.filterText !== undefined && !filters.expression
-      ? "This filter could not be applied to the member’s transactions."
-      : undefined;
   const detailKey = useWidgetUrl(widgetId).key("transaction");
   const browser = useTransactionBrowserPage({
     controls,
     detailKey,
     ready,
-    filterError,
-    filters: requestFilters,
+    filters,
     position,
+    scope: resolved,
     setSearchParams,
   });
   const actions = operations(browser);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips } = useTransactionChips(
-    requestFilters,
+    bound.destination,
     (message) => browser.showNotice(message, "warning"),
-    { filters, actions, refusesMember: bound },
+    { filters, actions },
   );
 
   const openEntryPanel = useCallback((opener: HTMLElement) => {
@@ -154,10 +138,8 @@ export const TransactionsBrowserWidget = ({
     [],
   );
 
-  const memberUnavailable =
-    memberLookup.notFound || memberLookup.errorMessage !== undefined;
-  useEntryRows(memberUnavailable ? undefined : browser.transactions);
-  if (memberUnavailable)
+  useEntryRows(bound.ready ? browser.transactions : undefined);
+  if (!bound.ready && bound.notice)
     return (
       <WidgetFrame
         title="Transactions"
@@ -165,22 +147,7 @@ export const TransactionsBrowserWidget = ({
         data-widget-restore-target
         tabIndex={-1}
       >
-        {memberLookup.errorMessage === undefined ? (
-          <p
-            className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
-            role="status"
-          >
-            Member not found. It may have been deleted, or the URL may point to
-            an unknown id.
-          </p>
-        ) : (
-          <ErrorState
-            message="Member could not be loaded."
-            details={memberLookup.errorMessage}
-            pending={!memberLookup.answered}
-            onRetry={memberLookup.retry}
-          />
-        )}
+        {bound.notice}
       </WidgetFrame>
     );
 
@@ -197,14 +164,13 @@ export const TransactionsBrowserWidget = ({
   const toolbar = (
     <TransactionBrowserToolbar
       {...transactionToolbarProps(
-        list,
+        { ...list, ready },
         actions,
         browser.lookups.snapshot,
-        bound,
       )}
       amountDisplayMode={browser.amountDisplayMode}
       dateJumpEnabled={browser.dateJumpEnabled}
-      filterError={filterError}
+      filterError={browser.filterError}
       dateJumpError={browser.dateJumpError}
       dateJumpLoading={browser.dateJumpLoading}
       dateJumpValue={browser.dateJumpValue}
@@ -234,10 +200,14 @@ export const TransactionsBrowserWidget = ({
       tabIndex={-1}
     >
       {filterBar ? (
-        <WidgetToolbar>{toolbar}</WidgetToolbar>
+        <>
+          <TransactionsCaption entity={bound.entity} />
+          <WidgetToolbar>{toolbar}</WidgetToolbar>
+        </>
       ) : (
         <TransactionsCaption
           edit={<TransactionEditControls {...editControls} />}
+          entity={bound.entity}
           filters={describedFilters}
           onReset={
             list.differs && !browser.editMode ? actions.reset : undefined
@@ -257,7 +227,7 @@ export const TransactionsBrowserWidget = ({
           onDeferRecurringProjection: browser.deferRecurringProjection,
           onChangeTransactionLifecycle: browser.changeTransactionLifecycle,
           onClearSelection: browser.clearTransactionSelection,
-          onNewTransaction: bound ? undefined : openEntryPanel,
+          onNewTransaction: resolved ? undefined : openEntryPanel,
           onDeleteTransaction: browser.deleteTransactionFromRow,
           onDiscardTransactionAmountConflict:
             browser.discardTransactionAmountConflict,
@@ -289,7 +259,7 @@ export const TransactionsBrowserWidget = ({
         amountDisplayMode={browser.amountDisplayMode}
         dateJumpAnchor={browser.dateJumpAnchor}
         errorMessage={browser.errorMessage}
-        filterError={filterError}
+        filterError={browser.filterError}
         loading={browser.loading}
         lookups={browser.lookups.snapshot}
         {...chips}

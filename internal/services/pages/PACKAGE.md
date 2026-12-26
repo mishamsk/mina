@@ -22,30 +22,24 @@
 ### Widget binding and placement
 
 - A page may declare a fixed entity or read one from its address. An omitted widget binding uses the kind's default. A widget can bind its own fixed or URL entity or inherit the declared page scope with `shell`. It follows the page only when it binds `shell` and the page reads its scope from the URL. Group URL inputs share `prefix` and must name the same entity kind.
-- A page needs at least one widget. Only the pages in `editorHomes` hold an editor, exactly one as `primary_widget`. Other widgets can sit on any page.
+- A page needs at least one widget. Any page may hold one editor, as its `primary_widget`, among any other widgets.
 - Heading fields are `title` and `show_header`. Table fields add `fill` and `controls`, plus `show_add` for editors. Filling requires full width. Only editable management lists offer the header's `create` command.
 
-| Widget | Optional fields | Binding | Editor home |
-| --- | --- | --- | --- |
-| Any management list with `config.read_only` true | Table | None | — |
-| `account_list` | Table | None | Accounts |
-| `category_list` | Table | None | Categories |
-| `member_list` | Table | None | Members |
-| `recurring_list` | Table | None | Recurring |
-| `tag_list` | Table | None | Tags |
-| `template_list` | Table | None | Templates |
-| `transactions` full | Table | None or Member | Transactions unbound, Member bound to `shell` |
-| `transactions` browse | Table and `reads` | None, Account, Category, Tag or Member | — |
-| `transactions` preview | Heading | None, Account, Category, Tag or Member | — |
-| `account_register` | Heading and `fill` | Required Account | — |
-| `account_summary` | Heading | Required Account | — |
-| `controls`, `period_control` | Heading and `area` | None | — |
-| `divider` | None | None | — |
-| `flow_report` | Heading and `reads` | None or follow the page's Category or Tag | — |
-| `balances`, `markdown`, `month_pulse`, `sql` | Heading | None | — |
+| Widget | Optional fields | Binding |
+| --- | --- | --- |
+| `account_list`, `category_list`, `member_list`, `recurring_list`, `tag_list`, `template_list` | Table | None |
+| `transactions` full | Table | None, Account, Category, Tag or Member |
+| `transactions` browse | Table and `reads` | None, Account, Category, Tag or Member |
+| `transactions` preview | Heading | None, Account, Category, Tag or Member |
+| `account_register` | Heading and `fill` | Required Account |
+| `account_summary` | Heading | Required Account |
+| `controls`, `period_control` | Heading and `area` | None |
+| `divider` | None | None |
+| `flow_report` | Heading and `reads` | None or follow the page's Category or Tag |
+| `balances`, `markdown`, `month_pulse`, `sql` | Heading | None |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
-- Both preview styles take an optional filter. A full browser bound to a Member rejects member filter terms.
+- A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
 - Reports following a period control omit its three window fields. Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries

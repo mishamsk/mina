@@ -192,6 +192,19 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	if !strings.Contains(string(saved.Body), `page \"category_group\" serves the category_group role, which needs scope`) {
 		t.Fatal(string(saved.Body))
 	}
+	client.Scenario().Category("Food:Groceries")
+	const membersBrowser = `{"id":"members","title":"Members","primary_widget":"list","widgets":[{"id":"list","kind":"transactions","config":{"form":"full"}}]}`
+	for _, lost := range []struct{ name, role, editor, body string }{
+		{"an editor of another kind", "members", "member_list", membersBrowser},
+		{"a bound editor", "transactions", "transactions", `{"id":"transactions","title":"Transactions","primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food"},"config":{"form":"full"}}]}`},
+		{"no editor", "tags", "tag_list", `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","config":{"read_only":true}}]}`},
+	} {
+		saved, err = client.REST().PutPageWithBodyWithResponse(ctx, lost.role, "application/json", strings.NewReader(lost.body))
+		requireClientResponse(t, "leave a role's page with "+lost.name, err, saved.StatusCode(), http.StatusConflict, saved.Body)
+		if !strings.Contains(string(saved.Body), `page \"`+lost.role+`\" serves the `+lost.role+` role, which needs`) || !strings.Contains(string(saved.Body), "holds an unscoped "+lost.editor+" editor") {
+			t.Fatal(string(saved.Body))
+		}
+	}
 	putPage(t, client, "custom_notes", notesPage)
 	setPageRoles(t, client, 3, map[string]string{"overview": "custom_notes"}, http.StatusOK)
 	putPage(t, client, "overview", tagOverview)
@@ -213,6 +226,9 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	setPageRoles(t, client, 5, map[string]string{"overview": "custom_notes"}, http.StatusOK)
 	restored, err = client.REST().DeletePageWithResponse(ctx, "overview")
 	requireClientResponse(t, "reset a remapped Overview", err, restored.StatusCode(), http.StatusNoContent, restored.Body)
+	putPage(t, client, "custom_people", `{"id":"custom_people","title":"People","primary_widget":"list","widgets":[{"id":"list","kind":"member_list","config":{}}]}`)
+	setPageRoles(t, client, 6, map[string]string{"overview": "custom_notes", "members": "custom_people"}, http.StatusOK)
+	putPage(t, client, "members", membersBrowser)
 
 	for body, want := range map[string]string{
 		`{"expected_revision":1,"value":{"hidden":[],"show_featured_balances":true,"order":[{"kind":"page","page_id":"transactions"}]}}`:                               "value.order must list the plain transactions role",
@@ -230,7 +246,7 @@ func TestCustomPagesServeEntityRolesAsMinasDefaultsDo(t *testing.T) {
 	client := apptest.New(t)
 	defaultView := httpclient.PageViewModeDefault
 	remapped := map[string]string{}
-	for _, role := range []string{"account", "account_group", "category", "category_group", "tag", "tag_group"} {
+	for _, role := range []string{"account", "account_group", "category", "category_group", "tag", "tag_group", "member"} {
 		id := "custom_" + role
 		definition := withPageID(t, getPage(t, client, role, &httpclient.GetPageParams{View: &defaultView}).Definition, id)
 		putPage(t, client, id, definition)
@@ -242,15 +258,6 @@ func TestCustomPagesServeEntityRolesAsMinasDefaultsDo(t *testing.T) {
 		remapped[role] = id
 	}
 	setPageRoles(t, client, 1, remapped, http.StatusOK)
-	requireEffectiveRoles(t, readPageRoles(t, client), remapped)
-
-	member := withPageID(t, getPage(t, client, "member", &httpclient.GetPageParams{View: &defaultView}).Definition, "custom_member")
-	requireRejections(t, client, "custom_member", []rejection{
-		{name: "Member browser off its home page", body: member, fragment: `widgets[1].config.form: must be preview or browse on page "custom_member"`},
-	})
-	putPage(t, client, "custom_member", `{"id":"custom_member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`)
-	remapped["member"] = "custom_member"
-	setPageRoles(t, client, 2, remapped, http.StatusOK)
 	requireEffectiveRoles(t, readPageRoles(t, client), remapped)
 }
 

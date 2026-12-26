@@ -28,8 +28,11 @@ func TestReadOnlyListsRoundTripWithAndWithoutAnEditor(t *testing.T) {
 		{"id":"copy","kind":"recurring_list","config":{"read_only":true}}
 	]}`
 
+	const editable = `{"id":"custom_tags","title":"Tags","primary_widget":"list","widgets":[{"id":"list","kind":"tag_list","config":{"read_only":false}}]}`
+
 	for id, definition := range map[string]string{
 		"custom_lists": lists,
+		"custom_tags":  editable,
 		"transactions": transactions,
 		"recurring":    recurring,
 	} {
@@ -47,10 +50,6 @@ func TestReadOnlyListsCannotEditOrCreate(t *testing.T) {
 	const list = `{"id":"list","kind":"tag_list","config":{"read_only":true}}`
 	requireRejections(t, client, "custom_lists", []rejection{
 		{
-			name:     "editable list away from home",
-			body:     `{"id":"custom_lists","title":"Lists","widgets":[{"id":"list","kind":"tag_list","config":{"read_only":false}}]}`,
-			fragment: `widgets[0].config.read_only: must be true on page "custom_lists"`,
-		}, {
 			name:     "add switch",
 			body:     `{"id":"custom_lists","title":"Lists","widgets":[{"id":"list","kind":"tag_list","show_add":false,"config":{"read_only":true}}]}`,
 			fragment: "widgets[0].show_add: is not supported by a read-only tag_list",
@@ -60,9 +59,4 @@ func TestReadOnlyListsCannotEditOrCreate(t *testing.T) {
 			fragment: "header.action.target.widget: a read-only tag_list has no create command",
 		},
 	})
-	requireRejections(t, client, "tags", []rejection{{
-		name:     "home without an editor",
-		body:     `{"id":"tags","title":"Tags","primary_widget":"list","widgets":[` + list + `]}`,
-		fragment: `widgets: must hold exactly one editable tag_list widget on page "tags"`,
-	}})
 }

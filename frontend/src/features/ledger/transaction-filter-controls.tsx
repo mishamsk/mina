@@ -99,7 +99,6 @@ const entityDimensionLabels: Record<EntityDimension, string> = {
 
 interface TransactionFilterControlsProps {
   readonly filters: TransactionFilters;
-  readonly hiddenDimensions?: readonly TransactionFilterDimension[];
   readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onChange: (filters: TransactionFilters) => void;
 }
@@ -278,26 +277,13 @@ const valuesForField = (
     ),
   );
 
-const filterChipCount = (
-  rows: readonly TransactionFilterRow[],
-  hiddenDimensions: ReadonlySet<TransactionFilterDimension>,
-): number =>
-  rows.reduce(
-    (count, row) =>
-      count +
-      row.chips.filter((chip) => !hiddenDimensions.has(dimensionForChip(chip)))
-        .length,
-    0,
-  );
-
 export const hasActiveTransactionFilterChips = (
   filters: TransactionFilters,
-  hiddenDimensions: readonly TransactionFilterDimension[] = [],
 ): boolean => {
   if (filters.filterText === "") return true;
   const rows = transactionFilterRows(filters);
   return rows
-    ? filterChipCount(rows, new Set(hiddenDimensions)) > 0
+    ? rows.some((row) => row.chips.length > 0)
     : Boolean(filters.filterText);
 };
 
@@ -883,7 +869,6 @@ const filterSourceKey = (filterText: string | undefined): string =>
 
 export const TransactionFilterControls = ({
   filters,
-  hiddenDimensions = [],
   lookups,
   onChange,
 }: TransactionFilterControlsProps) => {
@@ -981,15 +966,6 @@ export const TransactionFilterControls = ({
   const datalistKeyboardCommitTargetRef = useRef<HTMLInputElement | null>(null);
   const datalistPointerTargetRef = useRef<HTMLInputElement | null>(null);
   const datalistEscapePendingRef = useRef(false);
-  const hiddenDimensionSet = useMemo(
-    () => new Set<TransactionFilterDimension>(hiddenDimensions),
-    [hiddenDimensions],
-  );
-  const visibleDimensions = useMemo(
-    () =>
-      dimensions.filter((dimension) => !hiddenDimensionSet.has(dimension.id)),
-    [hiddenDimensionSet],
-  );
 
   useLayoutEffect(() => {
     sourceRef.current = source;
@@ -1780,7 +1756,7 @@ export const TransactionFilterControls = ({
     if (!activeEditor?.dimension) {
       return (
         <div className="grid max-h-[min(28rem,70svh)] grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
-          {visibleDimensions.map((dimension) => (
+          {dimensions.map((dimension) => (
             <Button
               key={dimension.id}
               type="button"
@@ -2395,7 +2371,6 @@ export const TransactionFilterControls = ({
               aria-label={`Active filters in row ${rowIndex + 1}`}
             >
               {row.chips.map((chip, chipIndex) => {
-                if (hiddenDimensionSet.has(dimensionForChip(chip))) return null;
                 const presentation = chipPresentation(chip);
                 return (
                   <div
@@ -2403,11 +2378,7 @@ export const TransactionFilterControls = ({
                     className="flex max-w-full min-w-0 shrink-0 items-center gap-2"
                     data-filter-chip-group
                   >
-                    {chipIndex >
-                    row.chips.findIndex(
-                      (candidate) =>
-                        !hiddenDimensionSet.has(dimensionForChip(candidate)),
-                    ) ? (
+                    {chipIndex > 0 ? (
                       <span className="font-heading text-muted-foreground shrink-0 text-xs font-semibold uppercase">
                         AND
                       </span>

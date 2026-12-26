@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "@tests/e2e/test";
+import { createSearchSpend } from "@tests/e2e/transactions/support";
 
 const putPage = async (
   page: Page,
@@ -496,6 +497,91 @@ test("an account link opens the household page for that account", async ({
     await expect(
       page.getByTestId("account-register-row").first(),
     ).toBeVisible();
+  } finally {
+    await cleanup();
+  }
+});
+
+const mapTransactionsToOverview = async (page: Page) => {
+  const original = await page.request.get("/api/pages/overview?view=default");
+  expect(original.ok(), await original.text()).toBe(true);
+  const { definition } = (await original.json()) as {
+    definition: { id: string; widgets: readonly object[] };
+  };
+  await putPage(page, {
+    ...definition,
+    primary_widget: "all",
+    widgets: [
+      ...definition.widgets,
+      { id: "all", kind: "transactions", config: { form: "full" } },
+    ],
+  });
+  const roles = await page.request.put("/api/shell/page-roles", {
+    data: { expected_revision: 1, value: { transactions: "overview" } },
+  });
+  expect(roles.ok(), await roles.text()).toBe(true);
+  const { revision } = (await roles.json()) as { revision: number };
+  return async () => {
+    const reset = await page.request.delete("/api/shell/page-roles", {
+      params: { expected_revision: revision },
+    });
+    expect(reset.ok(), await reset.text()).toBe(true);
+    await deletePage(page, "overview");
+  };
+};
+
+test("Overview holding the full browser serves the transaction jumps", async ({
+  page,
+}) => {
+  const cleanup = await mapTransactionsToOverview(page);
+  try {
+    const memo = `Overview browser ${Date.now()}`;
+    // Expected transactions up to today would fill the first page above an older one.
+    const today = new Date().toISOString().slice(0, 10);
+    await createSearchSpend(page, memo, "12.34", undefined, today);
+    await page.goto("/categories");
+    await page.getByRole("button", { name: "Command palette" }).click();
+    await page
+      .getByRole("combobox", { name: "Command search" })
+      .fill(`'${memo}`);
+    await page.getByRole("option").filter({ hasText: memo }).click();
+
+    await expect(page).toHaveURL(/\/transactions\?/);
+    await expect(
+      page.getByRole("heading", { name: "Overview", level: 1 }),
+    ).toBeVisible();
+    const detail = page.getByTestId("transaction-detail-panel");
+    await expect(detail).toContainText(memo);
+    await detail
+      .getByRole("button", { name: "Close transaction detail" })
+      .click();
+    await expect(detail).toBeHidden();
+
+    const browser = page.locator('[data-widget-id="all"]');
+    const total = browser.getByText(/Page 1 of \d+/);
+    const fullList = await total.innerText();
+    const row = browser.getByRole("row").filter({ hasText: memo });
+    await row.getByRole("button", { name: "Filter by Books" }).click();
+    const caption = browser.getByTestId("transactions-caption");
+    await expect(caption).toHaveText(
+      'Transactions matching category:"Entertainment:Books"',
+    );
+    await browser.getByRole("button", { name: "Reset list" }).click();
+    await expect(caption).toBeHidden();
+    await expect(
+      browser.getByRole("button", { name: "Reset list" }),
+    ).toBeHidden();
+    await expect(total).toHaveText(fullList);
+
+    await browser.getByRole("button", { name: "Edit mode" }).click();
+    await row.getByRole("checkbox").click();
+    await browser.getByRole("button", { name: "Pending", exact: true }).click();
+    await expect(row.getByRole("img", { name: "Pending" })).toBeVisible();
+    await browser.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(
+      browser.getByRole("button", { name: "Edit mode" }),
+    ).toBeVisible();
+    await expect(row.getByRole("img", { name: "Pending" })).toBeVisible();
   } finally {
     await cleanup();
   }
