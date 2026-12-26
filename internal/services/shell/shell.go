@@ -73,7 +73,7 @@ type Setting[T any] struct {
 	Notices   []Notice
 }
 
-// State includes every eligible page, even hidden ones.
+// State pairs the household's shell choices with the complete page catalog.
 type State struct {
 	Pages       []pages.Profile
 	Navigation  Setting[Navigation]
@@ -318,19 +318,31 @@ func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Rec
 	return state, nil
 }
 
-func (n Navigation) hides(item Item) bool {
-	return slices.ContainsFunc(n.Hidden, func(hidden Item) bool { return hidden.key() == item.key() })
+func (n Navigation) hiddenIndex(item Item) int {
+	key := item.key()
+	return slices.IndexFunc(n.Hidden, func(hidden Item) bool { return hidden.key() == key })
 }
 
-func (st State) visibility() error {
+func (st State) visibility(section string) error {
 	target := st.DefaultPage.Effective
 	if st.DefaultPage.Value != nil {
 		target = *st.DefaultPage.Value
 	}
-	if st.Navigation.Effective.hides(target) {
-		return fmt.Errorf("value.hidden conflicts with the landing destination")
+	i := st.Navigation.Effective.hiddenIndex(target)
+	if i < 0 {
+		return nil
 	}
-	return nil
+	if section != landing {
+		return fmt.Errorf("value.hidden[%d] hides the landing destination. Remove it from hidden or choose another landing destination first", i)
+	}
+	if st.DefaultPage.Value == nil {
+		return fmt.Errorf("reset would set value.role to overview. Unhide Overview in navigation.value.hidden[%d] first", i)
+	}
+	field := "value.role"
+	if target.PageID != nil {
+		field = "value.page_id"
+	}
+	return fmt.Errorf("%s selects a hidden destination. Unhide it in navigation first or choose another landing destination", field)
 }
 
 // problem checks live references only. The section validator owns the item's shape.
@@ -407,7 +419,7 @@ func (s *Service) resolve(ctx context.Context, st *State, section string, write 
 			if n := st.problem(land.Effective, "value", check); n != nil {
 				land.Notices = []Notice{*n}
 				land.Effective = plain("overview")
-				if nav.Effective.hides(land.Effective) {
+				if nav.Effective.hiddenIndex(land.Effective) >= 0 {
 					land.Effective = plain("transactions")
 				}
 			}
@@ -418,7 +430,7 @@ func (s *Service) resolve(ctx context.Context, st *State, section string, write 
 		if notices := slices.Concat(nav.Notices, land.Notices); len(notices) != 0 {
 			return services.InvalidRequest(notices[0].Field + ": " + notices[0].Message)
 		}
-		if err := st.visibility(); err != nil {
+		if err := st.visibility(section); err != nil {
 			return services.InvalidRequest(err.Error())
 		}
 		return write(ctx)
@@ -571,7 +583,7 @@ func (s *Service) ValidationFindings(ctx context.Context, records []householdcon
 		return nil, err
 	}
 	var findings []dbvalidation.Finding
-	if err := st.visibility(); err != nil {
+	if err := st.visibility(navigation); err != nil {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})
 	}
 	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices, st.Roles.Notices) {

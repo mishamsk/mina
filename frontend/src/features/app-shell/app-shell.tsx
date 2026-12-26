@@ -56,6 +56,7 @@ import {
   canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
+  FqnPath,
   newEntryDate,
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
@@ -115,7 +116,12 @@ import {
   useTransactionEntryPanelView,
 } from "@/store";
 
-import { activeItems, menuItems, needsLookups } from "./destinations";
+import {
+  activeItems,
+  menuItems,
+  needsLookups,
+  type PathLabel,
+} from "./destinations";
 import {
   hasActiveOverlay,
   hasHelpBlockingOverlay,
@@ -132,6 +138,7 @@ type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 interface NavItem {
   readonly active?: boolean;
   readonly customTitle?: boolean;
+  readonly pathLabel?: PathLabel;
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
@@ -180,25 +187,40 @@ const SidebarLink = ({
   const navLink = (
     <Anchor
       aria-current={item.active ? "page" : undefined}
-      className={navLinkClass({ collapsed })}
+      className={cn(
+        navLinkClass({ collapsed }),
+        item.pathLabel && !collapsed && "h-auto min-h-9",
+      )}
       to={item.to}
       onClick={(event) => {
         if (isPlainLinkClick(event)) onNavigate?.();
       }}
     >
       <item.icon className="size-4 shrink-0" aria-hidden="true" />
-      <span
-        className={cn(
-          collapsed && "sr-only",
-          item.customTitle && "min-w-0 truncate normal-case",
-        )}
-      >
-        {item.label}
-      </span>
+      {item.pathLabel && !collapsed ? (
+        <FqnPath
+          value={item.label}
+          focusable={false}
+          collapseAncestors={item.pathLabel === "compact"}
+          truncate={false}
+          className="block normal-case"
+          ancestorClassName="break-normal wrap-anywhere text-inherit"
+          leafClassName="font-bold break-normal wrap-anywhere text-inherit"
+        />
+      ) : (
+        <span
+          className={cn(
+            collapsed && "sr-only",
+            item.customTitle && "min-w-0 truncate normal-case",
+          )}
+        >
+          {item.label}
+        </span>
+      )}
     </Anchor>
   );
 
-  return collapsed || item.customTitle ? (
+  return collapsed || (item.customTitle && !item.pathLabel) ? (
     <Tooltip label={item.label} asChild>
       {navLink}
     </Tooltip>
@@ -372,6 +394,7 @@ const HouseholdNavigation = ({
                 active: active[index] ?? false,
                 label: link.label,
                 customTitle: link.customTitle,
+                pathLabel: link.pathLabel,
                 to: link.to,
               }}
             />
