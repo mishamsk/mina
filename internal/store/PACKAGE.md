@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Key rotation identifies Mina by the version table shape, core accounting tables and shared sequence in one schema. It refuses WAL sidecars, holds the read-only source through replacement and checks every table and row count after reopening the encrypted copy. DuckDB errors containing key-bearing SQL must stay internal.
 - SQL widget saves and runs parse authored and wrapped text as bound data. Only runs prepare the checked statement. A report pins a live connection through explicit read-only rollback and discards it on uncertain cleanup.
 - Recurring-definition predicates coalesce absent provenance to false so boolean negation includes ordinary transactions.
 - `AppDB` owns the selected accounting location, optional file path, and an app-unique `memory` runtime schema. Runtime objects are never portable accounting state; transaction-scoped copies retain the accounting location, optional file path, and runtime schema, and `Close` drops the runtime schema before releasing resources.

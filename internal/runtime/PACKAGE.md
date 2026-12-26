@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Offline key rotation preflights all explicit inputs before publishing one generated key or replacing files. It bypasses app startup, configuration discovery, migrations and version-bound validation. A retry with the same supplied key skips completed files.
 - Both REST trees share the same pages service and SQL slot. The serving pool has three connections so a report leaves two for ordinary traffic.
 - An `App` owns its `AppDB` and background runner; `Close` cancels and joins runner work and bounded pending audit inserts before closing the database.
 - One app-local read/write lease gives reference and reusable-definition mutations exclusive access and reference-dependent writes shared access; exchange-rate and recurring-state writers have separate app-local exclusive leases.

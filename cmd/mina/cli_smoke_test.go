@@ -4,7 +4,9 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -18,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,6 +45,8 @@ func TestIntegrationScripts(t *testing.T) {
 		Dir:                 "testdata/script",
 		RequireExplicitExec: true,
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
+			"rotationfixtures": testscriptRotationFixtures,
+			"rotatekey":        testscriptRotateKey,
 			"duckdbclone":      testscriptDuckDBClone,
 			"duckdbencryption": testscriptDuckDBEncryption,
 			"duckdbsnapshot":   testscriptDuckDBSnapshot,
@@ -59,6 +64,78 @@ func TestIntegrationScripts(t *testing.T) {
 			"glob":             testscriptGlob,
 		},
 	})
+}
+
+func testscriptRotationFixtures(ts *testscript.TestScript, neg bool, args []string) {
+	if neg || len(args) != 0 {
+		ts.Fatalf("usage: rotationfixtures")
+	}
+	ts.Setenv("OLD_KEY", rand.Text())
+	ts.Setenv("NEXT_KEY", rand.Text())
+	ts.Setenv("OTHER_KEY", rand.Text())
+
+	archive, err := os.Open("../../internal/apptest/testdata/migrations/v00021.duckdb.gz")
+	ts.Check(err)
+	defer func() { ts.Check(archive.Close()) }()
+	reader, err := gzip.NewReader(archive)
+	ts.Check(err)
+	defer func() { ts.Check(reader.Close()) }()
+	plain, err := os.Create(ts.MkAbs("batch/plain"))
+	ts.Check(err)
+	_, err = io.Copy(plain, reader)
+	ts.Check(err)
+	ts.Check(plain.Close())
+
+	db, err := sql.Open("duckdb", "")
+	ts.Check(err)
+	defer func() { ts.Check(db.Close()) }()
+	for _, query := range []string{
+		"INSTALL httpfs", "LOAD httpfs",
+		"ATTACH " + duckDBStringLiteral(plain.Name()) + " AS fixture (READ_ONLY)",
+		"ATTACH " + duckDBStringLiteral(ts.MkAbs("batch/old")) + " AS older (ENCRYPTION_KEY " + duckDBStringLiteral(ts.Getenv("OLD_KEY")) + ")",
+		"COPY FROM DATABASE fixture TO older",
+		"DETACH older",
+		"ATTACH " + duckDBStringLiteral(ts.MkAbs("batch/foreign.duckdb")) + " AS otherdb (ENCRYPTION_KEY " + duckDBStringLiteral(ts.Getenv("OLD_KEY")) + ")",
+		"CREATE TABLE otherdb.schema_version(id INTEGER, version_id BIGINT, is_applied BOOLEAN, tstamp TIMESTAMP)",
+		"DETACH otherdb",
+	} {
+		if _, err := db.Exec(query); err != nil {
+			ts.Fatalf("cannot prepare encrypted rotation fixtures")
+		}
+	}
+}
+
+// Capture the secret before testscript can log stdout, even on test failure.
+func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
+	cmd := exec.Command("mina", append([]string{"db", "rotate-key"}, args...)...)
+	cmd.Dir = ts.MkAbs(".")
+	for _, name := range []string{"HOME", "OLD_KEY", "NEXT_KEY", "MINA_DATABASE_ENCRYPTION_KEY"} {
+		cmd.Env = append(cmd.Env, name+"="+ts.Getenv(name))
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	for _, name := range []string{"OLD_KEY", "NEXT_KEY", "OTHER_KEY", "GENERATED_KEY"} {
+		key := ts.Getenv(name)
+		if key != "" && (strings.Contains(stderr.String(), key) || strings.Contains(stdout.String(), key)) {
+			ts.Fatalf("rotation exposed a supplied key")
+		}
+	}
+	if !neg && !slices.Contains(args, "--new-key-env") {
+		key, ok := strings.CutSuffix(stdout.String(), "\n")
+		decoded, decodeErr := hex.DecodeString(key)
+		if !ok || decodeErr != nil || len(decoded) != 32 || strings.Contains(stderr.String(), key) {
+			ts.Fatalf("expected one generated key on stdout only")
+		}
+		ts.Setenv("GENERATED_KEY", key)
+	} else if stdout.Len() != 0 {
+		ts.Fatalf("unexpected rotation stdout")
+	}
+	if (err != nil) != neg {
+		ts.Fatalf("unexpected rotation exit: %v (%s)", err, stderr.String())
+	}
+	_, err = io.Copy(ts.Stderr(), &stderr)
+	ts.Check(err)
 }
 
 func testscriptDuckDBEncryption(ts *testscript.TestScript, neg bool, args []string) {

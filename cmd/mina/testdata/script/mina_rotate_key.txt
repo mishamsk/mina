@@ -1,0 +1,80 @@
+mkdir $WORK/home
+env HOME=$WORK/home
+env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+mkdir batch
+rotationfixtures
+env MINA_DATABASE_ENCRYPTION_KEY=$OLD_KEY
+exec mina --config-file books.toml client --db primary --yes tags create --json '{"fqn":"Preserved"}'
+exec mina migrate --db primary --schema extra_books --yes
+exec mina db validate --db primary --schema extra_books
+cp primary batch/duplicate
+duckdbsnapshot $WORK/primary $WORK/before
+duckdbsnapshot $WORK/batch/foreign.duckdb $WORK/foreign-before
+duckdbsnapshot $WORK/batch/plain $WORK/plain-before
+
+# One unreadable file prevents the whole batch from rotating.
+env MINA_DATABASE_ENCRYPTION_KEY=$OTHER_KEY
+exec mina migrate --db different --yes
+env MINA_DATABASE_ENCRYPTION_KEY=$OLD_KEY
+! rotatekey primary different
+stderr 'cannot open encrypted database'
+! rotatekey --new-key-env OLD_KEY primary
+stderr 'different from the current key'
+! rotatekey --new-key-env UNSET_KEY primary
+stderr 'must be set'
+duckdbsnapshot $WORK/primary $WORK/before
+
+# Active writers and stale logs must not be replaced.
+freeport
+exec mina serve --db different-writer --yes --host 127.0.0.1 --port $PORT --quiet &server&
+httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
+! rotatekey primary different-writer
+stderr 'no files replaced'
+kill -INT server
+wait server
+cp batch/notes different-writer.wal
+! rotatekey primary different-writer
+stderr 'write-ahead log'
+duckdbsnapshot $WORK/primary $WORK/before
+
+# A generated key works across custom schemas and an archived, unmigrated database.
+rotatekey primary batch batch/duplicate
+stderr -count=3 'rotated'
+stderr 'not DuckDB'
+stderr 'not Mina'
+stderr 'plaintext'
+duckdbsnapshot $WORK/batch/foreign.duckdb $WORK/foreign-before
+duckdbsnapshot $WORK/batch/plain $WORK/plain-before
+! glob .mina-rotate-*
+! glob batch/.mina-rotate-*
+! exists primary.wal
+! exec mina db validate --db primary --schema books
+env MINA_DATABASE_ENCRYPTION_KEY=$GENERATED_KEY
+exec mina db validate --db primary --schema books
+exec mina db validate --db primary --schema extra_books
+exec mina --config-file books.toml client --db batch/duplicate tags list
+stdout 'Preserved'
+! exec mina db validate --db batch/old
+stderr 'pending migrations'
+exec mina migrate --db batch/old --yes
+exec mina db validate --db batch/old
+
+# Resume with one file already rotated, then retry without rewriting either.
+rotatekey --new-key-env NEXT_KEY primary
+duckdbsnapshot $WORK/primary $WORK/after
+rotatekey --new-key-env NEXT_KEY primary batch/duplicate
+stderr 'already rotated'
+duckdbsnapshot $WORK/batch/duplicate $WORK/duplicate-after
+rotatekey --new-key-env NEXT_KEY primary batch/duplicate
+stderr -count=2 'already rotated'
+duckdbsnapshot $WORK/primary $WORK/after
+duckdbsnapshot $WORK/batch/duplicate $WORK/duplicate-after
+env MINA_DATABASE_ENCRYPTION_KEY=$NEXT_KEY
+exec mina --config-file books.toml client --db primary tags create --json '{"fqn":"After"}'
+exec mina db validate --db batch/duplicate --schema books
+
+-- books.toml --
+schema = "books"
+-- batch/notes --
+unrelated file
