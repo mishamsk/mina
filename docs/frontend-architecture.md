@@ -92,7 +92,7 @@ Rules:
 - REST response data cached in the frontend is a disposable in-memory view snapshot, not an accounting source of truth.
 - Zustand may hold UI state, draft state, preferences, and transient in-memory resource snapshots needed by screens.
 - IndexedDB must not store accounting data copied from REST responses. It may store UI preferences, draft UI state, and disposable UI-only caches.
-- Shareable table query state belongs in the URL: filters, search text, sort, page, and page size.
+- Shareable table query state is filters, search text, sort, page, and page size, and [only the page's `primary_widget`](#pages-and-widgets) keeps it in the URL.
 - Table screens must use backend-supported pagination, filtering, and sorting for unbounded accounting data.
 - Do not fetch all accounting rows and paginate client-side except for deliberately bounded lookup lists.
 - Report endpoints return complete, bounded presentation datasets. Frontend code must not reconstruct reports from transaction or journal-record lists.
