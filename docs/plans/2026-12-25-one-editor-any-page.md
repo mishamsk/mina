@@ -81,7 +81,8 @@ Earlier steps are being built while this plan is written. Confirm each shape bel
   - `TransactionsWidget` shows the missing-input notice for a bound full browser before it chooses a form.
   - Both paged forms declare `visit`, and a visit starts when an address becomes bare from explicit.
   - `useWidgetControls` reports the hold, address controls while the page's defaults are pending, and the list-state module holds its prefill and stays not ready on that report alone.
-- **mina#1nce ([navigation destinations](2026-12-25-navigation-destinations.md)):** the role guard has no `listed` requirement and reads no navigation. The destinations module in `features/app-shell` names an entity and decides that it is gone through part 4's function, for a destination's `entity` and for each id in its `inputs`.
+- **mina#1nce ([navigation destinations](2026-12-25-navigation-destinations.md)):** the role guard has no `listed` requirement and reads no navigation. `destinations.ts` in `features/app-shell` is pure: one resolver serves the menu, the palette and the landing, each of which hands it the held lookups. It names an entity from them and, once they are loaded, warns that one they do not know is gone, for a destination's own entity and each id in its `inputs`. `AppShell` starts the lookups' load when a destination names an entity (`needsLookups`).
+- **Group A of this plan:** a widget's controls carry `setParams`, `setParamsInPlace` and `defaultsPending`; `transactionDetailParams` lives in `features/widget-url`; `NamesControlsContext` from the widget host says whether a table names a controls widget; `TransactionsCaption` draws the line above the rows, and the full browser draws it only without a filter bar.
 - **M18 ([period control](2026-12-25-period-control.md)):** only `flow_report` and the `browse` form take `reads`. A following browse table's caption shows its window's dates and always describes the rows on screen. A window change returns a primary table to page one by a replacing write through the list-state module, which under an open detail rewrites the entry behind the panel.
 
 ### Files
@@ -99,7 +100,7 @@ Earlier steps are being built while this plan is written. Confirm each shape bel
   - `internal/apptest/runtime/`: new `editor_placement_test.go`, and the rows named under [rejection rows](#rejection-rows) in `account_pages_test.go`, `member_pages_test.go`, `native_pages_test.go`, `report_pages_test.go`, `page_roles_test.go`, `page_scopes_test.go` and `read_only_lists_test.go`.
   - `frontend/src/features/ledger/`: the known-entity function and its hook, `use-transactions-resource.ts`, `scope-title.tsx`, `report-preview.tsx`, `transactions-widget.tsx`, `browse-transactions-widget.tsx`, `transactions-browser-widget.tsx`, the list-state module, `use-transaction-browser-page.ts`, `transaction-browser-toolbar.tsx`, `transaction-filter-controls.tsx`, `index.ts`.
   - `frontend/src/store/transactions.ts`, for the lookups read only.
-  - `frontend/src/features/app-shell/`: the destinations module and the component that resolves its destinations, only for how they ask the hook and hand its answers on.
+  - `frontend/src/features/app-shell/` (`destinations.ts`, `app-shell.tsx`), `frontend/src/features/command-palette/command-palette.tsx` and `frontend/src/pages/landing.tsx`, only for how the shell asks the hook and how the three places that resolve take its answers.
   - `frontend/src/models/transaction-filters.ts`, to delete what only the Member rewrite called.
   - `frontend/tests/e2e/`: one new journey and the assertions [Tests](#tests) names for this group.
 - Do not change: `defaults.go`, the route table and the resolver, the destinations module's rules, the keyed transactions read's key and refresh, the Edit read and the write rule, the detail panel, the entry modal, Status and Settings.
@@ -272,9 +273,11 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 
 #### One answer on whether an entity exists
 
-- Part 4's function stays a pure test of one lookups snapshot. One hook in `features/ledger` wraps it, and every reader asks through that hook: `ScopeTitle`, both preview styles, the browse table, the full browser, and the destinations module for each entity a menu entry, a palette command or the landing names. None fetches an entity itself.
+- Part 4's function stays a pure test of one lookups snapshot. One hook in `features/ledger` wraps it, and every reader asks through that hook: `ScopeTitle`, both preview styles, the browse table, the full browser, and the shell for each entity a menu entry, a palette command or the landing names. None fetches an entity itself.
 - The hook takes one entity or several and answers for each. It tells entities apart by kind and id or path, never by object identity: a URL scope resolves to a new object on every render, and a hook that took each for a new question would read without end.
-  - The destinations module asks once, from the component that resolves its destinations, for every distinct entity they name: a destination's `entity`, each id in its `inputs` and its own `prefix`. Its resolver stays pure and takes the answers.
+  - `AppShell` asks once, where it starts the lookups' load for destinations today, for every distinct entity navigation and the landing name: a destination's own entity and each id in its `inputs`. One function in `destinations.ts` lists them, in place of `needsLookups`.
+  - Its answers reach the three places that resolve, the menu, the palette and the landing. The resolver stays pure: it names an entity from the lookups it is handed, as today, and warns only for one answered gone.
+  - A destination whose entity is answered loading or failed is treated as one is today before the lookups load: the menu and the palette show its page's title without a warning, and the landing opens its address.
 - A reader asks when it mounts and when the entities it asks about change. Asking starts a new read of the shared lookups.
   - Readers that ask in one commit share the one read that commit starts.
   - A read already in flight is never joined. The lookups read already keeps an older read from committing once a newer one has started.
@@ -296,7 +299,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
 - `TransactionsWidget` resolves the binding once for every form and hands the full browser the resolved entity, where it hands it a Member id today.
 - A bound full browser is one instance per entity: `TransactionsWidget` keys both paged forms by the resolved binding, as it keys the browse form today. The page instance no longer does it, because a widget's own URL input changes without a new page instance. When the entity changes, the new instance starts in browse mode with no selection, draft, conflict row, kept rows or pending work of the earlier one.
 - The full browser passes its binding to `transactionListRequest`, where it passes none today. The request is the full form's default, every lifecycle, with the entity's term joined outside the browser's own filter. The filter is never rewritten.
-- The bound-entity part of `useReadOnlyTransactions`, which is the question to the hook, the four cases, the caption's entity and the destination, is split from its read of rows, and the full browser takes that part and keeps its own read. No second copy of the four cases or of the destination is written.
+- The bound-entity part of `useReadOnlyTransactions`, which is the question to the hook, the loading, not-found and failed cases, the caption's entity and the destination, is split from its read of rows, and the full browser takes that part and keeps its own read. No second copy of those cases or of the destination is written. The missing-input notice is already chosen once in `TransactionsWidget` for every form.
 - A filter that does not parse cannot be joined: a bound browser shows the filter error the browse table shows and sends no request. An unbound one sends its filter as written, as today.
 - Deleted with the Member rewrite:
   - `withMemberScope`, and `withoutTransactionFilterMembership` when nothing else calls it;
@@ -305,7 +308,7 @@ Design calls made in this plan, for the PR owner to copy into the pull request.
   - the branch that leaves member chips inert, and the chip function's case for a term of a kind the table's filter refuses. Chips then follow the one rule with no refused kind;
   - the filter error's words "the member's".
 - A bound full browser otherwise behaves as a bound browse table does:
-  - it names its entity in its caption;
+  - it names its entity in its caption, with a filter bar or without one, so it draws `TransactionsCaption` in both cases and hands it the narrowing parts, Reset list and the Edit controls only without one;
   - without a filter bar, its chips jump to the destination that carries its entity by name, where the Member browser's carry `member:#<id>` today;
   - a missing URL input shows the missing-input notice;
   - an entity that is loading shows the loading state, and one that is gone shows the not-found notice in place of its toolbar and rows, without Retry;
