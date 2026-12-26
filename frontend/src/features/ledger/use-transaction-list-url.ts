@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
-import { apiErrorMessage, getMember, type Member } from "@/api";
 import type { WidgetControls } from "@/features/widget-url";
 import {
-  addRequiredTransactionFilterMembership,
   addTransactionFilterMembership,
   type TransactionFilters,
-  withoutTransactionFilterMembership,
 } from "@/models/transaction-filters";
 import type {
   TransactionSort,
@@ -22,30 +19,10 @@ import {
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 
-/** Scopes every request to the browser's Member by stable ID, so a rename or reused name never changes its rows. */
-export const withMemberScope = (
-  memberId: number,
-  filters: TransactionFilters,
-) =>
-  addRequiredTransactionFilterMembership(
-    withoutTransactionFilterMembership(filters, "member"),
-    "member",
-    `#${memberId}`,
-    true,
-  );
-
 const filterParams = (filters: TransactionFilters) =>
   writeTransactionFiltersToSearchParams(new URLSearchParams(), filters, {
     resetPage: false,
   }).toString();
-
-/** The answer to one entry's Member read: the Member, not found, or the failed read's API error. */
-interface MemberLookup {
-  readonly entry: number;
-  readonly member?: Member;
-  readonly notFound?: boolean;
-  readonly errorMessage?: string;
-}
 
 /** The same bare list keys and operations drive both address and session controls. */
 export const useTransactionListUrl = (
@@ -57,40 +34,7 @@ export const useTransactionListUrl = (
     setParamsInPlace,
     defaultsPending,
   }: WidgetControls,
-  memberId?: number,
 ) => {
-  // Each bare entry starts a fresh definition read, and a Member browser rereads its Member with it.
-  const [entry, setEntry] = useState({ count: 0, pending: defaultsPending });
-  if (entry.pending !== defaultsPending)
-    setEntry({
-      count: defaultsPending ? entry.count + 1 : entry.count,
-      pending: defaultsPending,
-    });
-  const [lookup, setLookup] = useState<MemberLookup>();
-  useEffect(() => {
-    if (memberId === undefined) return;
-    const controller = new AbortController();
-    void getMember({
-      path: { member_id: memberId },
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return;
-      const notFound = result.response?.status === 404;
-      setLookup({
-        entry: entry.count,
-        member: result.data,
-        notFound,
-        errorMessage:
-          result.data || notFound ? undefined : apiErrorMessage(result.error),
-      });
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [entry.count, memberId]);
-  const answer = lookup?.entry === entry.count ? lookup : undefined;
-  const pending =
-    defaultsPending || (memberId !== undefined && !answer?.member);
   const names: readonly string[] = listParamNames[config.form];
   const owned = useCallback(
     (source: URLSearchParams) =>
@@ -99,10 +43,11 @@ export const useTransactionListUrl = (
   );
   const list = useMemo(() => owned(params), [owned, params]);
   const prefilled = useMemo(
-    () => (pending ? params : prefillTransactionListUrl(params, config)),
-    [config, params, pending],
+    () =>
+      defaultsPending ? params : prefillTransactionListUrl(params, config),
+    [config, params, defaultsPending],
   );
-  const ready = !pending && prefilled === params;
+  const ready = !defaultsPending && prefilled === params;
   useEffect(() => {
     if (
       prefilled === params ||
@@ -111,19 +56,16 @@ export const useTransactionListUrl = (
       return;
     setParamsInPlace(prefilled);
   }, [currentParams, params, prefilled, setParamsInPlace]);
-  const readFilters = useCallback(
-    (source: URLSearchParams) => {
-      const filters = readTransactionFiltersFromSearchParams(source);
-      return memberId === undefined
-        ? filters
-        : withoutTransactionFilterMembership(filters, "member");
-    },
-    [memberId],
+  const filters = useMemo(
+    () => readTransactionFiltersFromSearchParams(list),
+    [list],
   );
-  const filters = useMemo(() => readFilters(list), [list, readFilters]);
   const configured = useMemo(
-    () => readFilters(prefillTransactionListUrl(new URLSearchParams(), config)),
-    [config, readFilters],
+    () =>
+      readTransactionFiltersFromSearchParams(
+        prefillTransactionListUrl(new URLSearchParams(), config),
+      ),
+    [config],
   );
   // A bare address stands for the configured list until prefill writes it.
   const intended = list.size === 0 ? configured : filters;
@@ -158,6 +100,8 @@ export const useTransactionListUrl = (
       });
     };
     const current = () => owned(currentParams());
+    const currentFilters = () =>
+      readTransactionFiltersFromSearchParams(current());
     const canChange = () => ready && (!editor || editor.canChangeList());
     const updateFilters = (next: TransactionFilters) =>
       write(
@@ -189,18 +133,18 @@ export const useTransactionListUrl = (
       },
       addEntity: (kind: "category" | "tag" | "member", value: string) =>
         updateFilters(
-          addTransactionFilterMembership(readFilters(current()), kind, value),
+          addTransactionFilterMembership(currentFilters(), kind, value),
         ),
       onSearchChange: (search: string) =>
-        updateFilters({ ...readFilters(current()), search }),
+        updateFilters({ ...currentFilters(), search }),
       onChange: (next: TransactionFilters) => {
         if (canChange()) updateFilters(next);
       },
       onTransactionClassesChange: (classes: TransactionFilters["classes"]) => {
-        if (canChange()) updateFilters({ ...readFilters(current()), classes });
+        if (canChange()) updateFilters({ ...currentFilters(), classes });
       },
       clear: () => {
-        const { classes, search } = readFilters(current());
+        const { classes, search } = currentFilters();
         if (canChange()) updateFilters({ classes, search });
       },
       onSortChange: (field: TransactionSort) => setSort(field, sortDirection),
@@ -228,14 +172,6 @@ export const useTransactionListUrl = (
     differs: filterParams(intended) !== filterParams(configured),
     position,
     bare: list.size === 0,
-    memberLookup: {
-      answered: answer !== undefined,
-      errorMessage: lookup?.errorMessage,
-      notFound: lookup?.notFound === true,
-      retry: () => {
-        setEntry((current) => ({ ...current, count: current.count + 1 }));
-      },
-    },
     ready,
   };
 };

@@ -1324,32 +1324,6 @@ export const addTransactionFilterMembership = (
   return filters;
 };
 
-export const withoutTransactionFilterMembership = (
-  filters: TransactionFilters,
-  field: TransactionFilterMembershipField,
-): TransactionFilters => {
-  const rows = transactionFilterRows(filters);
-  if (!rows) return filters;
-  const hasMembership = rows.some((row) =>
-    row.chips.some(
-      (chip) => chip.kind === "membership" && chip.field === field,
-    ),
-  );
-  if (!hasMembership) return filters;
-  const nextRows = rows.map((row) => ({
-    chips: row.chips.filter(
-      (chip) => chip.kind !== "membership" || chip.field !== field,
-    ),
-  }));
-  const removedWholeAlternative = rows.some(
-    (row, index) => row.chips.length > 0 && nextRows[index]!.chips.length === 0,
-  );
-  return withTransactionFilterRows(
-    filters,
-    removedWholeAlternative ? [{ chips: [] }] : nextRows,
-  );
-};
-
 export interface InitiatedRange {
   readonly from: string;
   readonly to: string;
@@ -1383,7 +1357,6 @@ export const addRequiredTransactionFilterMembership = (
   filters: TransactionFilters,
   field: "account" | "category" | "member" | "tag",
   name: string,
-  entityId = false,
   scoped = false,
 ): TransactionFilters => {
   const value = scoped ? `${name}:*` : name;
@@ -1392,7 +1365,6 @@ export const addRequiredTransactionFilterMembership = (
     kind: "membership",
     mode: "any",
     values: [value],
-    ...(entityId ? { entityIdValues: [value] } : {}),
     ...(scoped ? { scopedValues: [value] } : {}),
   } as const;
   const rows = transactionFilterRows(filters);
@@ -1406,7 +1378,7 @@ export const addRequiredTransactionFilterMembership = (
             chip.field === field &&
             chip.mode !== "none" &&
             chip.values.includes(value) &&
-            (chip.entityIdValues?.includes(value) ?? false) === entityId &&
+            !chip.entityIdValues?.includes(value) &&
             (chip.scopedValues?.includes(value) ?? false) === scoped &&
             (chip.mode === "all" || chip.values.length === 1),
         );
@@ -1419,6 +1391,6 @@ export const addRequiredTransactionFilterMembership = (
   if (!filters.expression) return filters;
   return withTransactionFilterExpression(filters, {
     kind: "and",
-    terms: [filters.expression, term(field, ":", value, scoped, entityId)],
+    terms: [filters.expression, term(field, ":", value, scoped)],
   });
 };

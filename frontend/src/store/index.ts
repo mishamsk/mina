@@ -146,7 +146,6 @@ export type {
   LedgerLookupsSnapshot,
 } from "./transactions";
 export {
-  clearLedgerLookupsLoading,
   getTransactionsSnapshot,
   invalidateFeaturedBalances,
   setFeaturedBalances,

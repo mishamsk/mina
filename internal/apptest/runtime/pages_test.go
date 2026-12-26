@@ -181,7 +181,6 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "null field", body: widget("flow_report", `{"grain":null}`), fragment: "widgets[0].config.grain"},
 		{name: "non-empty empty config", body: widget("balances", `{"x":1}`), fragment: "widgets[0].config.x"},
 		{name: "unsupported kind", body: widget("unknown_widget", `{}`), fragment: `widgets[0].kind: unsupported widget kind "unknown_widget"`},
-		{name: "full transactions form", body: widget("transactions", `{"form":"full"}`), fragment: "widgets[0].config"},
 		{name: "preview limit above eight", body: widget("transactions", `{"form":"preview","limit":9}`), fragment: "widgets[0].config.limit"},
 		{name: "filter syntax", body: widget("transactions", `{"form":"preview","limit":3,"filter":"category:"}`), fragment: "widgets[0].config.filter"},
 		{name: "missing filter ID", body: widget("transactions", `{"form":"preview","limit":3,"filter":"account:#999"}`), fragment: "widgets[0].config.filter: account #999 is not active"},

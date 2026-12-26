@@ -217,6 +217,7 @@ const createSearchSpend = async (
   memo: string,
   amount = "12.34",
   member?: MemberFixture,
+  initiatedDate = "2026-05-31",
 ): Promise<TransactionFixture> => {
   const [accounts, categories] = await Promise.all([
     listFixtures<AccountFixture>(page, "/api/accounts", "accounts"),
@@ -233,7 +234,7 @@ const createSearchSpend = async (
       currency: "USD",
       funding_account_id: fundingAccount.account_id,
       member_id: member?.member_id,
-      initiated_date: "2026-05-31",
+      initiated_date: initiatedDate,
       memo,
     },
   });

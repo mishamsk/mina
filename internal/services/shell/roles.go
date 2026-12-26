@@ -12,9 +12,10 @@ import (
 
 const pageRoles = "page-roles"
 
-// role is one system link and the built-in page that serves it by default.
-// An entity role needs its URL scope. Other roles open without an entity from
-// the address and require an unbound editor when they name one.
+// role is one system link, the built-in page that serves it by default, and
+// what any page must hold to serve it. An entity role needs its URL scope.
+// Other roles open without an entity from the address and require an unbound
+// editor when they name one.
 type role struct {
 	name   string
 	page   string

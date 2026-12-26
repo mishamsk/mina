@@ -95,8 +95,11 @@ func TestBuiltinPagesRoundTripAsFrozenOverrides(t *testing.T) {
 func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 	client := apptest.New(t)
 	client.Scenario().Category("Food:Groceries")
+	client.Scenario().Member("Alex")
 
 	for _, definition := range []string{
+		`{"id":"overview","title":"Overview","primary_widget":"accounts","widgets":[{"id":"accounts","kind":"account_list","config":{}}]}`,
+		`{"id":"overview","title":"Overview","primary_widget":"browser","widgets":[{"id":"browser","kind":"transactions","config":{"form":"full"}}]}`,
 		`{"id":"accounts","title":"Owned and party","primary_widget":"list","widgets":[{"id":"list","kind":"account_list","config":{"account_type":["owned","party"],"hide_zero_balances":true,"q":""}}]}`,
 		`{"id":"categories","title":"Categories","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","width":"full","config":{"economic_intent":"expense","include_hidden":false}}]}`,
 		`{"id":"transactions","title":"Review","primary_widget":"browser","widgets":[{"id":"browser","kind":"transactions","config":{"form":"full","filter":"not category:* and initiated>=-29d","transaction_class":[],"search":"","sort":"updated_at","sort_dir":"asc"}}]}`,
@@ -107,6 +110,7 @@ func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 		`{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"recent","widgets":[{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":3}},{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"breakdown":"categories"}}]}`,
 		`{"id":"tag_group","title":"Tag group","scope":{"source":"url","entity_kind":"tag","scope_kind":"group"},"primary_widget":"recent","widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"grain":"year","trend":"rolling_sum"}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 		`{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"tag:*","sort":"created_at"}}]}`,
+		`{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
 	} {
 		var page struct {
 			ID string `json:"id"`
@@ -115,7 +119,11 @@ func TestNativePageOverridesKeepAuthoredConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 		putPage(t, client, page.ID, definition)
-		requireDefinition(t, "read "+page.ID, getPage(t, client, page.ID, nil).Definition, definition)
+		stored := getPage(t, client, page.ID, nil)
+		requireDefinition(t, "read "+page.ID, stored.Definition, definition)
+		if len(stored.Notices) != 0 {
+			t.Fatalf("%s notices = %+v, want none", page.ID, stored.Notices)
+		}
 	}
 }
 
@@ -141,7 +149,6 @@ func TestBuiltInPagesTakeWhatCustomPagesTake(t *testing.T) {
 func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing.T) {
 	client := apptest.New(t)
 	ctx := context.Background()
-	client.Scenario().Member("Alex")
 	client.Scenario().Category("Food:Groceries")
 
 	for _, testCase := range []struct {
@@ -155,17 +162,6 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			id:       "category",
 			body:     `{"id":"category","title":"Category","scope":{"source":"url","entity_kind":"category","scope_kind":"leaf"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{"include_category_path":["Food"]}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`,
 			fragment: "widgets[0].config.include_category_path",
-		}, {
-			name:     "misplaced editor",
-			id:       "overview",
-			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"accounts","kind":"account_list","config":{}}]}`,
-			fragment: `widgets[0].config.read_only: must be true on page "overview"`,
-		},
-		{
-			name:     "wrong primary list",
-			id:       "accounts",
-			body:     `{"id":"accounts","title":"Accounts","primary_widget":"list","widgets":[{"id":"list","kind":"category_list","config":{}}]}`,
-			fragment: `widgets[0].config.read_only: must be true on page "accounts"`,
 		},
 		{
 			name:     "second editor",
@@ -174,22 +170,10 @@ func TestNativePageCompositionRejectsMisplacedWidgetsAndSecondEditors(t *testing
 			fragment: "widgets[1]: is a second editable widget",
 		},
 		{
-			name:     "full browser on a dashboard",
-			id:       "overview",
-			body:     `{"id":"overview","title":"Overview","widgets":[{"id":"browser","kind":"transactions","config":{"form":"full"}}]}`,
-			fragment: "widgets[0].config.form",
-		},
-		{
 			name:     "non-primary full browser",
 			id:       "transactions",
 			body:     `{"id":"transactions","title":"Transactions","widgets":[{"id":"list","kind":"transactions","config":{"form":"full"}}]}`,
 			fragment: "primary_widget",
-		},
-		{
-			name:     "member term on the member template",
-			id:       "member",
-			body:     `{"id":"member","title":"Member","scope":{"source":"url","entity_kind":"member","scope_kind":"leaf"},"primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":{"source":"shell"},"config":{"form":"full","filter":"member:Alex or tag:*"}}]}`,
-			fragment: "widgets[0].config.filter: must not name a member when the browser is bound to a member",
 		},
 		{
 			name:     "category leaf by categories",

@@ -282,28 +282,25 @@ export const TransactionsWidget = ({
   const resolved = useBoundScope(props.scope);
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (props.scope && !resolved) return null;
+  // A paged table's rows, selection and pending work belong to one entity.
+  const entity = JSON.stringify(resolved);
   if (config.form === "browse")
     return (
       <BrowseTransactionsWidget
-        key={JSON.stringify(resolved)}
+        key={entity}
         config={config}
         resolved={resolved}
         {...props}
       />
     );
-  if (config.form === "full") {
-    const memberId =
-      resolved?.entity_kind === "member" && resolved.scope_kind === "leaf"
-        ? resolved.id
-        : undefined;
-    return props.scope && memberId === undefined ? null : (
+  if (config.form === "full")
+    return (
       <TransactionsBrowserWidget
+        key={entity}
         config={config}
-        memberId={memberId}
-        pageRead={props.pageRead}
-        widgetId={props.widgetId}
+        resolved={resolved}
+        {...props}
       />
     );
-  }
   return <TransactionsPreview config={config} resolved={resolved} {...props} />;
 };

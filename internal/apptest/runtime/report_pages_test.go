@@ -45,7 +45,7 @@ func TestTablePreviewWithAnAccountAndFilter(t *testing.T) {
 	})
 }
 
-func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing.T) {
+func TestTagPageTakesMoreBoundReportsAndPreviewsBesideOtherWidgets(t *testing.T) {
 	client := apptest.New(t)
 	tag := func(primary string, widgets ...string) string {
 		return `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"primary_widget":"` + primary + `","widgets":[` + strings.Join(widgets, ",") + `]}`
@@ -57,19 +57,18 @@ func TestTagPageTakesMoreBoundReportsAndPreviewsBesideReadOnlyWidgets(t *testing
 		older   = `{"id":"older","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":4,"style":"table"}}`
 		balance = `{"id":"balances","kind":"balances","config":{}}`
 	)
-	for _, primary := range []string{"recent", "older"} {
-		definition := tag(primary, flow, recent, balance, yearly, older)
+	for _, definition := range []string{
+		tag("recent", flow, recent, balance, yearly, older),
+		tag("older", flow, recent, balance, yearly, older),
+		tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`),
+	} {
 		putPage(t, client, "tag", definition)
 		stored := getPage(t, client, "tag", nil)
-		requireDefinition(t, "tag page with two reports and two previews, primary "+primary, stored.Definition, definition)
+		requireDefinition(t, "tag page", stored.Definition, definition)
 		if len(stored.Notices) != 0 {
 			t.Fatalf("notices = %+v, want none", stored.Notices)
 		}
 	}
-
-	requireRejections(t, client, "tag", []rejection{
-		{name: "editor", body: tag("list", flow, recent, `{"id":"list","kind":"tag_list","config":{}}`), fragment: `widgets[2].config.read_only: must be true on page "tag"`},
-	})
 }
 
 type rejection struct{ name, body, fragment string }

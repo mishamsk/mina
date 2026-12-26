@@ -95,7 +95,6 @@ func TestPageScopesRejectIncompatibleAndUnresolvedBindings(t *testing.T) {
 		{name: "fixed balances", body: page("", `{"id":"w","kind":"balances","scope":`+fixedFood+`,"config":{}}`), fragment: "widgets[0].scope: balances cannot take a fixed category scope"},
 		{name: "unresolved page scope ID", body: page(`{"source":"fixed","entity_kind":"category","scope_kind":"leaf","id":999}`, preview(`{"source":"shell"}`)), fragment: "scope.id: category #999 is not active"},
 		{name: "unpopulated widget scope path", body: page("", preview(`{"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Errands"}`)), fragment: `widgets[0].scope.path: tag path "Errands" has no active tag at or under it`},
-		{name: "binding on a list page", id: "transactions", body: `{"id":"transactions","title":"Transactions","primary_widget":"list","widgets":[{"id":"list","kind":"transactions","scope":` + fixedFood + `,"config":{"form":"full"}}]}`, fragment: "widgets[0].scope: a full transactions browser cannot take a fixed category scope"},
 		{name: "fixed shell on a detail page", id: "tag", body: `{"id":"tag","title":"Tag","scope":{"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"},"widgets":[{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"config":{}},{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":8}}]}`, fragment: "widgets[0].scope: flow_report cannot take a fixed tag scope"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {

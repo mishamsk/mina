@@ -44,6 +44,7 @@ import {
   subscribePendingPostedRecurringDefinitionConfirmations,
 } from "@/features/recurring";
 import type { WidgetControls } from "@/features/widget-url";
+import type { ResolvedScope } from "@/models/page-definition";
 import type { TransactionFilters } from "@/models/transaction-filters";
 import {
   getTransactionEditModeSnapshot,
@@ -153,9 +154,9 @@ interface UseTransactionBrowserPageOptions {
   readonly controls: WidgetControls;
   readonly detailKey: string;
   readonly ready: boolean;
-  readonly filterError?: string;
   readonly filters: TransactionFilters;
   readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
+  readonly scope?: ResolvedScope;
   readonly setSearchParams: SetURLSearchParams;
 }
 
@@ -163,9 +164,9 @@ export const useTransactionBrowserPage = ({
   controls,
   detailKey,
   ready,
-  filterError,
   filters,
   position,
+  scope,
   setSearchParams,
 }: UseTransactionBrowserPageOptions) => {
   const { currentParams, params: searchParams, setParamsInPlace } = controls;
@@ -203,15 +204,13 @@ export const useTransactionBrowserPage = ({
     .next().value;
   const { page, pageSize, sort, sortDirection } = position;
   const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
-  const request = filterError
-    ? undefined
-    : transactionListRequest(
-        filters,
-        undefined,
-        position,
-        undefined,
-        anchorDate,
-      );
+  const request = transactionListRequest(
+    filters,
+    scope,
+    position,
+    undefined,
+    anchorDate,
+  );
   const {
     cancelDateJump,
     dateJumpAnchor,
@@ -224,7 +223,7 @@ export const useTransactionBrowserPage = ({
     setDateJumpValue,
   } = useTransactionDateJump({
     anchorDate,
-    blocked: !ready || Boolean(filterError) || editMode,
+    blocked: !ready || !request || editMode,
     canChangeList,
     controls,
     locationKey: listKey,
@@ -327,7 +326,7 @@ export const useTransactionBrowserPage = ({
   const unsafeRows =
     snapshot && snapshot.generation < (withheld.get(snapshot.key) ?? 0);
   const displayedSnapshot =
-    filterError || lookups.errorMessage || unsafeRows ? undefined : snapshot;
+    !request || lookups.errorMessage || unsafeRows ? undefined : snapshot;
   const errorMessage =
     lookups.errorMessage ??
     (displayedSnapshot ? undefined : pageResource.errorMessage);
@@ -463,7 +462,7 @@ export const useTransactionBrowserPage = ({
         ? "Could not load the accounting date for paging"
         : "Loading the accounting date for paging";
   const loading =
-    Boolean(anchorDate && !filterError && !anchor) ||
+    Boolean(anchorDate && request && !anchor) ||
     (pageResource.loading && (!matching || !displayedSnapshot)) ||
     dateJumpLoading ||
     (Boolean(transactions) && !lookups.snapshot);
@@ -1205,6 +1204,7 @@ export const useTransactionBrowserPage = ({
     detail,
     dismissNotice,
     errorMessage,
+    filterError: pageResource.filterError,
     jumpToNextDate: (trigger: HTMLButtonElement) =>
       jumpToAdjacentDate(1, trigger),
     jumpToCurrentDate: jumpToToday,

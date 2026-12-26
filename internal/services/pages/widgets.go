@@ -64,8 +64,8 @@ var widgetKinds = map[string]*widgetKind{
 	"transactions": {
 		forms: map[string]*widgetKind{
 			"full": {
-				decode: decodeTransactionsFullConfig, takes: tableFields, label: "a full transactions browser",
-				editor: true, binds: []string{entityMember},
+				decode: decodePagedTransactionsConfig, takes: tableFields, label: "a full transactions browser",
+				editor: true, binds: transactionBindings,
 			},
 			"browse": {
 				decode: decodePagedTransactionsConfig, takes: slices.Concat(tableFields, []string{"reads"}), label: "a transactions browse table",
@@ -425,18 +425,6 @@ func (o object) flagsAndSearch(flags ...string) error {
 	}
 	_, err := o.text("q", false)
 	return err
-}
-
-func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
-	decoded, err := decodePagedTransactionsConfig(config, scope, now)
-	if err == nil && scope != nil {
-		for _, ref := range decoded.references() {
-			if ref.kind == referenceMember {
-				return nil, invalid(config.field("filter"), "must not name a member when the browser is bound to a member")
-			}
-		}
-	}
-	return decoded, err
 }
 
 func decodePagedTransactionsConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {

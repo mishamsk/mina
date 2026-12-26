@@ -65,7 +65,6 @@ export const useTransactionChips = (
   list?: {
     filters: TransactionFilters;
     actions: TransactionListActions;
-    refusesMember?: boolean;
     range?: InitiatedRange;
   },
 ) => {
@@ -143,10 +142,9 @@ export const useTransactionChips = (
       onFilterCategory: enabled
         ? (id: number) => void activate("category", id)
         : undefined,
-      onFilterMember:
-        enabled && !local?.refusesMember
-          ? (id: number) => void activate("member", id)
-          : undefined,
+      onFilterMember: enabled
+        ? (id: number) => void activate("member", id)
+        : undefined,
       onFilterTag: enabled
         ? (id: number) => void activate("tag", id)
         : undefined,
@@ -309,7 +307,6 @@ export const useBoundEntity = (
           filters,
           entity.entity_kind,
           entity.name,
-          false,
           entity.scope_kind === "group",
         )
       : filters,
