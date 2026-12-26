@@ -188,6 +188,16 @@ const ResetList = ({ onReset }: { readonly onReset: () => void }) => {
 const captionCodeClassName =
   "font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]";
 
+/** While a paged table keeps an earlier list's rows on screen, its caption keeps describing that list. */
+export const useDescribedFilters = (
+  filters: TransactionFilters,
+  rowsKept: boolean,
+) => {
+  const [described, setDescribed] = useState(filters);
+  if (!rowsKept && described !== filters) setDescribed(filters);
+  return rowsKept ? described : filters;
+};
+
 /**
  * The line above a transactions table's rows: which rows they are, then Reset list and the Edit controls of a full
  * browser when given them. A table with a filter bar passes no filters, because its bar shows them.
@@ -196,7 +206,6 @@ export const TransactionsCaption = ({
   edit,
   entity,
   filters,
-  kept = false,
   limit,
   onReset,
   range,
@@ -204,16 +213,12 @@ export const TransactionsCaption = ({
   readonly edit?: ReactNode;
   readonly entity?: ResolvedScope & { readonly name: string | undefined };
   readonly filters?: TransactionFilters;
-  /** The rows on screen are an earlier list's, so the caption keeps describing that one. */
-  readonly kept?: boolean;
   /** Only a preview has one. */
   readonly limit?: number;
   readonly onReset?: () => void;
   readonly range?: InitiatedRange;
 }) => {
-  const [described, setDescribed] = useState(filters);
-  if (!kept && described !== filters) setDescribed(filters);
-  const { classes = [], filterText, search } = described ?? {};
+  const { classes = [], filterText, search } = filters ?? {};
   const caption =
     entity || range || filterText || search || classes.length > 0 ? (
       <p
@@ -248,7 +253,8 @@ export const TransactionsCaption = ({
           : null}
       </p>
     ) : null;
-  if (!onReset && !edit) return caption;
+  const actions = Boolean(onReset || edit);
+  if (!caption && !actions) return null;
   return (
     <div
       className={cn(
@@ -258,10 +264,12 @@ export const TransactionsCaption = ({
       )}
     >
       {caption}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-        {onReset ? <ResetList onReset={onReset} /> : null}
-        {edit ? <MobileTableControls>{edit}</MobileTableControls> : null}
-      </div>
+      {actions ? (
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
+          {onReset ? <ResetList onReset={onReset} /> : null}
+          {edit ? <MobileTableControls>{edit}</MobileTableControls> : null}
+        </div>
+      ) : null}
     </div>
   );
 };

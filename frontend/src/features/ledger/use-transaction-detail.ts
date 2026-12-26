@@ -16,11 +16,9 @@ import {
   restoreOverlayOpener,
   WidgetIdContext,
 } from "@/features/overlay-focus";
+import { transactionDetailParams } from "@/features/widget-url";
 
-import {
-  readLiveSearchParams,
-  transactionDetailParams,
-} from "./transaction-page-position";
+import { readLiveSearchParams } from "./transaction-page-position";
 
 const parseOptionalPositiveInteger = (
   value: string | null,
