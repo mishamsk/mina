@@ -8,6 +8,7 @@ import { WidgetReadsContext } from "@/features/period-control";
 import {
   ControlsTargetContext,
   ControlsTargetsContext,
+  NamesControlsContext,
   useControlsTargets,
   WidgetSwitchesContext,
 } from "@/features/widget-frame";
@@ -156,7 +157,11 @@ const HostedWidget = ({
       {widgetNotices.length > 0 ? (
         <WidgetNotices notices={widgetNotices} />
       ) : null}
-      <WidgetIdContext value={widget.id}>{rendered}</WidgetIdContext>
+      <WidgetIdContext value={widget.id}>
+        <NamesControlsContext value={widget.controls !== undefined}>
+          {rendered}
+        </NamesControlsContext>
+      </WidgetIdContext>
     </div>
   );
 };

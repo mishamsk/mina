@@ -82,90 +82,19 @@ export const transactionToolbarProps = (
   onSortDirectionChange: actions.onSortDirectionChange,
 });
 
-interface TransactionBrowserToolbarProps {
-  readonly bare: boolean;
+export interface TransactionEditControlsProps {
+  readonly amountSavePending: boolean;
+  readonly editMode: boolean;
+  readonly onClearSelection: () => void;
+  readonly onSelectPage: () => void;
+  readonly onSetEditMode: (enabled: boolean) => void;
   readonly ready: boolean;
-  readonly amountDisplayMode: TransactionAmountDisplayMode;
-  readonly amountSavePending?: boolean;
-  readonly editMode?: boolean;
-  readonly dateJumpLoading?: boolean;
-  readonly dateJumpEnabled?: boolean;
-  readonly dateJumpError?: string;
-  readonly dateJumpValue?: string;
-  readonly extraControls?: ReactNode;
-  readonly filterControls: ReactNode;
-  readonly filterError?: string;
-  readonly hasActiveFilterChips: boolean;
-  readonly filters: TransactionFilters;
-  readonly idPrefix: string;
-  readonly onClearFilterChips: () => void;
-  readonly onClearSelection?: () => void;
-  readonly onDateJumpNext?: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpPrevious?: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpToday?: (trigger: HTMLButtonElement) => void;
-  readonly onDateJumpValueChange?: (value: string) => void;
-  readonly onSelectPage?: () => void;
-  readonly onSearchChange: (value: string) => void;
-  readonly onSetEditMode?: (enabled: boolean) => void;
-  readonly onSortChange: (sort: TransactionSort) => void;
-  readonly onSortDirectionChange: (direction: TransactionSortDirection) => void;
-  readonly onToggleAmountDisplayMode: () => void;
-  readonly onTransactionClassesChange: (
-    classes: TransactionFilters["classes"],
-  ) => void;
-  readonly selectableCount?: number;
-  readonly selectedCount?: number;
-  readonly sort: TransactionSort;
-  readonly sortDirection: TransactionSortDirection;
+  readonly selectableCount: number;
+  readonly selectedCount: number;
 }
 
-export const TransactionBrowserToolbar = ({
-  ready,
-  bare,
-  amountDisplayMode,
-  amountSavePending,
-  editMode,
-  dateJumpLoading,
-  dateJumpEnabled: dateSortEnabled,
-  dateJumpError,
-  filterError,
-  dateJumpValue,
-  extraControls,
-  filterControls,
-  hasActiveFilterChips,
-  filters,
-  idPrefix,
-  onClearFilterChips,
-  onClearSelection,
-  onDateJumpNext,
-  onDateJumpPrevious,
-  onDateJumpToday,
-  onDateJumpValueChange,
-  onSelectPage,
-  onSearchChange,
-  onSetEditMode,
-  onSortChange,
-  onSortDirectionChange,
-  onToggleAmountDisplayMode,
-  onTransactionClassesChange,
-  selectableCount = 0,
-  selectedCount = 0,
-  sort,
-  sortDirection,
-}: TransactionBrowserToolbarProps) => {
-  const [filterBarOpen, setFilterBarOpen] = useState(false);
-  const [sortPopoverOpen, setSortPopoverOpen] = useState(false);
-  const sortFieldLabel =
-    sort === "initiated_date"
-      ? "Date"
-      : sort === "created_at"
-        ? "Created"
-        : "Updated";
-  const classFilterLabel =
-    filters.classes.length === 0
-      ? "All classes"
-      : filters.classes.map(transactionClassLabel).join(", ");
-  const pendingProps = ready
+const pendingButtonProps = (ready: boolean) =>
+  ready
     ? {}
     : {
         "aria-disabled": true,
@@ -174,71 +103,38 @@ export const TransactionBrowserToolbar = ({
           event.stopPropagation();
         },
       };
-  const dateJumpDisabledReason = !ready
-    ? transactionDefaultsLoadingLabel
-    : (filterError ??
-      (!dateSortEnabled
-        ? "Date jumping requires Date sorting with newest first"
-        : dateJumpLoading
-          ? "A date jump is in progress"
-          : null));
-  const dateJumpDisabled = dateJumpDisabledReason !== null;
+
+/** The Edit mode button, or in Edit mode the header that takes its place, with focus handed from one to the other. */
+const useEditControls = (edit: TransactionEditControlsProps | undefined) => {
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
-  const classTriggerRef = useRef<HTMLButtonElement>(null);
-  const sortTriggerRef = useRef<HTMLButtonElement>(null);
-  const sortOutsideFocusTargetRef = useRef<HTMLElement>(null);
-  const restoreSortTriggerFocusRef = useRef(true);
+  const editMode = edit?.editMode;
   const previousEditModeRef = useRef(editMode);
-  const showFilterBar = !editMode && (filterBarOpen || hasActiveFilterChips);
+  useLayoutEffect(() => {
+    if (previousEditModeRef.current === editMode) return;
+    previousEditModeRef.current = editMode;
+    const frame = window.requestAnimationFrame(() => {
+      (editMode
+        ? (selectPageButtonRef.current ?? doneButtonRef.current)
+        : editModeButtonRef.current
+      )?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [editMode]);
   const clearSelectionAndRestoreFocus = () => {
-    onClearSelection?.();
+    edit?.onClearSelection();
     window.requestAnimationFrame(() => {
       doneButtonRef.current?.focus({ preventScroll: true });
     });
   };
 
-  useLayoutEffect(() => {
-    const previousEditMode = previousEditModeRef.current;
-    previousEditModeRef.current = editMode;
-    if (previousEditMode === editMode) return;
-    if (editMode) {
-      const frame = window.requestAnimationFrame(() => {
-        setFilterBarOpen(false);
-        (selectPageButtonRef.current ?? doneButtonRef.current)?.focus({
-          preventScroll: true,
-        });
-      });
-      return () => {
-        window.cancelAnimationFrame(frame);
-      };
-    }
-
-    if (previousEditMode) {
-      const frame = window.requestAnimationFrame(() => {
-        if (hasActiveFilterChips) setFilterBarOpen(true);
-        editModeButtonRef.current?.focus({ preventScroll: true });
-      });
-      return () => {
-        window.cancelAnimationFrame(frame);
-      };
-    }
-  }, [editMode, hasActiveFilterChips]);
-
-  useLayoutEffect(() => {
-    if (!hasActiveFilterChips) return;
-    const frame = window.requestAnimationFrame(() => {
-      setFilterBarOpen(true);
-    });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [hasActiveFilterChips]);
-
-  return (
-    <div className="flex flex-col gap-3">
-      {editMode ? (
+  if (!edit) return {};
+  if (edit.editMode)
+    return {
+      header: (
         <div
           data-transaction-browser-edit-controls
           data-testid="transaction-browser-edit-mode-header"
@@ -252,10 +148,10 @@ export const TransactionBrowserToolbar = ({
             aria-live="polite"
           >
             <span
-              key={selectedCount}
+              key={edit.selectedCount}
               className="inline-block animate-[score-pop_150ms_steps(2)] motion-reduce:animate-none"
             >
-              {selectedCount}
+              {edit.selectedCount}
             </span>{" "}
             selected
           </span>
@@ -264,7 +160,7 @@ export const TransactionBrowserToolbar = ({
             asChild
             hoverOnly
             label={
-              selectableCount > 0
+              edit.selectableCount > 0
                 ? "Select page · Cmd/Ctrl+A (outside text fields, in the transaction table or dock)"
                 : "No selectable transactions on this page"
             }
@@ -274,14 +170,14 @@ export const TransactionBrowserToolbar = ({
               type="button"
               variant="outline"
               size="sm"
-              aria-disabled={selectableCount === 0 || undefined}
-              onClick={selectableCount > 0 ? onSelectPage : undefined}
+              aria-disabled={edit.selectableCount === 0 || undefined}
+              onClick={edit.selectableCount > 0 ? edit.onSelectPage : undefined}
             >
               <Check aria-hidden="true" />
               Select page
             </Button>
           </AppTooltip>
-          {selectedCount > 0 ? (
+          {edit.selectedCount > 0 ? (
             <AppTooltip
               asChild
               hoverOnly
@@ -301,11 +197,11 @@ export const TransactionBrowserToolbar = ({
           <AppTooltip
             className="ml-auto"
             label={
-              amountSavePending
+              edit.amountSavePending
                 ? "Exit after the amount update finishes"
                 : "Done · Esc after closing the dock editor and clearing selection"
             }
-            hoverOnly={!amountSavePending}
+            hoverOnly={!edit.amountSavePending}
             focusable={false}
           >
             <Button
@@ -314,14 +210,162 @@ export const TransactionBrowserToolbar = ({
               size="sm"
               data-edit-mode-done
               onClick={() => {
-                onSetEditMode?.(false);
+                edit.onSetEditMode(false);
               }}
             >
               Done
             </Button>
           </AppTooltip>
         </div>
-      ) : (
+      ),
+    };
+  return {
+    button: (
+      <AppTooltip
+        asChild
+        disabled={edit.ready}
+        label={transactionDefaultsLoadingLabel}
+      >
+        <Button
+          ref={editModeButtonRef}
+          {...pendingButtonProps(edit.ready)}
+          type="button"
+          variant="outline"
+          size="lg"
+          aria-pressed="false"
+          onClick={() => edit.onSetEditMode(true)}
+        >
+          <Check aria-hidden="true" />
+          Edit mode
+        </Button>
+      </AppTooltip>
+    ),
+  };
+};
+
+/** The Edit controls of a full browser that names no controls widget, apart from any search and filter row. */
+export const TransactionEditControls = (
+  props: TransactionEditControlsProps,
+) => {
+  const { button, header } = useEditControls(props);
+  return header ?? button;
+};
+
+interface TransactionBrowserToolbarProps {
+  readonly bare: boolean;
+  readonly ready: boolean;
+  readonly amountDisplayMode: TransactionAmountDisplayMode;
+  readonly dateJumpLoading?: boolean;
+  readonly dateJumpEnabled?: boolean;
+  readonly dateJumpError?: string;
+  readonly dateJumpValue?: string;
+  /** Only a table that writes offers Edit mode. */
+  readonly editControls?: TransactionEditControlsProps;
+  readonly extraControls?: ReactNode;
+  readonly filterControls: ReactNode;
+  readonly filterError?: string;
+  readonly hasActiveFilterChips: boolean;
+  readonly filters: TransactionFilters;
+  readonly idPrefix: string;
+  readonly onClearFilterChips: () => void;
+  readonly onDateJumpNext?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpPrevious?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpToday?: (trigger: HTMLButtonElement) => void;
+  readonly onDateJumpValueChange?: (value: string) => void;
+  readonly onSearchChange: (value: string) => void;
+  readonly onSortChange: (sort: TransactionSort) => void;
+  readonly onSortDirectionChange: (direction: TransactionSortDirection) => void;
+  readonly onToggleAmountDisplayMode: () => void;
+  readonly onTransactionClassesChange: (
+    classes: TransactionFilters["classes"],
+  ) => void;
+  readonly sort: TransactionSort;
+  readonly sortDirection: TransactionSortDirection;
+}
+
+export const TransactionBrowserToolbar = ({
+  ready,
+  bare,
+  amountDisplayMode,
+  dateJumpLoading,
+  dateJumpEnabled: dateSortEnabled,
+  dateJumpError,
+  filterError,
+  dateJumpValue,
+  editControls,
+  extraControls,
+  filterControls,
+  hasActiveFilterChips,
+  filters,
+  idPrefix,
+  onClearFilterChips,
+  onDateJumpNext,
+  onDateJumpPrevious,
+  onDateJumpToday,
+  onDateJumpValueChange,
+  onSearchChange,
+  onSortChange,
+  onSortDirectionChange,
+  onToggleAmountDisplayMode,
+  onTransactionClassesChange,
+  sort,
+  sortDirection,
+}: TransactionBrowserToolbarProps) => {
+  const [filterBarOpen, setFilterBarOpen] = useState(false);
+  const [sortPopoverOpen, setSortPopoverOpen] = useState(false);
+  const sortFieldLabel =
+    sort === "initiated_date"
+      ? "Date"
+      : sort === "created_at"
+        ? "Created"
+        : "Updated";
+  const classFilterLabel =
+    filters.classes.length === 0
+      ? "All classes"
+      : filters.classes.map(transactionClassLabel).join(", ");
+  const pendingProps = pendingButtonProps(ready);
+  const dateJumpDisabledReason = !ready
+    ? transactionDefaultsLoadingLabel
+    : (filterError ??
+      (!dateSortEnabled
+        ? "Date jumping requires Date sorting with newest first"
+        : dateJumpLoading
+          ? "A date jump is in progress"
+          : null));
+  const dateJumpDisabled = dateJumpDisabledReason !== null;
+  const edit = useEditControls(editControls);
+  const editMode = edit.header !== undefined;
+  const classTriggerRef = useRef<HTMLButtonElement>(null);
+  const sortTriggerRef = useRef<HTMLButtonElement>(null);
+  const sortOutsideFocusTargetRef = useRef<HTMLElement>(null);
+  const restoreSortTriggerFocusRef = useRef(true);
+  const previousEditModeRef = useRef(editMode);
+  const showFilterBar = !editMode && (filterBarOpen || hasActiveFilterChips);
+
+  useLayoutEffect(() => {
+    if (previousEditModeRef.current === editMode) return;
+    previousEditModeRef.current = editMode;
+    const frame = window.requestAnimationFrame(() => {
+      setFilterBarOpen(!editMode && hasActiveFilterChips);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [editMode, hasActiveFilterChips]);
+
+  useLayoutEffect(() => {
+    if (!hasActiveFilterChips) return;
+    const frame = window.requestAnimationFrame(() => {
+      setFilterBarOpen(true);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [hasActiveFilterChips]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {edit.header ?? (
         <div
           data-testid="transaction-browser-toolbar-row"
           className="flex animate-[toolbar-mode-swap_120ms_steps(2)] flex-wrap items-end gap-3 motion-reduce:animate-none"
@@ -677,26 +721,7 @@ export const TransactionBrowserToolbar = ({
                 )}
               </Button>
             </AppTooltip>
-            {onSetEditMode ? (
-              <AppTooltip
-                asChild
-                disabled={ready}
-                label={transactionDefaultsLoadingLabel}
-              >
-                <Button
-                  ref={editModeButtonRef}
-                  {...pendingProps}
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  aria-pressed="false"
-                  onClick={() => onSetEditMode(true)}
-                >
-                  <Check aria-hidden="true" />
-                  Edit mode
-                </Button>
-              </AppTooltip>
-            ) : null}
+            {edit.button}
             <AppTooltip
               asChild
               label={

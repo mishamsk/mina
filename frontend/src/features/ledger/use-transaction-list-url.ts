@@ -34,6 +34,11 @@ export const withMemberScope = (
     true,
   );
 
+const filterParams = (filters: TransactionFilters) =>
+  writeTransactionFiltersToSearchParams(new URLSearchParams(), filters, {
+    resetPage: false,
+  }).toString();
+
 /** The answer to one entry's Member read: the Member, not found, or the failed read's API error. */
 interface MemberLookup {
   readonly entry: number;
@@ -116,6 +121,12 @@ export const useTransactionListUrl = (
     [memberId],
   );
   const filters = useMemo(() => readFilters(list), [list, readFilters]);
+  const configured = useMemo(
+    () => readFilters(prefillTransactionListUrl(new URLSearchParams(), config)),
+    [config, readFilters],
+  );
+  // A bare address stands for the configured list until prefill writes it.
+  const intended = list.size === 0 ? configured : filters;
   const position = readTransactionPageFromSearchParams(list);
   const { sort, sortDirection, pageSize } = position;
   const operations = (editor?: {
@@ -127,13 +138,13 @@ export const useTransactionListUrl = (
   }) => {
     const write = (
       next: URLSearchParams,
-      change: "list" | "page" | "resetPage" = "list",
+      change: "list" | "page" | "resetPage" | "reset" = "list",
     ) => {
       if (!ready) return;
       const paging = change === "page";
       if (!paging) {
         editor?.cancelDateJump();
-        next.set("page", "1");
+        if (change !== "reset") next.set("page", "1");
       }
       if (!paging || editor?.historical) next.delete("anchor_date");
       editor?.clearTransactionSelection();
@@ -172,6 +183,10 @@ export const useTransactionListUrl = (
         if (canChange() && readTransactionPageFromSearchParams(next).page !== 1)
           write(next, "resetPage");
       },
+      /** Drops every list parameter, so the table starts again from its configuration. */
+      reset: () => {
+        if (canChange()) write(new URLSearchParams(), "reset");
+      },
       addEntity: (kind: "category" | "tag" | "member", value: string) =>
         updateFilters(
           addTransactionFilterMembership(readFilters(current()), kind, value),
@@ -209,6 +224,8 @@ export const useTransactionListUrl = (
   return {
     operations,
     filters,
+    intended,
+    differs: filterParams(intended) !== filterParams(configured),
     position,
     bare: list.size === 0,
     memberLookup: {

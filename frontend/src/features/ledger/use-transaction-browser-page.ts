@@ -1225,6 +1225,8 @@ export const useTransactionBrowserPage = ({
       : pageResource.errorMessage
         ? pageResource.retry
         : retryAnchor,
+    /** The rows on screen answer an earlier request than the one that loads. */
+    rowsKept: Boolean(displayedSnapshot) && !matching,
     pageStale: pageResource.loading && matching && !unsafeRows,
     extendTransactionSelection,
     selectPageTransactions,
