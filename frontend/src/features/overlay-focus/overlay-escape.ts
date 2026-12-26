@@ -5,7 +5,10 @@ import { widgetIdFor } from "./shortcut-widget";
 const escapeOwnerSelector = `${overlaySelector}, [data-slot='popover-content'], [data-slot='select-content']`;
 
 /** A detail that opens as focus walks the rows leaves focus on its row, which then stands for it. */
-const isSourceOfOpenOverlay = (target: Element): boolean => {
+const isSourceOfAnotherOverlay = (
+  target: Element,
+  own: Element | null,
+): boolean => {
   const row = target.closest<HTMLElement>("[data-focus-row]");
   return (
     row !== null &&
@@ -13,6 +16,7 @@ const isSourceOfOpenOverlay = (target: Element): boolean => {
       document.querySelectorAll<HTMLElement>("[data-focus-row-source]"),
     ).some(
       (overlay) =>
+        overlay !== own &&
         overlay.dataset.focusRowSource === row.dataset.focusRow &&
         widgetIdFor(overlay) === widgetIdFor(row),
     )
@@ -27,4 +31,4 @@ export const escapeBelongsToAnotherOverlay = (
   event.target instanceof Element &&
   !own?.contains(event.target) &&
   (event.target.closest(escapeOwnerSelector) !== null ||
-    isSourceOfOpenOverlay(event.target));
+    isSourceOfAnotherOverlay(event.target, own));

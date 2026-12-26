@@ -787,7 +787,8 @@ export const TransactionEditDock = ({
     <section
       ref={dockRef}
       aria-label="Transaction edit dock"
-      className="bg-card roomy-shell:h-full roomy-shell:overflow-y-auto h-auto min-h-0 overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      // Isolated, so an open picker's layer never lifts it over a detail that covers the dock.
+      className="bg-card roomy-shell:h-full roomy-shell:overflow-y-auto isolate h-auto min-h-0 overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
       data-transaction-browser-edit-controls
       data-testid="transaction-edit-dock"
     >
