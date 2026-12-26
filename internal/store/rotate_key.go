@@ -5,92 +5,42 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
-	"os"
-	"path/filepath"
-	"strings"
+
+	"github.com/mishamsk/mina/internal/services/keyrotation"
 )
 
-// RotationSource identifies a verified encrypted Mina file at preflight.
-type RotationSource struct {
-	path string
-	info os.FileInfo
+// RotationDatabases opens encrypted DuckDB files without application startup or migrations.
+type RotationDatabases struct {
+	CurrentKey          string
+	HTTPFSExtensionPath string
 }
 
-// Path returns the original file to report in batch results.
-func (s *RotationSource) Path() string { return s.path }
-
-// InspectRotationSource checks an absolute local path without opening an app.
-// A nil source with no error carries a reason to skip this file.
-func InspectRotationSource(ctx context.Context, path, current, next string) (*RotationSource, string, error) {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, "", err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, "", errors.New("not a regular file")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, "", err
-	}
-	// DuckDB MainHeader: checksum, magic, storage version, then flags[0].
-	var header [21]byte
-	_, err = io.ReadFull(f, header[:])
-	_ = f.Close()
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return nil, "", err
-	}
-	if string(header[8:12]) != "DUCK" {
-		return nil, "not DuckDB", nil
-	}
-	if err != nil {
-		return nil, "", errors.New("truncated DuckDB header")
-	}
-	if header[20]&1 == 0 {
-		return nil, "plaintext", nil
-	}
-	// DuckDB inserts WAL suffixes before query strings in paths.
-	if strings.Contains(path, "?") {
-		return nil, "", errors.New("unsupported '?' in database path")
-	}
-	if err := checkNoWAL(path); err != nil {
-		return nil, "", err
-	}
-
+// Inspect returns a skip reason for foreign or already rotated databases.
+func (d RotationDatabases) Inspect(ctx context.Context, path, next string) (string, error) {
 	db, err := OpenInMemory(ctx)
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	defer func() { _ = db.Close() }()
 	already := false
-	if !attachRotationSource(ctx, db, path, current) {
+	if !attachRotationSource(ctx, db, path, d.CurrentKey) {
 		if next == "" || !attachRotationSource(ctx, db, path, next) {
-			return nil, "", errors.New("cannot open encrypted database: check the key and stop any writers")
+			return "", errors.New("cannot open encrypted database: check the key and stop any writers")
 		}
 		already = true
 	}
 	ok, err := hasMinaSchema(ctx, db)
 	if err != nil {
-		return nil, "", errors.New("cannot inspect database catalog")
+		return "", errors.New("cannot inspect database catalog")
 	}
 	if !ok {
-		return nil, "not Mina", nil
+		return "not Mina", nil
 	}
 	if already {
-		return nil, "already rotated", nil
+		return "already rotated", nil
 	}
-	return &RotationSource{path: path, info: info}, "", nil
-}
-
-func checkNoWAL(path string) error {
-	for _, suffix := range []string{".wal", ".wal.checkpoint", ".wal.recovery"} {
-		if _, err := os.Lstat(path + suffix); !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("possible write-ahead log %q: recover the database with its current key and stop Mina cleanly, or select completed backups explicitly", path+suffix)
-		}
-	}
-	return nil
+	return "", nil
 }
 
 // DuckDB diagnostics can include the ATTACH statement and its key.
@@ -134,75 +84,33 @@ GROUP BY schema_name HAVING count(*) = 4`)
 	return false, nil
 }
 
-// Rotate holds DuckDB's read lock until the verified copy replaces the original.
-func (s *RotationSource) Rotate(ctx context.Context, current, next, extension string) error {
-	if err := s.checkUnchanged(); err != nil {
-		return err
-	}
+// Open holds a read-only attachment through the caller's file replacement.
+func (d RotationDatabases) Open(ctx context.Context, path, next string) (keyrotation.Source, error) {
 	db, err := OpenInMemory(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = db.Close() }()
-	request := AppDBOpenRequest{Path: s.path, EncryptionKey: next, HTTPFSExtensionPath: extension}
+	request := AppDBOpenRequest{Path: path, EncryptionKey: next, HTTPFSExtensionPath: d.HTTPFSExtensionPath}
 	if err := prepareEncryptedDatabaseSupport(ctx, db, request); err != nil {
-		return errors.New("cannot load httpfs for encrypted writes")
+		_ = db.Close()
+		return nil, errors.New("cannot load httpfs for encrypted writes")
 	}
-	if !attachRotationSource(ctx, db, s.path, current) {
-		return errors.New("cannot reopen source read-only")
+	if !attachRotationSource(ctx, db, path, d.CurrentKey) {
+		_ = db.Close()
+		return nil, errors.New("cannot reopen source read-only")
 	}
-	dir := filepath.Dir(s.path)
-	stage, err := os.MkdirTemp(dir, ".mina-rotate-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.RemoveAll(stage) }()
-	target := filepath.Join(stage, "copy.duckdb")
-	if err := copyForRotation(ctx, db, target, next); err != nil {
-		return err
-	}
-	if err := os.Chmod(target, s.info.Mode().Perm()); err != nil {
-		return err
-	}
-	if err := syncPath(target); err != nil {
-		return err
-	}
-	if err := s.checkUnchanged(); err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if err := os.Rename(target, s.path); err != nil {
-		return err
-	}
-	if err := syncPath(dir); err != nil {
-		return fmt.Errorf("key rotated but directory sync failed: %w", err)
-	}
-	return nil
+	return &rotationSource{db: db, next: next}, nil
 }
 
-func (s *RotationSource) checkUnchanged() error {
-	info, err := os.Lstat(s.path)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(info, s.info) || info.Size() != s.info.Size() || !info.ModTime().Equal(s.info.ModTime()) || info.Mode() != s.info.Mode() {
-		return errors.New("source changed since preflight")
-	}
-	return checkNoWAL(s.path)
+type rotationSource struct {
+	db   *sql.DB
+	next string
 }
 
-func syncPath(path string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	return f.Sync()
-}
+func (s *rotationSource) Close() error { return s.db.Close() }
 
-func copyForRotation(ctx context.Context, db *sql.DB, path, key string) error {
+func (s *rotationSource) CopyTo(ctx context.Context, path string) error {
+	db, key := s.db, s.next
 	attach := "ATTACH " + quoteStringLiteral(path) + " AS rotation_dst"
 	if _, err := db.ExecContext(ctx, attach+attachOptions(false, key)); err != nil {
 		return errors.New("cannot create encrypted copy")
@@ -218,9 +126,6 @@ func copyForRotation(ctx context.Context, db *sql.DB, path, key string) error {
 			}
 			return fmt.Errorf("writing encrypted copy: %w", err)
 		}
-	}
-	if err := checkNoWAL(path); err != nil {
-		return err
 	}
 	if _, err := db.ExecContext(ctx, attach+attachOptions(true, key)); err != nil {
 		return errors.New("cannot reopen copy with replacement key")

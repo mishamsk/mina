@@ -358,9 +358,6 @@ linters:
             - "!internal/runtime/config.go"
             - "!**/internal/runtime/app.go"
             - "!**/internal/runtime/config.go"
-            # Offline rotation owns batch preflight and invokes store file replacement without opening an app.
-            - "!internal/runtime/rotate_key.go"
-            - "!**/internal/runtime/rotate_key.go"
           deny:
             - pkg: github.com/mishamsk/mina/internal/store
               desc: future runtime files needing store access must be added explicitly with a narrow reason instead of broadening all runtime access

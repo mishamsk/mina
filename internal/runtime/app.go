@@ -3,7 +3,9 @@ package runtime
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 	backupfile "github.com/mishamsk/mina/internal/providers/backups/file"
 	"github.com/mishamsk/mina/internal/providers/exchangerates/frankfurter"
 	"github.com/mishamsk/mina/internal/providers/inflation/bls"
+	rotationfile "github.com/mishamsk/mina/internal/providers/keyrotation/file"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
@@ -36,6 +39,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/inflationloading"
+	"github.com/mishamsk/mina/internal/services/keyrotation"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -155,6 +159,37 @@ func newApp(
 	}
 
 	return app, nil
+}
+
+// RotateDatabaseKeys preflights a batch before publishing a generated key or
+// replacing any files. Each successful replacement survives a later failure.
+func RotateDatabaseKeys(ctx context.Context, paths []string, newKeyEnv string, publish func(string) error, report func(string, string)) error {
+	current, err := appconfig.DatabaseEncryptionKeyFromEnvironment()
+	if err != nil {
+		return err
+	}
+	if current == "" {
+		return fmt.Errorf("%s is required", appconfig.DatabaseEncryptionKeyEnvironment)
+	}
+	var next string
+	if newKeyEnv != "" {
+		next = os.Getenv(newKeyEnv)
+		if next == "" || next == current {
+			return errors.New("the replacement key must be set, non-empty and different from the current key")
+		}
+	}
+
+	generate := func() (string, error) {
+		var key [32]byte
+		rand.Read(key[:])
+		value := hex.EncodeToString(key[:])
+		return value, publish(value)
+	}
+	rotation := keyrotation.Service{
+		Files:     &rotationfile.Provider{},
+		Databases: store.RotationDatabases{CurrentKey: current, HTTPFSExtensionPath: bundledHTTPFSExtensionPath},
+	}
+	return rotation.Rotate(ctx, paths, next, generate, report)
 }
 
 // ValidateDatabase opens and validates the selected accounting database without writing to it.

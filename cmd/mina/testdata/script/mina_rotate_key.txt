@@ -2,103 +2,27 @@ mkdir $WORK/home
 env HOME=$WORK/home
 env MINA_FX_AUTO_LOAD_ENABLED=false
 env MINA_INFLATION_AUTO_LOAD_ENABLED=false
-mkdir batch
-rotationfixtures
+rotationkeys
 env MINA_DATABASE_ENCRYPTION_KEY=$OLD_KEY
-exec mina --config-file books.toml client --db primary --yes tags create --json '{"fqn":"Preserved"}'
-exec mina migrate --db primary --schema extra_books --yes
-exec mina db validate --db primary --schema extra_books
-cp primary batch/duplicate
+exec mina migrate --db primary --yes
 duckdbsnapshot $WORK/primary $WORK/before
-duckdbsnapshot $WORK/batch/foreign.duckdb $WORK/foreign-before
-duckdbsnapshot $WORK/batch/plain $WORK/plain-before
-
-# One unreadable file prevents the whole batch from rotating.
-env MINA_DATABASE_ENCRYPTION_KEY=$OTHER_KEY
-exec mina migrate --db different --yes
-env MINA_DATABASE_ENCRYPTION_KEY=$OLD_KEY
-! rotatekey primary different
-stderr 'cannot open encrypted database'
-! rotatekey --new-key-env OLD_KEY primary
-stderr 'different from the current key'
 ! rotatekey --new-key-env UNSET_KEY primary
 stderr 'must be set'
-duckdbsnapshot $WORK/primary $WORK/before
-
-# Discarding the only copy of a generated key must prevent replacement.
 ! rotatekey -discard primary
 stderr 'stdout is discarded'
 duckdbsnapshot $WORK/primary $WORK/before
 
-# Active writers and stale logs must not be replaced.
-exec mina migrate --db different-writer --yes
+# Only a separate process holds a conflicting DuckDB writer lock.
 freeport
-exec mina serve --db different-writer --yes --host 127.0.0.1 --port $PORT --quiet &server&
+exec mina serve --db primary --yes --host 127.0.0.1 --port $PORT --quiet &server&
 httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
-! rotatekey primary different-writer
+! rotatekey primary
 stderr 'cannot open encrypted database'
 kill -INT server
 wait server
-cp batch/notes different-writer.wal
-! rotatekey primary different-writer
-stderr 'write-ahead log'
-duckdbsnapshot $WORK/primary $WORK/before
 
-# A generated key works across custom schemas and an archived, unmigrated database.
-rotatekey primary batch $DUPLICATE $ARCHIVE
-stderr -count=3 'rotated'
-stderr 'not DuckDB'
-stderr 'not Mina'
-stderr 'plaintext'
-duckdbsnapshot $WORK/batch/foreign.duckdb $WORK/foreign-before
-duckdbsnapshot $WORK/batch/plain $WORK/plain-before
-! glob .mina-rotate-*
-! glob batch/.mina-rotate-*
-! exists primary.wal
-! exec mina db validate --db primary --schema books
+rotatekey primary
 env MINA_DATABASE_ENCRYPTION_KEY=$GENERATED_KEY
-exec mina db validate --db primary --schema books
-exec mina db validate --db primary --schema extra_books
-exec mina --config-file books.toml client --db batch/duplicate tags list
-stdout 'Preserved'
-! exec mina db validate --db $ARCHIVE
-stderr 'pending migrations'
-exec mina migrate --db $ARCHIVE --yes
-exec mina db validate --db $ARCHIVE
-
-# Resume with one file already rotated, then retry without rewriting either.
 rotatekey --new-key-env NEXT_KEY primary
-duckdbsnapshot $WORK/primary $WORK/after
-rotatekey --new-key-env NEXT_KEY primary batch/duplicate
-stderr 'already rotated'
-duckdbsnapshot $WORK/batch/duplicate $WORK/duplicate-after
-rotatekey --new-key-env NEXT_KEY primary batch/duplicate
-stderr -count=2 'already rotated'
-duckdbsnapshot $WORK/primary $WORK/after
-duckdbsnapshot $WORK/batch/duplicate $WORK/duplicate-after
 env MINA_DATABASE_ENCRYPTION_KEY=$NEXT_KEY
-exec mina --config-file books.toml client --db primary tags create --json '{"fqn":"After"}'
-exec mina db validate --db batch/duplicate --schema books
-
-# If the second replacement cannot start, the first must be recoverable.
-[!unix] stop
-[!nonroot] stop
-mkdir locked
-cp primary locked/other
-cp primary untouched
-chmod 0500 locked
-! rotatekey -partial primary locked/other untouched
-stderr 'primary": rotated'
-stderr 'untouched": not attempted'
-chmod 0700 locked
-rotatekey --new-key-env GENERATED_KEY primary locked/other untouched
-stderr 'already rotated'
-env MINA_DATABASE_ENCRYPTION_KEY=$GENERATED_KEY
-exec mina db validate --db primary --schema books
-exec mina db validate --db locked/other --schema books
-exec mina db validate --db untouched --schema books
-
--- books.toml --
-schema = "books"
--- batch/notes --
-unrelated file
+exec mina db validate --db primary

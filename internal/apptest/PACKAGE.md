@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- Offline key rotation runs through the runtime entry point on test-owned files. Fixture setup encrypts unchanged migration archives before startup. The harness captures generated secrets privately and checks migration state before startup can change it.
 - Migration fixture clients upgrade an extracted archived database under a deterministic non-UTC DuckDB timezone and complete full database validation before exposing REST behavior.
 - New clients inject a canonical fake clock unless the caller supplies an explicit clock; client time controls are the app-test source of current time and deadline progression.
 - `FakeClock` deadline waits block without real-time polling, wake when fake time reaches their deadline, and release on runtime cancellation.

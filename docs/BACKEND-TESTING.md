@@ -12,9 +12,8 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation.
 - Exercise app behavior through the apptest in-process generated REST client, in-memory DuckDB, and per-test schemas.
 - Use `internal/apptest` for reusable harness code.
 - Obtain the generated REST client from `internal/apptest`.
-- Use the generated REST client for fixture setup, actions, and assertions.
-- Set up fixtures through REST APIs exposed by the client.
-- Assert observable state through REST APIs exposed by the client.
+- Use the generated REST client for application data setup, actions and assertions.
+- For offline administration without a REST operation, exercise the public runtime entry point through `internal/apptest` and verify test-owned file outcomes.
 - Use only in-memory app state and test-owned temp IO.
 - Do not read or write host user cache, config, or data locations.
 - Use the fake clock supplied by `apptest.New` for current time and deadline progression; app-test bodies must not read wall time, wait on real-time deadlines, use host-local time, or generate random or UUID fixtures.
@@ -45,7 +44,7 @@ Add a test-client-only API when at least two tests need the same setup or assert
 - Put it in `internal/apptest`.
 - Name it in user/domain terms.
 - For `app-tests`, compose REST client calls through the apptest in-process generated REST client.
-- Do not run SQL, call services, or call stores from `app-test` helpers.
+- Do not call services or stores from `app-test` helpers. Keep SQL out of client helpers. Only the fixture harness may use DuckDB directly to package encrypted input files before application startup.
 - Do not add one-off helpers for a single test.
 
 If the missing operation is useful to a user or external tool, prefer adding a small user-visible REST API instead of reaching through internals. This can be valid even when tests are the first consumer. Own it as a production API and OpenAPI contract. Do not add fake production APIs that expose raw test hooks or storage details.
