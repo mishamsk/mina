@@ -40,42 +40,47 @@ const list = (fallbackTitle: string, skeleton = table) => ({
   skeleton,
   reserveToolbar: true,
 });
-const placeholders: Record<
-  string,
-  { fallbackTitle: string; skeleton?: ReactNode; reserveToolbar?: boolean }
-> = {
-  overview: { fallbackTitle: "Overview" },
-  transactions: list("Transactions"),
-  recurring: list("Recurring"),
-  accounts: list("Accounts"),
-  categories: list("Categories"),
-  tags: list("Tags", compact),
-  members: list("Members", compact),
-  templates: list("Templates"),
-  account: {
-    fallbackTitle: "Account",
-    skeleton: (
-      <>
-        <AccountHeaderSkeleton />
-        {table}
-      </>
-    ),
-  },
-  account_group: {
-    fallbackTitle: "Account group",
-    skeleton: (
-      <>
-        <GroupSubtotalsSkeleton />
-        {table}
-      </>
-    ),
-  },
-  category: { fallbackTitle: "Category", skeleton: report },
-  category_group: { fallbackTitle: "Category", skeleton: report },
-  tag: { fallbackTitle: "Tag", skeleton: report },
-  tag_group: { fallbackTitle: "Tag", skeleton: report },
-  member: { fallbackTitle: "Member", skeleton: table },
-};
+interface Placeholder {
+  fallbackTitle: string;
+  skeleton?: ReactNode;
+  reserveToolbar?: boolean;
+}
+// A map, because a page id comes from the address and may name an object's inherited property.
+const placeholders = new Map<string, Placeholder>(
+  Object.entries({
+    overview: { fallbackTitle: "Overview" },
+    transactions: list("Transactions"),
+    recurring: list("Recurring"),
+    accounts: list("Accounts"),
+    categories: list("Categories"),
+    tags: list("Tags", compact),
+    members: list("Members", compact),
+    templates: list("Templates"),
+    account: {
+      fallbackTitle: "Account",
+      skeleton: (
+        <>
+          <AccountHeaderSkeleton />
+          {table}
+        </>
+      ),
+    },
+    account_group: {
+      fallbackTitle: "Account group",
+      skeleton: (
+        <>
+          <GroupSubtotalsSkeleton />
+          {table}
+        </>
+      ),
+    },
+    category: { fallbackTitle: "Category", skeleton: report },
+    category_group: { fallbackTitle: "Category", skeleton: report },
+    tag: { fallbackTitle: "Tag", skeleton: report },
+    tag_group: { fallbackTitle: "Tag", skeleton: report },
+    member: { fallbackTitle: "Member", skeleton: table },
+  }),
+);
 
 const focusHeading = (heading: HTMLHeadingElement | null) => {
   if (
@@ -102,7 +107,7 @@ const PageContent = ({
   instanceKey: string;
 }) => {
   const resource = useBrowserPageDefinition(pageRead);
-  const placeholder = placeholders[pageRead.page_id];
+  const placeholder = placeholders.get(pageRead.page_id);
   return (
     <StoredPage
       {...(placeholder ?? custom)}
@@ -153,7 +158,7 @@ export const PageScreen = () => {
       <PageFrame
         key={key}
         title={
-          placeholders[invalidTarget.page_id]?.fallbackTitle ??
+          placeholders.get(invalidTarget.page_id)?.fallbackTitle ??
           custom.fallbackTitle
         }
         titleId="page-title"

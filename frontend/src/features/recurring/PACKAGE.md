@@ -9,9 +9,9 @@
 - Definition rows opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md) and follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); editor activation retains the row opener.
 
 - Definition lists scope row help to the widget. The open editor registers draft-discard help as a panel.
-- The editor's hover-only close hint advertises draft-discard Escape only while idle and yields to modal and compact-toolbar surfaces.
+- The editor's hover-only close hint advertises draft-discard Escape only while idle.
 
-- The editor registers its draft, saved baseline and saving state with the [editor guard](../overlay-focus/PACKAGE.md), so the shell's one discard prompt protects it, while Escape and explicit close discard immediately. Successful writes move the saved baseline; a failed pause/resume remains an unsaved change. A save closes through its latest props, so the shell sees a navigation held during it.
+- The editor registers its draft, saved baseline and saving state with the [editor guard](../overlay-focus/PACKAGE.md), so the shell's one discard prompt protects it, while explicit close and Escape discard immediately. Its one document listener acts on [Escape pressed inside it or with nothing focused](../../../../docs/webui-design.md#layout--structure). Successful writes move the saved baseline; a failed pause/resume remains an unsaved change. A save closes through its latest props, so the shell sees a navigation held during it.
 - The definitions list flexes beneath route and action banners within its `fill` wrapper; every state follows the [fill scroller](../../components/PACKAGE.md), and empty content centers only when it fits.
 - Existing-definition editors link to the shared Transactions browser with direct definition-ID scope; navigation closes the editor after confirming discard when its draft is dirty.
 

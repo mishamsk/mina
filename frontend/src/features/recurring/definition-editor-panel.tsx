@@ -234,6 +234,7 @@ export const DefinitionEditorPanel = ({
   );
   const lookups = useLedgerLookupsResource();
   const panelRef = useRef<HTMLElement | null>(null);
+  const ownFocusRef = useRef<EventTarget | null>(null);
   const [draft, setDraft] = useState<DefinitionDraft>(() =>
     definitionDraft(definition, initialRecords),
   );
@@ -302,6 +303,13 @@ export const DefinitionEditorPanel = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
+      }
+      // Escape pressed elsewhere on the page belongs to what holds focus there.
+      if (
+        event.target !== ownFocusRef.current &&
+        event.target !== document.body
+      ) {
         return;
       }
       const openModal = document.querySelector<HTMLElement>(
@@ -627,6 +635,10 @@ export const DefinitionEditorPanel = ({
         definition ? "Edit recurring definition" : "New recurring definition"
       }
       tabIndex={-1}
+      // React focus events also bubble here from the editor's portaled pickers.
+      onFocus={(event) => {
+        ownFocusRef.current = event.target;
+      }}
     >
       <header className="flex items-center justify-between border-b-2 border-[var(--border-ink)] p-4">
         <div>
@@ -641,7 +653,7 @@ export const DefinitionEditorPanel = ({
           asChild
           hoverOnly
           disabled={saving}
-          label="Close and discard definition draft · Esc when no modal or toolbar sheet is above it"
+          label="Close and discard definition draft · Esc in the editor when no modal or toolbar sheet is above it"
         >
           <Button
             type="button"
