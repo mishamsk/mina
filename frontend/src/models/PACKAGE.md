@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns frontend UI-state shapes, canonical transaction-filter and sorting values, and the widget types the UI adds to the generated page definition; none are generated API DTOs.
+- Owns frontend UI-state shapes, canonical transaction-filter and sorting values, the page role table with its addresses, and the widget types the UI adds to the generated page definition; none are generated API DTOs.
 
 ## Implicit Contracts
 
@@ -26,5 +26,5 @@
 
 ## Boundaries
 
-- Owns UI data shapes, transaction-filter canonicalization, and widget props and resolved scopes as plain JSON-shaped data only.
+- Owns UI data shapes, transaction-filter canonicalization, page routes with address building and entity-address parsing, and widget props and resolved scopes as plain JSON-shaped data.
 - Does not own Mina's page definitions (`internal/services/pages`), generated API DTOs such as page, widget and configuration types, transaction URL parsing or writing (ledger), or browser persistence and compatibility handling (services and stores).
