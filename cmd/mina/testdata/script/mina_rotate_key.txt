@@ -25,6 +25,11 @@ stderr 'different from the current key'
 stderr 'must be set'
 duckdbsnapshot $WORK/primary $WORK/before
 
+# Discarding the only copy of a generated key must prevent replacement.
+! rotatekey -discard primary
+stderr 'stdout is discarded'
+duckdbsnapshot $WORK/primary $WORK/before
+
 # Active writers and stale logs must not be replaced.
 exec mina migrate --db different-writer --yes
 freeport
@@ -40,7 +45,7 @@ stderr 'write-ahead log'
 duckdbsnapshot $WORK/primary $WORK/before
 
 # A generated key works across custom schemas and an archived, unmigrated database.
-rotatekey primary batch $DUPLICATE
+rotatekey primary batch $DUPLICATE $ARCHIVE
 stderr -count=3 'rotated'
 stderr 'not DuckDB'
 stderr 'not Mina'
@@ -56,10 +61,10 @@ exec mina db validate --db primary --schema books
 exec mina db validate --db primary --schema extra_books
 exec mina --config-file books.toml client --db batch/duplicate tags list
 stdout 'Preserved'
-! exec mina db validate --db batch/old
+! exec mina db validate --db $ARCHIVE
 stderr 'pending migrations'
-exec mina migrate --db batch/old --yes
-exec mina db validate --db batch/old
+exec mina migrate --db $ARCHIVE --yes
+exec mina db validate --db $ARCHIVE
 
 # Resume with one file already rotated, then retry without rewriting either.
 rotatekey --new-key-env NEXT_KEY primary

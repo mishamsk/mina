@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 
 	"github.com/mishamsk/mina/internal/appconfig"
 	"github.com/mishamsk/mina/internal/store"
@@ -42,6 +42,9 @@ func RotateDatabaseKeys(ctx context.Context, paths []string, newKeyEnv string, p
 			return err
 		}
 		source, skip, err := store.InspectRotationSource(ctx, path, current, next)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if err != nil {
 			return fmt.Errorf("preflight %q: %w (no files replaced)", path, err)
 		}
@@ -62,34 +65,33 @@ func RotateDatabaseKeys(ctx context.Context, paths []string, newKeyEnv string, p
 			return fmt.Errorf("cannot write generated key (no files replaced): %w", err)
 		}
 	}
-	// Compare aliases after replacement. A second hard link still names
-	// the old file, while case variants on a case-insensitive volume now
-	// name the new one.
-	done := make(map[string]string)
+	// Check identity after each replacement. An alias now names the new
+	// file, while a separate hard link still needs its own replacement.
+	var done []os.FileInfo
+	rotated := func(path string) bool {
+		info, err := os.Lstat(path)
+		return err == nil && slices.ContainsFunc(done, func(previous os.FileInfo) bool {
+			return os.SameFile(previous, info)
+		})
+	}
 	for i, source := range sources {
-		name := strings.ToLower(source.Path())
-		if previous := done[name]; previous != "" && sameRotationFile(previous, source.Path()) {
+		if rotated(source.Path()) {
 			continue
 		}
 		if err := source.Rotate(ctx, current, next, bundledHTTPFSExtensionPath); err != nil {
 			for _, pending := range sources[i+1:] {
-				report(pending.Path(), "not attempted")
+				if !rotated(pending.Path()) {
+					report(pending.Path(), "not attempted")
+				}
 			}
 			return fmt.Errorf("rotate %q: %w. Keep both keys. To resume, supply the same replacement using --new-key-env", source.Path(), err)
 		}
-		done[name] = source.Path()
+		if info, err := os.Lstat(source.Path()); err == nil {
+			done = append(done, info)
+		}
 		report(source.Path(), "rotated")
 	}
 	return nil
-}
-
-func sameRotationFile(a, b string) bool {
-	first, err := os.Lstat(a)
-	if err != nil {
-		return false
-	}
-	second, err := os.Lstat(b)
-	return err == nil && os.SameFile(first, second)
 }
 
 func rotationFiles(paths []string, report func(string, string)) ([]string, error) {

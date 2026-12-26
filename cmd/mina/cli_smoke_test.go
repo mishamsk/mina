@@ -100,9 +100,10 @@ func testscriptRotationFixtures(ts *testscript.TestScript, neg bool, args []stri
 	ts.Check(err)
 	defer func() { ts.Check(db.Close()) }()
 	for _, query := range []string{
+		"SET home_directory = " + duckDBStringLiteral(ts.Getenv("HOME")),
 		"INSTALL httpfs", "LOAD httpfs",
 		"ATTACH " + duckDBStringLiteral(plain.Name()) + " AS fixture (READ_ONLY)",
-		"ATTACH " + duckDBStringLiteral(ts.MkAbs("batch/old")) + " AS older (ENCRYPTION_KEY " + duckDBStringLiteral(ts.Getenv("OLD_KEY")) + ")",
+		"ATTACH " + duckDBStringLiteral(ts.MkAbs("batch/café")) + " AS older (ENCRYPTION_KEY " + duckDBStringLiteral(ts.Getenv("OLD_KEY")) + ")",
 		"COPY FROM DATABASE fixture TO older",
 		"DETACH older",
 		"ATTACH " + duckDBStringLiteral(ts.MkAbs("batch/foreign.duckdb")) + " AS otherdb (ENCRYPTION_KEY " + duckDBStringLiteral(ts.Getenv("OLD_KEY")) + ")",
@@ -113,12 +114,18 @@ func testscriptRotationFixtures(ts *testscript.TestScript, neg bool, args []stri
 			ts.Fatalf("cannot prepare encrypted rotation fixtures")
 		}
 	}
+	// Some filesystems treat composed and decomposed names as one path.
+	ts.Setenv("ARCHIVE", "batch/café")
+	if _, err := os.Stat(ts.MkAbs("batch/cafe\u0301")); err == nil {
+		ts.Setenv("ARCHIVE", "batch/cafe\u0301")
+	}
 }
 
 // Capture the secret before testscript can log stdout, even on test failure.
 func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
 	partial := len(args) > 0 && args[0] == "-partial"
-	if partial {
+	discard := len(args) > 0 && args[0] == "-discard"
+	if partial || discard {
 		args = args[1:]
 	}
 	cmd := exec.Command("mina", append([]string{"db", "rotate-key"}, args...)...)
@@ -127,7 +134,10 @@ func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
 		cmd.Env = append(cmd.Env, name+"="+ts.Getenv(name))
 	}
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if !discard {
+		cmd.Stdout = &stdout
+	}
+	cmd.Stderr = &stderr
 	err := cmd.Run()
 	for _, name := range []string{"OLD_KEY", "NEXT_KEY", "OTHER_KEY", "GENERATED_KEY"} {
 		key := ts.Getenv(name)
