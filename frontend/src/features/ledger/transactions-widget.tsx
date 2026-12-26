@@ -38,6 +38,7 @@ import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
 import {
   previewDestination,
   ReportPreview,
+  TransactionsCaption,
   useReadOnlyTransactions,
 } from "./report-preview";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
@@ -212,7 +213,7 @@ const TransactionsPreview = ({
         ) : undefined
       }
     >
-      {caption}
+      {caption ? <TransactionsCaption {...caption} /> : null}
       {notice}
       {preview.filterError ? <p role="alert">{preview.filterError}</p> : null}
       {preview.errorMessage ? (

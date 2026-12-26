@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -9,7 +9,7 @@ import {
 import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
-import { WidgetFrame } from "@/features/widget-frame";
+import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
@@ -18,10 +18,11 @@ import {
   captureTransactionEntryLaunchContext,
   useEntryRows,
 } from "./entry-launch-context";
-import { useTransactionChips } from "./report-preview";
+import { TransactionsCaption, useTransactionChips } from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
 import {
   TransactionBrowserToolbar,
+  TransactionEditControls,
   transactionToolbarProps,
 } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -52,6 +53,7 @@ export const TransactionsBrowserWidget = ({
   const controls = useWidgetControls(pageRead, widgetId);
   const list = useTransactionListUrl(config, controls, memberId);
   const { memberLookup, ready, filters, operations, position } = list;
+  const filterBar = useContext(NamesControlsContext);
   const [, setSearchParams] = useSearchParams();
   const bound = memberId !== undefined;
   const requestFilters = useMemo(
@@ -172,6 +174,16 @@ export const TransactionsBrowserWidget = ({
       </WidgetFrame>
     );
 
+  const editControls = {
+    amountSavePending: browser.pendingAmountSave,
+    editMode: browser.editMode,
+    onClearSelection: browser.clearTransactionSelection,
+    onSelectPage: browser.selectPageTransactions,
+    onSetEditMode: browser.setEditMode,
+    ready,
+    selectableCount: browser.selectableTransactions.size,
+    selectedCount: browser.selectedTransactionIds.size,
+  };
   const toolbar = (
     <TransactionBrowserToolbar
       {...transactionToolbarProps(
@@ -181,25 +193,19 @@ export const TransactionsBrowserWidget = ({
         bound,
       )}
       amountDisplayMode={browser.amountDisplayMode}
-      amountSavePending={browser.pendingAmountSave}
-      editMode={browser.editMode}
       dateJumpEnabled={browser.dateJumpEnabled}
       filterError={filterError}
       dateJumpError={browser.dateJumpError}
       dateJumpLoading={browser.dateJumpLoading}
       dateJumpValue={browser.dateJumpValue}
+      editControls={editControls}
       onDateJumpToday={browser.jumpToCurrentDate}
       idPrefix={widgetId}
       onClearFilterChips={onClearFilterChips}
-      onClearSelection={browser.clearTransactionSelection}
       onDateJumpNext={browser.jumpToNextDate}
       onDateJumpPrevious={browser.jumpToPreviousDate}
       onDateJumpValueChange={browser.changeDateJumpValue}
-      onSelectPage={browser.selectPageTransactions}
-      onSetEditMode={browser.setEditMode}
       onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
-      selectableCount={browser.selectableTransactions.size}
-      selectedCount={browser.selectedTransactionIds.size}
     />
   );
   return (
@@ -214,7 +220,18 @@ export const TransactionsBrowserWidget = ({
       data-transaction-detail-restore-target
       tabIndex={-1}
     >
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
+      {filterBar ? (
+        <WidgetToolbar>{toolbar}</WidgetToolbar>
+      ) : (
+        <TransactionsCaption
+          edit={<TransactionEditControls {...editControls} />}
+          filters={list.intended}
+          kept={browser.rowsKept}
+          onReset={
+            list.differs && !browser.editMode ? actions.reset : undefined
+          }
+        />
+      )}
       <TransactionBrowser
         editor={{
           amountEditPage: browser.amountEditPage,

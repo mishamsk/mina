@@ -2,6 +2,7 @@ export {
   ControlsTargetContext,
   ControlsTargetsContext,
   ControlsWidget,
+  NamesControlsContext,
   useControlsTargets,
 } from "./controls";
 export {

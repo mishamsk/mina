@@ -1,4 +1,10 @@
-import { useContext, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import {
@@ -9,9 +15,18 @@ import {
   type Transaction,
 } from "@/api";
 import { ErrorState } from "@/components/error-state";
+import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Toast, toastDurationMs } from "@/components/toast";
-import { ControlsTargetContext } from "@/features/widget-frame";
+import { Tooltip } from "@/components/tooltip";
+import { Button } from "@/components/ui/button";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
+import { NamesControlsContext } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
+import { cn } from "@/lib/utils";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
   addRequiredInitiatedRange,
@@ -23,7 +38,7 @@ import {
 import type { LedgerLookupsSnapshot } from "@/store";
 
 import { useEntryRows } from "./entry-launch-context";
-import { formatInitiatedDate } from "./format";
+import { formatInitiatedDate, transactionClassLabel } from "./format";
 import { scopeEntity } from "./scope-title";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
@@ -43,7 +58,7 @@ import {
 export const previewDestination = (filters: TransactionFilters) =>
   `/transactions?${writeTransactionFiltersToSearchParams(new URLSearchParams(), filters)}`;
 
-/** Only a paged table with a toolbar can accept a chip in place. */
+/** Only a paged table with a filter bar can accept a chip in place. */
 export const useTransactionChips = (
   destination: TransactionFilters,
   warn: (message: string) => void,
@@ -54,8 +69,7 @@ export const useTransactionChips = (
     range?: InitiatedRange;
   },
 ) => {
-  const target = useContext(ControlsTargetContext);
-  const local = target && list;
+  const local = useContext(NamesControlsContext) ? list : undefined;
   const navigate = useNavigate();
 
   const {
@@ -140,6 +154,118 @@ export const useTransactionChips = (
   };
 };
 
+/** Its press takes the button away, and focus it still holds then falls back inside the widget. */
+const ResetList = ({ onReset }: { readonly onReset: () => void }) => {
+  const pressed = useRef<OverlayOpener | undefined>(undefined);
+  useLayoutEffect(
+    () => () => {
+      const opener = pressed.current;
+      if (opener && document.activeElement === opener.element)
+        queueMicrotask(() => restoreOverlayOpener(opener));
+    },
+    [],
+  );
+  return (
+    <Tooltip
+      asChild
+      label="Restore this table's defaults and return to page 1."
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        onClick={(event) => {
+          pressed.current = captureOverlayOpener(event.currentTarget);
+          onReset();
+        }}
+      >
+        Reset list
+      </Button>
+    </Tooltip>
+  );
+};
+
+const captionCodeClassName =
+  "font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]";
+
+/**
+ * The line above a transactions table's rows: which rows they are, then Reset list and the Edit controls of a full
+ * browser when given them. A table with a filter bar passes no filters, because its bar shows them.
+ */
+export const TransactionsCaption = ({
+  edit,
+  entity,
+  filters,
+  kept = false,
+  limit,
+  onReset,
+  range,
+}: {
+  readonly edit?: ReactNode;
+  readonly entity?: ResolvedScope & { readonly name: string | undefined };
+  readonly filters?: TransactionFilters;
+  /** The rows on screen are an earlier list's, so the caption keeps describing that one. */
+  readonly kept?: boolean;
+  /** Only a preview has one. */
+  readonly limit?: number;
+  readonly onReset?: () => void;
+  readonly range?: InitiatedRange;
+}) => {
+  const [described, setDescribed] = useState(filters);
+  if (!kept && described !== filters) setDescribed(filters);
+  const { classes = [], filterText, search } = described ?? {};
+  const caption =
+    entity || range || filterText || search || classes.length > 0 ? (
+      <p
+        className="min-w-0 flex-[1_1_16rem] text-xs break-words text-[var(--frame-muted)]"
+        data-testid={
+          limit === undefined
+            ? "transactions-caption"
+            : "transactions-preview-scope"
+        }
+      >
+        {limit === undefined ? "Transactions" : `Newest ${limit}`}
+        {entity ? (
+          <>
+            {" "}
+            for {entity.entity_kind}
+            {entity.scope_kind === "group" ? " group" : ""}{" "}
+            <code className={captionCodeClassName}>{entity.name}</code>
+          </>
+        ) : null}
+        {range
+          ? ` · ${formatInitiatedDate(range.from)} – ${formatInitiatedDate(range.to)}`
+          : null}
+        {filterText ? (
+          <>
+            {" "}
+            matching <code className={captionCodeClassName}>{filterText}</code>
+          </>
+        ) : null}
+        {search ? ` · search “${search}”` : null}
+        {classes.length > 0
+          ? ` · classes ${classes.map(transactionClassLabel).join(", ")}`
+          : null}
+      </p>
+    ) : null;
+  if (!onReset && !edit) return caption;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-3",
+        // Compact shells draw the Edit controls in the Controls sheet.
+        !caption && !onReset && "compact-shell:hidden",
+      )}
+    >
+      {caption}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
+        {onReset ? <ResetList onReset={onReset} /> : null}
+        {edit ? <MobileTableControls>{edit}</MobileTableControls> : null}
+      </div>
+    </div>
+  );
+};
+
 /** Both read-only forms wait for the bound entity before fetching or publishing rows. */
 export const useReadOnlyTransactions = (
   scope: ResolvedScope | undefined,
@@ -172,38 +298,14 @@ export const useReadOnlyTransactions = (
           scope.scope_kind === "group",
         )
       : filters;
-  const caption =
-    ready &&
-    (scope || range || (preview && filters.filterText !== undefined)) ? (
-      <p
-        className="min-w-0 text-xs break-words text-[var(--frame-muted)]"
-        data-testid={preview ? "transactions-preview-scope" : undefined}
-      >
-        {preview ? `Newest ${position.limit}` : "Transactions"}
-        {scope ? (
-          <>
-            {" "}
-            for {scope.entity_kind}
-            {scope.scope_kind === "group" ? " group" : ""}{" "}
-            <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
-              {entity?.name}
-            </code>
-          </>
-        ) : null}
-        {range
-          ? ` · ${formatInitiatedDate(range.from)} – ${formatInitiatedDate(range.to)}`
-          : null}
-        {preview && filters.filterText !== undefined ? (
-          <>
-            {" "}
-            matching{" "}
-            <code className="font-mono wrap-anywhere whitespace-pre-wrap text-[var(--frame-foreground)]">
-              {filters.filterText}
-            </code>
-          </>
-        ) : null}
-      </p>
-    ) : null;
+  const caption = ready
+    ? {
+        entity: scope && { ...scope, name: entity?.name },
+        filters: preview ? filters : undefined,
+        limit: preview ? position.limit : undefined,
+        range,
+      }
+    : undefined;
   const notice = lookups.errorMessage ? (
     <ErrorState
       message="Ledger lookups could not be loaded."

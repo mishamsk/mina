@@ -1,14 +1,18 @@
-import { useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
 
 import type { TransactionsBrowseWidgetConfig } from "@/api";
 import { WidgetToolbar } from "@/features/app-shell";
 import { usePeriodWindow } from "@/features/period-control";
-import { WidgetFrame } from "@/features/widget-frame";
+import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import type { InitiatedRange } from "@/models/transaction-filters";
 
-import { useReadOnlyTable, useReadOnlyTransactions } from "./report-preview";
+import {
+  TransactionsCaption,
+  useReadOnlyTable,
+  useReadOnlyTransactions,
+} from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
 import {
   TransactionBrowserToolbar,
@@ -40,6 +44,7 @@ export const BrowseTransactionsWidget = ({
 }) => {
   const controls = useWidgetControls(pageRead, widgetId, resolved);
   const list = useTransactionListUrl(config, controls);
+  const filterBar = useContext(NamesControlsContext);
   const { filters, position } = list;
   const actions = list.operations();
   const binding = usePeriodWindow(pageRead);
@@ -90,7 +95,14 @@ export const BrowseTransactionsWidget = ({
       data-widget-restore-target={!ready && notice ? "" : undefined}
       tabIndex={-1}
     >
-      {caption}
+      {caption ? (
+        <TransactionsCaption
+          {...caption}
+          filters={filterBar ? undefined : list.intended}
+          kept={Boolean(transactions) && !resource.matching}
+          onReset={!filterBar && list.differs ? actions.reset : undefined}
+        />
+      ) : null}
       {notice}
       {ready ? (
         <WidgetToolbar>
