@@ -87,7 +87,7 @@ func InspectRotationSource(ctx context.Context, path, current, next string) (*Ro
 func checkNoWAL(path string) error {
 	for _, suffix := range []string{".wal", ".wal.checkpoint", ".wal.recovery"} {
 		if _, err := os.Lstat(path + suffix); !errors.Is(err, os.ErrNotExist) {
-			return errors.New("cannot rule out pending write-ahead log: start and cleanly stop Mina with the current key first")
+			return fmt.Errorf("possible write-ahead log %q: recover the database with its current key and stop Mina cleanly, or select completed backups explicitly", path+suffix)
 		}
 	}
 	return nil
@@ -204,14 +204,19 @@ func syncPath(path string) error {
 
 func copyForRotation(ctx context.Context, db *sql.DB, path, key string) error {
 	attach := "ATTACH " + quoteStringLiteral(path) + " AS rotation_dst"
+	if _, err := db.ExecContext(ctx, attach+attachOptions(false, key)); err != nil {
+		return errors.New("cannot create encrypted copy")
+	}
 	for _, statement := range []string{
-		attach + attachOptions(false, key),
 		"COPY FROM DATABASE rotation_src TO rotation_dst",
 		"CHECKPOINT rotation_dst",
 		"DETACH rotation_dst",
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
-			return errors.New("cannot create or checkpoint encrypted copy")
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("writing encrypted copy: %w", err)
 		}
 	}
 	if err := checkNoWAL(path); err != nil {

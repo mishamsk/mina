@@ -44,6 +44,12 @@ func TestIntegrationScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir:                 "testdata/script",
 		RequireExplicitExec: true,
+		Condition: func(name string) (bool, error) {
+			if name == "nonroot" {
+				return os.Geteuid() > 0, nil
+			}
+			return false, fmt.Errorf("unknown condition %q", name)
+		},
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
 			"rotationfixtures": testscriptRotationFixtures,
 			"rotatekey":        testscriptRotateKey,
@@ -73,6 +79,10 @@ func testscriptRotationFixtures(ts *testscript.TestScript, neg bool, args []stri
 	ts.Setenv("OLD_KEY", rand.Text())
 	ts.Setenv("NEXT_KEY", rand.Text())
 	ts.Setenv("OTHER_KEY", rand.Text())
+	ts.Setenv("DUPLICATE", "batch/duplicate")
+	if _, err := os.Stat(ts.MkAbs("BATCH")); err == nil {
+		ts.Setenv("DUPLICATE", "BATCH/DUPLICATE")
+	}
 
 	archive, err := os.Open("../../internal/apptest/testdata/migrations/v00021.duckdb.gz")
 	ts.Check(err)
@@ -107,9 +117,13 @@ func testscriptRotationFixtures(ts *testscript.TestScript, neg bool, args []stri
 
 // Capture the secret before testscript can log stdout, even on test failure.
 func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
+	partial := len(args) > 0 && args[0] == "-partial"
+	if partial {
+		args = args[1:]
+	}
 	cmd := exec.Command("mina", append([]string{"db", "rotate-key"}, args...)...)
 	cmd.Dir = ts.MkAbs(".")
-	for _, name := range []string{"HOME", "OLD_KEY", "NEXT_KEY", "MINA_DATABASE_ENCRYPTION_KEY"} {
+	for _, name := range []string{"HOME", "OLD_KEY", "NEXT_KEY", "GENERATED_KEY", "MINA_DATABASE_ENCRYPTION_KEY"} {
 		cmd.Env = append(cmd.Env, name+"="+ts.Getenv(name))
 	}
 	var stdout, stderr bytes.Buffer
@@ -121,7 +135,7 @@ func testscriptRotateKey(ts *testscript.TestScript, neg bool, args []string) {
 			ts.Fatalf("rotation exposed a supplied key")
 		}
 	}
-	if !neg && !slices.Contains(args, "--new-key-env") {
+	if partial || (!neg && !slices.Contains(args, "--new-key-env")) {
 		key, ok := strings.CutSuffix(stdout.String(), "\n")
 		decoded, decodeErr := hex.DecodeString(key)
 		if !ok || decodeErr != nil || len(decoded) != 32 || strings.Contains(stderr.String(), key) {

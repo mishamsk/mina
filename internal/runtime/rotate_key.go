@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mishamsk/mina/internal/appconfig"
 	"github.com/mishamsk/mina/internal/store"
@@ -58,16 +59,37 @@ func RotateDatabaseKeys(ctx context.Context, paths []string, newKeyEnv string, p
 		rand.Read(key[:])
 		next = hex.EncodeToString(key[:])
 		if err := publish(next); err != nil {
-			return errors.New("cannot write generated key (no files replaced)")
+			return fmt.Errorf("cannot write generated key (no files replaced): %w", err)
 		}
 	}
-	for _, source := range sources {
-		if err := source.Rotate(ctx, current, next, bundledHTTPFSExtensionPath); err != nil {
-			return fmt.Errorf("rotate %q: %w. Keep both keys and retry with the same replacement using --new-key-env", source.Path(), err)
+	// Compare aliases after replacement. A second hard link still names
+	// the old file, while case variants on a case-insensitive volume now
+	// name the new one.
+	done := make(map[string]string)
+	for i, source := range sources {
+		name := strings.ToLower(source.Path())
+		if previous := done[name]; previous != "" && sameRotationFile(previous, source.Path()) {
+			continue
 		}
+		if err := source.Rotate(ctx, current, next, bundledHTTPFSExtensionPath); err != nil {
+			for _, pending := range sources[i+1:] {
+				report(pending.Path(), "not attempted")
+			}
+			return fmt.Errorf("rotate %q: %w. Keep both keys. To resume, supply the same replacement using --new-key-env", source.Path(), err)
+		}
+		done[name] = source.Path()
 		report(source.Path(), "rotated")
 	}
 	return nil
+}
+
+func sameRotationFile(a, b string) bool {
+	first, err := os.Lstat(a)
+	if err != nil {
+		return false
+	}
+	second, err := os.Lstat(b)
+	return err == nil && os.SameFile(first, second)
 }
 
 func rotationFiles(paths []string, report func(string, string)) ([]string, error) {

@@ -26,11 +26,12 @@ stderr 'must be set'
 duckdbsnapshot $WORK/primary $WORK/before
 
 # Active writers and stale logs must not be replaced.
+exec mina migrate --db different-writer --yes
 freeport
 exec mina serve --db different-writer --yes --host 127.0.0.1 --port $PORT --quiet &server&
 httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
 ! rotatekey primary different-writer
-stderr 'no files replaced'
+stderr 'cannot open encrypted database'
 kill -INT server
 wait server
 cp batch/notes different-writer.wal
@@ -39,7 +40,7 @@ stderr 'write-ahead log'
 duckdbsnapshot $WORK/primary $WORK/before
 
 # A generated key works across custom schemas and an archived, unmigrated database.
-rotatekey primary batch batch/duplicate
+rotatekey primary batch $DUPLICATE
 stderr -count=3 'rotated'
 stderr 'not DuckDB'
 stderr 'not Mina'
@@ -73,6 +74,24 @@ duckdbsnapshot $WORK/batch/duplicate $WORK/duplicate-after
 env MINA_DATABASE_ENCRYPTION_KEY=$NEXT_KEY
 exec mina --config-file books.toml client --db primary tags create --json '{"fqn":"After"}'
 exec mina db validate --db batch/duplicate --schema books
+
+# If the second replacement cannot start, the first must be recoverable.
+[!unix] stop
+[!nonroot] stop
+mkdir locked
+cp primary locked/other
+cp primary untouched
+chmod 0500 locked
+! rotatekey -partial primary locked/other untouched
+stderr 'primary": rotated'
+stderr 'untouched": not attempted'
+chmod 0700 locked
+rotatekey --new-key-env GENERATED_KEY primary locked/other untouched
+stderr 'already rotated'
+env MINA_DATABASE_ENCRYPTION_KEY=$GENERATED_KEY
+exec mina db validate --db primary --schema books
+exec mina db validate --db locked/other --schema books
+exec mina db validate --db untouched --schema books
 
 -- books.toml --
 schema = "books"
