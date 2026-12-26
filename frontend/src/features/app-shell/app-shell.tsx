@@ -13,6 +13,7 @@ import {
 import type { ComponentType, Ref, SVGProps } from "react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -61,6 +62,7 @@ import {
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
   transactionEntrySavedEvent,
+  useKnownEntities,
   useLedgerLookupsResource,
 } from "@/features/ledger";
 import {
@@ -107,7 +109,6 @@ import {
   useCommandPaletteOpen,
   useEditorNavigation,
   useLastTransactionsPageSearch,
-  useLedgerLookupsView,
   usePageInstanceKey,
   usePagesStore,
   usePreferencesView,
@@ -118,8 +119,9 @@ import {
 
 import {
   activeItems,
+  destinationEntities,
+  DestinationEntitiesContext,
   menuItems,
-  needsLookups,
   type PathLabel,
 } from "./destinations";
 import {
@@ -316,7 +318,7 @@ const HouseholdNavigation = ({
   const { data, errorDetails, pending, retry } = useShell();
   const search = useLastTransactionsPageSearch();
   const location = useLocation();
-  const lookups = useLedgerLookupsView();
+  const answerEntity = useContext(DestinationEntitiesContext);
   if (!data && !collapsed)
     return (
       <ErrorState
@@ -340,7 +342,7 @@ const HouseholdNavigation = ({
       </Tooltip>
     );
   const nav = data.navigation.effective;
-  const items = menuItems(data, search, lookups.snapshot);
+  const items = menuItems(data, search, answerEntity);
   const active = activeItems(items, location);
   return (
     <>
@@ -465,7 +467,7 @@ const NavigationSections = ({
   </div>
 );
 
-export const AppShell = () => {
+const ShellFrame = () => {
   const {
     preferences: { sidebarCollapsed },
   } = usePreferencesView();
@@ -494,9 +496,8 @@ export const AppShell = () => {
     | undefined
   >();
   const entrySaveNoticeIdRef = useRef(0);
-  const { data: shell } = useShell();
   const lookups = useLedgerLookupsResource(
-    entryModal.open || templateEditor.open || needsLookups(shell),
+    entryModal.open || templateEditor.open,
   );
   const location = useLocation();
   const navigate = useNavigate();
@@ -1420,5 +1421,16 @@ export const AppShell = () => {
         />
       ) : null}
     </div>
+  );
+};
+
+/** The shell asks once for every entity its destinations name, for the menu, the palette and the landing. */
+export const AppShell = () => {
+  const { data } = useShell();
+  const answerEntity = useKnownEntities(destinationEntities(data));
+  return (
+    <DestinationEntitiesContext value={answerEntity}>
+      <ShellFrame />
+    </DestinationEntitiesContext>
   );
 };

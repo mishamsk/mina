@@ -22,18 +22,14 @@ import {
   useLedgerLookupsView,
 } from "@/store";
 
-let ledgerLookupRequestEpoch = 0;
+let newestLookupsRead: Promise<void> = Promise.resolve();
 
-const loadLedgerLookups = async (
-  shouldCommit: () => boolean = () => true,
-): Promise<void> => {
-  const requestEpoch = ++ledgerLookupRequestEpoch;
+const readLedgerLookups = async (): Promise<void> => {
   setLedgerLookupsLoading();
-
+  const { lookupsReads } = getTransactionsSnapshot();
   const result = await fetchLedgerLookups();
-  if (!shouldCommit() || requestEpoch !== ledgerLookupRequestEpoch) {
-    return;
-  }
+  if (lookupsReads !== getTransactionsSnapshot().lookupsReads)
+    return newestLookupsRead;
 
   if (
     result.accounts.data &&
@@ -59,6 +55,10 @@ const loadLedgerLookups = async (
     ),
   );
 };
+
+/** Starts a read that supersedes any pending one, and settles with the newest. */
+export const refreshLedgerLookups = (): Promise<void> =>
+  (newestLookupsRead = readLedgerLookups());
 
 export const useTransactionAnchor = (anchorDate?: string) => {
   const [pageRetryToken, setPageRetryToken] = useState(0);
@@ -101,14 +101,10 @@ export const useLedgerLookupsResource = (enabled = true) => {
     if (snapshot.lookups || snapshot.lookupsLoading) {
       return;
     }
-    void loadLedgerLookups();
+    void refreshLedgerLookups();
   }, [enabled]);
 
   return lookups;
-};
-
-export const refreshLedgerLookups = async (): Promise<void> => {
-  await loadLedgerLookups();
 };
 
 export const recurringDefinitionMutationEvent =

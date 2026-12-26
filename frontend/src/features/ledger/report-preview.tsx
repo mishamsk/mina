@@ -39,7 +39,7 @@ import type { LedgerLookupsSnapshot } from "@/store";
 
 import { useEntryRows } from "./entry-launch-context";
 import { formatInitiatedDate, transactionClassLabel } from "./format";
-import { scopeEntity } from "./scope-title";
+import { useKnownEntity } from "./known-entity";
 import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
@@ -211,7 +211,7 @@ export const TransactionsCaption = ({
   range,
 }: {
   readonly edit?: ReactNode;
-  readonly entity?: ResolvedScope & { readonly name: string | undefined };
+  readonly entity?: ResolvedScope & { readonly name: string };
   readonly filters?: TransactionFilters;
   /** Only a preview has one. */
   readonly limit?: number;
@@ -274,6 +274,52 @@ export const TransactionsCaption = ({
   );
 };
 
+/** The entity a transactions table is bound to. Until `ready` the table reads no rows and shows `notice`, if any. */
+export const useBoundEntity = (
+  scope: ResolvedScope | undefined,
+  filters: TransactionFilters,
+) => {
+  const lookups = useLedgerLookupsResource();
+  const answer = useKnownEntity(scope);
+  const entity =
+    scope && answer?.state === "known"
+      ? { ...scope, name: answer.name }
+      : undefined;
+  // An earlier failure says nothing about an entity this table has only started to ask about.
+  const notice =
+    lookups.errorMessage && answer?.state !== "loading" ? (
+      <ErrorState
+        message="Ledger lookups could not be loaded."
+        details={lookups.errorMessage}
+        onRetry={() => void refreshLedgerLookups()}
+      />
+    ) : scope && answer?.state === "gone" ? (
+      <p
+        className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+        role="status"
+      >
+        {scope.entity_kind[0]!.toUpperCase() + scope.entity_kind.slice(1)} not
+        found. It may have been deleted.
+      </p>
+    ) : null;
+  return {
+    /** Where a link or chip that leaves the table goes: its filters with the entity required by name. */
+    destination: entity
+      ? addRequiredTransactionFilterMembership(
+          filters,
+          entity.entity_kind,
+          entity.name,
+          false,
+          entity.scope_kind === "group",
+        )
+      : filters,
+    entity,
+    lookups: lookups.snapshot,
+    notice,
+    ready: !scope || entity !== undefined,
+  };
+};
+
 /** Both read-only forms wait for the bound entity before fetching or publishing rows. */
 export const useReadOnlyTransactions = (
   scope: ResolvedScope | undefined,
@@ -282,9 +328,10 @@ export const useReadOnlyTransactions = (
   enabled = true,
   range?: InitiatedRange,
 ) => {
-  const lookups = useLedgerLookupsResource();
-  const entity = scopeEntity(scope, lookups.snapshot);
-  const ready = !scope || Boolean(entity);
+  const { destination, entity, lookups, notice, ready } = useBoundEntity(
+    scope,
+    filters,
+  );
   const resource = useTransactionListResource(
     transactionListRequest(filters, scope, position, range),
     enabled && ready,
@@ -292,47 +339,22 @@ export const useReadOnlyTransactions = (
   );
   const preview = "limit" in position;
   const transactions =
-    enabled && ready && lookups.snapshot && (!preview || resource.matching)
+    enabled && ready && lookups && (!preview || resource.matching)
       ? resource.snapshot?.transactions
       : undefined;
   useEntryRows(transactions);
-  const destination =
-    scope && entity
-      ? addRequiredTransactionFilterMembership(
-          filters,
-          scope.entity_kind,
-          entity.name,
-          false,
-          scope.scope_kind === "group",
-        )
-      : filters;
   const caption = ready
     ? {
-        entity: scope && { ...scope, name: entity?.name },
+        entity,
         filters: preview ? filters : undefined,
         limit: preview ? position.limit : undefined,
         range,
       }
     : undefined;
-  const notice = lookups.errorMessage ? (
-    <ErrorState
-      message="Ledger lookups could not be loaded."
-      details={lookups.errorMessage}
-      onRetry={() => void refreshLedgerLookups()}
-    />
-  ) : scope && lookups.snapshot && !entity ? (
-    <p
-      className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
-      role="status"
-    >
-      {scope.entity_kind[0]!.toUpperCase() + scope.entity_kind.slice(1)} not
-      found. It may have been deleted.
-    </p>
-  ) : null;
   return {
     caption,
     destination,
-    lookups: lookups.snapshot,
+    lookups,
     notice,
     ready,
     resource,

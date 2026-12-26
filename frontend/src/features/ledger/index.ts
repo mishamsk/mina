@@ -58,6 +58,7 @@ export {
   transactionTitleAccountFqnContext,
 } from "./format";
 export { FqnPath } from "./fqn-path";
+export { type EntityAnswer, useKnownEntities } from "./known-entity";
 export { ClassIcon, StatusIcon } from "./line-icons";
 export { MemberChip } from "./member-chip";
 export {
@@ -66,7 +67,7 @@ export {
   moreTransactionPartsLabel,
   transactionPartsLabel,
 } from "./mixed-sentinel";
-export { scopeEntity, ScopeTitle } from "./scope-title";
+export { ScopeTitle } from "./scope-title";
 export { TagChip } from "./tag-chip";
 export {
   TransactionDetailContent,

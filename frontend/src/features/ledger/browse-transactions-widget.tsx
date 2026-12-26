@@ -128,7 +128,10 @@ export const BrowseTransactionsWidget = ({
           {...table}
           amountDisplayMode={amountDisplayMode}
           ready={enabled && ready}
-          loading={!errorMessage && (!enabled || !lookups || resource.loading)}
+          loading={
+            !errorMessage &&
+            (!enabled || !ready || !lookups || resource.loading)
+          }
           filterError={waiting ? undefined : resource.filterError}
           errorMessage={!transactions ? errorMessage : undefined}
           refreshErrorMessage={transactions ? errorMessage : undefined}

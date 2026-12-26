@@ -1,5 +1,5 @@
 export { AppShell } from "./app-shell";
-export { resolveDestination } from "./destinations";
+export { DestinationEntitiesContext, resolveDestination } from "./destinations";
 export { PageHeader, pageHeaderProps } from "./page-header";
 export { ShellContext, type ShellView, useShell } from "./shell-context";
 export { useListSearchShortcuts } from "./use-list-search-shortcuts";
