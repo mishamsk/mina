@@ -58,10 +58,13 @@ test("trip tags beside Transactions keep independent searches and open their pag
   const hidden = all
     .getByLabel("Open tag Trip:Archive")
     .getByLabel("Hidden item");
-  const rows = widget("list").locator("[data-transaction-row='true']");
+  // Titles and memos come with the rows; category labels can arrive later.
+  const descriptions = widget("list").getByTestId(
+    "transaction-description-text",
+  );
 
-  await expect(rows.first()).toBeVisible();
-  const transactions = await rows.allTextContents();
+  await expect(descriptions.first()).toBeVisible();
+  const transactions = await descriptions.allTextContents();
   await expect(beach).toBeVisible();
   await expect(camping).toBeVisible();
   await expect(trips.getByRole("link", { name: "Trip:Archive" })).toHaveCount(
@@ -78,7 +81,7 @@ test("trip tags beside Transactions keep independent searches and open their pag
   await expect(beach).toBeVisible();
   await expect(all.getByRole("link", { name: "Trip:Camping" })).toBeVisible();
   await expect(hidden).toBeVisible();
-  await expect(rows).toHaveText(transactions);
+  await expect(descriptions).toHaveText(transactions);
   await expect(page).toHaveURL("/transactions");
 
   await page.reload();

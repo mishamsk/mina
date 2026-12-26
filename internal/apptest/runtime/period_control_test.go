@@ -70,10 +70,11 @@ func TestPeriodControlRejections(t *testing.T) {
 	reject("unused", control, "widgets[0]")
 	for _, test := range []struct{ field, value string }{
 		{"scope", `{"source":"fixed","entity_kind":"tag","scope_kind":"leaf","id":1}`},
-		{"controls", `"row"`}, {"reads", `{"period":"other"}`}, {"show_add", "false"}, {"fill", "false"},
+		{"reads", `{"period":"other"}`}, {"show_add", "false"}, {"fill", "false"},
 	} {
 		reject(test.field, strings.Replace(pair, `"config"`, `"`+test.field+`":`+test.value+`,"config"`, 1), "widgets[0]."+test.field)
 	}
+	reject("controls", strings.Replace(pair, `"config"`, `"controls":"row","config"`, 1)+`,{"id":"row","kind":"controls","config":{}}`, "widgets[0].controls")
 	for _, config := range []string{`"grain":"month"`, `"period_count":12`, `"anchor_date":"2020-01-01"`} {
 		field, _, _ := strings.Cut(config, ":")
 		reject("supplied "+field, control+","+strings.Replace(report, "{}", "{"+config+"}", 1), "widgets[1].config."+strings.Trim(field, `"`))
