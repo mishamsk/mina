@@ -31,7 +31,10 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { escapeBelongsToAnotherOverlay } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  transactionRowName,
+} from "@/features/overlay-focus";
 import { WidgetReadsContext } from "@/features/period-control";
 import {
   RecurringDefinitionDeferDialog,
@@ -129,8 +132,8 @@ interface TransactionDetailPanelProps {
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;
   readonly onRestoreFocus: (force?: boolean) => void;
-  /** The focus key of the row that opened the panel, when rows are not keyed by transaction, such as register records. */
-  readonly sourceRowKey?: string;
+  /** Names the row that opened the panel where a transaction may have several, such as register records. */
+  readonly sourceRow?: string;
   readonly transaction: Transaction | undefined;
   readonly transactionId: number;
 }
@@ -866,7 +869,7 @@ export const TransactionDetailPanel = ({
   onFilterMember,
   onFilterTag,
   onRestoreFocus,
-  sourceRowKey,
+  sourceRow,
   transaction,
   transactionId,
 }: TransactionDetailPanelProps) => {
@@ -1473,7 +1476,7 @@ export const TransactionDetailPanel = ({
       aria-labelledby="transaction-detail-title"
       // Between the compact toolbar (z-40) and the working panels (z-50), so widget order never decides which shows.
       className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-45 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
-      data-focus-row-source={sourceRowKey ?? transaction?.transaction_id}
+      data-focus-row-source={sourceRow ?? transactionRowName(transactionId)}
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >
