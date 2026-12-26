@@ -1,0 +1,27 @@
+mkdir $WORK/home
+env HOME=$WORK/home
+env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+env OLD_KEY=fixture-rotation-before
+env NEXT_KEY=fixture-rotation-after
+env MINA_DATABASE_ENCRYPTION_KEY=$OLD_KEY
+exec mina migrate --db primary --yes
+! exec mina db rotate-key --new-key-env UNSET_KEY primary
+stderr 'must be set'
+
+# Only a separate process holds a conflicting DuckDB writer lock.
+freeport
+exec mina serve --db primary --yes --host 127.0.0.1 --port $PORT --quiet &server&
+httpwait -timeout 15s '"status":"ok"' http://127.0.0.1:$PORT/api/health
+! exec mina db rotate-key --new-key-env NEXT_KEY primary
+stderr 'cannot open encrypted database'
+kill -INT server
+wait server
+
+exec mina db rotate-key --new-key-env NEXT_KEY primary
+! stdout '(?s).'
+stderr 'rotated'
+! stderr $OLD_KEY
+! stderr $NEXT_KEY
+env MINA_DATABASE_ENCRYPTION_KEY=$NEXT_KEY
+exec mina db validate --db primary

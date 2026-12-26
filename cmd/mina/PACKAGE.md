@@ -6,6 +6,7 @@
 
 ## Implicit Contracts
 
+- `db rotate-key` writes only a generated key to stdout before replacement and reports file outcomes on stderr. The flag accepts a variable name, never the key itself.
 - `mina db schema` prints the embedded current target DDL without loading configuration or opening a database.
 - `mina --version` and `mina version` render runtime-owned build metadata without loading configuration or opening an application.
 - Serve binds its listener before opening the database. Serve, migrate and local sessions refuse demo seeding or ask about pending migrations through the runtime's before-migrate hook.

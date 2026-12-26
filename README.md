@@ -119,6 +119,16 @@ Run `mina client --help`, `mina mcp --help`, or inspect the OpenAPI document for
 
 The [authentication guide](docs/authentication.md) covers native setup, browser-session behavior, user and API-key lifecycle, and recovery details.
 
+### Rotate a database key
+
+Stop Mina and keep a tested independent backup. Run as the database owner in a trusted local directory with space for one extra copy of the largest file. Keep the current key in `MINA_DATABASE_ENCRYPTION_KEY`.
+
+- To use a replacement key already stored in a separate environment variable, run `mina db rotate-key --new-key-env NEXT_KEY household.duckdb backups/`. Pass only the variable name. This mode keeps stdout empty.
+- To generate one key for the batch, omit `--new-key-env NEXT_KEY`. Capture stdout securely, away from logs and transcripts, and save the key even on failure. Mina writes it once before the first replacement. File results go to stderr.
+- Supply any number of files and directories. Mina checks direct regular files regardless of extension and skips plaintext, unrelated files and databases already using the supplied replacement. An unreadable encrypted file, a wrong key or a pending write-ahead log stops preflight before any replacement.
+- Each verified copy replaces its source atomically without migrating any schema. If interrupted, keep both keys and repeat with the **same** replacement via `--new-key-env`. A hard stop may leave a private `.mina-rotate-*` staging directory.
+- After success, check the file results, update the startup key, verify access and restart Mina. Other copies, including backups outside the selected paths, remain readable with the old key.
+
 ## Docker Compose Deployment
 
 Compose is Mina's supported persistent deployment. It keeps the listener on `127.0.0.1`, runs Mina as your numeric host UID/GID with a read-only container filesystem, enables authentication and database encryption, and configures scheduled backups.

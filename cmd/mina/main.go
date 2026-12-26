@@ -299,11 +299,12 @@ func newMigrateCommand(stdin io.Reader, stderr io.Writer, configFilePath *string
 func newDBCommand(stdout io.Writer, stderr io.Writer, configFilePath *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:          "db",
-		Short:        "Database diagnostics",
+		Short:        "Offline database tools",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 	}
 	cmd.AddCommand(newDBSchemaCommand(stdout))
+	cmd.AddCommand(newDBRotateKeyCommand(stdout, stderr))
 	cmd.AddCommand(newDBValidateCommand(stdout, stderr, configFilePath))
 
 	return cmd

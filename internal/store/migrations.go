@@ -232,7 +232,11 @@ WHERE database_name = ?
 
 func schemaVersionTableShape(ctx context.Context, appDB *AppDB) (schemaVersionShape, error) {
 	catalog, schema := appDB.accountingCatalogAndSchema()
-	rows, err := appDB.db.QueryContext(
+	return versionTableShape(ctx, appDB.db, catalog, schema)
+}
+
+func versionTableShape(ctx context.Context, db *sql.DB, catalog, schema string) (schemaVersionShape, error) {
+	rows, err := db.QueryContext(
 		ctx,
 		`SELECT column_name, data_type
 FROM duckdb_columns()

@@ -4,6 +4,10 @@ stdout 'Mina local-first personal finance API'
 stdout 'Usage:'
 ! stderr .
 
+exec mina help db
+stdout 'rotate-key'
+! stderr .
+
 exec mina help serve
 stdout 'Serve the REST API'
 stdout '--db'
