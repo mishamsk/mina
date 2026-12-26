@@ -225,7 +225,7 @@ Canonical rendering rules; every screen uses these so the product reads as one s
 - A table's filter bar opens automatically when its view loads with, or gains, any expression-backed filter, including an Advanced expression from a deep link.
 - Only full browsers offer go to day. Day-step controls are square icon buttons with chevrons only, flanking the go-to-day date input, plus a Today shortcut that returns the view to the current day.
 - Jumping to a day lands the view on the page containing that day when possible; if the day has no transactions, it falls back to the first transaction at or before that day, clamping at list boundaries as needed, and brings the target row into view with a transient highlight. Day-stepping keeps working after any jump.
-- Transaction class is a primary classification: the standing toolbar checkbox popover beside search and date jump owns its URL-backed multi-class state, and no checked values means all classes. Transaction class also appears in the Add-filter menu so it can participate in row composition and negation; the standing selection and class chips remain independent and narrow the list together.
+- Transaction class is a primary classification: the standing toolbar checkbox popover beside search and date jump owns its multi-class state, kept in the URL by the primary widget and for the session by any other, and no checked values means all classes. Transaction class also appears in the Add-filter menu so it can participate in row composition and negation; the standing selection and class chips remain independent and narrow the list together.
 
 ### Transaction Edit mode
 
@@ -431,7 +431,7 @@ Mina-specific building blocks used across screens (names indicative; placement p
 - `CategoryChip`, `TagChip`, `MemberChip` — entity chips that add their entity to the active filters; `AccountTypeBadge`, `IntentBadge` — descriptive indicators.
 - `RowActions` — the trailing per-row actions cluster: always-visible icon-button actions plus persistent flat toggle icons; designated buttons stay in permanent overflow, while fit collapses the full cluster into the same floating ⋯ panel.
 - `EntityPicker` — hierarchical type-ahead combobox with variants for include-hidden on broader surfaces, entry-time leaf creation, and context-aware account-type filtering.
-- `FilterBar` / `FilterChip` — URL-backed typed filters.
+- `FilterBar` / `FilterChip` — typed filters, kept in the URL by the primary widget and for the session by any other.
 - `PageHelp` — header help icon button revealing a hidden-by-default explanation paragraph.
 - `DataTable` — server-driven table shell: sticky header, skeletons, selection, pagination, keyboard row focus.
 - `BalanceMeter` — per-currency zero-sum indicator for the journal editor.
