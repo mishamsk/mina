@@ -319,7 +319,10 @@ const noRowsRestoreTarget = {
   tabIndex: -1,
 };
 
-/** The browser's layout in every state: the rows or what stands in for them, with paging, beside the Edit dock. */
+/**
+ * The browser's layout in every state: the rows or what stands in for them, with paging, and the Edit dock beside them
+ * or, when the widget is too narrow for both minimums, under them. Its container is the width everything here follows.
+ */
 const BrowserFrame = ({
   children,
   dock,
@@ -329,17 +332,20 @@ const BrowserFrame = ({
   readonly dock: ReactNode;
   readonly paged: boolean;
 }) => (
-  <div
-    {...root}
-    className={cn(
-      "grid min-h-0 min-w-0 flex-1 gap-3",
-      paged ? "overflow-x-auto" : "overflow-visible",
-      dock && "roomy-shell:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
-    )}
-    data-transaction-browser="true"
-  >
-    <div className="flex min-h-0 min-w-0 flex-col gap-3">{children}</div>
-    {dock}
+  <div className="@container/browser flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      {...root}
+      className={cn(
+        "grid min-h-0 min-w-0 flex-1 gap-3",
+        paged ? "overflow-x-auto" : "overflow-visible",
+        dock &&
+          "roomy-shell:@max-[39.75rem]/browser:grid-rows-[minmax(0,1fr)_fit-content(40%)] roomy-shell:@min-[39.75rem]/browser:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
+      )}
+      data-transaction-browser="true"
+    >
+      <div className="flex min-h-0 min-w-0 flex-col gap-3">{children}</div>
+      {dock}
+    </div>
   </div>
 );
 
@@ -1620,7 +1626,7 @@ export const TransactionBrowser = ({
   const paginationFooter = paging ? (
     <MobileTableControls order="pagination">
       <div
-        className="bg-card flex shrink-0 flex-col gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] sm:flex-row sm:items-center sm:justify-between"
+        className="bg-card flex shrink-0 items-center justify-between gap-3 border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)] max-sm:flex-col max-sm:items-stretch @max-lg/browser:flex-col @max-lg/browser:items-stretch"
         data-testid="transactions-pagination-footer"
         tabIndex={-1}
       >
@@ -1833,8 +1839,7 @@ export const TransactionBrowser = ({
           aria-multiselectable={editMode ? true : undefined}
           className={cn(
             "transactions-table w-full table-fixed border-collapse text-sm",
-            editMode &&
-              "transactions-table--edit-mode roomy-shell:min-w-[23rem]",
+            editMode && "transactions-table--edit-mode",
             !editor && "transactions-table--preview",
           )}
         >
@@ -1878,7 +1883,9 @@ export const TransactionBrowser = ({
                 </th>
               ) : null}
               <th className="transactions-class-column px-3 py-2">
-                <span className="sr-only min-[1920px]:not-sr-only">Class</span>
+                <span className="sr-only @min-[99rem]/transactions-table:not-sr-only">
+                  Class
+                </span>
               </th>
               <th className="transactions-date-column px-3 py-2">Date</th>
               <th className="transactions-description-column px-3 py-2">
@@ -2074,7 +2081,7 @@ export const TransactionBrowser = ({
                       ) : null}
                     </td>
                   ) : null}
-                  <td className="transactions-class-column px-3 py-2">
+                  <td className="transactions-class-column roomy-shell:@max-[26rem]/transactions-table:px-1 px-3 py-2">
                     <ClassIcon
                       transactionClass={transaction.transaction_class}
                     />
