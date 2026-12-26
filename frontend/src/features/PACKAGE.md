@@ -14,4 +14,4 @@
 ## Boundaries
 
 - Owns: feature components, feature hooks, and feature helpers for one workflow area.
-- Does not own: route registration or route-level parameter validation (`pages`), shared API setup, global store wiring, persistence, or generic reusable UI.
+- Does not own: route registration (`pages`), resolving an address to its page and entity (`store`), shared API setup, global store wiring, persistence, or generic reusable UI.
