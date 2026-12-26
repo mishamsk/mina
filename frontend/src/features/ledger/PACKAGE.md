@@ -16,7 +16,7 @@
 - The entry modal blocks global entry and palette shortcuts but allows `?` outside editable targets and blocking nested overlays; the ready panel registers launch-applicable Transaction entry help, and stacked help restores its captured modal opener. Closing entry returns focus through [overlay-focus](../overlay-focus/PACKAGE.md). The browser scopes browse and Edit mode help to the widget. Detail registers panel help and entry registers modal help.
 
 - The mounted entry panel owns one bubbling document listener across inner and outer modal focus; handled/composing events, pending or disabled actions, and higher-priority modal or nested dialog surfaces retain ownership, while underlying non-modal transaction detail does not block entry actions. Submission and ordinary create-draft shortcuts use physical Control without Command aliases; template search keeps Mod. Help, dispatch, and save-button hints share ledger-local key definitions.
-- Action hints scope dock letter keys to selected-row focus and dock apply/review keys to their nested editor; Escape hints preserve picker and selection ladders.
+- Action hints scope dock letter keys to selected-row focus and dock apply/review keys to their nested editor; Escape hints preserve picker and selection ladders. Edit mode's window listener takes a key pressed in its own widget, controls row and compact sheets included, by `widgetIdFor`; Escape pressed outside every widget is its too.
 
 - Record-date formatting selects posted then pending timestamps by presence alone and converts them to browser-local calendar days; date-free records use the initiated civil date with the same day/year geometry.
 
