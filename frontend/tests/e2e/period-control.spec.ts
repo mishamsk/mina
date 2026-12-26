@@ -100,12 +100,14 @@ test("Spending review shares a window and keeps the table search on reload", asy
     .press("ArrowLeft");
   await expect(charts).toContainText(["11-period window", "11-period window"]);
   await expect(page).toHaveURL(/\/pages\/custom_spending_review$/);
-  await expect(current).toBeHidden();
+  await expect(previous).toBeVisible();
   await expect(other).toBeVisible();
+  await expect(current).toHaveCount(0);
   await page.getByRole("searchbox").fill("costco");
   await expect(page).toHaveURL(/[?&]q=costco(?:&|$)/);
   await expect(other).toBeHidden();
   await expect(previous).toBeVisible();
+  await expect(current).toHaveCount(0);
   await expect(charts).toContainText(["11-period window", "11-period window"]);
 
   await page.reload();
