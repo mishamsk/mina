@@ -19,7 +19,11 @@ import {
   captureTransactionEntryLaunchContext,
   useEntryRows,
 } from "./entry-launch-context";
-import { TransactionsCaption, useTransactionChips } from "./report-preview";
+import {
+  TransactionsCaption,
+  useDescribedFilters,
+  useTransactionChips,
+} from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
 import {
   TransactionBrowserToolbar,
@@ -82,6 +86,7 @@ export const TransactionsBrowserWidget = ({
     setSearchParams,
   });
   const actions = operations(browser);
+  const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips } = useTransactionChips(
     requestFilters,
     (message) => browser.showNotice(message, "warning"),
@@ -233,8 +238,7 @@ export const TransactionsBrowserWidget = ({
       ) : (
         <TransactionsCaption
           edit={<TransactionEditControls {...editControls} />}
-          filters={list.intended}
-          kept={browser.rowsKept}
+          filters={describedFilters}
           onReset={
             list.differs && !browser.editMode ? actions.reset : undefined
           }

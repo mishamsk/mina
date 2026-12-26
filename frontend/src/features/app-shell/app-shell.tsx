@@ -60,7 +60,6 @@ import {
   newEntryDate,
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
-  transactionDetailParams,
   transactionEntrySavedEvent,
   useLedgerLookupsResource,
 } from "@/features/ledger";
@@ -78,6 +77,7 @@ import {
   refreshAfterTemplateMutation,
   TemplateEditorModal,
 } from "@/features/templates";
+import { transactionDetailParams } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { TransactionEntryType } from "@/models/ui-state";
 import {

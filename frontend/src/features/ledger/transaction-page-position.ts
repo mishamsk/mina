@@ -18,8 +18,6 @@ import {
   transactionSortOptions,
 } from "@/models/transaction-sorting";
 
-export { transactionDetailParams } from "@/features/widget-url";
-
 export const defaultTransactionPage = 1;
 export const defaultTransactionPageSize = 50;
 export const transactionPageSizeOptions = [25, 50, 100] as const;

@@ -1883,7 +1883,7 @@ export const TransactionBrowser = ({
                 </th>
               ) : null}
               <th className="transactions-class-column px-3 py-2">
-                <span className="sr-only @min-[99rem]/transactions-table:not-sr-only">
+                <span className="sr-only @min-[76rem]/transactions-table:not-sr-only">
                   Class
                 </span>
               </th>

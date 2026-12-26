@@ -10,6 +10,7 @@ import type { InitiatedRange } from "@/models/transaction-filters";
 
 import {
   TransactionsCaption,
+  useDescribedFilters,
   useReadOnlyTable,
   useReadOnlyTransactions,
 } from "./report-preview";
@@ -77,6 +78,10 @@ export const BrowseTransactionsWidget = ({
     resource,
     transactions,
   } = useReadOnlyTransactions(resolved, filters, position, enabled, range);
+  const describedFilters = useDescribedFilters(
+    list.intended,
+    Boolean(transactions) && !resource.matching,
+  );
   const errorMessage = waiting ? binding.errorMessage : resource.errorMessage;
   const { table, panel, onClearFilterChips } = useReadOnlyTable(
     widgetId,
@@ -98,8 +103,7 @@ export const BrowseTransactionsWidget = ({
       {caption ? (
         <TransactionsCaption
           {...caption}
-          filters={filterBar ? undefined : list.intended}
-          kept={Boolean(transactions) && !resource.matching}
+          filters={filterBar ? undefined : describedFilters}
           onReset={!filterBar && list.differs ? actions.reset : undefined}
         />
       ) : null}
