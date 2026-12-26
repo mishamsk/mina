@@ -1,8 +1,12 @@
-import { useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
 import { matchPath, Navigate, resolvePath, useLocation } from "react-router";
 
 import type { ShellResponse } from "@/api";
-import { resolveDestination, useShell } from "@/features/app-shell";
+import {
+  DestinationEntitiesContext,
+  resolveDestination,
+  useShell,
+} from "@/features/app-shell";
 import { pageUrlInputs } from "@/features/page-scope";
 import { addressOwner } from "@/features/widget-host";
 import {
@@ -13,12 +17,7 @@ import {
   scopeUrlKey,
 } from "@/models/page-routes";
 import { readVisit, type Visit, writeVisit } from "@/services/indexeddb";
-import {
-  pageReadKey,
-  resolvePage,
-  useLedgerLookupsView,
-  usePagesStore,
-} from "@/store";
+import { pageReadKey, resolvePage, usePagesStore } from "@/store";
 
 const systemPaths = ["/status", "/settings"] as const;
 
@@ -128,12 +127,10 @@ const LastVisit = ({ shell }: { shell: ShellResponse }) => {
 };
 export const Landing = () => {
   const { data } = useShell();
-  const lookups = useLedgerLookupsView();
+  const answerEntity = useContext(DestinationEntitiesContext);
   const target = data?.default_page.effective;
   if (data && target?.kind === "last") return <LastVisit shell={data} />;
   const link =
-    data &&
-    target &&
-    resolveDestination(data, target, "", lookups.snapshot).link;
+    data && target && resolveDestination(data, target, answerEntity).link;
   return <Navigate to={link?.to ?? pageAddress("overview")} replace />;
 };

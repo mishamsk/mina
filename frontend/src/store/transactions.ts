@@ -32,6 +32,8 @@ interface TransactionsState {
   readonly lookupErrorMessage: string | undefined;
   readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly lookupsLoading: boolean;
+  /** Started lookups reads. Only the newest one's answer is stored. */
+  readonly lookupsReads: number;
 }
 
 const initialTransactionsState: TransactionsState = {
@@ -42,6 +44,7 @@ const initialTransactionsState: TransactionsState = {
   lookupErrorMessage: undefined,
   lookups: undefined,
   lookupsLoading: false,
+  lookupsReads: 0,
 };
 
 const transactionsStore = create<TransactionsState>()(
@@ -55,6 +58,7 @@ export const useLedgerLookupsView = () =>
     useShallow((state) => ({
       errorMessage: state.lookupErrorMessage,
       loading: state.lookupsLoading,
+      reads: state.lookupsReads,
       snapshot: state.lookups,
     })),
   );
@@ -86,10 +90,11 @@ export const setLastTransactionsPageSearch = (search: string): void => {
 
 export const setLedgerLookupsLoading = (): void => {
   useTransactionsStore.setState(
-    {
+    ({ lookupsReads }) => ({
       lookupErrorMessage: undefined,
       lookupsLoading: true,
-    },
+      lookupsReads: lookupsReads + 1,
+    }),
     false,
     "TransactionsStore/setLedgerLookupsLoading",
   );

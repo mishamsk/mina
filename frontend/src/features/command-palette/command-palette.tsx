@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type SVGProps,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -53,7 +54,10 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import { commandDestinations } from "@/features/app-shell/destinations";
+import {
+  commandDestinations,
+  DestinationEntitiesContext,
+} from "@/features/app-shell/destinations";
 import { useShell } from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
@@ -413,6 +417,7 @@ export const CommandPalette = () => {
   const transactionEditModeAvailable = useTransactionEditModeAvailable();
   const lookups = useLedgerLookupsView();
   const { data: shell } = useShell();
+  const answerEntity = useContext(DestinationEntitiesContext);
   const lastTransactionsPageSearch = useLastTransactionsPageSearch();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -588,7 +593,7 @@ export const CommandPalette = () => {
       for (const { item, link } of commandDestinations(
         shell,
         lastTransactionsPageSearch,
-        lookups.snapshot,
+        answerEntity,
       )) {
         if (!link) continue;
         pageCommands.push({
@@ -910,7 +915,7 @@ export const CommandPalette = () => {
     entitySearch,
     shell,
     lastTransactionsPageSearch,
-    lookups.snapshot,
+    answerEntity,
     openEntryCommand,
     openTemplateCommand,
     query,

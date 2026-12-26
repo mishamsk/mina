@@ -466,7 +466,6 @@ export const useTransactionBrowserPage = ({
     Boolean(anchorDate && !filterError && !anchor) ||
     (pageResource.loading && (!matching || !displayedSnapshot)) ||
     dateJumpLoading ||
-    lookups.loading ||
     (Boolean(transactions) && !lookups.snapshot);
   const refreshErrorMessage = displayedSnapshot
     ? (pageResource.errorMessage ?? anchor?.error)

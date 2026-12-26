@@ -1,10 +1,12 @@
+import { createContext } from "react";
+
 import type {
   DefaultPage,
   NavigationItem,
   PageScopeEntityKind,
   ShellResponse,
 } from "@/api";
-import { buildLookupMaps, scopeEntity } from "@/features/ledger";
+import type { EntityAnswer } from "@/features/ledger";
 import { entityLabel } from "@/features/page-scope";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
@@ -14,20 +16,18 @@ import {
   readEntity,
   scopeUrlKey,
 } from "@/models/page-routes";
-import { type LedgerLookupsSnapshot, resolvePage, rolesForPage } from "@/store";
+import { resolvePage, rolesForPage } from "@/store";
 
 import { pageIcon } from "./shell-context";
 
 type Choice = NavigationItem | DefaultPage;
 export type PathLabel = "full" | "compact";
-export const needsLookups = (shell?: ShellResponse) => {
-  const namesEntity = (item: Choice) => !!(item.entity || item.inputs);
-  return (
-    !!shell &&
-    (shell.navigation.effective.order.some(namesEntity) ||
-      namesEntity(shell.default_page.effective))
-  );
-};
+type AnswerEntity = (scope: ResolvedScope) => EntityAnswer;
+
+/** The shell's answer for each entity its destinations name, for the places that resolve one. */
+export const DestinationEntitiesContext = createContext<AnswerEntity>(() => ({
+  state: "loading",
+}));
 
 const kindWords = (
   scope: Pick<ResolvedScope, "entity_kind" | "scope_kind">,
@@ -37,21 +37,13 @@ const kindWords = (
   return { kind, phrase: article + " " + kind.toLowerCase() };
 };
 
-const missingEntity = (
-  scope: ResolvedScope,
-  lookups: LedgerLookupsSnapshot,
-) => {
+const entityLabelText = ({ account, name }: EntityAnswer) =>
+  account?.display_label ?? name;
+
+const missingEntity = (scope: ResolvedScope, answer: EntityAnswer) => {
   const { kind, phrase } = kindWords(scope);
-  if (scope.scope_kind === "leaf") {
-    const maps = buildLookupMaps(lookups);
-    const name = {
-      account: maps.accountsById.get(scope.id)?.display_label,
-      category: maps.categoriesById.get(scope.id)?.fqn,
-      tag: maps.tagsById.get(scope.id)?.fqn,
-      member: maps.membersById.get(scope.id)?.name,
-    }[scope.entity_kind];
-    if (name) return kind + " " + name + " no longer exists.";
-  }
+  const name = entityLabelText(answer);
+  if (name) return kind + " " + name + " no longer exists.";
   return (
     phrase.charAt(0).toUpperCase() +
     phrase.slice(1) +
@@ -65,43 +57,67 @@ const leafInput = (key: string, value: string | null) =>
     value,
   );
 
-export const resolveDestination = (
-  shell: ShellResponse,
-  item: Choice,
-  search = "",
-  lookups?: LedgerLookupsSnapshot,
-) => {
+/** The page, role and entities a destination names. Its own entity comes first, then each id in its inputs. */
+const readDestination = (shell: ShellResponse, item: Choice) => {
   const exact = shell.pages.find((page) => page.id === item.page_id);
   const rows = item.page_id
     ? rolesForPage(item.page_id)
     : pageRoutes.filter((row) => row.role === item.role);
-  if (rows.length > 1 && exact)
-    return {
-      warning: exact.title + " serves several roles. Navigation must name one.",
-    };
   const row = rows[0];
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(item.inputs ?? {}))
     query.set(key, String(value));
   const scope =
     row?.entity ?? exact?.address_inputs.find((input) => input.required);
-  let entity: ResolvedScope | undefined;
-  if (scope) {
-    const key = scopeUrlKey(scope);
-    entity = readEntity(
+  const key = scope && scopeUrlKey(scope);
+  const entity =
+    scope &&
+    readEntity(
       scope,
-      item.entity !== undefined ? String(item.entity) : query.get(key),
+      item.entity !== undefined
+        ? String(item.entity)
+        : query.get(scopeUrlKey(scope)),
     );
-    if (!entity && exact)
-      return {
-        warning:
-          exact.title +
-          " now needs " +
-          kindWords(scope).phrase +
-          ". Navigation must name one.",
-      };
-    if (row && item.entity === undefined) query.delete(key);
-  }
+  if (row && key && item.entity === undefined) query.delete(key);
+  const entities = [
+    entity,
+    ...[...query].map(([key, value]) =>
+      key === "prefix" ? undefined : leafInput(key, value),
+    ),
+  ].filter((named) => named !== undefined);
+  return { exact, rows, row, query, scope, entity, entities };
+};
+
+export const destinationEntities = (shell: ShellResponse | undefined) =>
+  shell
+    ? [
+        ...shell.navigation.effective.order,
+        shell.default_page.effective,
+      ].flatMap((item) => readDestination(shell, item).entities)
+    : [];
+
+export const resolveDestination = (
+  shell: ShellResponse,
+  item: Choice,
+  answerEntity: AnswerEntity,
+  search = "",
+) => {
+  const { exact, rows, row, query, scope, entity, entities } = readDestination(
+    shell,
+    item,
+  );
+  if (rows.length > 1 && exact)
+    return {
+      warning: exact.title + " serves several roles. Navigation must name one.",
+    };
+  if (scope && !entity && exact)
+    return {
+      warning:
+        exact.title +
+        " now needs " +
+        kindWords(scope).phrase +
+        ". Navigation must name one.",
+    };
   const path = row
     ? pageAddress(row.role, entity)
     : exact && exactPageAddress(exact.id);
@@ -115,27 +131,24 @@ export const resolveDestination = (
   const page =
     exact ?? shell.pages.find((p) => p.id === instance.pageRead?.page_id);
   if (!page) return missing;
-  const name = scopeEntity(entity, lookups);
-  if (lookups) {
-    if (entity && !name) return { warning: missingEntity(entity, lookups) };
-    for (const [key, value] of query) {
-      if (key === "prefix") continue;
-      const input = leafInput(key, value);
-      if (input && !scopeEntity(input, lookups))
-        return { warning: missingEntity(input, lookups) };
-    }
+  for (const named of entities) {
+    const answer = answerEntity(named);
+    if (answer.state === "gone")
+      return { warning: missingEntity(named, answer) };
   }
+  const answer = entity && answerEntity(entity);
+  const known = answer?.state === "known" ? answer : undefined;
   const to =
     row?.role === "transactions" && search
       ? address + (fixed ? "&" + search.slice(1) : search)
       : address;
   let pathLabel: PathLabel | undefined;
-  if (name && !name.account && entity?.entity_kind !== "member")
+  if (known && !known.account && entity?.entity_kind !== "member")
     pathLabel = entity?.entity_kind === "account" ? "full" : "compact";
   return {
     link: {
-      label: name?.account?.display_label ?? name?.name ?? page.title,
-      accountPath: name?.account?.fqn,
+      label: (known && entityLabelText(known)) ?? page.title,
+      accountPath: known?.account?.fqn,
       pathLabel,
       customTitle: !!entity || page.source !== "default",
       to,
@@ -150,12 +163,12 @@ export const resolveDestination = (
 export const menuItems = (
   shell: ShellResponse,
   search: string,
-  lookups?: LedgerLookupsSnapshot,
+  answerEntity: AnswerEntity,
 ) => {
   const items = shell.navigation.effective.order.map((item) =>
     item.kind === "separator"
       ? { item, link: undefined, warning: undefined }
-      : { item, ...resolveDestination(shell, item, search, lookups) },
+      : { item, ...resolveDestination(shell, item, answerEntity, search) },
   );
   return items.map((entry) => {
     const { link } = entry;
@@ -216,10 +229,10 @@ export const activeItems = (
 export const commandDestinations = (
   shell: ShellResponse,
   search: string,
-  lookups?: LedgerLookupsSnapshot,
+  answerEntity: AnswerEntity,
 ) => {
   const { order, hidden } = shell.navigation.effective;
-  const items = menuItems(shell, search, lookups);
+  const items = menuItems(shell, search, answerEntity);
   const add = (item: NavigationItem) => {
     if (
       ![...order, ...hidden].some(
@@ -230,7 +243,10 @@ export const commandDestinations = (
           d.page_id === item.page_id,
       )
     )
-      items.push({ item, ...resolveDestination(shell, item, search, lookups) });
+      items.push({
+        item,
+        ...resolveDestination(shell, item, answerEntity, search),
+      });
   };
   for (const row of pageRoutes)
     if (!row.entity) add({ kind: "role", role: row.role });
