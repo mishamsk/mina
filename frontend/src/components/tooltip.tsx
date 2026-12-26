@@ -175,6 +175,8 @@ export const Tooltip = ({
   };
 
   const handleEscapeKeyDown = (event: KeyboardEvent) => {
+    // Another overlay took this Escape, and the tooltip stays open. Forwarding it on a later close would press it twice.
+    if (event.defaultPrevented) return;
     // Radix prevents the native event while dismissing its layer. Stop that
     // delivery and forward the Escape from its original target after the
     // tooltip unmounts so exactly one interactive ladder level handles it.
