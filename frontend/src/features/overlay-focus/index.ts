@@ -1,3 +1,4 @@
+export { escapeBelongsToAnotherOverlay } from "./overlay-escape";
 export {
   captureOverlayOpener,
   type OverlayOpener,
