@@ -22,7 +22,11 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  useEditor,
+  useOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import { refreshMembersAfterMutation } from "./use-members-resource";
@@ -155,7 +159,10 @@ const MembersSidePanelContent = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented) {
+        if (
+          event.defaultPrevented ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         const openModal = document.querySelector<HTMLElement>(
@@ -246,9 +253,7 @@ const MembersSidePanelContent = ({
           },
         );
         if (!hiddenResult.data) {
-          await refreshMembersAfterMutation({
-            includeHidden,
-          });
+          await refreshMembersAfterMutation();
           if (!panelSessionActiveRef.current) {
             return;
           }
@@ -264,9 +269,7 @@ const MembersSidePanelContent = ({
           return;
         }
       }
-      await refreshMembersAfterMutation({
-        includeHidden,
-      });
+      await refreshMembersAfterMutation();
       if (!panelSessionActiveRef.current) {
         return;
       }
@@ -309,10 +312,7 @@ const MembersSidePanelContent = ({
       });
       if (!result.data) {
         if (nameChanged) {
-          await refreshMembersAfterMutation({
-            includeHidden,
-            invalidateTransactions: true,
-          });
+          await refreshMembersAfterMutation();
         }
         if (!panelSessionActiveRef.current) {
           return;
@@ -332,10 +332,7 @@ const MembersSidePanelContent = ({
 
     const closesAfterRefresh = hiddenChanged && form.isHidden && !includeHidden;
 
-    await refreshMembersAfterMutation({
-      includeHidden,
-      invalidateTransactions: nameChanged,
-    });
+    await refreshMembersAfterMutation();
     if (closesAfterRefresh) {
       onClose();
       onNotice("Member updated.");
@@ -359,7 +356,7 @@ const MembersSidePanelContent = ({
       return;
     }
     if (result.data !== undefined || !result.error) {
-      await refreshMembersAfterMutation({ includeHidden });
+      await refreshMembersAfterMutation();
       onClose();
       onNotice("Member deleted.");
       return;

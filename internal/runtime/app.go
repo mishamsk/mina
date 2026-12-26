@@ -235,7 +235,7 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 		if finding.ShellField == "" {
 			continue
 		}
-		message := "shell " + finding.ShellField + ": unusable page reference"
+		message := "shell " + finding.ShellField + ": unusable destination"
 		if failed {
 			report.Findings[i].Message = message
 		} else if opts.HTTP.ErrorLog != nil {

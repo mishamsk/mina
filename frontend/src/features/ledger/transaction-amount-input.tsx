@@ -94,7 +94,7 @@ interface TransactionAmountInputProps {
     transaction: Transaction,
     amount: string,
     onPageRefresh?: AmountSavePageRefresh,
-  ) => Promise<boolean | void>;
+  ) => Promise<void>;
 }
 
 export const TransactionAmountInput = ({
@@ -212,7 +212,7 @@ export const TransactionAmountInput = ({
     let successful = false;
     let conflictRetained = staleConflict;
     try {
-      const rowRemainsVisible = await onSave(
+      await onSave(
         draftBaseRef.current ?? transaction,
         normalizedAmount,
         (visible) => {
@@ -226,9 +226,7 @@ export const TransactionAmountInput = ({
       setDraftAmount(undefined);
       setStaleConflict(false);
       staleConflictRef.current = false;
-      if (rowRemainsVisible === false) {
-        restoreFallback();
-      } else if (pendingFocusTargetRef.current?.isConnected) {
+      if (pendingFocusTargetRef.current?.isConnected) {
         skipNextBlurRef.current = true;
         pendingFocusTargetRef.current.focus();
       }

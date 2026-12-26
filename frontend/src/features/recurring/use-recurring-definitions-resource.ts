@@ -1,50 +1,8 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-
-import {
-  apiErrorMessage,
-  listRecurringDefinitions,
-  type RecurringDefinition,
-} from "@/api";
-import { focusWithoutTooltip } from "@/components/tooltip";
-
-export interface RecurringDefinitionsSnapshot {
-  readonly definitions: readonly RecurringDefinition[];
-}
-
-interface RecurringDefinitionsState {
-  readonly errorMessage: string | undefined;
-  readonly loading: boolean;
-  readonly query: string;
-  readonly snapshot: RecurringDefinitionsSnapshot | undefined;
-}
+import { apiErrorMessage, listRecurringDefinitions } from "@/api";
+import { useListResource } from "@/store";
 
 const definitionsPageSize = 500;
 const definitionsLoadAttemptLimit = 3;
-
-let definitionsLoadGeneration = 0;
-let mountedRefresh: (() => Promise<boolean>) | undefined;
-
-const visibleRecurringSearchTarget = (): HTMLElement | null => {
-  const searchField = document.getElementById("recurring-search");
-  if (searchField?.getClientRects().length) {
-    return searchField;
-  }
-  const controlsTrigger = document.querySelector<HTMLElement>(
-    "[data-mobile-table-controls-trigger]",
-  );
-  return controlsTrigger?.getClientRects().length ? controlsTrigger : null;
-};
-
-const nextDefinitionsLoadGeneration = (): number => {
-  definitionsLoadGeneration += 1;
-  return definitionsLoadGeneration;
-};
 
 const fetchAllRecurringDefinitions = async (q: string) => {
   for (let attempt = 0; attempt < definitionsLoadAttemptLimit; attempt += 1) {
@@ -112,126 +70,16 @@ const fetchAllRecurringDefinitions = async (q: string) => {
   throw new Error("Recurring definitions changed while loading.");
 };
 
-const loadRecurringDefinitions = async (
-  generation: number,
-  q: string,
-  commit: (state: RecurringDefinitionsState) => void,
-  shouldCommit: () => boolean,
-): Promise<boolean> => {
-  try {
-    const result = await fetchAllRecurringDefinitions(q);
-    if (!shouldCommit() || generation !== definitionsLoadGeneration) {
-      return false;
-    }
-    if (!result.data) {
-      commit({
-        errorMessage: apiErrorMessage(result.error),
-        loading: false,
-        query: q,
-        snapshot: undefined,
-      });
-      return false;
-    }
-    const focusedElement =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : undefined;
-    const focusedDefinitionRow = focusedElement?.closest(
-      "[data-recurring-definition-id]",
-    );
-    commit({
-      errorMessage: undefined,
-      loading: false,
-      query: q,
-      snapshot: { definitions: result.data.recurring_definitions },
-    });
-    if (focusedDefinitionRow) {
-      window.requestAnimationFrame(() => {
-        if (focusedElement?.isConnected) {
-          return;
-        }
-        focusWithoutTooltip(visibleRecurringSearchTarget(), {
-          preventScroll: true,
-        });
-      });
-    }
-    return true;
-  } catch (error) {
-    if (!shouldCommit() || generation !== definitionsLoadGeneration) {
-      return false;
-    }
-    commit({
-      errorMessage: apiErrorMessage(error),
-      loading: false,
-      query: q,
-      snapshot: undefined,
-    });
-    return false;
-  }
-};
-
-export const useRecurringDefinitionsResource = (query = "") => {
+export const useRecurringDefinitionsResource = (query: string) => {
   const q = query.trim();
-  const queryRef = useRef(q);
-  useLayoutEffect(() => {
-    queryRef.current = q;
-  }, [q]);
-  const [state, setState] = useState<RecurringDefinitionsState>({
-    errorMessage: undefined,
-    loading: true,
-    query: q,
-    snapshot: undefined,
-  });
-
-  const refresh = useCallback(async (): Promise<boolean> => {
-    const currentQuery = queryRef.current;
-    const generation = nextDefinitionsLoadGeneration();
-    setState((current) => ({
-      ...current,
-      errorMessage: undefined,
-      loading: true,
-    }));
-    return loadRecurringDefinitions(
-      generation,
-      currentQuery,
-      setState,
-      () => true,
-    );
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const generation = nextDefinitionsLoadGeneration();
-    void loadRecurringDefinitions(generation, q, setState, () => active);
-    return () => {
-      active = false;
-      definitionsLoadGeneration += 1;
-    };
-  }, [q]);
-
-  useEffect(() => {
-    mountedRefresh = refresh;
-    return () => {
-      if (mountedRefresh === refresh) {
-        mountedRefresh = undefined;
-      }
-    };
-  }, [refresh]);
-
-  const queryIsCurrent = state.query === q;
-  return {
-    ...state,
-    errorMessage: queryIsCurrent ? state.errorMessage : undefined,
-    loading: !queryIsCurrent || state.loading,
-    snapshot:
-      queryIsCurrent || state.snapshot?.definitions.length
-        ? state.snapshot
-        : undefined,
-    refresh,
-  };
+  return useListResource(
+    "recurring",
+    JSON.stringify(q),
+    async () => {
+      const result = await fetchAllRecurringDefinitions(q);
+      if (!result.data) throw new Error(apiErrorMessage(result.error));
+      return { definitions: result.data.recurring_definitions };
+    },
+    (snapshot) => snapshot.definitions.length > 0,
+  );
 };
-
-export const refreshMountedRecurringDefinitions =
-  async (): Promise<boolean> => {
-    return mountedRefresh ? mountedRefresh() : true;
-  };

@@ -36,52 +36,35 @@ let nextRecurringDefinitionEditorLaunchKey = 0;
 export const useRecurringDefinitionEditorLaunch = () =>
   useRecurringDefinitionEditorStore((state) => state.launch);
 
-export const openNewRecurringDefinitionEditor = (
-  opener: HTMLElement,
-  initialRecords: readonly RecurringDefinitionRecordRequest[] = [],
-): void => {
-  if (!canLaunchEditor("definition")) return;
-  if (useRecurringDefinitionEditorStore.getState().launch !== undefined) {
-    return;
-  }
+/** Opens the editor, or leaves an open one alone and focuses it. Returns whether it opened. */
+const openEditor = (
+  launch: Omit<RecurringDefinitionEditorLaunch, "key" | "originKey">,
+): boolean => {
+  if (!canLaunchEditor("definition", { relaunch: false })) return false;
   nextRecurringDefinitionEditorLaunchKey += 1;
   useRecurringDefinitionEditorStore.setState(
     {
       launch: {
-        definition: undefined,
-        initialRecords,
+        ...launch,
         key: nextRecurringDefinitionEditorLaunchKey,
-        opener,
         originKey: getPageInstance()?.key,
       },
     },
     false,
-    "RecurringDefinitionEditorStore/openNewRecurringDefinitionEditor",
+    "RecurringDefinitionEditorStore/openEditor",
   );
+  return true;
 };
+
+export const openNewRecurringDefinitionEditor = (
+  opener: HTMLElement,
+  initialRecords: readonly RecurringDefinitionRecordRequest[] = [],
+): boolean => openEditor({ definition: undefined, initialRecords, opener });
 
 export const openEditRecurringDefinitionEditor = (
   definition: RecurringDefinition,
   opener: HTMLElement | undefined,
-): void => {
-  if (useRecurringDefinitionEditorStore.getState().launch !== undefined) {
-    return;
-  }
-  nextRecurringDefinitionEditorLaunchKey += 1;
-  useRecurringDefinitionEditorStore.setState(
-    {
-      launch: {
-        definition,
-        initialRecords: [],
-        key: nextRecurringDefinitionEditorLaunchKey,
-        opener,
-        originKey: getPageInstance()?.key,
-      },
-    },
-    false,
-    "RecurringDefinitionEditorStore/openEditRecurringDefinitionEditor",
-  );
-};
+): boolean => openEditor({ definition, initialRecords: [], opener });
 
 export const closeRecurringDefinitionEditor = (): void => {
   // The page shown next may launch an editor before this one unmounts.

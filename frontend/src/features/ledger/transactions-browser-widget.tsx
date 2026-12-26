@@ -1,116 +1,81 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext } from "react";
+import { useSearchParams } from "react-router";
 
 import {
-  apiErrorMessage,
-  getCategory,
-  getMember,
-  getTag,
   type JournalRecord,
   type Transaction,
   type TransactionsFullWidgetConfig,
 } from "@/api";
-import { ErrorState } from "@/components/error-state";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
-import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
-import type { WidgetProps } from "@/models/page-definition";
-import {
-  addTransactionFilterMembership,
-  emptyTransactionFilters,
-  transactionFilterRows,
-  type TransactionFilters,
-  withoutTransactionFilterMembership,
-} from "@/models/transaction-filters";
+import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
+import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
+import { cn } from "@/lib/utils";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
-import { captureTransactionEntryLaunchContext } from "./entry-launch-context";
+import {
+  captureTransactionEntryLaunchContext,
+  useEntryRows,
+} from "./entry-launch-context";
+import {
+  TransactionsCaption,
+  useBoundEntity,
+  useDescribedFilters,
+  useTransactionChips,
+} from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
-import { TransactionBrowserToolbar } from "./transaction-browser-toolbar";
+import {
+  TransactionBrowserToolbar,
+  TransactionEditControls,
+  transactionToolbarProps,
+} from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
-import {
-  hasActiveTransactionFilterChips,
-  TransactionFilterControls,
-} from "./transaction-filter-controls";
-import {
-  defaultTransactionPage,
-  pushTransactionList,
-  readLiveSearchParams,
-  readTransactionFiltersFromSearchParams,
-  writeTransactionFiltersToSearchParams,
-} from "./transaction-page-position";
-import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import {
-  useTransactionListUrl,
-  withMemberScope,
-} from "./use-transaction-list-url";
+import { useTransactionListUrl } from "./use-transaction-list-url";
 
-const memberDimension = ["member"] as const;
+/** In Edit mode a browser that does not fill takes a screen's height too, so its rows scroll and its dock stays by them. */
+const editHeightClassName =
+  "roomy-shell:h-[calc(100svh-2.5rem)] roomy-shell:flex-none roomy-shell:in-data-[widget-fill]:flex-1";
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
  * date jump, Edit mode, inline amounts and detail, on the bare Transactions
- * list parameters. One bound to a Member reads it by ID, requires it in every
- * request, and offers no member filter and no New transaction in its empty state.
+ * list parameters. A bound one joins its entity outside its filter in every
+ * request and offers no New transaction in its empty state.
  */
 export const TransactionsBrowserWidget = ({
   config,
-  memberId,
+  pageRead,
+  resolved,
   widgetId,
-}: Pick<WidgetProps<TransactionsFullWidgetConfig>, "config" | "widgetId"> & {
-  /** The Member the widget's binding resolves to; omitted for an unbound browser. */
-  readonly memberId?: number;
+}: WidgetProps<TransactionsFullWidgetConfig> & {
+  readonly resolved?: ResolvedScope;
 }) => {
-  const {
-    memberLookup,
-    memberName,
-    memberScope,
-    ready,
-    searchParams,
-    setSearchParams,
-  } = useTransactionListUrl(config, memberId);
-  const bound = memberId !== undefined;
-  /** The filters the controls show and edit; the bound Member is never one of them. */
-  const readFilters = useCallback(
-    (params: URLSearchParams) => {
-      const read = readTransactionFiltersFromSearchParams(params);
-      return bound ? withoutTransactionFilterMembership(read, "member") : read;
-    },
-    [bound],
-  );
-  const filters = useMemo(
-    () => readFilters(searchParams),
-    [readFilters, searchParams],
-  );
-  const requestFilters = useMemo(
-    () =>
-      memberId === undefined ? filters : withMemberScope(memberId, filters),
-    [filters, memberId],
-  );
-  // The Member term cannot join an expression that does not parse.
-  const filterError =
-    bound && filters.filterText !== undefined && !filters.expression
-      ? "This filter could not be applied to the member’s transactions."
-      : undefined;
-  const filterRowsEditable =
-    ready && transactionFilterRows(filters) !== undefined;
+  const controls = useWidgetControls(pageRead, widgetId, resolved);
+  const list = useTransactionListUrl(config, controls);
+  const { filters, operations, position } = list;
+  const bound = useBoundEntity(resolved, filters);
+  const ready = list.ready && bound.ready;
+  const filterBar = useContext(NamesControlsContext);
+  const [, setSearchParams] = useSearchParams();
   const detailKey = useWidgetUrl(widgetId).key("transaction");
   const browser = useTransactionBrowserPage({
+    controls,
     detailKey,
     ready,
-    memberName,
-    memberScope,
-    filterError,
-    filters: requestFilters,
-    searchParams,
+    filters,
+    position,
+    scope: resolved,
     setSearchParams,
   });
-  const {
-    beginEntityFilterRequest,
-    cancelEntityFilterRequests,
-    completeEntityFilterRequest,
-  } = useEntityFilterRequestGuard();
+  const actions = operations(browser);
+  const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
+  const { chips, onClearFilterChips } = useTransactionChips(
+    bound.destination,
+    (message) => browser.showNotice(message, "warning"),
+    { filters, actions },
+  );
 
   const openEntryPanel = useCallback((opener: HTMLElement) => {
     openTransactionEntryPanel(
@@ -173,112 +138,8 @@ export const TransactionsBrowserWidget = ({
     [],
   );
 
-  const setSearchFilter = useCallback(
-    (normalizedSearch: string) => {
-      browser.cancelDateJump();
-      const current = readLiveSearchParams();
-      const next = writeTransactionFiltersToSearchParams(current, {
-        ...readFilters(current),
-        search: normalizedSearch,
-      });
-      pushTransactionList(next, setSearchParams);
-    },
-    [browser, readFilters, setSearchParams],
-  );
-
-  const setTransactionFilters = useCallback(
-    (nextFilters: TransactionFilters) => {
-      if (!browser.canChangeList()) return;
-      browser.cancelDateJump();
-      setSearchParams(
-        writeTransactionFiltersToSearchParams(
-          readLiveSearchParams(),
-          nextFilters,
-        ),
-      );
-    },
-    [browser, setSearchParams],
-  );
-  const setTransactionClassFilters = useCallback(
-    (classes: TransactionFilters["classes"]) => {
-      setTransactionFilters({
-        ...readFilters(readLiveSearchParams()),
-        classes,
-      });
-    },
-    [readFilters, setTransactionFilters],
-  );
-  const clearFilterChips = useCallback(() => {
-    cancelEntityFilterRequests();
-    const currentFilters = readFilters(readLiveSearchParams());
-    setTransactionFilters({
-      ...emptyTransactionFilters,
-      classes: currentFilters.classes,
-      search: currentFilters.search,
-    });
-  }, [cancelEntityFilterRequests, readFilters, setTransactionFilters]);
-  const addEntityFilter = useCallback(
-    async (kind: "category" | "member" | "tag", id: number) => {
-      if (!browser.canChangeList()) return;
-      const controller = beginEntityFilterRequest();
-      let error: unknown;
-      let value: string | undefined;
-      if (kind === "category") {
-        const category = await getCategory({
-          path: { category_id: id },
-          signal: controller.signal,
-        });
-        error = category.error;
-        value = category.data?.fqn;
-      } else if (kind === "tag") {
-        const tag = await getTag({
-          path: { tag_id: id },
-          signal: controller.signal,
-        });
-        error = tag.error;
-        value = tag.data?.fqn;
-      } else {
-        const member = await getMember({
-          path: { member_id: id },
-          signal: controller.signal,
-        });
-        error = member.error;
-        value = member.data?.name;
-      }
-      if (!completeEntityFilterRequest(controller)) {
-        return;
-      }
-      if (!value) {
-        browser.showNotice(
-          apiErrorMessage(
-            error,
-            `The ${kind} could not be loaded for filtering.`,
-          ),
-          "warning",
-        );
-        return;
-      }
-      browser.cancelDateJump();
-      const current = readLiveSearchParams();
-      const nextFilters = addTransactionFilterMembership(
-        readFilters(current),
-        kind,
-        value,
-      );
-      setSearchParams(
-        writeTransactionFiltersToSearchParams(current, nextFilters),
-      );
-    },
-    [
-      beginEntityFilterRequest,
-      browser,
-      completeEntityFilterRequest,
-      readFilters,
-      setSearchParams,
-    ],
-  );
-
-  if (memberLookup.notFound || memberLookup.errorMessage !== undefined)
+  useEntryRows(bound.ready ? browser.transactions : undefined);
+  if (!bound.ready && bound.notice)
     return (
       <WidgetFrame
         title="Transactions"
@@ -286,64 +147,41 @@ export const TransactionsBrowserWidget = ({
         data-widget-restore-target
         tabIndex={-1}
       >
-        {memberLookup.errorMessage === undefined ? (
-          <p
-            className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
-            role="status"
-          >
-            Member not found. It may have been deleted, or the URL may point to
-            an unknown id.
-          </p>
-        ) : (
-          <ErrorState
-            message="Member could not be loaded."
-            details={memberLookup.errorMessage}
-            pending={!memberLookup.answered}
-            onRetry={memberLookup.retry}
-          />
-        )}
+        {bound.notice}
       </WidgetFrame>
     );
 
+  const editControls = {
+    amountSavePending: browser.pendingAmountSave,
+    editMode: browser.editMode,
+    onClearSelection: browser.clearTransactionSelection,
+    onSelectPage: browser.selectPageTransactions,
+    onSetEditMode: browser.setEditMode,
+    ready,
+    selectableCount: browser.selectableTransactions.size,
+    selectedCount: browser.selectedTransactionIds.size,
+  };
   const toolbar = (
     <TransactionBrowserToolbar
-      ready={ready}
+      {...transactionToolbarProps(
+        { ...list, ready },
+        actions,
+        browser.lookups.snapshot,
+      )}
       amountDisplayMode={browser.amountDisplayMode}
-      amountSavePending={browser.pendingAmountSave}
-      editMode={browser.editMode}
       dateJumpEnabled={browser.dateJumpEnabled}
-      filterError={filterError}
+      filterError={browser.filterError}
       dateJumpError={browser.dateJumpError}
       dateJumpLoading={browser.dateJumpLoading}
       dateJumpValue={browser.dateJumpValue}
+      editControls={editControls}
       onDateJumpToday={browser.jumpToCurrentDate}
-      filterControls={
-        <TransactionFilterControls
-          filters={filters}
-          hiddenDimensions={bound ? memberDimension : undefined}
-          lookups={browser.lookups.snapshot}
-          onChange={setTransactionFilters}
-        />
-      }
-      hasActiveFilterChips={hasActiveTransactionFilterChips(filters)}
-      filters={filters}
-      idPrefix="transactions"
-      onClearFilterChips={clearFilterChips}
-      onClearSelection={browser.clearTransactionSelection}
+      idPrefix={widgetId}
+      onClearFilterChips={onClearFilterChips}
       onDateJumpNext={browser.jumpToNextDate}
       onDateJumpPrevious={browser.jumpToPreviousDate}
       onDateJumpValueChange={browser.changeDateJumpValue}
-      onSelectPage={browser.selectPageTransactions}
-      onSearchChange={setSearchFilter}
-      onSetEditMode={browser.setEditMode}
-      onSortChange={browser.setSort}
-      onSortDirectionChange={browser.setSortDirection}
       onToggleAmountDisplayMode={browser.toggleAmountDisplayMode}
-      onTransactionClassesChange={setTransactionClassFilters}
-      selectableCount={browser.selectableTransactions.size}
-      selectedCount={browser.selectedTransactionIds.size}
-      sort={browser.sort}
-      sortDirection={browser.sortDirection}
     />
   );
   return (
@@ -354,110 +192,93 @@ export const TransactionsBrowserWidget = ({
         label: "New transaction",
         onAdd: openEntryPanel,
       }}
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-3",
+        browser.editMode && editHeightClassName,
+      )}
       data-transaction-detail-restore-target
       tabIndex={-1}
     >
-      <WidgetToolbar>{toolbar}</WidgetToolbar>
+      {filterBar ? (
+        <>
+          <TransactionsCaption entity={bound.entity} />
+          <WidgetToolbar>{toolbar}</WidgetToolbar>
+        </>
+      ) : (
+        <TransactionsCaption
+          edit={<TransactionEditControls {...editControls} />}
+          entity={bound.entity}
+          filters={describedFilters}
+          onReset={
+            list.differs && !browser.editMode ? actions.reset : undefined
+          }
+        />
+      )}
       <TransactionBrowser
-        amountEditPage={browser.amountEditPage}
+        editor={{
+          amountEditPage: browser.amountEditPage,
+          definitionActions: browser.rowDefinitionActions,
+          editMode: browser.editMode,
+          onConfirmNextRecurringProjection:
+            browser.confirmNextRecurringProjection,
+          onConfirmExpectedTransaction:
+            browser.confirmExpectedTransactionFromRow,
+          onDeferRecurringProjection: browser.deferRecurringProjection,
+          onChangeTransactionLifecycle: browser.changeTransactionLifecycle,
+          onClearSelection: browser.clearTransactionSelection,
+          onNewTransaction: resolved ? undefined : openEntryPanel,
+          onDeleteTransaction: browser.deleteTransactionFromRow,
+          onDiscardTransactionAmountConflict:
+            browser.discardTransactionAmountConflict,
+          onDismissExpectedTransaction:
+            browser.dismissExpectedTransactionFromRow,
+          onLoadRecurringDefinitionForProjection:
+            browser.loadRecurringDefinitionForProjection,
+          onDuplicateTransaction: duplicateTransaction,
+          onEditTransaction: editTransaction,
+          onPostTransaction: browser.postTransaction,
+          onRecoverTransactionAmountConflict: recoverTransactionAmountConflict,
+          onSetEditMode: browser.setEditMode,
+          onSplitTransaction: splitTransaction,
+          onExtendSelection: browser.extendTransactionSelection,
+          onSelectPage: browser.selectPageTransactions,
+          onTogglePageSelection: browser.togglePageTransactionSelection,
+          onToggleSelection: browser.toggleTransactionSelection,
+          onUpdateTransactionAmount: browser.updateTransactionAmount,
+          onUpdateTransactionsEditReferences:
+            browser.updateTransactionsEditReferences,
+          onUpdateTransactionsEditRecordState:
+            browser.updateTransactionsEditRecordState,
+          selectableTransactions: browser.selectableTransactions,
+          selectedTransactionIds: browser.selectedTransactionIds,
+          selectedTransactions: browser.selectedTransactions,
+          selectionAnchorId: browser.selectionAnchorId,
+        }}
         ready={ready}
         amountDisplayMode={browser.amountDisplayMode}
-        confirmingProjectionDefinitionId={
-          browser.confirmingProjectionDefinitionId
-        }
-        editMode={browser.editMode}
         dateJumpAnchor={browser.dateJumpAnchor}
         errorMessage={browser.errorMessage}
-        filterError={filterError}
-        hasNextPage={
-          browser.transactions
-            ? browser.totalCount === undefined
-              ? browser.transactions.length === browser.pageSize
-              : browser.page * browser.pageSize < browser.totalCount
-            : false
-        }
+        filterError={browser.filterError}
         loading={browser.loading}
         lookups={browser.lookups.snapshot}
-        onConfirmNextRecurringProjection={
-          browser.confirmNextRecurringProjection
-        }
-        onConfirmExpectedTransaction={browser.confirmExpectedTransactionFromRow}
-        onDeferRecurringProjection={browser.deferRecurringProjection}
-        onChangeTransactionLifecycle={browser.changeTransactionLifecycle}
-        onClearSelection={browser.clearTransactionSelection}
-        onFilterCategory={
-          filterRowsEditable
-            ? (categoryId) => {
-                void addEntityFilter("category", categoryId);
-              }
-            : undefined
-        }
-        onFilterMember={
-          filterRowsEditable && !bound
-            ? (id) => {
-                void addEntityFilter("member", id);
-              }
-            : undefined
-        }
-        onFilterTag={
-          filterRowsEditable
-            ? (tagId) => {
-                void addEntityFilter("tag", tagId);
-              }
-            : undefined
-        }
-        onNewTransaction={bound ? undefined : openEntryPanel}
-        onDeleteTransaction={browser.deleteTransactionFromRow}
-        onDiscardTransactionAmountConflict={
-          browser.discardTransactionAmountConflict
-        }
-        onDismissExpectedTransaction={browser.dismissExpectedTransactionFromRow}
-        onLoadRecurringDefinitionForProjection={
-          browser.loadRecurringDefinitionForProjection
-        }
-        onDuplicateTransaction={duplicateTransaction}
-        onEditTransaction={editTransaction}
-        onNextPage={() => {
-          void browser.setPage(browser.page + 1);
-        }}
+        {...chips}
         onOpenTransaction={(transaction, opener) => {
           browser.detail.openTransactionDetail(transaction, opener, {
             autoFocusOnTransactionChange: true,
           });
         }}
-        onPageSizeChange={browser.setPageSize}
-        onPreviousPage={() => {
-          void browser.setPage(
-            Math.max(defaultTransactionPage, browser.page - 1),
-          );
-        }}
         onRetryRefresh={browser.retryPageLoad}
-        onPostTransaction={browser.postTransaction}
-        onRecoverTransactionAmountConflict={recoverTransactionAmountConflict}
-        onSetEditMode={browser.setEditMode}
-        onSplitTransaction={splitTransaction}
-        onExtendSelection={browser.extendTransactionSelection}
-        onSelectPage={browser.selectPageTransactions}
-        onTogglePageSelection={browser.togglePageTransactionSelection}
-        onToggleSelection={browser.toggleTransactionSelection}
-        onUpdateTransactionAmount={browser.updateTransactionAmount}
-        onUpdateTransactionsEditReferences={
-          browser.updateTransactionsEditReferences
-        }
-        onUpdateTransactionsEditRecordState={
-          browser.updateTransactionsEditRecordState
-        }
-        page={browser.page}
-        pagingDisabledReason={browser.pagingDisabledReason}
+        paging={{
+          widgetId,
+          page: browser.page,
+          pageSize: browser.pageSize,
+          pagingDisabledReason: browser.pagingDisabledReason,
+          totalCount: browser.totalCount,
+          onPageChange: actions.onPageChange,
+          onPageSizeChange: actions.onPageSizeChange,
+        }}
         pageStale={browser.pageStale}
-        pageSize={browser.pageSize}
         refreshErrorMessage={browser.refreshErrorMessage}
-        selectableTransactions={browser.selectableTransactions}
-        selectedTransactionIds={browser.selectedTransactionIds}
-        selectedTransactions={browser.selectedTransactions}
-        selectionAnchorId={browser.selectionAnchorId}
-        totalCount={browser.totalCount}
         transactions={browser.transactions}
       />
       <Toast
@@ -476,9 +297,7 @@ export const TransactionsBrowserWidget = ({
           autoFocusOnTransactionChange={
             browser.detail.autoFocusOnTransactionChange
           }
-          confirmingProjectionDefinitionId={
-            browser.confirmingProjectionDefinitionId
-          }
+          definitionActions={browser.detailDefinitionActions}
           errorMessage={browser.detail.errorMessage}
           loading={browser.detail.loading}
           lookups={browser.lookups.snapshot}
@@ -493,13 +312,7 @@ export const TransactionsBrowserWidget = ({
           onEdit={editTransaction}
           onPost={browser.postTransaction}
           onSplit={splitTransaction}
-          onFilterCategory={
-            filterRowsEditable
-              ? (categoryId) => {
-                  void addEntityFilter("category", categoryId);
-                }
-              : undefined
-          }
+          {...chips}
           onRestoreFocus={browser.detail.restoreDetailFocus}
           transaction={browser.detail.transaction}
           transactionId={browser.detail.selectedTransactionId}

@@ -5,18 +5,21 @@ import {
   useRef,
   useState,
 } from "react";
-import type { SetURLSearchParams } from "react-router";
 
-import type { TransactionPageParams } from "@/api";
+import type { WidgetControls } from "@/features/widget-url";
+import { refreshListResource, retryListResource } from "@/store/widgets";
 
 import {
   defaultTransactionPage,
   hasTransactionListParams,
-  pushTransactionList,
-  readLiveSearchParams,
   transactionPageFromOffset,
 } from "./transaction-page-position";
-import { jumpToTransactionDatePage } from "./use-transactions-resource";
+import {
+  fetchTransactionList,
+  type TransactionListRequest,
+  transactionListResource,
+  transactionRequestKey,
+} from "./use-transaction-list-resource";
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -42,18 +45,17 @@ const shiftLocalDate = (anchorDate: string, days: -1 | 1): string => {
 interface UseTransactionDateJumpOptions {
   readonly blocked: boolean;
   readonly canChangeList: () => boolean;
-  /** Revalidates the current page after a rejected jump, so a stale query surfaces through the page's refresh rules. */
-  readonly onJumpRejected: () => void;
+  readonly controls: WidgetControls;
   readonly locationKey: string;
   readonly anchorDate?: string;
   readonly page: number;
   readonly pageSize: number;
-  readonly params: TransactionPageParams;
-  readonly setSearchParams: SetURLSearchParams;
+  readonly params?: TransactionListRequest;
 }
 
 export interface TransactionDateJumpAnchor {
   readonly date: string;
+  readonly before?: number;
   readonly page: number;
 }
 
@@ -61,12 +63,11 @@ export const useTransactionDateJump = ({
   anchorDate,
   blocked,
   canChangeList,
+  controls: { currentParams, setParams, setParamsInPlace },
   locationKey,
-  onJumpRejected,
   page,
   pageSize,
   params,
-  setSearchParams,
 }: UseTransactionDateJumpOptions) => {
   const [dateJumpValue, setDateJumpValue] = useState(anchorDate ?? "");
   const [dateJumpLoading, setDateJumpLoading] = useState(false);
@@ -115,20 +116,25 @@ export const useTransactionDateJump = ({
     activeDateJumpIdRef.current += 1;
     setDateJumpLoading(false);
     setDateJumpAnchor(undefined);
-    const current = new URLSearchParams(window.location.search);
+    const current = currentParams();
     if (current.has("anchor_date")) {
       current.delete("anchor_date");
       if (!hasTransactionListParams(current))
         current.set("page", String(defaultTransactionPage));
-      setSearchParams(current, { replace: true });
+      setParamsInPlace(current);
       return true;
     }
     return false;
-  }, [setSearchParams]);
+  }, [currentParams, setParamsInPlace]);
 
   const jumpToDate = useCallback(
     async (anchorDate: string, trigger?: HTMLButtonElement) => {
-      if (blocked || !canChangeList() || !isoDatePattern.test(anchorDate)) {
+      if (
+        !params ||
+        blocked ||
+        !canChangeList() ||
+        !isoDatePattern.test(anchorDate)
+      ) {
         return;
       }
 
@@ -138,31 +144,37 @@ export const useTransactionDateJump = ({
       setDateJumpLoading(true);
       setDateJumpError(undefined);
       try {
-        const result = await jumpToTransactionDatePage(
-          {
-            ...params,
-            anchorDate,
-            offset: 0,
-          },
-          () => activeDateJumpIdRef.current === jumpId && canChangeList(),
-        );
-        if (!result) {
+        const active = () =>
+          activeDateJumpIdRef.current === jumpId && canChangeList();
+        const request = { ...params, anchorDate, offset: 0 };
+        let result;
+        try {
+          result = await fetchTransactionList(request);
+        } catch (error) {
+          if (active()) {
+            setDateJumpError(
+              error instanceof Error ? error.message : String(error),
+            );
+            retryListResource("transactionList", transactionRequestKey(params));
+          }
           return;
         }
-
-        if ("error" in result) {
-          setDateJumpError(result.error);
-          onJumpRejected();
-          return;
-        }
+        if (!active()) return;
+        const landing = transactionRequestKey({
+          ...request,
+          offset: result.offset,
+        });
+        const before = transactionListResource(landing).generation;
+        if (landing === transactionRequestKey(params))
+          void refreshListResource("transactionList", landing);
         const landedPage = transactionPageFromOffset(result.offset, pageSize);
-        const next = readLiveSearchParams();
+        const next = currentParams();
         next.set("page", String(landedPage));
         next.set("pageSize", String(pageSize));
         next.set("anchor_date", anchorDate);
-        pushTransactionList(next, setSearchParams);
+        setParams(next);
         applied = true;
-        setDateJumpAnchor({ date: anchorDate, page: landedPage });
+        setDateJumpAnchor({ date: anchorDate, page: landedPage, before });
       } finally {
         if (activeDateJumpIdRef.current === jumpId) {
           if (applied || canChangeList()) restoreFocus.current = trigger;
@@ -170,7 +182,7 @@ export const useTransactionDateJump = ({
         }
       }
     },
-    [blocked, canChangeList, onJumpRejected, pageSize, params, setSearchParams],
+    [blocked, canChangeList, currentParams, pageSize, params, setParams],
   );
 
   const jumpToAdjacentDate = useCallback(

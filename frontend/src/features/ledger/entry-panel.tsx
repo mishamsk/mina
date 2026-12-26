@@ -79,11 +79,8 @@ import {
 } from "@/store";
 import {
   getTransactionEntryPanelSnapshot,
-  invalidateAccountsPage,
-  invalidateCategoriesPage,
-  invalidateTagsPage,
-  invalidateTransactionPagesPreservingSnapshots,
   openTransactionEntryLaunch,
+  refreshManagementLists,
 } from "@/store";
 
 import { AmountText } from "./amount-text";
@@ -136,6 +133,7 @@ import {
   localSettlementDateTimeValue,
   settlementDateTimeToISO,
 } from "./settlement-date";
+import { refreshTransactionLists } from "./use-transaction-list-resource";
 import { refreshLedgerLookups } from "./use-transactions-resource";
 
 export interface EntryPanelProps {
@@ -248,11 +246,11 @@ interface TabConfig {
 }
 
 const refreshAfterInlineCreation = () => {
+  void refreshManagementLists();
   void refreshLedgerLookups();
   refreshPageNotices();
   // An exact filter can start resolving even when the entry is discarded.
-  if (Object.keys(getTransactionsSnapshot().pageErrors).length > 0)
-    invalidateTransactionPagesPreservingSnapshots();
+  void refreshTransactionLists();
 };
 
 const entryTypes: readonly TransactionEntryType[] = [
@@ -3684,7 +3682,6 @@ export const EntryPanel = ({
         (account) => account.account_id,
       ),
     }));
-    invalidateAccountsPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.account_id);
   };
@@ -3708,7 +3705,6 @@ export const EntryPanel = ({
         (category) => category.category_id,
       ),
     }));
-    invalidateCategoriesPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.category_id);
   };
@@ -3722,7 +3718,6 @@ export const EntryPanel = ({
       ...current,
       tags: mergeLookupEntities(current.tags, [created], (tag) => tag.tag_id),
     }));
-    invalidateTagsPage();
     refreshAfterInlineCreation();
     return entityOption(created, created.tag_id);
   };

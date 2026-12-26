@@ -34,6 +34,9 @@ export const ControlsTargetContext = createContext<HTMLElement | undefined>(
   undefined,
 );
 
+/** Whether a hosted table's definition names a controls widget, true before that widget mounts its element. */
+export const NamesControlsContext = createContext(false);
+
 /** The `controls` kind: an empty place where the one table that names it draws its search and filter row. */
 export const ControlsWidget = ({
   widgetId,

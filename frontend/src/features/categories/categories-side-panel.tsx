@@ -30,7 +30,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  useEditor,
+  useOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { IntentBadge, intentLabel } from "./intent-badge";
 import { refreshCategoriesAfterMutation } from "./use-categories-resource";
@@ -212,7 +216,10 @@ const CategoriesSidePanelContent = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented) {
+        if (
+          event.defaultPrevented ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         const openModal = document.querySelector<HTMLElement>(

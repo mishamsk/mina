@@ -40,7 +40,6 @@ export const referenceListEntry = (
   config: object,
   page: {
     readonly key: string;
-    readonly requestKey?: string;
     readonly snapshot?: { readonly key: string };
     readonly loading: boolean;
     readonly errorMessage?: string;
@@ -49,8 +48,7 @@ export const referenceListEntry = (
   identity: JSON.stringify(config),
   initialResultReady:
     !page.loading &&
-    (page.snapshot?.key === page.key ||
-      (page.requestKey === page.key && page.errorMessage !== undefined)),
+    (page.snapshot?.key === page.key || page.errorMessage !== undefined),
 });
 
 export interface ReferenceLeaf {
@@ -260,7 +258,7 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly rowTestId?: string;
 }
 
-const referenceShortcuts: ShortcutGroup = {
+const referenceNavigation: ShortcutGroup = {
   id: "reference-tables",
   title: "Reference tables",
   order: 10,
@@ -271,6 +269,13 @@ const referenceShortcuts: ShortcutGroup = {
       keys: ["Home", "End"],
       label: "Focus first or last row",
     },
+  ],
+};
+
+const referenceShortcuts: ShortcutGroup = {
+  ...referenceNavigation,
+  shortcuts: [
+    ...referenceNavigation.shortcuts,
     {
       id: "reference-tables-0",
       keys: ["Enter", "Space"],
@@ -309,11 +314,13 @@ export const ReferenceTree = <
   renderBadge,
   rowTestId = "reference-tree-row",
 }: ReferenceTreeProps<TLeaf, TGroup>) => {
+  const shortcuts =
+    rowHref || onRowClick ? referenceShortcuts : referenceNavigation;
   const shortcutGroup = useMemo(
-    () => ({ ...referenceShortcuts, title: shortcutGroupTitle }),
-    [shortcutGroupTitle],
+    () => ({ ...shortcuts, title: shortcutGroupTitle }),
+    [shortcuts, shortcutGroupTitle],
   );
-  useWidgetShortcutGroup(shortcutGroup, Boolean(rowHref || onRowClick));
+  useWidgetShortcutGroup(shortcutGroup);
   const hasBadgeColumn = Boolean(badgeHeader);
   const rows = useMemo(
     () => (leaves ? referenceTreeRows(leaves, groups ?? []) : []),
@@ -447,10 +454,12 @@ export const ReferenceTree = <
                   {badgeHeader}
                 </th>
               ) : null}
-              <th
-                scope="col"
-                className={actionsColumnWidthClass(hasBadgeColumn, compact)}
-              />
+              {renderActions && (
+                <th
+                  scope="col"
+                  className={actionsColumnWidthClass(hasBadgeColumn, compact)}
+                />
+              )}
             </tr>
           </thead>
           <tbody ref={tableBodyRef}>
@@ -460,7 +469,6 @@ export const ReferenceTree = <
                 : `group:${row.fqn}`;
               const rowHidden =
                 row.leaf?.is_hidden ?? row.group?.is_hidden ?? false;
-              const actions = renderActions?.(row) ?? [];
               const href = rowHref?.(row);
               const clickable = Boolean(
                 href || (onRowClick && row.kind === "leaf"),
@@ -542,18 +550,22 @@ export const ReferenceTree = <
                   {hasBadgeColumn ? (
                     <td className="min-w-0 px-3 py-2">{renderBadge?.(row)}</td>
                   ) : null}
-                  <td
-                    className={cn(
-                      "px-3 py-2",
-                      compact && !hasBadgeColumn ? "text-right" : "text-center",
-                    )}
-                  >
-                    <RowActions
-                      actions={actions}
-                      foldable
-                      indicatorSlots={indicatorSlots}
-                    />
-                  </td>
+                  {renderActions && (
+                    <td
+                      className={cn(
+                        "px-3 py-2",
+                        compact && !hasBadgeColumn
+                          ? "text-right"
+                          : "text-center",
+                      )}
+                    >
+                      <RowActions
+                        actions={renderActions(row)}
+                        foldable
+                        indicatorSlots={indicatorSlots}
+                      />
+                    </td>
+                  )}
                 </tr>
               );
             })}

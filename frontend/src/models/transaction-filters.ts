@@ -1324,45 +1324,48 @@ export const addTransactionFilterMembership = (
   return filters;
 };
 
-export const withoutTransactionFilterMembership = (
+export interface InitiatedRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A drill-down requires both dates even when the filter already restricts initiated. */
+export const addRequiredInitiatedRange = (
   filters: TransactionFilters,
-  field: TransactionFilterMembershipField,
+  range: InitiatedRange,
 ): TransactionFilters => {
   const rows = transactionFilterRows(filters);
-  if (!rows) return filters;
-  const hasMembership = rows.some((row) =>
-    row.chips.some(
-      (chip) => chip.kind === "membership" && chip.field === field,
-    ),
-  );
-  if (!hasMembership) return filters;
-  const nextRows = rows.map((row) => ({
-    chips: row.chips.filter(
-      (chip) => chip.kind !== "membership" || chip.field !== field,
-    ),
-  }));
-  const removedWholeAlternative = rows.some(
-    (row, index) => row.chips.length > 0 && nextRows[index]!.chips.length === 0,
-  );
-  return withTransactionFilterRows(
+  if (rows)
+    return withTransactionFilterRows(
+      filters,
+      (rows.length ? rows : [{ chips: [] }]).map(({ chips }) => ({
+        chips: [...chips, { field: "initiated", kind: "range", ...range }],
+      })),
+    );
+  return withTransactionFilterExpression(
     filters,
-    removedWholeAlternative ? [{ chips: [] }] : nextRows,
+    joinedExpression("and", [
+      filters.expression,
+      term("initiated", ">=", range.from),
+      term("initiated", "<=", range.to),
+    ]),
   );
 };
 
-/** Requires one membership value in every alternative; entityId treats the value as a `#<id>` literal. */
+/** Requires one membership in every alternative, by name, stable ID literal or group path. */
 export const addRequiredTransactionFilterMembership = (
   filters: TransactionFilters,
   field: "account" | "category" | "member" | "tag",
-  value: string,
-  entityId = false,
+  name: string,
+  scoped = false,
 ): TransactionFilters => {
+  const value = scoped ? `${name}:*` : name;
   const requiredChip = {
     field,
     kind: "membership",
     mode: "any",
     values: [value],
-    ...(entityId ? { entityIdValues: [value] } : {}),
+    ...(scoped ? { scopedValues: [value] } : {}),
   } as const;
   const rows = transactionFilterRows(filters);
   if (rows) {
@@ -1375,8 +1378,8 @@ export const addRequiredTransactionFilterMembership = (
             chip.field === field &&
             chip.mode !== "none" &&
             chip.values.includes(value) &&
-            (chip.entityIdValues?.includes(value) ?? false) === entityId &&
-            !chip.scopedValues?.includes(value) &&
+            !chip.entityIdValues?.includes(value) &&
+            (chip.scopedValues?.includes(value) ?? false) === scoped &&
             (chip.mode === "all" || chip.values.length === 1),
         );
         return {
@@ -1388,47 +1391,6 @@ export const addRequiredTransactionFilterMembership = (
   if (!filters.expression) return filters;
   return withTransactionFilterExpression(filters, {
     kind: "and",
-    terms: [filters.expression, term(field, ":", value, false, entityId)],
+    terms: [filters.expression, term(field, ":", value, scoped)],
   });
-};
-
-export const transactionFilterSignature = (
-  filters: Partial<TransactionFilters> = {},
-): string => {
-  const normalized = normalizeTransactionFilters(filters);
-  return JSON.stringify([
-    normalized.filterText === undefined
-      ? ["absent"]
-      : ["present", normalized.filterText],
-    normalized.classes,
-    normalized.search ?? "",
-  ]);
-};
-
-const relativeFilterValuePattern = /^[+-]\d+(?:s|m|h|d|w|mo|y)$/;
-
-export const transactionFilterUsesRelativeTime = (
-  filters: Partial<TransactionFilters> = {},
-): boolean => {
-  const expression = normalizeTransactionFilters(filters).expression;
-  if (!expression) return false;
-  const containsRelativeTime = (
-    candidate: TransactionFilterExpression,
-  ): boolean => {
-    switch (candidate.kind) {
-      case "and":
-      case "or":
-        return candidate.terms.some(containsRelativeTime);
-      case "not":
-        return containsRelativeTime(candidate.term);
-      case "term":
-        return (
-          (candidate.field === "initiated" ||
-            candidate.field === "pending" ||
-            candidate.field === "posted") &&
-          relativeFilterValuePattern.test(candidate.value)
-        );
-    }
-  };
-  return containsRelativeTime(expression);
 };

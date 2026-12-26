@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -13,9 +12,12 @@ import {
   type RestructureSubmitInput,
   type RestructureTarget,
 } from "@/features/hierarchy";
-import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import {
+  readReferenceListFilters,
+  ReferenceToolbar,
+} from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import {
   openEditTemplateEditor,
@@ -25,7 +27,10 @@ import {
 } from "@/store";
 
 import { TemplatesPageContent } from "./templates-page-content";
-import { refreshTransactionTemplates } from "./use-transaction-templates-resource";
+import {
+  refreshAfterTemplateMutation,
+  useTemplateList,
+} from "./use-transaction-templates-resource";
 
 interface Notice {
   readonly id: number;
@@ -37,25 +42,25 @@ const movedTemplateMessage = (count: number): string =>
 
 export const TemplateListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<TemplateListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
+  const controls = useWidgetControls(pageRead, widgetId);
+  const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [restructure, setRestructure] = useState<RestructureTarget>();
   const [restructureError, setRestructureError] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
+  const templatesResource = useTemplateList(search);
   const templateEditor = useTemplateEditorView();
 
   const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+    templatesResource.whenSettled(() => {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        message,
+      }));
+    });
   };
 
   const closeRestructureDialog = () => {
@@ -75,8 +80,8 @@ export const TemplateListWidget = ({
     if (result.data) {
       restructureTransactionTemplates(fromFqn, toFqn);
       closeRestructureDialog();
+      await refreshAfterTemplateMutation();
       showNotice(movedTemplateMessage(result.data.moved_count));
-      void refreshTransactionTemplates();
       return;
     }
     setRestructureError(
@@ -87,7 +92,11 @@ export const TemplateListWidget = ({
   return (
     <WidgetFrame
       title="Templates"
-      add={{ label: "New template", onAdd: openNewTemplateEditor }}
+      add={
+        config.read_only
+          ? undefined
+          : { label: "New template", onAdd: openNewTemplateEditor }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -95,26 +104,30 @@ export const TemplateListWidget = ({
           includeHidden={false}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           searchPlaceholder="Full template path"
-          setSearchParams={setSearchParams}
           showIncludeHiddenToggle={false}
         />
       </WidgetToolbar>
       <div className="flex min-h-0 flex-1 flex-col">
         <TemplatesPageContent
+          templatesResource={templatesResource}
           defaultSearch={defaultSearch}
           searchInputId={searchInputId}
-          onCreateTemplate={openNewTemplateEditor}
-          onEditTemplate={(template, opener) => {
-            openEditTemplateEditor(template, opener);
-          }}
-          onNotice={showNotice}
-          onRestructurePath={(fqn, opener) => {
-            setRestructureError(undefined);
-            setRestructure({ fqn, opener });
-          }}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onCreateTemplate: openNewTemplateEditor,
+                  onEditTemplate: openEditTemplateEditor,
+                  onNotice: showNotice,
+                  onRestructurePath: (fqn, opener) => {
+                    setRestructureError(undefined);
+                    setRestructure({ fqn, opener });
+                  },
+                }
+          }
           search={search}
         />
       </div>

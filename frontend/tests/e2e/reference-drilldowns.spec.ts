@@ -188,7 +188,7 @@ test("category leaf opens its report and scoped transactions", async ({
   await expect(detail).toHaveCount(0);
   await expect(page).not.toHaveURL(/transaction=/);
 
-  await preview.getByRole("link", { name: "Transactions" }).click();
+  await preview.getByRole("link", { name: "View all" }).click();
 
   await expect(page).toHaveURL(/\/transactions\?/);
   await expect(transactionRow(page, memo)).toBeVisible();
@@ -387,7 +387,7 @@ test("tag group opens its report and scoped transactions", async ({
     preview.locator("[data-transaction-row='true']").filter({ hasText: memo }),
   ).toBeVisible();
 
-  await preview.getByRole("link", { name: "Transactions" }).click();
+  await preview.getByRole("link", { name: "View all" }).click();
 
   await expect(page).toHaveURL(/\/transactions\?/);
   await expect(transactionRow(page, memo)).toBeVisible();

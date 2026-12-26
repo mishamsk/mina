@@ -63,7 +63,7 @@ test("read-only account widgets page independently and share one write-free deta
   expect(saved.ok(), await saved.text()).toBe(true);
 
   try {
-    await page.goto(`/pages/${pageId}?checking.pageSize=25`);
+    await page.goto(`/pages/${pageId}`);
 
     const summary = page.locator('[data-widget-id="summary"]');
     await expect(summary.getByTestId("account-header")).toContainText(
@@ -75,11 +75,18 @@ test("read-only account widgets page independently and share one write-free deta
 
     const checkingRegister = page.locator('[data-widget-id="checking"]');
     const chaseRegister = page.locator('[data-widget-id="chase"]');
+    await checkingRegister.getByLabel("Rows").click();
+    await page.getByRole("option", { exact: true, name: "25" }).click();
     await expect(checkingRegister.getByText("Page 1 of 2")).toBeVisible();
     await expect(chaseRegister.getByText("Page 1 of 2")).toBeVisible();
+    const firstRow = checkingRegister
+      .getByTestId("account-register-row")
+      .first();
+    const firstText = await firstRow.innerText();
     await checkingRegister.getByRole("button", { name: "Next" }).click();
-    await expect(page).toHaveURL(/[?&]checking\.page=2(?:&|$)/);
     await expect(checkingRegister.getByText("Page 2 of 2")).toBeVisible();
+    await expect(firstRow).not.toHaveText(firstText, { useInnerText: true });
+    await expect(page).toHaveURL(`/pages/${pageId}`);
     await expect(chaseRegister.getByText("Page 1 of 2")).toBeVisible();
 
     const detail = page.getByTestId("transaction-detail-panel");

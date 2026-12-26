@@ -12,21 +12,20 @@ import (
 
 const pageRoles = "page-roles"
 
-// role is one system link and the built-in page that serves it by default.
-// An entity role needs its URL scope. Other roles open without an entity from
-// the address and require an unbound editor when they name one.
+// role is one system link, the built-in page that serves it by default, and
+// what any page must hold to serve it. An entity role needs its URL scope.
+// Other roles open without an entity from the address and require an unbound
+// editor when they name one.
 type role struct {
 	name   string
 	page   string
 	scope  *pages.Scope
 	editor string
-	// listed requires navigation to list the page and not hide it.
-	listed bool
 }
 
 var roles = []role{
 	{name: "overview", page: "overview"},
-	{name: "transactions", page: "transactions", editor: "transactions", listed: true},
+	{name: "transactions", page: "transactions", editor: "transactions"},
 	{name: "recurring", page: "recurring", editor: "recurring_list"},
 	{name: "accounts", page: "accounts", editor: "account_list"},
 	{name: "categories", page: "categories", editor: "category_list"},
@@ -94,7 +93,7 @@ func roleNames() string {
 }
 
 // lacks says why page cannot serve r, or "" when it can; page is nil when missing.
-func (r role) lacks(page *pages.Profile, nav Navigation) string {
+func (r role) lacks(page *pages.Profile) string {
 	switch {
 	case page == nil:
 		return "is missing"
@@ -106,8 +105,6 @@ func (r role) lacks(page *pages.Profile, nav Navigation) string {
 		return "must open without an entity from its address"
 	case r.editor != "" && (page.Editor == nil || page.Editor.Kind != r.editor || page.Editor.Scoped):
 		return "needs an unscoped " + r.editor + " editor"
-	case r.listed && (!slices.ContainsFunc(nav.Order, func(item Item) bool { return item.PageID != nil && *item.PageID == page.ID }) || slices.Contains(nav.Hidden, page.ID)):
-		return "must be listed in navigation and not hidden"
 	}
 	return ""
 }
@@ -120,9 +117,6 @@ func (r role) needs() string {
 	text := "a page that opens without an entity from its address"
 	if r.editor != "" {
 		text += " and holds an unscoped " + r.editor + " editor"
-	}
-	if r.listed {
-		text += ", listed in navigation and not hidden"
 	}
 	return text
 }
@@ -155,7 +149,7 @@ func (st State) problems() []problem {
 		if profile, ok := st.profiles[id]; ok {
 			page = &profile
 		}
-		if lack := r.lacks(page, st.Navigation.Effective); lack != "" {
+		if lack := r.lacks(page); lack != "" {
 			found = append(found, problem{role: r, page: id, lack: lack})
 		}
 	}
@@ -173,7 +167,7 @@ func stranded(before, after State) (problem, bool) {
 	return problem{}, false
 }
 
-// resolveRoles serves a broken role from Mina's default definition of its built-in page, whatever navigation says,
+// resolveRoles serves a broken role from Mina's default definition of its built-in page,
 // without rewriting the stored map.
 func (st *State) resolveRoles() {
 	broken := st.problems()

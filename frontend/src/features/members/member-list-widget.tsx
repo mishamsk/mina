@@ -1,16 +1,15 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import type { Member, MemberListWidgetConfig } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import {
-  referenceKeys,
+  readReferenceListFilters,
   referenceListEntry,
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -21,24 +20,18 @@ import { useMembersResource } from "./use-members-resource";
 interface Notice {
   readonly id: number;
   readonly message: string;
+  readonly tone: "error" | "success";
 }
 
 export const MemberListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<MemberListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
   const searchInputId = useId();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
-  const defaultIncludeHidden = config.include_hidden ?? false;
-  const includeHidden =
-    widgetUrl.read(searchParams, referenceKeys.hidden, [
-      String(defaultIncludeHidden),
-    ])[0] === "true";
+  const controls = useWidgetControls(pageRead, widgetId);
+  const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
+    readReferenceListFilters(controls, config);
   const membersPage = useMembersResource({ includeHidden, q: search });
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedMemberId, setSelectedMemberId] = useState<
@@ -54,11 +47,11 @@ export const MemberListWidget = ({
     snapshotMember ??
     (openedMember?.member_id === selectedMemberId ? openedMember : undefined);
 
-  const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+  const showNotice = (message: string, tone: Notice["tone"] = "success") => {
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else membersPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -92,10 +85,14 @@ export const MemberListWidget = ({
   return (
     <WidgetFrame
       title="Members"
-      add={{
-        label: "New member",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New member",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -103,11 +100,10 @@ export const MemberListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Member name"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden members"
           toggleOnTooltip="Hide hidden members"
@@ -116,33 +112,43 @@ export const MemberListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <MembersPageContent
           entry={referenceListEntry(config, membersPage)}
-          searchInputId={searchInputId}
-          includeHidden={includeHidden}
           membersPage={membersPage}
-          onEditMember={openEditPanel}
-          onMemberDeleted={closeDeletedMemberEditor}
-          onNotice={showNotice}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEditMember: openEditPanel,
+                  onMemberDeleted: closeDeletedMemberEditor,
+                  onNotice: showNotice,
+                }
+          }
           search={search}
         />
       </div>
       <Toast
         key={notice?.id ?? "empty"}
-        className="text-[var(--color-money-in)]"
+        className={
+          notice?.tone === "error"
+            ? "text-destructive"
+            : "text-[var(--color-money-in)]"
+        }
         durationMs={toastDurationMs}
         message={notice?.message}
         onDismiss={() => {
           setNotice(undefined);
         }}
       />
-      <MembersSidePanel
-        includeHidden={includeHidden}
-        member={selectedMember}
-        mode={panelMode ?? "create"}
-        onClose={closePanel}
-        onNotice={showNotice}
-        open={Boolean(panelMode)}
-        opener={panelOpener}
-      />
+      {!config.read_only && (
+        <MembersSidePanel
+          includeHidden={includeHidden}
+          member={selectedMember}
+          mode={panelMode ?? "create"}
+          onClose={closePanel}
+          onNotice={showNotice}
+          open={Boolean(panelMode)}
+          opener={panelOpener}
+        />
+      )}
     </WidgetFrame>
   );
 };

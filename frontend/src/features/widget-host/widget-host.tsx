@@ -4,16 +4,19 @@ import { type ComponentType, useContext } from "react";
 import type { PageDefinition, PageNotice, PageScope, PageWidget } from "@/api";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
+import { WidgetReadsContext } from "@/features/period-control";
 import {
   ControlsTargetContext,
   ControlsTargetsContext,
+  NamesControlsContext,
   useControlsTargets,
   WidgetSwitchesContext,
 } from "@/features/widget-frame";
 import { PrimaryWidgetContext } from "@/features/widget-url";
-import type { WidgetProps } from "@/models/page-definition";
+import { cn } from "@/lib/utils";
+import type { PageRead, WidgetProps } from "@/models/page-definition";
 
-import { widgetRegistry } from "./widget-registry";
+import { widgetPlacement, widgetRegistry } from "./widget-registry";
 
 type FieldOf<TWidget> = TWidget extends unknown ? keyof TWidget : never;
 type FieldValue<TWidget, TField> = TWidget extends unknown
@@ -93,7 +96,7 @@ const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
  */
 const HostedWidget = ({
   notices,
-  pageId,
+  pageRead,
   page,
   shared = false,
   widget,
@@ -101,10 +104,10 @@ const HostedWidget = ({
   readonly shared?: boolean;
   readonly notices: readonly PageNotice[] | undefined;
   readonly page: HostPage;
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly widget: HostWidget;
 }) => {
-  const Widget = widgetRegistry[widget.kind] as ComponentType<
+  const Widget = widgetRegistry[widget.kind].render as ComponentType<
     WidgetProps<PageWidget["config"]>
   >;
   const primary = widget.id === page.primary;
@@ -123,12 +126,14 @@ const HostedWidget = ({
           title: widget.title,
         }}
       >
-        <Widget
-          config={widget.config}
-          pageId={pageId}
-          scope={widget.scope}
-          widgetId={widget.id}
-        />
+        <WidgetReadsContext value={widget.reads}>
+          <Widget
+            config={widget.config}
+            pageRead={pageRead}
+            scope={widget.scope}
+            widgetId={widget.id}
+          />
+        </WidgetReadsContext>
       </WidgetSwitchesContext>
     </ControlsTargetContext>
   );
@@ -136,13 +141,14 @@ const HostedWidget = ({
     notices?.filter((notice) => notice.widget_id === widget.id) ?? [];
   return (
     <div
-      className={
+      className={cn(
+        !shared && widgetPlacement(widget.kind),
         shared
           ? "flex min-w-0 flex-col gap-3"
           : widget.fill
             ? fillClassName
-            : naturalClassName
-      }
+            : naturalClassName,
+      )}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
       data-widget-fill={widget.fill ? "" : undefined}
       data-widget-id={widget.id}
@@ -151,7 +157,11 @@ const HostedWidget = ({
       {widgetNotices.length > 0 ? (
         <WidgetNotices notices={widgetNotices} />
       ) : null}
-      <WidgetIdContext value={widget.id}>{rendered}</WidgetIdContext>
+      <WidgetIdContext value={widget.id}>
+        <NamesControlsContext value={widget.controls !== undefined}>
+          {rendered}
+        </NamesControlsContext>
+      </WidgetIdContext>
     </div>
   );
 };
@@ -159,12 +169,12 @@ const HostedWidget = ({
 const WidgetRows = ({
   notices,
   page,
-  pageId,
+  pageRead,
   widgets,
 }: {
   readonly notices: readonly PageNotice[] | undefined;
   readonly page: HostPage;
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly widgets: readonly HostWidget[];
 }) =>
   widgetRows(widgets).map((row) => {
@@ -175,7 +185,7 @@ const WidgetRows = ({
           key={first.id}
           notices={notices}
           page={page}
-          pageId={pageId}
+          pageRead={pageRead}
           widget={first}
         />
       );
@@ -188,16 +198,17 @@ const WidgetRows = ({
         {row.map((widget) => (
           <div
             key={widget.id}
-            className={
+            className={cn(
+              widgetPlacement(widget.kind),
               widget.width === "narrow"
                 ? "min-w-0 xl:flex-[2_1_18rem]"
-                : "min-w-0 xl:flex-[3_1_27rem]"
-            }
+                : "min-w-0 xl:flex-[3_1_27rem]",
+            )}
           >
             <HostedWidget
               notices={notices}
               page={page}
-              pageId={pageId}
+              pageRead={pageRead}
               shared
               widget={widget}
             />
@@ -221,12 +232,14 @@ export const fillsScreen = (definition: PageDefinition): boolean =>
  */
 export const WidgetHost = ({
   area,
+  pageRead,
   definition,
   notices,
   shellScope,
 }: {
   /** `header` hosts only the widgets the header band holds; omitted, every other widget. */
   readonly area?: "header";
+  readonly pageRead: PageRead;
   readonly definition: PageDefinition;
   readonly notices?: readonly PageNotice[];
   /** The page's effective shell scope; none when the page declares none. */
@@ -246,7 +259,7 @@ export const WidgetHost = ({
           <WidgetRows
             notices={notices}
             page={page}
-            pageId={definition.id}
+            pageRead={pageRead}
             widgets={definition.widgets.filter(
               (widget: HostWidget) => widget.area === area,
             )}

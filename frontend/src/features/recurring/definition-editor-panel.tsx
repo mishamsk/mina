@@ -52,6 +52,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   registerShortcutGroup,
+  sendDefinitionWrite,
   type ShortcutGroup,
   unregisterShortcutGroup,
 } from "@/store";
@@ -234,6 +235,7 @@ export const DefinitionEditorPanel = ({
   );
   const lookups = useLedgerLookupsResource();
   const panelRef = useRef<HTMLElement | null>(null);
+  const ownFocusRef = useRef<EventTarget | null>(null);
   const [draft, setDraft] = useState<DefinitionDraft>(() =>
     definitionDraft(definition, initialRecords),
   );
@@ -302,6 +304,13 @@ export const DefinitionEditorPanel = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
+      }
+      // Escape pressed elsewhere on the page belongs to what holds focus there.
+      if (
+        event.target !== ownFocusRef.current &&
+        event.target !== document.body
+      ) {
         return;
       }
       const openModal = document.querySelector<HTMLElement>(
@@ -499,19 +508,21 @@ export const DefinitionEditorPanel = ({
     };
     const result =
       definition && replacementBaseline
-        ? await replaceRecurringDefinition({
-            body: {
-              ...body,
-              anchor_date:
-                draft.anchorDate === replacementBaseline.anchorDate
-                  ? null
-                  : draft.anchorDate,
-            } satisfies RecurringDefinitionReplaceRequest,
-            headers: { "If-Match": replacementBaseline.etag },
-            path: {
-              recurring_definition_id: definition.recurring_definition_id,
-            },
-          })
+        ? await sendDefinitionWrite(() =>
+            replaceRecurringDefinition({
+              body: {
+                ...body,
+                anchor_date:
+                  draft.anchorDate === replacementBaseline.anchorDate
+                    ? null
+                    : draft.anchorDate,
+              } satisfies RecurringDefinitionReplaceRequest,
+              headers: { "If-Match": replacementBaseline.etag },
+              path: {
+                recurring_definition_id: definition.recurring_definition_id,
+              },
+            }),
+          )
         : await createRecurringDefinition({
             body: {
               ...body,
@@ -588,18 +599,16 @@ export const DefinitionEditorPanel = ({
     const shouldPause = draft.paused;
     const isPaused = Boolean(result.data.paused_at);
     if (shouldPause !== isPaused) {
-      const lifecycle = shouldPause
-        ? await pauseRecurringDefinition({
-            path: {
-              recurring_definition_id: result.data.recurring_definition_id,
-            },
-          })
-        : await resumeRecurringDefinition({
-            path: {
-              recurring_definition_id: result.data.recurring_definition_id,
-            },
-          });
+      const path = {
+        recurring_definition_id: result.data.recurring_definition_id,
+      };
+      const lifecycle = await sendDefinitionWrite(() =>
+        shouldPause
+          ? pauseRecurringDefinition({ path })
+          : resumeRecurringDefinition({ path }),
+      );
       if (!lifecycle.data) {
+        await onSaved();
         setGeneralError(
           apiErrorMessage(
             lifecycle.error,
@@ -626,6 +635,10 @@ export const DefinitionEditorPanel = ({
         definition ? "Edit recurring definition" : "New recurring definition"
       }
       tabIndex={-1}
+      // React focus events also bubble here from the editor's portaled pickers.
+      onFocus={(event) => {
+        ownFocusRef.current = event.target;
+      }}
     >
       <header className="flex items-center justify-between border-b-2 border-[var(--border-ink)] p-4">
         <div>
@@ -640,7 +653,7 @@ export const DefinitionEditorPanel = ({
           asChild
           hoverOnly
           disabled={saving}
-          label="Close and discard definition draft · Esc when no modal or toolbar sheet is above it"
+          label="Close and discard definition draft · Esc in the editor when no modal or toolbar sheet is above it"
         >
           <Button
             type="button"

@@ -13,12 +13,14 @@ import {
 import type { ComponentType, Ref, SVGProps } from "react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import {
+  Link,
   NavLink,
   Outlet,
   type To,
@@ -55,11 +57,12 @@ import {
   canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
-  invalidateAccountRegistersForTransaction,
+  FqnPath,
+  newEntryDate,
+  refreshAfterTransactionWrite,
   refreshLedgerLookups,
-  refreshViewsAfterEntrySave,
-  transactionDetailParams,
   transactionEntrySavedEvent,
+  useKnownEntities,
   useLedgerLookupsResource,
 } from "@/features/ledger";
 import {
@@ -71,12 +74,12 @@ import { refreshPageNotices } from "@/features/page-definitions";
 import {
   DefinitionEditorPanel,
   refreshAfterRecurringDefinitionMutation,
-  refreshMountedRecurringDefinitions,
 } from "@/features/recurring";
 import {
-  refreshTransactionTemplates,
+  refreshAfterTemplateMutation,
   TemplateEditorModal,
 } from "@/features/templates";
+import { transactionDetailParams } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { TransactionEntryType } from "@/models/ui-state";
 import {
@@ -98,6 +101,7 @@ import {
   openTransactionEntryRoute,
   resolveTransactionEntryRoute,
   setSidebarCollapsed,
+  settleTransactionEntryDate,
   toggleCommandPalette,
   transactionEntryWillOpenEvent,
   upsertTransactionTemplate,
@@ -106,12 +110,20 @@ import {
   useEditorNavigation,
   useLastTransactionsPageSearch,
   usePageInstanceKey,
+  usePagesStore,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
   useTransactionEntryPanelView,
 } from "@/store";
 
+import {
+  activeItems,
+  destinationEntities,
+  DestinationEntitiesContext,
+  menuItems,
+  type PathLabel,
+} from "./destinations";
 import {
   hasActiveOverlay,
   hasHelpBlockingOverlay,
@@ -121,12 +133,14 @@ import {
   resolveVisibleListSearchInput,
 } from "./global-shortcuts";
 import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
-import { pageDestination, pageIcon, useShell } from "./shell-context";
+import { useShell } from "./shell-context";
 
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly active?: boolean;
   readonly customTitle?: boolean;
+  readonly pathLabel?: PathLabel;
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
@@ -171,27 +185,44 @@ const SidebarLink = ({
   readonly item: NavItem;
   readonly onNavigate?: () => void;
 }) => {
+  const Anchor = item.active === undefined ? NavLink : Link;
   const navLink = (
-    <NavLink
-      className={navLinkClass({ collapsed })}
+    <Anchor
+      aria-current={item.active ? "page" : undefined}
+      className={cn(
+        navLinkClass({ collapsed }),
+        item.pathLabel && !collapsed && "h-auto min-h-9",
+      )}
       to={item.to}
       onClick={(event) => {
         if (isPlainLinkClick(event)) onNavigate?.();
       }}
     >
       <item.icon className="size-4 shrink-0" aria-hidden="true" />
-      <span
-        className={cn(
-          collapsed && "sr-only",
-          item.customTitle && "min-w-0 truncate normal-case",
-        )}
-      >
-        {item.label}
-      </span>
-    </NavLink>
+      {item.pathLabel && !collapsed ? (
+        <FqnPath
+          value={item.label}
+          focusable={false}
+          collapseAncestors={item.pathLabel === "compact"}
+          truncate={false}
+          className="block normal-case"
+          ancestorClassName="break-normal wrap-anywhere text-inherit"
+          leafClassName="font-bold break-normal wrap-anywhere text-inherit"
+        />
+      ) : (
+        <span
+          className={cn(
+            collapsed && "sr-only",
+            item.customTitle && "min-w-0 truncate normal-case",
+          )}
+        >
+          {item.label}
+        </span>
+      )}
+    </Anchor>
   );
 
-  return collapsed || item.customTitle ? (
+  return collapsed || (item.customTitle && !item.pathLabel) ? (
     <Tooltip label={item.label} asChild>
       {navLink}
     </Tooltip>
@@ -286,6 +317,8 @@ const HouseholdNavigation = ({
 }) => {
   const { data, errorDetails, pending, retry } = useShell();
   const search = useLastTransactionsPageSearch();
+  const location = useLocation();
+  const answerEntity = useContext(DestinationEntitiesContext);
   if (!data && !collapsed)
     return (
       <ErrorState
@@ -309,10 +342,12 @@ const HouseholdNavigation = ({
       </Tooltip>
     );
   const nav = data.navigation.effective;
+  const items = menuItems(data, search, answerEntity);
+  const active = activeItems(items, location);
   return (
     <>
       <nav className="flex flex-col gap-1">
-        {nav.order.map((item, index) => {
+        {items.map(({ item, link, warning: message }, index) => {
           if (item.kind === "separator") {
             return item.label && !collapsed ? (
               <p
@@ -331,11 +366,9 @@ const HouseholdNavigation = ({
               </div>
             );
           }
-          const page = data.pages.find((p) => p.id === item.page_id);
-          if (!page) {
-            const message = "Missing page: " + item.page_id;
+          if (!link) {
             return collapsed ? (
-              <Tooltip key={item.page_id} label={message} asChild>
+              <Tooltip key={index} label={message ?? ""} asChild>
                 <span
                   tabIndex={0}
                   className="text-destructive flex h-9 shrink-0 items-center justify-center"
@@ -346,8 +379,8 @@ const HouseholdNavigation = ({
               </Tooltip>
             ) : (
               <p
-                key={item.page_id}
-                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold break-all"
+                key={index}
+                className="border-destructive bg-card text-destructive border-2 p-2 text-xs font-semibold wrap-anywhere"
               >
                 {message}
               </p>
@@ -355,14 +388,16 @@ const HouseholdNavigation = ({
           }
           return (
             <SidebarLink
-              key={page.id}
+              key={index}
               collapsed={collapsed}
               onNavigate={onNavigate}
               item={{
-                icon: pageIcon(page.id),
-                label: page.title,
-                customTitle: page.source !== "default",
-                to: pageDestination(page, search),
+                icon: link.icon,
+                active: active[index] ?? false,
+                label: link.label,
+                customTitle: link.customTitle,
+                pathLabel: link.pathLabel,
+                to: link.to,
               }}
             />
           );
@@ -432,7 +467,7 @@ const NavigationSections = ({
   </div>
 );
 
-export const AppShell = () => {
+const ShellFrame = () => {
   const {
     preferences: { sidebarCollapsed },
   } = usePreferencesView();
@@ -467,6 +502,17 @@ export const AppShell = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pageInstanceKey = usePageInstanceKey();
+  const pageRecords = usePagesStore((state) => state.records);
+  // A create launch opens once its date is settled, because the panel fills blank dates only as it initializes.
+  const entryDateUnsettled =
+    entryModal.open && entryModal.initiatedDate === undefined;
+  const entryDate = entryDateUnsettled
+    ? newEntryDate(location, pageRecords)
+    : entryModal.initiatedDate;
+  useLayoutEffect(() => {
+    if (entryDateUnsettled && entryDate !== undefined)
+      settleTransactionEntryDate(entryDate);
+  }, [entryDate, entryDateUnsettled]);
   const editorNavigation = useEditorNavigation();
   const editorBlocker = useBlocker(({ currentLocation, nextLocation }) => {
     const editor = getEditorGuardSnapshot().editor;
@@ -1112,13 +1158,7 @@ export const AppShell = () => {
       >
         <MobileTableControlsProvider>
           <MobileTableEditPanelProvider>
-            <div
-              inert={
-                location.pathname === "/recurring" &&
-                definitionLaunch !== undefined
-              }
-              className="mx-auto flex w-full max-w-7xl flex-col gap-6"
-            >
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
               <Outlet />
             </div>
             <div
@@ -1235,10 +1275,7 @@ export const AppShell = () => {
               editorBlocker.proceed();
               return;
             }
-            if (
-              location.pathname === "/recurring" &&
-              /^#definition-[1-9][0-9]*$/.test(location.hash)
-            ) {
+            if (/^#definition-[1-9][0-9]*$/.test(location.hash)) {
               void navigate(
                 { pathname: location.pathname, search: location.search },
                 { replace: true },
@@ -1258,9 +1295,7 @@ export const AppShell = () => {
           }}
           onSaved={() => {
             refreshPageNotices();
-            return refreshAfterRecurringDefinitionMutation(
-              refreshMountedRecurringDefinitions,
-            );
+            return refreshAfterRecurringDefinitionMutation();
           }}
           opener={definitionLaunch.opener}
         />
@@ -1286,7 +1321,7 @@ export const AppShell = () => {
               message,
               tone: "success",
             });
-            void refreshTransactionTemplates().then((refreshed) => {
+            void refreshAfterTemplateMutation().then((refreshed) => {
               if (!refreshed && entrySaveNoticeIdRef.current === noticeId) {
                 entrySaveNoticeIdRef.current += 1;
                 setEntrySaveNotice({
@@ -1303,7 +1338,7 @@ export const AppShell = () => {
       <EntryModal
         errorMessage={entryModal.errorMessage}
         globalNotice={logoutError}
-        initiatedDate={entryModal.initiatedDate}
+        initiatedDate={entryDate ?? undefined}
         initialTab={entryModal.initialTab}
         initialTemplate={entryModal.initialTemplate}
         launch={entryModal.launch}
@@ -1312,7 +1347,7 @@ export const AppShell = () => {
         lookups={lookups.snapshot}
         lookupsErrorMessage={lookups.errorMessage}
         notice={entrySaveNotice}
-        open={entryModal.open}
+        open={entryModal.open && entryDate !== undefined}
         recentTransactions={entryModal.recentTransactions}
         requestCloseRef={entryCloseRequestRef}
         opener={entryModal.opener}
@@ -1325,38 +1360,10 @@ export const AppShell = () => {
           setEntrySaveNotice(undefined);
         }}
         onSaved={async (transaction, context) => {
-          const editedRow =
-            context.operation === "updated"
-              ? document.querySelector<HTMLElement>(
-                  `[data-transaction-row='true'][data-transaction-id="${transaction.transaction_id}"]`,
-                )
-              : null;
-          // The closing modal returns focus and follows this refresh if it removes the edited row.
-          await refreshViewsAfterEntrySave(
-            transaction,
-            context.previousTransactions,
-            {
-              pageRefreshMode:
-                context.operation === "updated" &&
-                location.pathname === "/transactions" &&
-                editedRow
-                  ? "background"
-                  : "blocking",
-            },
-          );
-          let publishedTransaction =
-            context.operation === "refreshed" ? undefined : transaction;
-          if (context.operation === "refreshed") {
-            const latest = await fetchTransactionById(
-              transaction.transaction_id,
-            );
-            publishedTransaction = latest.data;
-            if (latest.data) {
-              invalidateAccountRegistersForTransaction(latest.data, [
-                transaction,
-              ]);
-            }
-          }
+          const publishedTransaction =
+            context.operation === "refreshed"
+              ? (await fetchTransactionById(transaction.transaction_id)).data
+              : transaction;
           if (publishedTransaction) {
             window.dispatchEvent(
               new CustomEvent(transactionEntrySavedEvent, {
@@ -1364,6 +1371,12 @@ export const AppShell = () => {
               }),
             );
           }
+          await refreshAfterTransactionWrite(
+            [publishedTransaction ?? transaction],
+            context.operation === "refreshed"
+              ? [...(context.previousTransactions ?? []), transaction]
+              : context.previousTransactions,
+          );
           if (context.operation === "refreshed") {
             return;
           }
@@ -1408,5 +1421,16 @@ export const AppShell = () => {
         />
       ) : null}
     </div>
+  );
+};
+
+/** The shell asks once for every entity its destinations name, for the menu, the palette and the landing. */
+export const AppShell = () => {
+  const { data } = useShell();
+  const answerEntity = useKnownEntities(destinationEntities(data));
+  return (
+    <DestinationEntitiesContext value={answerEntity}>
+      <ShellFrame />
+    </DestinationEntitiesContext>
   );
 };

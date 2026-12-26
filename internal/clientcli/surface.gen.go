@@ -2320,7 +2320,7 @@ func Operations() []Operation {
 			ID:          "getShell",
 			Method:      "GET",
 			Path:        "/api/shell",
-			Summary:     "Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
+			Summary:     "Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
 			Description: "",
 			CLI:         CLIOperation{Area: "shell", Name: "get"},
 			Input:       InputDescriptor{},
@@ -3445,7 +3445,7 @@ func Operations() []Operation {
 						{
 							Name:        "primary_widget",
 							Type:        "string",
-							Description: "ID of a widget on the page that owns the page's unprefixed URL parameters.",
+							Description: "ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.",
 							Required:    false,
 						},
 						{
@@ -3479,7 +3479,7 @@ func Operations() []Operation {
 			ID:          "replaceDefaultPage",
 			Method:      "PUT",
 			Path:        "/api/shell/default-page",
-			Summary:     "Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.",
+			Summary:     "Choose a visible role or page destination at the observed revision, e.g. {\"expected_revision\":1,\"value\":{\"kind\":\"role\",\"role\":\"account\",\"entity\":7}}. Use {\"kind\":\"last\"} for this browser’s last location. Reset follows Overview.",
 			Description: "",
 			CLI:         CLIOperation{Area: "shell", Name: "set-default-page"},
 			Input: InputDescriptor{
@@ -3497,7 +3497,7 @@ func Operations() []Operation {
 						{
 							Name:        "value",
 							Type:        "object",
-							Description: "",
+							Description: "A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.",
 							Required:    true,
 						},
 					},
@@ -3551,7 +3551,7 @@ func Operations() []Operation {
 			ID:          "replaceNavigation",
 			Method:      "PUT",
 			Path:        "/api/shell/navigation",
-			Summary:     "Replace navigation at the observed revision. Keep the page serving the `transactions` role listed and out of `hidden`. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.",
+			Summary:     "Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {\"expected_revision\":1,\"value\":{\"order\":[{\"kind\":\"role\",\"role\":\"transactions\"},{\"kind\":\"role\",\"role\":\"account\",\"entity\":7},{\"kind\":\"page\",\"page_id\":\"custom_review\",\"inputs\":{\"tag\":12}}],\"hidden\":[],\"show_featured_balances\":true}}",
 			Description: "",
 			CLI:         CLIOperation{Area: "shell", Name: "set-navigation"},
 			Input: InputDescriptor{
@@ -3569,7 +3569,7 @@ func Operations() []Operation {
 						{
 							Name:        "value",
 							Type:        "object",
-							Description: "",
+							Description: "Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.",
 							Required:    true,
 						},
 					},
@@ -3584,7 +3584,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/shell/page-roles",
 			Summary:     "Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.",
-			Description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.",
+			Description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.",
 			CLI:         CLIOperation{Area: "shell", Name: "set-page-roles"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -3601,7 +3601,7 @@ func Operations() []Operation {
 						{
 							Name:        "value",
 							Type:        "object",
-							Description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
+							Description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
 							Required:    true,
 						},
 					},

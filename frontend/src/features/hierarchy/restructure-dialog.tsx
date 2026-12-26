@@ -11,7 +11,10 @@ import {
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { FqnPath } from "@/features/ledger";
-import { useOverlayOpener } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  useOverlayOpener,
+} from "@/features/overlay-focus";
 
 export interface RestructureSubmitInput {
   readonly fromFqn: string;
@@ -52,6 +55,7 @@ export const RestructureDialog = ({
   const descriptionId = useId();
   const toInputId = useId();
   const fromLabelId = useId();
+  const panelRef = useRef<HTMLElement | null>(null);
   const toInputRef = useRef<HTMLInputElement | null>(null);
   const [toFqn, setToFqn] = useState(fromFqn);
   const [toError, setToError] = useState<string | undefined>();
@@ -73,7 +77,11 @@ export const RestructureDialog = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented || escapeDisabled) {
+        if (
+          event.defaultPrevented ||
+          escapeDisabled ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         event.preventDefault();
@@ -118,6 +126,7 @@ export const RestructureDialog = ({
 
   return (
     <aside
+      ref={panelRef}
       role="dialog"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}

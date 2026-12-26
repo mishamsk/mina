@@ -2,28 +2,8 @@ package pages
 
 import "fmt"
 
-// editorHome is the one editor a page holds as its primary; holds describes it for messages.
-type editorHome struct {
-	test  widgetTest
-	holds string
-}
-
-// editorHomes is the one rule keyed by page ID: each page here holds exactly its own editor as its primary, and an
-// editor sits on no other page.
-var editorHomes = map[string]editorHome{
-	"transactions": {unboundBrowser, "one full transactions widget without a binding"},
-	"recurring":    {kindIs("recurring_list"), "one recurring_list widget"},
-	"accounts":     {kindIs("account_list"), "one account_list widget"},
-	"categories":   {kindIs("category_list"), "one category_list widget"},
-	"tags":         {kindIs("tag_list"), "one tag_list widget"},
-	"members":      {kindIs("member_list"), "one member_list widget"},
-	"templates":    {kindIs("template_list"), "one template_list widget"},
-	"member":       {shellBrowser, "one full transactions widget bound to the shell"},
-}
-
 // checkPlacement applies the editor rule and checks each widget on its own. A page holds at most one editor, checked
-// first; each widget is then admitted in order, so an editor off its home page reports where it is not allowed; then a
-// home page must hold its editor, and the editor must be primary_widget.
+// first; each widget is then checked in order; then the editor must be primary_widget.
 func checkPlacement(page decodedPage) error {
 	editor := -1
 	for index := range page.Widgets {
@@ -35,40 +15,26 @@ func checkPlacement(page decodedPage) error {
 		}
 		editor = index
 	}
-	home, isHome := editorHomes[page.ID]
 	for index := range page.Widgets {
-		if err := admit(page, index, home, isHome); err != nil {
+		if err := admit(page, index); err != nil {
 			return err
 		}
 	}
-	switch {
-	case editor < 0 && isHome:
-		return invalid("widgets", fmt.Sprintf("must hold exactly %s on page %q", home.holds, page.ID))
-	case editor < 0:
-		return nil
-	case page.PrimaryWidget == nil || *page.PrimaryWidget != page.Widgets[editor].ID:
-		return invalid("primary_widget", fmt.Sprintf("must be %q on page %q", page.Widgets[editor].ID, page.ID))
+	if editor >= 0 && (page.PrimaryWidget == nil || *page.PrimaryWidget != page.Widgets[editor].ID) {
+		return invalid("primary_widget", fmt.Sprintf("must be %q, the page's editable widget", page.Widgets[editor].ID))
 	}
 	return nil
 }
 
-var fullBrowser = widgetKinds["transactions"].forms["full"]
-
-// admit checks the widget's editor home, required scope and write permission.
-func admit(page decodedPage, index int, home editorHome, isHome bool) error {
+// admit checks the widget's required scope and write permission.
+func admit(page decodedPage, index int) error {
 	widget := page.Widgets[index]
 	spec := page.kinds[index]
 	field := fmt.Sprintf("widgets[%d]", index)
 	switch {
-	case spec.editor && isHome && !home.test(page, index):
-		return invalid(field, fmt.Sprintf("is not allowed; page %q holds exactly %s as its editor", page.ID, home.holds))
-	case spec.editor && !isHome && spec == fullBrowser:
-		return invalid(field+".config.form", fmt.Sprintf("must be preview on page %q", page.ID))
-	case spec.editor && !isHome:
-		return invalid(field+".kind", fmt.Sprintf("%s is not allowed on page %q", widget.Kind, page.ID))
-	case spec.needsScope && widget.Scope == nil:
+	case spec.row.needsScope && widget.Scope == nil:
 		return invalid(field+".scope", "is required; "+widget.Kind+" has no default entity")
-	case spec.readOnly && !follows(widget.Scope, page.Scope) && !page.configs[index].(accountWidgetConfig).readOnly:
+	case spec.needsFollow && !follows(widget.Scope, page.Scope):
 		return invalid(field+".config.read_only", "must be true; only an account widget bound to the shell of a page whose scope comes from the URL may write")
 	}
 	return nil
@@ -78,21 +44,4 @@ func admit(page decodedPage, index int, home editorHome, isHome bool) error {
 // URL.
 func follows(binding, page *Scope) bool {
 	return binding != nil && binding.Source == scopeSourceShell && page != nil && page.Source == scopeSourceURL
-}
-
-type widgetTest func(page decodedPage, index int) bool
-
-func kindIs(kind string) widgetTest {
-	return func(page decodedPage, index int) bool { return page.Widgets[index].Kind == kind }
-}
-
-// unboundBrowser is a full browser without a binding.
-func unboundBrowser(page decodedPage, index int) bool {
-	return page.kinds[index] == fullBrowser && page.Widgets[index].Scope == nil
-}
-
-// shellBrowser is a full browser bound to the shell.
-func shellBrowser(page decodedPage, index int) bool {
-	scope := page.Widgets[index].Scope
-	return page.kinds[index] == fullBrowser && scope != nil && scope.Source == scopeSourceShell
 }

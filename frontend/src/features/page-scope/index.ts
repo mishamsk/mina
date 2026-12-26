@@ -1,10 +1,9 @@
-export { MissingScopeNotice } from "./missing-scope-notice";
+export { entityLabel, MissingScopeNotice } from "./missing-scope-notice";
 export {
   boundScope,
   isMissingScope,
   type MissingScope,
-  scopeUrlKey,
-  scopeUrlKeys,
+  pageUrlInputs,
   ShellScopeContext,
   useBoundScope,
 } from "./page-scope";

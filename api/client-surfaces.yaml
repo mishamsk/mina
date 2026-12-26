@@ -81,14 +81,14 @@ operations:
     mcp:
       state: exposed
       name: get
-      description: Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+      description: Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   replaceNavigation:
     cli: {state: exposed, name: set-navigation}
     mcp:
       state: exposed
       name: set_navigation
-      description: Replace navigation at the observed revision. Keep the page serving the `transactions` role listed and out of `hidden`. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.
+      description: 'Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {"expected_revision":1,"value":{"order":[{"kind":"role","role":"transactions"},{"kind":"role","role":"account","entity":7},{"kind":"page","page_id":"custom_review","inputs":{"tag":12}}],"hidden":[],"show_featured_balances":true}}'
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   deleteNavigation:
     cli: {state: exposed, name: delete-navigation}
@@ -102,7 +102,7 @@ operations:
     mcp:
       state: exposed
       name: set_default_page
-      description: Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.
+      description: 'Choose a visible role or page destination at the observed revision, e.g. {"expected_revision":1,"value":{"kind":"role","role":"account","entity":7}}. Use {"kind":"last"} for this browser’s last location. Reset follows Overview.'
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   deleteDefaultPage:
     cli: {state: exposed, name: delete-default-page}
@@ -116,7 +116,7 @@ operations:
     mcp:
       state: exposed
       name: set_page_roles
-      description: 'Map system links (roles) to page IDs at the observed revision, as {"expected_revision":N,"value":{"account":"custom_bank"}}. Send the complete map. Each omitted role uses its default built-in page. A page may serve several roles. overview needs a page that opens without an entity from its address. transactions, recurring, accounts, categories, tags, members and templates need such a page that also holds their editor without a scope binding (the full transactions browser or the matching recurring_list, account_list, category_list, tag_list, member_list or template_list). Only their built-in pages do. The page serving the transactions role must stay listed in navigation and not hidden. account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}, or "group" for the _group roles. Remap a role here before saving its page without what it needs or deleting it.'
+      description: 'Map system links (roles) to page IDs at the observed revision, as {"expected_revision":N,"value":{"account":"custom_bank"}}. Send the complete map. Each omitted role uses its default built-in page. A page may serve several roles. overview needs a page that opens without an entity from its address. transactions, recurring, accounts, categories, tags, members and templates need such a page that also holds their editor without a scope binding (the full transactions browser or the matching recurring_list, account_list, category_list, tag_list, member_list or template_list). account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}, or "group" for the _group roles. Remap a role here before saving its page without what it needs or deleting it.'
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   deletePageRoles:
     cli: {state: exposed, name: delete-page-roles}
@@ -166,7 +166,7 @@ operations:
     mcp:
       state: exposed
       name: put
-      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. See the body schema for editor placement and widget bindings. Preview SQL with pages_preview_sql. Example configs include {"form":"preview","limit":8,"style":"table"} for transactions, {"text":"<Markdown>"} for markdown (raw HTML shows as text), {} for divider and {"read_only":true} for account_summary or account_register. For a compact preview use {"form":"preview","limit":3,"filter":"tag:Trips","style":"compact"}. Example scopes include {"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"}, a fixed leaf with "id", and {"source":"url","entity_kind":"tag","scope_kind":"leaf"} from ?tag=<id>. URL groups read ?prefix=<group path>. Use {"source":"shell"} on a widget to inherit the page scope. Any widget except divider may set title, nonblank plain text, as its heading, which markdown, sql and controls lack without one, and show_header false to hide it. Lists and full browsers take show_add, and they and account_register take fill (full width only). Lists and full browsers draw their search and filter row only in the controls widget they name with controls:"<id>" ({"kind":"controls","config":{}}, area "header" for the header band). header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {"label":"New tag","target":<one of {"editor":"transaction|template|recurring"}, {"widget":"list","command":"create"} for a management list, or {"link":"/path or https URL"}, where {id} stands for the page scope entity ID>}. Rejections name the field. The last write wins. A page serving a role must keep what the role needs. Remap it first with shell_set_page_roles.
+      description: Store a complete page definition as body with page_id equal to body.id, overriding a built-in page such as overview or creating or replacing a custom page whose ID starts with custom_. See the body schema for editor placement and widget bindings. Preview SQL with pages_preview_sql. Example configs include {"form":"preview","limit":8,"filter":"tag:Trips","style":"table"} or {"form":"browse"} for transactions, {"text":"<Markdown>"} for markdown (raw HTML shows as text), {} for divider and {"read_only":true} for any management list, account_summary or account_register. Example scopes include {"source":"fixed","entity_kind":"tag","scope_kind":"group","path":"Trips"}, a fixed leaf with "id", and {"source":"url","entity_kind":"tag","scope_kind":"leaf"} from ?tag=<id>. URL groups read ?prefix=<group path>. Use {"source":"shell"} on a widget to inherit the page scope. Any widget except divider may set title, nonblank plain text, as its heading, which markdown, sql, controls and period_control lack without one, and show_header false to hide it. Editors take show_add. Lists, browse tables, full browsers and account_register take fill (full width only). Lists, browse tables and full browsers draw their search and filter row only in the controls widget they name with controls:"<id>" ({"kind":"controls","config":{}}, area "header" for the header band). Flow reports and transactions browse tables can share a period_control (config {} for the last 12 months, area "header" for the header band). Set "reads":{"period":"<id>"} on each follower and put grain, period_count and anchor_date only in the control config. Give multiple period controls distinct titles. header takes optional eyebrow and help text, entity_title (needs a page scope) and action, one button {"label":"New tag","target":<one of {"editor":"transaction|template|recurring"}, {"widget":"list","command":"create"} for an editable management list, or {"link":"/path or https URL"}, where {id} stands for the page scope entity ID>}. Rejections name the field. The last write wins. A page serving a role must keep what the role needs. Remap it first with shell_set_page_roles.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   deletePage:
     cli: {state: exposed, name: delete}

@@ -87,5 +87,5 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 ## Reference zone
 
-- Relative offsets resolve against the transactions service clock instant in UTC. RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC.
-- Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day. `initiated` compares civil dates directly; when given a timestamp or relative offset, it compares the civil date containing the resolved instant in UTC.
+- Relative offsets use the transactions service clock. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
+- RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC. `initiated` compares literal civil dates directly and uses the UTC civil date of an RFC3339 timestamp. Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day.

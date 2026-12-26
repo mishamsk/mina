@@ -19,11 +19,10 @@ export interface OverlayOpener {
   readonly overlay: HTMLElement | undefined;
   /** The page instance it opened on; closing on another one skips the control and its widget. */
   readonly pageKey: string | undefined;
+  /** The name of its row, for `namedRows`. */
+  readonly row: string | undefined;
   /** The row's position among its widget's rows at launch, or -1 outside a row. */
   readonly rowIndex: number;
-  readonly rowKey: string | undefined;
-  /** Names the row instead of `rowKey` for a detail opened from the address, whose row may not have loaded. */
-  readonly transactionId: number | undefined;
   /** Undefined outside every widget, which leaves the page's primary one. */
   readonly widgetId: string | undefined;
 }
@@ -37,7 +36,7 @@ interface RestoreOptions {
 
 const rowSelector = "[data-focus-row]";
 const headingSelector = "main h1[tabindex='-1']";
-const overlaySelector =
+export const overlaySelector =
   "[role='dialog'], [role='alertdialog'], [data-recurring-definition-editor]";
 const busySelector =
   "[aria-busy='true'], [data-transaction-refresh-pending='true']";
@@ -65,6 +64,30 @@ const widgetElement = (widgetId: string) =>
 const widgetRows = (widget: Element) =>
   Array.from(widget.querySelectorAll<HTMLElement>(rowSelector));
 
+/** Names a row by its key. */
+const rowName = (row: HTMLElement) =>
+  `[data-focus-row="${CSS.escape(row.dataset.focusRow!)}"]`;
+
+/** Names every row of a transaction, for a detail no row opened; its rows may load later. */
+export const transactionRowName = (transactionId: number) =>
+  `${rowSelector}[data-transaction-id="${transactionId}"]`;
+
+/** Finds the rows a name stands for: the one an overlay opened from, or all of a detail's transaction. */
+const namedRows = (widget: Element, name: string | undefined) =>
+  name ? Array.from(widget.querySelectorAll<HTMLElement>(name)) : [];
+
+/** Whether an element sits in a row that an open overlay stands on. */
+export const isInRowOf = (overlay: HTMLElement, element: Element): boolean => {
+  const widgetId = widgetIdFor(overlay);
+  const widget = widgetId ? widgetElement(widgetId) : null;
+  return (
+    widget !== null &&
+    namedRows(widget, overlay.dataset.focusRowSource).some((row) =>
+      row.contains(element),
+    )
+  );
+};
+
 /**
  * Records the opener of an overlay that is opening now. Without a source the overlay belongs to the opener handed on to
  * it, else to the row its address names, else to the page's primary widget.
@@ -84,13 +107,14 @@ export const captureOverlayOpener = (
   if (!element && handed?.element) return handed;
   const row = element?.closest<HTMLElement>(rowSelector);
   // Controls inside a panel opened from a row, such as detail footer actions, belong to that row.
-  const rowKey =
-    row?.dataset.focusRow ??
+  const name =
+    (row && rowName(row)) ??
     element?.closest<HTMLElement>("[data-focus-row-source]")?.dataset
-      .focusRowSource;
+      .focusRowSource ??
+    (addressed && transactionRowName(addressed.transactionId));
   const widgetId = widgetIdFor(element) ?? addressed?.widgetId;
   const widget = widgetId ? widgetElement(widgetId) : null;
-  const rows = widget ? widgetRows(widget) : [];
+  const launchRow = row ?? (widget ? namedRows(widget, name)[0] : undefined);
   return {
     control:
       element && element !== row
@@ -101,11 +125,8 @@ export const captureOverlayOpener = (
       ? undefined
       : (element?.closest<HTMLElement>(overlaySelector) ?? undefined),
     pageKey: getPageInstance()?.key,
-    rowIndex: rows.findIndex((candidate) =>
-      row ? candidate === row : candidate.dataset.focusRow === rowKey,
-    ),
-    rowKey,
-    transactionId: addressed?.transactionId,
+    row: name,
+    rowIndex: widget && launchRow ? widgetRows(widget).indexOf(launchRow) : -1,
     widgetId,
   };
 };
@@ -116,11 +137,7 @@ const resolveInWidget = (
   opener: OverlayOpener | undefined,
 ): HTMLElement | undefined => {
   const rows = widgetRows(widget).filter(isFocusable);
-  const row = rows.find((candidate) =>
-    opener?.transactionId === undefined
-      ? candidate.dataset.focusRow === opener?.rowKey
-      : candidate.dataset.transactionId === String(opener.transactionId),
-  );
+  const row = namedRows(widget, opener?.row).find(isFocusable);
   if (row) {
     const control = opener?.control
       ? Array.from(row.querySelectorAll<HTMLElement>("[aria-label]")).find(

@@ -11,19 +11,19 @@ import {
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
+  widgetStateIds,
 } from "@/store";
 
 const active = new Map<string, AbortController>();
 
 export const loadReport = async (key: string) => {
-  const [pageId, widgetId] = key.split("/");
-  if (!pageId || !widgetId) return;
+  const { page_id, widgetId } = widgetStateIds(key);
   active.get(key)?.abort();
   const controller = new AbortController();
   active.set(key, controller);
   const generation = setWidgetResourceLoading("sql", key);
   const response = await getSqlWidgetData({
-    path: { page_id: pageId, widget_id: widgetId },
+    path: { page_id, widget_id: widgetId },
     signal: controller.signal,
   });
   if (controller.signal.aborted) return;

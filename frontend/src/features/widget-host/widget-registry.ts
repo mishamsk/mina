@@ -1,17 +1,26 @@
 import type { ComponentType } from "react";
 
+import type { PageDefinition } from "@/api";
 import {
+  accountListParamNames,
   AccountListWidget,
   AccountRegisterWidget,
   AccountSummaryWidget,
+  registerParamNames,
 } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
 import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
-import { TransactionsWidget } from "@/features/ledger";
+import { listParamNames, TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { PeriodControlWidget } from "@/features/period-control";
 import { RecurringListWidget } from "@/features/recurring";
+import {
+  categoryParamNames,
+  referenceParamNames,
+  searchParamNames,
+} from "@/features/reference";
 import { SqlWidget } from "@/features/sql-widget";
 import { TagListWidget } from "@/features/tags";
 import { TemplateListWidget } from "@/features/templates";
@@ -22,28 +31,81 @@ import type {
   WidgetProps,
 } from "@/models/page-definition";
 
+export interface AddressOwner {
+  readonly params: readonly string[];
+  readonly wait?: "mount" | "visit";
+}
+
 type WidgetRegistry = {
-  readonly [TKind in WidgetKind]: ComponentType<
-    WidgetProps<WidgetConfig<TKind>>
-  >;
+  readonly [K in WidgetKind]: {
+    readonly render: ComponentType<WidgetProps<WidgetConfig<K>>>;
+    readonly address?: (config: WidgetConfig<K>) => AddressOwner;
+  };
 };
 
-/** The only place the host learns widget kinds; each kind belongs to the feature that owns its product area. */
+const list = (params: readonly string[]) => (): AddressOwner => ({
+  params,
+  wait: "mount",
+});
+const noAddress: AddressOwner = { params: [] };
+
+/** Each kind owns its rendering and what it does as its page's primary widget. */
 export const widgetRegistry: WidgetRegistry = {
-  account_list: AccountListWidget,
-  account_register: AccountRegisterWidget,
-  account_summary: AccountSummaryWidget,
-  balances: BalancesWidget,
-  category_list: CategoryListWidget,
-  controls: ControlsWidget,
-  divider: DividerWidget,
-  flow_report: FlowReportWidget,
-  markdown: MarkdownWidget,
-  month_pulse: MonthPulseWidget,
-  member_list: MemberListWidget,
-  recurring_list: RecurringListWidget,
-  sql: SqlWidget,
-  tag_list: TagListWidget,
-  template_list: TemplateListWidget,
-  transactions: TransactionsWidget,
+  account_list: {
+    render: AccountListWidget,
+    address: list(accountListParamNames),
+  },
+  account_register: {
+    render: AccountRegisterWidget,
+    address: () => ({ params: registerParamNames }),
+  },
+  account_summary: { render: AccountSummaryWidget },
+  balances: { render: BalancesWidget },
+  category_list: {
+    render: CategoryListWidget,
+    address: list(categoryParamNames),
+  },
+  controls: { render: ControlsWidget },
+  divider: { render: DividerWidget },
+  flow_report: { render: FlowReportWidget },
+  markdown: { render: MarkdownWidget },
+  month_pulse: { render: MonthPulseWidget },
+  member_list: { render: MemberListWidget, address: list(referenceParamNames) },
+  period_control: { render: PeriodControlWidget },
+  recurring_list: {
+    render: RecurringListWidget,
+    address: list(searchParamNames),
+  },
+  sql: { render: SqlWidget },
+  tag_list: { render: TagListWidget, address: list(referenceParamNames) },
+  template_list: {
+    render: TemplateListWidget,
+    address: list(searchParamNames),
+  },
+  transactions: {
+    render: TransactionsWidget,
+    address: ({ form }) =>
+      form === "preview"
+        ? noAddress
+        : {
+            params: listParamNames[form],
+            wait: "visit",
+          },
+  },
 };
+
+const ownerFor = <K extends WidgetKind>(kind: K, config: WidgetConfig<K>) =>
+  widgetRegistry[kind].address?.(config) ?? noAddress;
+
+export const addressOwner = (definition: PageDefinition): AddressOwner => {
+  const primary = definition.widgets.find(
+    (widget) => widget.id === definition.primary_widget,
+  );
+  return primary ? ownerFor(primary.kind, primary.config) : noAddress;
+};
+
+/** A row moved to the compact Controls sheet reserves no place in a shared row or the header band. */
+export const widgetPlacement = (kind: WidgetKind) =>
+  widgetRegistry[kind].render === ControlsWidget
+    ? "compact-shell:hidden"
+    : undefined;

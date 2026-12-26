@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type SVGProps,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -54,10 +55,10 @@ import { Tooltip } from "@/components/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  pageDestination,
-  pageIcon,
-  useShell,
-} from "@/features/app-shell/shell-context";
+  commandDestinations,
+  DestinationEntitiesContext,
+} from "@/features/app-shell/destinations";
+import { useShell } from "@/features/app-shell/shell-context";
 import {
   accountTransactionsUrl,
   AmountText,
@@ -76,7 +77,6 @@ import {
   StatusIcon,
   transactionAccountFqnContext,
   transactionClassLabel,
-  transactionDetailParams,
   transactionHasMoreParts,
   transactionPartsLabel,
 } from "@/features/ledger";
@@ -250,7 +250,6 @@ const transactionDetailSearch = (
   search: string,
 ): string => {
   const params = new URLSearchParams(search);
-  for (const [key] of transactionDetailParams(params)) params.delete(key);
   params.set("transaction", String(transactionId));
   return `?${params.toString()}`;
 };
@@ -418,6 +417,7 @@ export const CommandPalette = () => {
   const transactionEditModeAvailable = useTransactionEditModeAvailable();
   const lookups = useLedgerLookupsView();
   const { data: shell } = useShell();
+  const answerEntity = useContext(DestinationEntitiesContext);
   const lastTransactionsPageSearch = useLastTransactionsPageSearch();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -589,17 +589,22 @@ export const CommandPalette = () => {
       },
     ];
 
-    for (const page of shell?.pages ?? []) {
-      if (shell?.navigation.effective.hidden.includes(page.id)) continue;
-      pageCommands.push({
-        id: "page-" + page.id,
-        group: "Navigation",
-        label: page.title,
-        keywords: pageAliases[page.id],
-        icon: pageIcon(page.id),
-        to: pageDestination(page, lastTransactionsPageSearch),
-      });
-    }
+    if (shell)
+      for (const { item, link } of commandDestinations(
+        shell,
+        lastTransactionsPageSearch,
+        answerEntity,
+      )) {
+        if (!link) continue;
+        pageCommands.push({
+          id: "page-" + JSON.stringify(item),
+          group: "Navigation",
+          label: link.label,
+          keywords: link.role && pageAliases[link.role],
+          icon: link.icon,
+          to: link.to,
+        });
+      }
     pageCommands.sort((a, b) => {
       const left = caseFold(a.label),
         right = caseFold(b.label);
@@ -786,7 +791,8 @@ export const CommandPalette = () => {
         item.kind === "leaf"
           ? `Account ${item.fqn}`
           : `Account group ${item.fqn}`,
-      defaultActionLabel: "opens register",
+      defaultActionLabel:
+        item.kind === "leaf" ? "opens account" : "opens account group",
       alternateAction: {
         label: "opens filtered Transactions",
         to: accountTransactionsUrl(
@@ -909,6 +915,7 @@ export const CommandPalette = () => {
     entitySearch,
     shell,
     lastTransactionsPageSearch,
+    answerEntity,
     openEntryCommand,
     openTemplateCommand,
     query,
@@ -1063,9 +1070,7 @@ export const CommandPalette = () => {
         pathname: "/transactions",
         search: transactionDetailSearch(
           transaction.transaction_id,
-          location.pathname === "/transactions"
-            ? location.search
-            : lastTransactionsPageSearch,
+          lastTransactionsPageSearch,
         ),
       };
       if (leavesPageInstance(location, target)) restoreFocusRef.current = null;
