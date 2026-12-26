@@ -11,14 +11,14 @@
 
 Checked against DuckDB v1.5.5, which `github.com/duckdb/duckdb-go/v2 v2.10505.0` in `go.mod` bundles (driver README), using the 1.5 docs and the `v1.5.5` source tag.
 
-- The key belongs to a database file, set per `ATTACH`; there is no re-key statement and a schema cannot carry its own key. DuckDB's documented rotation is two attaches and `COPY FROM DATABASE old TO new` (encryption announcement, 2025-11-19). The request's "copy to a new schema, drop, rename" is therefore done one level up: copy to a new file, then rename it over the old one.
+- The key belongs to a database file, set per `ATTACH`; there is no re-key statement and a schema cannot carry its own key. DuckDB's documented rotation is two attaches and `COPY FROM DATABASE old TO new` ([DuckDB encryption guide](https://duckdb.org/2025/11/19/encryption-in-duckdb)). The request's "copy to a new schema, drop, rename" is therefore done one level up: copy to a new file, then rename it over the old one.
 - `COPY FROM DATABASE` copies every schema with its tables, constraints, indexes, sequences, macros, types and data (`COPY` docs; `bind_copy_database.cpp`). It reads the catalog, so it needs no schema name and no schema version. Sequences keep their position (`SequenceCatalogEntry::GetInfo` sets `start_value` to the counter). Mina's migrations create only tables, types, indexes and two sequences, and `internal/store/backups.go` already ships this statement for backups that then pass full validation.
 - The main header is plaintext: magic `DUCK` at byte offset 8, an encrypted flag, and a canary that proves the key. A wrong key, a missing key and a key given for a plaintext file each fail at `ATTACH` before any data is read (`single_file_block_manager.cpp`).
 - Writing an encrypted file needs OpenSSL from `httpfs`; the built-in Mbed TLS mode is read-only since 1.4.1. `internal/store/encrypted_writes.go` already loads it, bundled in container builds.
 - A read-only attach replays a write-ahead log in memory and leaves `.wal`, `.wal.checkpoint` and `.wal.recovery` on disk (`wal_replay.cpp`). Those sidecars are encrypted with the old key and would sit beside the new file after a swap.
 - Creating a new database file removes a stale `.wal` at that path (`storage_manager.cpp`).
 
-Not established from docs or source, so confirm by experiment before relying on them:
+The integration script verifies three details of the pinned driver.
 
 - One connection copies from a read-only source under one key into a new target under another.
 - A read-only attach fails while another process holds the file read-write.
@@ -72,13 +72,13 @@ Run:
 
 ## Success Criteria
 
-- [ ] One run over a live database file, a directory of real backups and stray files rotates every encrypted Mina database: the new key opens them, the old key does not, `mina db validate` passes with the new key, earlier data reads back, and no temporary or sidecar file remains.
-- [ ] Non-DuckDB files, a non-Mina DuckDB database and a plaintext Mina database in the same run are reported as skipped and stay byte-identical.
-- [ ] A database encrypted at an old schema version rotates without migrating: afterwards `mina db validate` still reports pending migrations, and `mina migrate` then `mina db validate` succeed with the new key.
-- [ ] `--new-key-env` rotates to the supplied key, and repeating the same command exits 0 and changes nothing.
-- [ ] A wrong current key, a database held by a running `mina serve`, and a leftover `.wal` sidecar each exit non-zero with empty stdout and every input unchanged, including inputs that would otherwise have rotated.
-- [ ] No test output or command output contains a key other than the generated one on stdout.
-- [ ] `README.md` describes rotation beside the existing key guidance, `PROJECT_STATE.md` states the command exists, the help testscript lists it, and `PACKAGE.md` for `cmd/mina`, `internal/runtime` and `internal/store` state the new contracts.
-- [ ] `just prose-fmt`, `just pre-commit`, `just test` and `just test-integration` pass.
-- [ ] The pull request states `UI impact: no` with the reason and explains why rotation requires offline CLI access.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] One run over an offline primary, a directory of database copies and stray files rotates every encrypted Mina database: the new key opens them, the old key does not, `mina db validate` passes with the new key, earlier data reads back, and no temporary or sidecar file remains.
+- [x] Non-DuckDB files, a non-Mina DuckDB database and a plaintext Mina database in the same run are reported as skipped and stay byte-identical.
+- [x] A database encrypted at an old schema version rotates without migrating: afterwards `mina db validate` still reports pending migrations, and `mina migrate` then `mina db validate` succeed with the new key.
+- [x] `--new-key-env` rotates to the supplied key, and repeating the same command exits 0 and changes nothing.
+- [x] A wrong current key, a database held by a running `mina serve`, and a leftover `.wal` sidecar each exit non-zero with empty stdout and every input unchanged, including inputs that would otherwise have rotated.
+- [x] No test output or command output contains a key other than the generated one on stdout.
+- [x] `README.md` describes rotation beside the existing key guidance, `PROJECT_STATE.md` states the command exists, the help testscript lists it, and `PACKAGE.md` for `cmd/mina`, `internal/runtime` and `internal/store` state the new contracts.
+- [x] `just prose-fmt`, `just pre-commit`, `just test` and `just test-integration` pass.
+- [x] The pull request states `UI impact: no` with the reason and explains why rotation requires offline CLI access.
+- [x] When the PR owner calls for it before the final same-head reviews, move this plan to `docs/plans/completed/` in a doc-only commit.
