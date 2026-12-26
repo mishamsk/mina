@@ -31,6 +31,7 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { escapeBelongsToAnotherOverlay } from "@/features/overlay-focus";
 import { WidgetReadsContext } from "@/features/period-control";
 import {
   RecurringDefinitionDeferDialog,
@@ -1122,7 +1123,10 @@ export const TransactionDetailPanel = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented) {
+        if (
+          event.defaultPrevented ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         if (document.querySelector("[role='alertdialog']")) {
@@ -1467,7 +1471,8 @@ export const TransactionDetailPanel = ({
       ref={panelRef}
       role="dialog"
       aria-labelledby="transaction-detail-title"
-      className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-50 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      // Between the compact toolbar (z-40) and the working panels (z-50), so widget order never decides which shows.
+      className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-45 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
       data-focus-row-source={sourceRowKey ?? transaction?.transaction_id}
       data-testid="transaction-detail-panel"
       tabIndex={-1}
