@@ -19,5 +19,5 @@
 
 ## Boundaries
 
-- Owns tag management and resource lifecycle. Tag routes in `pages` give the stored page the leaf or group as its entity; [entity-overviews](../entity-overviews/PACKAGE.md) renders its reports and [ledger](../ledger/PACKAGE.md) its transaction previews.
+- Owns tag management and resource lifecycle. A tag page declares its leaf or group as a URL scope, which [store](../../store/PACKAGE.md) reads from the role address, or from `tag` or `prefix` at the page's exact address; [entity-overviews](../entity-overviews/PACKAGE.md) renders its reports and [ledger](../ledger/PACKAGE.md) its transaction previews.
 - Does not own generated REST setup, accounting validation, hierarchy operations, or transaction-entry workflows.
