@@ -59,6 +59,8 @@ export interface TransactionListSnapshot {
   readonly offset: number;
   readonly totalCount: number;
   readonly transactions: readonly Transaction[];
+  /** Read before a row action whose refresh brought no newer rows, so no editor may offer these rows' actions. */
+  readonly withheld?: true;
 }
 
 interface ListSnapshots {
@@ -491,6 +493,19 @@ export const refreshListResources = async (
 };
 
 export const refreshManagementLists = () => refreshListResources(listKinds);
+
+/** Marks the rows a transaction list holds; the next successful read replaces them and the mark. */
+export const withholdTransactionRows = (key: string): void =>
+  updateWidgetResource(
+    "transactionList",
+    key,
+    (resource) =>
+      resource.snapshot && {
+        ...resource,
+        snapshot: { ...resource.snapshot, withheld: true },
+      },
+    "withholdTransactionRows",
+  );
 
 const readList = async <K extends ListKind>(
   kind: K,

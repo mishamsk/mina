@@ -56,7 +56,7 @@ import {
   useTransactionEditModeView,
   type WidgetResource,
 } from "@/store";
-import { refreshListResource } from "@/store/widgets";
+import { refreshListResource, withholdTransactionRows } from "@/store/widgets";
 
 import {
   activeEditModeRecords,
@@ -275,7 +275,7 @@ export const useTransactionBrowserPage = ({
     previousKey.current = mountedKey;
   }, [editKey, mountedKey]);
   const afterRefresh = useCallback(
-    (refresh: Promise<void>) => {
+    (refresh: Promise<void>, onNoResult?: () => void) => {
       // The refresh starts this key synchronously. Other widgets own their errors.
       void refresh.catch(() => undefined);
       return new Promise<TransactionListSnapshot | null | undefined>(
@@ -283,9 +283,13 @@ export const useTransactionBrowserPage = ({
           whenSettled(
             () => {
               const entry = transactionListResource(key);
+              if (entry.errorMessage) onNoResult?.();
               resolve(entry.errorMessage ? null : entry.snapshot);
             },
-            () => resolve(undefined),
+            () => {
+              onNoResult?.();
+              resolve(undefined);
+            },
           ),
       );
     },
@@ -301,30 +305,13 @@ export const useTransactionBrowserPage = ({
       ? landing
       : undefined;
 
-  // A failed action refresh must never offer the old row's actions again.
-  const [actionRead, setActionRead] = useState<{
-    key: string;
-    generation: number;
-  }>();
+  // When an action's refresh fails, or the list is left before it settles, the old row must never offer that action again.
   const afterAction = useCallback(
-    (refresh: Promise<void>) => {
-      setActionRead({
-        key,
-        generation: transactionListResource(key).generation,
-      });
-      return afterRefresh(refresh);
-    },
+    (refresh: Promise<void>) =>
+      afterRefresh(refresh, () => withholdTransactionRows(key)),
     [afterRefresh, key],
   );
-  const [withheld, setWithheld] = useState<ReadonlyMap<string, number>>(
-    new Map(),
-  );
-  if (actionRead?.key === key && pageResource.errorMessage) {
-    setWithheld(new Map(withheld).set(key, actionRead.generation));
-    setActionRead(undefined);
-  }
-  const unsafeRows =
-    snapshot && snapshot.generation < (withheld.get(snapshot.key) ?? 0);
+  const unsafeRows = snapshot?.withheld;
   const displayedSnapshot =
     !request || lookups.errorMessage || unsafeRows ? undefined : snapshot;
   const errorMessage =
