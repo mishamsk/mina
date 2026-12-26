@@ -83,7 +83,7 @@ export const useTransactionDetail = ({
     number | undefined
   >();
   const detailOpenerRef = useRef<OverlayOpener | undefined>(undefined);
-  const [sourceRowKey, setSourceRowKey] = useState<string>();
+  const [sourceRow, setSourceRow] = useState<string>();
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
@@ -212,7 +212,7 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = opener
         ? captureOverlayOpener(opener)
         : undefined;
-      setSourceRowKey(detailOpenerRef.current?.rowKey);
+      setSourceRow(detailOpenerRef.current?.row);
       if (
         typeof nextTransaction !== "number" &&
         nextTransaction.transaction_id < 0 &&
@@ -243,7 +243,7 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = captureOverlayOpener(
         opener ?? document.activeElement,
       );
-      setSourceRowKey(detailOpenerRef.current.rowKey);
+      setSourceRow(detailOpenerRef.current.row);
       next.set(detailKey, String(nextTransactionId));
       setSearchParams(next, {
         replace: details.length > 0 || selectedTransactionId !== undefined,
@@ -438,15 +438,14 @@ export const useTransactionDetail = ({
       return;
     }
     // The URL changed the selection, from the palette, a link or history. An open panel keeps the control that opened
-    // it; one the URL opened belongs to the row of the transaction the URL names.
-    if (!panelWasOpen || detailOpenerRef.current?.transactionId !== undefined) {
-      const opener = captureOverlayOpener(undefined, {
+    // it; one the URL opened belongs to the row of the transaction the URL names. Either now stands on that row.
+    if (!panelWasOpen || !detailOpenerRef.current?.element) {
+      detailOpenerRef.current = captureOverlayOpener(undefined, {
         transactionId: selectedTransactionId,
         widgetId,
       });
-      detailOpenerRef.current = opener;
-      setSourceRowKey(opener.rowKey);
     }
+    setSourceRow(undefined);
     setAutoFocusOnTransactionChange(true);
   }, [selectedTransactionId, widgetId]);
 
@@ -480,7 +479,7 @@ export const useTransactionDetail = ({
     refreshSelectedTransactionDetail,
     restoreDetailFocus,
     selectedTransactionId,
-    sourceRowKey,
+    sourceRow,
     transaction,
   };
 };

@@ -1,5 +1,4 @@
-import { overlaySelector } from "./overlay-opener";
-import { widgetIdFor } from "./shortcut-widget";
+import { isInRowOf, overlaySelector } from "./overlay-opener";
 
 // A picker or sheet may give up its dialog role to the list inside it, so its slot names it.
 const escapeOwnerSelector = `${overlaySelector}, [data-slot='popover-content'], [data-slot='select-content']`;
@@ -8,20 +7,10 @@ const escapeOwnerSelector = `${overlaySelector}, [data-slot='popover-content'], 
 const isSourceOfAnotherOverlay = (
   target: Element,
   own: Element | null,
-): boolean => {
-  const row = target.closest<HTMLElement>("[data-focus-row]");
-  return (
-    row !== null &&
-    Array.from(
-      document.querySelectorAll<HTMLElement>("[data-focus-row-source]"),
-    ).some(
-      (overlay) =>
-        overlay !== own &&
-        overlay.dataset.focusRowSource === row.dataset.focusRow &&
-        widgetIdFor(overlay) === widgetIdFor(row),
-    )
-  );
-};
+): boolean =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>("[data-focus-row-source]"),
+  ).some((overlay) => overlay !== own && isInRowOf(overlay, target));
 
 /** Whether Escape was pressed inside an overlay other than `own`, or on the row it opened from, which then answers it. */
 export const escapeBelongsToAnotherOverlay = (
