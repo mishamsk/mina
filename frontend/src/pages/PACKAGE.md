@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Only root restores the bookmark. Once the definition is available, save its declared URL inputs and primary control parameters on navigation and persisted history restores. A canonical group supplies the first prefix. Status and Settings keep only their path.
+- Only root restores the [last visit](../../../docs/frontend-architecture.md#browser-storage). Save it once the definition is available on navigation and persisted history restores. An exact address stays exact across role changes. A canonical group supplies the first prefix. Status and Settings keep only their path.
 
 - One `PageScreen` renders canonical addresses and every page at its exact address under the [page instance contract](../../../docs/frontend-architecture.md#pages-and-widgets). A changed page read starts a fresh mount. A changed instance remounts the whole frame, including its header and drafts.
 - Invalid entity addresses show the mapped page's placeholder title without reading the definition. A failed shell read leaves exact addresses available.

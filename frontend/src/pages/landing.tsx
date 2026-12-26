@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { matchPath, Navigate, useLocation } from "react-router";
+import { matchPath, Navigate, resolvePath, useLocation } from "react-router";
 
 import type { ShellResponse } from "@/api";
 import { resolveDestination, useShell } from "@/features/app-shell";
@@ -13,7 +13,12 @@ import {
   scopeUrlKey,
 } from "@/models/page-routes";
 import { readVisit, type Visit, writeVisit } from "@/services/indexeddb";
-import { pageReadKey, resolvePage, usePagesStore } from "@/store";
+import {
+  pageReadKey,
+  resolvePage,
+  useLedgerLookupsView,
+  usePagesStore,
+} from "@/store";
 
 const systemPaths = ["/status", "/settings"] as const;
 
@@ -29,26 +34,25 @@ export const RememberVisit = () => {
       if (!pageRead) return;
       const definition = records[pageReadKey(pageRead)]?.record?.definition;
       if (!definition) return;
-      const keys = [
-        ...pageUrlInputs(definition),
-        ...addressOwner(definition).params,
-      ];
-      const params = [...new URLSearchParams(location.search)].filter(([key]) =>
-        keys.includes(key),
-      );
+      const pairs = [...new URLSearchParams(location.search)];
+      const select = (keys: readonly string[]) =>
+        pairs.filter(([key]) => keys.includes(key));
+      const inputs = select(pageUrlInputs(definition));
+      const params = select(addressOwner(definition).params);
       // The canonical group address supplies the first prefix. Keep any repeats.
       if (row && entity?.scope_kind === "group") {
-        const index = params.findIndex(([key]) => key === scopeUrlKey(entity));
-        if (index >= 0) params.splice(index, 1);
+        const index = inputs.findIndex(([key]) => key === scopeUrlKey(entity));
+        if (index >= 0) inputs.splice(index, 1);
       }
+      const saved = { pageRead, inputs, params };
       visit = row
         ? {
             kind: "role",
             role: row.role,
             entity: entity?.scope_kind === "leaf" ? entity.id : entity?.path,
-            params,
+            ...saved,
           }
-        : { kind: "page", pageId: pageRead.page_id, params };
+        : { kind: "page", ...saved };
     }
     void writeVisit(visit);
     const restored = (event: PageTransitionEvent) => {
@@ -61,29 +65,19 @@ export const RememberVisit = () => {
 };
 
 const restore = (visit: Visit | undefined, shell: ShellResponse) => {
-  if (!visit) return "/overview";
+  if (!visit) return pageAddress("overview");
   if (visit.kind === "system")
-    return systemPaths.includes(visit.path) ? visit.path : "/overview";
-  if (
-    !Array.isArray(visit.params) ||
-    !visit.params.every(
-      (pair) =>
-        Array.isArray(pair) &&
-        pair.length === 2 &&
-        pair.every((value) => typeof value === "string"),
-    )
-  )
-    return "/overview";
+    return systemPaths.includes(visit.path)
+      ? visit.path
+      : pageAddress("overview");
   let path: string;
   if (visit.kind === "page") {
-    const page = shell.pages.find(
-      (p) => p.source === "custom" && p.id === visit.pageId,
-    );
-    if (!page) return "/overview";
+    const page = shell.pages.find((p) => p.id === visit.pageRead.page_id);
+    if (!page) return pageAddress("overview");
     path = exactPageAddress(page.id);
   } else if (visit.kind === "role") {
     const row = pageRoutes.find((row) => row.role === visit.role);
-    if (!row) return "/overview";
+    if (!row) return pageAddress("overview");
     const input = visit.entity;
     const entity =
       row.entity && input !== undefined
@@ -95,10 +89,22 @@ const restore = (visit: Visit | undefined, shell: ShellResponse) => {
           (entity.scope_kind === "leaf" ? entity.id : entity.path) !== input
         : input !== undefined
     )
-      return "/overview";
+      return pageAddress("overview");
     path = pageAddress(row.role, entity);
-  } else return "/overview";
-  const query = new URLSearchParams(visit.params);
+  } else return pageAddress("overview");
+  const { pageRead } = resolvePage(resolvePath(path));
+  if (!pageRead) return pageAddress("overview");
+  const same = pageReadKey(pageRead) === pageReadKey(visit.pageRead);
+  const declared = shell.pages.find(
+    (page) => page.id === pageRead.page_id,
+  )?.address_inputs;
+  const query = new URLSearchParams(
+    same
+      ? [...visit.inputs, ...visit.params]
+      : visit.inputs.filter(([key]) =>
+          declared?.some((input) => input.key === key),
+        ),
+  );
   return query.size
     ? path + (path.includes("?") ? "&" : "?") + query.toString()
     : path;
@@ -110,7 +116,7 @@ const LastVisit = ({ shell }: { shell: ShellResponse }) => {
     let active = true;
     void readVisit()
       .then((visit) => restore(visit, shell))
-      .catch(() => "/overview")
+      .catch(() => pageAddress("overview"))
       .then((result) => {
         if (active) setPath(result);
       });
@@ -122,8 +128,12 @@ const LastVisit = ({ shell }: { shell: ShellResponse }) => {
 };
 export const Landing = () => {
   const { data } = useShell();
+  const lookups = useLedgerLookupsView();
   const target = data?.default_page.effective;
   if (data && target?.kind === "last") return <LastVisit shell={data} />;
-  const link = data && target && resolveDestination(data, target).link;
-  return <Navigate to={link?.to ?? "/overview"} replace />;
+  const link =
+    data &&
+    target &&
+    resolveDestination(data, target, "", lookups.snapshot).link;
+  return <Navigate to={link?.to ?? pageAddress("overview")} replace />;
 };

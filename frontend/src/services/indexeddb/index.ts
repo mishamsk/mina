@@ -5,6 +5,7 @@ import {
   openDB,
 } from "idb";
 
+import type { PageRead } from "@/models/page-definition";
 import type { PageRole } from "@/models/page-routes";
 import type { TransactionEntryDraft, UiPreferences } from "@/models/ui-state";
 
@@ -18,13 +19,14 @@ type TransactionEntryDraftStorageValue =
 type VisitParams = [string, string][];
 export type Visit =
   | { kind: "system"; path: "/status" | "/settings" }
-  | {
-      kind: "role";
-      role: PageRole;
-      entity?: number | string;
+  | ((
+      | { kind: "role"; role: PageRole; entity?: number | string }
+      | { kind: "page" }
+    ) & {
+      pageRead: PageRead;
+      inputs: VisitParams;
       params: VisitParams;
-    }
-  | { kind: "page"; pageId: string; params: VisitParams };
+    });
 
 interface MinaUiDb extends DBSchema {
   readonly transaction_entry_draft: {
