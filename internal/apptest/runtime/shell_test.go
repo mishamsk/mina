@@ -148,7 +148,9 @@ func TestShellChoices(t *testing.T) {
 	land(2, reviewPage, 200)
 	checking := c.Scenario().Account("Bank:Checking").AccountId
 	layout.Hidden = layout.Hidden[1:]
+	savings := c.Scenario().Account("Bank:Savings").AccountId
 	layout.Order = append(layout.Order, httpclient.NavigationItem{Kind: "role", Role: new("account"), Entity: &checking})
+	layout.Order = append(layout.Order, httpclient.NavigationItem{Kind: "role", Role: new("account"), Entity: &savings})
 	layout.Order = append(layout.Order, httpclient.NavigationItem{Kind: "page", PageId: new("custom_review")})
 	nav(2, 200)
 	chosen := read()
@@ -159,7 +161,7 @@ func TestShellChoices(t *testing.T) {
 	changed := read()
 	if !reflect.DeepEqual(changed.Navigation.Value, chosen.Navigation.Value) || changed.Navigation.Revision != 3 ||
 		!reflect.DeepEqual(changed.DefaultPage.Value, chosen.DefaultPage.Value) || changed.DefaultPage.Revision != 3 ||
-		len(changed.Navigation.Notices) != 1 || changed.Navigation.Notices[0].Field != "value.order[2].inputs.tag" ||
+		len(changed.Navigation.Notices) != 1 || changed.Navigation.Notices[0].Field != "value.order[3].inputs.tag" ||
 		len(changed.DefaultPage.Notices) != 1 || changed.DefaultPage.Notices[0].Field != "value.inputs.tag" || !reflect.DeepEqual(changed.DefaultPage.Effective, overview) {
 		t.Fatal(changed)
 	}
@@ -201,10 +203,22 @@ func TestShellChoices(t *testing.T) {
 	if state := read(); !reflect.DeepEqual(state.Navigation, before) || state.DefaultPage.Revision != 4 || state.DefaultPage.Value != nil {
 		t.Fatal(state)
 	}
+	setPageRoles(t, c, 2, map[string]string{"overview": "transactions"}, 200)
+	shared := httpclient.DefaultPage{Kind: "page", PageId: new("transactions")}
+	layout = httpclient.Navigation{Order: []httpclient.NavigationItem{n.Effective.Order[1], {Kind: "page", PageId: shared.PageId}}, Hidden: []httpclient.Destination{}}
+	nav(5, 200)
+	land(4, shared, 200)
+	layout.ShowFeaturedBalances = true
+	nav(6, 200)
+	if state := read(); !reflect.DeepEqual(state.Navigation.Value, &layout) || !reflect.DeepEqual(state.DefaultPage.Value, &shared) || !reflect.DeepEqual(state.DefaultPage.Effective, overview) ||
+		len(state.Navigation.Notices) != 1 || state.Navigation.Notices[0].Field != "value.order[1].page_id" ||
+		len(state.DefaultPage.Notices) != 1 || state.DefaultPage.Notices[0].Field != "value.page_id" {
+		t.Fatal(state)
+	}
 	for operation, want := range map[string]map[int]int{
-		"replaceNavigation":  {200: 4, 400: len(invalid) + 1, 412: 1},
+		"replaceNavigation":  {200: 6, 400: len(invalid) + 1, 412: 1},
 		"deleteNavigation":   {200: 1, 412: 1},
-		"replaceDefaultPage": {200: 2, 400: 2},
+		"replaceDefaultPage": {200: 3, 400: 2},
 		"deleteDefaultPage":  {200: 2, 400: 1, 412: 1},
 	} {
 		entries := listAPIAuditEntries(t, c, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation})

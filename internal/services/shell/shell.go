@@ -345,6 +345,24 @@ func (st State) visibility(section string) error {
 	return fmt.Errorf("%s selects a hidden destination. Unhide it in navigation first or choose another landing destination", field)
 }
 
+// ambiguous reports a page item whose page serves several roles, so no one address opens it. Only reads ask: the item is
+// valid to store, and role writes change the answer without touching it.
+func (st State) ambiguous(item Item, field string) *Notice {
+	if item.PageID == nil {
+		return nil
+	}
+	count := 0
+	for _, target := range st.Roles.Effective {
+		if !target.Default && target.PageID == *item.PageID {
+			count++
+		}
+	}
+	if count < 2 {
+		return nil
+	}
+	return &Notice{field + ".page_id", "page serves several roles; name a role"}
+}
+
 // problem checks live references only. The section validator owns the item's shape.
 func (st State) problem(item Item, field string, check func(pages.Scope) string) *Notice {
 	var scope *pages.Scope
@@ -357,15 +375,6 @@ func (st State) problem(item Item, field string, check func(pages.Scope) string)
 		page, ok := st.profiles[*item.PageID]
 		if !ok {
 			return &Notice{field + ".page_id", fmt.Sprintf("page %q is missing", *item.PageID)}
-		}
-		count := 0
-		for _, target := range st.Roles.Effective {
-			if !target.Default && target.PageID == page.ID {
-				count++
-			}
-		}
-		if count > 1 {
-			return &Notice{field + ".page_id", "page serves several roles; name a role"}
 		}
 		for _, input := range page.AddressInputs {
 			if input.Required {
@@ -404,10 +413,18 @@ func (s *Service) resolve(ctx context.Context, st *State, section string, write 
 	nav, land := &st.Navigation, &st.DefaultPage
 	needsRefs := func(item Item) bool { return item.Entity != nil || item.Inputs != nil && *item.Inputs != (Inputs{}) }
 	run := func(ctx context.Context, check func(pages.Scope) string) error {
+		inspect := func(item Item, field string) *Notice {
+			if write == nil {
+				if n := st.ambiguous(item, field); n != nil {
+					return n
+				}
+			}
+			return st.problem(item, field, check)
+		}
 		if section != landing {
 			collect := func(name string, items []Item) {
 				for i, item := range items {
-					if n := st.problem(item, fmt.Sprintf("value.%s[%d]", name, i), check); n != nil {
+					if n := inspect(item, fmt.Sprintf("value.%s[%d]", name, i)); n != nil {
 						nav.Notices = append(nav.Notices, *n)
 					}
 				}
@@ -416,7 +433,7 @@ func (s *Service) resolve(ctx context.Context, st *State, section string, write 
 			collect("hidden", nav.Effective.Hidden)
 		}
 		if section != navigation {
-			if n := st.problem(land.Effective, "value", check); n != nil {
+			if n := inspect(land.Effective, "value"); n != nil {
 				land.Notices = []Notice{*n}
 				land.Effective = plain("overview")
 				if nav.Effective.hiddenIndex(land.Effective) >= 0 {
