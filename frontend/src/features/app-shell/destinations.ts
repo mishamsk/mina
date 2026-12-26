@@ -19,6 +19,7 @@ import { type LedgerLookupsSnapshot, resolvePage, rolesForPage } from "@/store";
 import { pageIcon } from "./shell-context";
 
 type Choice = NavigationItem | DefaultPage;
+export type PathLabel = "full" | "compact";
 export const needsLookups = (shell?: ShellResponse) => {
   const namesEntity = (item: Choice) => !!(item.entity || item.inputs);
   return (
@@ -128,10 +129,14 @@ export const resolveDestination = (
     row?.role === "transactions" && search
       ? address + (fixed ? "&" + search.slice(1) : search)
       : address;
+  let pathLabel: PathLabel | undefined;
+  if (name && !name.account && entity?.entity_kind !== "member")
+    pathLabel = entity?.entity_kind === "account" ? "full" : "compact";
   return {
     link: {
       label: name?.account?.display_label ?? name?.name ?? page.title,
-      fullName: name?.name,
+      accountPath: name?.account?.fqn,
+      pathLabel,
       customTitle: !!entity || page.source !== "default",
       to,
       params: new URLSearchParams(fixed),
@@ -154,13 +159,29 @@ export const menuItems = (
   );
   return items.map((entry) => {
     const { link } = entry;
+    if (!link) return entry;
     if (
-      link?.fullName &&
+      link.accountPath &&
       items.some(
         (other) => other.link !== link && other.link?.label === link.label,
       )
     )
-      return { ...entry, link: { ...link, label: link.fullName } };
+      return {
+        ...entry,
+        link: { ...link, label: link.accountPath, pathLabel: "full" as const },
+      };
+    if (link.pathLabel === "compact") {
+      const leaf = link.label.split(":").at(-1);
+      if (
+        items.some(
+          ({ link: other }) =>
+            other?.pathLabel &&
+            other.label !== link.label &&
+            other.label.split(":").at(-1) === leaf,
+        )
+      )
+        return { ...entry, link: { ...link, pathLabel: "full" as const } };
+    }
     return entry;
   });
 };

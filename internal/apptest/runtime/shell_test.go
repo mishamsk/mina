@@ -108,33 +108,41 @@ func TestShellChoices(t *testing.T) {
 	bodied, err := api.DeletePageRolesWithResponse(ctx, &httpclient.DeletePageRolesParams{ExpectedRevision: 1}, withBody)
 	requireClientResponse(t, "reset page roles with a body", err, bodied.StatusCode(), 400, bodied.Body)
 	layout := httpclient.Navigation{Order: []httpclient.NavigationItem{n.Effective.Order[1]}, Hidden: []httpclient.Destination{{Kind: "role", Role: new("templates")}, {Kind: "role", Role: new("overview")}}}
-	nav := func(rev int64, status int) {
+	nav := func(rev int64, status int) string {
 		r, err := api.ReplaceNavigationWithResponse(ctx, httpclient.NavigationReplacement{ExpectedRevision: rev, Value: layout})
 		requireClientResponse(t, "replace layout", err, r.StatusCode(), status, r.Body)
+		return string(r.Body)
 	}
 	land := func(rev int64, value httpclient.DefaultPage, status int) string {
 		r, err := api.ReplaceDefaultPageWithResponse(ctx, httpclient.DefaultPageReplacement{ExpectedRevision: rev, Value: value})
 		requireClientResponse(t, "choose landing", err, r.StatusCode(), status, r.Body)
 		return string(r.Body)
 	}
-	nav(1, 400)
+	if body := nav(1, 400); !strings.Contains(body, "value.hidden[1]") {
+		t.Fatal(body)
+	}
 	land(1, httpclient.DefaultPage{Kind: "last"}, 200)
 	nav(1, 200)
 	layout.Hidden[0], layout.Hidden[1] = layout.Hidden[1], layout.Hidden[0]
 	nav(2, 200)
 	nav(1, 412)
-	land(2, httpclient.DefaultPage{Kind: "role", Role: new("templates")}, 400)
+	if body := land(2, httpclient.DefaultPage{Kind: "role", Role: new("templates")}, 400); !strings.Contains(body, "value.role") {
+		t.Fatal(body)
+	}
 	reviewPage := httpclient.DefaultPage{Kind: "page", PageId: new("custom_review")}
 	prior := read().DefaultPage
 	if body := land(2, reviewPage, 400); !strings.Contains(body, "value.page_id") || !reflect.DeepEqual(prior, read().DefaultPage) {
 		t.Fatal(body)
 	}
-	reset := func(rev int64, status int) {
+	reset := func(rev int64, status int) string {
 		r, err := api.DeleteDefaultPageWithResponse(ctx, &httpclient.DeleteDefaultPageParams{ExpectedRevision: rev})
 		requireClientResponse(t, "reset landing", err, r.StatusCode(), status, r.Body)
+		return string(r.Body)
 	}
 	reset(1, 412)
-	reset(2, 400)
+	if body := reset(2, 400); !strings.Contains(body, "value.role") {
+		t.Fatal(body)
+	}
 	const review = `{"id":"custom_review","title":"Review","widgets":[{"id":"funds","kind":"balances","config":{}}]}`
 	putPage(t, c, "custom_review", review)
 	land(2, reviewPage, 200)
