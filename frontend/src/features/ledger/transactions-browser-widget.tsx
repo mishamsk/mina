@@ -11,6 +11,7 @@ import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
+import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
@@ -31,6 +32,10 @@ import {
   useTransactionListUrl,
   withMemberScope,
 } from "./use-transaction-list-url";
+
+/** In Edit mode a browser that does not fill takes a screen's height too, so its rows scroll and its dock stays by them. */
+const editHeightClassName =
+  "roomy-shell:h-[calc(100svh-2.5rem)] roomy-shell:flex-none roomy-shell:in-data-[widget-fill]:flex-1";
 
 /**
  * The `transactions` kind's full form: the paged browser with filters, sort,
@@ -216,7 +221,10 @@ export const TransactionsBrowserWidget = ({
         label: "New transaction",
         onAdd: openEntryPanel,
       }}
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-3",
+        browser.editMode && editHeightClassName,
+      )}
       data-transaction-detail-restore-target
       tabIndex={-1}
     >
