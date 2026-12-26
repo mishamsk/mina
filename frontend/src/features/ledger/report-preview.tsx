@@ -287,7 +287,7 @@ export const useBoundEntity = (
   const notice =
     lookups.errorMessage && answer?.state !== "loading" ? (
       <ErrorState
-        message="Ledger lookups could not be loaded."
+        message="Reference data could not be loaded."
         details={lookups.errorMessage}
         onRetry={() => void refreshLedgerLookups()}
       />
