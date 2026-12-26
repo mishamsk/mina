@@ -2671,13 +2671,13 @@ type AccountListPageWidget struct {
 	// Config Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults.
 	Config AccountListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID              `json:"id"`
 	Kind AccountListPageWidgetKind `json:"kind"`
 
@@ -2723,7 +2723,7 @@ type AccountListWidgetConfig struct {
 	ReadOnly *bool `json:"read_only,omitempty"`
 }
 
-// AccountRegisterPageWidget Account or account group register. Each register pages under its own URL keys.
+// AccountRegisterPageWidget Account or account group register. As the page's `primary_widget` it keeps its paging in the page address, otherwise for the session only.
 type AccountRegisterPageWidget struct {
 	// Config Account register options; omitted fields keep Mina's defaults.
 	Config AccountRegisterWidgetConfig `json:"config"`
@@ -2731,7 +2731,7 @@ type AccountRegisterPageWidget struct {
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID                  `json:"id"`
 	Kind AccountRegisterPageWidgetKind `json:"kind"`
 
@@ -2795,7 +2795,7 @@ type AccountSummaryPageWidget struct {
 	// Config Account summary options; omitted fields keep Mina's defaults.
 	Config AccountSummaryWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID                 `json:"id"`
 	Kind AccountSummaryPageWidgetKind `json:"kind"`
 
@@ -2945,7 +2945,7 @@ type BalancesPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID           `json:"id"`
 	Kind BalancesPageWidgetKind `json:"kind"`
 
@@ -3095,13 +3095,13 @@ type CategoryListPageWidget struct {
 	// Config Default filters of the Categories list, named as the category list request names them; an omitted field keeps Mina's default.
 	Config CategoryListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID               `json:"id"`
 	Kind CategoryListPageWidgetKind `json:"kind"`
 
@@ -3211,7 +3211,7 @@ type ControlsPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID           `json:"id"`
 	Kind ControlsPageWidgetKind `json:"kind"`
 
@@ -3737,7 +3737,7 @@ type DividerPageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID          `json:"id"`
 	Kind DividerPageWidgetKind `json:"kind"`
 
@@ -3848,7 +3848,7 @@ type FlowReportPageWidget struct {
 	// Config The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID             `json:"id"`
 	Kind FlowReportPageWidgetKind `json:"kind"`
 
@@ -4333,7 +4333,7 @@ type LoginRequest struct {
 type MarkdownPageWidget struct {
 	Config MarkdownWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID           `json:"id"`
 	Kind MarkdownPageWidgetKind `json:"kind"`
 
@@ -4374,13 +4374,13 @@ type MemberListPageWidget struct {
 	// Config Default filters of the Members list, named as the member list request names them; an omitted field keeps Mina's default.
 	Config MemberListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID             `json:"id"`
 	Kind MemberListPageWidgetKind `json:"kind"`
 
@@ -4439,7 +4439,7 @@ type MonthPulsePageWidget struct {
 	// Config Exactly `{}`.
 	Config EmptyWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID             `json:"id"`
 	Kind MonthPulsePageWidgetKind `json:"kind"`
 
@@ -4694,25 +4694,25 @@ type PageWidget struct {
 type PageWidgetActionTarget struct {
 	Command PageWidgetActionTargetCommand `json:"command"`
 
-	// Widget Unique within the page; keys the widget's state, URL parameters and notices.
+	// Widget Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Widget PageWidgetID `json:"widget"`
 }
 
 // PageWidgetActionTargetCommand defines model for PageWidgetActionTarget.Command.
 type PageWidgetActionTargetCommand string
 
-// PageWidgetControls Unique within the page; keys the widget's state, URL parameters and notices.
+// PageWidgetControls Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 type PageWidgetControls = PageWidgetID
 
 // PageWidgetFill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
 
-// PageWidgetID Unique within the page; keys the widget's state, URL parameters and notices.
+// PageWidgetID Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 type PageWidgetID = string
 
 // PageWidgetReads The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
 type PageWidgetReads struct {
-	// Period Unique within the page; keys the widget's state, URL parameters and notices.
+	// Period Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Period PageWidgetID `json:"period"`
 }
 
@@ -4740,7 +4740,7 @@ type PeriodControlPageWidget struct {
 	// Config Starting report window. Defaults to 12 months through the current month.
 	Config PeriodControlWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID                `json:"id"`
 	Kind PeriodControlPageWidgetKind `json:"kind"`
 
@@ -4969,13 +4969,13 @@ type RecurringListPageWidget struct {
 	// Config Default search of the Recurring list, named as the recurring definition list request names it; an omitted field keeps Mina's default.
 	Config RecurringListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID                `json:"id"`
 	Kind RecurringListPageWidgetKind `json:"kind"`
 
@@ -5028,7 +5028,7 @@ type RestructureResponse struct {
 type SQLPageWidget struct {
 	Config SQLWidgetConfig `json:"config"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID      `json:"id"`
 	Kind SQLPageWidgetKind `json:"kind"`
 
@@ -5204,13 +5204,13 @@ type TagListPageWidget struct {
 	// Config Default filters of the Tags list, named as the tag list request names them; an omitted field keeps Mina's default.
 	Config TagListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID          `json:"id"`
 	Kind TagListPageWidgetKind `json:"kind"`
 
@@ -5282,13 +5282,13 @@ type TemplateListPageWidget struct {
 	// Config Default search of the Templates list, named as the template list request names it; an omitted field keeps Mina's default.
 	Config TemplateListWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID               `json:"id"`
 	Kind TemplateListPageWidgetKind `json:"kind"`
 
@@ -5577,13 +5577,13 @@ type TransactionsFullWidgetConfigSortDir string
 type TransactionsPageWidget struct {
 	Config TransactionsWidgetConfig `json:"config"`
 
-	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+	// Controls The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
 	Controls *PageWidgetControls `json:"controls,omitempty"`
 
 	// Fill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 	Fill *PageWidgetFill `json:"fill,omitempty"`
 
-	// Id Unique within the page; keys the widget's state, URL parameters and notices.
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID               `json:"id"`
 	Kind TransactionsPageWidgetKind `json:"kind"`
 

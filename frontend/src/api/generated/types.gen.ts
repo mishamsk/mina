@@ -1589,7 +1589,7 @@ export type PageDefinition = {
     header?: PageHeader;
     scope?: PageScope;
     /**
-     * ID of a widget on the page that owns the page's unprefixed URL parameters.
+     * ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.
      */
     primary_widget?: string;
     widgets: Array<PageWidget>;
@@ -1646,7 +1646,7 @@ export type PageFixedGroupScope = {
 export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 
 /**
- * Unique within the page; keys the widget's state, URL parameters and notices.
+ * Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
  */
 export type PageWidgetId = string;
 
@@ -1671,7 +1671,7 @@ export type PageWidgetShowAdd = boolean;
 export type PageWidgetFill = boolean;
 
 /**
- * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControls = PageWidgetId;
 
@@ -2190,7 +2190,7 @@ export type AccountSummaryWidgetConfig = {
 };
 
 /**
- * Account or account group register. Each register pages under its own URL keys.
+ * Account or account group register. As the page's `primary_widget` it keeps its paging in the page address, otherwise for the session only.
  */
 export type AccountRegisterPageWidget = {
     id: PageWidgetId;
@@ -3137,7 +3137,7 @@ export type LoginRequestWritable = {
 };
 
 /**
- * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+ * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControlsWritable = PageWidgetId;
 

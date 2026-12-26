@@ -3445,7 +3445,7 @@ func Operations() []Operation {
 						{
 							Name:        "primary_widget",
 							Type:        "string",
-							Description: "ID of a widget on the page that owns the page's unprefixed URL parameters.",
+							Description: "ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.",
 							Required:    false,
 						},
 						{
