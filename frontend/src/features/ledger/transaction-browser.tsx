@@ -104,7 +104,11 @@ import {
   settlementDateTimeToISO,
 } from "./settlement-date";
 import { TagChip, tagChipMicroHeightClass } from "./tag-chip";
-import { transactionActionApplicability } from "./transaction-action-applicability";
+import {
+  type DefinitionActionsState,
+  definitionActionsWait,
+  transactionActionApplicability,
+} from "./transaction-action-applicability";
 import { TransactionAmountInput } from "./transaction-amount-input";
 import type { AmountSavePageRefresh } from "./transaction-amount-update";
 import { TransactionDeleteDescription } from "./transaction-delete-description";
@@ -153,7 +157,7 @@ interface TransactionBrowserProps {
     readonly totalCount: number | undefined;
   };
   readonly editor?: {
-    readonly confirmingProjectionDefinitionId?: number;
+    readonly definitionActions: DefinitionActionsState;
     readonly editMode: boolean;
     readonly onConfirmExpectedTransaction: (
       transaction: Transaction,
@@ -684,7 +688,7 @@ export const TransactionBrowser = ({
   editor,
 }: TransactionBrowserProps) => {
   const {
-    confirmingProjectionDefinitionId,
+    definitionActions,
     editMode = false,
     onConfirmExpectedTransaction,
     onConfirmNextRecurringProjection,
@@ -1946,14 +1950,9 @@ export const TransactionBrowser = ({
               const projectionConfirmAvailable =
                 actionApplicability.confirmNextProjection &&
                 onConfirmNextRecurringProjection !== undefined;
-              const projectionActionBusy =
-                confirmingProjectionDefinitionId !== undefined;
-              const projectionActionDisabledReason = projectionActionBusy
-                ? confirmingProjectionDefinitionId ===
-                  transaction.recurring_definition_id
-                  ? "Next occurrence confirmation in progress."
-                  : "Another next occurrence confirmation is in progress."
-                : undefined;
+              const projectionWait =
+                definitionActions &&
+                definitionActionsWait(transaction, definitionActions);
               const lifecycleBusyAction = lifecycleActionsBusy.get(
                 transaction.transaction_id,
               );
@@ -2392,16 +2391,15 @@ export const TransactionBrowser = ({
                                     ...(projectionConfirmAvailable
                                       ? [
                                           {
-                                            disabled: projectionActionBusy,
+                                            disabled:
+                                              projectionWait !== undefined,
                                             disabledReason:
-                                              projectionActionDisabledReason,
+                                              projectionWait?.reason,
                                             id: "confirm-next",
                                             icon: <Check aria-hidden="true" />,
-                                            label:
-                                              confirmingProjectionDefinitionId ===
-                                              transaction.recurring_definition_id
-                                                ? "Confirming"
-                                                : "Confirm next",
+                                            label: projectionWait?.confirming
+                                              ? "Confirming"
+                                              : "Confirm next",
                                             onSelect: () => {
                                               void confirmNextProjection(
                                                 transaction,
@@ -2414,9 +2412,10 @@ export const TransactionBrowser = ({
                                     ...(projectionDeferAvailable
                                       ? [
                                           {
-                                            disabled: projectionActionBusy,
+                                            disabled:
+                                              projectionWait !== undefined,
                                             disabledReason:
-                                              projectionActionDisabledReason,
+                                              projectionWait?.reason,
                                             icon: (
                                               <Calendar aria-hidden="true" />
                                             ),

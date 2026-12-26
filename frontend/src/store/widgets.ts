@@ -59,8 +59,6 @@ export interface TransactionListSnapshot {
   readonly offset: number;
   readonly totalCount: number;
   readonly transactions: readonly Transaction[];
-  /** Read before a row action whose refresh brought no newer rows, so no editor may offer these rows' actions. */
-  readonly withheld?: true;
 }
 
 interface ListSnapshots {
@@ -150,6 +148,12 @@ export interface WidgetControlSession {
 }
 
 interface WidgetsState {
+  /** What orders every transaction read against the writes: a write without an answer, then the reads its refresh starts. */
+  readonly transactionWrites: {
+    readonly sending: number;
+    /** The newest generation when the latest refresh of transaction lists started. */
+    readonly refreshedAt: number;
+  };
   readonly periods: Readonly<Record<string, PeriodControlWidgetConfig>>;
   readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
@@ -159,6 +163,7 @@ interface WidgetsState {
 }
 
 const initialWidgetsState: WidgetsState = {
+  transactionWrites: { sending: 0, refreshedAt: 0 },
   periods: {},
   controlSessions: {},
   householdFlowSessions: {},
@@ -477,10 +482,56 @@ export const retryListResource = (kind: ListKind, key: string) => {
     void refreshListResource(kind, key);
 };
 
+const updateTransactionWrites = (
+  update: (
+    writes: WidgetsState["transactionWrites"],
+  ) => Partial<WidgetsState["transactionWrites"]>,
+  action: string,
+): void =>
+  widgetsStore.setState(
+    ({ transactionWrites }) => ({
+      transactionWrites: { ...transactionWrites, ...update(transactionWrites) },
+    }),
+    false,
+    `WidgetsStore/${action}`,
+  );
+
+/** Sends a write that can move a definition's next occurrence. The caller starts the refresh as soon as it is answered. */
+export const sendDefinitionWrite = async <T>(
+  send: () => Promise<T>,
+): Promise<T> => {
+  updateTransactionWrites(
+    ({ sending }) => ({ sending: sending + 1 }),
+    "sendDefinitionWrite",
+  );
+  try {
+    return await send();
+  } finally {
+    updateTransactionWrites(
+      ({ sending }) => ({ sending: sending - 1 }),
+      "answerDefinitionWrite",
+    );
+  }
+};
+
+/** Whether the read of this generation started after the last write was answered, so its rows still name each definition's next occurrence. */
+export const useReadAfterTransactionWrites = (
+  generation: number | undefined,
+): boolean =>
+  useWidgetsStore(
+    ({ transactionWrites: { sending, refreshedAt } }) =>
+      generation !== undefined && sending === 0 && generation > refreshedAt,
+  );
+
 /** Refresh every requested list key, including failed reads, and retire the rest. */
 export const refreshListResources = async (
   kinds: readonly ListKind[],
 ): Promise<void> => {
+  if (kinds.includes("transactionList"))
+    updateTransactionWrites(
+      () => ({ refreshedAt: nextGeneration }),
+      "refreshTransactionLists",
+    );
   const reads: Promise<void>[] = [];
   for (const kind of kinds) {
     for (const key of Object.keys(getWidgetsSnapshot().resources[kind])) {
@@ -493,19 +544,6 @@ export const refreshListResources = async (
 };
 
 export const refreshManagementLists = () => refreshListResources(listKinds);
-
-/** Marks the rows a transaction list holds; the next successful read replaces them and the mark. */
-export const withholdTransactionRows = (key: string): void =>
-  updateWidgetResource(
-    "transactionList",
-    key,
-    (resource) =>
-      resource.snapshot && {
-        ...resource,
-        snapshot: { ...resource.snapshot, withheld: true },
-      },
-    "withholdTransactionRows",
-  );
 
 const readList = async <K extends ListKind>(
   kind: K,

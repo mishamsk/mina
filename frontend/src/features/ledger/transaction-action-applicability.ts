@@ -21,6 +21,31 @@ export interface TransactionActionApplicability {
   readonly split: boolean;
 }
 
+/** The definition actions address a definition, so they wait until the row's read follows the last write. */
+export interface DefinitionActionsState {
+  readonly confirmingIds: ReadonlySet<number>;
+  readonly readAfterWrites: boolean;
+}
+
+/** Undefined when Confirm next and Defer may run from this projected row. */
+export const definitionActionsWait = (
+  { recurring_definition_id: definitionId }: Transaction,
+  { confirmingIds, readAfterWrites }: DefinitionActionsState,
+): { readonly confirming: boolean; readonly reason: string } | undefined => {
+  if (readAfterWrites) return;
+  if (definitionId != null && confirmingIds.has(definitionId))
+    return {
+      confirming: true,
+      reason: "Next occurrence confirmation in progress.",
+    };
+  return {
+    confirming: false,
+    reason: confirmingIds.size
+      ? "Another next occurrence confirmation is in progress."
+      : "Transactions have not refreshed since the last change.",
+  };
+};
+
 export const transactionActionApplicability = (
   transaction: Transaction,
 ): TransactionActionApplicability => {

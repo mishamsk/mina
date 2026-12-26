@@ -1,9 +1,8 @@
 export { DefinitionEditorPanel } from "./definition-editor-panel";
 export {
-  confirmNextRecurringDefinitionPosted,
+  confirmNextDefinition,
   deferDefinition,
-  getPendingPostedRecurringDefinitionConfirmationIds,
-  subscribePendingPostedRecurringDefinitionConfirmations,
+  useConfirmingDefinitionIds,
 } from "./recurring-definition-actions";
 export {
   RecurringDefinitionDeferDialog,

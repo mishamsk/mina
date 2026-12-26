@@ -39,6 +39,8 @@ interface FetchedTransactionDetail {
 }
 
 interface ResponseLocalDetail {
+  /** The read its record comes from. */
+  readonly generation: number | undefined;
   readonly locationKey: string;
   readonly navigationPending: boolean;
   readonly transaction: Transaction;
@@ -47,6 +49,8 @@ interface ResponseLocalDetail {
 interface UseTransactionDetailOptions {
   /** The URL parameter holding the selected transaction; the unprefixed `transaction` unless a widget scopes it. */
   readonly detailKey: string;
+  /** The read `transactions` come from, for a list whose projections offer actions. */
+  readonly generation?: number;
   readonly lookupsLoaded: boolean;
   readonly onFetchedTransaction?: (transaction: Transaction) => void;
   readonly searchParams: URLSearchParams;
@@ -56,6 +60,7 @@ interface UseTransactionDetailOptions {
 
 export const useTransactionDetail = ({
   detailKey,
+  generation,
   lookupsLoaded,
   onFetchedTransaction,
   searchParams,
@@ -105,9 +110,10 @@ export const useTransactionDetail = ({
       setResponseLocalDetail(undefined);
     }
   }
-  const selectedResponseLocalDetail = selectedPersistedTransactionId
+  const projectedDetail = selectedPersistedTransactionId
     ? undefined
-    : currentResponseLocalDetail?.transaction;
+    : currentResponseLocalDetail;
+  const selectedResponseLocalDetail = projectedDetail?.transaction;
   const selectedTransactionId =
     selectedResponseLocalDetail?.transaction_id ??
     selectedPersistedTransactionId;
@@ -115,6 +121,17 @@ export const useTransactionDetail = ({
   const selectedTransactionFromSnapshot = transactions?.find(
     (transaction) => transaction.transaction_id === selectedTransactionId,
   );
+  // An open projection follows its occurrence into newer reads and keeps the last one that held it.
+  if (
+    projectedDetail &&
+    selectedTransactionFromSnapshot &&
+    (generation ?? 0) > (projectedDetail.generation ?? 0)
+  )
+    setResponseLocalDetail({
+      ...projectedDetail,
+      generation,
+      transaction: selectedTransactionFromSnapshot,
+    });
   const selectedFetchedDetail =
     fetchedDetail?.transactionId === selectedTransactionId
       ? fetchedDetail
@@ -203,6 +220,7 @@ export const useTransactionDetail = ({
       ) {
         setFetchedDetail(undefined);
         setResponseLocalDetail({
+          generation,
           locationKey,
           navigationPending: true,
           transaction: nextTransaction,
@@ -234,6 +252,7 @@ export const useTransactionDetail = ({
     [
       closeTransactionDetail,
       detailKey,
+      generation,
       locationKey,
       selectedTransactionId,
       setSearchParams,
@@ -456,6 +475,7 @@ export const useTransactionDetail = ({
     isTransactionDetailSelected,
     loading,
     openTransactionDetail,
+    projectionGeneration: projectedDetail?.generation,
     refreshSelectedProjectedTransactionDetail,
     refreshSelectedTransactionDetail,
     restoreDetailFocus,

@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   NavigationType,
@@ -36,12 +35,11 @@ import {
   updateJournalRecordsTagsOperation,
 } from "@/api";
 import {
-  confirmNextRecurringDefinitionPosted,
+  confirmNextDefinition,
   deferDefinition,
-  getPendingPostedRecurringDefinitionConfirmationIds,
   refreshAfterRecurringDefinitionConfirmation,
   refreshAfterRecurringDefinitionMutation,
-  subscribePendingPostedRecurringDefinitionConfirmations,
+  useConfirmingDefinitionIds,
 } from "@/features/recurring";
 import type { WidgetControls } from "@/features/widget-url";
 import type { ResolvedScope } from "@/models/page-definition";
@@ -53,10 +51,11 @@ import {
   setTransactionEditModeEnabled,
   transactionEntryWillOpenEvent,
   type TransactionListSnapshot,
+  useReadAfterTransactionWrites,
   useTransactionEditModeView,
   type WidgetResource,
 } from "@/store";
-import { refreshListResource, withholdTransactionRows } from "@/store/widgets";
+import { refreshListResource } from "@/store/widgets";
 
 import {
   activeEditModeRecords,
@@ -194,14 +193,6 @@ export const useTransactionBrowserPage = ({
   const clearTransactionSelection = useCallback(() => {
     setSelection(emptySelection);
   }, []);
-  const pendingProjectionConfirmationIds = useSyncExternalStore(
-    subscribePendingPostedRecurringDefinitionConfirmations,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-  );
-  const confirmingProjectionDefinitionId = pendingProjectionConfirmationIds
-    .values()
-    .next().value;
   const { page, pageSize, sort, sortDirection } = position;
   const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
   const request = transactionListRequest(
@@ -275,7 +266,7 @@ export const useTransactionBrowserPage = ({
     previousKey.current = mountedKey;
   }, [editKey, mountedKey]);
   const afterRefresh = useCallback(
-    (refresh: Promise<void>, onNoResult?: () => void) => {
+    (refresh: Promise<void>) => {
       // The refresh starts this key synchronously. Other widgets own their errors.
       void refresh.catch(() => undefined);
       return new Promise<TransactionListSnapshot | null | undefined>(
@@ -283,13 +274,9 @@ export const useTransactionBrowserPage = ({
           whenSettled(
             () => {
               const entry = transactionListResource(key);
-              if (entry.errorMessage) onNoResult?.();
               resolve(entry.errorMessage ? null : entry.snapshot);
             },
-            () => {
-              onNoResult?.();
-              resolve(undefined);
-            },
+            () => resolve(undefined),
           ),
       );
     },
@@ -305,15 +292,8 @@ export const useTransactionBrowserPage = ({
       ? landing
       : undefined;
 
-  // When an action's refresh fails, or the list is left before it settles, the old row must never offer that action again.
-  const afterAction = useCallback(
-    (refresh: Promise<void>) =>
-      afterRefresh(refresh, () => withholdTransactionRows(key)),
-    [afterRefresh, key],
-  );
-  const unsafeRows = snapshot?.withheld;
   const displayedSnapshot =
-    !request || lookups.errorMessage || unsafeRows ? undefined : snapshot;
+    !request || lookups.errorMessage ? undefined : snapshot;
   const errorMessage =
     lookups.errorMessage ??
     (displayedSnapshot ? undefined : pageResource.errorMessage);
@@ -487,12 +467,20 @@ export const useTransactionBrowserPage = ({
 
   const detail = useTransactionDetail({
     detailKey,
+    generation: displayedSnapshot?.generation,
     lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
     searchParams,
     setSearchParams,
     transactions,
   });
   const { closeTransactionDetail, selectedTransactionId } = detail;
+  const confirmingIds = useConfirmingDefinitionIds();
+  const rowsReadAfterWrites = useReadAfterTransactionWrites(
+    displayedSnapshot?.generation,
+  );
+  const detailReadAfterWrites = useReadAfterTransactionWrites(
+    detail.projectionGeneration,
+  );
 
   useLayoutEffect(() => {
     setTransactionEditModeAvailable(ready || editMode);
@@ -624,10 +612,10 @@ export const useTransactionBrowserPage = ({
       if (detail.selectedTransactionId === transaction.transaction_id) {
         detail.closeTransactionDetail({ suppressFetch: true });
       }
-      await afterAction(refreshAfterTransactionWrite([transaction]));
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       showNotice("Transaction deleted.");
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const deleteSelectedTransaction = useCallback(
@@ -639,9 +627,9 @@ export const useTransactionBrowserPage = ({
 
       detail.closeTransactionDetail({ suppressFetch: true });
       showNotice("Transaction deleted.");
-      await afterAction(refreshAfterTransactionWrite([transaction]));
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const changeTransactionLifecycle = useCallback(
@@ -653,7 +641,7 @@ export const useTransactionBrowserPage = ({
       if (!result.data) {
         throw new Error(apiErrorMessage(result.error));
       }
-      await afterAction(
+      await afterRefresh(
         refreshAfterTransactionWrite([result.data], [transaction]),
       );
       await detail.refreshSelectedTransactionDetail(
@@ -666,7 +654,7 @@ export const useTransactionBrowserPage = ({
           : "Transaction restored.",
       );
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const postTransaction = useCallback(
@@ -686,11 +674,11 @@ export const useTransactionBrowserPage = ({
       if (result.error) {
         throw new Error(apiErrorMessage(result.error));
       }
-      await afterAction(refreshAfterTransactionWrite([transaction]));
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
       showNotice("Transaction posted.");
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const confirmExpectedTransactionFromRow = useCallback(
@@ -715,7 +703,7 @@ export const useTransactionBrowserPage = ({
       }
 
       if (
-        (await afterAction(refreshAfterTransactionWrite([transaction]))) ===
+        (await afterRefresh(refreshAfterTransactionWrite([transaction]))) ===
         null
       ) {
         showNotice(
@@ -727,7 +715,7 @@ export const useTransactionBrowserPage = ({
       await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
       showNotice("Expected transaction confirmed.");
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const loadRecurringDefinitionForProjection = useCallback(
@@ -767,9 +755,8 @@ export const useTransactionBrowserPage = ({
         );
       }
 
-      const confirmation = confirmNextRecurringDefinitionPosted(definitionId);
       try {
-        const result = await confirmation.result;
+        const result = await confirmNextDefinition(definitionId);
         if (!result.data) {
           throw new Error(
             apiErrorMessage(
@@ -780,7 +767,7 @@ export const useTransactionBrowserPage = ({
         }
 
         const confirmedTransactionId = result.data.transaction_id;
-        const refreshed = await afterAction(
+        const refreshed = await afterRefresh(
           refreshAfterRecurringDefinitionConfirmation(),
         );
         detail.refreshSelectedProjectedTransactionDetail(
@@ -810,11 +797,9 @@ export const useTransactionBrowserPage = ({
           );
         }
         throw error;
-      } finally {
-        confirmation.release();
       }
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const deferRecurringProjection = useCallback(
@@ -838,7 +823,7 @@ export const useTransactionBrowserPage = ({
         );
       }
 
-      const refreshed = await afterAction(
+      const refreshed = await afterRefresh(
         refreshAfterRecurringDefinitionMutation(),
       );
       const refreshedTransactions = refreshed?.transactions ?? [];
@@ -859,7 +844,7 @@ export const useTransactionBrowserPage = ({
           candidate.recurring_projection_is_next === true,
       )?.transaction_id;
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const dismissExpectedTransactionFromRow = useCallback(
@@ -885,10 +870,10 @@ export const useTransactionBrowserPage = ({
       if (detail.selectedTransactionId === transaction.transaction_id) {
         detail.closeTransactionDetail();
       }
-      await afterAction(refreshAfterTransactionWrite([transaction]));
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       showNotice("Expected transaction dismissed.");
     },
-    [afterAction, detail, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const refreshAmount = useCallback(
@@ -1176,7 +1161,6 @@ export const useTransactionBrowserPage = ({
     changeTransactionLifecycle,
     clearTransactionSelection,
     confirmNextRecurringProjection,
-    confirmingProjectionDefinitionId,
     confirmExpectedTransactionFromRow,
     deferRecurringProjection,
     dateJumpAnchor: displayedAnchor,
@@ -1186,6 +1170,10 @@ export const useTransactionBrowserPage = ({
     dateJumpValue,
     deleteSelectedTransaction,
     deleteTransactionFromRow,
+    detailDefinitionActions: {
+      confirmingIds,
+      readAfterWrites: detailReadAfterWrites,
+    },
     dismissExpectedTransactionFromRow,
     loadRecurringDefinitionForProjection,
     detail,
@@ -1213,7 +1201,11 @@ export const useTransactionBrowserPage = ({
         : retryAnchor,
     /** The rows on screen answer an earlier request than the one that loads. */
     rowsKept: Boolean(displayedSnapshot) && !matching,
-    pageStale: pageResource.loading && matching && !unsafeRows,
+    pageStale: pageResource.loading && matching,
+    rowDefinitionActions: {
+      confirmingIds,
+      readAfterWrites: rowsReadAfterWrites,
+    },
     extendTransactionSelection,
     selectPageTransactions,
     selectedTransactionIds: selection.ids,

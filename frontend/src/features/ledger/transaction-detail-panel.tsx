@@ -77,7 +77,11 @@ import {
   settlementDateTimeToISO,
 } from "./settlement-date";
 import { TagChip } from "./tag-chip";
-import { transactionActionApplicability } from "./transaction-action-applicability";
+import {
+  type DefinitionActionsState,
+  definitionActionsWait,
+  transactionActionApplicability,
+} from "./transaction-action-applicability";
 import { TransactionDeleteDescription } from "./transaction-delete-description";
 import { TransactionPostDialog } from "./transaction-post-dialog";
 import {
@@ -87,7 +91,7 @@ import {
 
 interface TransactionDetailPanelProps {
   readonly autoFocusOnTransactionChange?: boolean;
-  readonly confirmingProjectionDefinitionId?: number;
+  readonly definitionActions?: DefinitionActionsState;
   readonly readOnly?: boolean;
   readonly errorMessage: string | undefined;
   readonly loading: boolean;
@@ -841,7 +845,7 @@ const detailShortcuts: ShortcutGroup = {
 
 export const TransactionDetailPanel = ({
   autoFocusOnTransactionChange = true,
-  confirmingProjectionDefinitionId,
+  definitionActions,
   readOnly = false,
   errorMessage,
   loading,
@@ -1400,10 +1404,10 @@ export const TransactionDetailPanel = ({
   const projectionConfirmAvailable =
     actionApplicability?.confirmNextProjection === true &&
     onConfirmNextProjection !== undefined;
-  const projectionActionBusy = confirmingProjectionDefinitionId !== undefined;
-  const projectionActionDisabledReason = projectionActionBusy
-    ? "Next occurrence confirmation in progress."
-    : undefined;
+  const projectionWait =
+    transaction &&
+    definitionActions &&
+    definitionActionsWait(transaction, definitionActions);
   const projectionConfirmErrorMessage =
     projectionConfirmError?.transactionId === transaction?.transaction_id
       ? projectionConfirmError?.message
@@ -1617,35 +1621,32 @@ export const TransactionDetailPanel = ({
             <>
               {projectionConfirmAvailable ? (
                 <Tooltip
-                  disabled={!projectionActionBusy}
-                  focusable={projectionActionBusy}
-                  label={projectionActionDisabledReason ?? ""}
+                  disabled={!projectionWait}
+                  focusable={projectionWait !== undefined}
+                  label={projectionWait?.reason ?? ""}
                 >
                   <Button
                     ref={confirmNextProjectionButtonRef}
                     type="button"
-                    disabled={projectionActionBusy}
+                    disabled={projectionWait !== undefined}
                     onClick={() => void confirmNextProjection()}
                   >
                     <Check aria-hidden="true" />
-                    {confirmingProjectionDefinitionId ===
-                    transaction.recurring_definition_id
-                      ? "Confirming"
-                      : "Confirm next"}
+                    {projectionWait?.confirming ? "Confirming" : "Confirm next"}
                   </Button>
                 </Tooltip>
               ) : null}
               {projectionDeferAvailable ? (
                 <Tooltip
-                  disabled={!projectionActionBusy}
-                  focusable={projectionActionBusy}
-                  label={projectionActionDisabledReason ?? ""}
+                  disabled={!projectionWait}
+                  focusable={projectionWait !== undefined}
+                  label={projectionWait?.reason ?? ""}
                 >
                   <Button
                     ref={deferButtonRef}
                     type="button"
                     variant="outline"
-                    disabled={projectionActionBusy}
+                    disabled={projectionWait !== undefined}
                     onClick={openDeferProjection}
                   >
                     <Calendar aria-hidden="true" />
