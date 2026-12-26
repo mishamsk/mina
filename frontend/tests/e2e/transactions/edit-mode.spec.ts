@@ -288,6 +288,8 @@ test("settlement changes only the current selection after resizing the page", as
   await prior.getByRole("checkbox").click();
   await page.getByLabel("Rows").click();
   await page.getByRole("option", { name: "25", exact: true }).click();
+  await expect(page.getByLabel("Rows")).toHaveText("25");
+  await expect(current.getByRole("checkbox")).toBeEnabled();
   const pending = page.getByRole("button", { name: "Pending", exact: true });
   await expect(pending).toBeDisabled();
   await current.getByRole("checkbox").click();
