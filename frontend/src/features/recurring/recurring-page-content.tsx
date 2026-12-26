@@ -8,13 +8,7 @@ import {
   Reload,
   Repeat,
 } from "pixelarticons/react";
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   apiErrorMessage,
@@ -62,12 +56,11 @@ import { formatLocalCivilDate } from "@/utils/date";
 
 import {
   cancelDefinition,
-  confirmNextRecurringDefinitionPosted,
+  confirmNextDefinition,
   deferDefinition,
   type DefinitionActionResult,
-  getPendingPostedRecurringDefinitionConfirmationIds,
   setDefinitionPaused,
-  subscribePendingPostedRecurringDefinitionConfirmations,
+  useConfirmingDefinitionIds,
 } from "./recurring-definition-actions";
 import {
   RecurringDefinitionDeferDialog,
@@ -280,11 +273,7 @@ export const RecurringPageContent = ({
     readonly action: DefinitionAction;
     readonly definitionId: number;
   }>();
-  const pendingConfirmationIds = useSyncExternalStore(
-    subscribePendingPostedRecurringDefinitionConfirmations,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-  );
+  const confirmingIds = useConfirmingDefinitionIds();
   const inFlightRef = useRef<number | undefined>(undefined);
 
   const actionable = editor && !loading && errorMessage === undefined;
@@ -316,7 +305,6 @@ export const RecurringPageContent = ({
       run: () => DefinitionActionResult,
       successMessage: string,
       refreshAfter = refreshAfterRecurringDefinitionMutation,
-      onSettled?: () => void,
     ) => {
       if (inFlightRef.current !== undefined) {
         return;
@@ -339,7 +327,6 @@ export const RecurringPageContent = ({
         );
         return false;
       } finally {
-        onSettled?.();
         inFlightRef.current = undefined;
         setInFlight(undefined);
         window.requestAnimationFrame(() => {
@@ -512,7 +499,7 @@ export const RecurringPageContent = ({
                   const rowAction = actionByDefinition.get(
                     definition.recurring_definition_id,
                   );
-                  const confirmationPending = pendingConfirmationIds.has(
+                  const confirmationPending = confirmingIds.has(
                     definition.recurring_definition_id,
                   );
                   const rowBusy =
@@ -520,7 +507,7 @@ export const RecurringPageContent = ({
                   const actionDisabled =
                     !actionable ||
                     inFlight !== undefined ||
-                    pendingConfirmationIds.size > 0;
+                    confirmingIds.size > 0;
                   const disabledReason = !actionable
                     ? "Wait for definitions to load."
                     : rowBusy
@@ -552,22 +539,16 @@ export const RecurringPageContent = ({
                               ? "Confirming"
                               : "Confirm next",
                           onSelect: (opener) => {
-                            let releaseConfirmation: (() => void) | undefined;
                             void runAction(
                               "confirm",
                               definition,
                               captureOverlayOpener(opener),
-                              () => {
-                                const confirmation =
-                                  confirmNextRecurringDefinitionPosted(
-                                    definition.recurring_definition_id,
-                                  );
-                                releaseConfirmation = confirmation.release;
-                                return confirmation.result;
-                              },
+                              () =>
+                                confirmNextDefinition(
+                                  definition.recurring_definition_id,
+                                ),
                               "Next occurrence confirmed.",
                               refreshAfterRecurringDefinitionConfirmation,
-                              () => releaseConfirmation?.(),
                             );
                           },
                         },

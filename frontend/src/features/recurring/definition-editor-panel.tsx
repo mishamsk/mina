@@ -52,6 +52,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   registerShortcutGroup,
+  sendDefinitionWrite,
   type ShortcutGroup,
   unregisterShortcutGroup,
 } from "@/store";
@@ -507,19 +508,21 @@ export const DefinitionEditorPanel = ({
     };
     const result =
       definition && replacementBaseline
-        ? await replaceRecurringDefinition({
-            body: {
-              ...body,
-              anchor_date:
-                draft.anchorDate === replacementBaseline.anchorDate
-                  ? null
-                  : draft.anchorDate,
-            } satisfies RecurringDefinitionReplaceRequest,
-            headers: { "If-Match": replacementBaseline.etag },
-            path: {
-              recurring_definition_id: definition.recurring_definition_id,
-            },
-          })
+        ? await sendDefinitionWrite(() =>
+            replaceRecurringDefinition({
+              body: {
+                ...body,
+                anchor_date:
+                  draft.anchorDate === replacementBaseline.anchorDate
+                    ? null
+                    : draft.anchorDate,
+              } satisfies RecurringDefinitionReplaceRequest,
+              headers: { "If-Match": replacementBaseline.etag },
+              path: {
+                recurring_definition_id: definition.recurring_definition_id,
+              },
+            }),
+          )
         : await createRecurringDefinition({
             body: {
               ...body,
@@ -596,17 +599,14 @@ export const DefinitionEditorPanel = ({
     const shouldPause = draft.paused;
     const isPaused = Boolean(result.data.paused_at);
     if (shouldPause !== isPaused) {
-      const lifecycle = shouldPause
-        ? await pauseRecurringDefinition({
-            path: {
-              recurring_definition_id: result.data.recurring_definition_id,
-            },
-          })
-        : await resumeRecurringDefinition({
-            path: {
-              recurring_definition_id: result.data.recurring_definition_id,
-            },
-          });
+      const path = {
+        recurring_definition_id: result.data.recurring_definition_id,
+      };
+      const lifecycle = await sendDefinitionWrite(() =>
+        shouldPause
+          ? pauseRecurringDefinition({ path })
+          : resumeRecurringDefinition({ path }),
+      );
       if (!lifecycle.data) {
         await onSaved();
         setGeneralError(

@@ -217,8 +217,7 @@ export const TransactionsBrowserWidget = ({
       <TransactionBrowser
         editor={{
           amountEditPage: browser.amountEditPage,
-          confirmingProjectionDefinitionId:
-            browser.confirmingProjectionDefinitionId,
+          definitionActions: browser.rowDefinitionActions,
           editMode: browser.editMode,
           onConfirmNextRecurringProjection:
             browser.confirmNextRecurringProjection,
@@ -298,9 +297,7 @@ export const TransactionsBrowserWidget = ({
           autoFocusOnTransactionChange={
             browser.detail.autoFocusOnTransactionChange
           }
-          confirmingProjectionDefinitionId={
-            browser.confirmingProjectionDefinitionId
-          }
+          definitionActions={browser.detailDefinitionActions}
           errorMessage={browser.detail.errorMessage}
           loading={browser.detail.loading}
           lookups={browser.lookups.snapshot}
