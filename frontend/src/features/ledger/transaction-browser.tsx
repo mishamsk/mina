@@ -17,6 +17,7 @@ import {
   Fragment,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -52,7 +53,11 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
-import { useWidgetShortcutGroup } from "@/features/overlay-focus";
+import {
+  useWidgetShortcutGroup,
+  WidgetIdContext,
+  widgetIdFor,
+} from "@/features/overlay-focus";
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
@@ -726,6 +731,7 @@ export const TransactionBrowser = ({
     (totalCount === undefined
       ? transactions.length === pageSize
       : page * pageSize < totalCount);
+  const widgetId = useContext(WidgetIdContext);
   useWidgetShortcutGroup(transactionEditShortcuts, editMode);
   useWidgetShortcutGroup(
     editMode ? transactionRowShortcuts : transactionBrowseShortcuts,
@@ -1070,11 +1076,8 @@ export const TransactionBrowser = ({
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const activeElement = document.activeElement;
-      const editControlsFocused =
-        activeElement instanceof HTMLElement &&
-        Boolean(
-          activeElement.closest("[data-transaction-browser-edit-controls]"),
-        );
+      const pressedIn =
+        event.target instanceof Element ? widgetIdFor(event.target) : undefined;
       const textEntryTarget =
         event.target instanceof HTMLElement &&
         event.target.matches(
@@ -1085,14 +1088,18 @@ export const TransactionBrowser = ({
         (event.metaKey || event.ctrlKey) &&
         !event.altKey &&
         !textEntryTarget &&
-        activeElement instanceof HTMLElement &&
-        (rootRef.current?.contains(activeElement) || editControlsFocused)
+        pressedIn === widgetId
       ) {
         event.preventDefault();
         onSelectPage?.();
         return;
       }
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      // Outside every widget, as with nothing focused or on the compact Edit button, Escape is Edit mode's too.
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        (pressedIn === undefined || pressedIn === widgetId)
+      ) {
         event.preventDefault();
         if (activeEditDock) {
           setActiveEditDock(undefined);
@@ -1131,6 +1138,7 @@ export const TransactionBrowser = ({
     onSelectPage,
     selectedCount,
     selectionAnchorId,
+    widgetId,
   ]);
 
   useEffect(() => {

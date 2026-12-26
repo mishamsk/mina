@@ -14,6 +14,7 @@ import {
 import {
   type MouseEvent,
   type ReactNode,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -30,6 +31,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { WidgetIdContext } from "@/features/overlay-focus";
 import {
   transactionClasses,
   type TransactionFilters,
@@ -102,6 +104,7 @@ const pendingButtonProps = (ready: boolean) =>
 
 /** The Edit mode button, or in Edit mode the header that takes its place, with focus handed from one to the other. */
 const useEditControls = (edit: TransactionEditControlsProps | undefined) => {
+  const widgetId = useContext(WidgetIdContext);
   const editModeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const selectPageButtonRef = useRef<HTMLButtonElement>(null);
@@ -133,6 +136,7 @@ const useEditControls = (edit: TransactionEditControlsProps | undefined) => {
       header: (
         <div
           data-transaction-browser-edit-controls
+          data-widget-slot-for={widgetId}
           data-testid="transaction-browser-edit-mode-header"
           className="flex min-h-10 animate-[toolbar-mode-swap_120ms_steps(2)] flex-wrap items-center gap-3 motion-reduce:animate-none"
         >

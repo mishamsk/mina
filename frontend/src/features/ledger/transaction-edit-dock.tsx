@@ -1,11 +1,18 @@
 import { Bookmark, Check, Clock, Close, User } from "pixelarticons/react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { Transaction } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { WidgetIdContext } from "@/features/overlay-focus";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import {
@@ -704,6 +711,7 @@ export const TransactionEditDock = ({
   restoreFocusToRow,
   skipSummary,
 }: TransactionEditDockProps) => {
+  const widgetId = useContext(WidgetIdContext);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   const categoryButtonRef = useRef<HTMLButtonElement>(null);
   const dockRef = useRef<HTMLElement>(null);
@@ -790,6 +798,7 @@ export const TransactionEditDock = ({
       // Isolated, so an open picker's layer never lifts it over a detail that covers the dock.
       className="bg-card roomy-shell:h-full roomy-shell:overflow-y-auto isolate h-auto min-h-0 overflow-y-visible border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
       data-transaction-browser-edit-controls
+      data-widget-slot-for={widgetId}
       data-testid="transaction-edit-dock"
     >
       <div className="grid gap-3 p-3">
