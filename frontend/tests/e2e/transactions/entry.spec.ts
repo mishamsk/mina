@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { test } from "@tests/e2e/test";
 import {
   type AccountFixture,
@@ -16,6 +17,17 @@ import {
 
 const testSlug = (projectName: string): string =>
   `${projectName.replace(/[^A-Za-z0-9]+/g, "")}${Date.now()}`;
+
+const saveAndAddAnother = (editor: Locator) =>
+  editor.getByRole("button", { name: "Save and add another" });
+
+const expectReadyForNextEntry = async (editor: Locator, saved: number) => {
+  await expect(
+    editor.getByText(`Entries this session: ${saved}`),
+  ).toBeVisible();
+  await expect(saveAndAddAnother(editor)).toBeVisible();
+  await expect(editor.getByLabel("Date", { exact: true })).toBeFocused();
+};
 
 const createImportedSpendFixture = async (
   page: Page,
@@ -164,8 +176,8 @@ test("create drafts reopen only after explicit save and can be discarded or clea
   await expect(editor).toHaveCount(0);
   await launcher.click();
   await editor.getByRole("tab", { name: "Spend" }).click();
-  await editor.getByRole("button", { name: "Save and add another" }).click();
-  await expect(editor.getByText("Entries this session: 1")).toBeVisible();
+  await saveAndAddAnother(editor).click();
+  await expectReadyForNextEntry(editor, 1);
   await editor.getByRole("tab", { name: "Transfer" }).click();
   await expect(editor.getByLabel("Memo")).toHaveValue(memo);
   await close.click();
@@ -701,8 +713,8 @@ test("spend entry escalates to matching journal records", async ({
   const unsavedMemo = `${memo} unsaved`;
   await spend.getByLabel("Memo").fill(unsavedMemo);
   await editor.getByRole("tab", { name: "Advanced" }).click();
-  await editor.getByRole("button", { name: "Save and add another" }).click();
-  await expect(editor.getByText("Entries this session: 1")).toBeVisible();
+  await saveAndAddAnother(editor).click();
+  await expectReadyForNextEntry(editor, 1);
   await expect(editor.getByLabel("Record 1 settlement")).toHaveText("Posted");
   await editor.getByRole("button", { name: "Clear draft" }).click();
   await page
@@ -757,16 +769,6 @@ test("batched entry keeps sticky fields only within the session and clears repla
   const editor = page.getByRole("dialog", { name: "Transaction editor" });
   const spend = editor.getByRole("tabpanel", { name: "Spend" });
   const merchant = spend.getByRole("group", { name: "Merchant 1" });
-  const saveAnother = editor.getByRole("button", {
-    name: "Save and add another",
-  });
-  const expectReadyForNextEntry = async (saved: number) => {
-    await expect(
-      editor.getByText(`Entries this session: ${saved}`),
-    ).toBeVisible();
-    await expect(saveAnother).toBeVisible();
-    await expect(editor.getByLabel("Date", { exact: true })).toBeFocused();
-  };
   await spend.getByLabel("Date").fill("2026-08-30");
   await chooseOptionByKeyboard(
     page,
@@ -793,7 +795,7 @@ test("batched entry keeps sticky fields only within the session and clears repla
   await spend.getByLabel("Memo").fill(firstMemo);
   await page.keyboard.press("Control+Enter");
 
-  await expectReadyForNextEntry(1);
+  await expectReadyForNextEntry(editor, 1);
   await expect(editor.getByRole("tab", { name: "Spend" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -818,13 +820,13 @@ test("batched entry keeps sticky fields only within the session and clears repla
   await spend.getByLabel("Memo").fill(secondMemo);
   await editor.getByRole("tab", { name: "Spend", exact: true }).focus();
   await page.keyboard.press("Control+Enter");
-  await expectReadyForNextEntry(2);
+  await expectReadyForNextEntry(editor, 2);
   await editor.getByRole("tab", { name: "Advanced" }).click();
   await editor.getByRole("combobox", { name: "Template" }).fill(templateFqn);
   await expect(editor.getByLabel("Record 1 memo")).toHaveValue(unique);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await saveAnother.click();
-  await expectReadyForNextEntry(3);
+  await saveAndAddAnother(editor).click();
+  await expectReadyForNextEntry(editor, 3);
   await editor.getByRole("tab", { name: "Spend" }).click();
   await expect(spend.getByLabel("Funding account")).toHaveValue("");
   await spend.getByLabel("Memo").fill("Unsaved rail draft");
