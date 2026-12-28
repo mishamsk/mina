@@ -121,25 +121,27 @@ test("transactions jump to a day, step once, and return to Today", async ({
 
   await page.goto("/transactions?page=1&pageSize=25");
   const dateJump = page.getByLabel("Go to day");
-  await dateJump.fill(jumpDate);
+  const transactionsLink = page.getByRole("link", {
+    name: "Transactions",
+    exact: true,
+  });
+  const expectDay = async (date: string, memo: string) => {
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("anchor_date") === date,
+    );
+    await expect(transactionsLink).toHaveAttribute(
+      "href",
+      new RegExp(`[?&]anchor_date=${date}(&|$)`),
+    );
+    await expect(dateJump).toHaveValue(date);
+    await expect(transactionRows.filter({ hasText: memo })).toBeVisible();
+  };
 
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("anchor_date") === jumpDate,
-  );
-  await expect(dateJump).toHaveValue(jumpDate);
-  await expect(
-    transactionRows.filter({ hasText: "Amazon gift card purchase" }),
-  ).toBeVisible();
+  await dateJump.fill(jumpDate);
+  await expectDay(jumpDate, "Amazon gift card purchase");
 
   await page.getByRole("button", { name: "Previous day" }).click();
-
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("anchor_date") === previousDate,
-  );
-  await expect(dateJump).toHaveValue(previousDate);
-  await expect(
-    transactionRows.filter({ hasText: "Fund Amazon gift card" }),
-  ).toBeVisible();
+  await expectDay(previousDate, "Fund Amazon gift card");
 
   await page.getByRole("button", { name: "Today" }).click();
 
