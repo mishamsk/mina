@@ -339,7 +339,7 @@ test("advanced entry previews and saves a balanced spend", async ({
   page,
 }, testInfo) => {
   const memo = `E2E advanced spend ${testSlug(testInfo.project.name)}`;
-  await page.goto("/transactions?page=1&pageSize=25");
+  await page.goto(`/transactions?q=${encodeURIComponent(memo)}`);
   await page
     .locator("header")
     .getByRole("button", { name: "New transaction" })
@@ -396,7 +396,6 @@ test("advanced entry previews and saves a balanced spend", async ({
   await page.keyboard.press("Control+Shift+Enter");
 
   await expect(editor).toHaveCount(0);
-  await page.getByLabel("Search").fill(memo);
   await expect(
     page.getByRole("row").filter({ hasText: memo }).first(),
   ).toBeVisible();
@@ -749,7 +748,7 @@ test("batched entry keeps sticky fields only within the session and clears repla
     },
   });
   expect(response.ok()).toBe(true);
-  await page.goto("/transactions?page=1&pageSize=25");
+  await page.goto(`/transactions?q=${encodeURIComponent(unique)}`);
   await page
     .locator("header")
     .getByRole("button", { name: "New transaction" })
@@ -758,6 +757,16 @@ test("batched entry keeps sticky fields only within the session and clears repla
   const editor = page.getByRole("dialog", { name: "Transaction editor" });
   const spend = editor.getByRole("tabpanel", { name: "Spend" });
   const merchant = spend.getByRole("group", { name: "Merchant 1" });
+  const saveAnother = editor.getByRole("button", {
+    name: "Save and add another",
+  });
+  const expectReadyForNextEntry = async (saved: number) => {
+    await expect(
+      editor.getByText(`Entries this session: ${saved}`),
+    ).toBeVisible();
+    await expect(saveAnother).toBeVisible();
+    await expect(editor.getByLabel("Date", { exact: true })).toBeFocused();
+  };
   await spend.getByLabel("Date").fill("2026-08-30");
   await chooseOptionByKeyboard(
     page,
@@ -784,7 +793,7 @@ test("batched entry keeps sticky fields only within the session and clears repla
   await spend.getByLabel("Memo").fill(firstMemo);
   await page.keyboard.press("Control+Enter");
 
-  await expect(editor.getByText("Entries this session: 1")).toBeVisible();
+  await expectReadyForNextEntry(1);
   await expect(editor.getByRole("tab", { name: "Spend" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -809,13 +818,13 @@ test("batched entry keeps sticky fields only within the session and clears repla
   await spend.getByLabel("Memo").fill(secondMemo);
   await editor.getByRole("tab", { name: "Spend", exact: true }).focus();
   await page.keyboard.press("Control+Enter");
-  await expect(editor.getByText("Entries this session: 2")).toBeVisible();
+  await expectReadyForNextEntry(2);
   await editor.getByRole("tab", { name: "Advanced" }).click();
   await editor.getByRole("combobox", { name: "Template" }).fill(templateFqn);
   await expect(editor.getByLabel("Record 1 memo")).toHaveValue(unique);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await editor.getByRole("button", { name: "Save and add another" }).click();
-  await expect(editor.getByText("Entries this session: 3")).toBeVisible();
+  await saveAnother.click();
+  await expectReadyForNextEntry(3);
   await editor.getByRole("tab", { name: "Spend" }).click();
   await expect(spend.getByLabel("Funding account")).toHaveValue("");
   await spend.getByLabel("Memo").fill("Unsaved rail draft");
@@ -847,7 +856,6 @@ test("batched entry keeps sticky fields only within the session and clears repla
     .getByRole("button", { name: "Close transaction editor" })
     .click();
   await expect(editor).toHaveCount(0);
-  await page.getByLabel("Search").fill(unique);
   await expect(
     page.getByRole("row").filter({ hasText: firstMemo }).first(),
   ).toBeVisible();

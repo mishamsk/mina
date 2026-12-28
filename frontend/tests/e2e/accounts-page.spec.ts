@@ -634,7 +634,9 @@ test("stored account defaults clear explicitly across reload and history", async
   await expect(row("Empty")).toBeVisible();
 
   await typePicker.click();
-  await page.getByRole("checkbox", { name: "Owned" }).click();
+  const owned = page.getByRole("checkbox", { name: "Owned" });
+  await owned.click();
+  await expect(owned).not.toBeChecked();
   await page.getByRole("checkbox", { name: "Party" }).click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL((url) => url.search === "?nonzero=false&type=");
