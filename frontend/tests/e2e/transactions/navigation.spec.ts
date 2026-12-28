@@ -121,12 +121,17 @@ test("transactions jump to a day, step once, and return to Today", async ({
 
   await page.goto("/transactions?page=1&pageSize=25");
   const dateJump = page.getByLabel("Go to day");
+  const transactionsLink = page.getByRole("link", {
+    name: "Transactions",
+    exact: true,
+  });
   const expectDay = async (date: string, memo: string) => {
-    await expect(
-      page.locator(`tr[data-date-jump-anchor="${date}"]`),
-    ).toBeVisible();
     await expect(page).toHaveURL(
       (url) => url.searchParams.get("anchor_date") === date,
+    );
+    await expect(transactionsLink).toHaveAttribute(
+      "href",
+      new RegExp(`[?&]anchor_date=${date}(&|$)`),
     );
     await expect(dateJump).toHaveValue(date);
     await expect(transactionRows.filter({ hasText: memo })).toBeVisible();
