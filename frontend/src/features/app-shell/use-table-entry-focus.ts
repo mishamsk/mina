@@ -1,8 +1,10 @@
 import { useContext, useMemo } from "react";
 
-import { transactionDetailParams } from "@/features/ledger/transaction-page-position";
 import { WidgetIdContext } from "@/features/overlay-focus";
-import { PrimaryWidgetContext } from "@/features/widget-url";
+import {
+  PrimaryWidgetContext,
+  transactionDetailParams,
+} from "@/features/widget-url";
 import type { RovingRowsEntryFocus } from "@/hooks/use-roving-rows";
 
 import { hasActiveOverlay } from "./global-shortcuts";

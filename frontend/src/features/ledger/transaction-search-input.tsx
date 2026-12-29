@@ -1,11 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { NavigationType, useLocation, useNavigationType } from "react-router";
+import { NavigationType, useNavigationType } from "react-router";
 
 import { useListSearchShortcuts } from "@/features/app-shell";
 
-import { hasTransactionListParams } from "./transaction-page-position";
-
 interface TransactionSearchInputProps {
+  readonly bare: boolean;
   readonly ready: boolean;
   readonly id: string;
   readonly onSearchChange: (value: string) => void;
@@ -13,13 +12,14 @@ interface TransactionSearchInputProps {
 }
 
 export const TransactionSearchInput = ({
+  bare,
   id,
   ready,
   onSearchChange,
   value,
 }: TransactionSearchInputProps) => {
   useListSearchShortcuts();
-  const location = useLocation();
+
   const navigation = useNavigationType();
   const [draftState, setDraftState] = useState<{
     draft?: string;
@@ -32,8 +32,7 @@ export const TransactionSearchInput = ({
     const completedPrefill =
       ready &&
       !draftState.ready &&
-      (navigation === NavigationType.Replace ||
-        !hasTransactionListParams(new URLSearchParams(location.search)));
+      (navigation === NavigationType.Replace || bare);
     setDraftState({
       value,
       ready,
@@ -52,6 +51,7 @@ export const TransactionSearchInput = ({
     }
   });
 
+  const commitSearch = useEffectEvent(onSearchChange);
   useEffect(() => {
     const normalizedSearch = draft.trim();
     if (!ready || normalizedSearch === value) {
@@ -62,13 +62,13 @@ export const TransactionSearchInput = ({
     pendingSearchRef.current = normalizedSearch;
     const timeoutId = window.setTimeout(() => {
       pendingSearchRef.current = null;
-      onSearchChange(normalizedSearch);
+      commitSearch(normalizedSearch);
     }, 300);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [draft, onSearchChange, ready, value]);
+  }, [draft, ready, value]);
 
   useEffect(() => () => flushPendingSearch(), []);
 

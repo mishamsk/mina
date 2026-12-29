@@ -5,7 +5,7 @@ import type { PageScope } from "@/api";
 import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { ScopeTitle } from "@/features/ledger";
 import type { PageResource } from "@/features/page-definitions";
-import { boundScope, isMissingScope, scopeUrlKey } from "@/features/page-scope";
+import { boundScope, isMissingScope } from "@/features/page-scope";
 import {
   ControlsTargetsContext,
   PageCommandsContext,
@@ -14,27 +14,20 @@ import {
 } from "@/features/widget-frame";
 import { fillsScreen, hasHeaderArea, WidgetHost } from "@/features/widget-host";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
-import { usePageInstance } from "./use-page-instance";
 
 type PageFrameProps = ComponentProps<typeof PageHeader> & {
   readonly children: ReactNode;
   readonly titleId: string;
 };
 
-interface PageAddressProps {
-  /** The query input a route reads its entity from, if any; an entity in the address path has none. */
-  readonly entityParam?: string;
-  readonly pageId: string;
-}
-
 /**
  * The header above the page's content, both sharing the page's create commands and controls widgets. A page with a
  * `fill` widget takes the roomy screen-height frame; any other scrolls as a document.
  */
-const PageFrame = ({
+export const PageFrame = ({
   children,
   fills = false,
   ...header
@@ -56,16 +49,6 @@ const PageFrame = ({
   );
 };
 
-/** The shared frame for a route's content without a definition, such as an invalid-address message. */
-export const PageShell = ({
-  entityParam,
-  pageId,
-  ...frame
-}: PageFrameProps & PageAddressProps) => {
-  usePageInstance(pageId, { entityParam });
-  return <PageFrame {...frame} />;
-};
-
 const verbatimTitleClassName = "wrap-anywhere normal-case!";
 
 /**
@@ -78,10 +61,10 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
  */
 export const StoredPage = ({
   entity,
-  entityParam,
+  instanceKey,
   fallbackTitle,
   missingTitle = fallbackTitle,
-  pageId,
+  pageRead,
   reserveEyebrow = false,
   reserveToolbar = false,
   resource,
@@ -89,7 +72,9 @@ export const StoredPage = ({
   titleClassName,
   titleId,
   titleRef,
-}: PageAddressProps & {
+}: {
+  readonly instanceKey: string;
+  readonly pageRead: PageRead;
   /** A detail route's entity, the value of a URL page scope of its entity kind and leaf or group. */
   readonly entity?: ResolvedScope;
   readonly fallbackTitle: string;
@@ -120,12 +105,6 @@ export const StoredPage = ({
   const [params] = useSearchParams();
   const bound = boundScope({ source: "shell" }, shellScope, params);
   const scope = isMissingScope(bound) ? undefined : bound;
-  const instanceKey = usePageInstance(
-    pageId,
-    !entity && declared?.source === "url"
-      ? { entity: scope, entityParam: scopeUrlKey(declared) }
-      : { entity, entityParam },
-  );
   const title = definition
     ? definition.title
     : resource.status === "missing"
@@ -154,6 +133,7 @@ export const StoredPage = ({
       toolbar={
         ready && hasHeaderArea(ready.definition) ? (
           <WidgetHost
+            pageRead={pageRead}
             area="header"
             definition={ready.definition}
             notices={ready.notices}
@@ -164,6 +144,7 @@ export const StoredPage = ({
       toolbarLoading={reserveToolbar && resource.status === "loading"}
     >
       <StoredPageWidgets
+        pageRead={pageRead}
         resource={resource}
         shellScope={shellScope}
         skeleton={skeleton}

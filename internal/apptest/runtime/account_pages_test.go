@@ -28,7 +28,7 @@ const (
 		`{"id":"list","kind":"account_list","show_header":false,"show_add":false,"fill":true,"controls":"controls","config":{}}`
 )
 
-func TestReadOnlyAccountWidgetsSitBesideEachPagesOwn(t *testing.T) {
+func TestAccountWidgetsSitBesideEachPagesOwn(t *testing.T) {
 	client := apptest.New(t)
 	checking := client.Scenario().AccountWithType("Bank:Checking", httpclient.WritableAccountTypeOwned).AccountId
 	savings := client.Scenario().AccountWithType("Bank:Savings", httpclient.WritableAccountTypeOwned).AccountId
@@ -48,6 +48,7 @@ func TestReadOnlyAccountWidgetsSitBesideEachPagesOwn(t *testing.T) {
 			`{"id":"totals","kind":"sql","config":{"display":"table","query":"SELECT 1 AS one"}}`, ownSummary,
 			`{"id":"recent","kind":"transactions","scope":{"source":"shell"},"config":{"form":"preview","limit":5}}`, ownRegister,
 			accountWidget("savings", "account_register", savings, `{"read_only":true}`))},
+		{"account", strings.Replace(accountTemplate(ownSummary, ownRegister, `{"id":"list","kind":"account_list","config":{}}`), `"primary_widget":"register"`, `"primary_widget":"list"`, 1)},
 	} {
 		putPage(t, client, page.id, page.definition)
 		stored := getPage(t, client, page.id, nil)
@@ -78,8 +79,7 @@ func TestPagePutRejectsAccountWidgetsOutsideTheirRules(t *testing.T) {
 		{name: "read_only omitted on a custom page", id: "custom_bank", body: custom(accountWidget("checking", "account_summary", checking, `{}`)), fragment: "widgets[0].config.read_only: must be true"},
 		{name: "read_only false beside a template's own", id: "account", body: accountTemplate(ownSummary, ownRegister, accountWidget("savings", "account_register", savings, `{"read_only":false}`)), fragment: "widgets[2].config.read_only: must be true"},
 		{name: "account widget without a binding", id: "custom_bank", body: custom(`{"id":"checking","kind":"account_register","config":{"read_only":true}}`), fragment: "widgets[0].scope: is required"},
-		{name: "editor off its home page", id: "account", body: accountTemplate(ownSummary, ownRegister, `{"id":"list","kind":"account_list","config":{}}`), fragment: `widgets[2].kind: account_list is not allowed on page "account"`},
-		{name: "editor that is not primary", id: "accounts", body: accounts("flow", `{"id":"flow","kind":"flow_report","config":{}}`), fragment: `primary_widget: must be "list" on page "accounts"`},
+		{name: "editor that is not primary", id: "accounts", body: accounts("flow", `{"id":"flow","kind":"flow_report","config":{}}`), fragment: `primary_widget: must be "list", the page's editable widget`},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			before := getPage(t, client, testCase.id, nil)

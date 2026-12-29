@@ -13,7 +13,10 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-func parseFilterExpression(text string, now time.Time) (FilterExpression, error) {
+// ParseFilter parses one transaction filter expression without resolving entity references.
+// Relative offsets use now's location for initiated and UTC for pending and posted.
+// Syntax and limit failures are invalid requests.
+func ParseFilter(text string, now time.Time) (FilterExpression, error) {
 	tokens, err := lexFilterTokens(text)
 	if err != nil {
 		return nil, err
@@ -438,7 +441,7 @@ func (p *filterParser) parseComparisonTermLeaf(offset int, field FilterField, op
 		}
 		return &FilterDateTerm{Op: op, Date: date}, nil
 	default:
-		timestamp, err := parseFilterInstant(value, p)
+		timestamp, err := p.parseFilterInstant(value)
 		if err != nil {
 			if errors.Is(err, errFilterRelativeMagnitudeLimit) {
 				return nil, filterErrorf(offset, "relative-offset magnitude must be at most %d units", maxFilterRelativeMagnitude)
@@ -453,7 +456,7 @@ var filterRelativePattern = regexp.MustCompile(`^([+-])(\d+)(s|m|h|d|w|mo|y)$`)
 
 var errFilterRelativeMagnitudeLimit = errors.New("filter relative-offset magnitude exceeds limit")
 
-func (p *filterParser) parseFilterRelativeTime(value string) (time.Time, bool, error) {
+func parseFilterRelativeTime(value string, base time.Time) (time.Time, bool, error) {
 	match := filterRelativePattern.FindStringSubmatch(value)
 	if match == nil {
 		return time.Time{}, false, nil
@@ -468,19 +471,19 @@ func (p *filterParser) parseFilterRelativeTime(value string) (time.Time, bool, e
 	}
 	switch match[3] {
 	case "y":
-		return p.now.AddDate(sign*magnitude, 0, 0), true, nil
+		return base.AddDate(sign*magnitude, 0, 0), true, nil
 	case "mo":
-		return p.now.AddDate(0, sign*magnitude, 0), true, nil
+		return base.AddDate(0, sign*magnitude, 0), true, nil
 	case "w":
-		return p.now.AddDate(0, 0, sign*magnitude*7), true, nil
+		return base.AddDate(0, 0, sign*magnitude*7), true, nil
 	case "d":
-		return p.now.Add(time.Duration(sign*magnitude) * 24 * time.Hour), true, nil
+		return base.AddDate(0, 0, sign*magnitude), true, nil
 	case "h":
-		return p.now.Add(time.Duration(sign*magnitude) * time.Hour), true, nil
+		return base.Add(time.Duration(sign*magnitude) * time.Hour), true, nil
 	case "m":
-		return p.now.Add(time.Duration(sign*magnitude) * time.Minute), true, nil
+		return base.Add(time.Duration(sign*magnitude) * time.Minute), true, nil
 	default:
-		return p.now.Add(time.Duration(sign*magnitude) * time.Second), true, nil
+		return base.Add(time.Duration(sign*magnitude) * time.Second), true, nil
 	}
 }
 
@@ -488,11 +491,11 @@ func (p *filterParser) parseFilterCivilDate(value string) (values.CivilDate, err
 	if date, err := values.ParseCivilDate(value); err == nil {
 		return date, nil
 	}
-	if instant, ok, err := p.parseFilterRelativeTime(value); ok {
+	if instant, ok, err := parseFilterRelativeTime(value, p.now); ok {
 		if err != nil {
 			return values.CivilDate{}, err
 		}
-		return values.CivilDateFromTime(instant.UTC()), nil
+		return values.LocalCivilDateFromTime(instant), nil
 	}
 	if instant, err := time.Parse(time.RFC3339, value); err == nil {
 		return values.CivilDateFromTime(instant.UTC()), nil
@@ -500,12 +503,9 @@ func (p *filterParser) parseFilterCivilDate(value string) (values.CivilDate, err
 	return values.CivilDate{}, fmt.Errorf("invalid filter civil-date value")
 }
 
-func parseFilterInstant(value string, p *filterParser) (time.Time, error) {
-	if instant, ok, err := p.parseFilterRelativeTime(value); ok {
-		if err != nil {
-			return time.Time{}, err
-		}
-		return instant.UTC(), nil
+func (p *filterParser) parseFilterInstant(value string) (time.Time, error) {
+	if instant, ok, err := parseFilterRelativeTime(value, p.now.UTC()); ok {
+		return instant, err
 	}
 	if instant, err := time.Parse(time.RFC3339, value); err == nil {
 		return instant.UTC(), nil

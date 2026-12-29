@@ -295,7 +295,7 @@ paths:
     get:
       operationId: getShell
       tags: [shell]
-      summary: Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+      summary: Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
       responses:
         "200":
           description: Household shell
@@ -310,7 +310,7 @@ paths:
     put:
       operationId: replaceNavigation
       tags: [shell]
-      summary: Replace navigation at the observed revision. Keep the page serving the `transactions` role listed and out of `hidden`. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.
+      summary: 'Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {"expected_revision":1,"value":{"order":[{"kind":"role","role":"transactions"},{"kind":"role","role":"account","entity":7},{"kind":"page","page_id":"custom_review","inputs":{"tag":12}}],"hidden":[],"show_featured_balances":true}}'
       requestBody:
         required: true
         content:
@@ -361,7 +361,7 @@ paths:
     put:
       operationId: replaceDefaultPage
       tags: [shell]
-      summary: Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.
+      summary: 'Choose a visible role or page destination at the observed revision, e.g. {"expected_revision":1,"value":{"kind":"role","role":"account","entity":7}}. Use {"kind":"last"} for this browser’s last location. Reset follows Overview.'
       requestBody:
         required: true
         content:
@@ -413,7 +413,7 @@ paths:
       operationId: replacePageRoles
       tags: [shell]
       summary: Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.
-      description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first."
+      description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first."
       requestBody:
         required: true
         content:
@@ -7848,7 +7848,7 @@ components:
     PageDefinition:
       type: object
       additionalProperties: false
-      description: "A page holds one or more widgets in display order. A management list or full `transactions` browser is an editor. A page holds at most one editor, which must be its `primary_widget`. Accounts, Categories, Tags, Members, Templates and Recurring each require their own management list. Transactions requires a full `transactions` browser without a `scope`, and Member requires one bound to `{\"source\":\"shell\"}`. No other page takes an editor. Other widgets may appear on any page. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults."
+      description: "A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. Any page may hold one editor, which must be its `primary_widget`, among any other widgets. A page that serves a role must also hold what the role needs. See `PageRoles`. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults."
       x-go-type: json.RawMessage
       required:
         - id
@@ -7869,7 +7869,7 @@ components:
           $ref: "#/components/schemas/PageScope"
         primary_widget:
           type: string
-          description: ID of a widget on the page that owns the page's unprefixed URL parameters.
+          description: ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.
         widgets:
           type: array
           minItems: 1
@@ -7893,6 +7893,7 @@ components:
         - $ref: "#/components/schemas/MarkdownPageWidget"
         - $ref: "#/components/schemas/DividerPageWidget"
         - $ref: "#/components/schemas/ControlsPageWidget"
+        - $ref: "#/components/schemas/PeriodControlPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict."
       oneOf:
@@ -7900,7 +7901,7 @@ components:
         - $ref: "#/components/schemas/PageFixedLeafScope"
         - $ref: "#/components/schemas/PageFixedGroupScope"
     PageWidgetScope:
-      description: "A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A compact `transactions` preview may bind an Account, Category, Tag or Member. A table preview requires a Category or Tag. A full `transactions` browser takes no binding or a Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind."
+      description: "A widget can bind a fixed entity, read one from the URL or inherit the page scope with `shell`, which requires a declared page scope. It follows the page when it binds `shell` and the page reads its scope from the URL. Omission uses the kind's default. A `transactions` widget of any form may bind an Account, Category, Tag or Member. Both `account_summary` and `account_register` require an Account and must set `config.read_only` to true unless they follow the page. A `flow_report` may bind a Category or Tag only by following the page. Only unbound reports take selectors. Other kinds take no binding. Group URL inputs on one page, including the page scope, share `prefix` and must name one entity kind."
       oneOf:
         - $ref: "#/components/schemas/PageShellScope"
         - $ref: "#/components/schemas/PageURLScope"
@@ -8003,24 +8004,24 @@ components:
     PageWidgetID:
       type: string
       pattern: ^[a-z][a-z0-9_]*$
-      description: Unique within the page; keys the widget's state, URL parameters and notices.
+      description: Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql` and `controls` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
     PageWidgetShowAdd:
       type: boolean
-      description: Whether a management list or the full browser draws its own add button; defaults to true.
+      description: Only an editor takes this switch. It draws its own add button by default.
     PageWidgetFill:
       type: boolean
-      description: Whether a full-width management list, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
+      description: Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
     PageWidgetControls:
       allOf:
         - $ref: "#/components/schemas/PageWidgetID"
-      description: The `controls` widget on the same page that draws this table's search and filter row; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and URL keys.
+      description: The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
     ControlsPageWidget:
       type: object
       additionalProperties: false
@@ -8097,7 +8098,7 @@ components:
     PageWidgetActionTarget:
       type: object
       additionalProperties: false
-      description: Does what a management list's own add button does; disabled until that widget has loaded.
+      description: Does what an editable management list's own add button does; disabled until that widget has loaded.
       required: [widget, command]
       properties:
         widget:
@@ -8123,6 +8124,57 @@ components:
         - narrow
         - wide
       x-enum-varnames: [PageWidgetWidthFull, PageWidgetWidthNarrow, PageWidgetWidthWide]
+    PeriodControlPageWidget:
+      type: object
+      additionalProperties: false
+      description: Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - period_control
+          x-enum-varnames: [PeriodControlPageWidgetKindPeriodControl]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        area:
+          type: string
+          enum: [header]
+          x-enum-varnames: [PeriodControlPageWidgetAreaHeader]
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/PeriodControlWidgetConfig"
+    PeriodControlWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: Starting report window. Defaults to 12 months through the current month.
+      properties:
+        grain:
+          $ref: "#/components/schemas/HouseholdFlowGrain"
+        period_count:
+          type: integer
+          minimum: 3
+          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+        anchor_date:
+          type: string
+          format: date
+          description: Date whose month or year is the final visible period; cannot be in the future when saved.
+    PageWidgetReads:
+      type: object
+      additionalProperties: false
+      description: The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
+      required: [period]
+      properties:
+        period:
+          $ref: "#/components/schemas/PageWidgetID"
     FlowReportPageWidget:
       type: object
       additionalProperties: false
@@ -8147,6 +8199,8 @@ components:
           $ref: "#/components/schemas/PageWidgetShowHeader"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
+        reads:
+          $ref: "#/components/schemas/PageWidgetReads"
         config:
           $ref: "#/components/schemas/FlowReportWidgetConfig"
     BalancesPageWidget:
@@ -8200,7 +8254,7 @@ components:
     TransactionsPageWidget:
       type: object
       additionalProperties: false
-      description: Transaction preview or full browser. Only the full browser takes `show_add`, `fill` and `controls`.
+      description: Transaction preview, browse table or full browser. Only the browse form accepts reads.
       required:
         - id
         - kind
@@ -8227,6 +8281,8 @@ components:
           $ref: "#/components/schemas/PageWidgetControls"
         scope:
           $ref: "#/components/schemas/PageWidgetScope"
+        reads:
+          $ref: "#/components/schemas/PageWidgetReads"
         config:
           $ref: "#/components/schemas/TransactionsWidgetConfig"
     SQLPageWidget:
@@ -8410,11 +8466,12 @@ components:
     TransactionsWidgetConfig:
       oneOf:
         - $ref: "#/components/schemas/TransactionsPreviewWidgetConfig"
+        - $ref: "#/components/schemas/TransactionsBrowseWidgetConfig"
         - $ref: "#/components/schemas/TransactionsFullWidgetConfig"
     TransactionsPreviewWidgetConfig:
       type: object
       additionalProperties: false
-      description: A read-only list of the newest matching lines, narrowed to the widget's scope when it has one; a fixed filter is accepted only on compact previews.
+      description: A read-only list of the newest matching lines, narrowed by the optional binding and filter. Style determines how rows are drawn and what they open.
       required:
         - form
         - limit
@@ -8431,14 +8488,14 @@ components:
           description: Number of rows.
         filter:
           type: string
-          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved. Compact style only.
+          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
         style:
           type: string
           enum:
             - compact
             - table
           x-enum-varnames: [TransactionsPreviewWidgetConfigStyleCompact, TransactionsPreviewWidgetConfigStyleTable]
-          description: "`compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place, read from its entity's overview. It takes no `filter`."
+          description: "`compact` (default) lists lines that link into Transactions. `table` draws the shared transaction table with read-only detail in place."
     AccountListPageWidget:
       description: The Accounts list.
       type: object
@@ -8470,10 +8527,13 @@ components:
         config:
           $ref: "#/components/schemas/AccountListWidgetConfig"
     AccountListWidgetConfig:
-      description: "Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. The other fields are account list request parameters. Omitted fields keep Mina's defaults."
+      description: "Accounts list defaults. The browser applies hide_zero_balances to the displayed balances. Omitted fields keep Mina's defaults."
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         account_type:
           description: "Account types shown; an empty or omitted list shows every type."
           type: array
@@ -8523,6 +8583,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
@@ -8566,6 +8629,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Filter membership by display title, FQN, segment, or active implicit group; does not change canonical sort order."
           type: string
@@ -8607,6 +8673,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over member names."
           type: string
@@ -8648,6 +8717,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over template names."
           type: string
@@ -8686,6 +8758,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        read_only:
+          type: boolean
+          description: Hides all write actions. Defaults to false.
         q:
           description: "Search text over recurring definition names."
           type: string
@@ -8724,7 +8799,7 @@ components:
           type: boolean
           description: Hides the Feature toggle.
     AccountRegisterPageWidget:
-      description: Account or account group register. Each register pages under its own URL keys.
+      description: Account or account group register. As the page's `primary_widget` it keeps its paging in the page address, otherwise for the session only.
       type: object
       additionalProperties: false
       required:
@@ -8759,6 +8834,44 @@ components:
         read_only:
           type: boolean
           description: Hides every write in the register's transaction detail, such as Edit, Duplicate, Split, Delete and lifecycle and review actions. Row navigation, detail and paging remain available.
+    TransactionsBrowseWidgetConfig:
+      description: "A read-only transactions table with paging and detail. Defaults apply when no list parameter is present."
+      type: object
+      additionalProperties: false
+      required:
+        - form
+      properties:
+        form:
+          type: string
+          enum:
+            - browse
+          x-enum-varnames: [TransactionsBrowseWidgetConfigFormBrowse]
+        filter:
+          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          type: string
+        transaction_class:
+          description: "Default transaction classes."
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionClass"
+        search:
+          description: "Default search text; see the transaction list `search` parameter. An empty search means no search."
+          type: string
+        sort:
+          description: "Default sort field."
+          type: string
+          enum:
+            - initiated_date
+            - created_at
+            - updated_at
+          x-enum-varnames: [TransactionsBrowseWidgetConfigSortInitiatedDate, TransactionsBrowseWidgetConfigSortCreatedAt, TransactionsBrowseWidgetConfigSortUpdatedAt]
+        sort_dir:
+          description: "Default sort direction."
+          type: string
+          enum:
+            - asc
+            - desc
+          x-enum-varnames: [TransactionsBrowseWidgetConfigSortDirAsc, TransactionsBrowseWidgetConfigSortDirDesc]
     TransactionsFullWidgetConfig:
       description: "The full transaction browser with detail and Edit mode. Fields are named as the transaction list request names them and apply only when the location carries no list parameter."
       type: object
@@ -8772,7 +8885,7 @@ components:
             - full
           x-enum-varnames: [TransactionsFullWidgetConfigFormFull]
         filter:
-          description: "Default transaction filter expression; see the transaction list `filter` parameter. A browser bound to a Member rejects member terms."
+          description: "Default transaction filter expression; see the transaction list `filter` parameter."
           type: string
         transaction_class:
           description: "Default transaction classes."
@@ -8824,34 +8937,84 @@ components:
       properties:
         field: {type: string}
         message: {type: string}
+    DestinationInputs:
+      type: object
+      additionalProperties: false
+      description: Query inputs. Group roles require prefix. Page destinations need every required address input. Widget inputs are optional. An empty object is omitted.
+      properties:
+        account: {type: integer, format: int64, minimum: 1}
+        category: {type: integer, format: int64, minimum: 1}
+        tag: {type: integer, format: int64, minimum: 1}
+        member: {type: integer, format: int64, minimum: 1}
+        prefix: {type: string, minLength: 1}
+    Destination:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [role, page], x-enum-varnames: [DestinationRole, DestinationPage]}
+        role: {type: string, description: Required only for role. See PageRoles for role names.}
+        page_id: {type: string, description: Required only for page. Opens its sole role or its exact address when it serves none.}
+        entity: {type: integer, format: int64, minimum: 1, description: Path ID required only for leaf roles.}
+        inputs: {$ref: "#/components/schemas/DestinationInputs"}
     NavigationItem:
       type: object
       additionalProperties: false
       required: [kind]
       properties:
-        kind: {type: string, enum: [page, separator]}
-        page_id: {type: string}
-        label: {type: string}
+        kind: {type: string, enum: [role, page, separator], x-enum-varnames: [ItemRole, ItemPage, ItemSeparator]}
+        label: {type: string, description: Only separators take a label. They take no destination fields.}
+        role: {type: string, description: Required only for role. See PageRoles for role names.}
+        page_id: {type: string, description: Required only for page. Opens its sole role or its exact address when it serves none.}
+        entity: {type: integer, format: int64, minimum: 1, description: Path ID required only for leaf roles.}
+        inputs: {$ref: "#/components/schemas/DestinationInputs"}
     Navigation:
       type: object
       additionalProperties: false
+      description: Destinations must be unique across order and hidden including their entity and inputs. Order must list the Transactions role without inputs. Hidden is a set and must exclude the landing destination.
       required: [order, hidden, show_featured_balances]
       properties:
         order: {type: array, items: {$ref: "#/components/schemas/NavigationItem"}}
-        hidden: {type: array, items: {type: string}}
+        hidden: {type: array, items: {$ref: "#/components/schemas/Destination"}}
         show_featured_balances: {type: boolean}
     DefaultPage:
       type: object
       additionalProperties: false
-      required: [target]
+      description: A destination or last alone. An unavailable choice falls back to the Overview role, or Transactions if Overview is hidden.
+      required: [kind]
       properties:
-        target: {type: string}
+        kind: {type: string, enum: [role, page, last], x-enum-varnames: [LandingRole, LandingPage, LandingLast]}
+        role: {type: string, description: Required only for role. See PageRoles for role names.}
+        page_id: {type: string, description: Required only for page. Opens its sole role or its exact address when it serves none.}
+        entity: {type: integer, format: int64, minimum: 1, description: Path ID required only for leaf roles.}
+        inputs: {$ref: "#/components/schemas/DestinationInputs"}
+    ShellPage:
+      type: object
+      additionalProperties: false
+      required: [id, title, source, address_inputs]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        source: {$ref: "#/components/schemas/PageSource"}
+        address_inputs:
+          type: array
+          description: One entry per URL key. Page scope is required and takes precedence over widget inputs.
+          items: {$ref: "#/components/schemas/AddressInput"}
+    AddressInput:
+      type: object
+      additionalProperties: false
+      required: [key, entity_kind, scope_kind, required]
+      properties:
+        key: {type: string}
+        entity_kind: {$ref: "#/components/schemas/PageScopeEntityKind"}
+        scope_kind: {$ref: "#/components/schemas/HouseholdFlowScopeKind"}
+        required: {type: boolean}
     ShellResponse:
       type: object
       additionalProperties: false
       required: [pages, navigation, default_page, page_roles]
       properties:
-        pages: {type: array, items: {$ref: "#/components/schemas/PageSummary"}}
+        pages: {type: array, items: {$ref: "#/components/schemas/ShellPage"}}
         navigation: {$ref: "#/components/schemas/NavigationSetting"}
         default_page: {$ref: "#/components/schemas/DefaultPageSetting"}
         page_roles: {$ref: "#/components/schemas/PageRolesSetting"}
@@ -8890,7 +9053,7 @@ components:
     PageRoles:
       type: object
       additionalProperties: false
-      description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles."
+      description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles."
       x-go-type: map[string]string
       properties:
         overview: {type: string}

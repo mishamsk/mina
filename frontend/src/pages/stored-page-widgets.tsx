@@ -13,36 +13,41 @@ import { fixedPageClassName } from "@/components/reference-table-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { hasTransactionListParams } from "@/features/ledger";
 import {
   type PageResource,
   usePageDefinition,
 } from "@/features/page-definitions";
-import { WidgetHost } from "@/features/widget-host";
+import { pageUrlInputs } from "@/features/page-scope";
+import { addressOwner, WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
-import { leavesPageInstance } from "@/store";
+import type { PageRead } from "@/models/page-definition";
+import { leavesPageInstance, pageReadKey, usePagesStore } from "@/store";
 
-/**
- * A full Transactions browser fills a bare location from its configuration, so there it waits for this visit's
- * definition read rather than a cached earlier one. Explicit list parameters render at once.
- */
-export const useBrowserPageDefinition = (
-  pageId: "transactions" | "member",
-  params: URLSearchParams,
-) => {
+/** The first read serves both the mount and its opening visit before we know the address owner. */
+export const useBrowserPageDefinition = (pageRead: PageRead) => {
+  const definition = usePagesStore(
+    (state) => state.records[pageReadKey(pageRead)]?.record?.definition,
+  );
+  const owner = definition && addressOwner(definition);
+  const inputs = definition ? pageUrlInputs(definition) : [];
   const location = useLocation();
-  // Opening or dismissing detail and entry stays within the same bare visit.
-  const bare = !hasTransactionListParams(params);
-  const [visit, setVisit] = useState(bare ? location : undefined);
+  const params = new URLSearchParams(location.search);
+  const bare =
+    owner?.wait === "visit" && !owner.params.some((key) => params.has(key));
+  const wait = owner?.wait === "mount" || bare;
+  const [visit, setVisit] = useState(!owner || wait ? location : undefined);
   const navigation = useNavigationType();
+  // Opening or dismissing detail and entry stays within the same bare visit.
   const reselected =
+    bare &&
     location !== visit &&
-    ((navigation === NavigationType.Push && !location.search) ||
+    ((navigation === NavigationType.Push &&
+      [...params.keys()].every((key) => inputs.includes(key))) ||
       (visit !== undefined && leavesPageInstance(visit, location)));
-  if (bare !== Boolean(visit) || reselected)
-    setVisit(bare ? location : undefined);
-  return usePageDefinition(pageId, visit?.key);
+  if (owner && (wait !== Boolean(visit) || reselected))
+    setVisit(wait ? location : undefined);
+  return usePageDefinition(pageRead, visit?.key);
 };
 
 /**
@@ -59,10 +64,12 @@ export const screenPageClassName = cn(
  * own loading skeleton and the effective shell scope.
  */
 export const StoredPageWidgets = ({
+  pageRead,
   resource,
   shellScope,
   skeleton,
 }: {
+  readonly pageRead: PageRead;
   readonly resource: PageResource;
   readonly shellScope?: PageScope;
   readonly skeleton?: ReactNode;
@@ -102,6 +109,7 @@ export const StoredPageWidgets = ({
       return (
         <WidgetDefaultsPendingContext value={resource.pendingFreshRead}>
           <WidgetHost
+            pageRead={pageRead}
             definition={resource.definition}
             notices={resource.notices}
             shellScope={shellScope}

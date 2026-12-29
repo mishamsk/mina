@@ -11,7 +11,7 @@ import {
 } from "pixelarticons/react";
 import { createContext, useContext } from "react";
 
-import type { PageSummary, ShellResponse } from "@/api";
+import type { ShellResponse } from "@/api";
 
 export interface ShellView {
   errorDetails?: string;
@@ -25,9 +25,6 @@ export const useShell = () => {
   if (!shell) throw new Error("Missing shell");
   return shell;
 };
-export const pagePath = (p: PageSummary) =>
-  p.source === "custom" ? "/pages/" + p.id : "/" + p.id;
-
 const icons: Readonly<Record<string, typeof Home>> = {
   overview: Home,
   transactions: ListBox,
@@ -38,8 +35,4 @@ const icons: Readonly<Record<string, typeof Home>> = {
   members: User,
   templates: CardText,
 };
-export const pageIcon = (id: string) => icons[id] ?? Notes;
-export const pageDestination = (page: PageSummary, search: string) =>
-  page.id === "transactions"
-    ? { pathname: "/transactions", search }
-    : pagePath(page);
+export const pageIcon = (role?: string) => (role && icons[role]) || Notes;

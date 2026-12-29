@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   apiErrorMessage,
@@ -20,7 +19,7 @@ import {
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -39,13 +38,13 @@ const movedTagMessage = (count: number): string =>
 
 export const TagListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<TagListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
-    readReferenceListFilters(searchParams, widgetUrl, config);
+    readReferenceListFilters(controls, config);
   const tagsPage = useTagsResource({ includeHidden, q: search });
   const [panelMode, setPanelMode] = useState<"create" | "edit" | undefined>();
   const [selectedTagId, setSelectedTagId] = useState<number | undefined>();
@@ -65,11 +64,10 @@ export const TagListWidget = ({
     snapshotTag ??
     (openedTag?.tag_id === selectedTagId ? openedTag : undefined);
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-      tone,
-    }));
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else tagsPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -129,10 +127,8 @@ export const TagListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      const refreshed = await refreshTagsAfterMutation({ restructure: true });
-      if (refreshed) {
-        showNotice(movedTagMessage(result.data.moved_count));
-      }
+      await refreshTagsAfterMutation();
+      showNotice(movedTagMessage(result.data.moved_count));
       return;
     }
 
@@ -144,10 +140,14 @@ export const TagListWidget = ({
   return (
     <WidgetFrame
       title="Tags"
-      add={{
-        label: "New tag",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New tag",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -155,11 +155,10 @@ export const TagListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full tag path"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden tags"
           toggleOnTooltip="Hide hidden tags"
@@ -168,10 +167,16 @@ export const TagListWidget = ({
       <div className="flex min-h-0 flex-1 flex-col">
         <TagsPageContent
           entry={referenceListEntry(config, tagsPage)}
-          onEditTag={openEditPanel}
-          onTagDeleted={closeDeletedTagEditor}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEditTag: openEditPanel,
+                  onTagDeleted: closeDeletedTagEditor,
+                  onNotice: showNotice,
+                  onRestructurePath: openRestructureDialog,
+                }
+          }
           search={search}
           tagsPage={tagsPage}
         />
@@ -189,14 +194,16 @@ export const TagListWidget = ({
           setNotice(undefined);
         }}
       />
-      <TagsSidePanel
-        mode={panelMode ?? "create"}
-        onClose={closePanel}
-        onNotice={showNotice}
-        open={Boolean(panelMode)}
-        opener={panelOpener}
-        tag={selectedTag}
-      />
+      {!config.read_only && (
+        <TagsSidePanel
+          mode={panelMode ?? "create"}
+          onClose={closePanel}
+          onNotice={showNotice}
+          open={Boolean(panelMode)}
+          opener={panelOpener}
+          tag={selectedTag}
+        />
+      )}
       {restructure ? (
         <RestructureDialog
           key={restructure.fqn}

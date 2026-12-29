@@ -49,7 +49,7 @@ import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 interface AccountsTreeProps {
   readonly focusIdentity: string;
-  readonly resultReady: boolean;
+  readonly whenSettled: (apply: () => void) => void;
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
   readonly errorMessage?: string;
@@ -57,10 +57,12 @@ interface AccountsTreeProps {
   readonly groups: readonly GroupState[] | undefined;
   readonly hideZeroBalances: boolean;
   readonly loading: boolean;
-  readonly onCreateAccount?: (opener: HTMLElement) => void;
-  readonly onEditAccount?: (account: Account, opener: HTMLElement) => void;
-  readonly onNotice?: (message: string) => void;
-  readonly onRestructurePath?: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onCreateAccount: (opener: HTMLElement) => void;
+    readonly onEditAccount: (account: Account, opener: HTMLElement) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly onRetry?: () => void;
 }
 
@@ -293,7 +295,7 @@ const accountsShortcuts: ShortcutGroup = {
 
 export const AccountsTree = ({
   focusIdentity,
-  resultReady,
+  whenSettled,
   accounts,
   balances,
   errorMessage,
@@ -301,10 +303,7 @@ export const AccountsTree = ({
   groups,
   hideZeroBalances,
   loading,
-  onCreateAccount,
-  onEditAccount,
-  onNotice,
-  onRestructurePath,
+  editor,
   onRetry,
 }: AccountsTreeProps) => {
   useWidgetShortcutGroup(accountsShortcuts);
@@ -318,7 +317,8 @@ export const AccountsTree = ({
   const accountsTableScrollRef = useRef<HTMLDivElement | null>(null);
   const entryFocus = useTableEntryFocus({
     identity: focusIdentity,
-    initialResultReady: !loading && resultReady,
+    initialResultReady:
+      !loading && (accounts !== undefined || errorMessage !== undefined),
   });
   const rowProps = useRovingRows({
     containerRef: accountsTableScrollRef,
@@ -357,12 +357,8 @@ export const AccountsTree = ({
     });
   }, [deleteTarget?.opener, deleting]);
 
-  const showNotice = (message: string) => {
-    onNotice?.(message);
-  };
-
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    showNotice(apiErrorMessage(error, fallback));
+    editor?.onNotice(apiErrorMessage(error, fallback), "error");
   };
 
   const toggleAccountHidden = async (account: Account) => {
@@ -374,7 +370,9 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ account: result.data });
-    showNotice(result.data.is_hidden ? "Account hidden." : "Account unhidden.");
+    editor?.onNotice(
+      result.data.is_hidden ? "Account hidden." : "Account unhidden.",
+    );
   };
 
   const toggleAccountFeatured = async (account: Account) => {
@@ -386,7 +384,7 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ account: result.data });
-    showNotice(
+    editor?.onNotice(
       result.data.is_featured ? "Account featured." : "Account unfeatured.",
     );
   };
@@ -404,7 +402,7 @@ export const AccountsTree = ({
       return;
     }
     await refreshAccountsAfterMutation({ bulk: true });
-    showNotice(
+    editor?.onNotice(
       group.is_hidden ? "Account group unhidden." : "Account group hidden.",
     );
   };
@@ -422,11 +420,11 @@ export const AccountsTree = ({
 
     if (result.data !== undefined || !result.error) {
       await refreshAccountsAfterMutation();
-      showNotice("Account deleted.");
+      editor?.onNotice("Account deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        whenSettled(() => restoreOverlayOpener(deleteTarget.opener));
       });
       return;
     }
@@ -445,39 +443,38 @@ export const AccountsTree = ({
     );
   }
 
-  if (errorMessage) {
-    return (
-      <div className={fillStateClassName}>
-        <div
-          className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            Accounts could not be loaded.
-          </p>
-          <details className="text-muted-foreground mt-3 text-sm">
-            <summary className="text-foreground cursor-pointer">
-              API error
-            </summary>
-            <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
-              {errorMessage}
-            </pre>
-          </details>
-          {onRetry ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4"
-              onClick={onRetry}
-            >
-              <Reload aria-hidden="true" />
-              Retry
-            </Button>
-          ) : null}
-        </div>
+  const error = errorMessage ? (
+    <div className={accounts ? undefined : fillStateClassName}>
+      <div
+        className="border-destructive bg-card border-2 p-4 shadow-[var(--shadow-pixel)]"
+        role="alert"
+      >
+        <p className="text-destructive font-semibold">
+          Accounts could not be loaded.
+        </p>
+        <details className="text-muted-foreground mt-3 text-sm">
+          <summary className="text-foreground cursor-pointer">
+            API error
+          </summary>
+          <pre className="mt-2 overflow-auto font-mono text-xs whitespace-pre-wrap">
+            {errorMessage}
+          </pre>
+        </details>
+        {onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={onRetry}
+          >
+            <Reload aria-hidden="true" />
+            Retry
+          </Button>
+        ) : null}
       </div>
-    );
-  }
+    </div>
+  ) : null;
+  if (error && (!accounts || rows.length === 0)) return error;
 
   if (!accounts || rows.length === 0) {
     return (
@@ -493,11 +490,11 @@ export const AccountsTree = ({
                 : "The chart will show account paths, types, currencies, balances, and hidden state once accounts exist."}
             </p>
           </div>
-          {onCreateAccount ? (
+          {editor ? (
             <Button
               type="button"
               onClick={(event) => {
-                onCreateAccount(event.currentTarget);
+                editor.onCreateAccount(event.currentTarget);
               }}
             >
               <Plus aria-hidden="true" />
@@ -511,6 +508,7 @@ export const AccountsTree = ({
 
   return (
     <>
+      {error}
       <div
         className={referenceTableFrameClassName}
         data-testid="accounts-table-frame"
@@ -548,10 +546,12 @@ export const AccountsTree = ({
                 >
                   Balance
                 </th>
-                <th
-                  scope="col"
-                  className="w-[24%] px-3 py-2 text-center sm:w-[20%] md:w-[21%] lg:w-[24%]"
-                />
+                {editor && (
+                  <th
+                    scope="col"
+                    className="w-[24%] px-3 py-2 text-center sm:w-[20%] md:w-[21%] lg:w-[24%]"
+                  />
+                )}
               </tr>
             </thead>
             <tbody>
@@ -588,8 +588,16 @@ export const AccountsTree = ({
                         slot: "hidden",
                       }
                   : undefined;
+                const moveAction: RowAction = {
+                  icon: <ArrowsHorizontal aria-hidden="true" />,
+                  label: "Move or rename",
+                  onSelect: (opener) => {
+                    opener.blur();
+                    editor?.onRestructurePath(row.fqn, opener);
+                  },
+                };
                 const rowActions: RowAction[] =
-                  account?.account_type === "system"
+                  !editor || account?.account_type === "system"
                     ? []
                     : account
                       ? [
@@ -597,7 +605,7 @@ export const AccountsTree = ({
                             icon: <Pencil aria-hidden="true" />,
                             label: "Edit account",
                             onSelect: (opener: HTMLElement) => {
-                              onEditAccount?.(account, opener);
+                              editor.onEditAccount(account, opener);
                             },
                           },
                           {
@@ -630,18 +638,7 @@ export const AccountsTree = ({
                             pressed: account.is_featured,
                             slot: "featured",
                           },
-                          ...(onRestructurePath
-                            ? [
-                                {
-                                  icon: <ArrowsHorizontal aria-hidden="true" />,
-                                  label: "Move or rename",
-                                  onSelect: (opener: HTMLElement) => {
-                                    opener.blur();
-                                    onRestructurePath(row.fqn, opener);
-                                  },
-                                },
-                              ]
-                            : []),
+                          moveAction,
                           {
                             disabled: account.deletable !== true,
                             disabledReason:
@@ -659,23 +656,7 @@ export const AccountsTree = ({
                           ...(groupHiddenAction ? [groupHiddenAction] : []),
                         ]
                       : groupHiddenAction
-                        ? [
-                            groupHiddenAction,
-                            ...(onRestructurePath
-                              ? [
-                                  {
-                                    icon: (
-                                      <ArrowsHorizontal aria-hidden="true" />
-                                    ),
-                                    label: "Move or rename",
-                                    onSelect: (opener: HTMLElement) => {
-                                      opener.blur();
-                                      onRestructurePath(row.fqn, opener);
-                                    },
-                                  },
-                                ]
-                              : []),
-                          ]
+                        ? [groupHiddenAction, moveAction]
                         : [];
                 return (
                   <tr
@@ -782,13 +763,15 @@ export const AccountsTree = ({
                         <BalanceAmounts balances={rowBalances} />
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 align-middle">
-                      <RowActions
-                        foldable
-                        actions={rowActions}
-                        indicatorSlots={["featured", "hidden"]}
-                      />
-                    </td>
+                    {editor && (
+                      <td className="px-3 py-2 align-middle">
+                        <RowActions
+                          foldable
+                          actions={rowActions}
+                          indicatorSlots={["featured", "hidden"]}
+                        />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -800,7 +783,7 @@ export const AccountsTree = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete account"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete account"

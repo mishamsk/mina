@@ -37,7 +37,11 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmountText } from "@/features/ledger";
-import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  useEditor,
+  useOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
@@ -502,7 +506,10 @@ const AccountsSidePanelContent = ({
           hasMatchingDatalistOption(event.target);
         return;
       }
-      if (event.defaultPrevented) {
+      if (
+        event.defaultPrevented ||
+        escapeBelongsToAnotherOverlay(event, panelRef.current)
+      ) {
         return;
       }
       if (document.querySelector(floatingOverlaySelector)) {

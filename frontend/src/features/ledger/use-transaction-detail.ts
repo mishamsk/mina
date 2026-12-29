@@ -16,11 +16,9 @@ import {
   restoreOverlayOpener,
   WidgetIdContext,
 } from "@/features/overlay-focus";
+import { transactionDetailParams } from "@/features/widget-url";
 
-import {
-  readLiveSearchParams,
-  transactionDetailParams,
-} from "./transaction-page-position";
+import { readLiveSearchParams } from "./transaction-page-position";
 
 const parseOptionalPositiveInteger = (
   value: string | null,
@@ -41,6 +39,8 @@ interface FetchedTransactionDetail {
 }
 
 interface ResponseLocalDetail {
+  /** The read its record comes from. */
+  readonly generation: number | undefined;
   readonly locationKey: string;
   readonly navigationPending: boolean;
   readonly transaction: Transaction;
@@ -49,6 +49,8 @@ interface ResponseLocalDetail {
 interface UseTransactionDetailOptions {
   /** The URL parameter holding the selected transaction; the unprefixed `transaction` unless a widget scopes it. */
   readonly detailKey: string;
+  /** The read `transactions` come from, for a list whose projections offer actions. */
+  readonly generation?: number;
   readonly lookupsLoaded: boolean;
   readonly onFetchedTransaction?: (transaction: Transaction) => void;
   readonly searchParams: URLSearchParams;
@@ -58,6 +60,7 @@ interface UseTransactionDetailOptions {
 
 export const useTransactionDetail = ({
   detailKey,
+  generation,
   lookupsLoaded,
   onFetchedTransaction,
   searchParams,
@@ -80,7 +83,7 @@ export const useTransactionDetail = ({
     number | undefined
   >();
   const detailOpenerRef = useRef<OverlayOpener | undefined>(undefined);
-  const [sourceRowKey, setSourceRowKey] = useState<string>();
+  const [sourceRow, setSourceRow] = useState<string>();
   const suppressNextRestoreFocusRef = useRef(false);
   const suppressNextTransactionChangeAutoFocusRef = useRef(false);
   const rowOpenedTransactionIdRef = useRef<number | undefined>(undefined);
@@ -107,9 +110,10 @@ export const useTransactionDetail = ({
       setResponseLocalDetail(undefined);
     }
   }
-  const selectedResponseLocalDetail = selectedPersistedTransactionId
+  const projectedDetail = selectedPersistedTransactionId
     ? undefined
-    : currentResponseLocalDetail?.transaction;
+    : currentResponseLocalDetail;
+  const selectedResponseLocalDetail = projectedDetail?.transaction;
   const selectedTransactionId =
     selectedResponseLocalDetail?.transaction_id ??
     selectedPersistedTransactionId;
@@ -117,6 +121,17 @@ export const useTransactionDetail = ({
   const selectedTransactionFromSnapshot = transactions?.find(
     (transaction) => transaction.transaction_id === selectedTransactionId,
   );
+  // An open projection follows its occurrence into newer reads and keeps the last one that held it.
+  if (
+    projectedDetail &&
+    selectedTransactionFromSnapshot &&
+    (generation ?? 0) > (projectedDetail.generation ?? 0)
+  )
+    setResponseLocalDetail({
+      ...projectedDetail,
+      generation,
+      transaction: selectedTransactionFromSnapshot,
+    });
   const selectedFetchedDetail =
     fetchedDetail?.transactionId === selectedTransactionId
       ? fetchedDetail
@@ -197,7 +212,7 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = opener
         ? captureOverlayOpener(opener)
         : undefined;
-      setSourceRowKey(detailOpenerRef.current?.rowKey);
+      setSourceRow(detailOpenerRef.current?.row);
       if (
         typeof nextTransaction !== "number" &&
         nextTransaction.transaction_id < 0 &&
@@ -205,11 +220,14 @@ export const useTransactionDetail = ({
       ) {
         setFetchedDetail(undefined);
         setResponseLocalDetail({
+          generation,
           locationKey,
           navigationPending: true,
           transaction: nextTransaction,
         });
-        setSearchParams(next, { replace: selectedTransactionId !== undefined });
+        setSearchParams(next, {
+          replace: details.length > 0 || selectedTransactionId !== undefined,
+        });
         return;
       }
       if (
@@ -225,13 +243,16 @@ export const useTransactionDetail = ({
       detailOpenerRef.current = captureOverlayOpener(
         opener ?? document.activeElement,
       );
-      setSourceRowKey(detailOpenerRef.current.rowKey);
+      setSourceRow(detailOpenerRef.current.row);
       next.set(detailKey, String(nextTransactionId));
-      setSearchParams(next, { replace: selectedTransactionId !== undefined });
+      setSearchParams(next, {
+        replace: details.length > 0 || selectedTransactionId !== undefined,
+      });
     },
     [
       closeTransactionDetail,
       detailKey,
+      generation,
       locationKey,
       selectedTransactionId,
       setSearchParams,
@@ -417,15 +438,14 @@ export const useTransactionDetail = ({
       return;
     }
     // The URL changed the selection, from the palette, a link or history. An open panel keeps the control that opened
-    // it; one the URL opened belongs to the row of the transaction the URL names.
-    if (!panelWasOpen || detailOpenerRef.current?.transactionId !== undefined) {
-      const opener = captureOverlayOpener(undefined, {
+    // it; one the URL opened belongs to the row of the transaction the URL names. Either now stands on that row.
+    if (!panelWasOpen || !detailOpenerRef.current?.element) {
+      detailOpenerRef.current = captureOverlayOpener(undefined, {
         transactionId: selectedTransactionId,
         widgetId,
       });
-      detailOpenerRef.current = opener;
-      setSourceRowKey(opener.rowKey);
     }
+    setSourceRow(undefined);
     setAutoFocusOnTransactionChange(true);
   }, [selectedTransactionId, widgetId]);
 
@@ -454,11 +474,12 @@ export const useTransactionDetail = ({
     isTransactionDetailSelected,
     loading,
     openTransactionDetail,
+    projectionGeneration: projectedDetail?.generation,
     refreshSelectedProjectedTransactionDetail,
     refreshSelectedTransactionDetail,
     restoreDetailFocus,
     selectedTransactionId,
-    sourceRowKey,
+    sourceRow,
     transaction,
   };
 };

@@ -14,10 +14,7 @@ import {
 } from "@/features/ledger";
 import { WidgetFrame } from "@/features/widget-frame";
 
-import {
-  refreshUnfilteredAccounts,
-  useUnfilteredAccountsResource,
-} from "./use-accounts-resource";
+import { useAccountsResource } from "./use-accounts-resource";
 
 const matchesPrefix = (account: Account, prefix: string): boolean =>
   account.fqn === prefix || account.fqn.startsWith(`${prefix}:`);
@@ -167,7 +164,7 @@ export const AccountGroupSummary = ({
 }: {
   readonly prefix: string;
 }) => {
-  const accountsResource = useUnfilteredAccountsResource();
+  const accountsResource = useAccountsResource();
   const matchingAccounts = useMemo(
     () =>
       accountsResource.snapshot?.accounts
@@ -208,9 +205,7 @@ export const AccountGroupSummary = ({
       {accountsResource.errorMessage ? (
         <GroupPageError
           message="Account group data could not be loaded."
-          action={() => {
-            void refreshUnfilteredAccounts();
-          }}
+          action={accountsResource.retry}
         />
       ) : null}
       {ownedAccounts.length > 0 || partyAccounts.length > 0 ? (

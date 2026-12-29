@@ -9,7 +9,7 @@
 - The host supplies `show_header`, `show_add` and the widget's `title` through `WidgetSwitchesContext`; kinds pass their own heading text, trailing items and an add action and never read the context. The heading is the `title`, else the kind's own, and its text names the section and its compact Controls group, even while hidden or inside the content.
 - Trailing links and status show only beside a drawn heading: a hidden heading, or none, as on an untitled `markdown`, `sql` or `controls` widget, drops them, and a widget with no heading text at all leaves its section unnamed.
 - A kind whose heading sits inside its content, the account label in its card, passes a function as children and places the `h2` it receives. Every heading, inline ones included, wraps anywhere, so a long title stays inside its widget.
-- A `controls` widget has no heading of its own and draws an empty element it registers by widget id in `ControlsTargetsContext`, which the table that names it draws its row into; it holds no state.
+- A `controls` widget has no heading of its own and draws an empty element it registers by widget id in `ControlsTargetsContext`, which the table that names it draws its row into; it holds no state. `NamesControlsContext` tells a table that its definition names one even while that element is still mounting, so nothing meant for a table without a row shows for a moment.
 - A mounted widget's add action is its page's create command in `PageCommandsContext`, whatever `show_add` says; the header button runs it with itself as the opener. The widget's own button and that header button both carry its id in `data-widget-slot-for`.
 
 ## Boundaries

@@ -1,5 +1,5 @@
 import { refreshHouseholdFlowWidgets } from "@/features/entity-overviews";
-import { refreshTransactionPreviews } from "@/features/ledger";
+import { refreshTransactionLists } from "@/features/ledger";
 
 import { refreshBalances } from "./use-balances-resource";
 import { refreshMonthPulses } from "./use-month-pulse-resource";
@@ -13,6 +13,6 @@ export const refreshOverview = async (): Promise<void> => {
     refreshHouseholdFlowWidgets(),
     refreshBalances(),
     refreshMonthPulses(),
-    refreshTransactionPreviews(),
+    refreshTransactionLists(),
   ]);
 };

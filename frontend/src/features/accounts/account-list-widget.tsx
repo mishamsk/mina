@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import {
   type Account,
@@ -15,7 +14,7 @@ import {
   type RestructureTarget,
 } from "@/features/hierarchy";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -25,23 +24,23 @@ import { AccountsToolbar } from "./accounts-toolbar";
 import { AccountsTree } from "./accounts-tree";
 import {
   refreshAccountsAfterMutation,
-  refreshAccountsPage,
   useAccountsResource,
 } from "./use-accounts-resource";
 
 interface Notice {
   readonly id: number;
   readonly message: string;
+  readonly tone: "error" | "success";
 }
 
 /** The chart of accounts as a page widget: toolbar, tree, editor, restructure dialog and notices. */
 export const AccountListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<AccountListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const filters = readAccountListFilters(searchParams, widgetUrl, config);
+  const controls = useWidgetControls(pageRead, widgetId);
+  const filters = readAccountListFilters(controls.params, controls, config);
   const { hideZeroBalances, includeHidden, search, typeFilter } = filters;
   const accountsPage = useAccountsResource({
     accountTypes: typeFilter,
@@ -147,11 +146,11 @@ export const AccountListWidget = ({
     );
   };
 
-  const showNotice = (message: string) => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-    }));
+  const showNotice = (message: string, tone: Notice["tone"] = "success") => {
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else accountsPage.whenSettled(publish);
   };
 
   const toolbar = (
@@ -159,25 +158,28 @@ export const AccountListWidget = ({
       config={config}
       filters={filters}
       searchInputId={searchInputId}
-      setSearchParams={setSearchParams}
       typeInputId={`${idPrefix}type`}
-      widgetUrl={widgetUrl}
+      controls={controls}
     />
   );
 
   return (
     <WidgetFrame
       title="Accounts"
-      add={{
-        label: "New account",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New account",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       <AccountsTree
         focusIdentity={JSON.stringify(config)}
-        resultReady={accountsPage.resultReady}
+        whenSettled={accountsPage.whenSettled}
         accounts={accountsPage.snapshot?.accounts}
         balances={accountsPage.snapshot?.balances}
         errorMessage={accountsPage.errorMessage}
@@ -187,32 +189,42 @@ export const AccountListWidget = ({
         hideZeroBalances={hideZeroBalances}
         loading={accountsPage.loading}
         groups={accountsPage.snapshot?.groups}
-        onCreateAccount={openCreatePanel}
-        onEditAccount={openEditPanel}
-        onNotice={showNotice}
-        onRestructurePath={openRestructureDialog}
-        onRetry={() => {
-          void refreshAccountsPage();
-        }}
+        editor={
+          config.read_only
+            ? undefined
+            : {
+                onCreateAccount: openCreatePanel,
+                onEditAccount: openEditPanel,
+                onNotice: showNotice,
+                onRestructurePath: openRestructureDialog,
+              }
+        }
+        onRetry={accountsPage.retry}
       />
       <Toast
         key={notice?.id ?? "empty"}
-        className="text-[var(--color-money-in)]"
+        className={
+          notice?.tone === "error"
+            ? "text-destructive"
+            : "text-[var(--color-money-in)]"
+        }
         durationMs={toastDurationMs}
         message={notice?.message}
         onDismiss={() => {
           setNotice(undefined);
         }}
       />
-      <AccountsSidePanel
-        account={selectedAccount}
-        currencies={currencies}
-        mode={panelMode ?? "create"}
-        open={Boolean(panelMode)}
-        onClose={closePanel}
-        onNotice={showNotice}
-        opener={panelOpener}
-      />
+      {!config.read_only && (
+        <AccountsSidePanel
+          account={selectedAccount}
+          currencies={currencies}
+          mode={panelMode ?? "create"}
+          open={Boolean(panelMode)}
+          onClose={closePanel}
+          onNotice={showNotice}
+          opener={panelOpener}
+        />
+      )}
       {restructure ? (
         <RestructureDialog
           key={restructure.fqn}

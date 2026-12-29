@@ -15,6 +15,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -30,6 +31,11 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  escapeBelongsToAnotherOverlay,
+  transactionRowName,
+} from "@/features/overlay-focus";
+import { WidgetReadsContext } from "@/features/period-control";
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
@@ -75,7 +81,11 @@ import {
   settlementDateTimeToISO,
 } from "./settlement-date";
 import { TagChip } from "./tag-chip";
-import { transactionActionApplicability } from "./transaction-action-applicability";
+import {
+  type DefinitionActionsState,
+  definitionActionsWait,
+  transactionActionApplicability,
+} from "./transaction-action-applicability";
 import { TransactionDeleteDescription } from "./transaction-delete-description";
 import { TransactionPostDialog } from "./transaction-post-dialog";
 import {
@@ -85,13 +95,13 @@ import {
 
 interface TransactionDetailPanelProps {
   readonly autoFocusOnTransactionChange?: boolean;
-  readonly confirmingProjectionDefinitionId?: number;
+  readonly definitionActions?: DefinitionActionsState;
   readonly readOnly?: boolean;
   readonly errorMessage: string | undefined;
   readonly loading: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onClose: () => void;
-  readonly onChangeLifecycle: (
+  readonly onChangeLifecycle?: (
     transaction: Transaction,
     action: "cancel" | "restore",
   ) => Promise<void>;
@@ -106,14 +116,14 @@ interface TransactionDetailPanelProps {
     transaction: Transaction,
     request: RecurringDefinitionDeferRequest,
   ) => Promise<number | undefined>;
-  readonly onDelete: (transaction: Transaction) => Promise<void>;
+  readonly onDelete?: (transaction: Transaction) => Promise<void>;
   readonly onDismissExpected?: (transaction: Transaction) => Promise<void>;
   readonly onDuplicate?: (
     transaction: Transaction,
     opener: HTMLElement,
   ) => void;
   readonly onEdit?: (transaction: Transaction, opener: HTMLElement) => void;
-  readonly onPost: (
+  readonly onPost?: (
     transaction: Transaction,
     postedDate?: string,
   ) => Promise<void>;
@@ -122,8 +132,8 @@ interface TransactionDetailPanelProps {
   readonly onFilterMember?: (memberId: number) => void;
   readonly onFilterTag?: (tagId: number) => void;
   readonly onRestoreFocus: (force?: boolean) => void;
-  /** The focus key of the row that opened the panel, when rows are not keyed by transaction, such as register records. */
-  readonly sourceRowKey?: string;
+  /** Names the row that opened the panel where a transaction may have several, such as register records. */
+  readonly sourceRow?: string;
   readonly transaction: Transaction | undefined;
   readonly transactionId: number;
 }
@@ -839,7 +849,7 @@ const detailShortcuts: ShortcutGroup = {
 
 export const TransactionDetailPanel = ({
   autoFocusOnTransactionChange = true,
-  confirmingProjectionDefinitionId,
+  definitionActions,
   readOnly = false,
   errorMessage,
   loading,
@@ -859,7 +869,7 @@ export const TransactionDetailPanel = ({
   onFilterMember,
   onFilterTag,
   onRestoreFocus,
-  sourceRowKey,
+  sourceRow,
   transaction,
   transactionId,
 }: TransactionDetailPanelProps) => {
@@ -958,6 +968,7 @@ export const TransactionDetailPanel = ({
     onClose();
   }, [onClose]);
 
+  const period = useContext(WidgetReadsContext)?.period;
   useOutsidePointerClose({
     enabled:
       !confirmDeleteOpen &&
@@ -965,7 +976,9 @@ export const TransactionDetailPanel = ({
       !confirmExpectedOpen &&
       !confirmPostOpen &&
       !deferOpen,
-    floatingOverlaySelectors,
+    floatingOverlaySelectors: period
+      ? [...floatingOverlaySelectors, `[data-widget-id="${period}"]`]
+      : floatingOverlaySelectors,
     onOutsideClose: () => {
       restoreFocusOnCloseRef.current = false;
       closePanel();
@@ -1041,7 +1054,7 @@ export const TransactionDetailPanel = ({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [autoFocusOnTransactionChange, transaction?.transaction_id]);
+  }, [autoFocusOnTransactionChange, transactionId]);
 
   useEffect(() => {
     if (changingLifecycle || !restoreLifecycleFocusRef.current) {
@@ -1113,7 +1126,10 @@ export const TransactionDetailPanel = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented) {
+        if (
+          event.defaultPrevented ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         if (document.querySelector("[role='alertdialog']")) {
@@ -1138,7 +1154,7 @@ export const TransactionDetailPanel = ({
   };
 
   const confirmDelete = async () => {
-    if (!transaction) {
+    if (!transaction || !onDelete) {
       return;
     }
 
@@ -1295,7 +1311,7 @@ export const TransactionDetailPanel = ({
   };
 
   const changeLifecycle = async (action: "cancel" | "restore") => {
-    if (!transaction) {
+    if (!transaction || !onChangeLifecycle) {
       return;
     }
     restoreLifecycleFocusRef.current = true;
@@ -1342,7 +1358,7 @@ export const TransactionDetailPanel = ({
   };
 
   const confirmPost = async () => {
-    if (!postDialogTransaction) {
+    if (!postDialogTransaction || !onPost) {
       return;
     }
     const postedDate = settlementDateTimeToISO(
@@ -1395,10 +1411,10 @@ export const TransactionDetailPanel = ({
   const projectionConfirmAvailable =
     actionApplicability?.confirmNextProjection === true &&
     onConfirmNextProjection !== undefined;
-  const projectionActionBusy = confirmingProjectionDefinitionId !== undefined;
-  const projectionActionDisabledReason = projectionActionBusy
-    ? "Next occurrence confirmation in progress."
-    : undefined;
+  const projectionWait =
+    transaction &&
+    definitionActions &&
+    definitionActionsWait(transaction, definitionActions);
   const projectionConfirmErrorMessage =
     projectionConfirmError?.transactionId === transaction?.transaction_id
       ? projectionConfirmError?.message
@@ -1458,8 +1474,9 @@ export const TransactionDetailPanel = ({
       ref={panelRef}
       role="dialog"
       aria-labelledby="transaction-detail-title"
-      className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-50 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
-      data-focus-row-source={sourceRowKey ?? transaction?.transaction_id}
+      // Between the compact toolbar (z-40) and the working panels (z-50), so widget order never decides which shows.
+      className="bg-card compact-shell:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] fixed top-4 right-4 bottom-4 z-45 flex w-[min(760px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      data-focus-row-source={sourceRow ?? transactionRowName(transactionId)}
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >
@@ -1612,35 +1629,32 @@ export const TransactionDetailPanel = ({
             <>
               {projectionConfirmAvailable ? (
                 <Tooltip
-                  disabled={!projectionActionBusy}
-                  focusable={projectionActionBusy}
-                  label={projectionActionDisabledReason ?? ""}
+                  disabled={!projectionWait}
+                  focusable={projectionWait !== undefined}
+                  label={projectionWait?.reason ?? ""}
                 >
                   <Button
                     ref={confirmNextProjectionButtonRef}
                     type="button"
-                    disabled={projectionActionBusy}
+                    disabled={projectionWait !== undefined}
                     onClick={() => void confirmNextProjection()}
                   >
                     <Check aria-hidden="true" />
-                    {confirmingProjectionDefinitionId ===
-                    transaction.recurring_definition_id
-                      ? "Confirming"
-                      : "Confirm next"}
+                    {projectionWait?.confirming ? "Confirming" : "Confirm next"}
                   </Button>
                 </Tooltip>
               ) : null}
               {projectionDeferAvailable ? (
                 <Tooltip
-                  disabled={!projectionActionBusy}
-                  focusable={projectionActionBusy}
-                  label={projectionActionDisabledReason ?? ""}
+                  disabled={!projectionWait}
+                  focusable={projectionWait !== undefined}
+                  label={projectionWait?.reason ?? ""}
                 >
                   <Button
                     ref={deferButtonRef}
                     type="button"
                     variant="outline"
-                    disabled={projectionActionBusy}
+                    disabled={projectionWait !== undefined}
                     onClick={openDeferProjection}
                   >
                     <Calendar aria-hidden="true" />

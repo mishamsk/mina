@@ -857,8 +857,7 @@
       width: auto;
     }
 
-    .transactions-table--edit-mode .transactions-actions-column,
-    .transactions-table--preview .transactions-actions-column {
+    .transactions-table--edit-mode .transactions-actions-column {
       display: none !important;
     }
   }

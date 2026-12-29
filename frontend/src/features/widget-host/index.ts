@@ -4,3 +4,4 @@ export {
   WidgetHost,
   WidgetNotices,
 } from "./widget-host";
+export { type AddressOwner, addressOwner } from "./widget-registry";

@@ -331,7 +331,7 @@ const statusShortcuts: ShortcutGroup = {
 };
 
 export const StatusPage = () => {
-  usePageInstance("status");
+  usePageInstance();
   useShortcutGroup(
     statusShortcuts,
     registerShortcutGroup,

@@ -1,11 +1,9 @@
-import { useEffect, useId, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useId, useState } from "react";
 
 import {
   apiErrorMessage,
   type Category,
   type CategoryListWidgetConfig,
-  fetchCategoriesForManagement,
   restructureLedgerCategories,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
@@ -29,7 +27,7 @@ import {
   ReferenceToolbar,
 } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import { canLaunchEditor } from "@/store";
 
@@ -51,17 +49,17 @@ const movedCategoryMessage = (count: number): string =>
 
 export const CategoryListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<CategoryListWidgetConfig>) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
+  const controls = useWidgetControls(pageRead, widgetId);
   const searchInputId = useId();
   const { includeHidden, search, defaultSearch, defaultIncludeHidden } =
-    readReferenceListFilters(searchParams, widgetUrl, config);
+    readReferenceListFilters(controls, config);
   const intentId = useId();
   const defaultIntent = [config.economic_intent ?? ""];
-  const intent = widgetUrl.read(
-    searchParams,
+  const intent = controls.read(
+    controls.params,
     referenceKeys.intent,
     defaultIntent,
   )[0];
@@ -86,10 +84,20 @@ export const CategoryListWidget = ({
   const [notice, setNotice] = useState<Notice | undefined>();
   const categoriesSnapshot = categoriesPage.snapshot;
   const selectedCategoryId = selectedCategory?.category_id;
-  const selectedCategoryEconomicIntent = selectedCategory?.economic_intent;
-  const refreshedSelectedCategory = categoriesSnapshot?.categories.find(
-    (category) => category.category_id === selectedCategoryId,
+  const match = (category: Category) =>
+    category.category_id === selectedCategoryId;
+  const listed = categoriesSnapshot?.categories.find(match);
+  const outsideTree = useCategoriesResource(
+    selectedCategory && categoriesSnapshot && !listed
+      ? {
+          economicIntent: selectedCategory.economic_intent,
+          includeHidden: true,
+          q: "",
+        }
+      : undefined,
   );
+  const refreshedSelectedCategory =
+    listed ?? outsideTree.snapshot?.categories.find(match);
   const selectedCategoryForEditor =
     selectedCategory && refreshedSelectedCategory
       ? {
@@ -98,48 +106,9 @@ export const CategoryListWidget = ({
         }
       : selectedCategory;
 
-  useEffect(() => {
-    if (
-      selectedCategoryId === undefined ||
-      selectedCategoryEconomicIntent === undefined ||
-      refreshedSelectedCategory ||
-      !categoriesSnapshot
-    ) {
-      return;
-    }
-
-    let current = true;
-    void fetchCategoriesForManagement({
-      economicIntent: selectedCategoryEconomicIntent,
-      includeHidden: true,
-      q: "",
-    }).then((result) => {
-      const refreshedCategory = result.data?.categories.find(
-        (category) => category.category_id === selectedCategoryId,
-      );
-      if (!current || !refreshedCategory) {
-        return;
-      }
-      setSelectedCategory((category) =>
-        category?.category_id === refreshedCategory.category_id
-          ? { ...category, deletable: refreshedCategory.deletable }
-          : category,
-      );
-    });
-
-    return () => {
-      current = false;
-    };
-  }, [
-    categoriesSnapshot,
-    refreshedSelectedCategory,
-    selectedCategoryEconomicIntent,
-    selectedCategoryId,
-  ]);
-
   const setEconomicIntent = (value: string) => {
-    setSearchParams((current) => {
-      return widgetUrl.write(
+    controls.setParams((current) => {
+      return controls.write(
         current,
         referenceKeys.intent,
         [value === "all" ? "" : value],
@@ -149,11 +118,10 @@ export const CategoryListWidget = ({
   };
 
   const showNotice = (message: string, tone: Notice["tone"] = "success") => {
-    setNotice((current) => ({
-      id: (current?.id ?? 0) + 1,
-      message,
-      tone,
-    }));
+    const publish = () =>
+      setNotice((current) => ({ id: (current?.id ?? 0) + 1, message, tone }));
+    if (tone === "error") publish();
+    else categoriesPage.whenSettled(publish);
   };
 
   const openCreatePanel = (opener: HTMLElement) => {
@@ -209,10 +177,8 @@ export const CategoryListWidget = ({
 
     if (result.data) {
       closeRestructureDialog();
-      const refreshed = await refreshCategoriesAfterMutation({ bulk: true });
-      if (refreshed) {
-        showNotice(movedCategoryMessage(result.data.moved_count));
-      }
+      await refreshCategoriesAfterMutation();
+      showNotice(movedCategoryMessage(result.data.moved_count));
       return;
     }
 
@@ -224,10 +190,14 @@ export const CategoryListWidget = ({
   return (
     <WidgetFrame
       title="Categories"
-      add={{
-        label: "New category",
-        onAdd: openCreatePanel,
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New category",
+              onAdd: openCreatePanel,
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>
@@ -258,11 +228,10 @@ export const CategoryListWidget = ({
           includeHidden={includeHidden}
           search={search}
           searchInputId={searchInputId}
-          widgetUrl={widgetUrl}
+          controls={controls}
           defaultSearch={defaultSearch}
           defaultIncludeHidden={defaultIncludeHidden}
           searchPlaceholder="Full category path"
-          setSearchParams={setSearchParams}
           toggleLabel="Include hidden"
           toggleOffTooltip="Include hidden categories"
           toggleOnTooltip="Hide hidden categories"
@@ -273,10 +242,16 @@ export const CategoryListWidget = ({
           entry={referenceListEntry(config, categoriesPage)}
           categoriesPage={categoriesPage}
           economicIntent={economicIntent}
-          onCategoryDeleted={closeDeletedCategoryEditor}
-          onEditCategory={openEditPanel}
-          onNotice={showNotice}
-          onRestructurePath={openRestructureDialog}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onCategoryDeleted: closeDeletedCategoryEditor,
+                  onEditCategory: openEditPanel,
+                  onNotice: showNotice,
+                  onRestructurePath: openRestructureDialog,
+                }
+          }
           search={search}
         />
       </div>
@@ -293,15 +268,17 @@ export const CategoryListWidget = ({
           setNotice(undefined);
         }}
       />
-      <CategoriesSidePanel
-        category={selectedCategoryForEditor}
-        initialEconomicIntent={economicIntent}
-        mode={panelMode ?? "create"}
-        open={Boolean(panelMode)}
-        onClose={closePanel}
-        onNotice={showNotice}
-        opener={panelOpener}
-      />
+      {!config.read_only && (
+        <CategoriesSidePanel
+          category={selectedCategoryForEditor}
+          initialEconomicIntent={economicIntent}
+          mode={panelMode ?? "create"}
+          open={Boolean(panelMode)}
+          onClose={closePanel}
+          onNotice={showNotice}
+          opener={panelOpener}
+        />
+      )}
       {restructure ? (
         <RestructureDialog
           key={restructure.fqn}

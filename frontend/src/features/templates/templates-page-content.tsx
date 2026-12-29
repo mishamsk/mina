@@ -6,15 +6,10 @@ import {
   Repeat,
   Trash,
 } from "pixelarticons/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { TransactionTemplate } from "@/api";
-import {
-  apiErrorDetails,
-  apiErrorMessage,
-  deleteTransactionTemplateById,
-  fetchAllTransactionTemplates,
-} from "@/api";
+import { apiErrorMessage, deleteTransactionTemplateById } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import type { RowAction } from "@/components/row-actions";
@@ -35,8 +30,8 @@ import {
 } from "@/store";
 
 import {
-  refreshTransactionTemplates,
-  useTransactionTemplatesResource,
+  refreshAfterTemplateMutation,
+  type useTemplateList,
 } from "./use-transaction-templates-resource";
 
 interface TemplateTreeLeaf extends TransactionTemplate {
@@ -49,14 +44,17 @@ interface TemplateTreeGroup {
 }
 
 interface TemplatesPageContentProps {
+  readonly templatesResource: ReturnType<typeof useTemplateList>;
   readonly defaultSearch: string;
-  readonly onCreateTemplate: (opener: HTMLElement) => void;
-  readonly onEditTemplate: (
-    template: TransactionTemplate,
-    opener: HTMLElement,
-  ) => void;
-  readonly onNotice: (message: string) => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onCreateTemplate: (opener: HTMLElement) => void;
+    readonly onEditTemplate: (
+      template: TransactionTemplate,
+      opener: HTMLElement,
+    ) => void;
+    readonly onNotice: (message: string) => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly search: string;
   readonly searchInputId: string;
 }
@@ -65,14 +63,6 @@ type DeleteTarget = {
   readonly opener: OverlayOpener;
   readonly template: TransactionTemplate;
 };
-
-interface FilteredTemplatesState {
-  readonly errorMessage: string | undefined;
-  readonly mutationVersion: number;
-  readonly query: string;
-  readonly retryVersion: number;
-  readonly templates: readonly TransactionTemplate[] | undefined;
-}
 
 const visibleTemplatesFocusTarget = (
   searchInputId: string,
@@ -130,100 +120,20 @@ const TemplateEmptySprite = () => (
 );
 
 export const TemplatesPageContent = ({
+  templatesResource,
   defaultSearch,
-  onCreateTemplate,
-  onEditTemplate,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
   searchInputId,
 }: TemplatesPageContentProps) => {
   const normalizedSearch = search.trim();
-  const templatesResource = useTransactionTemplatesResource(
-    normalizedSearch === "",
-  );
   const focusFallbackRef = useRef<HTMLDivElement | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>();
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<string>();
   const [deleting, setDeleting] = useState(false);
-  const filteredLoadGenerationRef = useRef(0);
-  const [filteredRetryVersion, setFilteredRetryVersion] = useState(0);
-  const [filteredState, setFilteredState] = useState<FilteredTemplatesState>({
-    errorMessage: undefined,
-    mutationVersion: 0,
-    query: "",
-    retryVersion: 0,
-    templates: undefined,
-  });
-  const templates = templatesResource.snapshot?.templates ?? [];
-  useEffect(() => {
-    filteredLoadGenerationRef.current += 1;
-    const generation = filteredLoadGenerationRef.current;
-    if (!normalizedSearch) {
-      return;
-    }
-    void fetchAllTransactionTemplates(normalizedSearch).then((result) => {
-      if (filteredLoadGenerationRef.current !== generation) {
-        return;
-      }
-      if (!result.data) {
-        setFilteredState((current) => ({
-          errorMessage: apiErrorDetails(
-            result.error,
-            "Templates could not be searched.",
-          ),
-          mutationVersion: current.mutationVersion,
-          query: normalizedSearch,
-          retryVersion: filteredRetryVersion,
-          templates: current.templates,
-        }));
-        return;
-      }
-      const focusedElement =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : undefined;
-      setFilteredState({
-        errorMessage: undefined,
-        mutationVersion: templatesResource.mutationVersion,
-        query: normalizedSearch,
-        retryVersion: filteredRetryVersion,
-        templates: result.data.transaction_templates,
-      });
-      window.requestAnimationFrame(() => {
-        if (
-          focusedElement?.isConnected ||
-          (document.activeElement !== document.body &&
-            document.activeElement !== document.documentElement)
-        ) {
-          return;
-        }
-        focusWithoutTooltip(
-          visibleTemplatesFocusTarget(searchInputId, focusFallbackRef.current),
-          { preventScroll: true },
-        );
-      });
-    });
-  }, [
-    filteredRetryVersion,
-    searchInputId,
-    normalizedSearch,
-    templatesResource.mutationVersion,
-  ]);
-  const filteredStateMatchesQuery = filteredState.query === normalizedSearch;
-  const filteredRequestIsCurrent =
-    filteredStateMatchesQuery &&
-    filteredState.retryVersion === filteredRetryVersion;
-  const filteredStateIsCurrent =
-    filteredRequestIsCurrent &&
-    filteredState.mutationVersion === templatesResource.mutationVersion;
-  const filteredRequestFailed =
-    filteredRequestIsCurrent && filteredState.errorMessage !== undefined;
-  const filteredRowsAreCurrent =
-    filteredState.mutationVersion === templatesResource.mutationVersion;
-  const displayedTemplates = normalizedSearch
-    ? (filteredState.templates ?? [])
-    : templates;
+  const { snapshot, loading } = templatesResource;
+  const actionable = editor && templatesResource.actionable;
+  const displayedTemplates = snapshot?.templates ?? [];
   const leaves: readonly TemplateTreeLeaf[] = displayedTemplates.map(
     (template) => ({
       ...template,
@@ -255,12 +165,14 @@ export const TemplatesPageContent = ({
     );
     if (result.data !== undefined || !result.error) {
       removeTransactionTemplate(deleteTarget.template.transaction_template_id);
+      await refreshAfterTemplateMutation();
       setDeleteTarget(undefined);
-      onNotice("Template deleted.");
       setDeleting(false);
-      void refreshTransactionTemplates();
+      editor?.onNotice("Template deleted.");
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        templatesResource.whenSettled(() =>
+          restoreOverlayOpener(deleteTarget.opener),
+        );
       });
       return;
     }
@@ -273,12 +185,13 @@ export const TemplatesPageContent = ({
   const renderActions = (
     row: ReferenceTreeRow<TemplateTreeLeaf, TemplateTreeGroup>,
   ): readonly RowAction[] => {
+    if (!actionable) return [];
     const moveAction: RowAction = {
       icon: <ArrowsHorizontal aria-hidden="true" />,
       label: "Move or rename",
       onSelect: (opener) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor.onRestructurePath(row.fqn, opener);
       },
     };
     if (!row.leaf) {
@@ -300,7 +213,7 @@ export const TemplatesPageContent = ({
         icon: <Pencil aria-hidden="true" />,
         label: "Edit template",
         onSelect: (opener) => {
-          onEditTemplate(row.leaf!, opener);
+          editor.onEditTemplate(row.leaf!, opener);
         },
       },
       {
@@ -328,23 +241,12 @@ export const TemplatesPageContent = ({
     ];
   };
 
-  const refreshErrorMessage = normalizedSearch
-    ? filteredRequestIsCurrent && filteredState.templates !== undefined
-      ? filteredState.errorMessage
-      : undefined
-    : templatesResource.snapshot
-      ? templatesResource.errorMessage
-      : undefined;
-  const loadErrorMessage = normalizedSearch
-    ? filteredRequestIsCurrent && filteredState.templates === undefined
-      ? filteredState.errorMessage
-      : undefined
-    : templatesResource.snapshot
-      ? undefined
-      : templatesResource.errorMessage;
-  const loading = normalizedSearch
-    ? !filteredStateIsCurrent && !filteredRequestFailed
-    : templatesResource.loading;
+  const refreshErrorMessage = snapshot
+    ? templatesResource.errorMessage
+    : undefined;
+  const loadErrorMessage = snapshot
+    ? undefined
+    : templatesResource.errorMessage;
   const retryTemplates = () => {
     focusWithoutTooltip(
       visibleTemplatesFocusTarget(searchInputId, focusFallbackRef.current),
@@ -352,11 +254,7 @@ export const TemplatesPageContent = ({
         preventScroll: true,
       },
     );
-    if (normalizedSearch) {
-      setFilteredRetryVersion((current) => current + 1);
-      return;
-    }
-    void refreshTransactionTemplates();
+    templatesResource.retry();
   };
 
   return (
@@ -399,56 +297,40 @@ export const TemplatesPageContent = ({
         emptySprite={<TemplateEmptySprite />}
         emptyTitle="No templates"
         emptyAction={
-          <Button
-            type="button"
-            onClick={(event) => {
-              onCreateTemplate(event.currentTarget);
-            }}
-          >
-            <Plus aria-hidden="true" />
-            New template
-          </Button>
+          editor && (
+            <Button
+              type="button"
+              onClick={(event) => {
+                editor.onCreateTemplate(event.currentTarget);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              New template
+            </Button>
+          )
         }
         errorMessage={loadErrorMessage}
         filtered={normalizedSearch !== ""}
         groups={groups}
         leafId={(template) => template.transaction_template_id}
-        leaves={
-          normalizedSearch
-            ? filteredState.templates !== undefined
-              ? leaves
-              : undefined
-            : templatesResource.snapshot
-              ? leaves
-              : undefined
-        }
+        leaves={snapshot ? leaves : undefined}
         entry={{
           identity: defaultSearch,
-          initialResultReady:
-            !loading &&
-            Boolean(
-              normalizedSearch ||
-              templatesResource.snapshot ||
-              loadErrorMessage,
-            ),
+          initialResultReady: !loading && Boolean(snapshot || loadErrorMessage),
         }}
         loading={loading}
         loadErrorTitle="Templates could not be loaded."
         onRetry={retryTemplates}
         onRowClick={
-          normalizedSearch && !filteredRowsAreCurrent
+          !actionable
             ? undefined
             : (row, opener) => {
                 if (row.leaf) {
-                  onEditTemplate(row.leaf, opener);
+                  editor.onEditTemplate(row.leaf, opener);
                 }
               }
         }
-        renderActions={
-          normalizedSearch && !filteredRowsAreCurrent
-            ? undefined
-            : renderActions
-        }
+        renderActions={editor ? renderActions : undefined}
         renderBadge={(row) =>
           row.leaf ? (
             <span className="font-mono text-xs">
@@ -463,7 +345,7 @@ export const TemplatesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete template"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete template"

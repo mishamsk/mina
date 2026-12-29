@@ -3,14 +3,19 @@ import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 
 import type { PageRecord } from "@/api";
+import type { PageRead } from "@/models/page-definition";
 
 import { createSelectors } from "./selectors";
+
+export const pageReadKey = ({ page_id, view }: PageRead) =>
+  `${page_id}/${view ?? ""}`;
 
 /** One page definition read: the last record, a failure, or a page that does not exist. */
 export interface PageRecordView {
   readonly errorMessage: string | undefined;
   readonly missing: boolean;
   readonly record: PageRecord | undefined;
+  readonly pageRead?: PageRead;
   readonly visit?: symbol;
 }
 
@@ -37,55 +42,59 @@ const emptyPageRecordView: PageRecordView = {
 
 export const getPagesSnapshot = (): PagesState => pagesStore.getState();
 
-export const usePageRecordView = (pageId: string): PageRecordView =>
+export const usePageRecordView = (pageRead: PageRead): PageRecordView =>
   usePagesStore(
-    useShallow((state) => state.records[pageId] ?? emptyPageRecordView),
+    useShallow(
+      (state) => state.records[pageReadKey(pageRead)] ?? emptyPageRecordView,
+    ),
   );
 
 const setPageRecordView = (
-  pageId: string,
+  pageRead: PageRead,
   view: PageRecordView,
   action: string,
 ) =>
   pagesStore.setState(
-    (state) => ({ records: { ...state.records, [pageId]: view } }),
+    (state) => ({
+      records: { ...state.records, [pageReadKey(pageRead)]: view },
+    }),
     false,
     `PagesStore/${action}`,
   );
 
 export const setPageRecord = (
-  pageId: string,
+  pageRead: PageRead,
   record: PageRecord,
   visit: symbol,
 ): void =>
   setPageRecordView(
-    pageId,
-    { errorMessage: undefined, missing: false, record, visit },
+    pageRead,
+    { errorMessage: undefined, missing: false, record, pageRead, visit },
     "setPageRecord",
   );
 
-export const setPageRecordError = (pageId: string, message: string): void =>
+export const setPageRecordError = (pageRead: PageRead, message: string): void =>
   setPageRecordView(
-    pageId,
+    pageRead,
     { errorMessage: message, missing: false, record: undefined },
     "setPageRecordError",
   );
 
-export const setPageRecordMissing = (pageId: string): void =>
+export const setPageRecordMissing = (pageRead: PageRead): void =>
   setPageRecordView(
-    pageId,
+    pageRead,
     { errorMessage: undefined, missing: true, record: undefined },
     "setPageRecordMissing",
   );
 
-/** Every widget in a loaded page definition with its page id; mutation refreshes retire snapshots that none of them uses. */
+/** Every widget in a loaded page definition with its page read. Mutation refreshes retire snapshots that none of them uses. */
 export const getLoadedPageWidgets = (): readonly {
-  readonly pageId: string;
+  readonly pageRead: PageRead;
   readonly widget: PageRecord["definition"]["widgets"][number];
 }[] =>
-  Object.entries(pagesStore.getState().records).flatMap(([pageId, view]) =>
-    (view.record?.definition.widgets ?? []).map((widget) => ({
-      pageId,
-      widget,
-    })),
+  Object.values(pagesStore.getState().records).flatMap(
+    ({ pageRead, record }) =>
+      pageRead && record
+        ? record.definition.widgets.map((widget) => ({ pageRead, widget }))
+        : [],
   );

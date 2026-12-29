@@ -20,7 +20,7 @@ import {
   referenceTableFrameTestId,
 } from "@/components/reference-table-frame";
 import { type RowAction, RowActions } from "@/components/row-actions";
-import { focusWithoutTooltip, Tooltip } from "@/components/tooltip";
+import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTableEntryFocus } from "@/features/app-shell";
@@ -33,27 +33,23 @@ import {
 import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
-import type { MembersPageSnapshot, ShortcutGroup } from "@/store";
+import type { ShortcutGroup } from "@/store";
 
 import { memberAPIErrorMessage } from "./member-api-error-message";
 import {
   refreshMembersAfterMutation,
-  refreshMembersPage,
+  type useMembersResource,
 } from "./use-members-resource";
 
 interface MembersPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly includeHidden: boolean;
-  readonly membersPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: MembersPageSnapshot | undefined;
+  readonly membersPage: ReturnType<typeof useMembersResource>;
+  readonly editor?: {
+    readonly onEditMember: (member: Member, opener: HTMLElement) => void;
+    readonly onMemberDeleted: (memberId: number) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
   };
-  readonly onEditMember: (member: Member, opener: HTMLElement) => void;
-  readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string) => void;
   readonly search: string;
-  readonly searchInputId: string;
 }
 
 type MemberDeleteTarget = {
@@ -132,28 +128,16 @@ const membersShortcuts: ShortcutGroup = {
 };
 
 const MembersList = ({
+  membersPage,
   entry,
-  errorMessage,
   filtered,
-  includeHidden,
-  loading,
-  members,
-  onEditMember,
-  onMemberDeleted,
-  onNotice,
-  searchInputId,
-}: {
-  readonly searchInputId: string;
-  readonly entry: ReferenceListEntry;
-  readonly errorMessage?: string;
+  editor,
+}: Omit<MembersPageContentProps, "search"> & {
   readonly filtered: boolean;
-  readonly includeHidden: boolean;
-  readonly loading: boolean;
-  readonly members: readonly Member[] | undefined;
-  readonly onEditMember: (member: Member, opener: HTMLElement) => void;
-  readonly onMemberDeleted: (memberId: number) => void;
-  readonly onNotice: (message: string) => void;
 }) => {
+  const { loading, snapshot } = membersPage;
+  const members = snapshot?.members;
+  const errorMessage = snapshot ? undefined : membersPage.errorMessage;
   useWidgetShortcutGroup(membersShortcuts);
   const [deleteTarget, setDeleteTarget] = useState<
     MemberDeleteTarget | undefined
@@ -192,13 +176,15 @@ const MembersList = ({
     setDeleteErrorMessage(undefined);
     const result = await deleteLedgerMemberById(deleteTarget.member.member_id);
     if (result.data !== undefined || !result.error) {
-      await refreshMembersAfterMutation({ includeHidden });
-      onMemberDeleted(deleteTarget.member.member_id);
-      onNotice("Member deleted.");
+      await refreshMembersAfterMutation();
+      editor?.onMemberDeleted(deleteTarget.member.member_id);
+      editor?.onNotice("Member deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        membersPage.whenSettled(() =>
+          restoreOverlayOpener(deleteTarget.opener),
+        );
       });
       return;
     }
@@ -208,43 +194,28 @@ const MembersList = ({
     );
   };
 
-  const restoreToggleFocus = (opener: HTMLElement) => {
-    window.requestAnimationFrame(() => {
-      if (opener.isConnected && opener.getClientRects().length > 0) {
-        focusWithoutTooltip(opener, { preventScroll: true });
-        return;
-      }
-      const searchField = document.getElementById(searchInputId);
-      const focusTarget =
-        searchField instanceof HTMLElement &&
-        searchField.getClientRects().length > 0
-          ? searchField
-          : document.querySelector<HTMLElement>(
-              "[data-mobile-table-controls-trigger]",
-            );
-      focusWithoutTooltip(focusTarget, { preventScroll: true });
-    });
-  };
-
   const toggleMemberHidden = async (member: Member, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await updateLedgerMemberHidden(member.member_id, {
       is_hidden: !member.is_hidden,
     });
     if (!result.data) {
-      onNotice(
+      editor?.onNotice(
         memberAPIErrorMessage(
           result.error,
           "Member hidden state was not saved.",
         ),
+        "error",
       );
       return;
     }
-    const refreshed = await refreshMembersAfterMutation({ includeHidden });
-    if (!refreshed) {
-      return;
-    }
-    restoreToggleFocus(opener);
-    onNotice(result.data.is_hidden ? "Member hidden." : "Member unhidden.");
+    await refreshMembersAfterMutation();
+    window.requestAnimationFrame(() => {
+      membersPage.whenSettled(() => restoreOverlayOpener(source));
+    });
+    editor?.onNotice(
+      result.data.is_hidden ? "Member hidden." : "Member unhidden.",
+    );
   };
 
   if (loading && !members) {
@@ -281,9 +252,7 @@ const MembersList = ({
             type="button"
             variant="outline"
             className="mt-4"
-            onClick={() => {
-              void refreshMembersPage(includeHidden);
-            }}
+            onClick={membersPage.retry}
           >
             <Reload aria-hidden="true" />
             Retry
@@ -333,13 +302,15 @@ const MembersList = ({
               <th scope="col" className="px-3 py-2">
                 Name
               </th>
-              <th
-                scope="col"
-                className={cn(
-                  compactReferenceTableActionsColumnClassName,
-                  "px-3 py-2 text-right",
-                )}
-              />
+              {editor && (
+                <th
+                  scope="col"
+                  className={cn(
+                    compactReferenceTableActionsColumnClassName,
+                    "px-3 py-2 text-right",
+                  )}
+                />
+              )}
             </tr>
           </thead>
           <tbody ref={tableBodyRef}>
@@ -370,57 +341,59 @@ const MembersList = ({
                     {member.is_hidden ? <HiddenRowIndicator /> : null}
                   </div>
                 </td>
-                <td
-                  className={cn(
-                    compactReferenceTableActionsColumnClassName,
-                    "px-3 py-2 text-right align-middle",
-                  )}
-                >
-                  <RowActions
-                    foldable
-                    actions={
-                      [
-                        {
-                          icon: <MagicEdit aria-hidden="true" />,
-                          label: "Edit member",
-                          onSelect: (opener) => {
-                            onEditMember(member, opener);
+                {editor && (
+                  <td
+                    className={cn(
+                      compactReferenceTableActionsColumnClassName,
+                      "px-3 py-2 text-right align-middle",
+                    )}
+                  >
+                    <RowActions
+                      foldable
+                      actions={
+                        [
+                          {
+                            icon: <MagicEdit aria-hidden="true" />,
+                            label: "Edit member",
+                            onSelect: (opener) => {
+                              editor.onEditMember(member, opener);
+                            },
                           },
-                        },
-                        {
-                          icon: member.is_hidden ? (
-                            <EyeOff aria-hidden="true" />
-                          ) : (
-                            <Eye aria-hidden="true" />
-                          ),
-                          kind: "toggle",
-                          label: member.is_hidden
-                            ? "Unhide member"
-                            : "Hide member",
-                          onToggle: (opener) => {
-                            void toggleMemberHidden(member, opener);
+                          {
+                            icon: member.is_hidden ? (
+                              <EyeOff aria-hidden="true" />
+                            ) : (
+                              <Eye aria-hidden="true" />
+                            ),
+                            kind: "toggle",
+                            label: member.is_hidden
+                              ? "Unhide member"
+                              : "Hide member",
+                            onToggle: (opener) => {
+                              void toggleMemberHidden(member, opener);
+                            },
+                            pressed: member.is_hidden,
+                            slot: "hidden",
                           },
-                          pressed: member.is_hidden,
-                          slot: "hidden",
-                        },
-                        {
-                          disabled: member.deletable !== true,
-                          disabledReason: "Member has attributed records.",
-                          icon: <Trash aria-hidden="true" />,
-                          label: "Delete member",
-                          onSelect: (opener) => {
-                            setDeleteErrorMessage(undefined);
-                            setDeleteTarget({
-                              member,
-                              opener: captureOverlayOpener(opener),
-                            });
+                          {
+                            disabled: member.deletable !== true,
+                            disabledReason: "Member has attributed records.",
+                            icon: <Trash aria-hidden="true" />,
+                            label: "Delete member",
+                            onSelect: (opener) => {
+                              setDeleteErrorMessage(undefined);
+                              setDeleteTarget({
+                                member,
+                                opener: captureOverlayOpener(opener),
+                              });
+                            },
                           },
-                        },
-                      ] satisfies readonly RowAction[]
-                    }
-                    indicatorSlots={["featured", "hidden"]}
-                  />
-                </td>
+                        ] satisfies readonly RowAction[]
+                      }
+                      indicatorSlots={["featured", "hidden"]}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -430,7 +403,7 @@ const MembersList = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete member"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete member"
@@ -456,13 +429,9 @@ const MembersList = ({
 
 export const MembersPageContent = ({
   entry,
-  includeHidden,
   membersPage,
-  onEditMember,
-  onMemberDeleted,
-  onNotice,
+  editor,
   search,
-  searchInputId,
 }: MembersPageContentProps) => {
   const currentSnapshot = membersPage.snapshot;
   const refreshErrorMessage = currentSnapshot
@@ -484,28 +453,16 @@ export const MembersPageContent = ({
               Showing the last loaded member list.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void refreshMembersPage(includeHidden);
-            }}
-          >
+          <Button type="button" variant="outline" onClick={membersPage.retry}>
             Retry
           </Button>
         </div>
       ) : null}
       <MembersList
         entry={entry}
-        searchInputId={searchInputId}
-        errorMessage={currentSnapshot ? undefined : membersPage.errorMessage}
+        membersPage={membersPage}
         filtered={search.trim() !== ""}
-        includeHidden={includeHidden}
-        loading={membersPage.loading}
-        members={currentSnapshot?.members}
-        onEditMember={onEditMember}
-        onMemberDeleted={onMemberDeleted}
-        onNotice={onNotice}
+        editor={editor}
       />
     </div>
   );

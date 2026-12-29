@@ -24,7 +24,6 @@ import {
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import type { CategoriesPageSnapshot } from "@/store";
 
 import {
   type ReferenceListEntry,
@@ -34,21 +33,19 @@ import {
 import { IntentBadge } from "./intent-badge";
 import {
   refreshCategoriesAfterMutation,
-  refreshCategoriesPage,
+  type useCategoriesResource,
 } from "./use-categories-resource";
 
 interface CategoriesPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly categoriesPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: CategoriesPageSnapshot | undefined;
-  };
+  readonly categoriesPage: ReturnType<typeof useCategoriesResource>;
   readonly economicIntent: CategoryEconomicIntent | undefined;
-  readonly onCategoryDeleted: (categoryId: number) => void;
-  readonly onEditCategory: (category: Category, opener: HTMLElement) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  readonly editor?: {
+    readonly onCategoryDeleted: (categoryId: number) => void;
+    readonly onEditCategory: (category: Category, opener: HTMLElement) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
+  };
   readonly search: string;
 }
 
@@ -68,10 +65,7 @@ export const CategoriesPageContent = ({
   entry,
   categoriesPage,
   economicIntent,
-  onCategoryDeleted,
-  onEditCategory,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
 }: CategoriesPageContentProps) => {
   const [deleteTarget, setDeleteTarget] = useState<
@@ -87,7 +81,7 @@ export const CategoriesPageContent = ({
   const pendingFeaturedIdsRef = useRef(new Set<number>());
 
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    onNotice(apiErrorMessage(error, fallback), "error");
+    editor?.onNotice(apiErrorMessage(error, fallback), "error");
   };
 
   const closeDeleteDialog = () => {
@@ -113,12 +107,14 @@ export const CategoriesPageContent = ({
     );
     if (result.data !== undefined || !result.error) {
       await refreshCategoriesAfterMutation();
-      onCategoryDeleted(deleteTarget.category.category_id);
-      onNotice("Category deleted.");
+      editor?.onCategoryDeleted(deleteTarget.category.category_id);
+      editor?.onNotice("Category deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        categoriesPage.whenSettled(() =>
+          restoreOverlayOpener(deleteTarget.opener),
+        );
       });
       return;
     }
@@ -139,11 +135,10 @@ export const CategoriesPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshCategoriesAfterMutation();
-    if (!refreshed) {
-      return;
-    }
-    onNotice(result.data.is_hidden ? "Category hidden." : "Category unhidden.");
+    await refreshCategoriesAfterMutation();
+    editor?.onNotice(
+      result.data.is_hidden ? "Category hidden." : "Category unhidden.",
+    );
   };
 
   const toggleCategoryFeatured = async (category: Category) => {
@@ -164,11 +159,8 @@ export const CategoriesPageContent = ({
         );
         return;
       }
-      const refreshed = await refreshCategoriesAfterMutation();
-      if (!refreshed) {
-        return;
-      }
-      onNotice(
+      await refreshCategoriesAfterMutation();
+      editor?.onNotice(
         result.data.is_featured ? "Category featured." : "Category unfeatured.",
       );
     } finally {
@@ -189,11 +181,8 @@ export const CategoriesPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshCategoriesAfterMutation({ bulk: true });
-    if (!refreshed) {
-      return;
-    }
-    onNotice(
+    await refreshCategoriesAfterMutation();
+    editor?.onNotice(
       group.is_hidden ? "Category group unhidden." : "Category group hidden.",
     );
   };
@@ -206,7 +195,7 @@ export const CategoriesPageContent = ({
       label: "Move or rename",
       onSelect: (opener: HTMLElement) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor?.onRestructurePath(row.fqn, opener);
       },
     },
   ];
@@ -220,7 +209,7 @@ export const CategoriesPageContent = ({
           icon: <Pencil aria-hidden="true" />,
           label: "Edit category",
           onSelect: (opener: HTMLElement) => {
-            onEditCategory(row.leaf as Category, opener);
+            editor?.onEditCategory(row.leaf as Category, opener);
           },
         },
         {
@@ -313,9 +302,7 @@ export const CategoriesPageContent = ({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              void refreshCategoriesPage();
-            }}
+            onClick={categoriesPage.retry}
           >
             Retry
           </Button>
@@ -341,16 +328,14 @@ export const CategoriesPageContent = ({
         leaves={categoriesPage.snapshot?.categories}
         loading={categoriesPage.loading}
         loadErrorTitle="Categories could not be loaded."
-        onRetry={() => {
-          void refreshCategoriesPage();
-        }}
+        onRetry={categoriesPage.retry}
         rowHref={(row) =>
           row.leaf
             ? `/categories/${row.leaf.category_id}`
             : `/categories/group?prefix=${encodeURIComponent(row.fqn)}`
         }
         indicatorSlots={["featured", "hidden"]}
-        renderActions={renderActions}
+        renderActions={editor ? renderActions : undefined}
         renderBadge={renderCategoryBadge}
         rowActivationLabel={(row) => `Open category ${row.fqn}`}
         rowTestId="categories-tree-row"
@@ -359,7 +344,7 @@ export const CategoriesPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete category"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete category"

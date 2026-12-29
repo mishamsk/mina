@@ -1,27 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  createSearchParams,
-  type SetURLSearchParams,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   apiErrorMessage,
   getRecurringDefinition,
-  type RecurringDefinition,
   type RecurringListWidgetConfig,
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { WidgetToolbar } from "@/features/app-shell";
-import { referenceKeys, ReferenceToolbar } from "@/features/reference";
+import {
+  readReferenceListFilters,
+  referenceKeys,
+  ReferenceToolbar,
+} from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
-import { useWidgetUrl } from "@/features/widget-url";
+import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
 import {
-  canLaunchEditor,
   openEditRecurringDefinitionEditor,
   openNewRecurringDefinitionEditor,
   useCommandPaletteOpen,
@@ -40,7 +36,7 @@ interface Notice {
 }
 
 interface FragmentLookupFailure {
-  readonly fragmentNavigation: string;
+  readonly definitionId: number;
   readonly message: string;
 }
 
@@ -51,26 +47,26 @@ const definitionIdFromFragment = (hash: string): number | undefined => {
 
 export const RecurringListWidget = ({
   config,
+  pageRead,
   widgetId,
 }: WidgetProps<RecurringListWidgetConfig>) => {
+  const searchInputId = useId();
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const widgetUrl = useWidgetUrl(widgetId);
-  const defaultSearch = config.q?.trim() ?? "";
-  const search =
-    widgetUrl.read(searchParams, referenceKeys.search, [defaultSearch])[0] ??
-    "";
+  const controls = useWidgetControls(pageRead, widgetId);
+  const { search, defaultSearch } = readReferenceListFilters(controls, config);
   const [searchToolbarGeneration, setSearchToolbarGeneration] = useState(0);
   const recurringDefinitions = useRecurringDefinitionsResource(search);
   const commandPaletteOpen = useCommandPaletteOpen();
   const [notice, setNotice] = useState<Notice | undefined>();
   const [fragmentLookupFailure, setFragmentLookupFailure] =
     useState<FragmentLookupFailure>();
-  const [fragmentLookupRetryVersion, setFragmentLookupRetryVersion] =
-    useState(0);
-  const handledFragmentNavigationRef = useRef<string | undefined>(undefined);
-  const deferredFragmentNavigationRef = useRef<string | undefined>(undefined);
+  const [fragmentLookupAttempt, setFragmentLookupAttempt] = useState(0);
+  // The fragment opens its editor once per mount or changed target, so list edits that keep it resolve nothing again.
+  const definitionId = config.read_only
+    ? undefined
+    : definitionIdFromFragment(location.hash);
+  const resolvedDefinitionRef = useRef<number | undefined>(undefined);
   // Focusing before navigation commits would seed the draft with the old search.
   const focusAfterClear = useRef(false);
   useEffect(() => {
@@ -78,7 +74,7 @@ export const RecurringListWidget = ({
       return;
     }
     focusAfterClear.current = false;
-    const searchField = document.getElementById("recurring-search");
+    const searchField = document.getElementById(searchInputId);
     const target =
       searchField && searchField.getClientRects().length > 0
         ? searchField
@@ -86,163 +82,61 @@ export const RecurringListWidget = ({
             "[data-mobile-table-controls-trigger]",
           );
     target?.focus({ preventScroll: true });
-  }, [search]);
+  }, [search, searchInputId]);
 
-  const writeSearch = (value: string) => {
-    const next = widgetUrl.write(
-      searchParams,
-      referenceKeys.search,
-      [value],
-      [defaultSearch],
-    );
-    void navigate({
-      pathname: location.pathname,
-      hash: location.hash,
-      search: next.toString(),
-    });
-  };
-
-  // The search-only toolbar emits an unscoped q and omits it when cleared.
-  const setToolbarParams: SetURLSearchParams = (init) => {
-    const params = createSearchParams(
-      typeof init === "function" ? init(searchParams) : init,
-    );
-    writeSearch(params.get(referenceKeys.search) ?? "");
-  };
+  const clearDefinitionFragment = useCallback(() => {
+    if (definitionIdFromFragment(window.location.hash) === undefined) return;
+    setFragmentLookupFailure(undefined);
+    void navigate({ search: window.location.search }, { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
-    const definitionId = definitionIdFromFragment(location.hash);
     if (definitionId === undefined) {
-      handledFragmentNavigationRef.current = undefined;
-      deferredFragmentNavigationRef.current = undefined;
+      resolvedDefinitionRef.current = undefined;
       return;
     }
-    const fragmentNavigation = `${location.key}:${location.hash}`;
-    if (handledFragmentNavigationRef.current === fragmentNavigation) {
+    if (commandPaletteOpen || resolvedDefinitionRef.current === definitionId)
       return;
-    }
-    if (commandPaletteOpen) {
-      deferredFragmentNavigationRef.current = fragmentNavigation;
-      return;
-    }
-    if (recurringDefinitions.loading || !recurringDefinitions.snapshot) {
-      return;
-    }
-    const snapshotDefinition = recurringDefinitions.snapshot.definitions.find(
-      (candidate) => candidate.recurring_definition_id === definitionId,
-    );
     let active = true;
-    let frame: number | undefined;
-    let deferredFrame: number | undefined;
-    const showUnavailableDefinition = () => {
-      handledFragmentNavigationRef.current = fragmentNavigation;
-      deferredFragmentNavigationRef.current = undefined;
-      frame = window.requestAnimationFrame(() => {
-        setFragmentLookupFailure(undefined);
+    void getRecurringDefinition({
+      path: { recurring_definition_id: definitionId },
+    }).then((result) => {
+      if (!active) return;
+      resolvedDefinitionRef.current = definitionId;
+      if (!result.data && result.response?.status !== 404) {
+        setFragmentLookupFailure({
+          definitionId,
+          message: apiErrorMessage(
+            result.error,
+            "Recurring definition could not be loaded.",
+          ),
+        });
+        return;
+      }
+      if (!result.data) {
         setNotice((current) => ({
           id: (current?.id ?? 0) + 1,
           message: "Recurring definition is no longer available.",
           tone: "error",
         }));
-        void navigate(
-          { pathname: location.pathname, search: location.search },
-          { replace: true },
-        );
-      });
-    };
-    const scheduleLinkedEditor = (definition: RecurringDefinition) => {
-      const openLinkedEditor = () => {
-        if (!active) {
-          return;
-        }
-        setFragmentLookupFailure(undefined);
-        handledFragmentNavigationRef.current = fragmentNavigation;
-        deferredFragmentNavigationRef.current = undefined;
-        // A fragment never replaces an open definition editor either.
-        if (!canLaunchEditor("definition", { relaunch: false })) {
-          void navigate(
-            { pathname: location.pathname, search: location.search },
-            { replace: true },
-          );
-          return;
-        }
-        const opener = document.getElementById(`definition-${definitionId}`);
-        if (opener instanceof HTMLElement) {
-          revealRecurringDefinitionActionRow(opener);
-        }
-        openEditRecurringDefinitionEditor(
-          definition,
-          opener instanceof HTMLElement ? opener : undefined,
-        );
-      };
-      frame = window.requestAnimationFrame(() => {
-        if (deferredFragmentNavigationRef.current === fragmentNavigation) {
-          deferredFrame = window.requestAnimationFrame(openLinkedEditor);
-          return;
-        }
-        openLinkedEditor();
-      });
-    };
-    if (snapshotDefinition) {
-      scheduleLinkedEditor(snapshotDefinition);
-    } else if (!search.trim()) {
-      showUnavailableDefinition();
-    } else {
-      void getRecurringDefinition({
-        path: { recurring_definition_id: definitionId },
-      }).then((result) => {
-        if (!active) {
-          return;
-        }
-        if (!result.data && result.response?.status === 404) {
-          showUnavailableDefinition();
-          return;
-        }
-        if (!result.data) {
-          setFragmentLookupFailure({
-            fragmentNavigation,
-            message: apiErrorMessage(
-              result.error,
-              "Recurring definition could not be loaded.",
-            ),
-          });
-          return;
-        }
-        scheduleLinkedEditor(result.data);
-      });
-    }
+        clearDefinitionFragment();
+        return;
+      }
+      const row =
+        document.getElementById(`definition-${definitionId}`) ?? undefined;
+      if (!openEditRecurringDefinitionEditor(result.data, row))
+        clearDefinitionFragment();
+      else if (row) revealRecurringDefinitionActionRow(row);
+    });
     return () => {
       active = false;
-      if (frame !== undefined) {
-        window.cancelAnimationFrame(frame);
-      }
-      if (deferredFrame !== undefined) {
-        window.cancelAnimationFrame(deferredFrame);
-      }
     };
   }, [
+    clearDefinitionFragment,
     commandPaletteOpen,
-    location.hash,
-    location.key,
-    location.pathname,
-    location.search,
-    navigate,
-    recurringDefinitions.loading,
-    recurringDefinitions.snapshot,
-    fragmentLookupRetryVersion,
-    search,
+    definitionId,
+    fragmentLookupAttempt,
   ]);
-
-  const clearDefinitionFragment = () => {
-    if (definitionIdFromFragment(location.hash) === undefined) {
-      return;
-    }
-    setFragmentLookupFailure(undefined);
-    void navigate(
-      { pathname: location.pathname, search: location.search },
-      { replace: true },
-    );
-  };
 
   const showNotice = (message: string) => {
     setNotice((current) => ({
@@ -257,27 +151,32 @@ export const RecurringListWidget = ({
       includeHidden={false}
       search={search}
       searchDraftResetVersion={searchToolbarGeneration}
-      searchInputId="recurring-search"
+      searchInputId={searchInputId}
       searchPlaceholder="Full definition path"
-      setSearchParams={setToolbarParams}
+      controls={controls}
+      defaultSearch={defaultSearch}
       showIncludeHiddenToggle={false}
     />
   );
   return (
     <WidgetFrame
       title="Recurring"
-      add={{
-        label: "New definition",
-        onAdd: (opener) => {
-          clearDefinitionFragment();
-          openNewRecurringDefinitionEditor(opener);
-        },
-      }}
+      add={
+        config.read_only
+          ? undefined
+          : {
+              label: "New definition",
+              onAdd: (opener) => {
+                if (openNewRecurringDefinitionEditor(opener))
+                  clearDefinitionFragment();
+              },
+            }
+      }
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
-      {fragmentLookupFailure?.fragmentNavigation ===
-      `${location.key}:${location.hash}` ? (
+      {fragmentLookupFailure &&
+      fragmentLookupFailure.definitionId === definitionId ? (
         <div
           className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3 shadow-[var(--shadow-pixel)]"
           role="alert"
@@ -295,7 +194,8 @@ export const RecurringListWidget = ({
             variant="outline"
             onClick={() => {
               setFragmentLookupFailure(undefined);
-              setFragmentLookupRetryVersion((current) => current + 1);
+              resolvedDefinitionRef.current = undefined;
+              setFragmentLookupAttempt((current) => current + 1);
             }}
           >
             Retry
@@ -309,16 +209,29 @@ export const RecurringListWidget = ({
           loading={recurringDefinitions.loading}
           onClearFilter={() => {
             focusAfterClear.current = true;
-            writeSearch("");
+            controls.setParams((current) =>
+              controls.write(
+                current,
+                referenceKeys.search,
+                [""],
+                [defaultSearch],
+              ),
+            );
             setSearchToolbarGeneration((current) => current + 1);
           }}
-          onEdit={(definition, opener) => {
-            if (!canLaunchEditor("definition")) return;
-            clearDefinitionFragment();
-            openEditRecurringDefinitionEditor(definition, opener);
-          }}
-          onNotice={showNotice}
-          refresh={recurringDefinitions.refresh}
+          editor={
+            config.read_only
+              ? undefined
+              : {
+                  onEdit: (definition, opener) => {
+                    if (openEditRecurringDefinitionEditor(definition, opener))
+                      clearDefinitionFragment();
+                  },
+                  onNotice: showNotice,
+                }
+          }
+          retry={recurringDefinitions.retry}
+          whenSettled={recurringDefinitions.whenSettled}
           snapshot={recurringDefinitions.snapshot}
         />
       </div>

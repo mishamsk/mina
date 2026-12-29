@@ -1,3 +1,11 @@
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
@@ -5,16 +13,25 @@ import { useShallow } from "zustand/react/shallow";
 import type {
   Account,
   AccountBalance,
+  AccountingHistoryRange,
+  Category,
+  GroupState,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
-  HouseholdFlowScope,
+  Member,
+  PageWidget,
+  PeriodControlWidgetConfig,
+  RecurringDefinition,
   SqlWidgetResult,
+  Tag,
   Transaction,
   TransactionMonthTotalsResponse,
+  TransactionTemplate,
 } from "@/api";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
 
+import { usePagesStore } from "./page-definitions";
 import { createSelectors } from "./selectors";
 
 export interface BalanceRow {
@@ -26,11 +43,9 @@ export interface BalancesSnapshot {
   readonly balanceRows: readonly BalanceRow[];
 }
 
-/** A flow report, or a Category or Tag overview as returned with its scope and newest transactions. */
+/** A report or the dataset from an entity overview. */
 export interface HouseholdFlowSnapshot {
   readonly dataset: HouseholdFlowDataset;
-  readonly scope?: HouseholdFlowScope;
-  readonly transactions?: readonly Transaction[];
 }
 
 export interface MonthPulseSnapshot {
@@ -38,17 +53,52 @@ export interface MonthPulseSnapshot {
   readonly monthTotals: TransactionMonthTotalsResponse;
 }
 
-export interface TransactionPreviewSnapshot {
-  readonly accounts: readonly Account[];
+export interface TransactionListSnapshot {
+  readonly generation: number;
+  readonly listKey: string;
+  readonly offset: number;
+  readonly totalCount: number;
   readonly transactions: readonly Transaction[];
 }
 
-interface WidgetSnapshots {
+interface ListSnapshots {
+  readonly accounts: {
+    readonly accounts: readonly Account[];
+    readonly balances: readonly AccountBalance[];
+    readonly groups: readonly GroupState[];
+  };
+  readonly recurring: { readonly definitions: readonly RecurringDefinition[] };
+  readonly templates: {
+    readonly templates: readonly TransactionTemplate[];
+    readonly mutationVersion: number;
+  };
+  readonly categories: {
+    readonly categories: readonly Category[];
+    readonly groups: readonly GroupState[];
+  };
+  readonly members: { readonly members: readonly Member[] };
+  readonly tags: {
+    readonly tags: readonly Tag[];
+    readonly groups: readonly GroupState[];
+  };
+}
+type ListKind = keyof ListSnapshots | "transactionList";
+const listKinds: readonly ListKind[] = [
+  "accounts",
+  "categories",
+  "members",
+  "recurring",
+  "tags",
+  "templates",
+];
+
+interface WidgetSnapshots extends ListSnapshots {
+  readonly historyRange: AccountingHistoryRange;
   readonly balances: BalancesSnapshot;
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
   readonly sql: SqlWidgetResult | null;
-  readonly transactionPreview: TransactionPreviewSnapshot;
+  readonly transactionList: TransactionListSnapshot;
 }
 
 /** A kind of fetched widget data; each kind keys its snapshots by normalized request params. */
@@ -57,6 +107,10 @@ export type WidgetResourceKind = keyof WidgetSnapshots;
 export interface WidgetResource<TSnapshot> {
   readonly errorMessage: string | undefined;
   readonly generation: number;
+  readonly mounted?: {
+    readonly count: number;
+    readonly reload: () => Promise<void>;
+  };
   readonly loadedMonth: string | undefined;
   readonly loading: boolean;
   /** The failed read named nothing the server knows, so retrying cannot help. */
@@ -66,14 +120,16 @@ export interface WidgetResource<TSnapshot> {
 
 /** Flow report session state for one page widget: its configuration, its entity and the person's control changes. */
 export interface HouseholdFlowWidgetSession {
+  readonly pageRead: PageRead;
   readonly config: HouseholdFlowReportQuery;
-  readonly controls: HouseholdFlowReportQuery | undefined;
-  /** The Category or Tag the report is bound to; a household or selection report has none. */
+  readonly period?: string;
   readonly entity?: ResolvedScope;
-  /** Identifies an entity report's visit, so a response requested in an earlier one is dropped. */
-  readonly visit?: number;
-  /** The settled report the widget last displayed; a newly opened widget has none. */
-  readonly displayed?: HouseholdFlowDataset;
+  /** The last request, including a pending or failed selection, and the result on screen with its own request. */
+  readonly request: HouseholdFlowReportQuery;
+  readonly displayed?: {
+    readonly dataset: HouseholdFlowDataset;
+    readonly request: HouseholdFlowReportQuery;
+  };
 }
 
 type WidgetResources = {
@@ -82,7 +138,24 @@ type WidgetResources = {
   >;
 };
 
+export interface WidgetControlSession {
+  readonly pageRead: PageRead;
+  readonly widgetId: string;
+  readonly entry: string;
+  readonly entity: string | undefined;
+  readonly token: symbol;
+  readonly params: URLSearchParams;
+}
+
 interface WidgetsState {
+  /** What orders every transaction read against the writes: a write without an answer, then the reads its refresh starts. */
+  readonly transactionWrites: {
+    readonly sending: number;
+    /** The newest generation when the latest refresh of transaction lists started. */
+    readonly refreshedAt: number;
+  };
+  readonly periods: Readonly<Record<string, PeriodControlWidgetConfig>>;
+  readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
     Record<string, HouseholdFlowWidgetSession>
   >;
@@ -90,13 +163,23 @@ interface WidgetsState {
 }
 
 const initialWidgetsState: WidgetsState = {
+  transactionWrites: { sending: 0, refreshedAt: 0 },
+  periods: {},
+  controlSessions: {},
   householdFlowSessions: {},
   resources: {
+    accounts: {},
     balances: {},
+    recurring: {},
+    templates: {},
+    categories: {},
+    members: {},
+    tags: {},
+    historyRange: {},
     householdFlow: {},
     monthPulse: {},
     sql: {},
-    transactionPreview: {},
+    transactionList: {},
   },
 };
 
@@ -105,6 +188,8 @@ const widgetsStore = create<WidgetsState>()(
 );
 
 export const useWidgetsStore = createSelectors(widgetsStore);
+
+let nextGeneration = 0;
 
 const emptyWidgetResource: WidgetResource<never> = {
   errorMessage: undefined,
@@ -115,11 +200,90 @@ const emptyWidgetResource: WidgetResource<never> = {
   snapshot: undefined,
 };
 
-/** Keys widget session state by page id and widget id. */
-export const widgetStateKey = (pageId: string, widgetId: string): string =>
-  `${pageId}/${widgetId}`;
+/** Widget sessions follow the definition view across entities. */
+export const widgetStateKey = (
+  { page_id, view }: PageRead,
+  widgetId: string,
+): string => JSON.stringify({ page_id, view, widgetId });
+
+export const widgetStateIds = (key: string) =>
+  JSON.parse(key) as PageRead & { widgetId: string };
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
+
+export const setPeriodWindow = (
+  pageRead: PageRead,
+  widgetId: string,
+  window: PeriodControlWidgetConfig,
+) => {
+  const key = widgetStateKey(pageRead, widgetId);
+  widgetsStore.setState(
+    (state) => ({
+      periods: { ...state.periods, [key]: window },
+    }),
+    false,
+    "WidgetsStore/setPeriodWindow",
+  );
+};
+
+const reportSource = (widget: PageWidget) =>
+  JSON.stringify([
+    widget.kind,
+    widget.config,
+    "reads" in widget ? widget.reads : undefined,
+  ]);
+
+// A definition may change while its widgets are unmounted. A report follows its own config and binding,
+// while a control resets for any change to its entry. Changing a control alone preserves report sessions.
+usePagesStore.subscribe(({ records }, previous) => {
+  for (const [readKey, view] of Object.entries(records)) {
+    const before = previous.records[readKey];
+    if (!before?.pageRead || view === before || (!view.missing && !view.record))
+      continue;
+    const entries = new Map(
+      view.record?.definition.widgets.map((widget) => [widget.id, widget]),
+    );
+    const { periods, householdFlowSessions } = getWidgetsSnapshot();
+    const retired: string[] = [];
+    for (const widget of before.record?.definition.widgets ?? []) {
+      const key = widgetStateKey(before.pageRead, widget.id);
+      const next = entries.get(widget.id);
+      if (periods[key] && JSON.stringify(widget) !== JSON.stringify(next)) {
+        widgetsStore.setState(
+          (state) => {
+            const periods = { ...state.periods };
+            delete periods[key];
+            return { periods };
+          },
+          false,
+          "WidgetsStore/clearPeriodWindow",
+        );
+      }
+      if (
+        householdFlowSessions[key] &&
+        (!next || reportSource(next) !== reportSource(widget))
+      )
+        retired.push(key);
+    }
+    clearHouseholdFlowWidgetSessions(retired);
+  }
+});
+
+export const setWidgetControlSession = (
+  key: string,
+  session: WidgetControlSession | undefined,
+): void => {
+  widgetsStore.setState(
+    (state) => {
+      const controlSessions = { ...state.controlSessions };
+      if (session) controlSessions[key] = session;
+      else delete controlSessions[key];
+      return { controlSessions };
+    },
+    false,
+    "WidgetsStore/setWidgetControlSession",
+  );
+};
 
 export const getWidgetResource = <TKind extends WidgetResourceKind>(
   kind: TKind,
@@ -194,7 +358,7 @@ export const setWidgetResourceLoading = (
   kind: WidgetResourceKind,
   key: string,
 ): number => {
-  const generation = getWidgetResource(kind, key).generation + 1;
+  const generation = ++nextGeneration;
   updateWidgetResource(
     kind,
     key,
@@ -224,11 +388,9 @@ export const setWidgetResource = <TKind extends WidgetResourceKind>(
       generation !== undefined && generation !== resource.generation
         ? undefined
         : {
+            ...resource,
             errorMessage: undefined,
-            generation:
-              generation === undefined
-                ? resource.generation + 1
-                : resource.generation,
+            generation: generation ?? ++nextGeneration,
             loadedMonth: localYearMonth(),
             loading: false,
             notFound: false,
@@ -299,13 +461,209 @@ export const clearHouseholdFlowWidgetSessions = (
 export const invalidateWidgetResource = (
   kind: WidgetResourceKind,
   key: string,
-): void =>
-  updateWidgetResource(
-    kind,
-    key,
-    (resource) => ({
-      ...emptyWidgetResource,
-      generation: resource.generation + 1,
-    }),
-    "invalidateWidgetResource",
+): void => {
+  widgetsStore.setState(
+    (state) => {
+      const entries = { ...state.resources[kind] };
+      delete entries[key];
+      return { resources: { ...state.resources, [kind]: entries } };
+    },
+    false,
+    "WidgetsStore/invalidateWidgetResource",
   );
+};
+
+/** Start a newer read of one mounted list, even when a read is pending. */
+export const refreshListResource = (kind: ListKind, key: string) =>
+  getWidgetResource(kind, key).mounted?.reload();
+
+export const retryListResource = (kind: ListKind, key: string) => {
+  if (!getWidgetResource(kind, key).loading)
+    void refreshListResource(kind, key);
+};
+
+const updateTransactionWrites = (
+  update: (
+    writes: WidgetsState["transactionWrites"],
+  ) => Partial<WidgetsState["transactionWrites"]>,
+  action: string,
+): void =>
+  widgetsStore.setState(
+    ({ transactionWrites }) => ({
+      transactionWrites: { ...transactionWrites, ...update(transactionWrites) },
+    }),
+    false,
+    `WidgetsStore/${action}`,
+  );
+
+/** Sends a write that can move a definition's next occurrence. The caller starts the refresh as soon as it is answered. */
+export const sendDefinitionWrite = async <T>(
+  send: () => Promise<T>,
+): Promise<T> => {
+  updateTransactionWrites(
+    ({ sending }) => ({ sending: sending + 1 }),
+    "sendDefinitionWrite",
+  );
+  try {
+    return await send();
+  } finally {
+    updateTransactionWrites(
+      ({ sending }) => ({ sending: sending - 1 }),
+      "answerDefinitionWrite",
+    );
+  }
+};
+
+/** Whether the read of this generation started after the last write was answered, so its rows still name each definition's next occurrence. */
+export const useReadAfterTransactionWrites = (
+  generation: number | undefined,
+): boolean =>
+  useWidgetsStore(
+    ({ transactionWrites: { sending, refreshedAt } }) =>
+      generation !== undefined && sending === 0 && generation > refreshedAt,
+  );
+
+/** Refresh every requested list key, including failed reads, and retire the rest. */
+export const refreshListResources = async (
+  kinds: readonly ListKind[],
+): Promise<void> => {
+  if (kinds.includes("transactionList"))
+    updateTransactionWrites(
+      () => ({ refreshedAt: nextGeneration }),
+      "refreshTransactionLists",
+    );
+  const reads: Promise<void>[] = [];
+  for (const kind of kinds) {
+    for (const key of Object.keys(getWidgetsSnapshot().resources[kind])) {
+      const read = refreshListResource(kind, key);
+      if (read) reads.push(read);
+      else invalidateWidgetResource(kind, key);
+    }
+  }
+  await Promise.all(reads);
+};
+
+export const refreshManagementLists = () => refreshListResources(listKinds);
+
+const readList = async <K extends ListKind>(
+  kind: K,
+  key: string,
+  fetchSnapshot: (generation: number) => Promise<WidgetSnapshots[K]>,
+) => {
+  const generation = setWidgetResourceLoading(kind, key);
+  try {
+    setWidgetResource(kind, key, await fetchSnapshot(generation), generation);
+  } catch (error) {
+    setWidgetResourceError(
+      kind,
+      key,
+      error instanceof Error ? error.message : String(error),
+      generation,
+    );
+  }
+};
+
+/** Count the requested key independently of the rows this instance keeps on screen. */
+export const useListResource = <K extends ListKind>(
+  kind: K,
+  key: string,
+  fetchSnapshot: (generation: number) => Promise<WidgetSnapshots[K]>,
+  hasRows: (snapshot: WidgetSnapshots[K]) => boolean,
+  enabled = true,
+  options?: { pending?: boolean; forceOnMount?: boolean },
+) => {
+  const resource: WidgetResource<WidgetSnapshots[K]> = useWidgetsStore(
+    (state) =>
+      enabled
+        ? (state.resources[kind][key] ?? emptyWidgetResource)
+        : emptyWidgetResource,
+  );
+  const current = useRef<string | undefined>(undefined);
+  const getRead = useEffectEvent(() => ({
+    fetchSnapshot,
+    force: options?.forceOnMount,
+  }));
+  useLayoutEffect(() => {
+    current.current = key;
+    if (!enabled)
+      return () => {
+        current.current = undefined;
+      };
+    const { fetchSnapshot: fetch, force } = getRead();
+    const reload = () => readList(kind, key, fetch);
+    updateWidgetResource(
+      kind,
+      key,
+      (entry) => ({
+        ...entry,
+        mounted: { count: (entry.mounted?.count ?? 0) + 1, reload },
+      }),
+      "mountList",
+    );
+    if (force || !getWidgetResource(kind, key).loading) void reload();
+    return () => {
+      current.current = undefined;
+      updateWidgetResource(
+        kind,
+        key,
+        (entry) => {
+          const mounted = entry.mounted;
+          if (!mounted) return;
+          return {
+            ...entry,
+            mounted:
+              mounted.count === 1
+                ? undefined
+                : { ...mounted, count: mounted.count - 1 },
+          };
+        },
+        "unmountList",
+      );
+    };
+  }, [kind, key, enabled]);
+
+  // A held result can paint on entry, but only the read for this visit can settle it.
+  const [visit, setVisit] = useState({ key, enabled, before: resource });
+  const entering = visit.key !== key || visit.enabled !== enabled;
+  if (entering) setVisit({ key, enabled, before: resource });
+  const loading =
+    options?.pending ||
+    (enabled && (entering || visit.before === resource || resource.loading));
+  const errorMessage = enabled && !loading ? resource.errorMessage : undefined;
+  const held = useMemo(
+    () =>
+      enabled && resource.snapshot ? { ...resource.snapshot, key } : undefined,
+    [enabled, resource.snapshot, key],
+  );
+  const [last, setLast] = useState<typeof held>();
+  const rows = held && hasRows(held) ? held : undefined;
+  if (!loading && last !== rows) setLast(rows);
+  const snapshot = loading ? (held ?? last) : errorMessage ? rows : held;
+
+  const retry = useCallback(() => retryListResource(kind, key), [kind, key]);
+  // Another write may have superseded the refresh this action awaited.
+  const whenSettled = useCallback(
+    (apply: () => void, onLeave?: () => void) => {
+      if (current.current !== key) return onLeave?.();
+      if (!enabled || !getWidgetResource(kind, key).loading) return apply();
+      const stop = widgetsStore.subscribe(() => {
+        if (current.current === key && getWidgetResource(kind, key).loading)
+          return;
+        stop();
+        if (current.current === key) apply();
+        else onLeave?.();
+      });
+    },
+    [enabled, kind, key],
+  );
+
+  return {
+    key,
+    resource,
+    loading,
+    errorMessage,
+    snapshot,
+    retry,
+    whenSettled,
+  };
+};

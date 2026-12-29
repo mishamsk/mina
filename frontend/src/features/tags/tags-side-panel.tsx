@@ -22,7 +22,11 @@ import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEditor, useOverlayOpener } from "@/features/overlay-focus";
+import {
+  escapeBelongsToAnotherOverlay,
+  useEditor,
+  useOverlayOpener,
+} from "@/features/overlay-focus";
 
 import { refreshTagsAfterMutation } from "./use-tags-resource";
 
@@ -175,7 +179,10 @@ const TagsSidePanelContent = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (event.defaultPrevented) {
+        if (
+          event.defaultPrevented ||
+          escapeBelongsToAnotherOverlay(event, panelRef.current)
+        ) {
           return;
         }
         const openModal = document.querySelector<HTMLElement>(

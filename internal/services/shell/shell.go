@@ -23,26 +23,46 @@ const (
 	marker     = `{"use_default":true}`
 )
 
-// Item is a page link or an optionally labeled separator.
+// Inputs fixes query values independently of the entity in the path.
+type Inputs struct {
+	Account  *int64  `json:"account,omitempty"`
+	Category *int64  `json:"category,omitempty"`
+	Member   *int64  `json:"member,omitempty"`
+	Prefix   *string `json:"prefix,omitempty"`
+	Tag      *int64  `json:"tag,omitempty"`
+}
+
+func (in Inputs) ids() map[string]*int64 {
+	return map[string]*int64{"account": in.Account, "category": in.Category, "member": in.Member, "tag": in.Tag}
+}
+
+// Item is a role or page destination, a navigation separator or the last-visit choice.
 type Item struct {
 	Kind   string  `json:"kind"`
+	Role   *string `json:"role,omitempty"`
 	PageID *string `json:"page_id,omitempty"`
+	Entity *int64  `json:"entity,omitempty"`
+	Inputs *Inputs `json:"inputs,omitempty"`
 	Label  *string `json:"label,omitempty"`
+}
+
+func plain(name string) Item { return Item{Kind: "role", Role: &name} }
+
+func (item Item) key() string {
+	if item.Inputs != nil && *item.Inputs == (Inputs{}) {
+		item.Inputs = nil
+	}
+	return string(choice(&item))
 }
 
 // Navigation is the complete household layout.
 type Navigation struct {
-	Order                []Item   `json:"order"`
-	Hidden               []string `json:"hidden"`
-	ShowFeaturedBalances bool     `json:"show_featured_balances"`
+	Order                []Item `json:"order"`
+	Hidden               []Item `json:"hidden"`
+	ShowFeaturedBalances bool   `json:"show_featured_balances"`
 }
 
-// DefaultPage selects a page ID or last.
-type DefaultPage struct {
-	Target string `json:"target"`
-}
-
-// Notice identifies a missing page by authored field.
+// Notice identifies a destination problem by authored field.
 type Notice struct{ Field, Message string }
 
 // Setting separates authored choices from resolution.
@@ -53,11 +73,11 @@ type Setting[T any] struct {
 	Notices   []Notice
 }
 
-// State includes every eligible page, even hidden ones.
+// State pairs the household's shell choices with the complete page catalog.
 type State struct {
-	Pages       []pages.Summary
+	Pages       []pages.Profile
 	Navigation  Setting[Navigation]
-	DefaultPage Setting[DefaultPage]
+	DefaultPage Setting[Item]
 	Roles       Roles
 	// profiles holds every current page, detail templates included, by ID.
 	profiles map[string]pages.Profile
@@ -79,12 +99,12 @@ func NewService(config *householdconfig.Service, catalog *pages.Service) *Servic
 func Definitions() []householdconfig.Definition {
 	return []householdconfig.Definition{
 		{Section: navigation, Default: json.RawMessage(marker), FeatureWrite: "shell navigation", Normalize: normalize[Navigation]},
-		{Section: landing, Default: json.RawMessage(marker), FeatureWrite: "shell default-page", Normalize: normalize[DefaultPage]},
+		{Section: landing, Default: json.RawMessage(marker), FeatureWrite: "shell default-page", Normalize: normalize[Item]},
 		{Section: pageRoles, Default: json.RawMessage(`{}`), FeatureWrite: "shell page-roles", Normalize: normalizeRoles},
 	}
 }
 
-func normalize[T Navigation | DefaultPage](raw json.RawMessage) (json.RawMessage, error) {
+func normalize[T Navigation | Item](raw json.RawMessage) (json.RawMessage, error) {
 	var input any
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return nil, err
@@ -108,18 +128,81 @@ func normalize[T Navigation | DefaultPage](raw json.RawMessage) (json.RawMessage
 	if !reflect.DeepEqual(shape, input) {
 		return nil, fmt.Errorf("expected a complete %T document", v)
 	}
-	switch choice := any(v).(type) {
-	case Navigation:
+	switch choice := any(&v).(type) {
+	case *Navigation:
 		if err := choice.check(); err != nil {
 			return nil, err
 		}
-		slices.Sort(choice.Hidden)
-	case DefaultPage:
-		if strings.TrimSpace(choice.Target) == "" {
-			return nil, fmt.Errorf("value.target is required")
+		slices.SortFunc(choice.Hidden, func(a, b Item) int { return strings.Compare(a.key(), b.key()) })
+	case *Item:
+		if err := choice.check("value", "last"); err != nil {
+			return nil, err
 		}
 	}
 	return json.Marshal(v)
+}
+
+func (item Item) role() *role {
+	if item.Role != nil {
+		for i := range roles {
+			if roles[i].name == *item.Role {
+				return &roles[i]
+			}
+		}
+	}
+	return nil
+}
+
+func (item *Item) check(field, extra string) error {
+	if item.Kind != "separator" && item.Label != nil {
+		return fmt.Errorf("%s.label is only for separators", field)
+	}
+	if (item.Kind == "role") != (item.Role != nil) {
+		return fmt.Errorf("%s.role belongs only on role destinations and is required there", field)
+	}
+	if (item.Kind == "page") != (item.PageID != nil) || item.PageID != nil && strings.TrimSpace(*item.PageID) == "" {
+		return fmt.Errorf("%s.page_id must name a page on page destinations only", field)
+	}
+	var scope *pages.Scope
+	switch item.Kind {
+	case "role":
+		r := item.role()
+		if r == nil {
+			return fmt.Errorf("%s.role must be one of %s", field, roleNames())
+		}
+		scope = r.scope
+	case "page":
+	default:
+		if extra == "" || item.Kind != extra {
+			return fmt.Errorf("%s.kind is invalid here", field)
+		}
+		if item.Inputs != nil {
+			return fmt.Errorf("%s.inputs requires a destination", field)
+		}
+		if item.Label != nil && strings.TrimSpace(*item.Label) == "" {
+			return fmt.Errorf("%s.label must not be blank", field)
+		}
+	}
+	if (scope != nil && scope.ScopeKind == "leaf") != (item.Entity != nil) || item.Entity != nil && *item.Entity <= 0 {
+		return fmt.Errorf("%s.entity must be a positive ID on leaf roles only", field)
+	}
+	if scope != nil && scope.ScopeKind == "group" && (item.Inputs == nil || item.Inputs.Prefix == nil) {
+		return fmt.Errorf("%s.inputs.prefix is required", field)
+	}
+	if in := item.Inputs; in != nil {
+		for key, id := range in.ids() {
+			if id != nil && *id <= 0 {
+				return fmt.Errorf("%s.inputs.%s must be a positive ID", field, key)
+			}
+		}
+		if in.Prefix != nil && services.ValidateFQN(*in.Prefix) != nil {
+			return fmt.Errorf("%s.inputs.prefix must be a group path", field)
+		}
+		if *in == (Inputs{}) {
+			item.Inputs = nil
+		}
+	}
+	return nil
 }
 
 func (n Navigation) check() error {
@@ -127,52 +210,43 @@ func (n Navigation) check() error {
 		return fmt.Errorf("value.hidden and value.order must be arrays")
 	}
 	seen := map[string]bool{}
-	for i, item := range n.Order {
-		switch item.Kind {
-		case "page":
-			if item.PageID == nil || *item.PageID == "" || seen[*item.PageID] {
-				return fmt.Errorf("value.order[%d].page_id must be present and unique", i)
+	for _, list := range []struct {
+		name, extra string
+		items       []Item
+	}{{"order", "separator", n.Order}, {"hidden", "", n.Hidden}} {
+		for i := range list.items {
+			item := &list.items[i]
+			field := fmt.Sprintf("value.%s[%d]", list.name, i)
+			if err := item.check(field, list.extra); err != nil {
+				return err
 			}
-			if item.Label != nil {
-				return fmt.Errorf("value.order[%d].label is only for separators", i)
+			if item.Kind == "separator" {
+				continue
 			}
-			seen[*item.PageID] = true
-		case "separator":
-			if item.PageID != nil {
-				return fmt.Errorf("value.order[%d].page_id is only for links", i)
+			if seen[item.key()] {
+				return fmt.Errorf("%s repeats a destination", field)
 			}
-			if item.Label != nil && strings.TrimSpace(*item.Label) == "" {
-				return fmt.Errorf("value.order[%d].label must not be blank", i)
-			}
-		default:
-			return fmt.Errorf("value.order[%d].kind must be page or separator", i)
+			seen[item.key()] = true
 		}
-	}
-	for i, id := range n.Hidden {
-		if id == "" || seen[id] {
-			return fmt.Errorf("value.hidden[%d] must be unique and absent from order", i)
+		if list.name == "order" && !seen[plain("transactions").key()] {
+			return fmt.Errorf("value.order must list the plain transactions role")
 		}
-		seen[id] = true
 	}
 	return nil
 }
 
-func defaults(catalog []pages.Summary) State {
-	state := State{Navigation: Setting[Navigation]{Revision: 1, Effective: Navigation{Hidden: []string{}, ShowFeaturedBalances: true}}, DefaultPage: Setting[DefaultPage]{Revision: 1, Effective: DefaultPage{"overview"}}, Roles: Roles{Revision: 1}}
-	nav := &state.Navigation.Effective
-	menu := []string{"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates"}
-	for _, id := range menu {
-		if id == "categories" {
-			nav.Order = append(nav.Order, Item{Kind: "separator", Label: new("Reference")})
-		}
-		nav.Order = append(nav.Order, Item{Kind: "page", PageID: &id})
+func defaults(catalog []pages.Profile) State {
+	order := []Item{
+		plain("overview"), plain("transactions"), plain("recurring"), plain("accounts"),
+		{Kind: "separator", Label: new("Reference")},
+		plain("categories"), plain("tags"), plain("members"), plain("templates"),
 	}
-	for _, p := range catalog {
-		if slices.Contains(menu, p.ID) || p.Source == pages.SourceCustom {
-			state.Pages = append(state.Pages, p)
-		}
+	return State{
+		Pages: catalog, profiles: map[string]pages.Profile{},
+		Navigation:  Setting[Navigation]{Revision: 1, Effective: Navigation{Order: order, Hidden: []Item{}, ShowFeaturedBalances: true}},
+		DefaultPage: Setting[Item]{Revision: 1, Effective: plain("overview")},
+		Roles:       Roles{Revision: 1},
 	}
-	return state
 }
 
 func load[T any](setting *Setting[T], record householdconfig.Record) error {
@@ -203,8 +277,8 @@ func (s *Service) Get(ctx context.Context) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	st.resolve()
-	return st, nil
+	err = s.resolve(ctx, &st, "", nil)
+	return st, err
 }
 
 func (s *Service) load(ctx context.Context) (State, error) {
@@ -220,12 +294,7 @@ func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Rec
 	if err != nil {
 		return State{}, err
 	}
-	catalog := make([]pages.Summary, len(profiles))
-	for i, p := range profiles {
-		catalog[i] = p.Summary
-	}
-	state := defaults(catalog)
-	state.profiles = map[string]pages.Profile{}
+	state := defaults(profiles)
 	for _, p := range profiles {
 		state.profiles[p.ID] = p
 	}
@@ -249,75 +318,165 @@ func (s *Service) fromRecords(ctx context.Context, records []householdconfig.Rec
 	return state, nil
 }
 
-func (st *State) resolve() {
-	known := map[string]bool{}
-	for _, p := range st.Pages {
-		known[p.ID] = true
-	}
-	nav, land := &st.Navigation, &st.DefaultPage
-	nav.Notices = []Notice{}
-	land.Notices = []Notice{}
-	missing := func(id, field string) Notice { return Notice{field, fmt.Sprintf("page %q is missing", id)} }
-	for i, item := range nav.Effective.Order {
-		if item.PageID != nil && !known[*item.PageID] {
-			nav.Notices = append(nav.Notices, missing(*item.PageID, fmt.Sprintf("value.order[%d].page_id", i)))
-		}
-	}
-	for i, id := range nav.Effective.Hidden {
-		if !known[id] {
-			nav.Notices = append(nav.Notices, missing(id, fmt.Sprintf("value.hidden[%d]", i)))
-		}
-	}
-	st.resolveRoles()
-	if id := land.Effective.Target; id != "last" && !known[id] {
-		land.Notices = append(land.Notices, missing(id, "value.target"))
-		land.Effective.Target = st.Roles.Effective["overview"].PageID
-		if slices.Contains(nav.Effective.Hidden, land.Effective.Target) {
-			land.Effective.Target = st.Roles.Effective["transactions"].PageID
-		}
-	}
+func (n Navigation) hiddenIndex(item Item) int {
+	key := item.key()
+	return slices.IndexFunc(n.Hidden, func(hidden Item) bool { return hidden.key() == key })
 }
 
-func (st State) visibility() error {
-	target := st.DefaultPage.Effective.Target
+func (st State) visibility(section string) error {
+	target := st.DefaultPage.Effective
 	if st.DefaultPage.Value != nil {
-		target = st.DefaultPage.Value.Target
+		target = *st.DefaultPage.Value
 	}
-	if target != "last" && slices.Contains(st.Navigation.Effective.Hidden, target) {
-		return fmt.Errorf("value.target %q conflicts with value.hidden: unhide the page first or choose another landing page", target)
+	i := st.Navigation.Effective.hiddenIndex(target)
+	if i < 0 {
+		return nil
+	}
+	if section != landing {
+		return fmt.Errorf("value.hidden[%d] hides the landing destination. Remove it from hidden or choose another landing destination first", i)
+	}
+	if st.DefaultPage.Value == nil {
+		return fmt.Errorf("reset would set value.role to overview. Unhide Overview in navigation.value.hidden[%d] first", i)
+	}
+	field := "value.role"
+	if target.PageID != nil {
+		field = "value.page_id"
+	}
+	return fmt.Errorf("%s selects a hidden destination. Unhide it in navigation first or choose another landing destination", field)
+}
+
+// ambiguous reports a page item whose page serves several roles, so no one address opens it. Only reads ask: the item is
+// valid to store, and role writes change the answer without touching it.
+func (st State) ambiguous(item Item, field string) *Notice {
+	if item.PageID == nil {
+		return nil
+	}
+	count := 0
+	for _, target := range st.Roles.Effective {
+		if !target.Default && target.PageID == *item.PageID {
+			count++
+		}
+	}
+	if count < 2 {
+		return nil
+	}
+	return &Notice{field + ".page_id", "page serves several roles; name a role"}
+}
+
+// problem checks live references only. The section validator owns the item's shape.
+func (st State) problem(item Item, field string, check func(pages.Scope) string) *Notice {
+	var scope *pages.Scope
+	var inputs Inputs
+	if item.Inputs != nil {
+		inputs = *item.Inputs
+	}
+	ids := inputs.ids()
+	if item.PageID != nil {
+		page, ok := st.profiles[*item.PageID]
+		if !ok {
+			return &Notice{field + ".page_id", fmt.Sprintf("page %q is missing", *item.PageID)}
+		}
+		for _, input := range page.AddressInputs {
+			if input.Required {
+				scope = page.Scope
+				if input.Key == "prefix" && inputs.Prefix == nil || input.Key != "prefix" && ids[input.Key] == nil {
+					return &Notice{field + ".inputs." + input.Key, "required by the page scope"}
+				}
+			}
+		}
+	} else if r := item.role(); r != nil {
+		scope = r.scope
+		if item.Entity != nil && scope != nil {
+			if msg := check(pages.Scope{Source: "fixed", EntityKind: scope.EntityKind, ID: item.Entity}); msg != "" {
+				return &Notice{field + ".entity", msg}
+			}
+		}
+	}
+	if scope != nil && scope.ScopeKind == "group" && inputs.Prefix != nil {
+		if msg := check(pages.Scope{Source: "fixed", EntityKind: scope.EntityKind, Path: inputs.Prefix}); msg != "" {
+			return &Notice{field + ".inputs.prefix", msg}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(ids)) {
+		if ids[key] != nil {
+			if msg := check(pages.Scope{Source: "fixed", EntityKind: key, ID: ids[key]}); msg != "" {
+				return &Notice{field + ".inputs." + key, msg}
+			}
+		}
 	}
 	return nil
 }
 
+// resolve checks both choices on read or just the submitted section through commit.
+func (s *Service) resolve(ctx context.Context, st *State, section string, write func(context.Context) error) error {
+	st.resolveRoles()
+	nav, land := &st.Navigation, &st.DefaultPage
+	needsRefs := func(item Item) bool { return item.Entity != nil || item.Inputs != nil && *item.Inputs != (Inputs{}) }
+	run := func(ctx context.Context, check func(pages.Scope) string) error {
+		inspect := func(item Item, field string) *Notice {
+			if write == nil {
+				if n := st.ambiguous(item, field); n != nil {
+					return n
+				}
+			}
+			return st.problem(item, field, check)
+		}
+		if section != landing {
+			collect := func(name string, items []Item) {
+				for i, item := range items {
+					if n := inspect(item, fmt.Sprintf("value.%s[%d]", name, i)); n != nil {
+						nav.Notices = append(nav.Notices, *n)
+					}
+				}
+			}
+			collect("order", nav.Effective.Order)
+			collect("hidden", nav.Effective.Hidden)
+		}
+		if section != navigation {
+			if n := inspect(land.Effective, "value"); n != nil {
+				land.Notices = []Notice{*n}
+				land.Effective = plain("overview")
+				if nav.Effective.hiddenIndex(land.Effective) >= 0 {
+					land.Effective = plain("transactions")
+				}
+			}
+		}
+		if write == nil {
+			return nil
+		}
+		if notices := slices.Concat(nav.Notices, land.Notices); len(notices) != 0 {
+			return services.InvalidRequest(notices[0].Field + ": " + notices[0].Message)
+		}
+		if err := st.visibility(section); err != nil {
+			return services.InvalidRequest(err.Error())
+		}
+		return write(ctx)
+	}
+	if section != navigation && needsRefs(land.Effective) || section != landing && (slices.ContainsFunc(nav.Effective.Order, needsRefs) || slices.ContainsFunc(nav.Effective.Hidden, needsRefs)) {
+		return s.pages.WithScopeCheck(ctx, run)
+	}
+	return run(ctx, nil)
+}
+
 // SetNavigation replaces the complete layout or resets it when nil.
 func (s *Service) SetNavigation(ctx context.Context, rev int64, v *Navigation) (int64, error) {
-	return s.replace(ctx, navigation, rev, choice(v), func(before State, after *State) error {
+	return s.replace(ctx, navigation, rev, choice(v), func(_ State, after *State) error {
 		after.Navigation = defaults(nil).Navigation
 		if v != nil {
 			after.Navigation.Effective = *v
-		}
-		if err := after.checkSubmitted(navigation); err != nil {
-			return err
-		}
-		if p, ok := stranded(before, *after); ok {
-			field := "value.order"
-			if i := slices.Index(after.Navigation.Effective.Hidden, p.page); i >= 0 {
-				field = fmt.Sprintf("value.hidden[%d]", i)
-			}
-			return services.InvalidRequest(fmt.Sprintf("%s: page %q serves the %s role and %s", field, p.page, p.role.name, p.lack))
 		}
 		return nil
 	})
 }
 
 // SetDefaultPage replaces the destination or resets it when nil.
-func (s *Service) SetDefaultPage(ctx context.Context, rev int64, v *DefaultPage) (int64, error) {
+func (s *Service) SetDefaultPage(ctx context.Context, rev int64, v *Item) (int64, error) {
 	return s.replace(ctx, landing, rev, choice(v), func(_ State, after *State) error {
 		after.DefaultPage = defaults(nil).DefaultPage
 		if v != nil {
 			after.DefaultPage.Value, after.DefaultPage.Effective = v, *v
 		}
-		return after.checkSubmitted(landing)
+		return nil
 	})
 }
 
@@ -377,35 +536,26 @@ func choice[T any](v *T) json.RawMessage {
 	return raw
 }
 
-// checkSubmitted resolves st and rejects the written section's first reference that does not resolve, then a landing
-// page navigation hides.
-func (st *State) checkSubmitted(section string) error {
-	st.resolve()
-	notices := st.Navigation.Notices
-	if section == landing {
-		notices = st.DefaultPage.Notices
-	}
-	if len(notices) > 0 {
-		return services.InvalidRequest(notices[0].Field + ": " + notices[0].Message)
-	}
-	if err := st.visibility(); err != nil {
-		return services.InvalidRequest(err.Error())
-	}
-	return nil
-}
-
 // replace stores a section document at the observed revision once propose accepts the state it leaves.
 func (s *Service) replace(ctx context.Context, section string, rev int64, raw json.RawMessage, propose func(before State, after *State) error) (int64, error) {
 	var record householdconfig.Record
+	var proposed *State
+	write := func(ctx context.Context) (err error) {
+		record, err = s.config.ReplaceFeature(ctx, section, rev, raw)
+		return err
+	}
 	err := s.commit(ctx, func(before State, after *State) error {
 		current := map[string]int64{navigation: before.Navigation.Revision, landing: before.DefaultPage.Revision, pageRoles: before.Roles.Revision}[section]
 		if rev != current {
 			return services.PreconditionFailed("household config revision has changed")
 		}
+		proposed = after
 		return propose(before, after)
-	}, func(ctx context.Context) (err error) {
-		record, err = s.config.ReplaceFeature(ctx, section, rev, raw)
-		return err
+	}, func(ctx context.Context) error {
+		if section == pageRoles {
+			return write(ctx)
+		}
+		return s.resolve(ctx, proposed, section, write)
 	})
 	return record.Revision, err
 }
@@ -446,9 +596,11 @@ func (s *Service) ValidationFindings(ctx context.Context, records []householdcon
 	if err != nil {
 		return nil, err
 	}
-	st.resolve()
+	if err := s.resolve(ctx, &st, "", nil); err != nil {
+		return nil, err
+	}
 	var findings []dbvalidation.Finding
-	if err := st.visibility(); err != nil {
+	if err := st.visibility(navigation); err != nil {
 		findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: err.Error()})
 	}
 	for _, n := range slices.Concat(st.Navigation.Notices, st.DefaultPage.Notices, st.Roles.Notices) {

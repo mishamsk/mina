@@ -10,8 +10,11 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import { widgetStateKey } from "@/store";
+import type {
+  PageRead,
+  ResolvedScope,
+  WidgetProps,
+} from "@/models/page-definition";
 
 import {
   FlowReportTopLine,
@@ -57,7 +60,7 @@ export const FlowReportSkeleton = ({
  */
 export const FlowReportWidget = ({
   config,
-  pageId,
+  pageRead,
   scope,
   widgetId,
 }: WidgetProps<FlowReportWidgetConfig>) => {
@@ -68,7 +71,8 @@ export const FlowReportWidget = ({
     <HouseholdFlowWidget
       config={config}
       entity={bound}
-      widgetKey={widgetStateKey(pageId, widgetId)}
+      pageRead={pageRead}
+      widgetId={widgetId}
     />
   );
 };
@@ -113,14 +117,16 @@ const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
 const HouseholdFlowWidget = ({
   config,
   entity,
-  widgetKey,
+  pageRead,
+  widgetId,
 }: {
   readonly config: FlowReportWidgetConfig;
   readonly entity?: ResolvedScope;
-  readonly widgetKey: string;
+  readonly pageRead: PageRead;
+  readonly widgetId: string;
 }) => {
-  const flow = useHouseholdFlowWidget(widgetKey, config, entity);
-  const dataset = flow.snapshot?.dataset;
+  const flow = useHouseholdFlowWidget(pageRead, widgetId, config, entity);
+  const dataset = flow.displayed?.dataset;
   const scope = dataset?.configuration.scope;
   const selected =
     entity !== undefined ||
@@ -172,7 +178,7 @@ const HouseholdFlowWidget = ({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!dataset && flow.query.inflation_adjustment === "cpi" ? (
+            {flow.canShowNominal ? (
               <Button
                 type="button"
                 variant="outline"
@@ -202,10 +208,12 @@ const HouseholdFlowWidget = ({
               entity.scope_kind === "leaf"
             }
             dataset={dataset}
-            reportKey={flow.reportKey}
+            following={flow.following}
+            displayedRequest={flow.displayed?.request}
+            pending={flow.loading}
+            failed={!!flow.errorMessage}
             request={flow.query}
             load={flow.loadSelection}
-            staleExclusionReset={flow.staleExclusionReset}
           />
         </>
       ) : flow.errorMessage ? null : (

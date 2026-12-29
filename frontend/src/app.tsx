@@ -13,6 +13,7 @@ import { watchSqlReports } from "./features/sql-widget";
 import { router } from "./pages/router";
 import { useAuthenticationView } from "./store/authentication";
 import { useBootstrapView } from "./store/bootstrap";
+import { setPageRoles } from "./store/page-instance";
 
 const maxHeadingFocusAttempts = 10;
 
@@ -103,13 +104,14 @@ const ReadyShell = () => {
       setAttempt((a) => a + 1);
     };
     void getShell().then((result) => {
-      if (active)
-        setView({
-          data: result.data,
-          errorDetails: result.data ? undefined : apiErrorDetails(result.error),
-          pending: false,
-          retry,
-        });
+      if (!active) return;
+      setPageRoles(result.data?.page_roles.effective);
+      setView({
+        data: result.data,
+        errorDetails: result.data ? undefined : apiErrorDetails(result.error),
+        pending: false,
+        retry,
+      });
     });
     return () => {
       active = false;

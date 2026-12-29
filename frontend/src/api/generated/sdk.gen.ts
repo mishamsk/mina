@@ -143,7 +143,7 @@ export const replaceHouseholdConfig = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Read eligible pages and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+ * Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
  */
 export const getShell = <ThrowOnError extends boolean = false>(options?: Options<GetShellData, ThrowOnError>): RequestResult<GetShellResponses, GetShellErrors, ThrowOnError> => (options?.client ?? client).get<GetShellResponses, GetShellErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -169,7 +169,7 @@ export const deleteNavigation = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Replace navigation at the observed revision. Keep the page serving the `transactions` role listed and out of `hidden`. Use page items with page_id or separators with optional label. Omitted pages remain searchable unless hidden.
+ * Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {"expected_revision":1,"value":{"order":[{"kind":"role","role":"transactions"},{"kind":"role","role":"account","entity":7},{"kind":"page","page_id":"custom_review","inputs":{"tag":12}}],"hidden":[],"show_featured_balances":true}}
  */
 export const replaceNavigation = <ThrowOnError extends boolean = false>(options: Options<ReplaceNavigationData, ThrowOnError>): RequestResult<ReplaceNavigationResponses, ReplaceNavigationErrors, ThrowOnError> => (options.client ?? client).put<ReplaceNavigationResponses, ReplaceNavigationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -199,7 +199,7 @@ export const deleteDefaultPage = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Set target to a nonhidden page ID or last for this browser’s last location at the observed revision.
+ * Choose a visible role or page destination at the observed revision, e.g. {"expected_revision":1,"value":{"kind":"role","role":"account","entity":7}}. Use {"kind":"last"} for this browser’s last location. Reset follows Overview.
  */
 export const replaceDefaultPage = <ThrowOnError extends boolean = false>(options: Options<ReplaceDefaultPageData, ThrowOnError>): RequestResult<ReplaceDefaultPageResponses, ReplaceDefaultPageErrors, ThrowOnError> => (options.client ?? client).put<ReplaceDefaultPageResponses, ReplaceDefaultPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -231,7 +231,7 @@ export const deletePageRoles = <ThrowOnError extends boolean = false>(options: O
 /**
  * Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.
  *
- * Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. Only their built-in pages do. The page serving the `transactions` role must stay listed in navigation and not hidden. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.
+ * Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.
  */
 export const replacePageRoles = <ThrowOnError extends boolean = false>(options: Options<ReplacePageRolesData, ThrowOnError>): RequestResult<ReplacePageRolesResponses, ReplacePageRolesErrors, ThrowOnError> => (options.client ?? client).put<ReplacePageRolesResponses, ReplacePageRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

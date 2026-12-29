@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   NavigationType,
@@ -19,7 +18,6 @@ import {
   apiErrorMessage,
   cancelTransactionById,
   confirmExpectedTransactionById,
-  deferRecurringDefinition,
   deleteTransactionById,
   dismissExpectedTransactionById,
   fetchTransactionById,
@@ -30,7 +28,6 @@ import {
   replaceTransactionAccount,
   restoreTransactionById,
   type Transaction,
-  type TransactionPageParams,
   updateJournalRecordsCategory,
   updateJournalRecordsMember,
   updateJournalRecordsReconciliation,
@@ -38,29 +35,27 @@ import {
   updateJournalRecordsTagsOperation,
 } from "@/api";
 import {
-  confirmNextRecurringDefinitionPosted,
-  getPendingPostedRecurringDefinitionConfirmationIds,
-  invalidateRecurringDefinitionMutationCaches,
+  confirmNextDefinition,
+  deferDefinition,
   refreshAfterRecurringDefinitionConfirmation,
-  refreshMountedRecurringDefinitions,
-  subscribePendingPostedRecurringDefinitionConfirmations,
+  refreshAfterRecurringDefinitionMutation,
+  useConfirmingDefinitionIds,
 } from "@/features/recurring";
+import type { WidgetControls } from "@/features/widget-url";
+import type { ResolvedScope } from "@/models/page-definition";
 import type { TransactionFilters } from "@/models/transaction-filters";
-import type {
-  TransactionSort,
-  TransactionSortDirection,
-} from "@/models/transaction-sorting";
 import {
-  freshTransactionPage,
+  getTransactionEditModeSnapshot,
   getTransactionsSnapshot,
-  invalidateTransactionPages,
   setTransactionEditModeAvailable,
   setTransactionEditModeEnabled,
   transactionEntryWillOpenEvent,
-  transactionPageKey,
-  type TransactionPageSnapshot,
+  type TransactionListSnapshot,
+  useReadAfterTransactionWrites,
   useTransactionEditModeView,
+  type WidgetResource,
 } from "@/store";
+import { refreshListResource } from "@/store/widgets";
 
 import {
   activeEditModeRecords,
@@ -77,25 +72,42 @@ import {
 } from "./transaction-amount-update";
 import type { EditDockUpdate } from "./transaction-edit-dock";
 import {
-  defaultTransactionPage,
-  readLiveSearchParams,
   readTransactionAnchorDateFromSearchParams,
-  readTransactionPageFromSearchParams,
+  type readTransactionPageFromSearchParams,
   transactionListKey,
-  transactionOffsetFromPage,
   transactionPageFromOffset,
 } from "./transaction-page-position";
 import { useTransactionDateJump } from "./use-transaction-date-jump";
-import { useTransactionDetail } from "./use-transaction-detail";
 import {
-  invalidateAccountRegistersForTransaction,
-  publishTransactionConflictWinner,
+  transactionEntrySavedEvent,
+  useTransactionDetail,
+} from "./use-transaction-detail";
+import {
+  transactionListRequest,
+  transactionListResource,
+  useTransactionListResource,
+} from "./use-transaction-list-resource";
+import {
+  refreshAfterTransactionWrite,
   refreshLedgerLookups,
-  refreshTransactionPageAfterEditModeSave,
-  refreshTransactionPageAfterSave,
-  refreshTransactionPagePreservingSnapshot,
-  useTransactionsResource,
+  useLedgerLookupsResource,
+  useTransactionAnchor,
 } from "./use-transactions-resource";
+
+const normalizedTimestampSortKey = (value: string): string => {
+  const utc = /^(.*?)(?:\.(\d+))?Z$/.exec(value);
+  return utc ? `${utc[1]}.${(utc[2] ?? "").padEnd(9, "0")}Z` : value;
+};
+
+interface Patch {
+  readonly key: string;
+  readonly before: number;
+  readonly row: Transaction;
+}
+
+const newer = (row: Transaction, than: Transaction) =>
+  normalizedTimestampSortKey(row.updated_at) >
+  normalizedTimestampSortKey(than.updated_at);
 
 interface Notice {
   readonly id: number;
@@ -110,6 +122,15 @@ interface TransactionSelection {
   readonly anchor?: number;
   readonly ids: ReadonlySet<number>;
 }
+
+const countRemoved = (
+  rows: readonly Transaction[],
+  result: readonly Transaction[] | undefined,
+) => {
+  if (!result) return 0;
+  const visible = new Set(result.map((row) => row.transaction_id));
+  return rows.filter((row) => !visible.has(row.transaction_id)).length;
+};
 
 const emptySelection: TransactionSelection = { ids: new Set() };
 
@@ -129,27 +150,25 @@ const pruneSelection = (
 };
 
 interface UseTransactionBrowserPageOptions {
+  readonly controls: WidgetControls;
   readonly detailKey: string;
   readonly ready: boolean;
-  readonly memberName?: string;
-  readonly memberScope?: string;
-  readonly filterError?: string;
   readonly filters: TransactionFilters;
-  readonly searchParams: URLSearchParams;
+  readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
+  readonly scope?: ResolvedScope;
   readonly setSearchParams: SetURLSearchParams;
 }
 
 export const useTransactionBrowserPage = ({
+  controls,
   detailKey,
   ready,
-  memberName,
-  memberScope,
-  filterError,
   filters,
-
-  searchParams,
+  position,
+  scope,
   setSearchParams,
 }: UseTransactionBrowserPageOptions) => {
+  const { currentParams, params: searchParams, setParamsInPlace } = controls;
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
   const location = useLocation();
   const listKey = transactionListKey(searchParams);
@@ -158,11 +177,12 @@ export const useTransactionBrowserPage = ({
     () =>
       ready &&
       location.pathname === window.location.pathname &&
-      listKey === transactionListKey(readLiveSearchParams()),
-    [ready, location.pathname, listKey],
+      listKey === transactionListKey(currentParams()),
+    [currentParams, ready, location.pathname, listKey],
   );
   const navigationType = useNavigationType();
-  const previousLocationKeyRef = useRef(location.key);
+  const ownLocation = JSON.stringify([listKey, searchParams.get(detailKey)]);
+  const previousLocationKeyRef = useRef(ownLocation);
   const historyNavigationRef = useRef(false);
   const editModeCleanupPendingRef = useRef(false);
   const [notice, setNotice] = useState<Notice | undefined>();
@@ -173,29 +193,14 @@ export const useTransactionBrowserPage = ({
   const clearTransactionSelection = useCallback(() => {
     setSelection(emptySelection);
   }, []);
-  const pendingProjectionConfirmationIds = useSyncExternalStore(
-    subscribePendingPostedRecurringDefinitionConfirmations,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-    getPendingPostedRecurringDefinitionConfirmationIds,
-  );
-  const confirmingProjectionDefinitionId = pendingProjectionConfirmationIds
-    .values()
-    .next().value;
-  const { page, pageSize, sort, sortDirection } =
-    readTransactionPageFromSearchParams(searchParams);
+  const { page, pageSize, sort, sortDirection } = position;
   const anchorDate = readTransactionAnchorDateFromSearchParams(searchParams);
-  const unanchoredParams: TransactionPageParams = useMemo(
-    () => ({
-      filters,
-      memberName,
-      memberScope,
-      includeExpectedByDefault: true,
-      limit: pageSize,
-      offset: transactionOffsetFromPage(page, pageSize),
-      sort,
-      sortDirection,
-    }),
-    [filters, memberName, memberScope, page, pageSize, sort, sortDirection],
+  const request = transactionListRequest(
+    filters,
+    scope,
+    position,
+    undefined,
+    anchorDate,
   );
   const {
     cancelDateJump,
@@ -209,17 +214,13 @@ export const useTransactionBrowserPage = ({
     setDateJumpValue,
   } = useTransactionDateJump({
     anchorDate,
-    blocked: !ready || Boolean(filterError) || editMode,
+    blocked: !ready || !request || editMode,
     canChangeList,
+    controls,
     locationKey: listKey,
-    onJumpRejected: () => {
-      retryPage();
-    },
     page,
     pageSize,
-    params: unanchoredParams,
-
-    setSearchParams,
+    params: request,
   });
   const dateJumpEnabled = sort === "initiated_date" && sortDirection === "desc";
   useEffect(() => {
@@ -227,85 +228,166 @@ export const useTransactionBrowserPage = ({
       cancelDateJump();
     }
   }, [cancelDateJump, dateJumpEnabled]);
-  const params = useMemo(
-    () => ({
-      ...unanchoredParams,
-      anchorDate,
-      filterError,
-    }),
-    [anchorDate, filterError, unanchoredParams],
+  const lookups = useLedgerLookupsResource();
+  const { anchor, retryAnchor } = useTransactionAnchor(
+    ready ? request?.anchorDate : undefined,
   );
-  const {
-    lookups,
-    page: pageResource,
-    anchor,
-    retryPage,
-    revalidatePage,
-  } = useTransactionsResource(params, !ready);
+  const landing =
+    ready &&
+    dateJumpAnchor?.page === page &&
+    dateJumpAnchor.date === request?.anchorDate
+      ? dateJumpAnchor
+      : undefined;
+  const pageResource = useTransactionListResource(request, ready, undefined, {
+    pending: !ready,
+    forceOnMount: editMode || landing?.before !== undefined,
+  });
+  const { key, matching, snapshot, resource, whenSettled } = pageResource;
+  const mountedKey = ready && request ? key : undefined;
+  const previousKey = useRef<string | undefined>(undefined);
+  const editKey = editMode ? mountedKey : undefined;
+  // An Edit visit needs a generation newer than everything already held or pending.
+  const [visit, setVisit] = useState<{
+    key?: string;
+    before: number;
+    generation?: number;
+  }>({ before: 0 });
+  if (visit.key !== editKey)
+    setVisit({ key: editKey, before: resource.generation });
+  else if (editKey && !visit.generation && resource.generation > visit.before)
+    setVisit({
+      ...visit,
+      generation: transactionListResource(editKey).generation,
+    });
+  useLayoutEffect(() => {
+    // A changed request already started its Edit read on mount.
+    if (editKey && previousKey.current === editKey)
+      void refreshListResource("transactionList", editKey);
+    previousKey.current = mountedKey;
+  }, [editKey, mountedKey]);
+  const afterRefresh = useCallback(
+    (refresh: Promise<void>) => {
+      // The refresh starts this key synchronously. Other widgets own their errors.
+      void refresh.catch(() => undefined);
+      return new Promise<TransactionListSnapshot | null | undefined>(
+        (resolve) =>
+          whenSettled(
+            () => {
+              const entry = transactionListResource(key);
+              resolve(entry.errorMessage ? null : entry.snapshot);
+            },
+            () => resolve(undefined),
+          ),
+      );
+    },
+    [key, whenSettled],
+  );
+  const currentPage = matching ? snapshot : undefined;
+  const displayedPage =
+    anchorDate && currentPage
+      ? transactionPageFromOffset(currentPage.offset, pageSize)
+      : page;
+  const displayedAnchor =
+    landing && currentPage && currentPage.generation > (landing.before ?? 0)
+      ? landing
+      : undefined;
+
+  const displayedSnapshot =
+    !request || lookups.errorMessage ? undefined : snapshot;
   const errorMessage =
     lookups.errorMessage ??
-    (pageResource.snapshot ? undefined : pageResource.errorMessage);
-  const displayedSnapshot =
-    filterError || errorMessage ? undefined : pageResource.displayedSnapshot;
-  const displayedPageParams = displayedSnapshot?.params ?? params;
-  const displayedPage =
-    anchorDate && pageResource.snapshot
-      ? transactionPageFromOffset(pageResource.snapshot.offset, pageSize)
-      : page;
-  const displayedAnchor = useMemo(
-    () =>
-      dateJumpAnchor?.page === page && displayedPage !== page
-        ? { ...dateJumpAnchor, page: displayedPage }
-        : dateJumpAnchor,
-    [dateJumpAnchor, displayedPage, page],
+    (displayedSnapshot ? undefined : pageResource.errorMessage);
+
+  // A patch belongs only to this editor until a later read replaces its result.
+  const [patches, setPatches] = useState<readonly Patch[]>([]);
+  const activePatches = patches.filter(
+    (patch) =>
+      patch.key === key &&
+      currentPage &&
+      currentPage.generation <= patch.before,
   );
-  const transactions = displayedSnapshot?.transactions;
+  if (activePatches.length !== patches.length) setPatches(activePatches);
+  const transactions = useMemo(() => {
+    if (!displayedSnapshot || !patches.length)
+      return displayedSnapshot?.transactions;
+    const rows = [...displayedSnapshot.transactions];
+    for (const { row } of patches) {
+      const index = rows.findIndex(
+        (t) => t.transaction_id === row.transaction_id,
+      );
+      const held = rows[index];
+      if (!held) rows.push(row);
+      else if (newer(row, held)) rows[index] = row;
+    }
+    return rows;
+  }, [displayedSnapshot, patches]);
+  const patch = useCallback(
+    (row: Transaction) => {
+      const entry = transactionListResource(key);
+      if (!entry.snapshot) return false;
+      const held = entry.snapshot.transactions.find(
+        (t) => t.transaction_id === row.transaction_id,
+      );
+      if (held && !newer(row, held)) return false;
+      setPatches((current) => [
+        ...current,
+        { key, before: entry.generation, row },
+      ]);
+      return true;
+    },
+    [key],
+  );
+  useEffect(() => {
+    const onEntrySaved = (event: Event) => {
+      const row = (event as CustomEvent<Transaction>).detail;
+      if (
+        matching &&
+        transactions?.some((t) => t.transaction_id === row.transaction_id)
+      )
+        patch(row);
+    };
+    window.addEventListener(transactionEntrySavedEvent, onEntrySaved);
+    return () =>
+      window.removeEventListener(transactionEntrySavedEvent, onEntrySaved);
+  }, [matching, patch, transactions]);
+
   const totalCount = displayedSnapshot?.totalCount;
-  // Historical anchor cleanup changes the cache key but not the effective page.
-  const selectionPage =
-    editMode && displayedSnapshot
-      ? transactionPageKey({
-          ...displayedSnapshot.params,
-          anchorDate: undefined,
-          offset: displayedSnapshot.offset,
-        })
-      : undefined;
+  const selectionPage = editMode ? displayedSnapshot?.listKey : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
-  const requestKey = transactionPageKey(params);
-  // Edit writes only to a result read after Edit reached this request, whatever navigation led here: a result cached
-  // earlier is reread first, and a failed reread keeps the page read-only.
-  const editRequestKey = editMode && ready ? requestKey : undefined;
-  const [editVisit, setEditVisit] = useState<{
-    readonly key?: string;
-    readonly snapshot?: TransactionPageSnapshot;
-  }>({});
-  if (editVisit.key !== editRequestKey) {
-    setEditVisit({ key: editRequestKey, snapshot: pageResource.snapshot });
-  }
-  const editVisitSnapshot =
-    editVisit.key === editRequestKey
-      ? editVisit.snapshot
-      : pageResource.snapshot;
-  useEffect(() => {
-    if (editRequestKey) revalidatePage();
-  }, [editRequestKey, revalidatePage]);
-  // The editable result is the live request's server result read after Edit reached it, with no local patch, pending
-  // reread or failure since. Only its active rows are selectable or written; every event rechecks it.
-  const editablePage =
-    editMode &&
-    displayedSnapshot === pageResource.freshSnapshot &&
-    displayedSnapshot !== editVisitSnapshot
-      ? displayedSnapshot
-      : undefined;
+  const [dockRead, setDockRead] = useState<number>();
+  const afterDockWrite = useCallback(
+    (
+      rows: readonly Transaction[],
+      additionalAccountIds?: readonly number[],
+    ) => {
+      const refresh = refreshAfterTransactionWrite(rows, [], {
+        additionalAccountIds,
+      });
+      setDockRead(transactionListResource(key).generation);
+      return afterRefresh(refresh);
+    },
+    [afterRefresh, key],
+  );
+  const writable = useCallback(
+    (entry: WidgetResource<TransactionListSnapshot>) =>
+      visit.generation !== undefined &&
+      matching &&
+      displayedSnapshot &&
+      !patches.length &&
+      entry.snapshot?.transactions === displayedSnapshot.transactions &&
+      displayedSnapshot.generation >= visit.generation &&
+      !entry.errorMessage &&
+      (!entry.loading || entry.generation === dockRead),
+    [visit.generation, matching, displayedSnapshot, patches, dockRead],
+  );
+  const editablePage = writable(resource) ? displayedSnapshot : undefined;
   const isCurrentResult = useCallback(
     () =>
-      Boolean(
-        editablePage &&
-        canChangeList() &&
-        freshTransactionPage(requestKey) === editablePage,
-      ),
-    [canChangeList, editablePage, requestKey],
+      getTransactionEditModeSnapshot().enabled &&
+      canChangeList() &&
+      writable(transactionListResource(key)),
+    [canChangeList, key, writable],
   );
   const selectableTransactions = useMemo(
     () =>
@@ -337,9 +419,7 @@ export const useTransactionBrowserPage = ({
   // Projected lists echo every explicit offset, even beyond the last row.
   // A corrected offset means the server now treats this anchor as historical.
   const historical =
-    anchorDate &&
-    pageResource.snapshot &&
-    pageResource.snapshot.offset !== params.offset
+    anchorDate && currentPage && currentPage.offset !== request?.offset
       ? true
       : anchor?.historical;
   const pagingDisabledReason =
@@ -349,12 +429,11 @@ export const useTransactionBrowserPage = ({
         ? "Could not load the accounting date for paging"
         : "Loading the accounting date for paging";
   const loading =
-    Boolean(anchorDate && !filterError && !anchor) ||
-    pageResource.loading ||
+    Boolean(anchorDate && request && !anchor) ||
+    (pageResource.loading && (!matching || !displayedSnapshot)) ||
     dateJumpLoading ||
-    lookups.loading ||
     (Boolean(transactions) && !lookups.snapshot);
-  const refreshErrorMessage = pageResource.snapshot
+  const refreshErrorMessage = displayedSnapshot
     ? (pageResource.errorMessage ?? anchor?.error)
     : undefined;
 
@@ -388,12 +467,20 @@ export const useTransactionBrowserPage = ({
 
   const detail = useTransactionDetail({
     detailKey,
+    generation: displayedSnapshot?.generation,
     lookupsLoaded: Boolean(lookups.snapshot || lookups.errorMessage),
     searchParams,
     setSearchParams,
     transactions,
   });
   const { closeTransactionDetail, selectedTransactionId } = detail;
+  const confirmingIds = useConfirmingDefinitionIds();
+  const rowsReadAfterWrites = useReadAfterTransactionWrites(
+    displayedSnapshot?.generation,
+  );
+  const detailReadAfterWrites = useReadAfterTransactionWrites(
+    detail.projectionGeneration,
+  );
 
   useLayoutEffect(() => {
     setTransactionEditModeAvailable(ready || editMode);
@@ -401,11 +488,11 @@ export const useTransactionBrowserPage = ({
   useLayoutEffect(() => () => setTransactionEditModeAvailable(false), []);
 
   useLayoutEffect(() => {
-    const locationChanged = previousLocationKeyRef.current !== location.key;
+    const locationChanged = previousLocationKeyRef.current !== ownLocation;
     const historyNavigation =
       locationChanged && navigationType === NavigationType.Pop;
     historyNavigationRef.current = historyNavigation;
-    previousLocationKeyRef.current = location.key;
+    previousLocationKeyRef.current = ownLocation;
     const editModeCleanup =
       locationChanged && editModeCleanupPendingRef.current;
     if (locationChanged) {
@@ -419,39 +506,46 @@ export const useTransactionBrowserPage = ({
     ) {
       setTransactionEditModeEnabled(false);
     }
-  }, [editMode, location.key, navigationType]);
+  }, [editMode, ownLocation, navigationType]);
 
   useLayoutEffect(() => {
     if (
       !editMode ||
       historyNavigationRef.current ||
       !historical ||
-      !pageResource.snapshot ||
+      !currentPage ||
       selectedTransactionId ||
       !canChangeList()
     )
       return;
-    const next = readLiveSearchParams();
+    const next = currentParams();
     next.delete("anchor_date");
     next.set("page", String(displayedPage));
     editModeCleanupPendingRef.current = true;
-    setSearchParams(next, { replace: true });
+    setParamsInPlace(next);
   }, [
     historical,
     canChangeList,
     displayedPage,
     editMode,
-    pageResource.snapshot,
+    currentPage,
+    currentParams,
     selectedTransactionId,
-    setSearchParams,
+    setParamsInPlace,
   ]);
 
   useEffect(() => {
     if (editMode && selectedTransactionId && !historyNavigationRef.current) {
-      editModeCleanupPendingRef.current = true;
+      editModeCleanupPendingRef.current = searchParams.has(detailKey);
       closeTransactionDetail();
     }
-  }, [editMode, closeTransactionDetail, selectedTransactionId]);
+  }, [
+    editMode,
+    closeTransactionDetail,
+    detailKey,
+    searchParams,
+    selectedTransactionId,
+  ]);
 
   const toggleTransactionSelection = useCallback(
     (id: number) => {
@@ -496,11 +590,13 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult, selectableTransactions],
   );
   const togglePageTransactionSelection = useCallback(() => {
+    if (!isCurrentResult()) return;
     if (selection.ids.size === selectableTransactions.size)
       clearTransactionSelection();
     else selectPageTransactions();
   }, [
     clearTransactionSelection,
+    isCurrentResult,
     selectPageTransactions,
     selectableTransactions,
     selection.ids,
@@ -516,16 +612,10 @@ export const useTransactionBrowserPage = ({
       if (detail.selectedTransactionId === transaction.transaction_id) {
         detail.closeTransactionDetail({ suppressFetch: true });
       }
-      await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        transaction,
-        [],
-        { pageRefreshMode: "blocking" },
-      );
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       showNotice("Transaction deleted.");
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const deleteSelectedTransaction = useCallback(
@@ -535,18 +625,11 @@ export const useTransactionBrowserPage = ({
         throw new Error(apiErrorMessage(result.error));
       }
 
-      invalidateAccountRegistersForTransaction(transaction);
       detail.closeTransactionDetail({ suppressFetch: true });
       showNotice("Transaction deleted.");
-      await refreshTransactionPageAfterSave(
-        params,
-        transaction.transaction_id,
-        undefined,
-        [transaction],
-        { pageRefreshMode: "blocking" },
-      );
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
     },
-    [detail, params, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const changeTransactionLifecycle = useCallback(
@@ -558,12 +641,8 @@ export const useTransactionBrowserPage = ({
       if (!result.data) {
         throw new Error(apiErrorMessage(result.error));
       }
-      await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        result.data,
-        [transaction],
-        { pageRefreshMode: "blocking" },
+      await afterRefresh(
+        refreshAfterTransactionWrite([result.data], [transaction]),
       );
       await detail.refreshSelectedTransactionDetail(
         transaction.transaction_id,
@@ -575,7 +654,7 @@ export const useTransactionBrowserPage = ({
           : "Transaction restored.",
       );
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const postTransaction = useCallback(
@@ -595,17 +674,11 @@ export const useTransactionBrowserPage = ({
       if (result.error) {
         throw new Error(apiErrorMessage(result.error));
       }
-      await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        transaction,
-        [transaction],
-        { pageRefreshMode: "blocking" },
-      );
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
       showNotice("Transaction posted.");
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const confirmExpectedTransactionFromRow = useCallback(
@@ -629,16 +702,10 @@ export const useTransactionBrowserPage = ({
         );
       }
 
-      try {
-        await refreshTransactionPageAfterSave(
-          displayedPageParams,
-          transaction.transaction_id,
-          transaction,
-          [],
-          { pageRefreshMode: "blocking-preserving" },
-        );
-      } catch {
-        invalidateTransactionPages();
+      if (
+        (await afterRefresh(refreshAfterTransactionWrite([transaction]))) ===
+        null
+      ) {
         showNotice(
           "Expected transaction confirmed, but transactions could not be refreshed.",
           "warning",
@@ -648,7 +715,7 @@ export const useTransactionBrowserPage = ({
       await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
       showNotice("Expected transaction confirmed.");
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const loadRecurringDefinitionForProjection = useCallback(
@@ -688,9 +755,8 @@ export const useTransactionBrowserPage = ({
         );
       }
 
-      const confirmation = confirmNextRecurringDefinitionPosted(definitionId);
       try {
-        const result = await confirmation.result;
+        const result = await confirmNextDefinition(definitionId);
         if (!result.data) {
           throw new Error(
             apiErrorMessage(
@@ -701,41 +767,24 @@ export const useTransactionBrowserPage = ({
         }
 
         const confirmedTransactionId = result.data.transaction_id;
-        let refreshedTransactions: readonly Transaction[];
-        try {
-          [, refreshedTransactions] = await Promise.all([
-            refreshAfterRecurringDefinitionConfirmation(
-              refreshMountedRecurringDefinitions,
-            ),
-            refreshTransactionPagePreservingSnapshot(displayedPageParams),
-          ]);
-        } catch {
-          invalidateTransactionPages();
-          detail.refreshSelectedProjectedTransactionDetail(
-            transaction.transaction_id,
-            definitionId,
-            [],
-            {
-              autoFocusOnTransactionChange: origin === "detail",
-              onlyIfSourceSelected: true,
-            },
-          );
-          showNotice(
-            "Next occurrence confirmed, but transactions could not be refreshed.",
-            "warning",
-          );
-          return confirmedTransactionId;
-        }
+        const refreshed = await afterRefresh(
+          refreshAfterRecurringDefinitionConfirmation(),
+        );
         detail.refreshSelectedProjectedTransactionDetail(
           transaction.transaction_id,
           definitionId,
-          refreshedTransactions,
+          refreshed?.transactions ?? [],
           {
             autoFocusOnTransactionChange: origin === "detail",
             onlyIfSourceSelected: true,
           },
         );
-        showNotice("Next occurrence confirmed.");
+        if (refreshed === null)
+          showNotice(
+            "Next occurrence confirmed, but transactions could not be refreshed.",
+            "warning",
+          );
+        else showNotice("Next occurrence confirmed.");
         return confirmedTransactionId;
       } catch (error) {
         if (
@@ -748,11 +797,9 @@ export const useTransactionBrowserPage = ({
           );
         }
         throw error;
-      } finally {
-        confirmation.release();
       }
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const deferRecurringProjection = useCallback(
@@ -769,49 +816,35 @@ export const useTransactionBrowserPage = ({
           "This transaction is not the next recurring projection.",
         );
       }
-      const result = await deferRecurringDefinition({
-        body: request,
-        path: { recurring_definition_id: definitionId },
-      });
+      const result = await deferDefinition(definitionId, request);
       if (!result.data) {
         throw new Error(
           apiErrorMessage(result.error, "Projection could not be deferred."),
         );
       }
 
-      invalidateRecurringDefinitionMutationCaches();
-      let refreshedTransactions: readonly Transaction[];
-      try {
-        [, refreshedTransactions] = await Promise.all([
-          refreshMountedRecurringDefinitions(),
-          refreshTransactionPagePreservingSnapshot(displayedPageParams),
-        ]);
-      } catch {
-        invalidateTransactionPages();
-        detail.refreshSelectedProjectedTransactionDetail(
-          transaction.transaction_id,
-          definitionId,
-          [],
-        );
-        showNotice(
-          "Next occurrence deferred, but transactions could not be refreshed.",
-          "warning",
-        );
-        return undefined;
-      }
+      const refreshed = await afterRefresh(
+        refreshAfterRecurringDefinitionMutation(),
+      );
+      const refreshedTransactions = refreshed?.transactions ?? [];
       detail.refreshSelectedProjectedTransactionDetail(
         transaction.transaction_id,
         definitionId,
         refreshedTransactions,
       );
-      showNotice("Next occurrence deferred.");
+      if (refreshed === null)
+        showNotice(
+          "Next occurrence deferred, but transactions could not be refreshed.",
+          "warning",
+        );
+      else showNotice("Next occurrence deferred.");
       return refreshedTransactions.find(
         (candidate) =>
           candidate.recurring_definition_id === definitionId &&
           candidate.recurring_projection_is_next === true,
       )?.transaction_id;
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
   );
 
   const dismissExpectedTransactionFromRow = useCallback(
@@ -837,16 +870,29 @@ export const useTransactionBrowserPage = ({
       if (detail.selectedTransactionId === transaction.transaction_id) {
         detail.closeTransactionDetail();
       }
-      await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        transaction,
-        [],
-        { pageRefreshMode: "blocking" },
-      );
+      await afterRefresh(refreshAfterTransactionWrite([transaction]));
       showNotice("Expected transaction dismissed.");
     },
-    [detail, displayedPageParams, showNotice],
+    [afterRefresh, detail, showNotice],
+  );
+
+  const refreshAmount = useCallback(
+    (
+      transaction: Transaction,
+      previous: readonly Transaction[],
+      onPageRefresh?: AmountSavePageRefresh,
+    ) => {
+      return afterRefresh(
+        refreshAfterTransactionWrite([transaction], previous),
+      ).then((result) => {
+        onPageRefresh?.(
+          result?.transactions.some(
+            (t) => t.transaction_id === transaction.transaction_id,
+          ) ?? false,
+        );
+      });
+    },
+    [afterRefresh],
   );
 
   const updateTransactionAmount = useCallback(
@@ -855,6 +901,8 @@ export const useTransactionBrowserPage = ({
       amount: string,
       onPageRefresh?: AmountSavePageRefresh,
     ) => {
+      if (!isCurrentResult())
+        throw new Error("The transaction list is no longer current.");
       const result = await replaceLedgerTransaction(
         transaction.transaction_id,
         transaction.etag,
@@ -866,11 +914,8 @@ export const useTransactionBrowserPage = ({
             transaction.transaction_id,
           );
           if (refreshed.data) {
-            const published = publishTransactionConflictWinner(
-              displayedPageParams,
-              refreshed.data,
-              transaction,
-            );
+            const published = patch(refreshed.data);
+            void refreshAmount(refreshed.data, [transaction]);
             if (published) {
               await detail.refreshSelectedTransactionDetail(
                 transaction.transaction_id,
@@ -889,56 +934,46 @@ export const useTransactionBrowserPage = ({
         throw new Error(apiErrorMessage(result.error));
       }
 
-      const rowRemainsVisible = await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        result.data,
-        [transaction],
-        { onPageRefresh },
-      );
+      patch(result.data);
+      void refreshAmount(result.data, [transaction], onPageRefresh);
       await detail.refreshSelectedTransactionDetail(
         transaction.transaction_id,
         result.data,
       );
-      return rowRemainsVisible;
     },
-    [detail, displayedPageParams],
+    [detail, isCurrentResult, patch, refreshAmount],
   );
 
   const discardTransactionAmountConflict = useCallback(
     async (transaction: Transaction, onPageRefresh?: AmountSavePageRefresh) => {
-      await refreshTransactionPageAfterSave(
-        displayedPageParams,
-        transaction.transaction_id,
-        transaction,
-        [],
-        { onPageRefresh },
-      );
+      await refreshAmount(transaction, [], onPageRefresh);
     },
-    [displayedPageParams],
+    [refreshAmount],
   );
 
+  const selectionRef = useRef(selectedTransactions);
+  useLayoutEffect(() => {
+    selectionRef.current = selectedTransactions;
+  }, [selectedTransactions]);
   const requireCurrentSelection = useCallback(
     (rows: readonly Transaction[]) => {
-      if (!isCurrentResult() || !rows.length || rows !== selectedTransactions) {
+      if (!isCurrentResult() || !rows.length || rows !== selectionRef.current) {
         throw new Error("The transaction selection is no longer current.");
       }
     },
-    [isCurrentResult, selectedTransactions],
+    [isCurrentResult],
   );
 
   // Settlement targets owned and party records and shows no prediction, so it reads current account types first.
   const settlementAccountsById = useCallback(async () => {
     await refreshLedgerLookups();
-    if (!isCurrentResult())
-      throw new Error("The transaction selection is no longer current.");
     return new Map(
       (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
         account.account_id,
         account,
       ]),
     );
-  }, [isCurrentResult]);
+  }, []);
 
   const updateTransactionsEditReferences = useCallback(
     async (transactions: readonly Transaction[], update: EditDockUpdate) => {
@@ -953,24 +988,13 @@ export const useTransactionBrowserPage = ({
           throw new Error(apiErrorMessage(result.error));
         }
 
-        const pageRefresh = await refreshTransactionPageAfterEditModeSave(
-          displayedPageParams,
+        const visibleTransactions = (
+          await afterDockWrite(transactions, [update.replacementAccountId])
+        )?.transactions;
+        const noLongerVisibleCount = countRemoved(
           transactions,
-          [update.replacementAccountId],
+          visibleTransactions,
         );
-        if (!pageRefresh.refreshed) {
-          showNotice(
-            `${result.data.updated_transaction_count} transaction${result.data.updated_transaction_count === 1 ? "" : "s"} updated · ${result.data.updated_record_count} record${result.data.updated_record_count === 1 ? "" : "s"} replaced`,
-          );
-          return;
-        }
-        const visibleTransactions = pageRefresh.transactions ?? [];
-        const visibleIds = new Set(
-          visibleTransactions.map((transaction) => transaction.transaction_id),
-        );
-        const noLongerVisibleCount = transactions.filter(
-          (transaction) => !visibleIds.has(transaction.transaction_id),
-        ).length;
         showNotice(
           `${result.data.updated_transaction_count} transaction${result.data.updated_transaction_count === 1 ? "" : "s"} updated · ${result.data.updated_record_count} record${result.data.updated_record_count === 1 ? "" : "s"} replaced${noLongerVisibleCount > 0 ? ` · ${noLongerVisibleCount} no longer match this view` : ""}`,
         );
@@ -1007,8 +1031,7 @@ export const useTransactionBrowserPage = ({
       // Category targets follow account types, so current types must still pick the predicted records.
       if (update.kind === "category") {
         await refreshLedgerLookups();
-        if (!isCurrentResult())
-          throw new Error("The transaction selection is no longer current.");
+        requireCurrentSelection(transactions);
         const current = targets(
           new Map(
             (getTransactionsSnapshot().lookups?.accounts ?? []).map(
@@ -1040,17 +1063,13 @@ export const useTransactionBrowserPage = ({
 
       let noLongerVisibleCount = 0;
       if (qualifyingTransactions.length > 0) {
-        const pageRefresh = await refreshTransactionPageAfterEditModeSave(
-          displayedPageParams,
+        const visibleTransactions = (
+          await afterDockWrite(qualifyingTransactions)
+        )?.transactions;
+        noLongerVisibleCount = countRemoved(
           qualifyingTransactions,
+          visibleTransactions,
         );
-        const visibleTransactions = pageRefresh.transactions ?? [];
-        const visibleIds = new Set(
-          visibleTransactions.map((transaction) => transaction.transaction_id),
-        );
-        noLongerVisibleCount = qualifyingTransactions.filter(
-          (transaction) => !visibleIds.has(transaction.transaction_id),
-        ).length;
       }
 
       showNotice(
@@ -1065,8 +1084,7 @@ export const useTransactionBrowserPage = ({
       );
     },
     [
-      displayedPageParams,
-      isCurrentResult,
+      afterDockWrite,
       lookups.snapshot?.accounts,
       requireCurrentSelection,
       showNotice,
@@ -1088,6 +1106,7 @@ export const useTransactionBrowserPage = ({
         update.kind === "settlement"
           ? await settlementAccountsById()
           : undefined;
+      if (accountsById) requireCurrentSelection(selected);
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
           .filter((record) => {
@@ -1112,129 +1131,16 @@ export const useTransactionBrowserPage = ({
         throw new Error(apiErrorMessage(result.error));
       }
 
-      const updatedTransactions = await Promise.all(
-        selected.map(async (transaction) => {
-          const refreshed = await fetchTransactionById(
-            transaction.transaction_id,
-          );
-          if (!refreshed.data) {
-            throw new Error(apiErrorMessage(refreshed.error));
-          }
-          return refreshed.data;
-        }),
-      );
-      await refreshTransactionPageAfterEditModeSave(
-        displayedPageParams,
-        updatedTransactions,
-      );
+      await afterDockWrite(selected);
       showNotice(
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
     },
     [
-      displayedPageParams,
+      afterDockWrite,
       settlementAccountsById,
       requireCurrentSelection,
       showNotice,
-    ],
-  );
-
-  const setPage = useCallback(
-    (nextPage: number) => {
-      if (pagingDisabledReason || !canChangeList()) return;
-      const next = readLiveSearchParams();
-      if (historical) next.delete("anchor_date");
-      clearTransactionSelection();
-      next.set("page", String(nextPage));
-      next.set("pageSize", String(pageSize));
-      // Commit the requested page before another click reads the footer.
-      setSearchParams(next, { flushSync: true });
-    },
-    [
-      historical,
-      canChangeList,
-      clearTransactionSelection,
-      pageSize,
-      pagingDisabledReason,
-      setSearchParams,
-    ],
-  );
-
-  const setPageSize = useCallback(
-    (nextPageSize: number) => {
-      if (!canChangeList()) return;
-      cancelDateJump();
-      clearTransactionSelection();
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        next.delete("anchor_date");
-        next.set("page", String(defaultTransactionPage));
-        next.set("pageSize", String(nextPageSize));
-        return next;
-      });
-    },
-    [cancelDateJump, canChangeList, clearTransactionSelection, setSearchParams],
-  );
-
-  const setSort = useCallback(
-    (nextSort: TransactionSort) => {
-      if (!canChangeList() || nextSort === sort) {
-        return;
-      }
-      cancelDateJump();
-      clearTransactionSelection();
-      const current = readLiveSearchParams();
-      const next = new URLSearchParams(current);
-      next.delete("anchor_date");
-      next.set("page", String(defaultTransactionPage));
-      next.set("sort", nextSort);
-      next.set("sortDir", sortDirection);
-      if (current.has(detailKey)) {
-        const background = new URLSearchParams(next);
-        background.delete(detailKey);
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
-    },
-    [
-      cancelDateJump,
-      clearTransactionSelection,
-      canChangeList,
-      detailKey,
-      setSearchParams,
-      sort,
-      sortDirection,
-    ],
-  );
-
-  const setSortDirection = useCallback(
-    (nextSortDirection: TransactionSortDirection) => {
-      if (!canChangeList() || nextSortDirection === sortDirection) {
-        return;
-      }
-      cancelDateJump();
-      clearTransactionSelection();
-      const current = readLiveSearchParams();
-      const next = new URLSearchParams(current);
-      next.delete("anchor_date");
-      next.set("page", String(defaultTransactionPage));
-      next.set("sort", sort);
-      next.set("sortDir", nextSortDirection);
-      if (current.has(detailKey)) {
-        const background = new URLSearchParams(next);
-        background.delete(detailKey);
-        setSearchParams(background, { replace: true });
-      }
-      setSearchParams(next);
-    },
-    [
-      cancelDateJump,
-      clearTransactionSelection,
-      canChangeList,
-      detailKey,
-      setSearchParams,
-      sort,
-      sortDirection,
     ],
   );
 
@@ -1255,7 +1161,6 @@ export const useTransactionBrowserPage = ({
     changeTransactionLifecycle,
     clearTransactionSelection,
     confirmNextRecurringProjection,
-    confirmingProjectionDefinitionId,
     confirmExpectedTransactionFromRow,
     deferRecurringProjection,
     dateJumpAnchor: displayedAnchor,
@@ -1265,11 +1170,16 @@ export const useTransactionBrowserPage = ({
     dateJumpValue,
     deleteSelectedTransaction,
     deleteTransactionFromRow,
+    detailDefinitionActions: {
+      confirmingIds,
+      readAfterWrites: detailReadAfterWrites,
+    },
     dismissExpectedTransactionFromRow,
     loadRecurringDefinitionForProjection,
     detail,
     dismissNotice,
     errorMessage,
+    filterError: pageResource.filterError,
     jumpToNextDate: (trigger: HTMLButtonElement) =>
       jumpToAdjacentDate(1, trigger),
     jumpToCurrentDate: jumpToToday,
@@ -1281,12 +1191,21 @@ export const useTransactionBrowserPage = ({
     page: displayedPage,
     pagingDisabledReason,
     pageSize,
-    params,
     pendingAmountSave,
     postTransaction,
     refreshErrorMessage,
-    retryPageLoad: lookups.errorMessage ? undefined : retryPage,
-    pageStale: pageResource.stale,
+    retryPageLoad: lookups.errorMessage
+      ? () => void refreshLedgerLookups()
+      : pageResource.errorMessage
+        ? pageResource.retry
+        : retryAnchor,
+    /** The rows on screen answer an earlier request than the one that loads. */
+    rowsKept: Boolean(displayedSnapshot) && !matching,
+    pageStale: pageResource.loading && matching,
+    rowDefinitionActions: {
+      confirmingIds,
+      readAfterWrites: rowsReadAfterWrites,
+    },
     extendTransactionSelection,
     selectPageTransactions,
     selectedTransactionIds: selection.ids,
@@ -1294,10 +1213,7 @@ export const useTransactionBrowserPage = ({
     selectableTransactions,
     selectionAnchorId: selection.anchor,
     amountEditPage: editablePage ? selectionPage : undefined,
-    setPage,
-    setPageSize,
-    setSort,
-    setSortDirection,
+    historical,
     setEditMode: (enabled: boolean) => {
       if (!enabled || canChangeList()) setTransactionEditModeEnabled(enabled);
     },

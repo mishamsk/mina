@@ -24,8 +24,47 @@ var (
 // decodedPage is a definition plus each widget's resolved kind and typed configuration, in widget order.
 type decodedPage struct {
 	Definition
-	kinds   []*widgetKind
+	kinds   []resolvedKind
 	configs []widgetConfig
+}
+
+// resolvedKind keeps the registry row and the capabilities of this particular widget.
+type resolvedKind struct {
+	row         *widgetKind
+	label       string
+	editor      bool
+	create      bool
+	needsFollow bool
+}
+
+func (spec resolvedKind) takes(field string) bool {
+	if field == "show_add" {
+		return spec.editor
+	}
+	return slices.Contains(spec.row.takes, field)
+}
+
+// resolve consumes the common read_only option before the kind checks its remaining configuration.
+// The stored configuration comes from the original JSON.
+func (row *widgetKind) resolve(kind string, config object) (resolvedKind, error) {
+	spec := resolvedKind{row: row, label: cmp.Or(row.label, kind), editor: row.editor, create: row.create}
+	if !row.readOnly {
+		return spec, nil
+	}
+	readOnly, err := config.boolean("read_only")
+	if err != nil {
+		return resolvedKind{}, err
+	}
+	delete(config.values, "read_only")
+	if readOnly != nil && *readOnly {
+		spec.editor, spec.create = false, false
+		if row.editor {
+			spec.label = "a read-only " + spec.label
+		}
+	} else {
+		spec.needsFollow = !row.editor
+	}
+	return spec, nil
 }
 
 // Decode checks one complete page definition document — JSON shape, nulls, unknown properties, IDs, title, header,
@@ -105,6 +144,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := checkControls(page.Definition); err != nil {
 		return decodedPage{}, err
 	}
+	if err := checkPeriods(page); err != nil {
+		return decodedPage{}, err
+	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
@@ -136,7 +178,7 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 		return invalid(path, "must be an object")
 	}
 	widget := object{path: path, values: values}
-	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "reads", "scope", "config"); err != nil {
 		return err
 	}
 	id, err := widget.text("id", true)
@@ -172,18 +214,29 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 		}
 		spec, ok = spec.forms[*form]
 		if !ok {
-			return invalid(config.field("form"), "must be preview or full")
+			return invalid(config.field("form"), "must be preview, browse or full")
 		}
 	}
 	binding, scope, err := decodeWidgetScope(widget, *kind, spec, page.Scope)
 	if err != nil {
 		return err
 	}
-	decoded, err := spec.decode(config, scope, now)
+	resolved, err := spec.resolve(*kind, config)
 	if err != nil {
 		return err
 	}
-	result, err := decodeSwitches(widget, *kind, spec, width)
+	result, err := decodeSwitches(widget, *kind, resolved, width)
+	if err != nil {
+		return err
+	}
+	if result.Reads != nil {
+		for _, key := range periodFields {
+			if _, present := config.values[key]; present {
+				return invalid(config.field(key), "is supplied by reads.period")
+			}
+		}
+	}
+	decoded, err := spec.decode(config, scope, now)
 	if err != nil {
 		return err
 	}
@@ -192,7 +245,7 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 	}
 	result.ID, result.Kind, result.Width, result.Scope = *id, *kind, width, binding
 	page.Widgets = append(page.Widgets, result)
-	page.kinds = append(page.kinds, spec)
+	page.kinds = append(page.kinds, resolved)
 	page.configs = append(page.configs, decoded)
 	return nil
 }
@@ -221,11 +274,48 @@ func checkControls(page Definition) error {
 	return nil
 }
 
+// checkPeriods allows any number of followers, including ones placed before the control.
+func checkPeriods(page decodedPage) error {
+	controls := map[string]bool{}
+	for i, kind := range page.kinds {
+		if kind.row.providesPeriod {
+			controls[page.Widgets[i].ID] = false
+		}
+	}
+	for i, widget := range page.Widgets {
+		if widget.Reads == nil {
+			continue
+		}
+		if _, ok := controls[widget.Reads.Period]; !ok {
+			return invalid(fmt.Sprintf("widgets[%d].reads.period", i), "must name a period control on the page")
+		}
+		controls[widget.Reads.Period] = true
+	}
+	titles := map[string]bool{}
+	for i, widget := range page.Widgets {
+		followed, ok := controls[widget.ID]
+		if !ok {
+			continue
+		}
+		field := fmt.Sprintf("widgets[%d]", i)
+		if !followed {
+			return invalid(field, "is a period control no widget follows")
+		}
+		if len(controls) > 1 {
+			if widget.Title == nil || titles[*widget.Title] {
+				return invalid(field+".title", "each period control needs a distinct title")
+			}
+			titles[*widget.Title] = true
+		}
+	}
+	return nil
+}
+
 // decodeSwitches checks the optional envelope fields against the resolved kind.
-func decodeSwitches(widget object, kind string, spec *widgetKind, width *string) (Widget, error) {
+func decodeSwitches(widget object, kind string, spec resolvedKind, width *string) (Widget, error) {
 	var decoded Widget
 	if _, ok := widget.values["title"]; ok {
-		if !slices.Contains(spec.takes, "title") {
+		if !spec.takes("title") {
 			return Widget{}, invalid(widget.field("title"), "is not supported by "+kind)
 		}
 		title, err := widget.plainText("title")
@@ -234,7 +324,6 @@ func decodeSwitches(widget object, kind string, spec *widgetKind, width *string)
 		}
 		decoded.Title = &title
 	}
-	label := cmp.Or(spec.label, kind)
 	var err error
 	for _, flag := range []struct {
 		key   string
@@ -247,8 +336,8 @@ func decodeSwitches(widget object, kind string, spec *widgetKind, width *string)
 		if *flag.value, err = widget.boolean(flag.key); err != nil {
 			return Widget{}, err
 		}
-		if *flag.value != nil && !slices.Contains(spec.takes, flag.key) {
-			return Widget{}, invalid(widget.field(flag.key), "is not supported by "+label)
+		if *flag.value != nil && !spec.takes(flag.key) {
+			return Widget{}, invalid(widget.field(flag.key), "is not supported by "+spec.label)
 		}
 	}
 	if decoded.Fill != nil && *decoded.Fill && width != nil && *width != "full" {
@@ -257,7 +346,7 @@ func decodeSwitches(widget object, kind string, spec *widgetKind, width *string)
 	if decoded.Area, err = widget.text("area", false); err != nil {
 		return Widget{}, err
 	}
-	if decoded.Area != nil && !slices.Contains(spec.takes, "area") {
+	if decoded.Area != nil && !spec.takes("area") {
 		return Widget{}, invalid(widget.field("area"), "is not supported by "+kind)
 	}
 	if decoded.Area != nil && *decoded.Area != "header" {
@@ -266,8 +355,25 @@ func decodeSwitches(widget object, kind string, spec *widgetKind, width *string)
 	if decoded.Controls, err = widget.text("controls", false); err != nil {
 		return Widget{}, err
 	}
-	if decoded.Controls != nil && !slices.Contains(spec.takes, "controls") {
-		return Widget{}, invalid(widget.field("controls"), label+" has no search and filter row")
+	if decoded.Controls != nil && !spec.takes("controls") {
+		return Widget{}, invalid(widget.field("controls"), spec.label+" has no search and filter row")
+	}
+	reads, present, err := widget.optionalObject("reads")
+	if err != nil {
+		return Widget{}, err
+	}
+	if present {
+		if !spec.takes("reads") {
+			return Widget{}, invalid(reads.path, "is not supported by "+spec.label)
+		}
+		if len(reads.values) != 1 || reads.only("period") != nil {
+			return Widget{}, invalid(reads.path, "must contain only period")
+		}
+		period, err := reads.text("period", true)
+		if err != nil {
+			return Widget{}, err
+		}
+		decoded.Reads = &Reads{Period: *period}
 	}
 	return decoded, nil
 }
@@ -381,7 +487,7 @@ func (decoded *ActionTarget) decodeWidgetTarget(target object, page decodedPage)
 		return invalid(target.field("widget"), "must name a widget on the page")
 	}
 	if spec := page.kinds[index]; !spec.create {
-		return invalid(target.field("widget"), cmp.Or(spec.label, page.Widgets[index].Kind)+" has no create command; only management lists do")
+		return invalid(target.field("widget"), spec.label+" has no create command; only editable management lists do")
 	}
 	return nil
 }

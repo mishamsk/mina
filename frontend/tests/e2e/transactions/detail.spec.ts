@@ -69,6 +69,36 @@ test("recurring transaction detail links back to its definition", async ({
   await expect(editor.getByLabel("Definition FQN")).toHaveValue(
     recurring.recurringDefinitionFqn,
   );
+
+  await editor.getByLabel("Every").fill("3");
+  const search = page.getByRole("searchbox", { name: "Search" });
+  const definitionRow = page
+    .getByTestId("recurring-definition-row")
+    .filter({ hasText: recurring.recurringDefinitionFqn });
+  await search.fill("Household:Mortgage");
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/recurring\\?q=Household%3AMortgage#definition-${recurring.recurringDefinitionId}$`,
+    ),
+  );
+  await expect(definitionRow).toHaveCount(0);
+  await expect(editor.getByLabel("Every")).toHaveValue("3");
+
+  await search.fill("");
+  await expect(definitionRow).toContainText("Active");
+  // The editor covers the row's actions, so the keyboard reaches them.
+  await definitionRow.getByRole("button", { name: "More row actions" }).focus();
+  await page.keyboard.press("Enter");
+  const pause = menu.getByRole("button", { exact: true, name: "Pause" });
+  // The menu disables its actions until the list's read settles, and takes focus a frame after it opens.
+  await expect(pause).toBeEnabled();
+  await expect(page.locator(".row-actions-menu:focus-within")).toBeVisible();
+  await pause.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText(
+    "This definition is open in its editor. Save or close the editor first.",
+  );
+  await expect(definitionRow).toContainText("Active");
 });
 
 test("transaction row opens read-only balanced detail that survives reload", async ({

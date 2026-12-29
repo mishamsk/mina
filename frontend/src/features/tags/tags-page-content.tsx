@@ -18,34 +18,33 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { FavoriteStarIcon } from "@/components/favorite-star-icon";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
 import type { RowAction } from "@/components/row-actions";
-import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
   captureOverlayOpener,
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
-import type { TagsPageSnapshot } from "@/store";
 
 import {
   type ReferenceListEntry,
   ReferenceTree,
   type ReferenceTreeRow,
 } from "../reference";
-import { refreshTagsAfterMutation, refreshTagsPage } from "./use-tags-resource";
+import {
+  refreshTagsAfterMutation,
+  type useTagsResource,
+} from "./use-tags-resource";
 
 interface TagsPageContentProps {
   readonly entry: ReferenceListEntry;
-  readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
-  readonly onTagDeleted: (tagId: number) => void;
-  readonly onNotice: (message: string, tone?: "error" | "success") => void;
-  readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
-  readonly search: string;
-  readonly tagsPage: {
-    readonly errorMessage: string | undefined;
-    readonly loading: boolean;
-    readonly snapshot: TagsPageSnapshot | undefined;
+  readonly editor?: {
+    readonly onEditTag: (tag: Tag, opener: HTMLElement) => void;
+    readonly onTagDeleted: (tagId: number) => void;
+    readonly onNotice: (message: string, tone?: "error" | "success") => void;
+    readonly onRestructurePath: (fqn: string, opener: HTMLElement) => void;
   };
+  readonly search: string;
+  readonly tagsPage: ReturnType<typeof useTagsResource>;
 }
 
 type TagDeleteTarget = {
@@ -55,14 +54,10 @@ type TagDeleteTarget = {
 
 export const TagsPageContent = ({
   entry,
-  onEditTag,
-  onTagDeleted,
-  onNotice,
-  onRestructurePath,
+  editor,
   search,
   tagsPage,
 }: TagsPageContentProps) => {
-  const focusFallbackRef = useRef<HTMLDivElement | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TagDeleteTarget>();
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<
     string | undefined
@@ -74,7 +69,7 @@ export const TagsPageContent = ({
   const pendingFeaturedIdsRef = useRef(new Set<number>());
 
   const showQuickToggleError = (error: unknown, fallback: string) => {
-    onNotice(apiErrorMessage(error, fallback), "error");
+    editor?.onNotice(apiErrorMessage(error, fallback), "error");
   };
 
   const closeDeleteDialog = () => {
@@ -98,12 +93,12 @@ export const TagsPageContent = ({
     const result = await deleteLedgerTagById(deleteTarget.tag.tag_id);
     if (result.data !== undefined || !result.error) {
       await refreshTagsAfterMutation();
-      onTagDeleted(deleteTarget.tag.tag_id);
-      onNotice("Tag deleted.");
+      editor?.onTagDeleted(deleteTarget.tag.tag_id);
+      editor?.onNotice("Tag deleted.");
       setDeleting(false);
       setDeleteTarget(undefined);
       window.requestAnimationFrame(() => {
-        restoreOverlayOpener(deleteTarget.opener);
+        tagsPage.whenSettled(() => restoreOverlayOpener(deleteTarget.opener));
       });
       return;
     }
@@ -113,26 +108,8 @@ export const TagsPageContent = ({
     );
   };
 
-  const restoreToggleFocus = (opener: HTMLElement) => {
-    window.requestAnimationFrame(() => {
-      const activeElement = document.activeElement;
-      if (
-        activeElement &&
-        activeElement !== document.body &&
-        activeElement !== opener
-      ) {
-        return;
-      }
-      focusWithoutTooltip(
-        opener.isConnected ? opener : focusFallbackRef.current,
-        {
-          preventScroll: true,
-        },
-      );
-    });
-  };
-
   const toggleTagHidden = async (tag: Tag, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await updateLedgerTag(tag.tag_id, {
       is_hidden: !tag.is_hidden,
     });
@@ -140,15 +117,15 @@ export const TagsPageContent = ({
       showQuickToggleError(result.error, "Tag hidden state was not saved.");
       return;
     }
-    const refreshed = await refreshTagsAfterMutation();
-    if (!refreshed) {
-      return;
-    }
-    restoreToggleFocus(opener);
-    onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
+    await refreshTagsAfterMutation();
+    window.requestAnimationFrame(() => {
+      tagsPage.whenSettled(() => restoreOverlayOpener(source));
+    });
+    editor?.onNotice(result.data.is_hidden ? "Tag hidden." : "Tag unhidden.");
   };
 
   const toggleTagFeatured = async (tag: Tag, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const tagId = tag.tag_id;
     if (pendingFeaturedIdsRef.current.has(tagId)) {
       return;
@@ -163,12 +140,13 @@ export const TagsPageContent = ({
         showQuickToggleError(result.error, "Tag featured state was not saved.");
         return;
       }
-      const refreshed = await refreshTagsAfterMutation();
-      if (!refreshed) {
-        return;
-      }
-      restoreToggleFocus(opener);
-      onNotice(result.data.is_featured ? "Tag featured." : "Tag unfeatured.");
+      await refreshTagsAfterMutation();
+      window.requestAnimationFrame(() => {
+        tagsPage.whenSettled(() => restoreOverlayOpener(source));
+      });
+      editor?.onNotice(
+        result.data.is_featured ? "Tag featured." : "Tag unfeatured.",
+      );
     } finally {
       pendingFeaturedIdsRef.current.delete(tagId);
       setPendingFeaturedIds(new Set(pendingFeaturedIdsRef.current));
@@ -176,6 +154,7 @@ export const TagsPageContent = ({
   };
 
   const toggleGroupHidden = async (group: GroupState, opener: HTMLElement) => {
+    const source = captureOverlayOpener(opener);
     const result = await setLedgerTagHiddenByPath({
       is_hidden: !group.is_hidden,
       path_fqn: group.fqn,
@@ -187,12 +166,13 @@ export const TagsPageContent = ({
       );
       return;
     }
-    const refreshed = await refreshTagsAfterMutation();
-    if (!refreshed) {
-      return;
-    }
-    restoreToggleFocus(opener);
-    onNotice(group.is_hidden ? "Tag group unhidden." : "Tag group hidden.");
+    await refreshTagsAfterMutation();
+    window.requestAnimationFrame(() => {
+      tagsPage.whenSettled(() => restoreOverlayOpener(source));
+    });
+    editor?.onNotice(
+      group.is_hidden ? "Tag group unhidden." : "Tag group hidden.",
+    );
   };
 
   const moveAction = (
@@ -203,7 +183,7 @@ export const TagsPageContent = ({
       label: "Move or rename",
       onSelect: (opener: HTMLElement) => {
         opener.blur();
-        onRestructurePath(row.fqn, opener);
+        editor?.onRestructurePath(row.fqn, opener);
       },
     },
   ];
@@ -217,7 +197,7 @@ export const TagsPageContent = ({
           icon: <Pencil aria-hidden="true" />,
           label: "Edit tag",
           onSelect: (opener: HTMLElement) => {
-            onEditTag(row.leaf as Tag, opener);
+            editor?.onEditTag(row.leaf as Tag, opener);
           },
         },
         {
@@ -291,11 +271,7 @@ export const TagsPageContent = ({
     : undefined;
 
   return (
-    <div
-      ref={focusFallbackRef}
-      className="flex min-h-0 flex-1 flex-col gap-3"
-      tabIndex={-1}
-    >
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {refreshErrorMessage ? (
         <div
           className="border-destructive bg-card flex flex-wrap items-center justify-between gap-3 border-2 p-3 shadow-[var(--shadow-pixel)]"
@@ -309,13 +285,7 @@ export const TagsPageContent = ({
               Showing the last loaded tag tree.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void refreshTagsPage();
-            }}
-          >
+          <Button type="button" variant="outline" onClick={tagsPage.retry}>
             Retry
           </Button>
         </div>
@@ -334,16 +304,14 @@ export const TagsPageContent = ({
         leaves={tagsPage.snapshot?.tags}
         loading={tagsPage.loading}
         loadErrorTitle="Tags could not be loaded."
-        onRetry={() => {
-          void refreshTagsPage();
-        }}
+        onRetry={tagsPage.retry}
         rowHref={(row) =>
           row.leaf
             ? `/tags/${row.leaf.tag_id}`
             : `/tags/group?prefix=${encodeURIComponent(row.fqn)}`
         }
         indicatorSlots={["featured", "hidden"]}
-        renderActions={renderActions}
+        renderActions={editor ? renderActions : undefined}
         rowActivationLabel={(row) => `Open tag ${row.fqn}`}
         rowTestId="tags-tree-row"
       />
@@ -351,7 +319,7 @@ export const TagsPageContent = ({
         confirmIcon={<Trash aria-hidden="true" />}
         confirmLabel="Delete tag"
         errorMessage={deleteErrorMessage}
-        open={deleteTarget !== undefined}
+        open={Boolean(deleteTarget)}
         pending={deleting}
         pendingLabel="Deleting"
         title="Delete tag"

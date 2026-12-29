@@ -27,7 +27,7 @@ type widgetKind struct {
 	editor     bool
 	create     bool // offers the create command to header actions
 	needsScope bool
-	readOnly   bool   // takes config.read_only, which must be true unless the widget follows its page
+	readOnly   bool   // takes config.read_only
 	label      string // form-specific name for messages, otherwise the kind name
 	// inherits lists the entity kinds the kind takes only when it follows the page, beside binds.
 	inherits []string
@@ -35,6 +35,8 @@ type widgetKind struct {
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
+	// providesPeriod marks a window that reads.period may name.
+	providesPeriod bool
 }
 
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
@@ -46,42 +48,48 @@ type widgetConfig interface {
 }
 
 var (
-	headingFields = []string{"title", "show_header"}
-	tableFields   = slices.Concat(headingFields, []string{"show_add", "fill", "controls"})
+	transactionBindings = []string{entityAccount, entityCategory, entityTag, entityMember}
+	headingFields       = []string{"title", "show_header"}
+	tableFields         = slices.Concat(headingFields, []string{"fill", "controls"})
 )
 
 // widgetKinds lists every supported kind and is the only statement of what each takes.
 var widgetKinds = map[string]*widgetKind{
-	"account_list":   {decode: decodeAccountListConfig, takes: tableFields, editor: true, create: true},
-	"category_list":  {decode: decodeCategoryListConfig, takes: tableFields, editor: true, create: true},
-	"member_list":    {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true},
-	"recurring_list": {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true},
-	"tag_list":       {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true},
-	"template_list":  {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true},
+	"account_list":   {decode: decodeAccountListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"category_list":  {decode: decodeCategoryListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"member_list":    {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"recurring_list": {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"tag_list":       {decode: decodeVisibleListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
+	"template_list":  {decode: decodeSearchListConfig, takes: tableFields, editor: true, create: true, readOnly: true},
 	"transactions": {
 		forms: map[string]*widgetKind{
 			"full": {
-				decode: decodeTransactionsFullConfig, takes: tableFields, label: "a full transactions browser",
-				editor: true, binds: []string{entityMember},
+				decode: decodePagedTransactionsConfig, takes: tableFields, label: "a full transactions browser",
+				editor: true, binds: transactionBindings,
+			},
+			"browse": {
+				decode: decodePagedTransactionsConfig, takes: slices.Concat(tableFields, []string{"reads"}), label: "a transactions browse table",
+				binds: transactionBindings,
 			},
 			"preview": {
 				decode: decodeTransactionsPreviewConfig, takes: headingFields, label: "a transactions preview",
-				binds: []string{entityAccount, entityCategory, entityTag, entityMember},
+				binds: transactionBindings,
 			},
 		},
 	},
 	"account_register": {
-		decode: decodeAccountWidgetConfig, takes: slices.Concat(headingFields, []string{"fill"}),
+		decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"fill"}),
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
 	"account_summary": {
-		decode: decodeAccountWidgetConfig, takes: headingFields,
+		decode: decodeEmptyConfig, takes: headingFields,
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
-	controlsKind: {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
-	"divider":    {decode: decodeEmptyConfig},
+	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
+	"divider":        {decode: decodeEmptyConfig},
 	"flow_report": {
-		decode: decodeFlowReportConfig, takes: headingFields,
+		decode: decodeFlowReportConfig, takes: slices.Concat(headingFields, []string{"reads"}),
 		inherits:  []string{entityCategory, entityTag},
 		fixedHint: "fix its selection with its include and exclude Category and Tag selectors",
 	},
@@ -99,24 +107,6 @@ func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, erro
 	return emptyConfig{}, config.only()
 }
 
-// accountWidgetConfig is an account summary or register's configuration; read_only hides every write it offers.
-type accountWidgetConfig struct {
-	readOnly bool
-}
-
-func (accountWidgetConfig) references() []reference { return nil }
-
-func decodeAccountWidgetConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
-	if err := config.only("read_only"); err != nil {
-		return nil, err
-	}
-	readOnly, err := config.boolean("read_only")
-	if err != nil {
-		return nil, err
-	}
-	return accountWidgetConfig{readOnly: readOnly != nil && *readOnly}, nil
-}
-
 // decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.
 func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err := config.only("text"); err != nil {
@@ -132,6 +122,16 @@ func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, e
 	return emptyConfig{}, nil
 }
 
+var periodFields = []string{"grain", "period_count", "anchor_date"}
+
+// A control stores just the window of a report request, including its save-only anchor check.
+func decodePeriodConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+	if err := config.only(periodFields...); err != nil {
+		return nil, err
+	}
+	return decodeFlowReportConfig(config, scope, now)
+}
+
 // flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
 type flowReportConfig struct {
 	anchor *values.CivilDate
@@ -139,8 +139,8 @@ type flowReportConfig struct {
 }
 
 func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetConfig, error) {
-	keys := []string{"breakdown", "grain", "period_count", "anchor_date", "named_series_count",
-		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"}
+	keys := slices.Concat(periodFields, []string{"breakdown", "named_series_count",
+		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"})
 	var input dataaggregates.ReportConfigurationInput
 	decoded := flowReportConfig{}
 	if scope == nil {
@@ -326,13 +326,11 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
-// transactionsPreviewConfig is a read-only list of the newest matching lines: compact, its own read narrowed by an
-// optional filter, or table, the shared transaction table of its Category or Tag overview read.
-type transactionsPreviewConfig struct {
+type transactionFilterConfig struct {
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsPreviewConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+func decodeTransactionsPreviewConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "limit", "filter", "style"); err != nil {
 		return nil, err
 	}
@@ -347,28 +345,25 @@ func decodeTransactionsPreviewConfig(config object, scope *Scope, now time.Time)
 	if err != nil {
 		return nil, err
 	}
-	table := style != nil && *style == "table"
-	switch {
-	case style != nil && *style != "compact" && !table:
+	if style != nil && *style != "compact" && *style != "table" {
 		return nil, invalid(config.field("style"), "must be compact or table")
-	case table && (scope == nil || (scope.EntityKind != entityCategory && scope.EntityKind != entityTag)):
-		return nil, invalid(config.field("style"), "table needs a scope binding that resolves to a Category or Tag")
 	}
+	return decodeTransactionFilter(config, now)
+}
+
+func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error) {
 	filter, err := config.text("filter", false)
 	if err != nil || filter == nil {
-		return transactionsPreviewConfig{}, err
-	}
-	if table {
-		return nil, invalid(config.field("filter"), "is not supported by a table preview")
+		return transactionFilterConfig{}, err
 	}
 	expression, err := transactions.ParseFilter(*filter, now)
 	if err != nil {
 		return nil, invalid(config.field("filter"), err.Error())
 	}
-	return transactionsPreviewConfig{expression: expression}, nil
+	return transactionFilterConfig{expression: expression}, nil
 }
 
-func (c transactionsPreviewConfig) references() []reference {
+func (c transactionFilterConfig) references() []reference {
 	if c.expression == nil {
 		return nil
 	}
@@ -432,13 +427,7 @@ func (o object) flagsAndSearch(flags ...string) error {
 	return err
 }
 
-// transactionsFullConfig is the full browser's default filter, classes, search and sort. An empty search is kept as
-// written and means no search.
-type transactionsFullConfig struct {
-	expression transactions.FilterExpression
-}
-
-func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+func decodePagedTransactionsConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}
@@ -473,28 +462,5 @@ func decodeTransactionsFullConfig(config object, scope *Scope, now time.Time) (w
 	if direction != nil && *direction != string(services.SortDirectionAsc) && *direction != string(services.SortDirectionDesc) {
 		return nil, invalid(config.field("sort_dir"), "must be asc or desc")
 	}
-	filter, err := config.text("filter", false)
-	if err != nil || filter == nil {
-		return transactionsFullConfig{}, err
-	}
-	expression, err := transactions.ParseFilter(*filter, now)
-	if err != nil {
-		return nil, invalid(config.field("filter"), err.Error())
-	}
-	decoded := transactionsFullConfig{expression: expression}
-	if scope != nil {
-		for _, ref := range decoded.references() {
-			if ref.kind == referenceMember {
-				return nil, invalid(config.field("filter"), "must not name a member when the browser is bound to a member")
-			}
-		}
-	}
-	return decoded, nil
-}
-
-func (c transactionsFullConfig) references() []reference {
-	if c.expression == nil {
-		return nil
-	}
-	return filterReferences("filter", c.expression, false)
+	return decodeTransactionFilter(config, now)
 }

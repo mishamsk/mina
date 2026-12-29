@@ -1,6 +1,8 @@
-import type { SetURLSearchParams } from "react-router";
-
-import type { TransactionClass, TransactionsFullWidgetConfig } from "@/api";
+import type {
+  TransactionClass,
+  TransactionsBrowseWidgetConfig,
+  TransactionsFullWidgetConfig,
+} from "@/api";
 import {
   normalizeTransactionFilters,
   transactionClasses,
@@ -133,28 +135,6 @@ export const readTransactionFiltersFromSearchParams = (
 export const readLiveSearchParams = (): URLSearchParams =>
   new URLSearchParams(window.location.search);
 
-/** Transaction detail is exclusive across the page's primary and scoped widget keys. */
-export const transactionDetailParams = (params: URLSearchParams) =>
-  Array.from(params).filter(([key]) =>
-    /^(?:[a-z][a-z0-9_]*\.)?transaction$/.test(key),
-  );
-
-/** Back dismisses the top overlay onto the updated list. Keep both writes synchronous. */
-export const pushTransactionList = (
-  next: URLSearchParams,
-  setSearchParams: SetURLSearchParams,
-) => {
-  const overlay = next.has("entry")
-    ? "entry"
-    : transactionDetailParams(next)[0]?.[0];
-  if (overlay) {
-    const background = new URLSearchParams(next);
-    background.delete(overlay);
-    setSearchParams(background, { replace: true });
-  }
-  setSearchParams(next);
-};
-
 export const writeTransactionFiltersToSearchParams = (
   searchParams: URLSearchParams,
   filters: Partial<TransactionFilters>,
@@ -186,8 +166,7 @@ export const writeTransactionFiltersToSearchParams = (
   return next;
 };
 
-/** Every list parameter of the Transactions browser; overlay parameters such as `transaction` and `entry` are not among them. */
-export const transactionListParamNames = [
+const browseParamNames = [
   "filter",
   "class",
   "q",
@@ -195,29 +174,37 @@ export const transactionListParamNames = [
   "sortDir",
   "page",
   "pageSize",
+] as const;
+export const transactionListParamNames = [
+  ...browseParamNames,
   "anchor_date",
 ] as const;
+export type TransactionListConfig =
+  TransactionsFullWidgetConfig | TransactionsBrowseWidgetConfig;
+export const listParamNames = {
+  browse: browseParamNames,
+  full: transactionListParamNames,
+};
 
-export const transactionListKey = (params: URLSearchParams): string =>
-  JSON.stringify(transactionListParamNames.map((name) => params.getAll(name)));
+export const transactionListKey = (
+  params: URLSearchParams,
+  names: readonly string[] = transactionListParamNames,
+): string => JSON.stringify(names.map((name) => params.getAll(name)));
 
 export const transactionDefaultsLoadingLabel = "Loading transaction defaults";
 
 /** Whether a location carries any Transactions browser list parameter, present-but-empty ones included. */
-export const hasTransactionListParams = (params: URLSearchParams): boolean =>
-  transactionListParamNames.some((name) => params.has(name));
+export const hasTransactionListParams = (
+  params: URLSearchParams,
+  names: readonly string[] = transactionListParamNames,
+): boolean => names.some((name) => params.has(name));
 
-/**
- * Adds a full Transactions widget's configured list state to a URL that
- * carries none of the list parameters, present-but-empty ones included,
- * keeping every other parameter; otherwise, or when the configuration sets
- * nothing, returns `params` itself.
- */
+/** Apply every configured default together, only in the absence of any list key. */
 export const prefillTransactionListUrl = (
   params: URLSearchParams,
-  config: TransactionsFullWidgetConfig,
+  config: TransactionListConfig,
 ): URLSearchParams => {
-  if (hasTransactionListParams(params)) {
+  if (hasTransactionListParams(params, listParamNames[config.form])) {
     return params;
   }
   const filters = normalizeTransactionFilters({
@@ -234,16 +221,9 @@ export const prefillTransactionListUrl = (
   ) {
     return params;
   }
-  const next = new URLSearchParams(params);
-  for (const transactionClass of filters.classes) {
-    next.append("class", transactionClass);
-  }
-  if (filters.filterText !== undefined) {
-    next.set("filter", filters.filterText);
-  }
-  if (filters.search !== undefined) {
-    next.set("q", filters.search);
-  }
+  const next = writeTransactionFiltersToSearchParams(params, filters, {
+    resetPage: false,
+  });
   next.set("page", String(defaultTransactionPage));
   if (sorted) {
     next.set("sort", config.sort ?? defaultTransactionSort);

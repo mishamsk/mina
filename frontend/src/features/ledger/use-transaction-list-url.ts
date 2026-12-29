@@ -1,127 +1,181 @@
-import { useContext, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo } from "react";
 
+import type { WidgetControls } from "@/features/widget-url";
 import {
-  apiErrorMessage,
-  getMember,
-  type Member,
-  type TransactionsFullWidgetConfig,
-} from "@/api";
-import { WidgetDefaultsPendingContext } from "@/features/widget-url";
-import {
-  addRequiredTransactionFilterMembership,
+  addTransactionFilterMembership,
   type TransactionFilters,
-  withoutTransactionFilterMembership,
 } from "@/models/transaction-filters";
-import { markTransactionFilterPagesStale } from "@/store";
+import type {
+  TransactionSort,
+  TransactionSortDirection,
+} from "@/models/transaction-sorting";
 
 import {
+  listParamNames,
   prefillTransactionListUrl,
-  readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
+  readTransactionPageFromSearchParams,
+  type TransactionListConfig,
+  writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 
-/** Scopes every request to the browser's Member by stable ID, so a rename or reused name never changes its rows. */
-export const withMemberScope = (
-  memberId: number,
-  filters: TransactionFilters,
-) =>
-  addRequiredTransactionFilterMembership(
-    withoutTransactionFilterMembership(filters, "member"),
-    "member",
-    `#${memberId}`,
-    true,
-  );
+const filterParams = (filters: TransactionFilters) =>
+  writeTransactionFiltersToSearchParams(new URLSearchParams(), filters, {
+    resetPage: false,
+  }).toString();
 
-/** The answer to one entry's Member read: the Member, not found, or the failed read's API error. */
-interface MemberLookup {
-  readonly entry: number;
-  readonly member?: Member;
-  readonly notFound?: boolean;
-  readonly errorMessage?: string;
-}
-
-/**
- * The full browser's URL, prefilled from its configuration on a bare entry. A Member browser also reads its Member by
- * ID on mount and on each bare entry, and waits for that read as it waits for the fresh definition.
- */
+/** The same bare list keys and operations drive both address and session controls. */
 export const useTransactionListUrl = (
-  config: TransactionsFullWidgetConfig,
-  memberId?: number,
+  config: TransactionListConfig,
+  {
+    params,
+    currentParams,
+    setParams,
+    setParamsInPlace,
+    defaultsPending,
+  }: WidgetControls,
 ) => {
-  const defaultsPending = useContext(WidgetDefaultsPendingContext);
-  // Each bare entry starts a fresh definition read, and a Member browser rereads its Member with it.
-  const [entry, setEntry] = useState({ count: 0, pending: defaultsPending });
-  if (entry.pending !== defaultsPending)
-    setEntry({
-      count: defaultsPending ? entry.count + 1 : entry.count,
-      pending: defaultsPending,
-    });
-  const [lookup, setLookup] = useState<MemberLookup>();
-  useEffect(() => {
-    if (memberId === undefined) return;
-    const controller = new AbortController();
-    void getMember({
-      path: { member_id: memberId },
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return;
-      const notFound = result.response?.status === 404;
-      setLookup({
-        entry: entry.count,
-        member: result.data,
-        notFound,
-        errorMessage:
-          result.data || notFound ? undefined : apiErrorMessage(result.error),
-      });
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [entry.count, memberId]);
-  const answer = lookup?.entry === entry.count ? lookup : undefined;
-  const pending =
-    defaultsPending || (memberId !== undefined && !answer?.member);
-  // Requests scope by ID; a rename keeps the retained rows while the new name rereads searches that match it.
-  const memberScope = memberId === undefined ? undefined : String(memberId);
-  const [locationSearchParams, setSearchParams] = useSearchParams();
-  // Wait through the replacement so every list action starts from the same live URL.
+  const names: readonly string[] = listParamNames[config.form];
+  const owned = useCallback(
+    (source: URLSearchParams) =>
+      new URLSearchParams([...source].filter(([key]) => names.includes(key))),
+    [names],
+  );
+  const list = useMemo(() => owned(params), [owned, params]);
   const prefilled = useMemo(
     () =>
-      pending
-        ? locationSearchParams
-        : prefillTransactionListUrl(locationSearchParams, config),
-    [config, locationSearchParams, pending],
+      defaultsPending ? params : prefillTransactionListUrl(params, config),
+    [config, params, defaultsPending],
   );
-  const ready = !pending && prefilled === locationSearchParams;
+  const ready = !defaultsPending && prefilled === params;
   useEffect(() => {
     if (
-      prefilled !== locationSearchParams &&
-      readLiveSearchParams().toString() === locationSearchParams.toString()
-    ) {
-      const filters = readTransactionFiltersFromSearchParams(prefilled);
-      if (filters.filterText) {
-        const { filterText } =
-          memberId === undefined ? filters : withMemberScope(memberId, filters);
-        if (filterText)
-          markTransactionFilterPagesStale(filterText, memberScope);
+      prefilled === params ||
+      currentParams().toString() !== params.toString()
+    )
+      return;
+    setParamsInPlace(prefilled);
+  }, [currentParams, params, prefilled, setParamsInPlace]);
+  const filters = useMemo(
+    () => readTransactionFiltersFromSearchParams(list),
+    [list],
+  );
+  const configured = useMemo(
+    () =>
+      readTransactionFiltersFromSearchParams(
+        prefillTransactionListUrl(new URLSearchParams(), config),
+      ),
+    [config],
+  );
+  // A bare address stands for the configured list until prefill writes it.
+  const intended = list.size === 0 ? configured : filters;
+  const position = readTransactionPageFromSearchParams(list);
+  const { sort, sortDirection, pageSize } = position;
+  const operations = (editor?: {
+    canChangeList: () => boolean;
+    cancelDateJump: () => void;
+    clearTransactionSelection: () => void;
+    historical?: boolean;
+    pagingDisabledReason?: string;
+  }) => {
+    const write = (
+      next: URLSearchParams,
+      change: "list" | "page" | "resetPage" | "reset" = "list",
+    ) => {
+      if (!ready) return;
+      const paging = change === "page";
+      if (!paging) {
+        editor?.cancelDateJump();
+        if (change !== "reset") next.set("page", "1");
       }
-      setSearchParams(prefilled, { replace: true });
-    }
-  }, [locationSearchParams, memberId, memberScope, prefilled, setSearchParams]);
-  return {
-    memberLookup: {
-      answered: answer !== undefined,
-      errorMessage: lookup?.errorMessage,
-      notFound: lookup?.notFound === true,
-      retry: () => {
-        setEntry((current) => ({ ...current, count: current.count + 1 }));
+      if (!paging || editor?.historical) next.delete("anchor_date");
+      editor?.clearTransactionSelection();
+      const target = currentParams();
+      for (const key of names) target.delete(key);
+      for (const [key, value] of owned(next)) target.append(key, value);
+      // Commit the requested page before another click reads the footer.
+      setParams(target, {
+        flushSync: paging,
+        replace: change === "resetPage",
+      });
+    };
+    const current = () => owned(currentParams());
+    const currentFilters = () =>
+      readTransactionFiltersFromSearchParams(current());
+    const canChange = () => ready && (!editor || editor.canChangeList());
+    const updateFilters = (next: TransactionFilters) =>
+      write(
+        writeTransactionFiltersToSearchParams(current(), next, {
+          resetPage: false,
+        }),
+      );
+    const setSort = (
+      field: TransactionSort,
+      direction: TransactionSortDirection,
+    ) => {
+      if (!canChange() || (field === sort && direction === sortDirection))
+        return;
+      const next = current();
+      next.set("sort", field);
+      next.set("sortDir", direction);
+      write(next);
+    };
+    return {
+      canChange,
+      resetPage: () => {
+        const next = current();
+        if (canChange() && readTransactionPageFromSearchParams(next).page !== 1)
+          write(next, "resetPage");
       },
-    },
-    memberName: lookup?.member?.name,
-    memberScope,
-    searchParams: locationSearchParams,
-    setSearchParams,
+      /** Drops every list parameter, so the table starts again from its configuration. */
+      reset: () => {
+        if (canChange()) write(new URLSearchParams(), "reset");
+      },
+      addEntity: (kind: "category" | "tag" | "member", value: string) =>
+        updateFilters(
+          addTransactionFilterMembership(currentFilters(), kind, value),
+        ),
+      onSearchChange: (search: string) =>
+        updateFilters({ ...currentFilters(), search }),
+      onChange: (next: TransactionFilters) => {
+        if (canChange()) updateFilters(next);
+      },
+      onTransactionClassesChange: (classes: TransactionFilters["classes"]) => {
+        if (canChange()) updateFilters({ ...currentFilters(), classes });
+      },
+      clear: () => {
+        const { classes, search } = currentFilters();
+        if (canChange()) updateFilters({ classes, search });
+      },
+      onSortChange: (field: TransactionSort) => setSort(field, sortDirection),
+      onSortDirectionChange: (direction: TransactionSortDirection) =>
+        setSort(sort, direction),
+      onPageChange: (page: number) => {
+        if (!canChange() || editor?.pagingDisabledReason) return;
+        const next = current();
+        next.set("page", String(page));
+        next.set("pageSize", String(pageSize));
+        write(next, "page");
+      },
+      onPageSizeChange: (size: number) => {
+        if (!canChange()) return;
+        const next = current();
+        next.set("pageSize", String(size));
+        write(next);
+      },
+    };
+  };
+  return {
+    operations,
+    filters,
+    intended,
+    differs: filterParams(intended) !== filterParams(configured),
+    position,
+    bare: list.size === 0,
     ready,
   };
 };
+
+export type TransactionListActions = ReturnType<
+  ReturnType<typeof useTransactionListUrl>["operations"]
+>;

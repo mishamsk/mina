@@ -17,7 +17,7 @@ Owning documents:
 - A Category scope includes matching categorized economic-flow records only. A split transaction contributes only the records in the selected leaf or group.
 - A Tag detail report matches a transaction when an active record carries the selected Tag or a descendant Tag. Every categorized economic-flow record in each matched transaction contributes once, even when multiple records or tags match.
 - Hidden state affects ordinary discovery, not reporting attribution.
-- Mina's default Category and Tag pages hold a fixed preview of the newest matching transactions. Their Transactions links preserve the exact leaf FQN or group descendant-scoped FQN expression. Chart configuration and contributor filters never change either surface.
+- Mina's default Category and Tag pages preview the eight newest active transactions through the server's local today. View all carries the leaf FQN or group path, active lifecycle and date cutoff. Chart selections affect neither the preview nor the link.
 
 ### Selections
 
@@ -65,8 +65,8 @@ Every scope accepts the same chart and inflation settings. Omitted fields resolv
 - Grain is `month` or `year`. Month defaults to 12 calendar buckets and accepts integer counts from 6 through 24. Year defaults to 6 calendar buckets and accepts every integer count from 3 upward.
 - The optional anchor date selects the final visible calendar bucket and defaults to today. It cannot be future-dated.
 - Named-series count defaults to 5 and accepts every integer at least 5, with no product maximum.
-- Trend is `rolling_average` or `rolling_sum`. Omission selects rolling average for month grain and rolling sum for year grain.
-- Changing breakdown, grain, range, anchor, named-series count, inflation adjustment, base month, or the inflation disclosure creates a new ranked universe, so clients reset contributor selections. Changing only contributor selection or trend retains the universe.
+- Trend is `rolling_average` or `rolling_sum`. On a grain change use the configured trend or, if omitted, rolling average for months and rolling sum for years. Same-grain changes keep the selected trend.
+- Changing breakdown, grain, range, anchor, named-series count, inflation adjustment, base month, or the inflation disclosure creates a new ranked universe, so clients reset contributor selections. Resizing either end changes the range. Choosing the active grain restores its default count and does nothing at that count. Changing only contributor selection or trend retains the universe.
 
 ## Inflation Adjustment
 
@@ -117,7 +117,7 @@ Every scope accepts the same chart and inflation settings. Omitted fields resolv
 
 ## Experience Requirements
 
-- Controls form one inline chart deck: the Nominal/Real toggle and trend sit in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb range/anchor control below the x-axis.
+- Controls form one inline chart deck: the Nominal/Real toggle and trend sit in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb window below the x-axis unless the report follows a separate period control.
 - Repeated series colors remain distinguishable through labels, checkboxes, tooltip text, and signs; color is never the only series identifier.
 - Empty, sparse, filtered, and large-series reports stay responsive, accessible, theme-compatible, and local-first.
 - During refetch, clients keep the last successful dataset visible, ignore or cancel stale responses, and present recoverable errors.

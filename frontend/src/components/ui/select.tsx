@@ -7,10 +7,28 @@ import { cn } from "@/lib/utils";
 
 type SelectTriggerSize = "default" | "compact";
 
+const SelectCloseContext = React.createContext<() => void>(() => undefined);
+
+/** Holds the open state its caller leaves uncontrolled, so its content can close it as choosing an option does. */
 function Select({
+  defaultOpen = false,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen);
+  const changeOpen = (nextOpen: boolean) => {
+    setOwnOpen(nextOpen);
+    props.onOpenChange?.(nextOpen);
+  };
+  return (
+    <SelectCloseContext value={() => changeOpen(false)}>
+      <SelectPrimitive.Root
+        data-slot="select"
+        {...props}
+        open={props.open ?? ownOpen}
+        onOpenChange={changeOpen}
+      />
+    </SelectCloseContext>
+  );
 }
 
 function SelectGroup({
@@ -59,6 +77,7 @@ function SelectContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const close = React.useContext(SelectCloseContext);
   const [mobileControlsLayer, setMobileControlsLayer] = React.useState(false);
   const [compactListboxId, setCompactListboxId] = React.useState<string>();
   const contentRef = React.useCallback(
@@ -96,17 +115,7 @@ function SelectContent({
             type="button"
             className="compact-shell:flex font-heading hidden h-11 w-full shrink-0 items-center gap-2 border-b-2 border-[var(--border-ink)] bg-[var(--band)] px-3 text-sm font-semibold uppercase"
             aria-label="Back"
-            onClick={(event) => {
-              const ownerWindow = event.currentTarget.ownerDocument.defaultView;
-              if (!ownerWindow) return;
-              event.currentTarget.ownerDocument.dispatchEvent(
-                new ownerWindow.KeyboardEvent("keydown", {
-                  bubbles: true,
-                  cancelable: true,
-                  key: "Escape",
-                }),
-              );
-            }}
+            onClick={close}
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
             Back

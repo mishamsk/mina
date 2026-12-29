@@ -413,7 +413,7 @@ func TestTransactionFilterDSLRelativeTimeBoundary(t *testing.T) {
 		expression string
 		want       []int64
 	}{
-		{name: "initiated relative lower bound resolves on the UTC civil date", expression: `initiated>=-30d`, want: []int64{recent.JSON201.TransactionId, boundary.JSON201.TransactionId}},
+		{name: "initiated relative lower bound uses the server's calendar", expression: `initiated>=-30d`, want: []int64{recent.JSON201.TransactionId, boundary.JSON201.TransactionId}},
 		{name: "pending relative upper bound uses clock time of day", expression: `pending<=-7d`, want: []int64{boundary.JSON201.TransactionId, old.JSON201.TransactionId}},
 		{name: "posted relative lower bound includes boundary day", expression: `posted>=-4d`, want: []int64{recent.JSON201.TransactionId}},
 		{name: "posted relative upper bound includes same-day earlier instant", expression: `posted<=-3d`, want: []int64{recent.JSON201.TransactionId, boundary.JSON201.TransactionId}},
@@ -428,6 +428,18 @@ func TestTransactionFilterDSLRelativeTimeBoundary(t *testing.T) {
 			assertDSLFilterResult(t, client, tc.expression, tc.want, int64(len(tc.want)))
 		})
 	}
+
+	t.Run("initiated uses today on the server when UTC is already tomorrow", func(t *testing.T) {
+		now := time.Date(2026, 8, 14, 21, 0, 0, 0, time.FixedZone("server", -5*60*60))
+		client := newSharedClient(t, apptest.WithClock(apptest.NewFakeClock(now)))
+		refs := createTransactionRefs(t, client)
+		yesterday := createTransactionForDate(t, client, refs, "2026-08-13", "yesterday")
+		today := createTransactionForDate(t, client, refs, "2026-08-14", "today")
+		tomorrow := createTransactionForDate(t, client, refs, "2026-08-15", "tomorrow")
+
+		assertDSLFilterResult(t, client, `initiated<=+0d`, []int64{today.JSON201.TransactionId, yesterday.JSON201.TransactionId}, 2)
+		assertDSLFilterResult(t, client, `initiated>=+0d`, []int64{tomorrow.JSON201.TransactionId, today.JSON201.TransactionId}, 2)
+	})
 }
 
 func TestTransactionFilterDSLCalendarRolloverBoundary(t *testing.T) {
