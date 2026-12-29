@@ -425,15 +425,16 @@ export const useTransactionBrowserPage = ({
     [editablePage],
   );
   // Between editable results the selection stays visible, but nothing can be selected or written.
+  const displayedRows = useMemo(
+    () => new Map((transactions ?? []).map((row) => [row.transaction_id, row])),
+    [transactions],
+  );
   const selectedTransactions = useMemo(() => {
-    const rows = new Map(
-      (transactions ?? []).map((row) => [row.transaction_id, row]),
-    );
     return Array.from(selection.ids).flatMap((id) => {
-      const row = rows.get(id);
+      const row = displayedRows.get(id);
       return row ? [row] : [];
     });
-  }, [selection.ids, transactions]);
+  }, [selection.ids, displayedRows]);
   // A list change clears the selection; each editable result of the same list prunes it and its anchor.
   if (selectionPage !== previousSelectionPage) {
     setPreviousSelectionPage(selectionPage);
@@ -985,7 +986,8 @@ export const useTransactionBrowserPage = ({
   );
 
   const updateTransactionsEditReferences = useCallback(
-    async (transactions: readonly Transaction[], update: EditDockUpdate) => {
+    async (update: EditDockUpdate) => {
+      const transactions = selectedTransactions;
       requireCurrentSelection(transactions);
       if (update.kind === "account") {
         const result = await replaceTransactionAccount(
@@ -1089,13 +1091,13 @@ export const useTransactionBrowserPage = ({
       afterDockWrite,
       lookups.snapshot?.accounts,
       requireCurrentSelection,
+      selectedTransactions,
       showNotice,
     ],
   );
 
   const updateTransactionsEditRecordState = useCallback(
     async (
-      selected: readonly Transaction[],
       update:
         | {
             readonly kind: "reconciliation";
@@ -1103,6 +1105,7 @@ export const useTransactionBrowserPage = ({
           }
         | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
     ) => {
+      const selected = selectedTransactions;
       requireCurrentSelection(selected);
       const accountsById =
         update.kind === "settlement" ? await readCurrentAccounts() : undefined;
@@ -1136,7 +1139,7 @@ export const useTransactionBrowserPage = ({
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
     },
-    [afterDockWrite, requireCurrentSelection, showNotice],
+    [afterDockWrite, requireCurrentSelection, selectedTransactions, showNotice],
   );
 
   const changeDateJumpValue = useCallback(
@@ -1213,8 +1216,6 @@ export const useTransactionBrowserPage = ({
       if (!enabled || canChangeList()) setTransactionEditModeEnabled(enabled);
     },
     showNotice,
-    sort,
-    sortDirection,
     totalCount,
     toggleAmountDisplayMode,
     togglePageTransactionSelection,

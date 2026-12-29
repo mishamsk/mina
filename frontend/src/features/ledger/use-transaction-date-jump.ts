@@ -122,9 +122,7 @@ export const useTransactionDateJump = ({
       if (!hasTransactionListParams(current))
         current.set("page", String(defaultTransactionPage));
       setParamsInPlace(current);
-      return true;
     }
-    return false;
   }, [currentParams, setParamsInPlace]);
 
   const jumpToDate = useCallback(

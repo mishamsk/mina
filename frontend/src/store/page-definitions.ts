@@ -42,6 +42,9 @@ const emptyPageRecordView: PageRecordView = {
 
 export const getPagesSnapshot = (): PagesState => pagesStore.getState();
 
+export const usePageRecords = () =>
+  usePagesStore(useShallow((state) => state.records));
+
 export const usePageRecordView = (pageRead: PageRead): PageRecordView =>
   usePagesStore(
     useShallow(
@@ -92,14 +95,8 @@ export const setPageRecordMissing = (pageRead: PageRead): void =>
     "setPageRecordMissing",
   );
 
-/** Every widget in a loaded page definition with its page read. Mutation refreshes retire snapshots that none of them uses. */
-export const getLoadedPageWidgets = (): readonly {
-  readonly pageRead: PageRead;
-  readonly widget: PageRecord["definition"]["widgets"][number];
-}[] =>
+/** Mutation refreshes retire snapshots that no loaded page uses. */
+export const getLoadedPageWidgets = (): PageRecord["definition"]["widgets"] =>
   Object.values(pagesStore.getState().records).flatMap(
-    ({ pageRead, record }) =>
-      pageRead && record
-        ? record.definition.widgets.map((widget) => ({ pageRead, widget }))
-        : [],
+    ({ record }) => record?.definition.widgets ?? [],
   );

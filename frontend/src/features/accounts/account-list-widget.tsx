@@ -13,6 +13,7 @@ import {
   type RestructureSubmitInput,
   useRestructureTarget,
 } from "@/features/hierarchy";
+import { referenceListEntry } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
@@ -156,7 +157,7 @@ export const AccountListWidget = ({
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       <AccountsTree
-        focusIdentity={JSON.stringify(config)}
+        entry={referenceListEntry(config, accountsPage)}
         whenSettled={accountsPage.whenSettled}
         accounts={accountsPage.snapshot?.accounts}
         balances={accountsPage.snapshot?.balances}

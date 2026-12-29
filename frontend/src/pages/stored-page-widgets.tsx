@@ -22,13 +22,11 @@ import { addressOwner, WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { PageRead } from "@/models/page-definition";
-import { leavesPageInstance, pageReadKey, usePagesStore } from "@/store";
+import { leavesPageInstance, usePageRecordView } from "@/store";
 
 /** The first read serves both the mount and its opening visit before we know the address owner. */
 export const useBrowserPageDefinition = (pageRead: PageRead) => {
-  const definition = usePagesStore(
-    (state) => state.records[pageReadKey(pageRead)]?.record?.definition,
-  );
+  const definition = usePageRecordView(pageRead).record?.definition;
   const owner = definition && addressOwner(definition);
   const inputs = definition ? pageUrlInputs(definition) : [];
   const location = useLocation();

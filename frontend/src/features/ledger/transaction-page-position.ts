@@ -186,10 +186,8 @@ export const listParamNames = {
   full: transactionListParamNames,
 };
 
-export const transactionListKey = (
-  params: URLSearchParams,
-  names: readonly string[] = transactionListParamNames,
-): string => JSON.stringify(names.map((name) => params.getAll(name)));
+export const transactionListKey = (params: URLSearchParams): string =>
+  JSON.stringify(transactionListParamNames.map((name) => params.getAll(name)));
 
 export const transactionDefaultsLoadingLabel = "Loading transaction defaults";
 

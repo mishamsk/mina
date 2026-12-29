@@ -230,7 +230,7 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly emptyFilteredDescription: string;
   readonly emptySprite?: ReactNode;
   readonly emptyTitle: string;
-  readonly entry?: ReferenceListEntry;
+  readonly entry: ReferenceListEntry;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly groups: readonly TGroup[] | undefined;
@@ -328,12 +328,7 @@ export const ReferenceTree = <
   );
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const entryFocus = useTableEntryFocus(
-    entry ?? {
-      initialResultReady:
-        !loading && (leaves !== undefined || errorMessage !== undefined),
-    },
-  );
+  const entryFocus = useTableEntryFocus(entry);
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",

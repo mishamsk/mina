@@ -96,9 +96,7 @@ export const retryBalances = (): Promise<void> => loadBalances(balancesKey);
 /** Mutation refresh fan-out: reloads loaded balances and never bootstraps them; with no loaded page showing balances they retire. */
 export const refreshBalances = async (): Promise<void> => {
   const loaded = getLoadedWidgetResourceKeys("balances");
-  if (
-    !getLoadedPageWidgets().some(({ widget }) => widget.kind === "balances")
-  ) {
+  if (!getLoadedPageWidgets().some((widget) => widget.kind === "balances")) {
     for (const key of loaded) invalidateWidgetResource("balances", key);
     return;
   }

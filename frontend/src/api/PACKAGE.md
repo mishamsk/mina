@@ -16,7 +16,7 @@
 - Category management reads may fetch one typed intent independently so an open editor excluded by the visible filter can reconcile server-owned deleteability without replacing its draft.
 - Transaction page helpers require a typed sort field and direction and pass them directly to the generated client.
 - The expected-transaction confirmation helper forwards the caller's actual date without deriving or normalizing schedule semantics.
-- Transaction list helpers omit `filter` unless the caller supplies it or explicitly requests browser-default Expected inclusion; an explicitly empty value still reaches REST validation, while any valid expression owns lifecycle selection completely alongside separate class and search parameters.
+- Transaction list helpers omit `filter` unless the caller supplies it. An explicitly empty value reaches REST validation. The expression controls lifecycle selection alongside separate class and search parameters.
 - Complete transaction and recurring-definition replacements pass the caller's ETag through `If-Match`; responses retain the canonical ETag, and normalized failures preserve 412 so feature workflows can recover stale drafts.
 - Flow-report helpers pass the shared typed anchor/window and inflation-adjustment configuration without transforming report values; household and entity report helpers take the request query whole so new request fields pass through. The accounting-history-range helper remains a separate generated read.
 - Status consumes generated paged audit-entry DTO metadata and their JSON-presence flags without a persistent frontend cache; its thin response helper retains each JSON field's transport source for exact evidence formatting without JavaScript number coercion.

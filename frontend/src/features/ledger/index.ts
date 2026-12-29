@@ -84,7 +84,6 @@ export {
   listParamNames,
   normalizeTransactionPageSize,
   parsePositiveInteger,
-  readLiveSearchParams,
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
   transactionOffsetFromPage,

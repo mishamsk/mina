@@ -35,6 +35,7 @@ import { caseFold } from "unicode-case-folding";
 
 import {
   type AccountSearchItem,
+  allTransactionLifecycles,
   apiErrorMessage,
   type CategorySearchItem,
   fetchTransactionPage,
@@ -1276,8 +1277,10 @@ export const CommandPalette = () => {
       }));
 
       void fetchTransactionPage({
-        filters: { search: transactionQuery },
-        includeExpectedByDefault: true,
+        filters: {
+          filterText: allTransactionLifecycles,
+          search: transactionQuery,
+        },
         limit: transactionResultLimit,
         offset: 0,
         sort: defaultTransactionSort,

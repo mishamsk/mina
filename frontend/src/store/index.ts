@@ -65,6 +65,7 @@ export {
   setPageRecord,
   setPageRecordError,
   setPageRecordMissing,
+  usePageRecords,
   usePageRecordView,
   usePagesStore,
 } from "./page-definitions";

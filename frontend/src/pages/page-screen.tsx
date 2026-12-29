@@ -20,7 +20,7 @@ import {
   pageReadKey,
   resolvePage,
   setLastTransactionsPageSearch,
-  usePagesStore,
+  usePageRecords,
 } from "@/store";
 
 import { PageFrame, StoredPage } from "./page-shell";
@@ -116,7 +116,6 @@ const PageContent = ({
       entity={entity}
       instanceKey={instanceKey}
       resource={resource}
-      titleId="page-title"
     />
   );
 };
@@ -124,7 +123,7 @@ const PageContent = ({
 export const PageScreen = () => {
   const location = useLocation();
   const shell = useShell();
-  const records = usePagesStore((state) => state.records);
+  const records = usePageRecords();
   const showing = resolvePage(location, records);
   const { row, invalidTarget } = showing;
   const { key, entity, pageRead } = usePageInstance(showing);
@@ -161,7 +160,6 @@ export const PageScreen = () => {
           placeholders.get(invalidTarget.page_id)?.fallbackTitle ??
           custom.fallbackTitle
         }
-        titleId="page-title"
       >
         <ReferenceDrilldownNotFound
           backHref={pageAddress(row.entity.listRole)}
@@ -174,7 +172,7 @@ export const PageScreen = () => {
     );
   }
   return (
-    <PageFrame key={key} title={custom.fallbackTitle} titleId="page-title">
+    <PageFrame key={key} title={custom.fallbackTitle}>
       <ErrorState
         message="This page could not be loaded."
         details={shell.errorDetails ?? ""}

@@ -173,18 +173,18 @@ const HouseholdFlowWidget = ({
           </div>
         </div>
       ) : null}
-      {dataset ? (
+      {flow.displayed ? (
         <>
-          <FlowReportTopLine dataset={dataset} />
+          <FlowReportTopLine dataset={flow.displayed.dataset} />
           <FlowReportVisualization
             categoriesUnavailable={
               entity &&
               entity.entity_kind === "category" &&
               entity.scope_kind === "leaf"
             }
-            dataset={dataset}
+            dataset={flow.displayed.dataset}
             following={flow.following}
-            displayedRequest={flow.displayed?.request}
+            displayedRequest={flow.displayed.request}
             pending={flow.loading}
             failed={!!flow.errorMessage}
             request={flow.query}

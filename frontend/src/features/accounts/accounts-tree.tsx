@@ -39,6 +39,7 @@ import {
   restoreOverlayOpener,
   useWidgetShortcutGroup,
 } from "@/features/overlay-focus";
+import type { ReferenceListEntry } from "@/features/reference";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
 import type { ShortcutGroup } from "@/store";
@@ -48,7 +49,7 @@ import { CreditLimitIndicator } from "./credit-limit-indicator";
 import { refreshAccountsAfterMutation } from "./use-accounts-resource";
 
 interface AccountsTreeProps {
-  readonly focusIdentity: string;
+  readonly entry: ReferenceListEntry;
   readonly whenSettled: (apply: () => void) => void;
   readonly accounts: readonly Account[] | undefined;
   readonly balances: readonly AccountBalance[] | undefined;
@@ -295,7 +296,7 @@ const accountsShortcuts: ShortcutGroup = {
 };
 
 export const AccountsTree = ({
-  focusIdentity,
+  entry,
   whenSettled,
   accounts,
   balances,
@@ -316,11 +317,7 @@ export const AccountsTree = ({
   >();
   const [deleting, setDeleting] = useState(false);
   const accountsTableScrollRef = useRef<HTMLDivElement | null>(null);
-  const entryFocus = useTableEntryFocus({
-    identity: focusIdentity,
-    initialResultReady:
-      !loading && (accounts !== undefined || errorMessage !== undefined),
-  });
+  const entryFocus = useTableEntryFocus(entry);
   const rowProps = useRovingRows({
     containerRef: accountsTableScrollRef,
     rowSelector: "tr[data-active]",

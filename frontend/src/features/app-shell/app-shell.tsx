@@ -110,7 +110,7 @@ import {
   useEditorNavigation,
   useLastTransactionsPageSearch,
   usePageInstanceKey,
-  usePagesStore,
+  usePageRecords,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
@@ -511,7 +511,7 @@ const ShellFrame = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pageInstanceKey = usePageInstanceKey();
-  const pageRecords = usePagesStore((state) => state.records);
+  const pageRecords = usePageRecords();
   // A create launch opens once its date is settled, because the panel fills blank dates only as it initializes.
   const entryDateUnsettled =
     entryModal.open && entryModal.initiatedDate === undefined;

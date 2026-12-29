@@ -979,7 +979,7 @@ export const FlowReportVisualization = ({
 }: {
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
-  readonly displayedRequest?: HouseholdFlowReportQuery;
+  readonly displayedRequest: HouseholdFlowReportQuery;
   readonly following: boolean;
   readonly load: (
     previous: HouseholdFlowSelection,

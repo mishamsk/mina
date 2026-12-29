@@ -607,10 +607,11 @@ export const useListResource = <K extends ListKind>(
   options?: { pending?: boolean; forceOnMount?: boolean },
 ) => {
   const resource: WidgetResource<WidgetSnapshots[K]> = useWidgetsStore(
-    (state) =>
+    useShallow((state) =>
       enabled
         ? (state.resources[kind][key] ?? emptyWidgetResource)
         : emptyWidgetResource,
+    ),
   );
   const current = useRef<string | undefined>(undefined);
   const getRead = useEffectEvent(() => ({

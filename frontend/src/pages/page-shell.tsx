@@ -17,10 +17,11 @@ import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
-type PageFrameProps = ComponentProps<typeof PageHeader> & {
+type PageFrameProps = Omit<ComponentProps<typeof PageHeader>, "titleId"> & {
   readonly children: ReactNode;
-  readonly titleId: string;
 };
+
+const titleId = "page-title";
 
 /**
  * The header above the page's content, both sharing the page's create commands and controls widgets. A page with a
@@ -36,11 +37,11 @@ export const PageFrame = ({
   return (
     <section
       className={fills ? screenPageClassName : "flex flex-col gap-6"}
-      aria-labelledby={header.titleId}
+      aria-labelledby={titleId}
     >
       <ControlsTargetsContext value={controls}>
         <PageCommandsContext value={commands}>
-          <PageHeader {...header} />
+          <PageHeader {...header} titleId={titleId} />
           {children}
         </PageCommandsContext>
       </ControlsTargetsContext>
@@ -69,7 +70,6 @@ export const StoredPage = ({
   resource,
   skeleton,
   titleClassName,
-  titleId,
   titleRef,
 }: {
   readonly instanceKey: string;
@@ -85,7 +85,6 @@ export const StoredPage = ({
   readonly resource: PageResource;
   readonly skeleton?: ReactNode;
   readonly titleClassName?: string;
-  readonly titleId: string;
   readonly titleRef?: Ref<HTMLHeadingElement>;
 }) => {
   const ready = resource.status === "ready" ? resource : undefined;
@@ -126,7 +125,6 @@ export const StoredPage = ({
           ? verbatimTitleClassName
           : undefined)
       }
-      titleId={titleId}
       titleRef={titleRef}
       toolbar={
         ready && hasHeaderArea(ready.definition) ? (

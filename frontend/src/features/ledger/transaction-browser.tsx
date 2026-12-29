@@ -238,11 +238,9 @@ interface TransactionBrowserProps {
       onPageRefresh?: AmountSavePageRefresh,
     ) => Promise<void>;
     readonly onUpdateTransactionsEditReferences?: (
-      transactions: readonly Transaction[],
       update: EditDockUpdate,
     ) => Promise<void>;
     readonly onUpdateTransactionsEditRecordState: (
-      transactions: readonly Transaction[],
       update:
         | {
             readonly kind: "reconciliation";
@@ -1020,7 +1018,7 @@ export const TransactionBrowser = ({
       throw new Error("Edit mode is unavailable in this view.");
     }
     await runDockMutation(selectedTransactions, () =>
-      onUpdateTransactionsEditReferences(selectedTransactions, update),
+      onUpdateTransactionsEditReferences(update),
     );
   };
   const amountSaveBlocksDock = useTransactionEditModeStore((state) =>
@@ -1627,7 +1625,7 @@ export const TransactionBrowser = ({
           onEditorChange={changeActiveEditDock}
           onSetReconciliation={(value) =>
             runDockMutation(selectedTransactions, () =>
-              onUpdateTransactionsEditRecordState(selectedTransactions, {
+              onUpdateTransactionsEditRecordState({
                 kind: "reconciliation",
                 value,
               }),
@@ -1635,7 +1633,7 @@ export const TransactionBrowser = ({
           }
           onSetSettlement={(value) =>
             runDockMutation(selectedTransactions, () =>
-              onUpdateTransactionsEditRecordState(selectedTransactions, {
+              onUpdateTransactionsEditRecordState({
                 kind: "settlement",
                 value,
               }),
