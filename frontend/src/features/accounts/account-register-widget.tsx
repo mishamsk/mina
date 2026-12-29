@@ -103,7 +103,6 @@ export const AccountRegisterWidget = ({
             value={resolved.path}
             collapseAncestors={false}
             ancestorClassName="text-[var(--frame-muted)]"
-            className="normal-case"
             leafClassName="text-[var(--frame-foreground)]"
           />
         }
@@ -126,7 +125,7 @@ export const AccountRegisterWidget = ({
         account ? (
           <AccountDisplayLabel
             account={account}
-            className="font-bold text-[var(--frame-foreground)] normal-case"
+            className="font-bold text-[var(--frame-foreground)]"
             focusable={false}
           />
         ) : undefined

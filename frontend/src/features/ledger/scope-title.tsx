@@ -12,7 +12,7 @@ const path = (value: string, full = false) => (
   <FqnPath
     value={value}
     ancestorClassName="text-[var(--frame-muted)]"
-    className="text-2xl"
+    className="text-2xl normal-case"
     collapseAncestors={!full}
     leafClassName={cn(
       "text-[var(--frame-foreground)]",
@@ -21,6 +21,7 @@ const path = (value: string, full = false) => (
   />
 );
 
+/** The page scope entity's name in its own case, or the fallback until it is known. */
 export const ScopeTitle = ({
   fallback,
   scope,
@@ -34,11 +35,13 @@ export const ScopeTitle = ({
     return (
       <AccountDisplayLabel
         account={entity.account}
-        className="text-2xl font-bold text-[var(--frame-foreground)]"
+        className="text-2xl font-bold text-[var(--frame-foreground)] normal-case"
         focusable={false}
       />
     );
-  return scope.entity_kind === "member"
-    ? entity.name
-    : path(entity.name, scope.entity_kind === "account");
+  return scope.entity_kind === "member" ? (
+    <span className="normal-case">{entity.name}</span>
+  ) : (
+    path(entity.name, scope.entity_kind === "account")
+  );
 };

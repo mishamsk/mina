@@ -13,8 +13,6 @@ interface PageHeaderProps {
   readonly action?: HeaderConfig["action"];
   readonly actions?: ReactNode;
   readonly eyebrow?: string;
-  /** Renders a stored eyebrow as typed, wrapping like the stored title. */
-  readonly eyebrowVerbatim?: boolean;
   readonly help?: ReactNode;
   /** Reserves the eyebrow line while a built-in page's definition loads. */
   readonly reserveEyebrow?: boolean;
@@ -28,6 +26,8 @@ interface PageHeaderProps {
   /** The header band's toolbar row, such as the page's header-area widgets. */
   readonly toolbar?: ReactNode;
   readonly toolbarLoading?: boolean;
+  /** Renders a stored eyebrow and action label as typed. */
+  readonly verbatim?: boolean;
 }
 
 const eyebrowClassName =
@@ -36,8 +36,8 @@ const toolbarRowClassName =
   "roomy-shell:border-t-2 roomy-shell:border-[var(--border-ink)] roomy-shell:pt-4";
 
 /**
- * A loaded page definition's header as `PageHeader` props: its eyebrow, as typed when stored, its help behind a button
- * named after the page, and its action; nothing while the definition loads.
+ * A loaded page definition's header as `PageHeader` props: its eyebrow and action, as typed when stored, and its help
+ * behind a button named after the page; nothing while the definition loads.
  */
 export const pageHeaderProps = (page: PageResource) => {
   if (page.status !== "ready") return {};
@@ -45,10 +45,10 @@ export const pageHeaderProps = (page: PageResource) => {
   return {
     action: header?.action,
     eyebrow: header?.eyebrow,
-    eyebrowVerbatim: page.source !== "default",
     help: header?.help ? (
       <PageHelp label={`${title} help`}>{header.help}</PageHelp>
     ) : undefined,
+    verbatim: page.source !== "default",
   };
 };
 
@@ -56,7 +56,6 @@ export const PageHeader = ({
   action,
   actions,
   eyebrow,
-  eyebrowVerbatim = false,
   help,
   reserveEyebrow = false,
   scopeId,
@@ -67,6 +66,7 @@ export const PageHeader = ({
   titleTabIndex = -1,
   toolbar,
   toolbarLoading,
+  verbatim = false,
 }: PageHeaderProps) => (
   <header className="flex flex-col gap-4 border-b-2 border-[var(--border-ink)] pb-5 text-[var(--frame-foreground)]">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -75,7 +75,7 @@ export const PageHeader = ({
           <p
             className={cn(
               eyebrowClassName,
-              eyebrowVerbatim && "wrap-anywhere normal-case!",
+              verbatim && "wrap-anywhere normal-case!",
             )}
           >
             {eyebrow}
@@ -100,7 +100,11 @@ export const PageHeader = ({
       {action || actions ? (
         <div className="flex flex-wrap items-center gap-3">
           {action ? (
-            <PageHeaderAction action={action} scopeId={scopeId} />
+            <PageHeaderAction
+              action={action}
+              scopeId={scopeId}
+              verbatim={verbatim}
+            />
           ) : null}
           {actions}
         </div>

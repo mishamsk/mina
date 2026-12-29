@@ -35,11 +35,15 @@ const openEditor = {
 export const PageHeaderAction = ({
   action: { label, target },
   scopeId,
+  verbatim,
 }: {
   readonly action: Action;
   readonly scopeId?: number;
+  /** Draws the label as typed. */
+  readonly verbatim: boolean;
 }) => {
   const commands = useContext(PageCommandsContext)?.commands;
+  const className = verbatim ? "normal-case" : undefined;
   if ("link" in target) {
     if (target.link.includes("{id}") && scopeId === undefined) return null;
     const link = target.link.replaceAll(
@@ -47,7 +51,7 @@ export const PageHeaderAction = ({
       encodeURIComponent(String(scopeId)),
     );
     return (
-      <Button asChild variant="outline">
+      <Button asChild variant="outline" className={className}>
         {isInAppPath(link) ? (
           <Link to={link}>{label}</Link>
         ) : (
@@ -63,6 +67,7 @@ export const PageHeaderAction = ({
   const button = (
     <Button
       type="button"
+      className={className}
       disabled={!create}
       data-widget-slot-for={"widget" in target ? target.widget : undefined}
       onClick={(event) => create?.(event.currentTarget)}

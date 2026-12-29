@@ -1,7 +1,13 @@
 import { WarningDiamond } from "pixelarticons/react";
 import { type ComponentType, useContext } from "react";
 
-import type { PageDefinition, PageNotice, PageScope, PageWidget } from "@/api";
+import type {
+  PageDefinition,
+  PageNotice,
+  PageRecord,
+  PageScope,
+  PageWidget,
+} from "@/api";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
 import { WidgetReadsContext } from "@/features/period-control";
@@ -85,10 +91,14 @@ export const WidgetNotices = ({
   );
 };
 
-/** What every hosted widget learns from its page: the primary and the elements of the page's controls widgets. */
+/**
+ * What every hosted widget learns from its page: the primary, the elements of the page's controls widgets and whether
+ * the household wrote the definition.
+ */
 interface HostPage {
   readonly controls: ReadonlyMap<string, HTMLElement>;
   readonly primary: string | undefined;
+  readonly stored: boolean;
 }
 
 /**
@@ -134,6 +144,7 @@ const HostedWidget = ({
           showAdd: widget.show_add ?? true,
           showHeader: widget.show_header ?? true,
           title: widget.title,
+          verbatimTitle: page.stored,
         }}
       >
         <WidgetReadsContext value={widget.reads}>
@@ -246,6 +257,7 @@ export const WidgetHost = ({
   definition,
   notices,
   shellScope,
+  source,
 }: {
   /** `header` hosts only the widgets the header band holds; omitted, every other widget. */
   readonly area?: "header";
@@ -254,6 +266,7 @@ export const WidgetHost = ({
   readonly notices?: readonly PageNotice[];
   /** The page's effective shell scope; none when the page declares none. */
   readonly shellScope?: PageScope;
+  readonly source: PageRecord["source"];
 }) => {
   const pageNotice = notices?.find((notice) => notice.field === "scope");
   const widgetNotices = notices?.filter((notice) => notice.field !== "scope");
@@ -263,6 +276,7 @@ export const WidgetHost = ({
   const page = {
     controls: registry.targets,
     primary: definition.primary_widget,
+    stored: source !== "default",
   };
   return (
     <ControlsTargetsContext value={registry}>

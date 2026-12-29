@@ -13,7 +13,6 @@ import {
   usePageCommands,
 } from "@/features/widget-frame";
 import { fillsScreen, hasHeaderArea, WidgetHost } from "@/features/widget-host";
-import { cn } from "@/lib/utils";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
@@ -121,13 +120,12 @@ export const StoredPage = ({
       title={
         entityTitle ? <ScopeTitle fallback={title} scope={scope} /> : title
       }
-      titleClassName={cn(
+      titleClassName={
         titleClassName ??
-          (ready && ready.source !== "default"
-            ? verbatimTitleClassName
-            : undefined),
-        entityTitle && "normal-case!",
-      )}
+        (ready && ready.source !== "default"
+          ? verbatimTitleClassName
+          : undefined)
+      }
       titleId={titleId}
       titleRef={titleRef}
       toolbar={
@@ -138,6 +136,7 @@ export const StoredPage = ({
             definition={ready.definition}
             notices={ready.notices}
             shellScope={shellScope}
+            source={ready.source}
           />
         ) : undefined
       }

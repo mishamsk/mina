@@ -193,7 +193,6 @@ export const AccountGroupSummary = ({
         <FqnPath
           value={prefix}
           ancestorClassName="text-[var(--frame-muted)]"
-          className="normal-case"
           leafClassName="text-[var(--frame-foreground)]"
         />
       }

@@ -119,6 +119,7 @@ export const StoredPageWidgets = ({
             definition={resource.definition}
             notices={resource.notices}
             shellScope={shellScope}
+            source={resource.source}
           />
         </WidgetDefaultsPendingContext>
       );

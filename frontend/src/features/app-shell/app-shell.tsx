@@ -361,8 +361,8 @@ const HouseholdNavigation = ({
               <p
                 key={index}
                 className={cn(
-                  "text-pixel px-2 pt-3 pb-1 text-xs break-words text-[var(--frame-muted)]",
-                  data.navigation.value && "normal-case",
+                  "font-heading px-2 pt-3 pb-1 text-xs font-bold break-words text-[var(--frame-muted)]",
+                  !data.navigation.value && "uppercase",
                 )}
               >
                 {item.label}
