@@ -37,11 +37,12 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
     };
 
     document.addEventListener("pointerdown", closeOnOutsidePointer);
-    document.addEventListener("keydown", closeOnEscape);
+    // The open note answers Escape before any panel open beside it, which listens on the document.
+    window.addEventListener("keydown", closeOnEscape, { capture: true });
 
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
-      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", closeOnEscape, { capture: true });
     };
   }, [open]);
 

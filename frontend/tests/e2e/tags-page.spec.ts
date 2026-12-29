@@ -86,6 +86,9 @@ test("editing a tag display label makes its row searchable", async ({
   const panel = page.getByRole("dialog", { name: "Edit tag" });
   await expect(panel).toBeFocused();
   await panel.getByLabel("Display label (optional)").fill(label);
+  await page.getByRole("button", { name: "Tags help" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("note")).toHaveCount(0);
   await panel.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Tag updated.")).toBeVisible();
