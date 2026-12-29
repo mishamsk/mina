@@ -271,14 +271,14 @@ test("a saved report shows exact cells and labeled series", async ({
     page.getByRole("cell", { name: "1,234,567,890.12345678" }),
   ).toBeVisible();
   const history = page.locator('[data-widget-id="history"]');
-  await expect(history.getByRole("application")).toBeVisible();
+  const chart = history.getByRole("application");
+  await expect(chart).toBeVisible();
   await expect(history.getByRole("heading")).toHaveCount(0);
   await expect(history.getByText("Visits")).toBeVisible();
-  const chart = history.getByRole("application");
   await chart.focus();
   const tooltip = history.getByRole("status").filter({ hasText: "Visits" });
   await expect(tooltip).toContainText("May 1, 2020");
-  await chart.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await expect(tooltip).toContainText("Jun 1, 2020");
   await expect(tooltip).toContainText("Visits · 2.75");
   await deletePage(page, id);

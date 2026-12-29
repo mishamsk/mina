@@ -124,12 +124,7 @@ const ReadyShell = () => {
     let attempts = 0;
     const focusPageHeading = () => {
       const activeElement = document.activeElement;
-      if (
-        activeElement instanceof HTMLElement &&
-        activeElement !== document.body
-      ) {
-        return;
-      }
+      if (activeElement && activeElement !== document.body) return;
       const heading = document.querySelector<HTMLElement>(
         "main h1[tabindex='-1']",
       );

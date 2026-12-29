@@ -187,6 +187,7 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 
 ### Keyboard
 
+- On startup the page heading takes focus only if nothing else has it.
 - Keyboard-complete tables: on eligible page entry, a populated table focuses its active row once without scrolling; app-navigation controls may hand focus to the entered table, while other controls and overlays retain it. Tables have one row Tab stop; up/down moves row focus, Home/End focuses the first/last row, and Tab reaches nested controls from the active row; in the transactions browser click, Enter, and Space open detail in browse mode and toggle selection in Edit mode; open detail, Edit-mode selection, dock editing, and eligible amount editing stay keyboard-driven — batch review sessions never need the mouse.
 - Action buttons with explicit shortcuts expose action plus context-accurate keys on pointer hover through the shared flat styled tooltip; focus alone never opens shortcut hints, native title tooltips are forbidden, and Enter/Space activation is not advertised as an action shortcut. Escape hints describe any picker/selection ladder rather than unconditional close.
 - Transaction save shortcuts use the physical Control key on every platform, including Mac, with no Command aliases; the mounted editor owns capture from input, button, tab, and outer-dialog focus, honors handled/composing events and unavailable/pending actions, and yields to help, confirmation, and nested editors. Help returns to the active editor and shows only launch-applicable draft/template actions.
