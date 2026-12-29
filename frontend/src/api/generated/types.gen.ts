@@ -3971,6 +3971,10 @@ export type GetSqlWidgetDataErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
 };
 
 export type GetSqlWidgetDataError = GetSqlWidgetDataErrors[keyof GetSqlWidgetDataErrors];
@@ -4064,6 +4068,10 @@ export type GetPageErrors = {
      * The route does not support the requested method.
      */
     405: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
 };
 
 export type GetPageError = GetPageErrors[keyof GetPageErrors];

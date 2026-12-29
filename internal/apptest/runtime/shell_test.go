@@ -13,7 +13,7 @@ import (
 )
 
 func TestShellChoices(t *testing.T) {
-	c := apptest.New(t)
+	c := apptest.NewWithUnreadablePage(t, "custom_review")
 	api, ctx := c.REST(), context.Background()
 	read := func() httpclient.ShellResponse {
 		r, err := api.GetShellWithResponse(ctx)

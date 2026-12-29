@@ -2210,7 +2210,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/pages/{page_id}",
 			Summary:     "Read a page definition.",
-			Description: "Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. `view=default` reads a built-in page's default even while it is overridden; custom pages have no default.",
+			Description: "Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. An unreadable stored definition returns 500 and can be replaced or deleted. `view=default` reads a built-in page's default even while it is overridden. Custom pages have no default.",
 			CLI:         CLIOperation{Area: "pages", Name: "get"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -2320,8 +2320,8 @@ func Operations() []Operation {
 			ID:          "getShell",
 			Method:      "GET",
 			Path:        "/api/shell",
-			Summary:     "Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
-			Description: "",
+			Summary:     "Read available pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.",
+			Description: "Unreadable stored pages are omitted and treated as missing for navigation, landing and role references.",
 			CLI:         CLIOperation{Area: "shell", Name: "get"},
 			Input:       InputDescriptor{},
 			Invoke:      invokeGetShell,
@@ -3114,7 +3114,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/pages",
 			Summary:     "List pages.",
-			Description: "Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.",
+			Description: "Lists readable built-ins in catalog order, then custom pages by case-folded title and ID. Unreadable stored pages, including overrides, are omitted. `source` says whether Mina's default, a stored override or a custom page is current.",
 			CLI:         CLIOperation{Area: "pages", Name: "list"},
 			Input:       InputDescriptor{},
 			Invoke:      invokeListPages,

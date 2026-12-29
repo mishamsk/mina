@@ -143,7 +143,9 @@ export const replaceHouseholdConfig = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+ * Read available pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+ *
+ * Unreadable stored pages are omitted and treated as missing for navigation, landing and role references.
  */
 export const getShell = <ThrowOnError extends boolean = false>(options?: Options<GetShellData, ThrowOnError>): RequestResult<GetShellResponses, GetShellErrors, ThrowOnError> => (options?.client ?? client).get<GetShellResponses, GetShellErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -250,7 +252,7 @@ export const replacePageRoles = <ThrowOnError extends boolean = false>(options: 
 /**
  * List pages.
  *
- * Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
+ * Lists readable built-ins in catalog order, then custom pages by case-folded title and ID. Unreadable stored pages, including overrides, are omitted. `source` says whether Mina's default, a stored override or a custom page is current.
  */
 export const listPages = <ThrowOnError extends boolean = false>(options?: Options<ListPagesData, ThrowOnError>): RequestResult<ListPagesResponses, ListPagesErrors, ThrowOnError> => (options?.client ?? client).get<ListPagesResponses, ListPagesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -312,7 +314,7 @@ export const deletePage = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Read a page definition.
  *
- * Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. `view=default` reads a built-in page's default even while it is overridden; custom pages have no default.
+ * Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. An unreadable stored definition returns 500 and can be replaced or deleted. `view=default` reads a built-in page's default even while it is overridden. Custom pages have no default.
  */
 export const getPage = <ThrowOnError extends boolean = false>(options: Options<GetPageData, ThrowOnError>): RequestResult<GetPageResponses, GetPageErrors, ThrowOnError> => (options.client ?? client).get<GetPageResponses, GetPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

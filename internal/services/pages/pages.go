@@ -161,7 +161,7 @@ func NewService(repo Repository, refs ReferenceCoordinator, clock Clock) *Servic
 	return &Service{slot: make(chan struct{}, 1), repo: repo, refs: refs, clock: clock}
 }
 
-// List returns each catalogued built-in once in catalog order, then custom pages by case-folded title and ID.
+// List returns readable built-ins in catalog order, then readable custom pages by case-folded title and ID.
 func (s *Service) List(ctx context.Context) ([]Summary, error) {
 	profiles, err := s.Profiles(ctx)
 	if err != nil {
@@ -217,7 +217,7 @@ func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, erro
 	}
 	page, err := (StoredPage{ID: id, Definition: document}).decode(s.clock.Now())
 	if err != nil {
-		return nil, fmt.Errorf("decode stored page %q: %w", id, err)
+		return nil, services.Internal("Cannot read stored page definition: " + err.Error())
 	}
 	return &page, nil
 }

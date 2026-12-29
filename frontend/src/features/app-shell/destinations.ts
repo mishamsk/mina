@@ -10,6 +10,7 @@ import type { EntityAnswer } from "@/features/ledger";
 import { entityLabel } from "@/features/page-scope";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
+  builtinPageTitles,
   exactPageAddress,
   pageAddress,
   pageRoutes,
@@ -128,9 +129,13 @@ export const resolveDestination = (
     (query.size ? (path.includes("?") ? "&" : "?") + query.toString() : "");
   const [pathname = "", fixed = ""] = address.split("?");
   const instance = resolvePage({ pathname, search: fixed });
-  const page =
-    exact ?? shell.pages.find((p) => p.id === instance.pageRead?.page_id);
-  if (!page) return missing;
+  const { pageRead } = instance;
+  const page = exact ?? shell.pages.find((p) => p.id === pageRead?.page_id);
+  const title =
+    pageRead?.view === "default"
+      ? builtinPageTitles.get(pageRead.page_id)
+      : page?.title;
+  if (!title) return missing;
   for (const named of entities) {
     const answer = answerEntity(named);
     if (answer.state === "gone")
@@ -147,10 +152,10 @@ export const resolveDestination = (
     pathLabel = entity?.entity_kind === "account" ? "full" : "compact";
   return {
     link: {
-      label: (known && entityLabelText(known)) ?? page.title,
+      label: (known && entityLabelText(known)) ?? title,
       accountPath: known?.account?.fqn,
       pathLabel,
-      customTitle: !!entity || page.source !== "default",
+      customTitle: !!entity || (!pageRead?.view && page?.source !== "default"),
       to,
       params: new URLSearchParams(fixed),
       instance,

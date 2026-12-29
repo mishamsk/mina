@@ -21954,6 +21954,7 @@ type GetPageResponse struct {
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
 }
 
 // Status returns HTTPResponse.Status
@@ -22023,6 +22024,7 @@ type GetSQLWidgetDataResponse struct {
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
 }
 
 // Status returns HTTPResponse.Status
@@ -29334,6 +29336,13 @@ func ParseGetPageResponse(rsp *http.Response) (*GetPageResponse, error) {
 		}
 		response.JSON405 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -29448,6 +29457,13 @@ func ParseGetSQLWidgetDataResponse(rsp *http.Response) (*GetSQLWidgetDataRespons
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

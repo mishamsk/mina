@@ -5,6 +5,26 @@ import type { ResolvedScope } from "./page-definition";
 export type PageRole = keyof PageRolesEffective;
 type EntityInput = Pick<PageUrlScope, "entity_kind" | "scope_kind">;
 
+export const builtinPageTitles = new Map<string, string>(
+  Object.entries({
+    overview: "Overview",
+    transactions: "Transactions",
+    recurring: "Recurring",
+    accounts: "Accounts",
+    categories: "Categories",
+    tags: "Tags",
+    members: "Members",
+    templates: "Templates",
+    account: "Account",
+    account_group: "Account group",
+    category: "Category",
+    category_group: "Category",
+    tag: "Tag",
+    tag_group: "Tag",
+    member: "Member",
+  } satisfies Record<PageRole, string>),
+);
+
 export interface PageRoute {
   readonly role: PageRole;
   readonly path: string;

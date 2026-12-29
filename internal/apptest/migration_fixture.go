@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mishamsk/mina/internal/runtime"
@@ -14,6 +15,31 @@ import (
 
 //go:embed testdata/migrations/*.duckdb.gz
 var migrationFixtures embed.FS
+
+// NewWithUnreadablePage opens an encrypted fixture containing a stored document that page PUT rejects.
+func NewWithUnreadablePage(t *testing.T, id string) *Client {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "pages.duckdb")
+	const key = "page-fixture-key"
+	options := []Option{WithDatabasePath(path), WithAccountingSchema("main"), WithDatabaseEncryptionKey(key)}
+	New(t, options...).Close()
+	process, err := OpenProcessDB(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = process.Close() }()
+	attach := "ATTACH '" + strings.ReplaceAll(path, "'", "''") + "' AS fixture (ENCRYPTION_KEY '" + key + "')"
+	if _, err := process.db.ExecContext(t.Context(), attach); err != nil {
+		t.Fatal("cannot attach encrypted page fixture")
+	}
+	if _, err := process.db.ExecContext(t.Context(), `INSERT INTO fixture.main.page VALUES (?, '{}')`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := process.db.ExecContext(t.Context(), "DETACH fixture"); err != nil {
+		t.Fatal(err)
+	}
+	return New(t, options...)
+}
 
 // NewFromMigrationFixture creates an in-process client after upgrading and fully validating an archived database from schemaVersion.
 func NewFromMigrationFixture(t *testing.T, schemaVersion int) *Client {
