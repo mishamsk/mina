@@ -1419,6 +1419,7 @@
     }
 
     .transaction-detail-records-table .detail-records-amount-column {
+      width: 100%;
       text-align: left;
     }
 
@@ -1436,6 +1437,7 @@
     }
 
     .transaction-detail-records-table .detail-records-account-column {
+      width: 100%;
       padding-left: 2.25rem !important;
     }
 
