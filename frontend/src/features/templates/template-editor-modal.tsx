@@ -608,10 +608,10 @@ export const TemplateEditorModal = ({
             ref={contentRef}
             className={`bg-card fixed inset-0 z-[70] flex h-dvh w-screen flex-col overflow-hidden border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)] outline-none sm:top-1/2 sm:left-1/2 sm:h-[calc(100dvh-32px)] sm:w-[calc(100vw-32px)] sm:-translate-x-1/2 sm:-translate-y-1/2 lg:h-[calc(100dvh-48px)] lg:w-[calc(100vw-64px)] xl:h-[calc(100dvh-64px)] xl:w-[min(1200px,calc(100vw-96px))] ${
               attentionFlash
-                ? "motion-safe:animate-[entry-attention-flash_120ms_steps(2)]"
+                ? "data-[state=open]:motion-safe:animate-[entry-attention-flash_120ms_steps(2)]"
                 : entranceFinished
                   ? ""
-                  : "motion-safe:animate-[entry-stage-in_120ms_steps(2)]"
+                  : "data-[state=open]:motion-safe:animate-[entry-stage-in_120ms_steps(2)]"
             }`}
             aria-describedby={undefined}
             onCloseAutoFocus={(event) => {
