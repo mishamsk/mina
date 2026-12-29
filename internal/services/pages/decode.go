@@ -102,11 +102,8 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err != nil {
 		return decodedPage{}, err
 	}
-	if !slices.Contains(builtinPageIDs, *id) && !customPageIDPattern.MatchString(*id) {
+	if !catalogued(*id) && !customPageIDPattern.MatchString(*id) {
 		return decodedPage{}, invalid("id", "must be a built-in page ID or match ^custom_[a-z][a-z0-9_]*$")
-	}
-	if slices.Contains(builtinPageIDs, *id) && !catalogued(*id) {
-		return decodedPage{}, invalid("id", fmt.Sprintf("page %q does not accept a stored definition", *id))
 	}
 	title, err := root.plainText("title")
 	if err != nil {

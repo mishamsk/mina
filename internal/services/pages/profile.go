@@ -53,7 +53,7 @@ func (s *Service) Profiles(ctx context.Context) ([]Profile, error) {
 		}
 	}
 	result := []Profile{}
-	for _, id := range catalog() {
+	for _, id := range builtinPageIDs {
 		profile, ok := overrides[id]
 		if !ok {
 			if profile, _, err = s.DefaultProfile(id); err != nil {
