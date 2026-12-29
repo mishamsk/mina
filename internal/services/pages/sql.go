@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -76,18 +75,14 @@ type SQLResult struct {
 
 // SQLData runs only the selected widget from the current stored definition.
 func (s *Service) SQLData(ctx context.Context, pageID, widgetID string) (SQLResult, error) {
-	record, err := s.Get(ctx, pageID, false)
+	page, err := s.loadStored(ctx, pageID)
 	if err != nil {
 		return SQLResult{}, err
 	}
-	if record.Source != SourceDefault {
-		for _, w := range record.Definition.Widgets {
-			if w.ID == widgetID && w.Kind == "sql" {
-				var c SQLConfig
-				if err := json.Unmarshal(w.Config, &c); err != nil {
-					return SQLResult{}, err
-				}
-				return s.run(ctx, c)
+	if page != nil {
+		for index, config := range page.configs {
+			if sql, ok := config.(SQLConfig); ok && page.Widgets[index].ID == widgetID {
+				return s.run(ctx, sql)
 			}
 		}
 	}

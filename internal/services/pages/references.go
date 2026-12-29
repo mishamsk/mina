@@ -39,6 +39,7 @@ const (
 // reference is one entity a scope or widget configuration names: by ID, by exact name or FQN, or by an FQN path
 // matched at or under. Negated references sit under a filter's not.
 type reference struct {
+	widget  int
 	field   string
 	kind    referenceKind
 	id      int64
@@ -110,27 +111,36 @@ func scopeReference(scope *Scope, field string) *reference {
 	}
 }
 
-// problems checks the page scope, then each widget's binding and configuration, against one read of stored entities.
-func (p decodedPage) problems(refs References) []problem {
-	result := []problem{}
-	seen := make(map[problem]bool)
-	add := func(widget int, field string, ref reference) {
-		message, ok := refs.check(ref)
-		issue := problem{widget: widget, field: field, message: message}
-		if !ok && !seen[issue] {
-			seen[issue] = true
-			result = append(result, issue)
-		}
-	}
+// references lists the page scope (widget -1), then each widget's binding and configuration in validation order.
+func (p decodedPage) references() []reference {
+	var result []reference
 	if ref := scopeReference(p.Scope, "scope"); ref != nil {
-		add(-1, ref.field, *ref)
+		ref.widget = -1
+		result = append(result, *ref)
 	}
 	for index, config := range p.configs {
 		if ref := scopeReference(p.Widgets[index].Scope, "scope"); ref != nil {
-			add(index, ref.field, *ref)
+			ref.widget = index
+			result = append(result, *ref)
 		}
 		for _, ref := range config.references() {
-			add(index, "config."+ref.field, ref)
+			ref.widget = index
+			ref.field = "config." + ref.field
+			result = append(result, ref)
+		}
+	}
+	return result
+}
+
+func (r References) problems(named []reference) []problem {
+	var result []problem
+	seen := make(map[problem]bool)
+	for _, ref := range named {
+		message, ok := r.check(ref)
+		issue := problem{widget: ref.widget, field: ref.field, message: message}
+		if !ok && !seen[issue] {
+			seen[issue] = true
+			result = append(result, issue)
 		}
 	}
 	return result
