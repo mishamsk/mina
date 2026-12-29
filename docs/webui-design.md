@@ -125,7 +125,7 @@ Rules every theme must satisfy:
 
 ## Domain Display Rules
 
-Canonical rendering rules; every screen uses these so the product reads as one system.
+Every screen uses these rules. Labels, tooltips and accessible names use entity names or `Missing <kind>` and never show entity IDs.
 
 ### Amounts and currency
 
@@ -219,7 +219,7 @@ Canonical rendering rules; every screen uses these so the product reads as one s
 - In a table with a filter bar, a filter expression outside the row-and-chip subset, including an explicitly empty expression, renders its source in a read-only Advanced state with Clear, entity-ID literals shown by name; the browser never rewrites the expression, and Clear is its only filter mutation. Grouped chips mark each hidden value individually, and browser history closes an open editor when it restores a different source expression.
 - The recurring-definition filter offers any-of and none-of operators. A chip for a definition ID shows its FQN. The existing-definition editor offers a keyboard-accessible View transactions link to this scope in the shared browser; navigation closes the editor after confirming discard when its draft is dirty.
 - Entity-ID literals remain stable ID values in URL state and chip edits. A resolved literal reads exactly as the same entity written by name; an unresolved literal reads `Missing <kind>` and remains removable without becoming an error solely because lookup data has no match.
-- Committed Account, Category, and Tag leaf filter chips show the exact FQN first and append a differing effective display title in muted parentheses while preserving the exact serialized filter identity; hierarchy-group scopes remain FQN-first.
+- Committed Account, Category, and Tag leaf filter chips show the exact FQN first and append a differing effective display title in muted parentheses while preserving the exact serialized filter identity; their tooltips show only the FQNs. Hierarchy-group scopes remain FQN-first.
 - The record-currency filter offers active-account currencies as checkboxes and datalist suggestions plus free entry for another code. Enter or Add submits a typed code; fiat and the `C::` prefix normalize to uppercase while crypto token case is preserved. Invalid shapes remain in the editor with an inline error, and Esc dismisses open native suggestions before closing the filter popover.
 - While the filter bar is open, the Filter toggle renders as an X (close) icon button; activating it dismisses the bar and clears the expression-backed filter, whether rendered as chips or as Advanced. Standing toolbar controls — search and the class popover — are unaffected by the X and clear only through their own affordances.
 - A table's filter bar opens automatically when its view loads with, or gains, any expression-backed filter, including an Advanced expression from a deep link.

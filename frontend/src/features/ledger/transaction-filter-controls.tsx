@@ -2001,9 +2001,7 @@ export const TransactionFilterControls = ({
       const description = valuePresentationText(value);
       return value.hidden ? `${description} (hidden)` : description;
     });
-    const describedTooltips = values.map((value) =>
-      value.hidden ? `${value.tooltip} (hidden)` : value.tooltip,
-    );
+    const tooltip = values.map((value) => value.tooltip).join(", ");
     const label = `${dimension.label} ${describedValues.join(", ")}`;
     const labelSuffix = ` · ${modeLabel(chip.mode).toLowerCase()}`;
     return {
@@ -2022,7 +2020,10 @@ export const TransactionFilterControls = ({
         </>
       ),
       labelSuffix,
-      tooltip: `${dimension.label} ${describedTooltips.join(", ")}${labelSuffix}`,
+      tooltip:
+        chip.field in entityDimensionLabels
+          ? tooltip
+          : `${dimension.label} ${tooltip}${labelSuffix}`,
     };
   };
 

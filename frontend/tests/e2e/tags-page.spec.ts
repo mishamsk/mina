@@ -107,13 +107,24 @@ test("moving a tag group refreshes a stable-ID transaction filter", async ({
   ]);
   const filter = `tag:#${filteredTag.tag_id}`;
 
-  await page.goto(`/transactions?filter=${encodeURIComponent(filter)}`);
-  await expect(
-    page.getByRole("button", {
-      exact: true,
-      name: `Edit Tag ${sourceLeafFqn} · any of`,
-    }),
-  ).toBeVisible();
+  await page.goto(
+    `/transactions?filter=${encodeURIComponent(filter + " or tag:#99999999")}`,
+  );
+  await page
+    .getByRole("button", {
+      name: `Edit Tag ${sourceLeafFqn}, Missing tag · any of`,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Remove Missing tag", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const chip = page.getByRole("button", {
+    exact: true,
+    name: `Edit Tag ${sourceLeafFqn} · any of`,
+  });
+  await chip.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(sourceLeafFqn);
 
   await page
     .getByLabel("Primary")

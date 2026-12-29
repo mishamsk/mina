@@ -241,6 +241,9 @@ test("editing a transaction updates its visible detail", async ({
   const detail = page.getByTestId("transaction-detail-panel");
   await detail.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Transaction editor" });
+  await expect(
+    editor.getByText("Replacing transaction", { exact: true }),
+  ).toBeVisible();
   await editor.getByLabel("Memo").fill(updatedMemo);
   const update = editor.getByRole("button", { name: "Update transaction" });
   await update.hover();
