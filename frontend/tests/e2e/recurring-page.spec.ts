@@ -124,6 +124,11 @@ test("recurring definition row actions stay reachable across widths", async ({
   await expect(editButton).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 900 });
+  for (const text of ["Active", "Mortgage", "Every 1 month"]) {
+    await expect(
+      row.getByText(text, { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
+  }
   const overflow = row.getByRole("button", { name: "More row actions" });
   await expect(overflow).toBeVisible();
   await overflow.click();

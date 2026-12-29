@@ -31,6 +31,7 @@
 - Definition records normalize fiat codes and the `C::` prefix to uppercase while preserving the case-sensitive crypto token suffix.
 - Definition actions and confirmations return focus through [overlay-focus](../overlay-focus/PACKAGE.md). The editor is an outside-close safe overlay for its source detail panel that lets an open confirmation dialog or compact toolbar sheet handle Escape first and clears the compact app toolbar.
 - Definition rows use the definition ID as their `data-focus-row` key. Only the editable list sets `id="definition-<id>"` for backlinks.
+- The table and its skeleton share one set of row and cell classes, whose container query on the table's own width turns each row into [two tiers](../../../../docs/webui-design.md#recurring-transactions-and-definitions) of the same cells.
 - The definitions table relinquishes its sticky internal viewport in the compact shell and grows with the document; its widget toolbar moves through the shared Controls surface.
 
 ## Boundaries
