@@ -41,6 +41,7 @@ import {
   TransactionsCaption,
   useReadOnlyTransactions,
 } from "./report-preview";
+import { TransactionTableSkeleton } from "./transaction-browser";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
 
 const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
@@ -224,7 +225,11 @@ const TransactionsPreview = ({
         />
       ) : null}
       {!transactions || !lookups ? (
-        notice || preview.errorMessage || preview.filterError ? null : (
+        notice ||
+        preview.errorMessage ||
+        preview.filterError ? null : config.style === "table" ? (
+          <TransactionTableSkeleton rows={limit} />
+        ) : (
           <RecentSkeleton limit={limit} />
         )
       ) : (

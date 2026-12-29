@@ -44,7 +44,10 @@ export const PeriodControlWidget = ({
             }
           />
         ) : history.errorMessage ? null : (
-          <Skeleton aria-label="Loading period" className="h-12" />
+          <Skeleton
+            aria-label="Loading period"
+            className="h-[108px] @xl:h-12"
+          />
         )}
         {history.errorMessage ? (
           <div

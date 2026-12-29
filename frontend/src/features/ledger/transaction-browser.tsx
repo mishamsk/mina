@@ -275,21 +275,39 @@ const EmptyStateSprite = () => (
   </svg>
 );
 
-const LoadingRows = () => (
-  <div className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]">
-    {Array.from({ length: 6 }).map((_, index) => (
+/** The transactions table before its first rows; only a table with row actions reserves their column. */
+export const TransactionTableSkeleton = ({
+  actions = false,
+  rows,
+}: {
+  readonly actions?: boolean;
+  readonly rows: number;
+}) => (
+  <div
+    aria-label="Loading transactions"
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+  >
+    <div className="h-[34px] border-b-2 border-[var(--border-ink)] bg-[var(--table-header)]" />
+    {Array.from({ length: rows }).map((_, index) => (
       <div
         key={index}
-        className="transaction-loading-row grid grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr_5fr] gap-3 border-b border-[var(--hairline)] p-3 last:border-b-0"
+        className={cn(
+          "transaction-loading-row grid border-b border-[var(--hairline)] last:border-b-0 sm:gap-3 sm:p-3",
+          actions
+            ? "sm:grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr_5fr]"
+            : "transaction-loading-row--preview sm:grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr]",
+        )}
       >
-        <Skeleton className="transaction-loading-class h-6" />
-        <Skeleton className="transaction-loading-date h-6" />
-        <Skeleton className="transaction-loading-description h-6" />
-        <Skeleton className="transaction-loading-category h-6" />
-        <Skeleton className="transaction-loading-tags h-6" />
-        <Skeleton className="transaction-loading-member h-6" />
-        <Skeleton className="transaction-loading-amount h-6" />
-        <Skeleton className="transaction-loading-actions h-6" />
+        <Skeleton className="transaction-loading-class h-7" />
+        <Skeleton className="transaction-loading-date h-7" />
+        <Skeleton className="transaction-loading-description h-7" />
+        <Skeleton className="transaction-loading-category h-7" />
+        <Skeleton className="transaction-loading-tags h-7" />
+        <Skeleton className="transaction-loading-member h-7" />
+        <Skeleton className="transaction-loading-amount h-7" />
+        {actions ? (
+          <Skeleton className="transaction-loading-actions h-7" />
+        ) : null}
       </div>
     ))}
   </div>
@@ -1742,7 +1760,7 @@ export const TransactionBrowser = ({
         paged={Boolean(paging)}
       >
         <div className={cn(scrollerClassName)}>
-          <LoadingRows />
+          <TransactionTableSkeleton actions={Boolean(editor)} rows={6} />
         </div>
       </BrowserFrame>
     );
