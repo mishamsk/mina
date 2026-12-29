@@ -42,13 +42,13 @@ export const clearEditor = (id: string) => {
     );
 };
 
-/** Every launch, from a control or the address, asks first; a refusal focuses the open editor. Relaunching the open editor follows its own draft rules unless `relaunch` is false. */
+/** Every launch, from a control or the address, asks first; a refusal focuses the open editor. Relaunching the open editor follows its own draft rules, unless it is saving or `relaunch` is false. */
 export const canLaunchEditor = (
   id: string,
   { relaunch = true }: { readonly relaunch?: boolean } = {},
 ): boolean => {
   const { editor } = getEditorGuardSnapshot();
-  if (!editor || (relaunch && editor.id === id)) return true;
+  if (!editor || (relaunch && editor.id === id && !editor.saving)) return true;
   // Let a closing palette or row menu finish restoring focus first.
   window.requestAnimationFrame(() => editor.focus());
   return false;
