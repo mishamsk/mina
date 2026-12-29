@@ -101,6 +101,16 @@ test("transactions search narrows the visible rows and updates the URL", async (
   });
   await expect(targetRow).toBeVisible();
   await expect(nonmatchRow).toBeHidden();
+
+  await page
+    .getByRole("searchbox", { name: "Search" })
+    .fill(`${search} missing`);
+  await expect(
+    page.getByRole("heading", { name: "No matching transactions" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
+  await expect(page.getByTestId("transactions-table-scroll")).toBeVisible();
 });
 
 test("transactions class control narrows and restores visible rows", async ({

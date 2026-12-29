@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { WidgetControls } from "@/features/widget-url";
 import {
   addTransactionFilterMembership,
+  emptyTransactionFilters,
   type TransactionFilters,
 } from "@/models/transaction-filters";
 import type {
@@ -146,6 +147,10 @@ export const useTransactionListUrl = (
       clear: () => {
         const { classes, search } = currentFilters();
         if (canChange()) updateFilters({ classes, search });
+      },
+      /** Clears the expression, the search and the classes, keeping the sort. */
+      clearAll: () => {
+        if (canChange()) updateFilters(emptyTransactionFilters);
       },
       onSortChange: (field: TransactionSort) => setSort(field, sortDirection),
       onSortDirectionChange: (direction: TransactionSortDirection) =>

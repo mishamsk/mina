@@ -5,7 +5,6 @@ import {
   Close,
   Copy,
   Pencil,
-  Plus,
   Reload,
   Repeat,
   Scissors,
@@ -134,7 +133,16 @@ import {
 } from "./transaction-row-focus";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
+/** What stands in for the rows of a list that has none. */
+export interface EmptyTransactions {
+  readonly heading: string;
+  readonly explanation: string;
+  readonly action?: ReactNode;
+}
+
 interface TransactionBrowserProps {
+  /** A table that never shows without rows passes none. */
+  readonly empty?: EmptyTransactions;
   readonly amountDisplayMode: TransactionAmountDisplayMode;
   readonly dateJumpAnchor?: { readonly date: string };
   readonly errorMessage?: string | undefined;
@@ -182,7 +190,6 @@ interface TransactionBrowserProps {
       action: "cancel" | "restore",
     ) => Promise<void>;
     readonly onClearSelection: () => void;
-    readonly onNewTransaction?: (opener: HTMLElement) => void;
     readonly onDeleteTransaction: (transaction: Transaction) => Promise<void>;
     readonly onDismissExpectedTransaction: (
       transaction: Transaction,
@@ -261,6 +268,11 @@ const dateJumpTargetTransaction = (
   transactions.find(
     (transaction) => transaction.initiated_date <= anchorDate,
   ) ?? transactions.at(-1);
+
+const pastEnd: EmptyTransactions = {
+  heading: "No transactions on this page",
+  explanation: "This page is past the end of the list.",
+};
 
 const EmptyStateSprite = () => (
   <svg
@@ -695,6 +707,7 @@ const transactionEditShortcuts: ShortcutGroup = {
 export const TransactionBrowser = ({
   amountDisplayMode,
   dateJumpAnchor,
+  empty,
   errorMessage,
   filterError,
   loading,
@@ -719,7 +732,6 @@ export const TransactionBrowser = ({
     onDeferRecurringProjection,
     onChangeTransactionLifecycle,
     onClearSelection,
-    onNewTransaction,
     onDeleteTransaction,
     onDismissExpectedTransaction,
     onLoadRecurringDefinitionForProjection,
@@ -1788,9 +1800,10 @@ export const TransactionBrowser = ({
   }
 
   if (visibleTransactions.length === 0) {
+    const shown = page > 1 && totalCount ? pastEnd : empty;
     return (
       <BrowserFrame
-        {...(onNewTransaction ? undefined : noRowsRestoreTarget)}
+        {...(shown?.action ? undefined : noRowsRestoreTarget)}
         ref={rootRef}
         dock={editDockSurface}
         paged={Boolean(paging)}
@@ -1810,31 +1823,11 @@ export const TransactionBrowser = ({
           )}
         >
           <EmptyStateSprite />
-          <h2 className="text-pixel mt-4 text-base">No transactions</h2>
+          <h2 className="text-pixel mt-4 text-base">{shown?.heading}</h2>
           <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm">
-            Transaction lines appear here after activity is created or demo data
-            is seeded.
+            {shown?.explanation}
           </p>
-          {onNewTransaction ? (
-            <Tooltip
-              asChild
-              hoverOnly
-              label="New transaction · n (outside text fields and overlays)"
-            >
-              <Button
-                type="button"
-                className="mt-5"
-                data-transaction-empty-action
-                data-widget-restore-target
-                onClick={(event) => {
-                  onNewTransaction(event.currentTarget);
-                }}
-              >
-                <Plus aria-hidden="true" />
-                New transaction
-              </Button>
-            </Tooltip>
-          ) : null}
+          {shown?.action ? <div className="mt-5">{shown.action}</div> : null}
         </div>
         {/* A reread can leave a later page past the end; Previous still leads back. */}
         {page > 1 ? paginationFooter : null}
