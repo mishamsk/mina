@@ -269,7 +269,9 @@ const RecurringDefinitionsSkeleton = ({
         >
           {cells.map(([name, className]) => (
             <div key={name} className={className}>
-              <Skeleton className="h-5 min-w-14" />
+              <Skeleton
+                className={cn("h-5", name !== "actions" && "min-w-14")}
+              />
             </div>
           ))}
         </div>
