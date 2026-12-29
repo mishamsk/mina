@@ -396,7 +396,10 @@ test("a selected report keeps its cards while filtering the chart and restores t
   await expect(selection).toContainText("Net spend · Expenses only");
   await page.mouse.move(0, 0);
   await expect(selection).toBeHidden();
+  await indicator.hover();
+  await expect(selection).toBeVisible();
   await indicator.press("Enter");
+  await expect(selection).toBeFocused();
   await expect(
     selection.getByRole("list", { name: "Included Categories" }),
   ).toHaveText("Housing:* (entire group)");
