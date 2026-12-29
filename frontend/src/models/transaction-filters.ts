@@ -447,7 +447,7 @@ const serializeTransactionFilterExpression = (
 
 type FilterToken =
   | { readonly kind: "and" | "or" | "not" | "lparen" | "rparen" }
-  | { readonly kind: "word"; readonly text: string };
+  | { readonly kind: "word"; readonly start: number; readonly text: string };
 
 // Match the transaction DSL lexer. Other spaces can be part of an unquoted name.
 const trimFilterBoundary = (text: string) =>
@@ -495,7 +495,7 @@ const tokenizeFilterExpression = (
       if (keyword === "and" || keyword === "or" || keyword === "not") {
         tokens.push({ kind: keyword });
       } else {
-        tokens.push({ kind: "word", text: word });
+        tokens.push({ kind: "word", start, text: word });
       }
       position = fieldEnd;
       continue;
@@ -537,7 +537,7 @@ const tokenizeFilterExpression = (
     if (keyword === "and" || keyword === "or" || keyword === "not") {
       tokens.push({ kind: keyword });
     } else {
-      tokens.push({ kind: "word", text: word });
+      tokens.push({ kind: "word", start, text: word });
     }
   }
   return tokens;
@@ -582,6 +582,26 @@ const splitFilterTerm = (
   }
   return undefined;
 };
+
+const isEntityLiteral = (field: string, operator: string, rawValue: string) =>
+  operator === ":" &&
+  entityMembershipFields.has(field as TransactionFilterMembershipField) &&
+  rawValue.startsWith("#");
+
+/** Offset only the literal, so the display can keep the surrounding source verbatim. */
+export const filterEntityLiterals = (source: string) =>
+  (tokenizeFilterExpression(source) ?? []).flatMap((token) => {
+    if (token.kind !== "word") return [];
+    const split = splitFilterTerm(token.text);
+    if (!split || !isEntityLiteral(split.field, split.operator, split.rawValue))
+      return [];
+    const { field, rawValue } = split;
+    const start = token.start + token.text.indexOf(rawValue);
+    return [{ field, rawValue, start }];
+  });
+
+export const quotedFilterName = (field: string, name: string) =>
+  `"${escapedFilterValue(name, field !== "member")}"`;
 
 const decodeFilterValue = (rawValue: string): string | undefined => {
   const wrapped = rawValue.startsWith('"') && rawValue.endsWith('"');
@@ -702,12 +722,7 @@ const parseTransactionFilterExpression = (
           split.operator,
           value,
           scoped,
-          split.operator === ":" &&
-            entityMembershipFields.has(
-              split.field as TransactionFilterMembershipField,
-            ) &&
-            !quoted &&
-            split.rawValue.startsWith("#"),
+          isEntityLiteral(split.field, split.operator, split.rawValue),
         );
   };
   const expression = parseOr(0);

@@ -28,7 +28,7 @@ test("Markdown notes and a divider sit beside data widgets and stack on a phone"
               "",
               "Keep *groceries* under budget: Groceries-household-reconciliation-checklist-without-spaces.",
               "",
-              `- Review [food spending](/transactions?filter=${encodeURIComponent(filter)})`,
+              `- Review [food spending](/transactions?filter=${encodeURIComponent(filter)} "View transactions")`,
               "- Pay the card",
               "",
               rawHTML,
@@ -65,7 +65,14 @@ test("Markdown notes and a divider sit beside data widgets and stack on a phone"
   await expect(
     page.locator('[data-widget-id="rule"]').getByRole("separator"),
   ).toBeVisible();
-  await page.getByRole("link", { name: "food spending" }).click();
+  const spending = page.getByRole("link", { name: "food spending" });
+  await spending.focus();
+  await expect(page.getByRole("tooltip")).toHaveText("View transactions");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("region", { name: "Markdown table" }),
+  ).toBeFocused();
+  await spending.click();
   await expect(page).toHaveURL(
     `/transactions?filter=${encodeURIComponent(filter)}`,
   );

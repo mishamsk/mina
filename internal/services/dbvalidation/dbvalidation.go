@@ -34,7 +34,7 @@ const (
 
 // Finding is one database validation finding.
 type Finding struct {
-	// ShellField identifies a page reference that is missing or cannot serve its field, without exposing the authored ID at startup.
+	// ShellField names the field with a page, entity or input problem so startup can report it without exposing authored values.
 	ShellField string
 	Severity   Severity
 	Layer      string

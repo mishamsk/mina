@@ -51,9 +51,10 @@ type reference struct {
 // problem is one reference that does not resolve, in the page scope (widget -1) or in a widget's binding or
 // configuration; field is relative to the page or widget, such as scope.path or config.filter.
 type problem struct {
-	widget  int
-	field   string
-	message string
+	widget    int
+	field     string
+	message   string
+	reference string
 }
 
 // path is the problem's indexed field in the page document.
@@ -111,6 +112,27 @@ func scopeReference(scope *Scope, field string) *reference {
 	}
 }
 
+func (ref reference) canMatchAll() bool {
+	return ref.negated && (ref.scoped || ref.id > 0)
+}
+
+// describe is the reference as a person reads it, without its ID.
+func (ref reference) describe() string {
+	var entity string
+	switch {
+	case ref.id > 0:
+		entity = fmt.Sprintf("a missing %s.", ref.kind)
+	case ref.scoped:
+		entity = fmt.Sprintf("the missing %s group “%s”.", ref.kind, ref.name)
+	default:
+		entity = fmt.Sprintf("the missing %s “%s”.", ref.kind, ref.name)
+	}
+	if ref.canMatchAll() {
+		entity += " This condition can match every transaction."
+	}
+	return entity
+}
+
 // references lists the page scope (widget -1), then each widget's binding and configuration in validation order.
 func (p decodedPage) references() []reference {
 	var result []reference
@@ -137,8 +159,11 @@ func (r References) problems(named []reference) []problem {
 	seen := make(map[problem]bool)
 	for _, ref := range named {
 		message, ok := r.check(ref)
-		issue := problem{widget: ref.widget, field: ref.field, message: message}
-		if !ok && !seen[issue] {
+		if ok {
+			continue
+		}
+		issue := problem{widget: ref.widget, field: ref.field, message: message, reference: ref.describe()}
+		if !seen[issue] {
 			seen[issue] = true
 			result = append(result, issue)
 		}
@@ -153,12 +178,12 @@ func (p decodedPage) notices(problems []problem) []Notice {
 	for _, issue := range problems {
 		if issue.widget >= 0 {
 			field := strings.TrimPrefix(issue.field, "config.")
-			notices = append(notices, Notice{WidgetID: p.Widgets[issue.widget].ID, Field: field, Message: issue.message})
+			notices = append(notices, Notice{WidgetID: p.Widgets[issue.widget].ID, Field: field, Message: issue.message, Reference: issue.reference})
 			continue
 		}
 		for _, widget := range p.Widgets {
 			if widget.Scope != nil && widget.Scope.Source == scopeSourceShell {
-				notices = append(notices, Notice{WidgetID: widget.ID, Field: "scope", Message: issue.message})
+				notices = append(notices, Notice{WidgetID: widget.ID, Field: "scope", Message: issue.message, Reference: issue.reference})
 			}
 		}
 	}
@@ -223,7 +248,7 @@ func (r References) check(ref reference) (string, bool) {
 		}
 		message = fmt.Sprintf("%s %q is not active", ref.kind, ref.name)
 	}
-	if ref.negated && (ref.scoped || ref.id > 0) {
+	if ref.canMatchAll() {
 		message += "; under not, the filter can match every row"
 	}
 	return message, false

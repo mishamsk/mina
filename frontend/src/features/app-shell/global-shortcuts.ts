@@ -1,8 +1,9 @@
 import { resolveShortcutWidget, widgetIdFor } from "@/features/overlay-focus";
 import { getEditorGuardSnapshot, type ShortcutGroup } from "@/store";
 
+/** A popover shown only while the pointer rests on its trigger is a hint, not an overlay. */
 export const modalOverlaySelector =
-  "[role='alertdialog'], [role='dialog'][aria-modal='true'], [data-global-shortcut-blocking-overlay], [data-recurring-definition-editor], [data-page-help-content], [data-slot='popover-content'], [data-slot='select-content'][data-state='open']";
+  "[role='alertdialog'], [role='dialog'][aria-modal='true'], [data-global-shortcut-blocking-overlay], [data-recurring-definition-editor], [data-page-help-content], [data-slot='popover-content']:not([data-hover-preview]), [data-slot='select-content'][data-state='open']";
 
 export const isVisibleOverlay = (element: Element): boolean =>
   element instanceof HTMLElement && element.getClientRects().length > 0;

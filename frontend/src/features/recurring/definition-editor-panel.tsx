@@ -335,16 +335,6 @@ export const DefinitionEditorPanel = ({
     };
   }, [closeEditor, saving]);
 
-  const categoryFqnById = useMemo(
-    () =>
-      new Map(
-        (lookups.snapshot?.categories ?? []).map((category) => [
-          category.category_id,
-          category.fqn,
-        ]),
-      ),
-    [lookups.snapshot],
-  );
   const [accountPickerOptionsById, setAccountPickerOptionsById] = useState(
     new Map<number, EntityOption>(),
   );
@@ -383,6 +373,9 @@ export const DefinitionEditorPanel = ({
     loadCategoryOptionsByIds,
     !lookups.snapshot && !lookups.errorMessage,
   );
+  const categoryName = (id: number) =>
+    categoryOptions.find((option) => option.id === id)?.searchLabel ??
+    "Missing category";
   const memberOptions = useResolvedEntityOptions(
     draft.records.flatMap((row) =>
       row.memberId === undefined ? [] : [row.memberId],
@@ -680,7 +673,7 @@ export const DefinitionEditorPanel = ({
             {generalError}
           </p>
         ) : null}
-        <div className="grid gap-4">
+        <div className="grid gap-4 [&_input]:min-w-0">
           <label className="grid gap-1 font-mono text-sm">
             Definition FQN
             <input
@@ -690,7 +683,7 @@ export const DefinitionEditorPanel = ({
             />
           </label>
           <FieldError message={errors.fqn} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 font-mono text-sm">
               Schedule
               <select
@@ -917,15 +910,11 @@ export const DefinitionEditorPanel = ({
                           <div className="border-input flex min-h-9 items-center justify-between gap-2 border px-2">
                             <Tooltip
                               className="min-w-0"
-                              label={
-                                categoryFqnById.get(row.categoryId) ??
-                                `Category ${row.categoryId}`
-                              }
+                              label={categoryName(row.categoryId)}
                               triggerLabel="Show full category path"
                             >
                               <span className="block min-w-0 truncate">
-                                {categoryFqnById.get(row.categoryId) ??
-                                  `Category ${row.categoryId}`}
+                                {categoryName(row.categoryId)}
                               </span>
                             </Tooltip>
                             <Button

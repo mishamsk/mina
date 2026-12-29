@@ -70,11 +70,28 @@ test("keyboard help shows route shortcuts, restores focus, and respects entry co
   await expect(input).toHaveValue("?");
   await expect(dialog).toBeHidden();
   await input.fill("");
+  await page.getByRole("button", { name: "Transactions help" }).click();
+  await page.getByRole("button", { name: /^Class:/ }).press("Enter");
+  const classes = page.getByRole("dialog", { name: "Transaction classes" });
+  await expect(classes).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(classes).toBeHidden();
+  await expect(page.getByRole("note")).toBeVisible();
+  const newTransaction = page
+    .locator("header")
+    .getByRole("button", { name: "New transaction", exact: true });
+  await newTransaction.press("Enter");
+  const entry = page.getByTestId("transaction-entry-modal");
+  await expect(entry).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeHidden();
+  await expect(page.getByRole("note")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("note")).toBeHidden();
   await page
     .getByRole("heading", { name: "Transactions", exact: true })
     .focus();
   await page.keyboard.press("n");
-  const entry = page.getByTestId("transaction-entry-modal");
   const saveClose = entry.getByRole("button", { name: "Save and close" });
   const saveAnother = entry.getByRole("button", {
     name: "Save and add another",

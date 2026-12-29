@@ -1,4 +1,6 @@
+import { Plus } from "pixelarticons/react";
 import {
+  type ComponentProps,
   type ReactNode,
   useContext,
   useLayoutEffect,
@@ -8,6 +10,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 
 import {
+  type Account,
   apiErrorMessage,
   getCategory,
   getMember,
@@ -37,13 +40,18 @@ import {
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
 
+import { AccountDisplayLabel } from "./account-display-label";
 import { useEntryRows } from "./entry-launch-context";
 import { formatInitiatedDate, transactionClassLabel } from "./format";
 import { useKnownEntity } from "./known-entity";
-import { TransactionBrowser } from "./transaction-browser";
+import {
+  type EmptyTransactions,
+  TransactionBrowser,
+} from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
+import { useFilterPresentation } from "./use-filter-presentation";
 import { useTransactionDetail } from "./use-transaction-detail";
 import {
   transactionListRequest,
@@ -138,6 +146,10 @@ export const useTransactionChips = (
       cancelEntityFilterRequests();
       list?.actions.clear();
     },
+    onClearFilters: () => {
+      cancelEntityFilterRequests();
+      list?.actions.clearAll();
+    },
     chips: {
       onFilterCategory: enabled
         ? (id: number) => void activate("category", id)
@@ -153,7 +165,16 @@ export const useTransactionChips = (
 };
 
 /** Its press takes the button away, and focus it still holds then falls back inside the widget. */
-const ResetList = ({ onReset }: { readonly onReset: () => void }) => {
+const VanishingButton = ({
+  label,
+  onPress,
+  tooltip,
+  ...button
+}: ComponentProps<typeof Button> & {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly tooltip: string;
+}) => {
   const pressed = useRef<OverlayOpener | undefined>(undefined);
   useLayoutEffect(
     () => () => {
@@ -164,23 +185,89 @@ const ResetList = ({ onReset }: { readonly onReset: () => void }) => {
     [],
   );
   return (
-    <Tooltip
-      asChild
-      label="Restore this table's defaults and return to page 1."
-    >
+    <Tooltip asChild label={tooltip}>
       <Button
         type="button"
         variant="outline"
         size="lg"
+        {...button}
         onClick={(event) => {
           pressed.current = captureOverlayOpener(event.currentTarget);
-          onReset();
+          onPress();
         }}
       >
-        Reset list
+        {label}
       </Button>
     </Tooltip>
   );
+};
+
+/**
+ * What a paged table shows in place of rows when its list has none: filters that match nothing, a scope without
+ * activity, or, only in an unrestricted and unbound full browser, the first-run invitation to add a transaction.
+ */
+export const useEmptyTransactions = ({
+  filters,
+  onClearFilters,
+  onNewTransaction,
+  scoped,
+}: {
+  readonly filters: TransactionFilters;
+  /** Omitted while the filters cannot change. */
+  readonly onClearFilters?: () => void;
+  readonly onNewTransaction?: (opener: HTMLElement) => void;
+  readonly scoped: boolean;
+}): EmptyTransactions => {
+  const filterBar = useContext(NamesControlsContext);
+  if (filters.filterText || filters.search || filters.classes.length > 0)
+    return {
+      heading: "No matching transactions",
+      explanation: filterBar
+        ? "No transactions match the current search and filters."
+        : "No transactions match this view's filters.",
+      action:
+        filterBar && onClearFilters ? (
+          <VanishingButton
+            data-transaction-empty-action
+            data-widget-restore-target
+            variant="default"
+            label="Clear filters"
+            tooltip="Clear the search, classes and filters and return to page 1."
+            onPress={onClearFilters}
+          />
+        ) : undefined,
+    };
+  if (scoped || !onNewTransaction)
+    return {
+      heading: "No transactions",
+      explanation: scoped
+        ? "No activity in this scope yet."
+        : "No activity yet.",
+    };
+  return {
+    heading: "No transactions",
+    explanation:
+      "Transaction lines appear here after activity is created or demo data is seeded.",
+    action: (
+      <Tooltip
+        asChild
+        hoverOnly
+        label="New transaction · n (outside text fields and overlays)"
+      >
+        <Button
+          type="button"
+          data-transaction-empty-action
+          data-widget-restore-target
+          onClick={(event) => {
+            onNewTransaction(event.currentTarget);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          New transaction
+        </Button>
+      </Tooltip>
+    ),
+  };
 };
 
 const captionCodeClassName =
@@ -205,18 +292,27 @@ export const TransactionsCaption = ({
   entity,
   filters,
   limit,
+  lookups,
   onReset,
   range,
 }: {
   readonly edit?: ReactNode;
-  readonly entity?: ResolvedScope & { readonly name: string };
+  readonly entity?: ResolvedScope & {
+    readonly name: string;
+    readonly account?: Account;
+  };
   readonly filters?: TransactionFilters;
   /** Only a preview has one. */
   readonly limit?: number;
+  readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onReset?: () => void;
   readonly range?: InitiatedRange;
 }) => {
   const { classes = [], filterText, search } = filters ?? {};
+  const { formatSource } = useFilterPresentation(
+    filterText,
+    filterText ? lookups : undefined,
+  );
   const caption =
     entity || range || filterText || search || classes.length > 0 ? (
       <p
@@ -233,7 +329,14 @@ export const TransactionsCaption = ({
             {" "}
             for {entity.entity_kind}
             {entity.scope_kind === "group" ? " group" : ""}{" "}
-            <code className={captionCodeClassName}>{entity.name}</code>
+            {entity.account ? (
+              <AccountDisplayLabel
+                account={entity.account}
+                className="align-bottom text-xs text-[var(--frame-foreground)]"
+              />
+            ) : (
+              <code className={captionCodeClassName}>{entity.name}</code>
+            )}
           </>
         ) : null}
         {range
@@ -242,7 +345,8 @@ export const TransactionsCaption = ({
         {filterText ? (
           <>
             {" "}
-            matching <code className={captionCodeClassName}>{filterText}</code>
+            matching{" "}
+            <code className={captionCodeClassName}>{formatSource()}</code>
           </>
         ) : null}
         {search ? ` · search “${search}”` : null}
@@ -264,7 +368,13 @@ export const TransactionsCaption = ({
       {caption}
       {actions ? (
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
-          {onReset ? <ResetList onReset={onReset} /> : null}
+          {onReset ? (
+            <VanishingButton
+              label="Reset list"
+              tooltip="Restore this table's defaults and return to page 1."
+              onPress={onReset}
+            />
+          ) : null}
           {edit ? <MobileTableControls>{edit}</MobileTableControls> : null}
         </div>
       ) : null}
@@ -281,7 +391,7 @@ export const useBoundEntity = (
   const answer = useKnownEntity(scope);
   const entity =
     scope && answer?.state === "known"
-      ? { ...scope, name: answer.name }
+      ? { ...scope, name: answer.name, account: answer.account }
       : undefined;
   // An earlier failure says nothing about an entity this table has only started to ask about.
   const notice =
@@ -345,6 +455,7 @@ export const useReadOnlyTransactions = (
         entity,
         filters: preview ? filters : undefined,
         limit: preview ? position.limit : undefined,
+        lookups,
         range,
       }
     : undefined;
@@ -368,7 +479,7 @@ export const useReadOnlyTable = (
 ) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filterNotice, setFilterNotice] = useState<string>();
-  const { chips, onClearFilterChips } = useTransactionChips(
+  const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     destination,
     setFilterNotice,
     list,
@@ -410,6 +521,7 @@ export const useReadOnlyTable = (
   return {
     panel,
     onClearFilterChips,
+    onClearFilters,
     table: {
       ...chips,
       lookups,

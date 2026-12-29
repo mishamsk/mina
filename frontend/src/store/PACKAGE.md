@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The [editor guard](../../../docs/frontend-architecture.md#overlays-and-focus) checks every launch, from a control or the address, before entry leaves Edit mode. It retains only the open editor's id, prompt label, dirty and saving state, root element and focus callback. A launch that never relaunches the open editor asks with `relaunch: false`.
+- The [editor guard](../../../docs/frontend-architecture.md#overlays-and-focus) checks every launch, from a control or the address, before entry leaves Edit mode. It retains only the open editor's id, prompt label, dirty and saving state, root element and focus callback. It refuses to relaunch an editor registered as saving; a launch that never relaunches the open editor asks with `relaunch: false`.
 - Generic transaction-entry launches carry no tab; ledger selects the saved draft tab or Spend. Entry tabs belong to saved drafts, not UI preferences.
 
 - Transient shortcut groups register and unregister by owner and group id. Closing help retains the launch opener for close-time focus restoration.
@@ -25,7 +25,7 @@
 - Widget snapshots and sessions follow the [page and widget contract](../../../docs/frontend-architecture.md#pages-and-widgets). List controls keep one in-memory parameter set and a token stable across writes. A period session resets on any change to its widget entry. A report tracks its requested selection separately from its displayed result and resets on a change of configuration or period binding. Each snapshot key carries its loading flag, error and whether that error is a not-found. Reads and direct writes draw generations from one counter, so removing and recreating a key rejects pending responses. A failed read keeps the snapshot. SQL snapshots use the page read and widget ID, with null for a removed widget, and refresh on every mount. A mounting widget reloads a `widgets.ts` resource snapshot loaded in an earlier local month.
 - Shareable Status state stays in the route URL and has no Zustand persistence lifecycle.
 - Featured balances survive shell remounts until a refresh or invalidation, including changes made while the strip is hidden.
-- Page definition records are transient REST snapshots keyed by page id and view, tagged with the visit that requested them. Ledger launch contexts read loaded records outside React. A missing page is recorded separately from a failed read so routes can offer Overview instead of Retry.
+- Page definition records are transient REST snapshots keyed by page id and view, tagged with the visit that requested them. Ledger launch contexts read loaded records outside React. A failed refresh keeps the record and its visit so URL scope and page identity survive. A missing page clears both.
 - The resolver reads the effective role targets published before rendering routes and, at an exact page address, the loaded definition, whose URL scope says which input names the page's entity. The showing page instance is published in a layout effect, so mount-time passive effects and later handlers read the new page while render and child layout effects still see the previous one.
 
 ## Boundaries

@@ -32,33 +32,36 @@ type Editor struct {
 	Scoped bool
 }
 
-// Profiles returns every current page in List order: each catalogued built-in as stored or by Mina's default, then
-// custom pages by case-folded title and ID.
+// Profiles returns readable pages in List order. An unreadable override still shadows its built-in default.
 func (s *Service) Profiles(ctx context.Context) ([]Profile, error) {
 	stored, err := s.repo.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	overrides := map[string]Profile{}
+	overrides := map[string]*Profile{}
 	custom := []Profile{}
 	for _, row := range stored {
-		page, err := row.decode(s.clock.Now())
-		if err != nil {
-			return nil, fmt.Errorf("decode stored page %q: %w", row.ID, err)
+		var profile *Profile
+		if page, err := row.decode(s.clock.Now()); err == nil {
+			profile = new(page.profile(source(row.ID)))
 		}
 		if catalogued(row.ID) {
-			overrides[row.ID] = page.profile(SourceOverride)
-		} else {
-			custom = append(custom, page.profile(SourceCustom))
+			overrides[row.ID] = profile
+		} else if profile != nil {
+			custom = append(custom, *profile)
 		}
 	}
 	result := []Profile{}
-	for _, id := range catalog() {
-		profile, ok := overrides[id]
-		if !ok {
-			if profile, _, err = s.DefaultProfile(id); err != nil {
-				return nil, err
+	for _, id := range builtinPageIDs {
+		if override, ok := overrides[id]; ok {
+			if override != nil {
+				result = append(result, *override)
 			}
+			continue
+		}
+		profile, _, err := s.DefaultProfile(id)
+		if err != nil {
+			return nil, err
 		}
 		result = append(result, profile)
 	}

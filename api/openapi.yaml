@@ -295,7 +295,8 @@ paths:
     get:
       operationId: getShell
       tags: [shell]
-      summary: Read all pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+      summary: Read available pages and their address inputs and shell settings. For navigation and default_page edit value when present or copy effective; write page_roles as role to page ID and never copy its effective page reads. Reload the browser after changes.
+      description: Unreadable stored pages are omitted and treated as missing for navigation, landing and role references.
       responses:
         "200":
           description: Household shell
@@ -466,7 +467,7 @@ paths:
       tags:
         - pages
       summary: List pages.
-      description: Lists each catalogued built-in page once in catalog order, then custom pages by case-folded title and ID. `source` says whether Mina's default, a stored override or a custom page is current.
+      description: Lists readable built-ins in catalog order, then custom pages by case-folded title and ID. Unreadable stored pages, including overrides, are omitted. `source` says whether Mina's default, a stored override or a custom page is current.
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -532,6 +533,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/pages/{page_id}:
@@ -542,7 +545,7 @@ paths:
       tags:
         - pages
       summary: Read a page definition.
-      description: Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. `view=default` reads a built-in page's default even while it is overridden; custom pages have no default.
+      description: Returns the stored definition when one exists and Mina's default otherwise, with notices for saved references that no longer resolve. An unreadable stored definition returns 500 and can be replaced or deleted. `view=default` reads a built-in page's default even while it is overridden. Custom pages have no default.
       parameters:
         - $ref: "#/components/parameters/PageView"
       responses:
@@ -558,6 +561,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
     put:
@@ -4781,10 +4786,10 @@ components:
       name: period_count
       in: query
       required: false
-      description: Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+      description: Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
       schema:
         type: integer
-        minimum: 3
+        minimum: 2
     HouseholdFlowAnchorDate:
       name: anchor_date
       in: query
@@ -8161,8 +8166,8 @@ components:
           $ref: "#/components/schemas/HouseholdFlowGrain"
         period_count:
           type: integer
-          minimum: 3
-          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+          minimum: 2
+          description: Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
         anchor_date:
           type: string
           format: date
@@ -8439,8 +8444,8 @@ components:
           $ref: "#/components/schemas/HouseholdFlowGrain"
         period_count:
           type: integer
-          minimum: 3
-          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+          minimum: 2
+          description: Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
         anchor_date:
           type: string
           format: date
@@ -9150,6 +9155,7 @@ components:
         - widget_id
         - field
         - message
+        - reference
       properties:
         widget_id:
           type: string
@@ -9158,6 +9164,10 @@ components:
           description: "Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves."
         message:
           type: string
+          description: "Diagnostic naming the broken reference as configured, such as `tag #12 is not active`."
+        reference:
+          type: string
+          description: "The reference as a person reads it, without its ID, such as `a missing tag.`; completes a sentence like \"This widget refers to\"."
     PageRecord:
       type: object
       additionalProperties: false

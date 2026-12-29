@@ -59,7 +59,7 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 	}
 	notices := make([]openapi.PageNotice, 0, len(record.Notices))
 	for _, notice := range record.Notices {
-		notices = append(notices, openapi.PageNotice{WidgetId: notice.WidgetID, Field: notice.Field, Message: notice.Message})
+		notices = append(notices, openapi.PageNotice{WidgetId: notice.WidgetID, Field: notice.Field, Message: notice.Message, Reference: notice.Reference})
 	}
 	return openapi.PageRecord{Definition: definition, Source: openapi.PageSource(record.Source), Notices: notices}, nil
 }

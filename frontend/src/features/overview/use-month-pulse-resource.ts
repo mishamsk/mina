@@ -36,9 +36,7 @@ const loadMonthPulse = async (month: string): Promise<void> => {
 /** Mutation refresh fan-out: reloads loaded months and never bootstraps one; with no loaded page showing the pulse they retire. */
 export const refreshMonthPulses = async (): Promise<void> => {
   const loaded = getLoadedWidgetResourceKeys("monthPulse");
-  if (
-    !getLoadedPageWidgets().some(({ widget }) => widget.kind === "month_pulse")
-  ) {
+  if (!getLoadedPageWidgets().some((widget) => widget.kind === "month_pulse")) {
     for (const key of loaded) invalidateWidgetResource("monthPulse", key);
     return;
   }

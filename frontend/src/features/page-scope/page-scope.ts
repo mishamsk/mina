@@ -16,8 +16,6 @@ export interface MissingScope {
   readonly missing: true;
   readonly entity_kind: PageScopeEntityKind;
   readonly scope_kind: PageUrlScope["scope_kind"];
-  /** The standard query key the input reads. */
-  readonly key: string;
 }
 
 /** The page's effective shell scope, supplied by the widget host to the widgets it renders. */
@@ -42,13 +40,11 @@ const readUrlInput = (
   params: URLSearchParams,
 ): MissingScope | ResolvedScope => {
   const { entity_kind, scope_kind } = scope;
-  const key = scopeUrlKey(scope);
   return (
-    readEntity(scope, params.get(key)) ?? {
+    readEntity(scope, params.get(scopeUrlKey(scope))) ?? {
       missing: true,
       entity_kind,
       scope_kind,
-      key,
     }
   );
 };

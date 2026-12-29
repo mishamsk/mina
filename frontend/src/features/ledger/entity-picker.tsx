@@ -21,6 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAcceleratorHeld } from "@/hooks/use-accelerator-held";
 import { cn } from "@/lib/utils";
 
+import { entireGroupLabel } from "./format";
+
 export interface EntityOption {
   readonly accountType?: string;
   readonly currency?: string | null;
@@ -2091,9 +2093,9 @@ export const EntityMultiPicker = forwardRef<
               <Tooltip
                 className="min-w-0 flex-1"
                 focusable={false}
-                label={`${fqn}:* (entire group)`}
+                label={entireGroupLabel(fqn)}
               >
-                <span className="block truncate">{fqn}:* (entire group)</span>
+                <span className="block truncate">{entireGroupLabel(fqn)}</span>
               </Tooltip>
               <Tooltip asChild label={`Remove group ${fqn}`}>
                 <Button

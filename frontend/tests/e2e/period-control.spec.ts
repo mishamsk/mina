@@ -19,7 +19,7 @@ const review = {
       kind: "period_control",
       area: "header",
       title: "Review window",
-      config: { grain: "month", period_count: 12 },
+      config: { grain: "month", period_count: 3 },
     },
     {
       id: "household",
@@ -98,7 +98,7 @@ test("Spending review shares a window and keeps the table search on reload", asy
   await window
     .getByRole("slider", { name: "Final visible period" })
     .press("ArrowLeft");
-  await expect(charts).toContainText(["11-period window", "11-period window"]);
+  await expect(charts).toContainText(["2-period window", "2-period window"]);
   await expect(page).toHaveURL(/\/pages\/custom_spending_review$/);
   await expect(previous).toBeVisible();
   await expect(other).toBeVisible();
@@ -108,15 +108,15 @@ test("Spending review shares a window and keeps the table search on reload", asy
   await expect(other).toBeHidden();
   await expect(previous).toBeVisible();
   await expect(current).toHaveCount(0);
-  await expect(charts).toContainText(["11-period window", "11-period window"]);
+  await expect(charts).toContainText(["2-period window", "2-period window"]);
 
   await page.reload();
   await expect(page.getByRole("searchbox")).toHaveValue("costco");
   await expect(current).toBeVisible();
   await expect(other).toBeHidden();
   await expect(charts).toContainText([
-    /Monthly activity.*12-period window/s,
-    /Monthly activity.*12-period window/s,
+    /Monthly activity.*3-period window/s,
+    /Monthly activity.*3-period window/s,
   ]);
   await window.getByRole("button", { name: "Year" }).click();
   await expect(charts).toContainText(["Yearly activity", "Yearly activity"]);

@@ -11,7 +11,7 @@ func TestFlowReportsFollowPeriodControls(t *testing.T) {
 	client := apptest.New(t)
 	client.Scenario().Category("Food:Dining")
 	const (
-		review = `{"id":"review","kind":"period_control","area":"header","title":"Review","config":{"grain":"month","period_count":12}}`
+		review = `{"id":"review","kind":"period_control","area":"header","title":"Review","config":{"grain":"month","period_count":2}}`
 		flow   = `{"id":"flow","kind":"flow_report","reads":{"period":"review"},"config":{}}`
 		food   = `{"id":"food","kind":"flow_report","reads":{"period":"review"},"config":{"include_category_path":["Food"],"economic_intent":"expense"}}`
 		years  = `{"id":"years","kind":"period_control","title":"Long run","show_header":false,"width":"wide","config":{"grain":"year","period_count":3,"anchor_date":"2020-06-01"}}`
@@ -58,7 +58,7 @@ func TestPeriodControlRejections(t *testing.T) {
 		cases = append(cases, rejection{name: name, body: body, fragment: field + ":"})
 	}
 	for _, test := range []struct{ field, value string }{
-		{"grain", `"day"`}, {"period_count", "25"}, {"period_count", "5"},
+		{"grain", `"day"`}, {"period_count", "25"}, {"period_count", "1"},
 		{"anchor_date", `"2025-02-30"`}, {"anchor_date", `"2999-01-01"`}, {"trend", `"rolling_sum"`},
 	} {
 		entry := `"` + test.field + `":` + test.value

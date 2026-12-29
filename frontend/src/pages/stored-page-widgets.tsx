@@ -22,13 +22,11 @@ import { addressOwner, WidgetHost } from "@/features/widget-host";
 import { WidgetDefaultsPendingContext } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { PageRead } from "@/models/page-definition";
-import { leavesPageInstance, pageReadKey, usePagesStore } from "@/store";
+import { leavesPageInstance, usePageRecordView } from "@/store";
 
 /** The first read serves both the mount and its opening visit before we know the address owner. */
 export const useBrowserPageDefinition = (pageRead: PageRead) => {
-  const definition = usePagesStore(
-    (state) => state.records[pageReadKey(pageRead)]?.record?.definition,
-  );
+  const definition = usePageRecordView(pageRead).record?.definition;
   const owner = definition && addressOwner(definition);
   const inputs = definition ? pageUrlInputs(definition) : [];
   const location = useLocation();
@@ -74,6 +72,17 @@ export const StoredPageWidgets = ({
   readonly shellScope?: PageScope;
   readonly skeleton?: ReactNode;
 }) => {
+  const error = "message" in resource && resource.message && (
+    <ErrorState
+      message={
+        resource.status === "ready"
+          ? "This page could not be refreshed."
+          : "This page could not be loaded."
+      }
+      details={resource.message}
+      onRetry={resource.retry}
+    />
+  );
   switch (resource.status) {
     case "loading":
       if (skeleton) return skeleton;
@@ -84,13 +93,7 @@ export const StoredPageWidgets = ({
         </div>
       );
     case "error":
-      return (
-        <ErrorState
-          message="This page could not be loaded."
-          details={resource.message}
-          onRetry={resource.retry}
-        />
-      );
+      return error;
     case "missing":
       return (
         <Card>
@@ -108,11 +111,13 @@ export const StoredPageWidgets = ({
     case "ready":
       return (
         <WidgetDefaultsPendingContext value={resource.pendingFreshRead}>
+          {error}
           <WidgetHost
             pageRead={pageRead}
             definition={resource.definition}
             notices={resource.notices}
             shellScope={shellScope}
+            source={resource.source}
           />
         </WidgetDefaultsPendingContext>
       );

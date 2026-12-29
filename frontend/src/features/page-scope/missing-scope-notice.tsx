@@ -14,7 +14,7 @@ export const entityLabel: Record<
   tag: { article: "a", name: "Tag", list: "tags" },
 };
 
-/** Stands in for a widget whose URL input the page address lacks, naming the query key that supplies it. */
+/** Names the entity the widget needs when its address input is missing. */
 export const MissingScopeNotice = ({
   scope,
 }: {
@@ -26,10 +26,9 @@ export const MissingScopeNotice = ({
   >
     <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
     <span className="min-w-0 wrap-anywhere">
-      Add {entityLabel[scope.entity_kind].article}{" "}
-      {entityLabel[scope.entity_kind].name.toLowerCase()}{" "}
-      {scope.scope_kind === "group" ? "group path" : "ID"} to the page address
-      as <code className="font-mono">?{scope.key}=</code> to show this widget.
+      This widget needs {entityLabel[scope.entity_kind].article}{" "}
+      {entityLabel[scope.entity_kind].name.toLowerCase()}
+      {scope.scope_kind === "group" ? " group" : ""}.
     </span>
   </p>
 );

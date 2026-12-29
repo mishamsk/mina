@@ -86,6 +86,9 @@ test("editing a tag display label makes its row searchable", async ({
   const panel = page.getByRole("dialog", { name: "Edit tag" });
   await expect(panel).toBeFocused();
   await panel.getByLabel("Display label (optional)").fill(label);
+  await page.getByRole("button", { name: "Tags help" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("note")).toHaveCount(0);
   await panel.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Tag updated.")).toBeVisible();
@@ -107,13 +110,24 @@ test("moving a tag group refreshes a stable-ID transaction filter", async ({
   ]);
   const filter = `tag:#${filteredTag.tag_id}`;
 
-  await page.goto(`/transactions?filter=${encodeURIComponent(filter)}`);
-  await expect(
-    page.getByRole("button", {
-      exact: true,
-      name: `Edit Tag #${filteredTag.tag_id} (${sourceLeafFqn}) · any of`,
-    }),
-  ).toBeVisible();
+  await page.goto(
+    `/transactions?filter=${encodeURIComponent(filter + " or tag:#99999999")}`,
+  );
+  await page
+    .getByRole("button", {
+      name: `Edit Tag ${sourceLeafFqn}, Missing tag · any of`,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Remove Missing tag", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const chip = page.getByRole("button", {
+    exact: true,
+    name: `Edit Tag ${sourceLeafFqn} · any of`,
+  });
+  await chip.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(sourceLeafFqn);
 
   await page
     .getByLabel("Primary")
@@ -141,7 +155,7 @@ test("moving a tag group refreshes a stable-ID transaction filter", async ({
   await expect(
     filters.getByRole("button", {
       exact: true,
-      name: `Edit Tag #${filteredTag.tag_id} (${destinationLeafFqn}) · any of`,
+      name: `Edit Tag ${destinationLeafFqn} · any of`,
     }),
   ).toBeVisible();
   await expect(filters).not.toContainText(sourceLeafFqn);

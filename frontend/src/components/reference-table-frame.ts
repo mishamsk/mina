@@ -1,5 +1,5 @@
 export const compactReferenceTableActionsColumnClassName =
-  "w-[5.5rem] sm:w-[clamp(5.5rem,17%,9.25rem)]";
+  "w-[5.5rem] wide-tree:w-[clamp(5.5rem,17%,9.25rem)]";
 
 export const compactReferenceTableFrameClassName = "w-full max-w-[56rem]";
 

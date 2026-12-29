@@ -66,14 +66,8 @@ export const transactionToolbarProps = (
   filters,
   sort: position.sort,
   sortDirection: position.sortDirection,
-  hasActiveFilterChips: hasActiveTransactionFilterChips(filters),
-  filterControls: (
-    <TransactionFilterControls
-      filters={filters}
-      lookups={lookups}
-      onChange={actions.onChange}
-    />
-  ),
+  lookups,
+  onFilterChange: actions.onChange,
   onSearchChange: actions.onSearchChange,
   onTransactionClassesChange: actions.onTransactionClassesChange,
   onSortChange: actions.onSortChange,
@@ -262,9 +256,9 @@ interface TransactionBrowserToolbarProps {
   /** Only a table that writes offers Edit mode. */
   readonly editControls?: TransactionEditControlsProps;
   readonly extraControls?: ReactNode;
-  readonly filterControls: ReactNode;
+  readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly filterError?: string;
-  readonly hasActiveFilterChips: boolean;
+  readonly onFilterChange: TransactionListActions["onChange"];
   readonly filters: TransactionFilters;
   readonly idPrefix: string;
   readonly onClearFilterChips: () => void;
@@ -294,8 +288,8 @@ export const TransactionBrowserToolbar = ({
   dateJumpValue,
   editControls,
   extraControls,
-  filterControls,
-  hasActiveFilterChips,
+  lookups,
+  onFilterChange,
   filters,
   idPrefix,
   onClearFilterChips,
@@ -329,9 +323,7 @@ export const TransactionBrowserToolbar = ({
     : (filterError ??
       (!dateSortEnabled
         ? "Date jumping requires Date sorting with newest first"
-        : dateJumpLoading
-          ? "A date jump is in progress"
-          : null));
+        : null));
   const dateJumpDisabled = dateJumpDisabledReason !== null;
   const edit = useEditControls(editControls);
   const editMode = edit.header !== undefined;
@@ -340,6 +332,7 @@ export const TransactionBrowserToolbar = ({
   const sortOutsideFocusTargetRef = useRef<HTMLElement>(null);
   const restoreSortTriggerFocusRef = useRef(true);
   const previousEditModeRef = useRef(editMode);
+  const hasActiveFilterChips = hasActiveTransactionFilterChips(filters);
   const showFilterBar = !editMode && (filterBarOpen || hasActiveFilterChips);
 
   useLayoutEffect(() => {
@@ -766,7 +759,11 @@ export const TransactionBrowserToolbar = ({
           className="bg-card text-foreground relative max-h-[min(20svh,12rem)] overflow-y-auto border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
         >
           <div inert={!ready} className={ready ? undefined : "invisible"}>
-            {filterControls}
+            <TransactionFilterControls
+              filters={filters}
+              lookups={lookups}
+              onChange={onFilterChange}
+            />
           </div>
           {!ready ? (
             <span

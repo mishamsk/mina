@@ -318,6 +318,7 @@ const Trend = ({ columns, rows }: SqlWidgetResult) => {
             tickFormatter={(value: number) => numbers.format(value)}
           />
           <ChartTooltip
+            isAnimationActive={false}
             filterNull={false}
             content={({ active, label }) => {
               const row = rows[Number(label)];

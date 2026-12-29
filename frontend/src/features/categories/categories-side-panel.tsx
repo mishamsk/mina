@@ -20,6 +20,10 @@ import {
 } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ReferenceEntityDeleteDescription } from "@/components/reference-entity-delete-description";
+import {
+  sidePanelClassName,
+  sidePanelHeaderClassName,
+} from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -230,15 +234,17 @@ const CategoriesSidePanelContent = ({
         }
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        if (!saving) {
+          onClose();
+        }
       }
     };
 
-    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, { capture: true });
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, { capture: true });
     };
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const updateForm = (patch: Partial<CategoryFormState>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -349,11 +355,11 @@ const CategoriesSidePanelContent = ({
       ref={panelRef}
       role="dialog"
       aria-labelledby="categories-side-panel-title"
-      className="bg-card fixed top-4 right-4 bottom-4 z-50 flex w-[min(520px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className={sidePanelClassName}
       data-testid="categories-side-panel"
       tabIndex={-1}
     >
-      <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
+      <div className={sidePanelHeaderClassName}>
         <div className="min-w-0">
           <p className="font-heading text-muted-foreground text-xs font-semibold uppercase">
             Categories

@@ -147,7 +147,8 @@ test("an account destination follows the role and only marks its own account act
     data: {
       account_type: "owned",
       currency: "USD",
-      fqn: "Holiday wallet",
+      fqn: "cash:Travel:Holiday",
+      display_label: "Holiday wallet",
       is_hidden: false,
     },
   });
@@ -175,6 +176,10 @@ test("an account destination follows the role and only marks its own account act
   const wallet = page
     .getByRole("navigation")
     .getByRole("link", { name: "Holiday wallet" });
+  await wallet.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Holiday wallet · cash:Travel:Holiday",
+  );
   await wallet.click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "Holiday wallet",

@@ -35,6 +35,7 @@ import { caseFold } from "unicode-case-folding";
 
 import {
   type AccountSearchItem,
+  allTransactionLifecycles,
   apiErrorMessage,
   type CategorySearchItem,
   fetchTransactionPage,
@@ -1276,8 +1277,10 @@ export const CommandPalette = () => {
       }));
 
       void fetchTransactionPage({
-        filters: { search: transactionQuery },
-        includeExpectedByDefault: true,
+        filters: {
+          filterText: allTransactionLifecycles,
+          search: transactionQuery,
+        },
         limit: transactionResultLimit,
         offset: 0,
         sort: defaultTransactionSort,
@@ -1455,10 +1458,13 @@ export const CommandPalette = () => {
     <>
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-[color-mix(in_srgb,var(--frame),transparent_55%)] px-4 pt-[12svh]"
+          // Above the working panels (z-50) and below the modals (z-70).
+          className="fixed inset-0 z-60 flex items-start justify-center bg-[color-mix(in_srgb,var(--frame),transparent_55%)] px-4 pt-[12svh]"
           role="presentation"
+          data-modal-overlay
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
+              event.preventDefault();
               close();
             }
           }}
@@ -1469,6 +1475,7 @@ export const CommandPalette = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="command-palette-title"
+            tabIndex={-1}
             onKeyDownCapture={handleDialogKeyDownCapture}
           >
             {/* Reserve ribbon space even when neither actions nor a title are shown. */}

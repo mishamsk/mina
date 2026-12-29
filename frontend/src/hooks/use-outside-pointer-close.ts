@@ -1,11 +1,15 @@
 import { type RefObject, useEffect } from "react";
 
+/** Everything the app stacks above a side panel; `data-modal-overlay` marks a backdrop, which carries no role. */
 const defaultFloatingOverlaySelectors = [
+  "[role='dialog']",
+  "[role='alertdialog']",
+  "[data-modal-overlay]",
   "[data-slot='popover-content']",
   "[data-picker-portal]",
-  "[data-modal-overlay]",
-  "[role='dialog'][aria-modal='true']",
-  "[role='alertdialog'][aria-modal='true']",
+  "[data-slot='select-content']",
+  "[data-slot='toast']",
+  "[data-slot='tooltip-content']",
 ] as const;
 
 const isInsidePortalSafeElement = (
@@ -19,21 +23,15 @@ const isInsidePortalSafeElement = (
 };
 
 export const useOutsidePointerClose = <T extends HTMLElement>({
-  enabled = true,
   floatingOverlaySelectors = [],
   onOutsideClose,
   ref,
 }: {
-  readonly enabled?: boolean;
   readonly floatingOverlaySelectors?: readonly string[];
   readonly onOutsideClose: () => void;
   readonly ref: RefObject<T | null>;
 }) => {
   useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-
     const onPointerDown = (event: PointerEvent) => {
       const panel = ref.current;
       const target = event.target;
@@ -61,5 +59,5 @@ export const useOutsidePointerClose = <T extends HTMLElement>({
         capture: true,
       });
     };
-  }, [enabled, floatingOverlaySelectors, onOutsideClose, ref]);
+  }, [floatingOverlaySelectors, onOutsideClose, ref]);
 };

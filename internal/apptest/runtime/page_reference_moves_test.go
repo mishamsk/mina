@@ -33,7 +33,7 @@ func TestPageReferencesAfterLeafToGroupAndPartialMoves(t *testing.T) {
 	restructureCategories(t, client, "Food:Groceries", "Food:Groceries:Store")
 	page := getPage(t, client, "custom_food", nil)
 	requireDefinition(t, "definition after leaf-to-group", page.Definition, definition)
-	want := []httpclient.PageNotice{{WidgetId: "exact", Field: "filter", Message: `category "Food:Groceries" is not active`}}
+	want := []httpclient.PageNotice{{WidgetId: "exact", Field: "filter", Message: `category "Food:Groceries" is not active`, Reference: `the missing category “Food:Groceries”.`}}
 	if !reflect.DeepEqual(page.Notices, want) {
 		t.Fatalf("notices after leaf-to-group = %+v, want %+v", page.Notices, want)
 	}
@@ -66,13 +66,14 @@ func TestNativePagesWarnWhenTheLastDescendantOfASavedPathMoves(t *testing.T) {
 	putPage(t, client, "category_group", group)
 
 	restructureCategories(t, client, "Food:Dining:Cafe", "Meals:Cafe")
-	const missing = `category path "Food:Dining" has no active category at or under it`
+	const message = `category path "Food:Dining" has no active category at or under it`
+	const missing = `the missing category group “Food:Dining”.`
 	for _, testCase := range []struct {
 		id, definition string
 		want           httpclient.PageNotice
 	}{
-		{id: "transactions", definition: browser, want: httpclient.PageNotice{WidgetId: "list", Field: "filter", Message: missing + "; under not, the filter can match every row"}},
-		{id: "category_group", definition: group, want: httpclient.PageNotice{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: missing}},
+		{id: "transactions", definition: browser, want: httpclient.PageNotice{WidgetId: "list", Field: "filter", Message: message + "; under not, the filter can match every row", Reference: missing + " This condition can match every transaction."}},
+		{id: "category_group", definition: group, want: httpclient.PageNotice{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: message, Reference: missing}},
 	} {
 		page := getPage(t, client, testCase.id, nil)
 		requireDefinition(t, testCase.id+" after the move", page.Definition, testCase.definition)

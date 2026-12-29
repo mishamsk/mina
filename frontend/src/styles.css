@@ -10,6 +10,21 @@
 @import "@fontsource/ibm-plex-sans/600.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant in-editable-tree (&:where(.editable-tree *));
+
+@custom-variant wide-tree {
+  @container (width >= 40rem) {
+    @variant in-editable-tree {
+      @slot;
+    }
+  }
+
+  @media (width >= 40rem) {
+    @variant not-in-editable-tree {
+      @slot;
+    }
+  }
+}
 
 @custom-variant compact-shell {
   @media (width < 40rem), (48rem <= width <= 75rem) and (height <= 53rem) {
@@ -364,15 +379,11 @@
   }
 
   .markdown-text h3 {
-    font-size: 1.25rem;
+    font-size: 1rem;
   }
 
   .markdown-text h4 {
-    font-size: 1.125rem;
-  }
-
-  .markdown-text h5 {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 
   .markdown-text :is(ul, ol) {
@@ -387,7 +398,7 @@
     list-style: decimal;
   }
 
-  .markdown-text li:has(> input[type="checkbox"]) {
+  .markdown-text li:has(> [role="checkbox"]) {
     list-style: none;
   }
 
@@ -494,6 +505,13 @@
   .transactions-table--edit-mode :is(th, td).transactions-actions-column {
     padding-right: 0 !important;
     padding-left: 0 !important;
+  }
+
+  /* The Class heading shows from this width, so its column makes room for it. */
+  @container transactions-table (min-width: 76rem) {
+    .transactions-table .transactions-class-column {
+      width: 5%;
+    }
   }
 
   @container transactions-table (max-width: 1120px) {
@@ -682,12 +700,17 @@
   @media (width < 40rem) {
     .transaction-loading-row {
       grid-template:
-        "class date status amount actions" 2.5rem
-        "description description description description description" 2.5rem /
+        "class date status amount actions" 2.75rem
+        "description description description description description" 2.8125rem /
         2rem 4.25rem auto minmax(5.5rem, 1fr) 2.75rem;
-      gap: 0;
       align-items: center;
-      padding: 0;
+    }
+
+    .transaction-loading-row--preview {
+      grid-template:
+        "class date status amount" 2.75rem
+        "description description description description" 2.8125rem /
+        2rem 4.25rem auto minmax(5.5rem, 1fr);
     }
 
     .transaction-loading-row
@@ -1411,6 +1434,7 @@
     }
 
     .transaction-detail-records-table .detail-records-amount-column {
+      width: 100%;
       text-align: left;
     }
 
@@ -1428,6 +1452,7 @@
     }
 
     .transaction-detail-records-table .detail-records-account-column {
+      width: 100%;
       padding-left: 2.25rem !important;
     }
 

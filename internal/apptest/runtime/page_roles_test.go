@@ -40,8 +40,24 @@ func requireEffectiveRoles(t *testing.T, roles httpclient.PageRolesSetting, rema
 }
 
 func TestPageRolesStockState(t *testing.T) {
-	client := apptest.New(t)
+	client := apptest.NewWithUnreadablePage(t, "overview")
 	ctx := context.Background()
+	broken, err := client.REST().GetPageWithResponse(ctx, "overview", nil)
+	requireNoTransportError(t, "read unreadable override", err)
+	requireRequestError(t, "read unreadable override", broken.StatusCode(), broken.Body, 500, "internal_error", "stored page")
+	if pages := listPages(t, client); len(pages) != len(builtinPageCatalog)-1 || pages[0].Id != "transactions" {
+		t.Fatalf("pages with unreadable override = %+v", pages)
+	}
+	fallback := readPageRoles(t, client)
+	target := fallback.Effective["overview"]
+	if len(fallback.Notices) != 1 || target.PageId != "overview" || target.View == nil || *target.View != httpclient.PageViewModeDefault {
+		t.Fatalf("overview fallback = %+v", fallback)
+	}
+	requireDefinition(t, "fallback", getPage(t, client, target.PageId, &httpclient.GetPageParams{View: target.View}).Definition, defaultOverviewDefinition)
+	putPage(t, client, "custom_notes", notesPage)
+	deleted, err := client.REST().DeletePageWithResponse(ctx, "overview")
+	requireClientResponse(t, "remove unreadable override", err, deleted.StatusCode(), http.StatusNoContent, deleted.Body)
+
 	roles := readPageRoles(t, client)
 	if roles.Revision != 1 || roles.Value != nil || len(roles.Notices) != 0 {
 		t.Fatalf("stock page roles = %+v", roles)

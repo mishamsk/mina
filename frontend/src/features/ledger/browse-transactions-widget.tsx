@@ -11,6 +11,7 @@ import type { InitiatedRange } from "@/models/transaction-filters";
 import {
   TransactionsCaption,
   useDescribedFilters,
+  useEmptyTransactions,
   useReadOnlyTable,
   useReadOnlyTransactions,
 } from "./report-preview";
@@ -83,13 +84,18 @@ export const BrowseTransactionsWidget = ({
     Boolean(transactions) && !resource.matching,
   );
   const errorMessage = waiting ? binding.errorMessage : resource.errorMessage;
-  const { table, panel, onClearFilterChips } = useReadOnlyTable(
+  const { table, panel, onClearFilterChips, onClearFilters } = useReadOnlyTable(
     widgetId,
     transactions,
     lookups,
     destination,
     { filters, actions, range },
   );
+  const empty = useEmptyTransactions({
+    filters: describedFilters,
+    onClearFilters,
+    scoped: Boolean(resolved ?? range),
+  });
   const [amountDisplayMode, setAmountDisplayMode] =
     useState<TransactionAmountDisplayMode>("native");
   return (
@@ -126,6 +132,7 @@ export const BrowseTransactionsWidget = ({
       {!notice || (ready && lookups) ? (
         <TransactionBrowser
           {...table}
+          empty={empty}
           amountDisplayMode={amountDisplayMode}
           ready={enabled && ready}
           loading={

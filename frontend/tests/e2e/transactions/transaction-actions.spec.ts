@@ -420,6 +420,7 @@ test("Split controls follow frontend transaction eligibility", async ({
     .filter({ has: page.getByRole("img", { name: "Expected" }) })
     .first();
   await expect(expectedRow).toBeVisible();
+  const expectedId = await expectedRow.getAttribute("data-transaction-id");
   await activateTransactionRow(expectedRow);
   await expect(detail).toBeVisible();
   await expect(
@@ -434,6 +435,14 @@ test("Split controls follow frontend transaction eligibility", async ({
     entry.getByRole("heading", { name: "Transaction unavailable" }),
   ).toBeVisible();
   await expect(entry.getByRole("alert")).toHaveText(
-    `Transaction #${transfer.transaction_id} is unavailable for Split.`,
+    "This transaction is unavailable for Split.",
+  );
+  await page.goto(`/transactions?entry=duplicate:${expectedId}`);
+  await expect(entry.getByRole("alert")).toHaveText(
+    "This transaction is unavailable for Duplicate.",
+  );
+  await page.goto("/transactions?entry=edit:99999999");
+  await expect(entry.getByRole("alert")).toHaveText(
+    "This transaction could not be found.",
   );
 });

@@ -253,27 +253,27 @@ test("overview switches the household flow report to real dollars and back", asy
   await page.goto("/overview");
 
   const chart = page.getByTestId("entity-overview-chart");
-  const topLine = page.getByTestId("entity-overview-top-line");
   const dollars = chart.getByRole("group", { name: "Dollars" });
   const nominal = dollars.getByRole("button", { exact: true, name: "Nominal" });
   const real = dollars.getByRole("button", { exact: true, name: "Real" });
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
-  await expect(chart).not.toContainText(caption);
+  const details = chart.getByRole("button", { name: "Report details" });
+  await expect(details).toHaveCount(0);
 
   await expect(real).toBeEnabled();
   await real.click();
 
   await expect(real).toHaveAttribute("aria-pressed", "true");
-  await expect(chart.getByTestId("flow-chart-inflation")).toHaveText(caption);
-  await expect(topLine.getByTestId("flow-top-line-inflation")).toHaveText(
+  await expect(details).toHaveAccessibleDescription("Real dollars");
+  await details.hover();
+  await expect(page.getByRole("dialog", { name: "Report details" })).toHaveText(
     caption,
   );
 
   await nominal.click();
 
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
-  await expect(chart).not.toContainText(caption);
-  await expect(topLine).not.toContainText(caption);
+  await expect(details).toHaveCount(0);
 
   await page.goto("/categories/group?prefix=Food");
   await expect(
@@ -388,20 +388,39 @@ test("a selected report keeps its cards while filtering the chart and restores t
   await page.goto("/overview");
   const report = page.getByTestId("overview-flow-report");
   await expect(
-    report.getByRole("heading", { name: /Net spend · Expenses/i }),
+    report.getByRole("heading", { exact: true, name: "Net spend" }),
   ).toBeVisible();
+  const indicator = report.getByRole("button", { name: "Report details" });
+  await expect(indicator).toHaveAccessibleDescription("Custom selection");
+  const selection = page.getByRole("dialog", { name: "Report details" });
+  await indicator.hover();
+  await expect(selection).toContainText("Net spend · Expenses only");
+  await page.mouse.move(0, 0);
+  await expect(selection).toBeHidden();
+  await indicator.hover();
+  await expect(selection).toBeVisible();
+  await indicator.press("Enter");
+  await expect(selection).toBeFocused();
   await expect(
-    report.getByRole("list", { name: "Included Categories" }),
-  ).toHaveText("Path Housing");
+    selection.getByRole("list", { name: "Included Categories" }),
+  ).toHaveText("Housing:* (entire group)");
   await expect(
-    report.getByRole("list", { name: "Excluded Categories" }),
-  ).toHaveText(`ID ${utilities} Housing:Utilities`);
+    selection.getByRole("list", { name: "Excluded Categories" }),
+  ).toHaveText("Housing:Utilities");
   await expect(
-    report.getByRole("list", { name: "Included Tags" }).getByRole("listitem"),
-  ).toHaveText(["Path Housing", "Path Food, Home & Travel"]);
-  await expect(report.getByRole("list", { name: "Excluded Tags" })).toHaveText(
-    `ID ${work} Trips:Work`,
-  );
+    selection
+      .getByRole("list", { name: "Included Tags" })
+      .getByRole("listitem"),
+  ).toHaveText([
+    "Housing:* (entire group)",
+    "Food, Home & Travel:* (entire group)",
+  ]);
+  await expect(
+    selection.getByRole("list", { name: "Excluded Tags" }),
+  ).toHaveText("Trips:Work");
+  await page.keyboard.press("Escape");
+  await expect(selection).toBeHidden();
+  await expect(indicator).toBeFocused();
   await expect(report).toContainText("1 of 1 contributors included");
   const cards = report.getByTestId("entity-overview-top-line");
   const original = await cards.innerText();

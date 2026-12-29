@@ -99,6 +99,8 @@ test("recurring transaction detail links back to its definition", async ({
     "This definition is open in its editor. Save or close the editor first.",
   );
   await expect(definitionRow).toContainText("Active");
+  await editor.getByRole("button", { name: "Close definition editor" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("transaction row opens read-only balanced detail that survives reload", async ({
@@ -151,6 +153,13 @@ test("transaction row opens read-only balanced detail that survives reload", asy
     memo,
   );
   await expect(records).toHaveCount(2);
+
+  await page.keyboard.press("ControlOrMeta+K");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(palette).toHaveCount(0);
+  await expect(panel).toBeVisible();
 });
 
 test("transaction detail account label opens the account", async ({ page }) => {

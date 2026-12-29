@@ -17,6 +17,8 @@ var (
 type ErrorCode string
 
 const (
+	// ErrorCodeInternal identifies a server failure with a caller-safe diagnostic.
+	ErrorCodeInternal ErrorCode = "internal_error"
 	// ErrorCodeInvalidRequest identifies semantically invalid input.
 	ErrorCodeInvalidRequest ErrorCode = "invalid_request"
 	// ErrorCodeNotFound identifies a missing domain resource.
@@ -35,6 +37,11 @@ type Error struct {
 
 func (e *Error) Error() string {
 	return e.Message
+}
+
+// Internal reports a server failure whose message is safe to return to the caller.
+func Internal(message string) *Error {
+	return &Error{Code: ErrorCodeInternal, Message: message}
 }
 
 // InvalidRequest returns a domain validation error.

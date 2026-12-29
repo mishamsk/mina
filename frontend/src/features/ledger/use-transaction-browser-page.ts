@@ -149,6 +149,19 @@ const pruneSelection = (
   return ids.length ? { anchor, ids: new Set(ids) } : emptySelection;
 };
 
+/** Writes that pick records by account type read the types first, and a failed read refuses the write. */
+const readCurrentAccounts = async () => {
+  await refreshLedgerLookups();
+  const { lookupErrorMessage, lookups } = getTransactionsSnapshot();
+  if (lookupErrorMessage)
+    throw new Error(
+      `Accounts could not be refreshed, so nothing was updated. ${lookupErrorMessage}`,
+    );
+  return new Map(
+    (lookups?.accounts ?? []).map((account) => [account.account_id, account]),
+  );
+};
+
 interface UseTransactionBrowserPageOptions {
   readonly controls: WidgetControls;
   readonly detailKey: string;
@@ -352,7 +365,20 @@ export const useTransactionBrowserPage = ({
   }, [matching, patch, transactions]);
 
   const totalCount = displayedSnapshot?.totalCount;
-  const selectionPage = editMode ? displayedSnapshot?.listKey : undefined;
+  // Projected lists echo every explicit offset, even beyond the last row.
+  // A corrected offset means the server now treats this anchor as historical.
+  const historical =
+    anchorDate && currentPage && currentPage.offset !== request?.offset
+      ? true
+      : anchor?.historical;
+  // Historical anchors only locate a page. A projected list belongs to its date.
+  const selectionPage =
+    editMode && displayedSnapshot
+      ? JSON.stringify([
+          displayedSnapshot.listKey,
+          historical === false ? anchorDate : null,
+        ])
+      : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
   const [dockRead, setDockRead] = useState<number>();
@@ -400,11 +426,11 @@ export const useTransactionBrowserPage = ({
   );
   // Between editable results the selection stays visible, but nothing can be selected or written.
   const selectedTransactions = useMemo(() => {
-    const rows = new Map(
+    const displayedRows = new Map(
       (transactions ?? []).map((row) => [row.transaction_id, row]),
     );
     return Array.from(selection.ids).flatMap((id) => {
-      const row = rows.get(id);
+      const row = displayedRows.get(id);
       return row ? [row] : [];
     });
   }, [selection.ids, transactions]);
@@ -416,12 +442,6 @@ export const useTransactionBrowserPage = ({
     const pruned = pruneSelection(selection, selectableTransactions);
     if (pruned !== selection) setSelection(pruned);
   }
-  // Projected lists echo every explicit offset, even beyond the last row.
-  // A corrected offset means the server now treats this anchor as historical.
-  const historical =
-    anchorDate && currentPage && currentPage.offset !== request?.offset
-      ? true
-      : anchor?.historical;
   const pagingDisabledReason =
     !anchorDate || historical !== undefined
       ? undefined
@@ -964,19 +984,9 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult],
   );
 
-  // Settlement targets owned and party records and shows no prediction, so it reads current account types first.
-  const settlementAccountsById = useCallback(async () => {
-    await refreshLedgerLookups();
-    return new Map(
-      (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
-        account.account_id,
-        account,
-      ]),
-    );
-  }, []);
-
   const updateTransactionsEditReferences = useCallback(
-    async (transactions: readonly Transaction[], update: EditDockUpdate) => {
+    async (update: EditDockUpdate) => {
+      const transactions = selectedTransactions;
       requireCurrentSelection(transactions);
       if (update.kind === "account") {
         const result = await replaceTransactionAccount(
@@ -1030,15 +1040,8 @@ export const useTransactionBrowserPage = ({
         targets(accountsById);
       // Category targets follow account types, so current types must still pick the predicted records.
       if (update.kind === "category") {
-        await refreshLedgerLookups();
+        const current = targets(await readCurrentAccounts()).ids;
         requireCurrentSelection(transactions);
-        const current = targets(
-          new Map(
-            (getTransactionsSnapshot().lookups?.accounts ?? []).map(
-              (account) => [account.account_id, account],
-            ),
-          ),
-        ).ids;
         if (current.join(",") !== recordIds.join(","))
           throw new Error(
             "Accounts changed elsewhere; review the update again.",
@@ -1087,13 +1090,13 @@ export const useTransactionBrowserPage = ({
       afterDockWrite,
       lookups.snapshot?.accounts,
       requireCurrentSelection,
+      selectedTransactions,
       showNotice,
     ],
   );
 
   const updateTransactionsEditRecordState = useCallback(
     async (
-      selected: readonly Transaction[],
       update:
         | {
             readonly kind: "reconciliation";
@@ -1101,11 +1104,10 @@ export const useTransactionBrowserPage = ({
           }
         | { readonly kind: "settlement"; readonly value: "pending" | "posted" },
     ) => {
+      const selected = selectedTransactions;
       requireCurrentSelection(selected);
       const accountsById =
-        update.kind === "settlement"
-          ? await settlementAccountsById()
-          : undefined;
+        update.kind === "settlement" ? await readCurrentAccounts() : undefined;
       if (accountsById) requireCurrentSelection(selected);
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
@@ -1136,12 +1138,7 @@ export const useTransactionBrowserPage = ({
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
     },
-    [
-      afterDockWrite,
-      settlementAccountsById,
-      requireCurrentSelection,
-      showNotice,
-    ],
+    [afterDockWrite, requireCurrentSelection, selectedTransactions, showNotice],
   );
 
   const changeDateJumpValue = useCallback(
@@ -1218,8 +1215,6 @@ export const useTransactionBrowserPage = ({
       if (!enabled || canChangeList()) setTransactionEditModeEnabled(enabled);
     },
     showNotice,
-    sort,
-    sortDirection,
     totalCount,
     toggleAmountDisplayMode,
     togglePageTransactionSelection,

@@ -11,7 +11,7 @@ import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
-  type RestructureTarget,
+  useRestructureTarget,
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
@@ -50,12 +50,7 @@ export const TagListWidget = ({
   const [selectedTagId, setSelectedTagId] = useState<number | undefined>();
   const [openedTag, setOpenedTag] = useState<Tag | undefined>();
   const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
-  const [restructure, setRestructure] = useState<
-    RestructureTarget | undefined
-  >();
-  const [restructureError, setRestructureError] = useState<
-    string | undefined
-  >();
+  const restructure = useRestructureTarget();
   const [notice, setNotice] = useState<Notice | undefined>();
   const snapshotTag = tagsPage.snapshot?.tags.find(
     (tag) => tag.tag_id === selectedTagId,
@@ -72,8 +67,6 @@ export const TagListWidget = ({
 
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructure(undefined);
-    setRestructureError(undefined);
     setPanelOpener(opener);
     setSelectedTagId(undefined);
     setOpenedTag(undefined);
@@ -82,8 +75,6 @@ export const TagListWidget = ({
 
   const openEditPanel = (tag: Tag, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructure(undefined);
-    setRestructureError(undefined);
     setPanelOpener(opener);
     setSelectedTagId(tag.tag_id);
     setOpenedTag(tag);
@@ -102,37 +93,24 @@ export const TagListWidget = ({
     }
   };
 
-  const openRestructureDialog = (fqn: string, opener: HTMLElement) => {
-    setPanelMode(undefined);
-    setSelectedTagId(undefined);
-    setOpenedTag(undefined);
-    setRestructureError(undefined);
-    setRestructure({ fqn, opener });
-  };
-
-  const closeRestructureDialog = () => {
-    setRestructure(undefined);
-    setRestructureError(undefined);
-  };
-
   const submitRestructure = async ({
     fromFqn,
     toFqn,
   }: RestructureSubmitInput) => {
-    setRestructureError(undefined);
+    restructure.setErrorMessage(undefined);
     const result = await restructureLedgerTags({
       from_fqn: fromFqn,
       to_fqn: toFqn,
     });
 
     if (result.data) {
-      closeRestructureDialog();
+      restructure.close();
       await refreshTagsAfterMutation();
       showNotice(movedTagMessage(result.data.moved_count));
       return;
     }
 
-    setRestructureError(
+    restructure.setErrorMessage(
       apiErrorMessage(result.error, "Tag path could not be moved."),
     );
   };
@@ -174,7 +152,7 @@ export const TagListWidget = ({
                   onEditTag: openEditPanel,
                   onTagDeleted: closeDeletedTagEditor,
                   onNotice: showNotice,
-                  onRestructurePath: openRestructureDialog,
+                  onRestructurePath: restructure.open,
                 }
           }
           search={search}
@@ -204,18 +182,18 @@ export const TagListWidget = ({
           tag={selectedTag}
         />
       )}
-      {restructure ? (
+      {restructure.target ? (
         <RestructureDialog
-          key={restructure.fqn}
+          key={restructure.target.fqn}
           entityLabel="Tag path"
-          errorMessage={restructureError}
+          errorMessage={restructure.errorMessage}
           hint="The whole tag subtree moves with this path."
           onClearError={() => {
-            setRestructureError(undefined);
+            restructure.setErrorMessage(undefined);
           }}
-          onClose={closeRestructureDialog}
+          onClose={restructure.close}
           onSubmit={submitRestructure}
-          target={restructure}
+          target={restructure.target}
         />
       ) : null}
     </WidgetFrame>

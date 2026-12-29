@@ -122,24 +122,20 @@ export const useTransactionDateJump = ({
       if (!hasTransactionListParams(current))
         current.set("page", String(defaultTransactionPage));
       setParamsInPlace(current);
-      return true;
     }
-    return false;
   }, [currentParams, setParamsInPlace]);
 
   const jumpToDate = useCallback(
     async (anchorDate: string, trigger?: HTMLButtonElement) => {
-      if (
-        !params ||
-        blocked ||
-        !canChangeList() ||
-        !isoDatePattern.test(anchorDate)
-      ) {
-        return;
-      }
+      if (!params || blocked || !canChangeList()) return;
 
+      // Any edit replaces a pending jump, an empty or incomplete date included.
       const jumpId = activeDateJumpIdRef.current + 1;
       activeDateJumpIdRef.current = jumpId;
+      if (!isoDatePattern.test(anchorDate)) {
+        setDateJumpLoading(false);
+        return;
+      }
       let applied = false;
       setDateJumpLoading(true);
       setDateJumpError(undefined);

@@ -5,7 +5,6 @@ import {
   Close,
   Copy,
   Pencil,
-  Plus,
   Reload,
   Repeat,
   Scissors,
@@ -133,7 +132,16 @@ import {
 } from "./transaction-row-focus";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 
+/** What stands in for the rows of a list that has none. */
+export interface EmptyTransactions {
+  readonly heading: string;
+  readonly explanation: string;
+  readonly action?: ReactNode;
+}
+
 interface TransactionBrowserProps {
+  /** A table that never shows without rows passes none. */
+  readonly empty?: EmptyTransactions;
   readonly amountDisplayMode: TransactionAmountDisplayMode;
   readonly dateJumpAnchor?: { readonly date: string };
   readonly errorMessage?: string | undefined;
@@ -181,7 +189,6 @@ interface TransactionBrowserProps {
       action: "cancel" | "restore",
     ) => Promise<void>;
     readonly onClearSelection: () => void;
-    readonly onNewTransaction?: (opener: HTMLElement) => void;
     readonly onDeleteTransaction: (transaction: Transaction) => Promise<void>;
     readonly onDismissExpectedTransaction: (
       transaction: Transaction,
@@ -230,11 +237,9 @@ interface TransactionBrowserProps {
       onPageRefresh?: AmountSavePageRefresh,
     ) => Promise<void>;
     readonly onUpdateTransactionsEditReferences?: (
-      transactions: readonly Transaction[],
       update: EditDockUpdate,
     ) => Promise<void>;
     readonly onUpdateTransactionsEditRecordState: (
-      transactions: readonly Transaction[],
       update:
         | {
             readonly kind: "reconciliation";
@@ -261,6 +266,11 @@ const dateJumpTargetTransaction = (
     (transaction) => transaction.initiated_date <= anchorDate,
   ) ?? transactions.at(-1);
 
+const pastEnd: EmptyTransactions = {
+  heading: "No transactions on this page",
+  explanation: "This page is past the end of the list.",
+};
+
 const EmptyStateSprite = () => (
   <svg
     aria-hidden="true"
@@ -275,21 +285,39 @@ const EmptyStateSprite = () => (
   </svg>
 );
 
-const LoadingRows = () => (
-  <div className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]">
-    {Array.from({ length: 6 }).map((_, index) => (
+/** The transactions table before its first rows; only a table with row actions reserves their column. */
+export const TransactionTableSkeleton = ({
+  actions = false,
+  rows,
+}: {
+  readonly actions?: boolean;
+  readonly rows: number;
+}) => (
+  <div
+    aria-label="Loading transactions"
+    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+  >
+    <div className="h-[34px] border-b-2 border-[var(--border-ink)] bg-[var(--table-header)]" />
+    {Array.from({ length: rows }).map((_, index) => (
       <div
         key={index}
-        className="transaction-loading-row grid grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr_5fr] gap-3 border-b border-[var(--hairline)] p-3 last:border-b-0"
+        className={cn(
+          "transaction-loading-row grid border-b border-[var(--hairline)] last:border-b-0 sm:gap-3 sm:p-3",
+          actions
+            ? "sm:grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr_5fr]"
+            : "transaction-loading-row--preview sm:grid-cols-[5fr_10fr_31fr_13fr_15fr_7fr_14fr]",
+        )}
       >
-        <Skeleton className="transaction-loading-class h-6" />
-        <Skeleton className="transaction-loading-date h-6" />
-        <Skeleton className="transaction-loading-description h-6" />
-        <Skeleton className="transaction-loading-category h-6" />
-        <Skeleton className="transaction-loading-tags h-6" />
-        <Skeleton className="transaction-loading-member h-6" />
-        <Skeleton className="transaction-loading-amount h-6" />
-        <Skeleton className="transaction-loading-actions h-6" />
+        <Skeleton className="transaction-loading-class h-7" />
+        <Skeleton className="transaction-loading-date h-7" />
+        <Skeleton className="transaction-loading-description h-7" />
+        <Skeleton className="transaction-loading-category h-7" />
+        <Skeleton className="transaction-loading-tags h-7" />
+        <Skeleton className="transaction-loading-member h-7" />
+        <Skeleton className="transaction-loading-amount h-7" />
+        {actions ? (
+          <Skeleton className="transaction-loading-actions h-7" />
+        ) : null}
       </div>
     ))}
   </div>
@@ -676,6 +704,7 @@ const transactionEditShortcuts: ShortcutGroup = {
 export const TransactionBrowser = ({
   amountDisplayMode,
   dateJumpAnchor,
+  empty,
   errorMessage,
   filterError,
   loading,
@@ -700,7 +729,6 @@ export const TransactionBrowser = ({
     onDeferRecurringProjection,
     onChangeTransactionLifecycle,
     onClearSelection,
-    onNewTransaction,
     onDeleteTransaction,
     onDismissExpectedTransaction,
     onLoadRecurringDefinitionForProjection,
@@ -988,7 +1016,7 @@ export const TransactionBrowser = ({
       throw new Error("Edit mode is unavailable in this view.");
     }
     await runDockMutation(selectedTransactions, () =>
-      onUpdateTransactionsEditReferences(selectedTransactions, update),
+      onUpdateTransactionsEditReferences(update),
     );
   };
   const amountSaveBlocksDock = useTransactionEditModeStore((state) =>
@@ -1595,7 +1623,7 @@ export const TransactionBrowser = ({
           onEditorChange={changeActiveEditDock}
           onSetReconciliation={(value) =>
             runDockMutation(selectedTransactions, () =>
-              onUpdateTransactionsEditRecordState(selectedTransactions, {
+              onUpdateTransactionsEditRecordState({
                 kind: "reconciliation",
                 value,
               }),
@@ -1603,7 +1631,7 @@ export const TransactionBrowser = ({
           }
           onSetSettlement={(value) =>
             runDockMutation(selectedTransactions, () =>
-              onUpdateTransactionsEditRecordState(selectedTransactions, {
+              onUpdateTransactionsEditRecordState({
                 kind: "settlement",
                 value,
               }),
@@ -1742,7 +1770,7 @@ export const TransactionBrowser = ({
         paged={Boolean(paging)}
       >
         <div className={cn(scrollerClassName)}>
-          <LoadingRows />
+          <TransactionTableSkeleton actions={Boolean(editor)} rows={6} />
         </div>
       </BrowserFrame>
     );
@@ -1768,9 +1796,10 @@ export const TransactionBrowser = ({
   }
 
   if (visibleTransactions.length === 0) {
+    const shown = page > 1 && totalCount ? pastEnd : empty;
     return (
       <BrowserFrame
-        {...(onNewTransaction ? undefined : noRowsRestoreTarget)}
+        {...(shown?.action ? undefined : noRowsRestoreTarget)}
         ref={rootRef}
         dock={editDockSurface}
         paged={Boolean(paging)}
@@ -1790,31 +1819,11 @@ export const TransactionBrowser = ({
           )}
         >
           <EmptyStateSprite />
-          <h2 className="text-pixel mt-4 text-base">No transactions</h2>
+          <h2 className="text-pixel mt-4 text-base">{shown?.heading}</h2>
           <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm">
-            Transaction lines appear here after activity is created or demo data
-            is seeded.
+            {shown?.explanation}
           </p>
-          {onNewTransaction ? (
-            <Tooltip
-              asChild
-              hoverOnly
-              label="New transaction · n (outside text fields and overlays)"
-            >
-              <Button
-                type="button"
-                className="mt-5"
-                data-transaction-empty-action
-                data-widget-restore-target
-                onClick={(event) => {
-                  onNewTransaction(event.currentTarget);
-                }}
-              >
-                <Plus aria-hidden="true" />
-                New transaction
-              </Button>
-            </Tooltip>
-          ) : null}
+          {shown?.action ? <div className="mt-5">{shown.action}</div> : null}
         </div>
         {/* A reread can leave a later page past the end; Previous still leads back. */}
         {page > 1 ? paginationFooter : null}

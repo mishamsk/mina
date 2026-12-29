@@ -563,8 +563,8 @@ func resolveChartConfiguration(resolved resolvedSelection, input ReportConfigura
 	if input.PeriodCount != nil {
 		periodCount = *input.PeriodCount
 	}
-	if grain == GrainMonth && (periodCount < 6 || periodCount > 24) {
-		return Configuration{}, fieldError("period_count", "month period_count must be between 6 and 24")
+	if grain == GrainMonth && (periodCount < 2 || periodCount > 24) {
+		return Configuration{}, fieldError("period_count", "month period_count must be between 2 and 24")
 	}
 	if grain == GrainYear && periodCount < 3 {
 		return Configuration{}, fieldError("period_count", "year period_count must be at least 3")

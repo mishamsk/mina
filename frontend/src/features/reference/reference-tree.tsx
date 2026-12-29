@@ -141,10 +141,10 @@ const referenceTreeSkeletonGridClass = (
   compact: boolean,
 ) =>
   hasBadgeColumn
-    ? "grid grid-cols-[52%_24%_24%] sm:grid-cols-[minmax(0,1fr)_20%_var(--reference-tree-actions-width)]"
+    ? "grid grid-cols-[52%_24%_24%] wide-tree:grid-cols-[minmax(0,1fr)_20%_var(--reference-tree-actions-width)]"
     : compact
       ? `grid ${compactReferenceTableGridClassName}`
-      : "grid grid-cols-[76%_24%] sm:grid-cols-[82%_18%]";
+      : "grid grid-cols-[76%_24%] wide-tree:grid-cols-[82%_18%]";
 
 const referenceTreeSkeletonColumnClasses = (hasBadgeColumn: boolean) =>
   hasBadgeColumn
@@ -167,7 +167,7 @@ const ReferenceTreeSkeleton = ({
 }) => (
   <div
     data-testid="reference-tree-loading"
-    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+    className="bg-card @container border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     aria-hidden="true"
   >
     <div
@@ -205,20 +205,21 @@ const ReferenceTreeSkeleton = ({
   </div>
 );
 
-const badgeColumnWidthClass = "w-[24%] px-3 py-2 sm:w-[20%]";
+const badgeColumnWidthClass =
+  "w-22 px-3 py-2 @md:w-[24%] wide-tree:@md:w-[20%]";
 const nameColumnWidthClass = (hasBadgeColumn: boolean, compact: boolean) =>
   hasBadgeColumn
     ? "px-3 py-2"
     : compact
       ? "px-3 py-2"
-      : "w-[76%] px-3 py-2 sm:w-[82%]";
+      : "w-[76%] px-3 py-2 wide-tree:w-[82%]";
 
 const actionsColumnWidthClass = (hasBadgeColumn: boolean, compact: boolean) =>
   hasBadgeColumn
-    ? "w-[24%] px-3 py-2 text-center sm:w-[var(--reference-tree-actions-width)]"
+    ? "w-[24%] px-3 py-2 text-center wide-tree:w-[var(--reference-tree-actions-width)]"
     : compact
       ? `${compactReferenceTableActionsColumnClassName} px-3 py-2 text-right`
-      : "w-[24%] px-3 py-2 text-center sm:w-[18%]";
+      : "w-[24%] px-3 py-2 text-center wide-tree:w-[18%]";
 
 interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly shortcutGroupTitle: string;
@@ -230,7 +231,7 @@ interface ReferenceTreeProps<TLeaf extends ReferenceLeaf, TGroup> {
   readonly emptyFilteredDescription: string;
   readonly emptySprite?: ReactNode;
   readonly emptyTitle: string;
-  readonly entry?: ReferenceListEntry;
+  readonly entry: ReferenceListEntry;
   readonly errorMessage?: string;
   readonly filtered: boolean;
   readonly groups: readonly TGroup[] | undefined;
@@ -328,12 +329,7 @@ export const ReferenceTree = <
   );
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const entryFocus = useTableEntryFocus(
-    entry ?? {
-      initialResultReady:
-        !loading && (leaves !== undefined || errorMessage !== undefined),
-    },
-  );
+  const entryFocus = useTableEntryFocus(entry);
   const rowProps = useRovingRows({
     containerRef: tableBodyRef,
     rowSelector: "tr[data-active]",
@@ -351,6 +347,7 @@ export const ReferenceTree = <
       <div
         className={cn(
           fillStateClassName,
+          renderActions && "editable-tree",
           referenceTreeActionsWidthClassName,
           actionsColumnWidthClassName,
           compact && compactReferenceTableFrameClassName,
@@ -436,7 +433,11 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className={cn(fillScrollerClassName, "relative")}
+        className={cn(
+          fillScrollerClassName,
+          "@container relative",
+          renderActions && "editable-tree",
+        )}
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

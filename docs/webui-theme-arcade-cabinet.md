@@ -81,7 +81,7 @@ Rules:
 - Scale: page title 20–24 mono bold uppercase; section heading 16 mono bold uppercase; table header 12 mono uppercase; data cells 13–14 mono regular; secondary/meta 12; prose 14 sans.
 - Emphasis within data comes from weight (mono SemiBold) and chips, not from color or italics.
 - Amounts always mono, tabular numerals, right-aligned (per webui-design rules).
-- Uppercase is reserved for headings, table headers, nav, and chip micro-labels — never for user-entered content.
+- Uppercase is reserved for headings, table headers, nav, buttons, and chip micro-labels whose text Mina supplies. Text from a stored page definition, household navigation or an entity keeps its own case wherever it is drawn.
 
 ## Shape & Depth
 

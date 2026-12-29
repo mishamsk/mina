@@ -21,11 +21,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 /** The table a control source belongs to, labelled in the sheet when it holds more than one. */
 interface TableControlsGroup {
   readonly id: string;
   readonly label?: string;
+  /** The label is the household's text and keeps its case. */
+  readonly ownCase?: boolean;
 }
 
 /** The table whose controls render inside; outside every table, sources share one unlabelled group. */
@@ -267,7 +270,12 @@ export const MobileTableControlsProvider = ({
               {groups.map((group) => (
                 <section key={group.id} className="flex flex-col gap-4">
                   {groups.length > 1 && group.label ? (
-                    <p className="font-heading text-xs font-semibold text-[var(--frame-muted)] uppercase">
+                    <p
+                      className={cn(
+                        "font-heading text-xs font-semibold text-[var(--frame-muted)]",
+                        !group.ownCase && "uppercase",
+                      )}
+                    >
                       {group.label}
                     </p>
                   ) : null}
@@ -360,10 +368,10 @@ export const MobileTableControls = ({
   }
 
   const { open, register, target } = context;
-  const { id: groupId, label } = group;
+  const { id: groupId, label, ownCase } = group;
   useEffect(
-    () => register(sourceId, { id: groupId, label }),
-    [groupId, label, register, sourceId],
+    () => register(sourceId, { id: groupId, label, ownCase }),
+    [groupId, label, ownCase, register, sourceId],
   );
   useLayoutEffect(() => {
     const destination =

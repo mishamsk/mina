@@ -15,12 +15,12 @@ import {
 } from "@/features/reference";
 import { addressOwner } from "@/features/widget-host";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
-import { pageAddress } from "@/models/page-routes";
+import { builtinPageTitles, pageAddress } from "@/models/page-routes";
 import {
   pageReadKey,
   resolvePage,
   setLastTransactionsPageSearch,
-  usePagesStore,
+  usePageRecords,
 } from "@/store";
 
 import { PageFrame, StoredPage } from "./page-shell";
@@ -35,29 +35,25 @@ const report = (
     {table}
   </>
 );
-const list = (fallbackTitle: string, skeleton = table) => ({
-  fallbackTitle,
+const list = (skeleton = table) => ({
   skeleton,
   reserveToolbar: true,
 });
 interface Placeholder {
-  fallbackTitle: string;
   skeleton?: ReactNode;
   reserveToolbar?: boolean;
 }
 // A map, because a page id comes from the address and may name an object's inherited property.
 const placeholders = new Map<string, Placeholder>(
   Object.entries({
-    overview: { fallbackTitle: "Overview" },
-    transactions: list("Transactions"),
-    recurring: list("Recurring"),
-    accounts: list("Accounts"),
-    categories: list("Categories"),
-    tags: list("Tags", compact),
-    members: list("Members", compact),
-    templates: list("Templates"),
+    transactions: list(),
+    recurring: list(),
+    accounts: list(),
+    categories: list(),
+    tags: list(compact),
+    members: list(compact),
+    templates: list(),
     account: {
-      fallbackTitle: "Account",
       skeleton: (
         <>
           <AccountHeaderSkeleton />
@@ -66,7 +62,6 @@ const placeholders = new Map<string, Placeholder>(
       ),
     },
     account_group: {
-      fallbackTitle: "Account group",
       skeleton: (
         <>
           <GroupSubtotalsSkeleton />
@@ -74,11 +69,11 @@ const placeholders = new Map<string, Placeholder>(
         </>
       ),
     },
-    category: { fallbackTitle: "Category", skeleton: report },
-    category_group: { fallbackTitle: "Category", skeleton: report },
-    tag: { fallbackTitle: "Tag", skeleton: report },
-    tag_group: { fallbackTitle: "Tag", skeleton: report },
-    member: { fallbackTitle: "Member", skeleton: table },
+    category: { skeleton: report },
+    category_group: { skeleton: report },
+    tag: { skeleton: report },
+    tag_group: { skeleton: report },
+    member: { skeleton: table },
   }),
 );
 
@@ -107,16 +102,17 @@ const PageContent = ({
   instanceKey: string;
 }) => {
   const resource = useBrowserPageDefinition(pageRead);
-  const placeholder = placeholders.get(pageRead.page_id);
+  const fallbackTitle = builtinPageTitles.get(pageRead.page_id);
   return (
     <StoredPage
-      {...(placeholder ?? custom)}
-      reserveEyebrow={!!placeholder}
+      {...(fallbackTitle
+        ? { fallbackTitle, ...placeholders.get(pageRead.page_id) }
+        : custom)}
+      reserveEyebrow={!!fallbackTitle}
       pageRead={pageRead}
       entity={entity}
       instanceKey={instanceKey}
       resource={resource}
-      titleId="page-title"
     />
   );
 };
@@ -124,7 +120,7 @@ const PageContent = ({
 export const PageScreen = () => {
   const location = useLocation();
   const shell = useShell();
-  const records = usePagesStore((state) => state.records);
+  const records = usePageRecords();
   const showing = resolvePage(location, records);
   const { row, invalidTarget } = showing;
   const { key, entity, pageRead } = usePageInstance(showing);
@@ -158,10 +154,8 @@ export const PageScreen = () => {
       <PageFrame
         key={key}
         title={
-          placeholders.get(invalidTarget.page_id)?.fallbackTitle ??
-          custom.fallbackTitle
+          builtinPageTitles.get(invalidTarget.page_id) ?? custom.fallbackTitle
         }
-        titleId="page-title"
       >
         <ReferenceDrilldownNotFound
           backHref={pageAddress(row.entity.listRole)}
@@ -174,7 +168,7 @@ export const PageScreen = () => {
     );
   }
   return (
-    <PageFrame key={key} title={custom.fallbackTitle} titleId="page-title">
+    <PageFrame key={key} title={custom.fallbackTitle}>
       <ErrorState
         message="This page could not be loaded."
         details={shell.errorDetails ?? ""}

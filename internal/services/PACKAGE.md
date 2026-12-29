@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Expected invalid-request, missing-resource, conflict, and precondition-failure outcomes must be returned as `*services.Error`; `internal/httpapi` maps only that type to stable API errors, so services translate repository sentinel errors before returning them to adapters.
+- Expected invalid-request, missing-resource, conflict and precondition failures must be returned as `*services.Error`. Translate repository sentinels before returning them to adapters. `internal/httpapi` exposes the message, so use `Internal` only for caller-safe server diagnostics.
 - Timestamp ETags are canonical quoted UTC `updated_at` values; malformed strong validators are invalid requests, while well-formed noncanonical or stale validators are failed preconditions.
 - FQN containment and conflicts respect colon-segment boundaries, not arbitrary string prefixes; changing that matching would merge unrelated paths.
 - Shared FQN search helpers treat an omitted parent as unscoped, an explicit empty parent as root-only, and a nonempty parent as direct-child scope; they remove the active parent prefix before ranking and derive final-segment labels for entity-owned candidates.

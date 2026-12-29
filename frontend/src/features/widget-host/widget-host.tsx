@@ -1,7 +1,13 @@
 import { WarningDiamond } from "pixelarticons/react";
 import { type ComponentType, useContext } from "react";
 
-import type { PageDefinition, PageNotice, PageScope, PageWidget } from "@/api";
+import type {
+  PageDefinition,
+  PageNotice,
+  PageRecord,
+  PageScope,
+  PageWidget,
+} from "@/api";
 import { WidgetIdContext } from "@/features/overlay-focus";
 import { ShellScopeContext } from "@/features/page-scope";
 import { WidgetReadsContext } from "@/features/period-control";
@@ -9,6 +15,7 @@ import {
   ControlsTargetContext,
   ControlsTargetsContext,
   NamesControlsContext,
+  PageCommandsContext,
   useControlsTargets,
   WidgetSwitchesContext,
 } from "@/features/widget-frame";
@@ -53,32 +60,47 @@ const widgetRows = (
 /** Saved references that no longer resolve, above the widget's usual result or error. */
 export const WidgetNotices = ({
   notices,
+  widget,
 }: {
   readonly notices: readonly PageNotice[];
-}) => (
-  // A capped, scrollable list leaves room for the widget below on fixed-height pages.
-  <ul
-    className="flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm sm:max-md:max-h-16"
-    aria-label="Saved configuration warnings"
-    data-testid="widget-notices"
-    tabIndex={0}
-  >
-    {notices.map((notice) => (
-      <li key={`${notice.field}:${notice.message}`} className="flex gap-2">
-        <WarningDiamond className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 wrap-anywhere">
-          Saved configuration <code className="font-mono">{notice.field}</code>:{" "}
-          <span className="whitespace-pre-wrap">{notice.message}</span>
-        </span>
-      </li>
-    ))}
-  </ul>
-);
+  readonly widget?: HostWidget;
+}) => {
+  const commands = useContext(PageCommandsContext)?.commands;
+  const name = widget && (commands?.get(widget.id)?.name ?? widget.title);
+  const subject = !widget ? "This page" : name ? `“${name}”` : "This widget";
+  return (
+    // A capped, scrollable list leaves room for the widget below on fixed-height pages.
+    <ul
+      className="flex max-h-32 shrink-0 flex-col gap-1 overflow-y-auto border-2 border-[var(--border-ink)] bg-[var(--card)] p-3 text-sm sm:max-md:max-h-16"
+      aria-label="Saved configuration warnings"
+      data-testid="widget-notices"
+      tabIndex={0}
+    >
+      {[...new Set(notices.map(({ reference }) => reference))].map(
+        (reference) => (
+          <li key={reference} className="flex gap-2">
+            <WarningDiamond
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
+              {subject} refers to {reference}
+            </span>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+};
 
-/** What every hosted widget learns from its page: the primary and the elements of the page's controls widgets. */
+/**
+ * What every hosted widget learns from its page: the primary, the elements of the page's controls widgets and whether
+ * the household wrote the definition.
+ */
 interface HostPage {
   readonly controls: ReadonlyMap<string, HTMLElement>;
   readonly primary: string | undefined;
+  readonly stored: boolean;
 }
 
 /**
@@ -124,6 +146,7 @@ const HostedWidget = ({
           showAdd: widget.show_add ?? true,
           showHeader: widget.show_header ?? true,
           title: widget.title,
+          verbatimTitle: page.stored,
         }}
       >
         <WidgetReadsContext value={widget.reads}>
@@ -155,7 +178,7 @@ const HostedWidget = ({
       data-widget-primary={primary ? "" : undefined}
     >
       {widgetNotices.length > 0 ? (
-        <WidgetNotices notices={widgetNotices} />
+        <WidgetNotices notices={widgetNotices} widget={widget} />
       ) : null}
       <WidgetIdContext value={widget.id}>
         <NamesControlsContext value={widget.controls !== undefined}>
@@ -236,6 +259,7 @@ export const WidgetHost = ({
   definition,
   notices,
   shellScope,
+  source,
 }: {
   /** `header` hosts only the widgets the header band holds; omitted, every other widget. */
   readonly area?: "header";
@@ -244,20 +268,27 @@ export const WidgetHost = ({
   readonly notices?: readonly PageNotice[];
   /** The page's effective shell scope; none when the page declares none. */
   readonly shellScope?: PageScope;
+  readonly source: PageRecord["source"];
 }) => {
+  const pageNotice = notices?.find((notice) => notice.field === "scope");
+  const widgetNotices = notices?.filter((notice) => notice.field !== "scope");
   const ownRegistry = useControlsTargets();
   // A page that hosts its header band separately shares one registry across both hosts.
   const registry = useContext(ControlsTargetsContext) ?? ownRegistry;
   const page = {
     controls: registry.targets,
     primary: definition.primary_widget,
+    stored: source !== "default",
   };
   return (
     <ControlsTargetsContext value={registry}>
       <PrimaryWidgetContext value={definition.primary_widget}>
         <ShellScopeContext value={shellScope}>
+          {!area && pageNotice ? (
+            <WidgetNotices notices={[pageNotice]} />
+          ) : null}
           <WidgetRows
-            notices={notices}
+            notices={widgetNotices}
             page={page}
             pageRead={pageRead}
             widgets={definition.widgets.filter(

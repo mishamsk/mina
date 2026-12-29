@@ -7,7 +7,7 @@
 ## Implicit Contracts
 
 - Resolve the saved window before the control mounts. Only a committed end change pins the anchor. A drag holds calendar periods so arriving history bounds preserve its dates.
-- All sliders share one accounting-history snapshot, refreshed on mount, entry save and a local month change. A failed repeat keeps the bounds and offers Retry.
+- The slider counts both endpoints, so its minimum gap is one step for months and two for years. All sliders share one accounting-history snapshot, refreshed on mount, entry save and a local month change. A failed repeat keeps the bounds and offers Retry.
 - The history start bounds the slider only. An unanchored follower waits for the first successful read and uses its server end date. An inline slider can use its own report until then.
 
 ## Boundaries

@@ -3899,7 +3899,7 @@ type FlowReportWidgetConfig struct {
 	// NamedSeriesCount Named contributors before Other; defaults to 5.
 	NamedSeriesCount *int `json:"named_series_count,omitempty"`
 
-	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int                `json:"period_count,omitempty"`
 	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
 }
@@ -4596,9 +4596,14 @@ type PageListResponse struct {
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
 	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
-	Field    string `json:"field"`
-	Message  string `json:"message"`
-	WidgetId string `json:"widget_id"`
+	Field string `json:"field"`
+
+	// Message Diagnostic naming the broken reference as configured, such as `tag #12 is not active`.
+	Message string `json:"message"`
+
+	// Reference The reference as a person reads it, without its ID, such as `a missing tag.`; completes a sentence like "This widget refers to".
+	Reference string `json:"reference"`
+	WidgetId  string `json:"widget_id"`
 }
 
 // PageRecord defines model for PageRecord.
@@ -4766,7 +4771,7 @@ type PeriodControlWidgetConfig struct {
 	AnchorDate *openapi_types.Date `json:"anchor_date,omitempty"`
 	Grain      *HouseholdFlowGrain `json:"grain,omitempty"`
 
-	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int `json:"period_count,omitempty"`
 }
 
@@ -6116,7 +6121,7 @@ type GetCategoryGroupOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6169,7 +6174,7 @@ type GetCategoryOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6331,7 +6336,7 @@ type GetHouseholdFlowReportParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6556,7 +6561,7 @@ type GetTagGroupOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6609,7 +6614,7 @@ type GetTagOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -21949,6 +21954,7 @@ type GetPageResponse struct {
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
 }
 
 // Status returns HTTPResponse.Status
@@ -22018,6 +22024,7 @@ type GetSQLWidgetDataResponse struct {
 	JSON401      *Unauthenticated
 	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
 }
 
 // Status returns HTTPResponse.Status
@@ -29329,6 +29336,13 @@ func ParseGetPageResponse(rsp *http.Response) (*GetPageResponse, error) {
 		}
 		response.JSON405 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -29443,6 +29457,13 @@ func ParseGetSQLWidgetDataResponse(rsp *http.Response) (*GetSQLWidgetDataRespons
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

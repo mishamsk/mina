@@ -122,7 +122,6 @@ import {
 export interface TransactionPageParams {
   readonly anchorDate?: string;
   readonly filters?: Partial<TransactionFilters>;
-  readonly includeExpectedByDefault?: boolean;
   readonly limit: number;
   readonly offset: number;
   readonly sort: TransactionSort;
@@ -347,15 +346,12 @@ export const allTransactionLifecycles =
 
 const transactionFilterQuery = (
   filters: Partial<TransactionFilters> | undefined,
-  includeExpectedByDefault = false,
 ) => {
   const normalized = normalizeTransactionFilters(filters);
   return {
     ...(normalized.filterText !== undefined
       ? { filter: normalized.filterText }
-      : includeExpectedByDefault
-        ? { filter: allTransactionLifecycles }
-        : {}),
+      : {}),
     ...(normalized.classes.length > 0
       ? { transaction_class: [...normalized.classes] }
       : {}),
@@ -398,7 +394,7 @@ export interface HouseholdFlowSelection {
 
 export const householdFlowSelectionFromDataset = (
   dataset: HouseholdFlowDataset,
-  request?: HouseholdFlowReportQuery,
+  request: HouseholdFlowReportQuery,
 ): HouseholdFlowSelection => ({
   breakdown: dataset.configuration.breakdown_dimension,
   excludedContributorIds: dataset.configuration.excluded_contributor_ids,
@@ -406,11 +402,7 @@ export const householdFlowSelectionFromDataset = (
   inflationAdjustment: dataset.configuration.inflation_adjustment,
   namedSeriesCount: dataset.configuration.named_series_count,
   periodCount: dataset.configuration.period_count,
-  anchorDate: request
-    ? request.anchor_date
-    : dataset.configuration.anchor_period.length === 4
-      ? `${dataset.configuration.anchor_period}-01-01`
-      : `${dataset.configuration.anchor_period}-01`,
+  anchorDate: request.anchor_date,
   trend: dataset.configuration.trend,
 });
 
@@ -481,10 +473,7 @@ export const fetchTransactionPage = (params: TransactionPageParams) =>
       limit: params.limit,
       offset: params.offset,
       anchor_date: params.anchorDate,
-      ...transactionFilterQuery(
-        params.filters,
-        params.includeExpectedByDefault,
-      ),
+      ...transactionFilterQuery(params.filters),
       sort: params.sort,
       sort_dir: params.sortDirection,
     },

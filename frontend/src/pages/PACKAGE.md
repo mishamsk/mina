@@ -9,10 +9,10 @@
 - Only root restores the [last visit](../../../docs/frontend-architecture.md#browser-storage). Save it once the definition is available on navigation and persisted history restores. An exact address stays exact across role changes. A canonical group supplies the first prefix. Status and Settings keep only their path.
 
 - One `PageScreen` renders canonical addresses and every page at its exact address under the [page instance contract](../../../docs/frontend-architecture.md#pages-and-widgets). A changed page read starts a fresh mount. A changed instance remounts the whole frame, including its header and drafts.
-- Invalid entity addresses show the mapped page's placeholder title without reading the definition. A failed shell read leaves exact addresses available.
-- `StoredPage` resolves a matching URL scope once for the title, `{id}` links and both hosts under the [widget binding and placement rules](../../../internal/services/pages/PACKAGE.md#widget-binding-and-placement). The toolbar and body share one controls registry.
+- Invalid entity addresses use the shared built-in titles or the custom placeholder without reading the definition. A failed shell read leaves exact addresses available.
+- `StoredPage` resolves a matching URL scope once for the title, `{id}` links and both hosts under the [widget binding and placement rules](../../../internal/services/pages/PACKAGE.md#widget-binding-and-placement). The toolbar and body share controls, widget headings and create commands.
 - A custom page focuses its heading on each instance mount when focus is on the body and no entry is pending.
-- A cached definition stays mounted while defaults refresh. The page definition hook starts a [bare visit](../../../docs/frontend-architecture.md#pages-and-widgets) from the address owner’s declaration and the page’s URL inputs alone; overlay changes and prefill stay within it.
+- A cached definition stays mounted during refresh and beside a refresh error with Retry. The page definition hook starts a [bare visit](../../../docs/frontend-architecture.md#pages-and-widgets) from the address owner’s declaration and the page’s URL inputs alone; overlay changes and prefill stay within it.
 - The `transactions` role's address, whichever page serves it, records its address owner's parameters, empty ones included, for AppShell and palette restoration whenever they change; the same page at `/pages/<id>` neither records nor reads them.
 - Route-local query updates preserve parameters owned by other layers.
 

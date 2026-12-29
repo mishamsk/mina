@@ -10,7 +10,7 @@ import { createSelectors } from "./selectors";
 export const pageReadKey = ({ page_id, view }: PageRead) =>
   `${page_id}/${view ?? ""}`;
 
-/** One page definition read: the last record, a failure, or a page that does not exist. */
+/** The last page record and any refresh error, or a page that does not exist. */
 export interface PageRecordView {
   readonly errorMessage: string | undefined;
   readonly missing: boolean;
@@ -41,6 +41,9 @@ const emptyPageRecordView: PageRecordView = {
 };
 
 export const getPagesSnapshot = (): PagesState => pagesStore.getState();
+
+export const usePageRecords = () =>
+  usePagesStore(useShallow((state) => state.records));
 
 export const usePageRecordView = (pageRead: PageRead): PageRecordView =>
   usePagesStore(
@@ -76,7 +79,12 @@ export const setPageRecord = (
 export const setPageRecordError = (pageRead: PageRead, message: string): void =>
   setPageRecordView(
     pageRead,
-    { errorMessage: message, missing: false, record: undefined },
+    {
+      ...(getPagesSnapshot().records[pageReadKey(pageRead)] ??
+        emptyPageRecordView),
+      errorMessage: message,
+      missing: false,
+    },
     "setPageRecordError",
   );
 
@@ -87,14 +95,8 @@ export const setPageRecordMissing = (pageRead: PageRead): void =>
     "setPageRecordMissing",
   );
 
-/** Every widget in a loaded page definition with its page read. Mutation refreshes retire snapshots that none of them uses. */
-export const getLoadedPageWidgets = (): readonly {
-  readonly pageRead: PageRead;
-  readonly widget: PageRecord["definition"]["widgets"][number];
-}[] =>
+/** Mutation refreshes retire snapshots that no loaded page uses. */
+export const getLoadedPageWidgets = (): PageRecord["definition"]["widgets"] =>
   Object.values(pagesStore.getState().records).flatMap(
-    ({ pageRead, record }) =>
-      pageRead && record
-        ? record.definition.widgets.map((widget) => ({ pageRead, widget }))
-        : [],
+    ({ record }) => record?.definition.widgets ?? [],
   );

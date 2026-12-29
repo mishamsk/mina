@@ -29,6 +29,8 @@ export type PageResource =
   | { readonly status: "missing" }
   | {
       readonly status: "ready";
+      readonly message: string | undefined;
+      readonly retry: () => void;
       readonly pendingFreshRead: boolean;
       readonly source: PageRecord["source"];
       readonly definition: PageDefinition;
@@ -89,9 +91,12 @@ export const usePageDefinition = (
   if (view.missing) {
     return { status: "missing" };
   }
+  const retry = () => void loadPageDefinition(pageRead, visit.token);
   if (view.record) {
     return {
       status: "ready",
+      message: view.errorMessage,
+      retry,
       pendingFreshRead: Boolean(defaultsVisit) && view.visit !== visit.token,
       source: view.record.source,
       definition: view.record.definition,
@@ -99,11 +104,7 @@ export const usePageDefinition = (
     };
   }
   if (view.errorMessage !== undefined) {
-    return {
-      status: "error",
-      message: view.errorMessage,
-      retry: () => void loadPageDefinition(pageRead, visit.token),
-    };
+    return { status: "error", message: view.errorMessage, retry };
   }
   return { status: "loading" };
 };

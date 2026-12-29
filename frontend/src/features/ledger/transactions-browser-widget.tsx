@@ -22,6 +22,7 @@ import {
   TransactionsCaption,
   useBoundEntity,
   useDescribedFilters,
+  useEmptyTransactions,
   useTransactionChips,
 } from "./report-preview";
 import { TransactionBrowser } from "./transaction-browser";
@@ -71,7 +72,7 @@ export const TransactionsBrowserWidget = ({
   });
   const actions = operations(browser);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
-  const { chips, onClearFilterChips } = useTransactionChips(
+  const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     bound.destination,
     (message) => browser.showNotice(message, "warning"),
     { filters, actions },
@@ -138,6 +139,13 @@ export const TransactionsBrowserWidget = ({
     [],
   );
 
+  const empty = useEmptyTransactions({
+    filters: describedFilters,
+    onClearFilters: browser.editMode ? undefined : onClearFilters,
+    onNewTransaction: openEntryPanel,
+    scoped: Boolean(resolved),
+  });
+
   useEntryRows(bound.ready ? browser.transactions : undefined);
   if (!bound.ready && bound.notice)
     return (
@@ -201,7 +209,7 @@ export const TransactionsBrowserWidget = ({
     >
       {filterBar ? (
         <>
-          <TransactionsCaption entity={bound.entity} />
+          <TransactionsCaption entity={bound.entity} lookups={bound.lookups} />
           <WidgetToolbar>{toolbar}</WidgetToolbar>
         </>
       ) : (
@@ -209,6 +217,7 @@ export const TransactionsBrowserWidget = ({
           edit={<TransactionEditControls {...editControls} />}
           entity={bound.entity}
           filters={describedFilters}
+          lookups={bound.lookups}
           onReset={
             list.differs && !browser.editMode ? actions.reset : undefined
           }
@@ -226,7 +235,6 @@ export const TransactionsBrowserWidget = ({
           onDeferRecurringProjection: browser.deferRecurringProjection,
           onChangeTransactionLifecycle: browser.changeTransactionLifecycle,
           onClearSelection: browser.clearTransactionSelection,
-          onNewTransaction: resolved ? undefined : openEntryPanel,
           onDeleteTransaction: browser.deleteTransactionFromRow,
           onDiscardTransactionAmountConflict:
             browser.discardTransactionAmountConflict,
@@ -254,6 +262,7 @@ export const TransactionsBrowserWidget = ({
           selectedTransactions: browser.selectedTransactions,
           selectionAnchorId: browser.selectionAnchorId,
         }}
+        empty={empty}
         ready={ready}
         amountDisplayMode={browser.amountDisplayMode}
         dateJumpAnchor={browser.dateJumpAnchor}

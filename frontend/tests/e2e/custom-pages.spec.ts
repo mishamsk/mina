@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "@tests/e2e/test";
-import { createSearchSpend } from "@tests/e2e/transactions/support";
+import {
+  type CategoryFixture,
+  createSearchSpend,
+  findByFqn,
+  listFixtures,
+} from "@tests/e2e/transactions/support";
 
 const putPage = async (
   page: Page,
@@ -27,7 +32,7 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
       {
         id: "flow",
         kind: "flow_report",
-        config: { anchor_date: "2026-05-31", period_count: 6 },
+        config: { anchor_date: "2026-05-31", period_count: 3 },
       },
     ],
   });
@@ -36,7 +41,11 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
   await expect(
     page.getByRole("heading", { name: "Household net flow" }),
   ).toBeVisible();
-  await expect(page.getByText(/^6-period window\b/)).toBeVisible();
+  await expect(page.getByText(/^3-period window\b/)).toBeVisible();
+  await page
+    .getByRole("slider", { name: "First visible period" })
+    .press("ArrowRight");
+  await expect(page.getByText(/^2-period window\b/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Balances" })).toHaveCount(0);
 
   await deletePage(page, "overview");
@@ -50,7 +59,11 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
 test("an omitted page opens from the palette and keeps its missing navigation slot after deletion", async ({
   page,
 }) => {
-  const filter = 'category:"Food:*"';
+  const books = findByFqn(
+    await listFixtures<CategoryFixture>(page, "/api/categories", "categories"),
+    "Entertainment:Books",
+  );
+  const filter = `category:"Food:*" or category:#${books.category_id}`;
   await putPage(page, {
     id: "custom_e2e_review",
     title: "E2E Review",
@@ -83,7 +96,7 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
     page.getByRole("heading", { name: "E2E Review", level: 1 }),
   ).toBeVisible();
   await expect(page.getByTestId("transactions-preview-scope")).toHaveText(
-    `Newest 3 matching ${filter}`,
+    'Newest 3 matching category:"Food:*" or category:"Entertainment:Books"',
   );
   await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
     3,
@@ -151,6 +164,12 @@ test("a widget warns in place when its saved path no longer resolves", async ({
   await putPage(page, {
     id: "custom_e2e_food",
     title: "E2E Food",
+    scope: {
+      source: "fixed",
+      entity_kind: "category",
+      scope_kind: "group",
+      path: "Food",
+    },
     widgets: [
       { id: "balances", kind: "balances", width: "wide", config: {} },
       {
@@ -159,12 +178,28 @@ test("a widget warns in place when its saved path no longer resolves", async ({
         width: "narrow",
         config: { form: "preview", limit: 3, filter: 'category:"Food:*"' },
       },
+      {
+        id: "lunch",
+        title: "Lunch",
+        show_header: false,
+        kind: "transactions",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 1, filter: 'not category:"Food:*"' },
+      },
+      {
+        id: "dinner",
+        kind: "transactions",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 1 },
+      },
     ],
   });
   await page.goto("/pages/custom_e2e_food");
-  await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
-    3,
-  );
+  await expect(
+    page
+      .locator('[data-widget-id="food"]')
+      .getByTestId("overview-recent-activity-link"),
+  ).toHaveCount(3);
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page).toHaveURL(/\/overview$/);
   const moved = await page.request.post("/api/categories/restructure", {
@@ -179,8 +214,18 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     .filter({ has: page.getByRole("heading", { name: "Recent activity" }) });
   const warning = preview.getByTestId("widget-notices");
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText(
-    'category path "Food" has no active category at or under it',
+  await expect(warning).toHaveText(
+    "“Recent activity” refers to the missing category group “Food”.",
+  );
+  await expect(
+    page.getByText("This page refers to the missing category group “Food”.", {
+      exact: true,
+    }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-widget-id="lunch"]').getByTestId("widget-notices"),
+  ).toHaveText(
+    "“Lunch” refers to the missing category group “Food”. This condition can match every transaction.",
   );
   await expect(page.getByRole("heading", { name: "Balances" })).toBeVisible();
   await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
@@ -226,14 +271,14 @@ test("a saved report shows exact cells and labeled series", async ({
     page.getByRole("cell", { name: "1,234,567,890.12345678" }),
   ).toBeVisible();
   const history = page.locator('[data-widget-id="history"]');
-  await expect(history.getByRole("application")).toBeVisible();
+  const chart = history.getByRole("application");
+  await expect(chart).toBeVisible();
   await expect(history.getByRole("heading")).toHaveCount(0);
   await expect(history.getByText("Visits")).toBeVisible();
-  const chart = history.getByRole("application");
   await chart.focus();
   const tooltip = history.getByRole("status").filter({ hasText: "Visits" });
   await expect(tooltip).toContainText("May 1, 2020");
-  await chart.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await expect(tooltip).toContainText("Jun 1, 2020");
   await expect(tooltip).toContainText("Visits · 2.75");
   await deletePage(page, id);
@@ -418,7 +463,7 @@ test("a custom page reads its scope from the page address", async ({
 
   await page.goto("/pages/custom_e2e_trip");
   await expect(page.getByTestId("missing-scope-notice")).toHaveText(
-    "Add a tag group path to the page address as ?prefix= to show this widget.",
+    "This widget needs a tag group.",
   );
   await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
     0,

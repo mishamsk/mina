@@ -11,8 +11,9 @@ import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
-  type RestructureTarget,
+  useRestructureTarget,
 } from "@/features/hierarchy";
+import { referenceListEntry } from "@/features/reference";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
 import type { WidgetProps } from "@/models/page-definition";
@@ -55,12 +56,7 @@ export const AccountListWidget = ({
   >();
   const [openedAccount, setOpenedAccount] = useState<Account | undefined>();
   const [panelOpener, setPanelOpener] = useState<HTMLElement | undefined>();
-  const [restructure, setRestructure] = useState<
-    RestructureTarget | undefined
-  >();
-  const [restructureError, setRestructureError] = useState<
-    string | undefined
-  >();
+  const restructure = useRestructureTarget();
   const [notice, setNotice] = useState<Notice | undefined>();
   const snapshotAccount = accountsPage.snapshot?.accounts.find(
     (account) => account.account_id === selectedAccountId,
@@ -87,8 +83,6 @@ export const AccountListWidget = ({
 
   const openCreatePanel = (opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructure(undefined);
-    setRestructureError(undefined);
     setPanelOpener(opener);
     setSelectedAccountId(undefined);
     setOpenedAccount(undefined);
@@ -97,8 +91,6 @@ export const AccountListWidget = ({
 
   const openEditPanel = (account: Account, opener: HTMLElement) => {
     if (!canLaunchEditor(`widget:${widgetId}`)) return;
-    setRestructure(undefined);
-    setRestructureError(undefined);
     setPanelOpener(opener);
     setSelectedAccountId(account.account_id);
     setOpenedAccount(account);
@@ -111,37 +103,24 @@ export const AccountListWidget = ({
     setOpenedAccount(undefined);
   };
 
-  const openRestructureDialog = (fqn: string, opener: HTMLElement) => {
-    setPanelMode(undefined);
-    setSelectedAccountId(undefined);
-    setOpenedAccount(undefined);
-    setRestructureError(undefined);
-    setRestructure({ fqn, opener });
-  };
-
-  const closeRestructureDialog = () => {
-    setRestructure(undefined);
-    setRestructureError(undefined);
-  };
-
   const submitRestructure = async ({
     fromFqn,
     toFqn,
   }: RestructureSubmitInput) => {
-    setRestructureError(undefined);
+    restructure.setErrorMessage(undefined);
     const result = await restructureLedgerAccounts({
       from_fqn: fromFqn,
       to_fqn: toFqn,
     });
 
     if (result.data) {
-      closeRestructureDialog();
+      restructure.close();
       await refreshAccountsAfterMutation({ bulk: true });
       showNotice(`Moved ${result.data.moved_count} account(s).`);
       return;
     }
 
-    setRestructureError(
+    restructure.setErrorMessage(
       apiErrorMessage(result.error, "Account path could not be moved."),
     );
   };
@@ -178,7 +157,7 @@ export const AccountListWidget = ({
     >
       <WidgetToolbar>{toolbar}</WidgetToolbar>
       <AccountsTree
-        focusIdentity={JSON.stringify(config)}
+        entry={referenceListEntry(config, accountsPage)}
         whenSettled={accountsPage.whenSettled}
         accounts={accountsPage.snapshot?.accounts}
         balances={accountsPage.snapshot?.balances}
@@ -196,7 +175,7 @@ export const AccountListWidget = ({
                 onCreateAccount: openCreatePanel,
                 onEditAccount: openEditPanel,
                 onNotice: showNotice,
-                onRestructurePath: openRestructureDialog,
+                onRestructurePath: restructure.open,
               }
         }
         onRetry={accountsPage.retry}
@@ -225,18 +204,18 @@ export const AccountListWidget = ({
           opener={panelOpener}
         />
       )}
-      {restructure ? (
+      {restructure.target ? (
         <RestructureDialog
-          key={restructure.fqn}
+          key={restructure.target.fqn}
           entityLabel="Account path"
-          errorMessage={restructureError}
+          errorMessage={restructure.errorMessage}
           hint="The whole account subtree moves with this path."
           onClearError={() => {
-            setRestructureError(undefined);
+            restructure.setErrorMessage(undefined);
           }}
-          onClose={closeRestructureDialog}
+          onClose={restructure.close}
           onSubmit={submitRestructure}
-          target={restructure}
+          target={restructure.target}
         />
       ) : null}
     </WidgetFrame>

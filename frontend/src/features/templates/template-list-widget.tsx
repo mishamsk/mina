@@ -10,7 +10,7 @@ import { WidgetToolbar } from "@/features/app-shell";
 import {
   RestructureDialog,
   type RestructureSubmitInput,
-  type RestructureTarget,
+  useRestructureTarget,
 } from "@/features/hierarchy";
 import {
   readReferenceListFilters,
@@ -23,7 +23,6 @@ import {
   openEditTemplateEditor,
   openNewTemplateEditor,
   restructureTransactionTemplates,
-  useTemplateEditorView,
 } from "@/store";
 
 import { TemplatesPageContent } from "./templates-page-content";
@@ -48,11 +47,9 @@ export const TemplateListWidget = ({
   const searchInputId = useId();
   const controls = useWidgetControls(pageRead, widgetId);
   const { search, defaultSearch } = readReferenceListFilters(controls, config);
-  const [restructure, setRestructure] = useState<RestructureTarget>();
-  const [restructureError, setRestructureError] = useState<string>();
+  const restructure = useRestructureTarget();
   const [notice, setNotice] = useState<Notice>();
   const templatesResource = useTemplateList(search);
-  const templateEditor = useTemplateEditorView();
 
   const showNotice = (message: string) => {
     templatesResource.whenSettled(() => {
@@ -63,28 +60,23 @@ export const TemplateListWidget = ({
     });
   };
 
-  const closeRestructureDialog = () => {
-    setRestructure(undefined);
-    setRestructureError(undefined);
-  };
-
   const submitRestructure = async ({
     fromFqn,
     toFqn,
   }: RestructureSubmitInput) => {
-    setRestructureError(undefined);
+    restructure.setErrorMessage(undefined);
     const result = await restructureLedgerTransactionTemplates({
       from_fqn: fromFqn,
       to_fqn: toFqn,
     });
     if (result.data) {
       restructureTransactionTemplates(fromFqn, toFqn);
-      closeRestructureDialog();
+      restructure.close();
       await refreshAfterTemplateMutation();
       showNotice(movedTemplateMessage(result.data.moved_count));
       return;
     }
-    setRestructureError(
+    restructure.setErrorMessage(
       apiErrorMessage(result.error, "Template path could not be moved."),
     );
   };
@@ -122,10 +114,7 @@ export const TemplateListWidget = ({
                   onCreateTemplate: openNewTemplateEditor,
                   onEditTemplate: openEditTemplateEditor,
                   onNotice: showNotice,
-                  onRestructurePath: (fqn, opener) => {
-                    setRestructureError(undefined);
-                    setRestructure({ fqn, opener });
-                  },
+                  onRestructurePath: restructure.open,
                 }
           }
           search={search}
@@ -140,19 +129,18 @@ export const TemplateListWidget = ({
           setNotice(undefined);
         }}
       />
-      {restructure ? (
+      {restructure.target ? (
         <RestructureDialog
-          key={restructure.fqn}
+          key={restructure.target.fqn}
           entityLabel="Template path"
-          errorMessage={restructureError}
-          escapeDisabled={templateEditor.open}
+          errorMessage={restructure.errorMessage}
           hint="Rename this template path or move its full subtree to an unoccupied destination."
           onClearError={() => {
-            setRestructureError(undefined);
+            restructure.setErrorMessage(undefined);
           }}
-          onClose={closeRestructureDialog}
+          onClose={restructure.close}
           onSubmit={submitRestructure}
-          target={restructure}
+          target={restructure.target}
         />
       ) : null}
     </WidgetFrame>

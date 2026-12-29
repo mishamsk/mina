@@ -60,6 +60,7 @@ import {
   deferDefinition,
   type DefinitionActionResult,
   setDefinitionPaused,
+  useClearOnDefinitionEditorClose,
   useConfirmingDefinitionIds,
 } from "./recurring-definition-actions";
 import {
@@ -199,35 +200,85 @@ export const revealRecurringDefinitionActionRow = (opener: HTMLElement) => {
   window.requestAnimationFrame(revealBelowStickyHeader);
 };
 
-const RecurringDefinitionsSkeleton = () => (
-  <div
-    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
-    aria-label="Loading recurring definitions"
-  >
-    <div className="grid grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_6rem_8rem_10rem_11rem] bg-[var(--table-header)] py-2">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="px-3">
-          <Skeleton className="h-5" />
-        </div>
-      ))}
-    </div>
-    {Array.from({ length: 6 }).map((_, index) => (
+/**
+ * Below 48rem of its own width the table drops its header band and each row becomes two tiers of the same cells: status,
+ * next date, amount and folded actions, then the definition path and its schedule.
+ */
+const tableContainerClassName = "@container/definitions";
+const rowClassName = (actions: boolean) =>
+  cn(
+    "@max-3xl/definitions:grid @max-3xl/definitions:items-center @max-3xl/definitions:py-1",
+    actions
+      ? "@max-3xl/definitions:grid-cols-[auto_minmax(min-content,1fr)_auto_2.5rem]"
+      : "@max-3xl/definitions:grid-cols-[auto_minmax(min-content,1fr)_auto]",
+  );
+const cellClassName = {
+  definition:
+    "min-w-0 px-3 py-2 align-middle @max-3xl/definitions:order-1 @max-3xl/definitions:col-span-full @max-3xl/definitions:pb-0.5",
+  schedule:
+    "px-3 py-2 align-middle font-mono @max-3xl/definitions:order-1 @max-3xl/definitions:text-muted-foreground @max-3xl/definitions:col-span-full @max-3xl/definitions:pt-0",
+  status: "px-3 py-2 align-middle @max-3xl/definitions:pr-2",
+  next: "px-3 py-2 align-middle font-mono @max-3xl/definitions:px-0",
+  amount: "px-3 py-2 text-right align-middle @max-3xl/definitions:pl-1",
+  actions: "px-3 py-2 align-middle @max-3xl/definitions:pl-0",
+};
+/** On the compact first tier a long amount wraps inside its chip, so the actions keep their column. */
+const amountChipClassName =
+  "@max-3xl/definitions:h-auto @max-3xl/definitions:min-h-7 @max-3xl/definitions:flex-wrap @max-3xl/definitions:wrap-anywhere @max-3xl/definitions:whitespace-normal";
+
+const RecurringDefinitionsSkeleton = ({
+  actions,
+}: {
+  readonly actions: boolean;
+}) => {
+  const columns = actions
+    ? "@3xl/definitions:grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_6rem_8rem_10rem_11rem]"
+    : "@3xl/definitions:grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_6rem_8rem_10rem]";
+  const cells = Object.entries(cellClassName).filter(
+    ([name]) => actions || name !== "actions",
+  );
+  return (
+    <div
+      className={cn(
+        tableContainerClassName,
+        "bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
+      )}
+      aria-label="Loading recurring definitions"
+    >
       <div
-        key={index}
         className={cn(
-          "grid grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_6rem_8rem_10rem_11rem] py-3",
-          index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
+          "grid bg-[var(--table-header)] py-2 @max-3xl/definitions:hidden",
+          columns,
         )}
       >
-        {Array.from({ length: 6 }).map((_, cellIndex) => (
-          <div key={cellIndex} className="px-3">
+        {cells.map(([name]) => (
+          <div key={name} className="px-3">
             <Skeleton className="h-5" />
           </div>
         ))}
       </div>
-    ))}
-  </div>
-);
+      {Array.from({ length: 6 }).map((_, index) => (
+        <div
+          key={index}
+          className={cn(
+            "grid py-1",
+            rowClassName(actions),
+            columns,
+            index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
+          )}
+        >
+          {cells.map(([name, className]) => (
+            <div key={name} className={className}>
+              <Skeleton
+                className={cn("h-5", name !== "actions" && "min-w-14")}
+              />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const recurringNavigation: ShortcutGroup = {
   id: "recurring",
@@ -267,6 +318,7 @@ export const RecurringPageContent = ({
 }: RecurringPageContentProps) => {
   useWidgetShortcutGroup(editor ? recurringShortcuts : recurringNavigation);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
+  useClearOnDefinitionEditorClose(setActionErrorMessage);
   const [cancelTarget, setCancelTarget] = useState<ActionTarget>();
   const [deferTarget, setDeferTarget] = useState<ActionTarget>();
   const [inFlight, setInFlight] = useState<{
@@ -368,7 +420,7 @@ export const RecurringPageContent = ({
   if (loading && !snapshot) {
     return (
       <div className={fillStateClassName}>
-        <RecurringDefinitionsSkeleton />
+        <RecurringDefinitionsSkeleton actions={Boolean(editor)} />
       </div>
     );
   }
@@ -470,11 +522,11 @@ export const RecurringPageContent = ({
           data-testid="recurring-definitions-table"
         >
           <div
-            className={fillScrollerClassName}
+            className={cn(tableContainerClassName, fillScrollerClassName)}
             data-testid="recurring-definitions-table-scroll"
           >
-            <table className="recurring-review-table w-full table-fixed border-collapse text-sm">
-              <thead className="text-foreground roomy-shell:sticky roomy-shell:top-0 roomy-shell:z-10 bg-[var(--table-header)]">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead className="text-foreground @3xl/definitions:roomy-shell:sticky @3xl/definitions:roomy-shell:top-0 @3xl/definitions:roomy-shell:z-10 bg-[var(--table-header)] @max-3xl/definitions:sr-only">
                 <tr className="font-heading text-left text-xs font-semibold uppercase">
                   <th scope="col" className="w-[22%] px-3 py-2">
                     Definition
@@ -615,6 +667,7 @@ export const RecurringPageContent = ({
                     <tr
                       key={definition.recurring_definition_id}
                       className={cn(
+                        rowClassName(Boolean(editor)),
                         "compact-shell:scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] align-middle focus-visible:outline-none",
                         index % 2 === 0 ? "bg-card" : "bg-[var(--band)]",
                         editor &&
@@ -642,13 +695,25 @@ export const RecurringPageContent = ({
                           editor.onEdit(definition, event.currentTarget);
                       }}
                     >
-                      <td className="min-w-0 px-3 py-2 align-middle">
-                        <FqnPath value={definition.fqn} />
+                      <td className={cellClassName.definition}>
+                        <FqnPath
+                          value={definition.fqn}
+                          className="@max-3xl/definitions:hidden"
+                        />
+                        <FqnPath
+                          value={definition.fqn}
+                          focusable={false}
+                          collapseAncestors={false}
+                          truncate={false}
+                          className="block @3xl/definitions:hidden"
+                          ancestorClassName="break-normal wrap-anywhere"
+                          leafClassName="break-normal wrap-anywhere"
+                        />
                       </td>
-                      <td className="px-3 py-2 align-middle font-mono">
+                      <td className={cellClassName.schedule}>
                         {scheduleSummary(definition)}
                       </td>
-                      <td className="px-3 py-2 align-middle">
+                      <td className={cellClassName.status}>
                         <span
                           className={cn(
                             "inline-flex h-6 items-center border border-[var(--border-ink)] px-2 font-mono text-xs font-medium uppercase shadow-[var(--shadow-chip)]",
@@ -660,16 +725,19 @@ export const RecurringPageContent = ({
                           {status}
                         </span>
                       </td>
-                      <td className="px-3 py-2 align-middle font-mono">
+                      <td className={cellClassName.next}>
                         {definition.next_due_date
                           ? formatLocalCivilDate(definition.next_due_date)
                           : "—"}
                       </td>
-                      <td className="px-3 py-2 text-right align-middle">
+                      <td className={cellClassName.amount}>
                         {amounts.length > 0 ? (
-                          <div className="flex min-w-0 flex-row flex-nowrap items-center justify-end gap-1 overflow-visible">
+                          <div className="flex min-w-0 flex-row flex-nowrap items-center justify-end gap-1 overflow-visible @max-3xl/definitions:flex-col @max-3xl/definitions:items-end">
                             {definition.transaction_class === "mixed" ? (
-                              <MixedAmounts amounts={amounts} />
+                              <MixedAmounts
+                                amounts={amounts}
+                                className={amountChipClassName}
+                              />
                             ) : (
                               amounts.map((amount) => (
                                 <AmountText
@@ -683,6 +751,7 @@ export const RecurringPageContent = ({
                                       "currency_exchange"
                                   }
                                   tone="neutral"
+                                  className={amountChipClassName}
                                 />
                               ))
                             )}
@@ -692,7 +761,7 @@ export const RecurringPageContent = ({
                         )}
                       </td>
                       {editor && (
-                        <td className="px-3 py-2 align-middle">
+                        <td className={cellClassName.actions}>
                           <RowActions
                             actions={actions}
                             className="justify-end"

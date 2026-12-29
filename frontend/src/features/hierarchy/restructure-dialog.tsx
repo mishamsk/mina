@@ -1,6 +1,7 @@
 import { Check, Close } from "pixelarticons/react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -8,29 +9,33 @@ import {
   useState,
 } from "react";
 
+import {
+  sidePanelClassName,
+  sidePanelHeaderClassName,
+} from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { FqnPath } from "@/features/ledger";
 import {
   escapeBelongsToAnotherOverlay,
+  useEditor,
   useOverlayOpener,
+  WidgetIdContext,
 } from "@/features/overlay-focus";
+
+import {
+  restructureEditorId,
+  type RestructureTarget,
+} from "./use-restructure-target";
 
 export interface RestructureSubmitInput {
   readonly fromFqn: string;
   readonly toFqn: string;
 }
 
-/** The path a list is moving, and the control that asked for it. */
-export interface RestructureTarget {
-  readonly fqn: string;
-  readonly opener: HTMLElement;
-}
-
 interface RestructureDialogProps {
   readonly entityLabel: string;
   readonly errorMessage?: string;
-  readonly escapeDisabled?: boolean;
   readonly hint: string;
   readonly onClearError?: () => void;
   readonly onClose: () => void;
@@ -44,7 +49,6 @@ const title = "Move or rename";
 export const RestructureDialog = ({
   entityLabel,
   errorMessage,
-  escapeDisabled = false,
   hint,
   onClearError,
   onClose,
@@ -68,6 +72,14 @@ export const RestructureDialog = ({
     onClose();
   }, [onClose, saving]);
 
+  const widgetId = useContext(WidgetIdContext);
+  useEditor({
+    id: restructureEditorId(widgetId),
+    label: "path",
+    panel: panelRef,
+    open: true,
+    saving,
+  });
   useOverlayOpener(opener);
   useLayoutEffect(() => {
     toInputRef.current?.focus({ preventScroll: true });
@@ -79,7 +91,6 @@ export const RestructureDialog = ({
       if (event.key === "Escape") {
         if (
           event.defaultPrevented ||
-          escapeDisabled ||
           escapeBelongsToAnotherOverlay(event, panelRef.current)
         ) {
           return;
@@ -94,7 +105,7 @@ export const RestructureDialog = ({
     return () => {
       document.removeEventListener("keydown", onKeyDown, { capture: true });
     };
-  }, [closeDialog, escapeDisabled]);
+  }, [closeDialog]);
 
   const submit = async () => {
     if (saving) {
@@ -131,10 +142,10 @@ export const RestructureDialog = ({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       data-global-shortcut-blocking-overlay
-      className="bg-card fixed top-4 right-4 bottom-4 z-50 flex w-[min(520px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className={sidePanelClassName}
       tabIndex={-1}
     >
-      <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
+      <div className={sidePanelHeaderClassName}>
         <div className="min-w-0">
           <p className="font-heading text-muted-foreground text-xs font-semibold uppercase">
             {entityLabel}

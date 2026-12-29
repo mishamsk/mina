@@ -1,6 +1,6 @@
 import { Reload } from "pixelarticons/react";
 
-import type { FlowReportWidgetConfig, HouseholdFlowDataset } from "@/api";
+import type { FlowReportWidgetConfig } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -23,9 +23,12 @@ import {
 } from "./flow-report";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
+/** Only a report that follows no period control reserves the window control inside its chart. */
 export const FlowReportSkeleton = ({
+  following = false,
   selected,
 }: {
+  readonly following?: boolean;
   readonly selected: boolean;
 }) => (
   <div
@@ -38,7 +41,7 @@ export const FlowReportSkeleton = ({
       {Array.from({ length: 4 }).map((_, index) => (
         <div
           key={index}
-          className="min-h-28 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 @4xl:border-t-0 @4xl:border-l @4xl:first:border-l-0 @xl:[&:nth-child(2)]:border-t-0 @xl:[&:nth-child(even)]:border-l"
+          className="min-h-23 min-w-0 border-t border-[var(--hairline)] px-4 py-3 first:border-t-0 @4xl:border-t-0 @4xl:border-l @4xl:first:border-l-0 @xl:[&:nth-child(2)]:border-t-0 @xl:[&:nth-child(even)]:border-l"
         >
           <Skeleton className="h-3 w-28" />
           <Skeleton className="mt-1 h-7 w-44 max-w-full" />
@@ -47,8 +50,20 @@ export const FlowReportSkeleton = ({
       ))}
     </div>
     <div className="grid gap-5 @2xl:grid-cols-[minmax(13rem,24%)_minmax(0,1fr)]">
-      <Skeleton className="order-2 h-40 @2xl:order-1 @2xl:h-auto" />
-      <Skeleton className="order-1 h-[754px] @sm:h-[710px] @xl:h-[642px] @2xl:order-2 @2xl:h-[618px] @5xl:h-[574px]" />
+      <Skeleton
+        className={cn(
+          "order-2 @2xl:order-1 @2xl:h-auto",
+          selected ? "h-40" : "h-[375px]",
+        )}
+      />
+      <Skeleton
+        className={cn(
+          "order-1 @2xl:order-2",
+          following
+            ? "h-[620px] @sm:h-[576px] @xl:h-[568px] @2xl:h-[544px] @5xl:h-[500px]"
+            : "h-[754px] @sm:h-[710px] @xl:h-[642px] @2xl:h-[618px] @5xl:h-[574px]",
+        )}
+      />
     </div>
     <Skeleton className="h-4 w-80 max-w-full" />
   </div>
@@ -77,43 +92,6 @@ export const FlowReportWidget = ({
   );
 };
 
-type FlowScope = NonNullable<HouseholdFlowDataset["configuration"]["scope"]>;
-
-const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
-  const lists = [
-    ["Included Categories", scope.include_categories],
-    ["Excluded Categories", scope.exclude_categories],
-    ["Included Tags", scope.include_tags],
-    ["Excluded Tags", scope.exclude_tags],
-  ] as const;
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2 font-mono text-sm text-[var(--frame-foreground)]">
-      {lists.map(([label, terms]) =>
-        terms.length ? (
-          <div key={label} className="min-w-0">
-            <h3 className="text-xs font-bold text-[var(--frame-muted)] uppercase">
-              {label}
-            </h3>
-            <ul aria-label={label}>
-              {terms.map(({ id, fqn }) => (
-                <li
-                  key={id === undefined ? `path:${fqn}` : `id:${id}`}
-                  className="wrap-anywhere"
-                >
-                  <span className="font-semibold">
-                    {id === undefined ? "Path" : `ID ${id}`}
-                  </span>{" "}
-                  {fqn}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null,
-      )}
-    </div>
-  );
-};
-
 const HouseholdFlowWidget = ({
   config,
   entity,
@@ -136,11 +114,9 @@ const HouseholdFlowWidget = ({
         key.startsWith("include_") ||
         key.startsWith("exclude_"),
     );
-  const intent = scope?.economic_intent;
   const heading =
     dataset && (scope || entity)
-      ? metricLabel(dataset) +
-        (intent ? (intent === "expense" ? " · Expenses" : " · Income") : "")
+      ? metricLabel(dataset)
       : selected
         ? "Flow report"
         : "Household net flow";
@@ -154,7 +130,6 @@ const HouseholdFlowWidget = ({
       )}
       data-testid="overview-flow-report"
     >
-      {scope && <SelectionLists scope={scope} />}
       {flow.notFound ? (
         <p
           className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
@@ -198,18 +173,18 @@ const HouseholdFlowWidget = ({
           </div>
         </div>
       ) : null}
-      {dataset ? (
+      {flow.displayed ? (
         <>
-          <FlowReportTopLine dataset={dataset} />
+          <FlowReportTopLine dataset={flow.displayed.dataset} />
           <FlowReportVisualization
             categoriesUnavailable={
               entity &&
               entity.entity_kind === "category" &&
               entity.scope_kind === "leaf"
             }
-            dataset={dataset}
+            dataset={flow.displayed.dataset}
             following={flow.following}
-            displayedRequest={flow.displayed?.request}
+            displayedRequest={flow.displayed.request}
             pending={flow.loading}
             failed={!!flow.errorMessage}
             request={flow.query}
@@ -217,7 +192,7 @@ const HouseholdFlowWidget = ({
           />
         </>
       ) : flow.errorMessage ? null : (
-        <FlowReportSkeleton selected={selected} />
+        <FlowReportSkeleton following={flow.following} selected={selected} />
       )}
     </WidgetFrame>
   );

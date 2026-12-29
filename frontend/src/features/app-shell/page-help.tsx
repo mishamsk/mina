@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
+import { escapeBelongsToAnotherOverlay } from "@/features/overlay-focus";
 
 interface PageHelpProps {
   readonly children: string;
@@ -28,7 +29,10 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !escapeBelongsToAnotherOverlay(event, containerRef.current)
+      ) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -37,11 +41,12 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
     };
 
     document.addEventListener("pointerdown", closeOnOutsidePointer);
-    document.addEventListener("keydown", closeOnEscape);
+    // With focus in no overlay the note goes before the panels, which listen on the document.
+    window.addEventListener("keydown", closeOnEscape, { capture: true });
 
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
-      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", closeOnEscape, { capture: true });
     };
   }, [open]);
 

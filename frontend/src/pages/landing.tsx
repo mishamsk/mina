@@ -17,13 +17,13 @@ import {
   scopeUrlKey,
 } from "@/models/page-routes";
 import { readVisit, type Visit, writeVisit } from "@/services/indexeddb";
-import { pageReadKey, resolvePage, usePagesStore } from "@/store";
+import { pageReadKey, resolvePage, usePageRecords } from "@/store";
 
 const systemPaths = ["/status", "/settings"] as const;
 
 export const RememberVisit = () => {
   const location = useLocation();
-  const records = usePagesStore((state) => state.records);
+  const records = usePageRecords();
   useLayoutEffect(() => {
     const path = systemPaths.find((path) => matchPath(path, location.pathname));
     let visit: Visit;

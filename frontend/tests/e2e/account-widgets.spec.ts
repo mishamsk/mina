@@ -75,13 +75,23 @@ test("read-only account widgets page independently and share one write-free deta
 
     const checkingRegister = page.locator('[data-widget-id="checking"]');
     const chaseRegister = page.locator('[data-widget-id="chase"]');
+    const firstRow = checkingRegister
+      .getByTestId("account-register-row")
+      .first();
+    await firstRow.press("Shift+Tab");
+    await expect(
+      checkingRegister
+        .getByRole("heading")
+        .getByText(checking?.display_label ?? ""),
+    ).toBeFocused();
+    await expect(page.getByRole("tooltip")).toContainText(
+      "bank:Chase:joint_checking",
+    );
+
     await checkingRegister.getByLabel("Rows").click();
     await page.getByRole("option", { exact: true, name: "25" }).click();
     await expect(checkingRegister.getByText("Page 1 of 2")).toBeVisible();
     await expect(chaseRegister.getByText("Page 1 of 2")).toBeVisible();
-    const firstRow = checkingRegister
-      .getByTestId("account-register-row")
-      .first();
     const firstText = await firstRow.innerText();
     await checkingRegister.getByRole("button", { name: "Next" }).click();
     await expect(checkingRegister.getByText("Page 2 of 2")).toBeVisible();

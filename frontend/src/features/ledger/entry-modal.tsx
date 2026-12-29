@@ -10,6 +10,7 @@ import {
 
 import type { Transaction, TransactionTemplate } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { ErrorState } from "@/components/error-state";
 import { Toast } from "@/components/toast";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,12 @@ export const EntryModal = ({
   const statusCloseButtonRef = useRef<HTMLButtonElement>(null);
   const clearDraftButtonRef = useRef<HTMLButtonElement>(null);
   const lookupsRetryButtonRef = useRef<HTMLButtonElement>(null);
+  const blockingError =
+    errorMessage ?? (lookups ? undefined : lookupsErrorMessage);
+  const retryLookups = () => {
+    setDraftCleared(false);
+    void onLookupsRetry();
+  };
   const requestClose = useCallback(() => {
     (closeRequestRef.current ?? onClose)();
   }, [onClose]);
@@ -189,7 +196,7 @@ export const EntryModal = ({
   }, [requestClose, requestCloseRef]);
 
   useEffect(() => {
-    if (!open || (!errorMessage && !lookupsErrorMessage && !loading)) {
+    if (!open || (!blockingError && !loading)) {
       return;
     }
     const frame = window.requestAnimationFrame(() => {
@@ -200,7 +207,7 @@ export const EntryModal = ({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [errorMessage, loading, lookupsErrorMessage, open]);
+  }, [blockingError, loading, open]);
 
   const flashAttention = () => {
     setAttentionFlash(false);
@@ -245,6 +252,8 @@ export const EntryModal = ({
         <Dialog.Overlay
           data-modal-overlay
           className="fixed inset-0 z-[70] bg-[color-mix(in_srgb,var(--frame),transparent_35%)]"
+          // A press on the backdrop leaves focus in the dialog.
+          onMouseDown={(event) => event.preventDefault()}
           onPointerDown={flashAttention}
         />
         <Dialog.Content
@@ -390,7 +399,7 @@ export const EntryModal = ({
           }}
         >
           <Dialog.Title className="sr-only">Transaction editor</Dialog.Title>
-          {errorMessage || lookupsErrorMessage || loading ? (
+          {blockingError || loading ? (
             <section className="flex h-full min-h-0 flex-col">
               <header className="flex items-center justify-between border-b-2 border-[var(--border-ink)] p-4">
                 <div>
@@ -400,7 +409,7 @@ export const EntryModal = ({
                   <h2 className="text-pixel text-base">
                     {errorMessage
                       ? "Transaction unavailable"
-                      : lookupsErrorMessage
+                      : blockingError
                         ? "Editor resources unavailable"
                         : "Loading transaction"}
                   </h2>
@@ -416,7 +425,7 @@ export const EntryModal = ({
                   <Close aria-hidden="true" />
                 </Button>
               </header>
-              {loading && !errorMessage && !lookupsErrorMessage ? (
+              {!blockingError ? (
                 <EntryLoadingSkeleton create={loadingCreate} />
               ) : (
                 <div className="flex flex-1 items-start p-6">
@@ -425,18 +434,15 @@ export const EntryModal = ({
                       className="border-destructive text-destructive border-2 p-3 text-sm"
                       role="alert"
                     >
-                      {errorMessage ?? lookupsErrorMessage}
+                      {blockingError}
                     </p>
-                    {lookupsErrorMessage && !errorMessage ? (
+                    {!errorMessage ? (
                       <div className="flex gap-2">
                         <Button
                           ref={lookupsRetryButtonRef}
                           type="button"
                           variant="outline"
-                          onClick={() => {
-                            setDraftCleared(false);
-                            void onLookupsRetry();
-                          }}
+                          onClick={retryLookups}
                         >
                           <Reload aria-hidden="true" />
                           Retry
@@ -470,6 +476,15 @@ export const EntryModal = ({
                 initialTemplate={initialTemplate}
                 launch={launch}
                 lookups={lookups}
+                lookupsError={
+                  lookupsErrorMessage ? (
+                    <ErrorState
+                      message="Editor choices could not be refreshed."
+                      details={lookupsErrorMessage}
+                      onRetry={retryLookups}
+                    />
+                  ) : null
+                }
                 onClose={onClose}
                 onSaved={onSaved}
                 open={open}

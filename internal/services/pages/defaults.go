@@ -2,11 +2,10 @@ package pages
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 )
 
-// builtinPageIDs reserves every built-in page ID, in catalog order: sidebar pages, then detail templates.
+// builtinPageIDs lists the built-in pages in catalog order, sidebar pages first, then detail templates.
 var builtinPageIDs = []string{
 	"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates",
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
@@ -142,9 +141,4 @@ func (h *Header) with(action HeaderAction) *Header {
 func catalogued(id string) bool {
 	_, ok := builtinDefinitions[id]
 	return ok
-}
-
-// catalog lists the catalogued built-in page IDs in catalog order.
-func catalog() []string {
-	return slices.DeleteFunc(slices.Clone(builtinPageIDs), func(id string) bool { return !catalogued(id) })
 }

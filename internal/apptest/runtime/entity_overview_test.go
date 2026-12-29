@@ -362,17 +362,16 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 	assertPeriodBarGroupSum(t, defaults, "2026-08", "19.00000000")
 	assertPeriodTrend(t, defaults, "2026-08", "4.00000000")
 
-	monthSix := 6
 	monthGrain := httpclient.HouseholdFlowGrainMonth
-	sixMonths := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{Grain: &monthGrain, PeriodCount: &monthSix})
-	if len(sixMonths.Periods) != 6 || sixMonths.Periods[0].Label != "2026-03" || sixMonths.Periods[5].Label != "2026-08" {
-		t.Fatalf("six-month periods = %+v, want March through August 2026", sixMonths.Periods)
-	}
+	twoMonths := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{Grain: &monthGrain, PeriodCount: new(2)})
+	assertPeriodLabels(t, twoMonths, "2026-07", "2026-08")
+	assertPeriodTrend(t, twoMonths, "2026-08", "4.00000000")
 	monthTwentyFour := 24
 	twentyFourMonths := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{Grain: &monthGrain, PeriodCount: &monthTwentyFour})
 	if len(twentyFourMonths.Periods) != 24 || twentyFourMonths.Periods[0].Label != "2024-09" {
 		t.Fatalf("twenty-four-month periods = %+v, want September 2024 start", twentyFourMonths.Periods)
 	}
+	monthSix := 6
 	anchorDate := httpclient.HouseholdFlowAnchorDate{Time: time.Date(2024, time.April, 20, 0, 0, 0, 0, time.UTC)}
 	anchoredMonths := getHouseholdFlowReportWithParams(t, client, &httpclient.GetHouseholdFlowReportParams{
 		Grain: &monthGrain, PeriodCount: &monthSix, AnchorDate: &anchorDate,
@@ -477,10 +476,9 @@ func TestConfigurableHouseholdFlowRESTContract(t *testing.T) {
 	invalidCategoryLeaf, err := client.REST().GetCategoryOverviewWithResponse(context.Background(), expense.CategoryId, &httpclient.GetCategoryOverviewParams{Breakdown: &categoryBreakdown})
 	requireNoTransportError(t, "get invalid Category-leaf breakdown", err)
 	assertStatus(t, "Category-leaf Categories breakdown", invalidCategoryLeaf.StatusCode(), http.StatusBadRequest, invalidCategoryLeaf.Body)
-	monthFive := 5
-	invalidMonth, err := client.REST().GetHouseholdFlowReportWithResponse(context.Background(), &httpclient.GetHouseholdFlowReportParams{Grain: &monthGrain, PeriodCount: &monthFive})
+	invalidMonth, err := client.REST().GetHouseholdFlowReportWithResponse(context.Background(), &httpclient.GetHouseholdFlowReportParams{Grain: &monthGrain, PeriodCount: new(1)})
 	requireNoTransportError(t, "get invalid month range", err)
-	assertStatus(t, "five-month range", invalidMonth.StatusCode(), http.StatusBadRequest, invalidMonth.Body)
+	assertStatus(t, "one-month range", invalidMonth.StatusCode(), http.StatusBadRequest, invalidMonth.Body)
 	futureAnchor := httpclient.HouseholdFlowAnchorDate{Time: time.Date(2026, time.August, 16, 0, 0, 0, 0, time.UTC)}
 	invalidFutureAnchor, err := client.REST().GetHouseholdFlowReportWithResponse(context.Background(), &httpclient.GetHouseholdFlowReportParams{AnchorDate: &futureAnchor})
 	requireNoTransportError(t, "get future flow anchor", err)

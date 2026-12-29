@@ -30,7 +30,7 @@ import {
   useSearchParams,
 } from "react-router";
 
-import { apiErrorMessage, fetchTransactionById } from "@/api";
+import { fetchTransactionById } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ErrorState } from "@/components/error-state";
 import { isPlainLinkClick } from "@/components/link-activation";
@@ -54,13 +54,13 @@ import { Separator } from "@/components/ui/separator";
 import { CommandPalette } from "@/features/command-palette";
 import { BalanceStrip } from "@/features/featured-balances";
 import {
-  canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
   FqnPath,
   newEntryDate,
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
+  transactionActionApplicability,
   transactionEntrySavedEvent,
   useKnownEntities,
   useLedgerLookupsResource,
@@ -110,7 +110,7 @@ import {
   useEditorNavigation,
   useLastTransactionsPageSearch,
   usePageInstanceKey,
-  usePagesStore,
+  usePageRecords,
   usePreferencesView,
   useRecurringDefinitionEditorLaunch,
   useTemplateEditorView,
@@ -138,6 +138,7 @@ import { useShell } from "./shell-context";
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly accountPath?: string;
   readonly active?: boolean;
   readonly customTitle?: boolean;
   readonly pathLabel?: PathLabel;
@@ -223,7 +224,14 @@ const SidebarLink = ({
   );
 
   return collapsed || (item.customTitle && !item.pathLabel) ? (
-    <Tooltip label={item.label} asChild>
+    <Tooltip
+      label={
+        item.accountPath && item.accountPath !== item.label
+          ? `${item.label} · ${item.accountPath}`
+          : item.label
+      }
+      asChild
+    >
       {navLink}
     </Tooltip>
   ) : (
@@ -353,8 +361,8 @@ const HouseholdNavigation = ({
               <p
                 key={index}
                 className={cn(
-                  "text-pixel px-2 pt-3 pb-1 text-xs break-words text-[var(--frame-muted)]",
-                  data.navigation.value && "normal-case",
+                  "font-heading px-2 pt-3 pb-1 text-xs font-bold break-words text-[var(--frame-muted)]",
+                  !data.navigation.value && "uppercase",
                 )}
               >
                 {item.label}
@@ -394,6 +402,7 @@ const HouseholdNavigation = ({
               item={{
                 icon: link.icon,
                 active: active[index] ?? false,
+                accountPath: link.accountPath,
                 label: link.label,
                 customTitle: link.customTitle,
                 pathLabel: link.pathLabel,
@@ -502,7 +511,7 @@ const ShellFrame = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pageInstanceKey = usePageInstanceKey();
-  const pageRecords = usePagesStore((state) => state.records);
+  const pageRecords = usePageRecords();
   // A create launch opens once its date is settled, because the panel fills blank dates only as it initializes.
   const entryDateUnsettled =
     entryModal.open && entryModal.initiatedDate === undefined;
@@ -849,8 +858,7 @@ const ShellFrame = () => {
           if (
             result.data &&
             !result.data.tombstoned_at &&
-            (type !== "edit" || result.data.lifecycle_status === "active") &&
-            (type !== "split" || canSplitTransaction(result.data))
+            transactionActionApplicability(result.data)[type]
           ) {
             resolveTransactionEntryRoute(entryParam, {
               transaction: result.data,
@@ -858,16 +866,16 @@ const ShellFrame = () => {
             });
             return;
           }
+          const action = {
+            edit: "Edit",
+            split: "Split",
+            duplicate: "Duplicate",
+          }[type];
           failTransactionEntryRoute(
             entryParam,
-            apiErrorMessage(
-              result.error,
-              type === "split"
-                ? `Transaction #${transactionId} is unavailable for Split.`
-                : type === "edit"
-                  ? `Transaction #${transactionId} is unavailable for Edit.`
-                  : `Transaction #${transactionId} could not be found.`,
-            ),
+            result.response?.status === 404 || result.data?.tombstoned_at
+              ? "This transaction could not be found."
+              : `This transaction is unavailable for ${action}.`,
           );
         });
       },

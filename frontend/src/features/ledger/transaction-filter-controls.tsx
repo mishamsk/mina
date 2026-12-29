@@ -71,10 +71,15 @@ import {
   tagPickerOption,
 } from "./entity-picker-loaders";
 import {
+  entireGroupLabel,
   lifecycleStatusLabel,
   settlementStatusLabel,
   transactionClassLabel,
 } from "./format";
+import {
+  missingEntityLabel,
+  useFilterPresentation,
+} from "./use-filter-presentation";
 
 type EntityDimension =
   "account" | "category" | "tag" | "member" | "recurring_definition";
@@ -228,13 +233,6 @@ const activeRecord = <T extends { readonly tombstoned_at?: string | null }>(
   value: T,
 ): boolean => !value.tombstoned_at;
 
-const entityIDFromLiteral = (value: string): number | undefined => {
-  const match = /^#0*([1-9]\d*)$/.exec(value);
-  if (!match) return undefined;
-  const id = Number(match[1]);
-  return Number.isSafeInteger(id) ? id : undefined;
-};
-
 const explicitMembershipHumanValues = (
   chip: Extract<TransactionFilterChip, { readonly kind: "membership" }>,
 ): ReadonlySet<string> => {
@@ -249,12 +247,6 @@ const explicitMembershipHumanValues = (
     ),
   );
 };
-
-const mapById = <T,>(
-  values: readonly T[] | undefined,
-  getId: (value: T) => number,
-): Map<number, T> =>
-  new Map(values?.map((value) => [getId(value), value] as const));
 
 const rangeLabel = (
   label: string,
@@ -1308,23 +1300,10 @@ export const TransactionFilterControls = ({
     updateRow(rowIndex, chips);
   };
 
-  const accountById = useMemo(
-    () => mapById(lookups?.accounts, (account) => account.account_id),
-    [lookups?.accounts],
+  const { maps, resolve, formatSource } = useFilterPresentation(
+    filters.filterText,
+    lookups,
   );
-  const categoryById = useMemo(
-    () => mapById(lookups?.categories, (category) => category.category_id),
-    [lookups?.categories],
-  );
-  const tagById = useMemo(
-    () => mapById(lookups?.tags, (tag) => tag.tag_id),
-    [lookups?.tags],
-  );
-  const memberById = useMemo(
-    () => mapById(lookups?.members, (member) => member.member_id),
-    [lookups?.members],
-  );
-
   const currencyOptions = useMemo(() => {
     const currencies = new Set(valuesForField(rows, "currency"));
     for (const account of lookups?.accounts ?? []) {
@@ -1410,7 +1389,7 @@ export const TransactionFilterControls = ({
       },
       account: {
         humanValue: (id: number) =>
-          accountById.get(id)?.fqn ?? pickerHumanValue("account", id),
+          maps.accountsById.get(id)?.fqn ?? pickerHumanValue("account", id),
         loadOptions: accountPickerLoader({
           context: "transaction_filter",
           include_hidden: showHidden,
@@ -1427,7 +1406,7 @@ export const TransactionFilterControls = ({
       },
       category: {
         humanValue: (id: number) =>
-          categoryById.get(id)?.fqn ?? pickerHumanValue("category", id),
+          maps.categoriesById.get(id)?.fqn ?? pickerHumanValue("category", id),
         loadOptions: categoryPickerLoader({
           context: "transaction_filter",
           include_hidden: showHidden,
@@ -1444,7 +1423,7 @@ export const TransactionFilterControls = ({
       },
       member: {
         humanValue: (id: number) =>
-          memberById.get(id)?.name ?? pickerHumanValue("member", id),
+          maps.membersById.get(id)?.name ?? pickerHumanValue("member", id),
         loadOptions: memberPickerLoader({
           context: "transaction_filter",
           include_hidden: showHidden,
@@ -1461,7 +1440,7 @@ export const TransactionFilterControls = ({
       },
       tag: {
         humanValue: (id: number) =>
-          tagById.get(id)?.fqn ?? pickerHumanValue("tag", id),
+          maps.tagsById.get(id)?.fqn ?? pickerHumanValue("tag", id),
         loadOptions: tagPickerLoader({
           context: "transaction_filter",
           include_hidden: showHidden,
@@ -1894,6 +1873,17 @@ export const TransactionFilterControls = ({
     );
   };
 
+  const leafPresentation = (
+    label: string,
+    title?: string,
+    hidden?: boolean,
+  ) => ({
+    label,
+    tooltip: label,
+    hidden,
+    displayTitle: title !== label ? title : undefined,
+  });
+
   const valuePresentation = (
     field: TransactionFilterMembershipField,
     value: string,
@@ -1901,68 +1891,39 @@ export const TransactionFilterControls = ({
     entityId = false,
   ): ValuePresentation => {
     if (entityId) {
-      const id = entityIDFromLiteral(value);
-      const entity =
-        id === undefined
-          ? undefined
-          : field === "account"
-            ? accountById.get(id)
-            : field === "category"
-              ? categoryById.get(id)
-              : field === "tag"
-                ? tagById.get(id)
-                : field === "member"
-                  ? memberById.get(id)
-                  : undefined;
-      return {
-        displayTitle: entity
-          ? "display_label" in entity
-            ? entity.display_label
-            : entity.name
-          : undefined,
-        hidden: entity?.is_hidden,
-        label: value,
-        tooltip: entity
-          ? `${"fqn" in entity ? entity.fqn : entity.name} (${value})`
-          : value,
-      };
-    }
-    if (field === "account") {
-      const fqn = scoped && value !== "*" ? value.slice(0, -2) : value;
-      const account = lookups?.accounts.find(
-        (candidate) => candidate.fqn === fqn,
-      );
-      const pickerOption = pickerOptionsByValue.get(`account:${fqn}`);
-      return {
-        displayTitle:
-          !scoped && (account?.display_label ?? pickerOption?.label) !== fqn
-            ? (account?.display_label ?? pickerOption?.label)
-            : undefined,
-        hidden: account?.is_hidden ?? pickerOption?.hidden,
-        label: scoped && value !== "*" ? `${value} (entire group)` : fqn,
-        tooltip: value,
-      };
+      const entity = resolve(field, value);
+      if (!entity) return leafPresentation(missingEntityLabel(field));
+      return leafPresentation(entity.name, entity.displayTitle, entity.hidden);
     }
     if (
+      field === "account" ||
       field === "category" ||
       field === "tag" ||
       field === "recurring_definition"
     ) {
       const fqn = scoped && value !== "*" ? value.slice(0, -2) : value;
       const candidate =
-        field === "category"
-          ? lookups?.categories.find((item) => item.fqn === fqn)
-          : field === "tag"
-            ? lookups?.tags.find((item) => item.fqn === fqn)
-            : undefined;
+        field === "account"
+          ? lookups?.accounts.find((item) => item.fqn === fqn)
+          : field === "category"
+            ? lookups?.categories.find((item) => item.fqn === fqn)
+            : field === "tag"
+              ? lookups?.tags.find((item) => item.fqn === fqn)
+              : undefined;
       const pickerOption = pickerOptionsByValue.get(`${field}:${fqn}`);
+      const hidden = candidate?.is_hidden ?? pickerOption?.hidden;
+      if (!scoped)
+        return leafPresentation(
+          fqn,
+          // A definition has no title of its own; its picker option only repeats the last path segment.
+          field === "recurring_definition"
+            ? undefined
+            : (candidate?.display_label ?? pickerOption?.label),
+          hidden,
+        );
       return {
-        displayTitle:
-          !scoped && (candidate?.display_label ?? pickerOption?.label) !== fqn
-            ? (candidate?.display_label ?? pickerOption?.label)
-            : undefined,
-        hidden: candidate?.is_hidden ?? pickerOption?.hidden,
-        label: scoped && value !== "*" ? `${value} (entire group)` : fqn,
+        hidden,
+        label: value !== "*" ? entireGroupLabel(fqn) : fqn,
         tooltip: value,
       };
     }
@@ -2045,9 +2006,7 @@ export const TransactionFilterControls = ({
       const description = valuePresentationText(value);
       return value.hidden ? `${description} (hidden)` : description;
     });
-    const describedTooltips = values.map((value) =>
-      value.hidden ? `${value.tooltip} (hidden)` : value.tooltip,
-    );
+    const tooltip = values.map((value) => value.tooltip).join(", ");
     const label = `${dimension.label} ${describedValues.join(", ")}`;
     const labelSuffix = ` · ${modeLabel(chip.mode).toLowerCase()}`;
     return {
@@ -2066,7 +2025,10 @@ export const TransactionFilterControls = ({
         </>
       ),
       labelSuffix,
-      tooltip: `${dimension.label} ${describedTooltips.join(", ")}${labelSuffix}`,
+      tooltip:
+        chip.field in entityDimensionLabels
+          ? tooltip
+          : `${dimension.label} ${tooltip}${labelSuffix}`,
     };
   };
 
@@ -2082,7 +2044,7 @@ export const TransactionFilterControls = ({
             Advanced filter
           </p>
           <code className="mt-1 block font-mono text-sm break-all whitespace-pre-wrap">
-            {filters.filterText}
+            {formatSource()}
           </code>
         </div>
         <Button

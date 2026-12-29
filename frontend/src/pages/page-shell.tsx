@@ -13,15 +13,15 @@ import {
   usePageCommands,
 } from "@/features/widget-frame";
 import { fillsScreen, hasHeaderArea, WidgetHost } from "@/features/widget-host";
-import { cn } from "@/lib/utils";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
 
-type PageFrameProps = ComponentProps<typeof PageHeader> & {
+type PageFrameProps = Omit<ComponentProps<typeof PageHeader>, "titleId"> & {
   readonly children: ReactNode;
-  readonly titleId: string;
 };
+
+const titleId = "page-title";
 
 /**
  * The header above the page's content, both sharing the page's create commands and controls widgets. A page with a
@@ -32,16 +32,16 @@ export const PageFrame = ({
   fills = false,
   ...header
 }: PageFrameProps & { readonly fills?: boolean }) => {
-  const [commands, setCommands] = usePageCommands();
+  const commands = usePageCommands();
   const controls = useControlsTargets();
   return (
     <section
       className={fills ? screenPageClassName : "flex flex-col gap-6"}
-      aria-labelledby={header.titleId}
+      aria-labelledby={titleId}
     >
       <ControlsTargetsContext value={controls}>
-        <PageHeader {...header} commands={commands} />
-        <PageCommandsContext value={setCommands}>
+        <PageCommandsContext value={commands}>
+          <PageHeader {...header} titleId={titleId} />
           {children}
         </PageCommandsContext>
       </ControlsTargetsContext>
@@ -56,8 +56,8 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
  * deleted page, or the widgets with their notices. The header shows the definition's eyebrow, help and action, its
  * header-area widgets in the toolbar row, and its title, verbatim when stored, or the page scope entity's name when the
  * definition asks for it; the route's fallback title shows before that. The declared scope decides the effective shell
- * scope for the title, `{id}` links and both hosts; a detail route's entity only supplies the value of a URL scope of
- * its entity kind and leaf or group. The page instance keys the whole frame, so another entity starts the page afresh.
+ * scope for the title, `{id}` links and both hosts. A detail route or an exact page's query supplies the entity
+ * for a matching URL scope. The page instance keys the whole frame, so another entity starts the page afresh.
  */
 export const StoredPage = ({
   entity,
@@ -70,12 +70,11 @@ export const StoredPage = ({
   resource,
   skeleton,
   titleClassName,
-  titleId,
   titleRef,
 }: {
   readonly instanceKey: string;
   readonly pageRead: PageRead;
-  /** A detail route's entity, the value of a URL page scope of its entity kind and leaf or group. */
+  /** A leaf or group from the detail route or the declared query parameter at an exact page address. */
   readonly entity?: ResolvedScope;
   readonly fallbackTitle: string;
   readonly missingTitle?: string;
@@ -86,7 +85,6 @@ export const StoredPage = ({
   readonly resource: PageResource;
   readonly skeleton?: ReactNode;
   readonly titleClassName?: string;
-  readonly titleId: string;
   readonly titleRef?: Ref<HTMLHeadingElement>;
 }) => {
   const ready = resource.status === "ready" ? resource : undefined;
@@ -121,14 +119,12 @@ export const StoredPage = ({
       title={
         entityTitle ? <ScopeTitle fallback={title} scope={scope} /> : title
       }
-      titleClassName={cn(
+      titleClassName={
         titleClassName ??
-          (ready && ready.source !== "default"
-            ? verbatimTitleClassName
-            : undefined),
-        entityTitle && "normal-case!",
-      )}
-      titleId={titleId}
+        (ready && ready.source !== "default"
+          ? verbatimTitleClassName
+          : undefined)
+      }
       titleRef={titleRef}
       toolbar={
         ready && hasHeaderArea(ready.definition) ? (
@@ -138,6 +134,7 @@ export const StoredPage = ({
             definition={ready.definition}
             notices={ready.notices}
             shellScope={shellScope}
+            source={ready.source}
           />
         ) : undefined
       }

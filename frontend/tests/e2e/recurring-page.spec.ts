@@ -124,6 +124,11 @@ test("recurring definition row actions stay reachable across widths", async ({
   await expect(editButton).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 900 });
+  for (const text of ["Active", "Mortgage", "Every 1 month"]) {
+    await expect(
+      row.getByText(text, { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
+  }
   const overflow = row.getByRole("button", { name: "More row actions" });
   await expect(overflow).toBeVisible();
   await overflow.click();
@@ -297,7 +302,7 @@ test("definition drill-down discards changes and opens shareable editable transa
   const rows = page.locator('[data-transaction-row="true"]');
   await expect(rows.first()).toBeFocused();
   const chip = page.getByRole("button", {
-    name: `Edit Recurring definition #${id} · any of`,
+    name: "Edit Recurring definition Household:Mortgage · any of",
     exact: true,
   });
   await expect(chip).toBeVisible();
@@ -311,7 +316,10 @@ test("definition drill-down discards changes and opens shareable editable transa
   await expect(rows.first()).toBeVisible();
   await chip.click();
   await expect(
-    page.getByRole("button", { name: `Remove #${id}`, exact: true }),
+    page.getByRole("button", {
+      name: "Remove Household:Mortgage",
+      exact: true,
+    }),
   ).toBeVisible();
   const picker = page.getByRole("combobox", {
     name: "Recurring definitions",
@@ -325,7 +333,7 @@ test("definition drill-down discards changes and opens shareable editable transa
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: `Remove #${id}`, exact: true })
+    .getByRole("button", { name: "Remove Household:Mortgage", exact: true })
     .click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(
@@ -333,11 +341,8 @@ test("definition drill-down discards changes and opens shareable editable transa
   );
   await expect(rows.first()).toBeVisible();
   await page.reload();
-  const namedChip = page.getByRole("button", {
-    name: /Edit Recurring definition Household:Mortgage \(Mortgage\) · any of/,
-  });
-  await expect(namedChip).toBeVisible();
-  await namedChip.click();
+  await expect(chip).toBeVisible();
+  await chip.click();
   await expect(
     page.getByRole("button", { name: /Remove Household:Mortgage/ }),
   ).toBeVisible();
@@ -348,7 +353,7 @@ test("definition drill-down discards changes and opens shareable editable transa
     /filter=not\+recurring_definition%3A%22Household%3AMortgage%22/,
   );
   await page.goBack();
-  await expect(namedChip).toBeVisible();
+  await expect(chip).toBeVisible();
   await expect(rows.first()).toBeVisible();
   await page.goto("/recurring");
   await definitionRow(page, "Household:Mortgage").click();

@@ -28,6 +28,7 @@ import type {
   Transaction,
 } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { sidePanelHeaderClassName } from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,6 +47,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   getCommandPaletteSnapshot,
+  getEditorGuardSnapshot,
   getTransactionEntryPanelSnapshot,
   type LedgerLookupsSnapshot,
   openNewRecurringDefinitionEditor,
@@ -139,10 +141,8 @@ interface TransactionDetailPanelProps {
 }
 
 const floatingOverlaySelectors = [
-  "[data-slot='confirmation-dialog-content']",
   "[data-page-help-content]",
   "[data-recurring-definition-editor]",
-  "[data-slot='select-content']",
   "[data-transaction-row='true']",
 ] as const;
 
@@ -970,12 +970,6 @@ export const TransactionDetailPanel = ({
 
   const period = useContext(WidgetReadsContext)?.period;
   useOutsidePointerClose({
-    enabled:
-      !confirmDeleteOpen &&
-      !confirmDismissOpen &&
-      !confirmExpectedOpen &&
-      !confirmPostOpen &&
-      !deferOpen,
     floatingOverlaySelectors: period
       ? [...floatingOverlaySelectors, `[data-widget-id="${period}"]`]
       : floatingOverlaySelectors,
@@ -1037,9 +1031,11 @@ export const TransactionDetailPanel = ({
     }
     const focusSource = document.activeElement;
     const frame = window.requestAnimationFrame(() => {
+      // Any of these shows above the panel, so focus stays where it was.
       if (
         getCommandPaletteSnapshot().open ||
-        getTransactionEntryPanelSnapshot().open
+        getTransactionEntryPanelSnapshot().open ||
+        getEditorGuardSnapshot().editor
       )
         return;
       if (
@@ -1480,7 +1476,7 @@ export const TransactionDetailPanel = ({
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >
-      <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
+      <div className={sidePanelHeaderClassName}>
         <div className="min-w-0">
           <p className="font-heading text-muted-foreground text-xs font-semibold uppercase">
             Transaction detail
@@ -1496,7 +1492,8 @@ export const TransactionDetailPanel = ({
                 className="font-heading text-xl font-bold [overflow-wrap:anywhere]"
                 tabIndex={0}
               >
-                {transaction.display_title}
+                {/* An arrow at the end of a line would read as a cut-off title. */}
+                {transaction.display_title.replaceAll("→ ", "→\u00a0")}
               </h2>
             </Tooltip>
           ) : (

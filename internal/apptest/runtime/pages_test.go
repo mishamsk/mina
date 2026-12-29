@@ -73,7 +73,7 @@ func TestPagesServeDefaultsOverridesAndCustomPages(t *testing.T) {
 		t.Fatalf("default overview record = %+v", initial)
 	}
 
-	const reportOnly = `{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"grain":"month","period_count":6,"named_series_count":10,"anchor_date":"2026-05-31"}}]}`
+	const reportOnly = `{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"grain":"month","period_count":2,"named_series_count":10,"anchor_date":"2026-05-31"}}]}`
 	stored := putPage(t, client, "overview", reportOnly)
 	requireDefinition(t, "stored overview", stored.Definition, reportOnly)
 	if stored.Source != httpclient.PageSourceOverride {
@@ -171,7 +171,7 @@ func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
 		{name: "invalid path", body: widget("flow_report", `{"exclude_tag_path":["Home::Work"]}`), fragment: "widgets[0].config.exclude_tag_path[0]"},
 		{name: "single category with intent", body: widget("flow_report", `{"economic_intent":"expense","include_category_id":[1],"breakdown":"categories"}`), fragment: "widgets[0].config.breakdown"},
 		{name: "unknown nested key", body: widget("flow_report", `{"grain":"month","bogus":1}`), fragment: "widgets[0].config.bogus"},
-		{name: "monthly period count of five", body: widget("flow_report", `{"grain":"month","period_count":5}`), fragment: "widgets[0].config.period_count: month period_count must be between 6 and 24"},
+		{name: "monthly period count of one", body: widget("flow_report", `{"grain":"month","period_count":1}`), fragment: "widgets[0].config.period_count: month period_count must be between 2 and 24"},
 		{name: "year period count below three", body: widget("flow_report", `{"grain":"year","period_count":2}`), fragment: "widgets[0].config.period_count"},
 		{name: "named series below five", body: widget("flow_report", `{"named_series_count":4}`), fragment: "widgets[0].config.named_series_count"},
 		{name: "future anchor", body: widget("flow_report", `{"anchor_date":"2026-08-15"}`), fragment: "widgets[0].config.anchor_date"},
@@ -239,11 +239,11 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	moved := getPage(t, client, "custom_review", nil)
 	requireDefinition(t, "definition keeps authored text after moves", moved.Definition, definition)
 	want := []httpclient.PageNotice{
-		{WidgetId: "food", Field: "filter", Message: `category path "Food" has no active category at or under it`},
-		{WidgetId: "food", Field: "filter", Message: `member "Avery" is not active`},
-		{WidgetId: "not_food", Field: "filter", Message: `category path "Food" has no active category at or under it; under not, the filter can match every row`},
-		{WidgetId: "not_pantry", Field: "filter", Message: fmt.Sprintf("account #%d is not active; under not, the filter can match every row", pantry)},
-		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: fmt.Sprintf("account #%d is not active", pantry)},
+		{WidgetId: "food", Field: "filter", Message: `category path "Food" has no active category at or under it`, Reference: `the missing category group “Food”.`},
+		{WidgetId: "food", Field: "filter", Message: `member "Avery" is not active`, Reference: `the missing member “Avery”.`},
+		{WidgetId: "not_food", Field: "filter", Message: `category path "Food" has no active category at or under it; under not, the filter can match every row`, Reference: `the missing category group “Food”. This condition can match every transaction.`},
+		{WidgetId: "not_pantry", Field: "filter", Message: fmt.Sprintf("account #%d is not active; under not, the filter can match every row", pantry), Reference: "a missing account. This condition can match every transaction."},
+		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: fmt.Sprintf("account #%d is not active", pantry), Reference: "a missing account."},
 	}
 	if !reflect.DeepEqual(moved.Notices, want) {
 		t.Fatalf("notices after moves = %+v, want %+v", moved.Notices, want)
@@ -279,7 +279,7 @@ func TestPageKeepsCancelledRecurringProvenance(t *testing.T) {
 
 	cancelled, err := client.REST().DeleteRecurringDefinitionWithResponse(context.Background(), id)
 	requireClientResponse(t, "cancel recurring definition", err, cancelled.StatusCode(), http.StatusNoContent, cancelled.Body)
-	want := []httpclient.PageNotice{{WidgetId: "named", Field: "filter", Message: `recurring definition "Video" is not active`}}
+	want := []httpclient.PageNotice{{WidgetId: "named", Field: "filter", Message: `recurring definition "Video" is not active`, Reference: `the missing recurring definition “Video”.`}}
 	if notices := getPage(t, client, "overview", nil).Notices; !reflect.DeepEqual(notices, want) {
 		t.Fatalf("notices after cancellation = %+v, want %+v", notices, want)
 	}

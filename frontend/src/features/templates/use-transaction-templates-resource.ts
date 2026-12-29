@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { apiErrorDetails, fetchAllTransactionTemplates } from "@/api";
 import {
@@ -79,8 +80,8 @@ export const refreshAfterTemplateMutation = async () => {
 
 export const useTemplateList = (search: string) => {
   const q = search.trim();
-  const lookup = useTransactionTemplatesStore((state) =>
-    q ? undefined : state,
+  const lookup = useTransactionTemplatesStore(
+    useShallow((state) => (q ? undefined : state)),
   );
   const version = useTransactionTemplatesStore(
     (state) => state.mutationVersion,
