@@ -14,6 +14,7 @@
 - Global focus rings apply to native controls, editable content, keyboard-tab stops, and interactive ARIA roles; programmatic focus on passive headings and surfaces stays unstyled.
 - Frontend lint rejects handwritten `fetch`, `XMLHttpRequest`, and `sendBeacon` throughout `src`.
 - Outside `src/api`, frontend code imports generated REST runtime operations through configured API entry points; handwritten modules inside `src/api` import them through `generated-access`.
+- Global styles keep Markdown headings at or below widget heading size and suppress list markers for read-only task boxes.
 - Global styles define complementary compact/roomy shell variants, fix compact Popover and Select surfaces above the app toolbar, keep transaction action columns bounded, coordinate direct controls with fit-driven and permanent overflow states, and compose phone transaction rows into two visual tiers without changing table semantics.
 
 ## Boundaries

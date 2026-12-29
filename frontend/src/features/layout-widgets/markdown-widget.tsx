@@ -3,52 +3,85 @@ import type { ComponentProps } from "react";
 import { Link } from "react-router";
 
 import type { MarkdownWidgetConfig } from "@/api";
+import { Tooltip } from "@/components/tooltip";
+import { Checkbox } from "@/components/ui/checkbox";
 import { WidgetFrame } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
 import { isInAppPath } from "@/utils/link";
 
 /** In-app paths navigate without a reload; every other URL the sanitizer kept is a native link. */
-const MarkdownLink = ({ href, ...link }: ComponentProps<"a">) =>
-  href !== undefined && isInAppPath(href) ? (
-    <Link to={href} {...link} />
+const MarkdownLink = ({
+  href,
+  prefix,
+  title,
+  ...link
+}: ComponentProps<"a"> & { readonly prefix: string }) => {
+  const anchor =
+    href !== undefined && isInAppPath(href) ? (
+      <Link to={href} {...link} />
+    ) : (
+      <a
+        href={href?.startsWith("#") ? `#${prefix}${href.slice(1)}` : href}
+        {...link}
+      />
+    );
+  return title ? (
+    <Tooltip asChild label={title}>
+      {anchor}
+    </Tooltip>
   ) : (
-    <a href={href} {...link} />
+    anchor
   );
+};
 
 /**
  * The one Markdown setup: raw HTML stays literal text, nothing evaluates expressions, and a leading `---` is a rule.
  * Headings rank below the widget's `h2`, images show their alt text so nothing remote loads, task boxes are read-only
  * and wide tables scroll inside the card.
  */
-const options: MarkdownToJSX.Options = {
+const options = (prefix: string): MarkdownToJSX.Options => ({
   disableFrontmatter: true,
   disableParsingRawHTML: true,
   forceBlock: true,
   forceWrapper: true,
+  slugify: (text, slugify) => prefix + slugify(text),
   overrides: {
-    a: MarkdownLink,
+    a: { component: MarkdownLink, props: { prefix } },
     h1: { component: "h3" },
     h2: { component: "h4" },
     h3: { component: "h5" },
     h4: { component: "h6" },
     h5: { component: "h6" },
     img: ({ alt }: ComponentProps<"img">) => alt,
-    input: (input: ComponentProps<"input">) => <input {...input} disabled />,
+    input: ({ checked }: ComponentProps<"input">) => (
+      <Checkbox
+        checked={checked}
+        disabled
+        className="mr-1 inline-flex align-middle after:hidden disabled:cursor-default disabled:opacity-100 disabled:shadow-[var(--shadow-chip)]!"
+      />
+    ),
+    pre: { props: { role: "region", "aria-label": "Code block", tabIndex: 0 } },
     table: (table: ComponentProps<"table">) => (
-      <div className="overflow-x-auto">
+      <div
+        role="region"
+        aria-label="Markdown table"
+        tabIndex={0}
+        className="overflow-x-auto"
+      >
         <table {...table} />
       </div>
     ),
   },
-};
+});
 
 /** The household's Markdown text in a card, headed only by a widget title; it reads nothing and has no loading state. */
 export const MarkdownWidget = ({
   config,
+  widgetId,
 }: WidgetProps<MarkdownWidgetConfig>) => (
   <WidgetFrame className="flex min-w-0 flex-col gap-3">
     <Markdown
-      options={options}
+      options={options(`markdown-${widgetId}-`)}
       className="markdown-text bg-card text-card-foreground min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)]"
     >
       {config.text}

@@ -364,15 +364,11 @@
   }
 
   .markdown-text h3 {
-    font-size: 1.25rem;
+    font-size: 1rem;
   }
 
   .markdown-text h4 {
-    font-size: 1.125rem;
-  }
-
-  .markdown-text h5 {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 
   .markdown-text :is(ul, ol) {
@@ -387,7 +383,7 @@
     list-style: decimal;
   }
 
-  .markdown-text li:has(> input[type="checkbox"]) {
+  .markdown-text li:has(> [role="checkbox"]) {
     list-style: none;
   }
 
