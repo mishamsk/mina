@@ -17,18 +17,19 @@ const entityIDFromLiteral = (value: string): number | undefined => {
   return Number.isSafeInteger(id) ? id : undefined;
 };
 
-/** A cancelled definition has no read of its own, but its transactions keep its name. */
+/** Transactions name even a cancelled definition, which has no read of its own; one without transactions names itself. */
 const definitionName = async (id: number, signal: AbortSignal) => {
-  const { data: definition } = await getRecurringDefinition({
-    path: { recurring_definition_id: id },
-    signal,
-  });
-  if (definition) return definition.fqn;
   const { data } = await listTransactions({
     query: { filter: `recurring_definition:#${id}`, limit: 1 },
     signal,
   });
-  return data?.transactions[0]?.recurring_definition_fqn ?? undefined;
+  const name = data?.transactions[0]?.recurring_definition_fqn;
+  if (name) return name;
+  const { data: definition } = await getRecurringDefinition({
+    path: { recurring_definition_id: id },
+    signal,
+  });
+  return definition?.fqn;
 };
 
 const useDefinitionNames = (
