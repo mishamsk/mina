@@ -6,7 +6,8 @@
 
 ## Implicit Contracts
 
-- The host supplies `show_header`, `show_add` and the widget's `title` through `WidgetSwitchesContext`; kinds pass their own heading text, trailing items and an add action and never read the context. The heading is the `title`, else the kind's own, and its text names the section, its compact Controls group and its saved-reference warnings, even while hidden or inside the content.
+- The host supplies `show_header`, `show_add` and the widget's `title` through `WidgetSwitchesContext`. Kinds pass their own heading text, trailing items and an add action. The period control also reads `title` from the context to label its group, defaulting to “Period”.
+- The heading is the `title`, else the kind's own, and its text names the section, its compact Controls group and its saved-reference warnings, even while hidden or inside the content.
 - A stored page's `title` and a `heading` node built from an entity keep their [own case](../../../../docs/webui-theme-arcade-cabinet.md#typography), in the frame and as the Controls group's label; the kind's own heading and a default page's `title` are uppercase.
 - Trailing links and status show only beside a drawn heading: a hidden heading, or none, as on an untitled `markdown`, `sql` or `controls` widget, drops them, and a widget with no heading text at all leaves its section unnamed.
 - A kind whose heading sits inside its content, the account label in its card, passes a function as children and places the `h2` it receives. Every heading, inline ones included, wraps anywhere, so a long title stays inside its widget.

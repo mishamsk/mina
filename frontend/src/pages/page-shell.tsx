@@ -56,8 +56,8 @@ const verbatimTitleClassName = "wrap-anywhere normal-case!";
  * deleted page, or the widgets with their notices. The header shows the definition's eyebrow, help and action, its
  * header-area widgets in the toolbar row, and its title, verbatim when stored, or the page scope entity's name when the
  * definition asks for it; the route's fallback title shows before that. The declared scope decides the effective shell
- * scope for the title, `{id}` links and both hosts; a detail route's entity only supplies the value of a URL scope of
- * its entity kind and leaf or group. The page instance keys the whole frame, so another entity starts the page afresh.
+ * scope for the title, `{id}` links and both hosts. A detail route or an exact page's query supplies the entity
+ * for a matching URL scope. The page instance keys the whole frame, so another entity starts the page afresh.
  */
 export const StoredPage = ({
   entity,
@@ -74,7 +74,7 @@ export const StoredPage = ({
 }: {
   readonly instanceKey: string;
   readonly pageRead: PageRead;
-  /** A detail route's entity, the value of a URL page scope of its entity kind and leaf or group. */
+  /** A leaf or group from the detail route or the declared query parameter at an exact page address. */
   readonly entity?: ResolvedScope;
   readonly fallbackTitle: string;
   readonly missingTitle?: string;
