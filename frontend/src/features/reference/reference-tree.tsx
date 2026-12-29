@@ -205,7 +205,7 @@ const ReferenceTreeSkeleton = ({
   </div>
 );
 
-const badgeColumnWidthClass = "w-[24%] px-3 py-2 sm:w-[20%]";
+const badgeColumnWidthClass = "w-[24%] px-3 py-2 sm:w-[20%] @max-md:w-22";
 const nameColumnWidthClass = (hasBadgeColumn: boolean, compact: boolean) =>
   hasBadgeColumn
     ? "px-3 py-2"
@@ -436,7 +436,7 @@ export const ReferenceTree = <
       data-testid={referenceTableFrameTestId}
     >
       <div
-        className={cn(fillScrollerClassName, "relative")}
+        className={cn(fillScrollerClassName, "@container relative")}
         data-testid="reference-table-scroll"
         tabIndex={-1}
       >

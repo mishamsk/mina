@@ -194,19 +194,20 @@ const BalanceAmounts = ({
         return (
           <div
             key={`${balance.currency}:${balance.current_balance}`}
-            className="min-w-0 text-right"
+            className="max-w-full min-w-0 text-right"
           >
             {balance.remaining_credit !== undefined ? (
-              <span className="text-muted-foreground block truncate font-mono text-xs">
+              <span className="text-muted-foreground block font-mono text-xs">
                 Remaining credit
               </span>
             ) : null}
             <AmountText
               amount={amount}
-              className="min-w-0 justify-end"
+              className="min-h-0 min-w-0 justify-end"
               overflowTooltip
               positiveSign={false}
               tone="neutral"
+              wrap
             />
           </div>
         );
@@ -515,11 +516,11 @@ export const AccountsTree = ({
       >
         <div
           ref={accountsTableScrollRef}
-          className={fillScrollerClassName}
+          className={cn(fillScrollerClassName, "@container")}
           data-testid="accounts-table-scroll"
           tabIndex={-1}
         >
-          <table className="accounts-table w-full table-fixed border-collapse text-sm">
+          <table className="accounts-table w-full table-fixed border-collapse text-sm lg:@max-xl:[&_td]:px-1 lg:@max-xl:[&_th]:px-1">
             <thead className="text-foreground roomy-shell:sticky roomy-shell:top-0 roomy-shell:z-10 bg-[var(--table-header)]">
               <tr className="font-heading text-left text-xs font-semibold uppercase">
                 <th
@@ -536,7 +537,7 @@ export const AccountsTree = ({
                 </th>
                 <th
                   scope="col"
-                  className="hidden w-[22%] px-1 py-2 md:table-cell lg:w-[14%] lg:px-3"
+                  className="hidden w-[22%] px-1 py-2 md:table-cell lg:w-[14%] lg:px-3 lg:@max-xl:w-[16%]"
                 >
                   Currency
                 </th>
@@ -696,7 +697,7 @@ export const AccountsTree = ({
                               >
                                 <span
                                   data-testid="accounts-tree-fqn"
-                                  className="text-foreground shrink-0 font-medium"
+                                  className="text-foreground max-w-full shrink-0 truncate font-medium"
                                 >
                                   {account.fqn}
                                 </span>
@@ -750,7 +751,7 @@ export const AccountsTree = ({
                         ) : (
                           <Badge
                             variant="outline"
-                            className="max-w-full bg-[var(--band)] text-center"
+                            className="h-auto min-h-5 max-w-full bg-[var(--band)] text-center whitespace-normal @max-xl:px-0.5"
                           >
                             Multi-currency
                           </Badge>
