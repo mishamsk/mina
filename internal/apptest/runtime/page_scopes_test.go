@@ -139,8 +139,8 @@ func TestPageScopesFollowIDsAndNoticeOnAffectedWidgetsWhenTargetsVanish(t *testi
 	stale := getPage(t, client, "custom_food", nil)
 	requireDefinition(t, "definition keeps authored scopes", stale.Definition, definition)
 	want := []httpclient.PageNotice{
-		{WidgetId: "food", Field: "scope", Message: `category path "Food" has no active category at or under it`},
-		{WidgetId: "errands", Field: "scope.id", Message: fmt.Sprintf("tag #%d is not active", errands)},
+		{WidgetId: "food", Field: "scope", Message: `the missing category group “Food”.`},
+		{WidgetId: "errands", Field: "scope.id", Message: "a missing tag."},
 	}
 	if !reflect.DeepEqual(stale.Notices, want) {
 		t.Fatalf("notices after targets vanish = %+v, want %+v", stale.Notices, want)

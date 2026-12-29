@@ -290,7 +290,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - With a binding or filter the caption reads `Newest <limit>`, then `for <kind> <current name>` or `for <kind> group <path>` when bound, an account by its [display label](#hierarchical-names-accounts-categories-tags-templates), then `matching <filter>` as written, with entity-ID literals shown by name when configured. Hiding the heading also hides View all and keeps the caption. Empty previews say `No transactions match this filter.`, `No activity in this scope yet.` or `No activity yet.` in that order of precedence.
 - A widget missing a required address input names the key to add, such as `?tag=<ID>` or `?prefix=<group path>`, while other widgets load. The notice shows alone, without the widget's heading. An unknown entity shows a not-found notice without Retry. A failed lookup offers Retry.
 - A deleted page reads `This page no longer exists.` with a Back to Overview link.
-- A widget whose saved configuration names an entity or path that no longer resolves still loads and shows a warning above its usual result or error naming the saved field.
+- A widget whose saved configuration names an entity or path that no longer resolves still loads and shows a warning above its usual result or error, such as `“Groceries” refers to a missing category.` It names the widget by its heading, else `This widget`, or `This page` for the page's own entity, and never shows an ID or field.
 
 ### Stored list and detail pages
 

@@ -1,11 +1,12 @@
 import { Plus } from "pixelarticons/react";
+import { useContext } from "react";
 import { Link } from "react-router";
 
 import type { PageHeaderAction as Action } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { captureTransactionEntryLaunchContext } from "@/features/ledger";
-import type { CreateCommand } from "@/features/widget-frame";
+import { PageCommandsContext } from "@/features/widget-frame";
 import {
   openNewRecurringDefinitionEditor,
   openNewTemplateEditor,
@@ -33,13 +34,12 @@ const openEditor = {
  */
 export const PageHeaderAction = ({
   action: { label, target },
-  commands,
   scopeId,
 }: {
   readonly action: Action;
-  readonly commands?: ReadonlyMap<string, CreateCommand>;
   readonly scopeId?: number;
 }) => {
+  const commands = useContext(PageCommandsContext)?.commands;
   if ("link" in target) {
     if (target.link.includes("{id}") && scopeId === undefined) return null;
     const link = target.link.replaceAll(
@@ -58,7 +58,7 @@ export const PageHeaderAction = ({
   }
   const create =
     "widget" in target
-      ? commands?.get(target.widget)
+      ? commands?.get(target.widget)?.create
       : openEditor[target.editor];
   const button = (
     <Button

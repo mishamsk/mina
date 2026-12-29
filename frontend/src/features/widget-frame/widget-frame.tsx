@@ -2,13 +2,11 @@ import { Plus } from "pixelarticons/react";
 import {
   type ComponentProps,
   createContext,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
   useContext,
-  useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -28,15 +26,20 @@ export const WidgetSwitchesContext = createContext<{
 
 /** Starts a widget's new item, as its own add button does, with the control that asked for it as the opener. */
 export type CreateCommand = (opener: HTMLElement) => void;
-type PageCommands = ReadonlyMap<string, CreateCommand>;
+type PageCommands = ReadonlyMap<
+  string,
+  { readonly name?: string; readonly create?: CreateCommand }
+>;
 
-/** Where a page's widgets register the create commands its header action presses. */
+/** Mounted widgets register their heading and optional create command by widget ID. */
+export const usePageCommands = () => {
+  const [commands, setCommands] = useState<PageCommands>(() => new Map());
+  return useMemo(() => ({ commands, setCommands }), [commands]);
+};
+
 export const PageCommandsContext = createContext<
-  Dispatch<SetStateAction<PageCommands>> | undefined
+  ReturnType<typeof usePageCommands> | undefined
 >(undefined);
-
-/** A page's create commands by widget id, filled by its mounted widgets through `PageCommandsContext`. */
-export const usePageCommands = () => useState<PageCommands>(() => new Map());
 
 const headingClassName = {
   section:
@@ -86,7 +89,7 @@ export const WidgetFrame = ({
   } = useContext(WidgetSwitchesContext);
   const name = configured ?? title;
   const widgetId = useContext(WidgetIdContext);
-  const setCommands = useContext(PageCommandsContext);
+  const setCommands = useContext(PageCommandsContext)?.setCommands;
   const headingId = useId();
   const inline = typeof children === "function";
   const onAdd = useRef(add?.onAdd);
@@ -94,10 +97,12 @@ export const WidgetFrame = ({
     onAdd.current = add?.onAdd;
   });
   const hasAdd = add !== undefined;
-  useEffect(() => {
-    if (!hasAdd || !widgetId || !setCommands) return;
-    const create: CreateCommand = (opener) => onAdd.current?.(opener);
-    setCommands((current) => new Map(current).set(widgetId, create));
+  useLayoutEffect(() => {
+    if ((!name && !hasAdd) || !widgetId || !setCommands) return;
+    const create: CreateCommand | undefined = hasAdd
+      ? (opener) => onAdd.current?.(opener)
+      : undefined;
+    setCommands((current) => new Map(current).set(widgetId, { name, create }));
     return () => {
       setCommands((current) => {
         const next = new Map(current);
@@ -105,7 +110,7 @@ export const WidgetFrame = ({
         return next;
       });
     };
-  }, [hasAdd, setCommands, widgetId]);
+  }, [hasAdd, name, setCommands, widgetId]);
 
   const headingElement =
     showHeader && name !== undefined ? (

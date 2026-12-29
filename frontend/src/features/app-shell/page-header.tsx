@@ -4,16 +4,14 @@ import type { PageHeader as HeaderConfig } from "@/api";
 import { PageHelp } from "@/components/page-help";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PageResource } from "@/features/page-definitions";
-import type { CreateCommand } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 
 import { PageHeaderAction } from "./page-header-action";
 
 interface PageHeaderProps {
-  /** The page definition's header button, pressing widget targets through `commands`. */
+  /** The page definition's header button. */
   readonly action?: HeaderConfig["action"];
   readonly actions?: ReactNode;
-  readonly commands?: ReadonlyMap<string, CreateCommand>;
   readonly eyebrow?: string;
   /** Renders a stored eyebrow as typed, wrapping like the stored title. */
   readonly eyebrowVerbatim?: boolean;
@@ -57,7 +55,6 @@ export const pageHeaderProps = (page: PageResource) => {
 export const PageHeader = ({
   action,
   actions,
-  commands,
   eyebrow,
   eyebrowVerbatim = false,
   help,
@@ -103,11 +100,7 @@ export const PageHeader = ({
       {action || actions ? (
         <div className="flex flex-wrap items-center gap-3">
           {action ? (
-            <PageHeaderAction
-              action={action}
-              commands={commands}
-              scopeId={scopeId}
-            />
+            <PageHeaderAction action={action} scopeId={scopeId} />
           ) : null}
           {actions}
         </div>

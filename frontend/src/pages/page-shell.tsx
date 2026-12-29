@@ -32,7 +32,7 @@ export const PageFrame = ({
   fills = false,
   ...header
 }: PageFrameProps & { readonly fills?: boolean }) => {
-  const [commands, setCommands] = usePageCommands();
+  const commands = usePageCommands();
   const controls = useControlsTargets();
   return (
     <section
@@ -40,8 +40,8 @@ export const PageFrame = ({
       aria-labelledby={header.titleId}
     >
       <ControlsTargetsContext value={controls}>
-        <PageHeader {...header} commands={commands} />
-        <PageCommandsContext value={setCommands}>
+        <PageCommandsContext value={commands}>
+          <PageHeader {...header} />
           {children}
         </PageCommandsContext>
       </ControlsTargetsContext>

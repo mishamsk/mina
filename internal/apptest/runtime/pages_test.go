@@ -239,11 +239,11 @@ func TestPageReferencesFollowIDsAndWarnWhenPathsVanish(t *testing.T) {
 	moved := getPage(t, client, "custom_review", nil)
 	requireDefinition(t, "definition keeps authored text after moves", moved.Definition, definition)
 	want := []httpclient.PageNotice{
-		{WidgetId: "food", Field: "filter", Message: `category path "Food" has no active category at or under it`},
-		{WidgetId: "food", Field: "filter", Message: `member "Avery" is not active`},
-		{WidgetId: "not_food", Field: "filter", Message: `category path "Food" has no active category at or under it; under not, the filter can match every row`},
-		{WidgetId: "not_pantry", Field: "filter", Message: fmt.Sprintf("account #%d is not active; under not, the filter can match every row", pantry)},
-		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: fmt.Sprintf("account #%d is not active", pantry)},
+		{WidgetId: "food", Field: "filter", Message: `the missing category group “Food”.`},
+		{WidgetId: "food", Field: "filter", Message: `the missing member “Avery”.`},
+		{WidgetId: "not_food", Field: "filter", Message: `the missing category group “Food”. This condition can match every transaction.`},
+		{WidgetId: "not_pantry", Field: "filter", Message: "a missing account. This condition can match every transaction."},
+		{WidgetId: "flow", Field: "excluded_contributor_id[0]", Message: "a missing account."},
 	}
 	if !reflect.DeepEqual(moved.Notices, want) {
 		t.Fatalf("notices after moves = %+v, want %+v", moved.Notices, want)
@@ -279,7 +279,7 @@ func TestPageKeepsCancelledRecurringProvenance(t *testing.T) {
 
 	cancelled, err := client.REST().DeleteRecurringDefinitionWithResponse(context.Background(), id)
 	requireClientResponse(t, "cancel recurring definition", err, cancelled.StatusCode(), http.StatusNoContent, cancelled.Body)
-	want := []httpclient.PageNotice{{WidgetId: "named", Field: "filter", Message: `recurring definition "Video" is not active`}}
+	want := []httpclient.PageNotice{{WidgetId: "named", Field: "filter", Message: `the missing recurring definition “Video”.`}}
 	if notices := getPage(t, client, "overview", nil).Notices; !reflect.DeepEqual(notices, want) {
 		t.Fatalf("notices after cancellation = %+v, want %+v", notices, want)
 	}

@@ -160,6 +160,12 @@ test("a widget warns in place when its saved path no longer resolves", async ({
   await putPage(page, {
     id: "custom_e2e_food",
     title: "E2E Food",
+    scope: {
+      source: "fixed",
+      entity_kind: "category",
+      scope_kind: "group",
+      path: "Food",
+    },
     widgets: [
       { id: "balances", kind: "balances", width: "wide", config: {} },
       {
@@ -168,12 +174,28 @@ test("a widget warns in place when its saved path no longer resolves", async ({
         width: "narrow",
         config: { form: "preview", limit: 3, filter: 'category:"Food:*"' },
       },
+      {
+        id: "lunch",
+        title: "Lunch",
+        show_header: false,
+        kind: "transactions",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 1, filter: 'not category:"Food:*"' },
+      },
+      {
+        id: "dinner",
+        kind: "transactions",
+        scope: { source: "shell" },
+        config: { form: "preview", limit: 1 },
+      },
     ],
   });
   await page.goto("/pages/custom_e2e_food");
-  await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
-    3,
-  );
+  await expect(
+    page
+      .locator('[data-widget-id="food"]')
+      .getByTestId("overview-recent-activity-link"),
+  ).toHaveCount(3);
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page).toHaveURL(/\/overview$/);
   const moved = await page.request.post("/api/categories/restructure", {
@@ -188,8 +210,18 @@ test("a widget warns in place when its saved path no longer resolves", async ({
     .filter({ has: page.getByRole("heading", { name: "Recent activity" }) });
   const warning = preview.getByTestId("widget-notices");
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText(
-    'category path "Food" has no active category at or under it',
+  await expect(warning).toHaveText(
+    "“Recent activity” refers to the missing category group “Food”.",
+  );
+  await expect(
+    page.getByText("This page refers to the missing category group “Food”.", {
+      exact: true,
+    }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-widget-id="lunch"]').getByTestId("widget-notices"),
+  ).toHaveText(
+    "“Lunch” refers to the missing category group “Food”. This condition can match every transaction.",
   );
   await expect(page.getByRole("heading", { name: "Balances" })).toBeVisible();
   await expect(page.getByTestId("overview-balance-row").first()).toBeVisible();
