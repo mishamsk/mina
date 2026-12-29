@@ -20,7 +20,7 @@
 
 - Record-date formatting selects posted then pending timestamps by presence alone and converts them to browser-local calendar days; date-free records use the initiated civil date with the same day/year geometry.
 
-- Recurring-definition filters reuse the entity picker for exact FQNs and hierarchy scopes, restore selected FQNs through bounded ranked search and read individual definitions for ID literals.
+- Recurring-definition filters reuse the entity picker for exact FQNs and hierarchy scopes, restore selected FQNs through bounded ranked search and name an ID literal from one matching transaction, reading the definition only when it has none.
 - REST transaction responses own classes, shapes, roles, display titles, and amounts; every transaction surface uses the display title, and contextual overflow tooltips include current account FQNs. Shared views must not derive totals, and unavailable USD renders as `N/A`.
 - Tag summaries follow the [transaction summary display rules](../../../../docs/webui-design.md#transaction-summary-line).
 - Go to day asks for the landing offset without caching the answer. Only a subsequent read of the landing request supplies the highlight. Paging follows the requested page until the answer supplies its offset. The accounting history end date distinguishes historical from projected anchors, and a corrected offset also identifies a historical landing after server midnight.
