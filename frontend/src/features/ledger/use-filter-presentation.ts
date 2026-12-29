@@ -104,16 +104,20 @@ export const useFilterPresentation = (
     };
   };
 
-  let displaySource = "";
-  let offset = 0;
-  for (const { field, rawValue, start } of literals) {
-    const entity = resolve(field, rawValue);
-    displaySource +=
-      source.slice(offset, start) +
-      (entity
-        ? quotedFilterName(field, entity.name)
-        : missingEntityLabel(field));
-    offset = start + rawValue.length;
-  }
-  return { maps, resolve, displaySource: displaySource + source.slice(offset) };
+  const formatSource = () => {
+    let displaySource = "";
+    let offset = 0;
+    for (const { field, rawValue, start } of literals) {
+      const entity = resolve(field, rawValue);
+      displaySource +=
+        source.slice(offset, start) +
+        (entity
+          ? quotedFilterName(field, entity.name)
+          : missingEntityLabel(field));
+      offset = start + rawValue.length;
+    }
+    return displaySource + source.slice(offset);
+  };
+
+  return { maps, resolve, formatSource };
 };

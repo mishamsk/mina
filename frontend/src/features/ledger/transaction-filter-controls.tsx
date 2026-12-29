@@ -1300,7 +1300,7 @@ export const TransactionFilterControls = ({
     updateRow(rowIndex, chips);
   };
 
-  const { maps, resolve, displaySource } = useFilterPresentation(
+  const { maps, resolve, formatSource } = useFilterPresentation(
     filters.filterText,
     lookups,
   );
@@ -2044,7 +2044,7 @@ export const TransactionFilterControls = ({
             Advanced filter
           </p>
           <code className="mt-1 block font-mono text-sm break-all whitespace-pre-wrap">
-            {displaySource}
+            {formatSource()}
           </code>
         </div>
         <Button

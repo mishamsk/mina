@@ -309,7 +309,7 @@ export const TransactionsCaption = ({
   readonly range?: InitiatedRange;
 }) => {
   const { classes = [], filterText, search } = filters ?? {};
-  const { displaySource } = useFilterPresentation(
+  const { formatSource } = useFilterPresentation(
     filterText,
     filterText ? lookups : undefined,
   );
@@ -346,7 +346,7 @@ export const TransactionsCaption = ({
           <>
             {" "}
             matching{" "}
-            <code className={captionCodeClassName}>{displaySource}</code>
+            <code className={captionCodeClassName}>{formatSource()}</code>
           </>
         ) : null}
         {search ? ` · search “${search}”` : null}
