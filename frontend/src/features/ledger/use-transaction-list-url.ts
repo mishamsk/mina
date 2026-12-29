@@ -110,6 +110,9 @@ export const useTransactionListUrl = (
           resetPage: false,
         }),
       );
+    const onChange = (next: TransactionFilters) => {
+      if (canChange()) updateFilters(next);
+    };
     const setSort = (
       field: TransactionSort,
       direction: TransactionSortDirection,
@@ -138,9 +141,7 @@ export const useTransactionListUrl = (
         ),
       onSearchChange: (search: string) =>
         updateFilters({ ...currentFilters(), search }),
-      onChange: (next: TransactionFilters) => {
-        if (canChange()) updateFilters(next);
-      },
+      onChange,
       onTransactionClassesChange: (classes: TransactionFilters["classes"]) => {
         if (canChange()) updateFilters({ ...currentFilters(), classes });
       },
@@ -149,9 +150,7 @@ export const useTransactionListUrl = (
         if (canChange()) updateFilters({ classes, search });
       },
       /** Clears the expression, the search and the classes, keeping the sort. */
-      clearAll: () => {
-        if (canChange()) updateFilters(emptyTransactionFilters);
-      },
+      clearAll: () => onChange(emptyTransactionFilters),
       onSortChange: (field: TransactionSort) => setSort(field, sortDirection),
       onSortDirectionChange: (direction: TransactionSortDirection) =>
         setSort(sort, direction),

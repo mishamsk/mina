@@ -28,6 +28,7 @@ import type {
   Transaction,
 } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { sidePanelHeaderClassName } from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1478,7 +1479,7 @@ export const TransactionDetailPanel = ({
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
+      <div className={sidePanelHeaderClassName}>
         <div className="min-w-0">
           <p className="font-heading text-muted-foreground text-xs font-semibold uppercase">
             Transaction detail
