@@ -126,7 +126,6 @@ export const AccountRegisterWidget = ({
           <AccountDisplayLabel
             account={account}
             className="font-bold text-[var(--frame-foreground)]"
-            focusable={false}
           />
         ) : undefined
       }
