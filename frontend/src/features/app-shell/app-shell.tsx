@@ -138,6 +138,7 @@ import { useShell } from "./shell-context";
 type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface NavItem {
+  readonly accountPath?: string;
   readonly active?: boolean;
   readonly customTitle?: boolean;
   readonly pathLabel?: PathLabel;
@@ -223,7 +224,14 @@ const SidebarLink = ({
   );
 
   return collapsed || (item.customTitle && !item.pathLabel) ? (
-    <Tooltip label={item.label} asChild>
+    <Tooltip
+      label={
+        item.accountPath && item.accountPath !== item.label
+          ? `${item.label} · ${item.accountPath}`
+          : item.label
+      }
+      asChild
+    >
       {navLink}
     </Tooltip>
   ) : (
@@ -394,6 +402,7 @@ const HouseholdNavigation = ({
               item={{
                 icon: link.icon,
                 active: active[index] ?? false,
+                accountPath: link.accountPath,
                 label: link.label,
                 customTitle: link.customTitle,
                 pathLabel: link.pathLabel,
