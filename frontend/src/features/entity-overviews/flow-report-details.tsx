@@ -157,6 +157,7 @@ export const FlowReportDetails = ({
       <PopoverContent
         ref={contentRef}
         aria-label="Report details"
+        data-hover-preview={pinned ? undefined : true}
         // The bottom clears the compact toolbar, which paints above popovers.
         collisionPadding={{ bottom: 112, left: 16, right: 16 }}
         className="max-h-[min(24rem,var(--radix-popover-content-available-height))] max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto font-mono text-sm"
