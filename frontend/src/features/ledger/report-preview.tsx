@@ -230,6 +230,7 @@ export const useEmptyTransactions = ({
           <VanishingButton
             data-transaction-empty-action
             data-widget-restore-target
+            variant="default"
             label="Clear filters"
             tooltip="Clear the search, classes and filters and return to page 1."
             onPress={onClearFilters}
