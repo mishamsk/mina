@@ -256,7 +256,7 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 
 ### Forms, feedback, states
 
-- Forms validate inline on blur; submit errors from the API map to the offending fields; entered data is never lost on error. Only explicitly saved entry drafts persist to IndexedDB and reopen on the next create launch.
+- Forms validate inline on blur; submit errors from the API map to the offending fields; entered data is never lost on error. A failed page refresh shows the error and Retry alongside the cached page and keeps open editors in place. Only explicitly saved entry drafts persist to IndexedDB and reopen on the next create launch.
 - Destructive actions (tombstone deletes) require a confirmation dialog naming the object and the consequence. Successful mutations show a confirmation toast; mutations refresh affected snapshots per the frontend-architecture refresh rules.
 - Empty states explain what the screen will show and offer the primary action when the screen owns one; account registers and reference drill-downs do not repeat generic transaction entry. Error states show a plain-language message with the machine-readable API error expandable underneath.
 

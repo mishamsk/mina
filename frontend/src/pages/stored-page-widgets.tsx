@@ -74,6 +74,17 @@ export const StoredPageWidgets = ({
   readonly shellScope?: PageScope;
   readonly skeleton?: ReactNode;
 }) => {
+  const error = "message" in resource && resource.message && (
+    <ErrorState
+      message={
+        resource.status === "ready"
+          ? "This page could not be refreshed."
+          : "This page could not be loaded."
+      }
+      details={resource.message}
+      onRetry={resource.retry}
+    />
+  );
   switch (resource.status) {
     case "loading":
       if (skeleton) return skeleton;
@@ -84,13 +95,7 @@ export const StoredPageWidgets = ({
         </div>
       );
     case "error":
-      return (
-        <ErrorState
-          message="This page could not be loaded."
-          details={resource.message}
-          onRetry={resource.retry}
-        />
-      );
+      return error;
     case "missing":
       return (
         <Card>
@@ -108,6 +113,7 @@ export const StoredPageWidgets = ({
     case "ready":
       return (
         <WidgetDefaultsPendingContext value={resource.pendingFreshRead}>
+          {error}
           <WidgetHost
             pageRead={pageRead}
             definition={resource.definition}

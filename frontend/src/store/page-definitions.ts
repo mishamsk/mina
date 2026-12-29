@@ -10,7 +10,7 @@ import { createSelectors } from "./selectors";
 export const pageReadKey = ({ page_id, view }: PageRead) =>
   `${page_id}/${view ?? ""}`;
 
-/** One page definition read: the last record, a failure, or a page that does not exist. */
+/** The last page record and any refresh error, or a page that does not exist. */
 export interface PageRecordView {
   readonly errorMessage: string | undefined;
   readonly missing: boolean;
@@ -76,7 +76,12 @@ export const setPageRecord = (
 export const setPageRecordError = (pageRead: PageRead, message: string): void =>
   setPageRecordView(
     pageRead,
-    { errorMessage: message, missing: false, record: undefined },
+    {
+      ...(getPagesSnapshot().records[pageReadKey(pageRead)] ??
+        emptyPageRecordView),
+      errorMessage: message,
+      missing: false,
+    },
     "setPageRecordError",
   );
 
