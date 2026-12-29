@@ -60,7 +60,7 @@ function PopoverContent({
       <PopoverPrimitive.Content
         ref={contentRef}
         data-slot="popover-content"
-        data-compact-bottom-sheet={compactListbox ? undefined : true}
+        data-compact-bottom-sheet
         align={align}
         sideOffset={sideOffset}
         className={cn(
