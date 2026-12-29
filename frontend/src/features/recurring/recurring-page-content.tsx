@@ -222,6 +222,9 @@ const cellClassName = {
   amount: "px-3 py-2 text-right align-middle @max-3xl/definitions:pl-1",
   actions: "px-3 py-2 align-middle @max-3xl/definitions:pl-0",
 };
+/** On the compact first tier a long amount wraps inside its chip, so the actions keep their column. */
+const amountChipClassName =
+  "@max-3xl/definitions:h-auto @max-3xl/definitions:min-h-7 @max-3xl/definitions:flex-wrap @max-3xl/definitions:wrap-anywhere @max-3xl/definitions:whitespace-normal";
 
 const RecurringDefinitionsSkeleton = ({
   actions,
@@ -731,7 +734,7 @@ export const RecurringPageContent = ({
                             {definition.transaction_class === "mixed" ? (
                               <MixedAmounts
                                 amounts={amounts}
-                                className="@max-3xl/definitions:h-auto @max-3xl/definitions:min-h-7 @max-3xl/definitions:flex-wrap"
+                                className={amountChipClassName}
                               />
                             ) : (
                               amounts.map((amount) => (
@@ -746,6 +749,7 @@ export const RecurringPageContent = ({
                                       "currency_exchange"
                                   }
                                   tone="neutral"
+                                  className={amountChipClassName}
                                 />
                               ))
                             )}
