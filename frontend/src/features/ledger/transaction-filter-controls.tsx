@@ -1913,7 +1913,10 @@ export const TransactionFilterControls = ({
       if (!scoped)
         return leafPresentation(
           fqn,
-          candidate?.display_label ?? pickerOption?.label,
+          // A definition has no title of its own; its picker option only repeats the last path segment.
+          field === "recurring_definition"
+            ? undefined
+            : (candidate?.display_label ?? pickerOption?.label),
           hidden,
         );
       return {

@@ -341,11 +341,8 @@ test("definition drill-down discards changes and opens shareable editable transa
   );
   await expect(rows.first()).toBeVisible();
   await page.reload();
-  const namedChip = page.getByRole("button", {
-    name: /Edit Recurring definition Household:Mortgage \(Mortgage\) · any of/,
-  });
-  await expect(namedChip).toBeVisible();
-  await namedChip.click();
+  await expect(chip).toBeVisible();
+  await chip.click();
   await expect(
     page.getByRole("button", { name: /Remove Household:Mortgage/ }),
   ).toBeVisible();
@@ -356,7 +353,7 @@ test("definition drill-down discards changes and opens shareable editable transa
     /filter=not\+recurring_definition%3A%22Household%3AMortgage%22/,
   );
   await page.goBack();
-  await expect(namedChip).toBeVisible();
+  await expect(chip).toBeVisible();
   await expect(rows.first()).toBeVisible();
   await page.goto("/recurring");
   await definitionRow(page, "Household:Mortgage").click();
