@@ -111,7 +111,7 @@ test("moving a tag group refreshes a stable-ID transaction filter", async ({
   await expect(
     page.getByRole("button", {
       exact: true,
-      name: `Edit Tag #${filteredTag.tag_id} (${sourceLeafFqn}) · any of`,
+      name: `Edit Tag ${sourceLeafFqn} · any of`,
     }),
   ).toBeVisible();
 
@@ -141,7 +141,7 @@ test("moving a tag group refreshes a stable-ID transaction filter", async ({
   await expect(
     filters.getByRole("button", {
       exact: true,
-      name: `Edit Tag #${filteredTag.tag_id} (${destinationLeafFqn}) · any of`,
+      name: `Edit Tag ${destinationLeafFqn} · any of`,
     }),
   ).toBeVisible();
   await expect(filters).not.toContainText(sourceLeafFqn);

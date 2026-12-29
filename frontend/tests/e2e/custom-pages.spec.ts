@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "@tests/e2e/test";
-import { createSearchSpend } from "@tests/e2e/transactions/support";
+import {
+  type CategoryFixture,
+  createSearchSpend,
+  findByFqn,
+  listFixtures,
+} from "@tests/e2e/transactions/support";
 
 const putPage = async (
   page: Page,
@@ -50,7 +55,11 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
 test("an omitted page opens from the palette and keeps its missing navigation slot after deletion", async ({
   page,
 }) => {
-  const filter = 'category:"Food:*"';
+  const books = findByFqn(
+    await listFixtures<CategoryFixture>(page, "/api/categories", "categories"),
+    "Entertainment:Books",
+  );
+  const filter = `category:"Food:*" or category:#${books.category_id}`;
   await putPage(page, {
     id: "custom_e2e_review",
     title: "E2E Review",
@@ -83,7 +92,7 @@ test("an omitted page opens from the palette and keeps its missing navigation sl
     page.getByRole("heading", { name: "E2E Review", level: 1 }),
   ).toBeVisible();
   await expect(page.getByTestId("transactions-preview-scope")).toHaveText(
-    `Newest 3 matching ${filter}`,
+    'Newest 3 matching category:"Food:*" or category:"Entertainment:Books"',
   );
   await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
     3,

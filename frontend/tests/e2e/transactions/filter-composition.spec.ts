@@ -133,7 +133,11 @@ test("advanced filters preserve their exact source and clear visibly", async ({
   await createSearchSpend(page, matchingMemo, "75.00");
   await createSearchSpend(page, excludedMemo, "12.34");
 
-  const source = "  amount > 50 and not amount=12.34 \t\n";
+  const books = findByFqn(
+    await listFixtures<CategoryFixture>(page, "/api/categories", "categories"),
+    "Entertainment:Books",
+  );
+  const source = `  amount > 50 and not (tag:#99999999 or amount=12.34) and category : #${books.category_id} \t\n`;
   await page.goto(
     `/transactions?page=1&pageSize=50&q=${encodeURIComponent(search)}&filter=${encodeURIComponent(source)}`,
   );
@@ -144,7 +148,10 @@ test("advanced filters preserve their exact source and clear visibly", async ({
   await expect(advanced).toBeVisible();
   await expect(advanced.locator("code")).toHaveJSProperty(
     "textContent",
-    source,
+    '  amount > 50 and not (tag:missing tag or amount=12.34) and category : "Entertainment:Books" \t\n',
+  );
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("filter") === source,
   );
   await expect(matchingRow).toBeVisible();
   await expect(excludedRow).toBeHidden();

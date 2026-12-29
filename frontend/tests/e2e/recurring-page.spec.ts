@@ -297,7 +297,7 @@ test("definition drill-down discards changes and opens shareable editable transa
   const rows = page.locator('[data-transaction-row="true"]');
   await expect(rows.first()).toBeFocused();
   const chip = page.getByRole("button", {
-    name: `Edit Recurring definition #${id} · any of`,
+    name: "Edit Recurring definition Household:Mortgage · any of",
     exact: true,
   });
   await expect(chip).toBeVisible();
@@ -311,7 +311,10 @@ test("definition drill-down discards changes and opens shareable editable transa
   await expect(rows.first()).toBeVisible();
   await chip.click();
   await expect(
-    page.getByRole("button", { name: `Remove #${id}`, exact: true }),
+    page.getByRole("button", {
+      name: "Remove Household:Mortgage",
+      exact: true,
+    }),
   ).toBeVisible();
   const picker = page.getByRole("combobox", {
     name: "Recurring definitions",
@@ -325,7 +328,7 @@ test("definition drill-down discards changes and opens shareable editable transa
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: `Remove #${id}`, exact: true })
+    .getByRole("button", { name: "Remove Household:Mortgage", exact: true })
     .click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(

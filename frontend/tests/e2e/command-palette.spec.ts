@@ -130,7 +130,8 @@ test("command palette offers filtered Transactions and register account actions"
       url.searchParams.get("filter") === `account:#${accountId}`,
   );
   await expect(
-    page.getByText(`Account #${accountId} (Chase:joint_checking)`, {
+    page.getByRole("button", {
+      name: "Edit Account bank:Chase:joint_checking (Chase:joint_checking) · any of",
       exact: true,
     }),
   ).toBeVisible();

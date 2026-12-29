@@ -36,7 +36,7 @@ import {
   transactionFilterRows,
   type TransactionFilters,
 } from "@/models/transaction-filters";
-import type { LedgerLookupsSnapshot } from "@/store";
+import { type LedgerLookupsSnapshot, useLedgerLookupsView } from "@/store";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import { useEntryRows } from "./entry-launch-context";
@@ -46,6 +46,7 @@ import { TransactionBrowser } from "./transaction-browser";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { writeTransactionFiltersToSearchParams } from "./transaction-page-position";
 import { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
+import { useFilterPresentation } from "./use-filter-presentation";
 import { useTransactionDetail } from "./use-transaction-detail";
 import {
   transactionListRequest,
@@ -222,6 +223,11 @@ export const TransactionsCaption = ({
   readonly range?: InitiatedRange;
 }) => {
   const { classes = [], filterText, search } = filters ?? {};
+  const { snapshot } = useLedgerLookupsView();
+  const { displaySource } = useFilterPresentation(
+    filterText,
+    filterText?.includes("#") ? snapshot : undefined,
+  );
   const caption =
     entity || range || filterText || search || classes.length > 0 ? (
       <p
@@ -254,7 +260,8 @@ export const TransactionsCaption = ({
         {filterText ? (
           <>
             {" "}
-            matching <code className={captionCodeClassName}>{filterText}</code>
+            matching{" "}
+            <code className={captionCodeClassName}>{displaySource}</code>
           </>
         ) : null}
         {search ? ` · search “${search}”` : null}
