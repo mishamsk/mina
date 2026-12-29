@@ -101,6 +101,7 @@ export const AccountRegisterWidget = ({
         heading={
           <FqnPath
             value={resolved.path}
+            collapseAncestors={false}
             ancestorClassName="text-[var(--frame-muted)]"
             className="normal-case"
             leafClassName="text-[var(--frame-foreground)]"
@@ -141,7 +142,8 @@ export const AccountRegisterWidget = ({
   );
 };
 
-const frameClassName = "flex min-h-0 min-w-0 flex-1 flex-col gap-3";
+const frameClassName =
+  "flex min-h-0 min-w-0 flex-1 flex-col gap-3 [&_h2]:min-w-0";
 
 const AccountRegister = ({
   accountId,
