@@ -17,6 +17,10 @@ const entityIDFromLiteral = (value: string): number | undefined => {
   return Number.isSafeInteger(id) ? id : undefined;
 };
 
+/** What every surface shows for an ID literal without a known entity. */
+export const missingEntityLabel = (field: string) =>
+  `Missing ${field.replace("_", " ")}`;
+
 /** Transactions name even a cancelled definition, which has no read of its own; one without transactions names itself. */
 const definitionName = async (id: number, signal: AbortSignal) => {
   const { data } = await listTransactions({
@@ -108,7 +112,7 @@ export const useFilterPresentation = (
       source.slice(offset, start) +
       (entity
         ? quotedFilterName(field, entity.name)
-        : `missing ${field.replace("_", " ")}`);
+        : missingEntityLabel(field));
     offset = start + rawValue.length;
   }
   return { maps, resolve, displaySource: displaySource + source.slice(offset) };

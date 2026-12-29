@@ -76,7 +76,10 @@ import {
   settlementStatusLabel,
   transactionClassLabel,
 } from "./format";
-import { useFilterPresentation } from "./use-filter-presentation";
+import {
+  missingEntityLabel,
+  useFilterPresentation,
+} from "./use-filter-presentation";
 
 type EntityDimension =
   "account" | "category" | "tag" | "member" | "recurring_definition";
@@ -1889,8 +1892,7 @@ export const TransactionFilterControls = ({
   ): ValuePresentation => {
     if (entityId) {
       const entity = resolve(field, value);
-      if (!entity)
-        return leafPresentation(`Missing ${field.replace("_", " ")}`);
+      if (!entity) return leafPresentation(missingEntityLabel(field));
       return leafPresentation(entity.name, entity.displayTitle, entity.hidden);
     }
     if (

@@ -148,7 +148,7 @@ test("advanced filters preserve their exact source and clear visibly", async ({
   await expect(advanced).toBeVisible();
   await expect(advanced.locator("code")).toHaveJSProperty(
     "textContent",
-    '  amount > 50 and not (tag:missing tag or amount=12.34) and category : "Entertainment:Books" \t\n',
+    '  amount > 50 and not (tag:Missing tag or amount=12.34) and category : "Entertainment:Books" \t\n',
   );
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("filter") === source,
