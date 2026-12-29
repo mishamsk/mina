@@ -60,7 +60,6 @@ import {
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
-  useClearOnDefinitionEditorClose,
 } from "@/features/recurring";
 import { transactionTemplateRecordsFromTransaction } from "@/features/templates";
 import { useElementOverflow } from "@/hooks/use-element-overflow";
@@ -810,7 +809,6 @@ export const TransactionBrowser = ({
       }
     | undefined
   >();
-  useClearOnDefinitionEditorClose(setProjectionConfirmError);
   const [dismissErrorMessage, setDismissErrorMessage] = useState<
     string | undefined
   >();
