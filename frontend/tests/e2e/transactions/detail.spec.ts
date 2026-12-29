@@ -99,6 +99,8 @@ test("recurring transaction detail links back to its definition", async ({
     "This definition is open in its editor. Save or close the editor first.",
   );
   await expect(definitionRow).toContainText("Active");
+  await editor.getByRole("button", { name: "Close definition editor" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("transaction row opens read-only balanced detail that survives reload", async ({

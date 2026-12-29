@@ -39,6 +39,7 @@ import { WidgetReadsContext } from "@/features/period-control";
 import {
   RecurringDefinitionDeferDialog,
   recurringDefinitionRecordsFromTransaction,
+  useClearOnDefinitionEditorClose,
 } from "@/features/recurring";
 import { transactionTemplateRecordsFromTransaction } from "@/features/templates";
 import { useOutsidePointerClose } from "@/hooks/use-outside-pointer-close";
@@ -961,6 +962,8 @@ export const TransactionDetailPanel = ({
     setPostErrorMessage(undefined);
     setPostedDateTime("");
   }
+
+  useClearOnDefinitionEditorClose(setProjectionConfirmError);
 
   const closePanel = useCallback(() => {
     setExpectedActionError(undefined);

@@ -60,6 +60,7 @@ import {
   deferDefinition,
   type DefinitionActionResult,
   setDefinitionPaused,
+  useClearOnDefinitionEditorClose,
   useConfirmingDefinitionIds,
 } from "./recurring-definition-actions";
 import {
@@ -267,6 +268,7 @@ export const RecurringPageContent = ({
 }: RecurringPageContentProps) => {
   useWidgetShortcutGroup(editor ? recurringShortcuts : recurringNavigation);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
+  useClearOnDefinitionEditorClose(setActionErrorMessage);
   const [cancelTarget, setCancelTarget] = useState<ActionTarget>();
   const [deferTarget, setDeferTarget] = useState<ActionTarget>();
   const [inFlight, setInFlight] = useState<{

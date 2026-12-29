@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import {
   confirmNextRecurringDefinition,
@@ -11,6 +11,7 @@ import {
 } from "@/api";
 import {
   sendDefinitionWrite,
+  useRecurringDefinitionEditorLaunch,
   useRecurringDefinitionEditorStore,
 } from "@/store";
 
@@ -36,6 +37,17 @@ const unlessOpenInEditor = <T>(
         },
       })
     : sendDefinitionWrite(() => run({ recurring_definition_id: definitionId }));
+
+/** Clears a shown action failure as the definition editor closes, since a refusal asks for exactly that. */
+export const useClearOnDefinitionEditorClose = (
+  clear: (value: undefined) => void,
+) => {
+  const launch = useRecurringDefinitionEditorLaunch();
+  useEffect(() => {
+    if (!launch) return;
+    return () => clear(undefined);
+  }, [clear, launch]);
+};
 
 export const setDefinitionPaused = (definitionId: number, paused: boolean) =>
   unlessOpenInEditor(definitionId, (path) =>

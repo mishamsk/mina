@@ -2,6 +2,7 @@ export { DefinitionEditorPanel } from "./definition-editor-panel";
 export {
   confirmNextDefinition,
   deferDefinition,
+  useClearOnDefinitionEditorClose,
   useConfirmingDefinitionIds,
 } from "./recurring-definition-actions";
 export {
