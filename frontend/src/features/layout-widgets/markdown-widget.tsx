@@ -34,10 +34,32 @@ const MarkdownLink = ({
   );
 };
 
+const MarkdownImage = ({ alt }: ComponentProps<"img">) => alt;
+
+const MarkdownTaskBox = ({ checked }: ComponentProps<"input">) => (
+  <Checkbox
+    checked={checked}
+    disabled
+    className="mr-1 inline-flex align-middle after:hidden disabled:cursor-default disabled:opacity-100 disabled:shadow-[var(--shadow-chip)]!"
+  />
+);
+
+const MarkdownTable = (table: ComponentProps<"table">) => (
+  <div
+    role="region"
+    aria-label="Markdown table"
+    tabIndex={0}
+    className="overflow-x-auto"
+  >
+    <table {...table} />
+  </div>
+);
+
 /**
  * The one Markdown setup: raw HTML stays literal text, nothing evaluates expressions, and a leading `---` is a rule.
  * Headings rank below the widget's `h2`, images show their alt text so nothing remote loads, task boxes are read-only
- * and wide tables scroll inside the card.
+ * and wide tables scroll inside the card. Override components are module-level: one created per call would remount its
+ * element on every render, losing scroll and focus.
  */
 const options = (prefix: string): MarkdownToJSX.Options => ({
   disableFrontmatter: true,
@@ -52,25 +74,10 @@ const options = (prefix: string): MarkdownToJSX.Options => ({
     h3: { component: "h5" },
     h4: { component: "h6" },
     h5: { component: "h6" },
-    img: ({ alt }: ComponentProps<"img">) => alt,
-    input: ({ checked }: ComponentProps<"input">) => (
-      <Checkbox
-        checked={checked}
-        disabled
-        className="mr-1 inline-flex align-middle after:hidden disabled:cursor-default disabled:opacity-100 disabled:shadow-[var(--shadow-chip)]!"
-      />
-    ),
+    img: { component: MarkdownImage },
+    input: { component: MarkdownTaskBox },
     pre: { props: { role: "region", "aria-label": "Code block", tabIndex: 0 } },
-    table: (table: ComponentProps<"table">) => (
-      <div
-        role="region"
-        aria-label="Markdown table"
-        tabIndex={0}
-        className="overflow-x-auto"
-      >
-        <table {...table} />
-      </div>
-    ),
+    table: { component: MarkdownTable },
   },
 });
 
