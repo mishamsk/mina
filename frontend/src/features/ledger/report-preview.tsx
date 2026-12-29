@@ -8,6 +8,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 
 import {
+  type Account,
   apiErrorMessage,
   getCategory,
   getMember,
@@ -37,6 +38,7 @@ import {
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
 
+import { AccountDisplayLabel } from "./account-display-label";
 import { useEntryRows } from "./entry-launch-context";
 import { formatInitiatedDate, transactionClassLabel } from "./format";
 import { useKnownEntity } from "./known-entity";
@@ -209,7 +211,10 @@ export const TransactionsCaption = ({
   range,
 }: {
   readonly edit?: ReactNode;
-  readonly entity?: ResolvedScope & { readonly name: string };
+  readonly entity?: ResolvedScope & {
+    readonly name: string;
+    readonly account?: Account;
+  };
   readonly filters?: TransactionFilters;
   /** Only a preview has one. */
   readonly limit?: number;
@@ -233,7 +238,14 @@ export const TransactionsCaption = ({
             {" "}
             for {entity.entity_kind}
             {entity.scope_kind === "group" ? " group" : ""}{" "}
-            <code className={captionCodeClassName}>{entity.name}</code>
+            {entity.account ? (
+              <AccountDisplayLabel
+                account={entity.account}
+                className="align-bottom text-xs text-[var(--frame-foreground)]"
+              />
+            ) : (
+              <code className={captionCodeClassName}>{entity.name}</code>
+            )}
           </>
         ) : null}
         {range
@@ -281,7 +293,7 @@ export const useBoundEntity = (
   const answer = useKnownEntity(scope);
   const entity =
     scope && answer?.state === "known"
-      ? { ...scope, name: answer.name }
+      ? { ...scope, name: answer.name, account: answer.account }
       : undefined;
   // An earlier failure says nothing about an entity this table has only started to ask about.
   const notice =
