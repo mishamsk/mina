@@ -3847,7 +3847,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/shell/default-page",
 			Summary:     "Choose a visible role or page destination at the observed revision, e.g. {\"expected_revision\":1,\"value\":{\"kind\":\"role\",\"role\":\"account\",\"entity\":7}}. Use {\"kind\":\"last\"} for this browser’s last location. Reset follows Overview.",
-			Description: "Choose a visible role or page destination at the observed revision, e.g. {\"expected_revision\":1,\"value\":{\"kind\":\"role\",\"role\":\"account\",\"entity\":7}}. Use {\"kind\":\"last\"} for this browser’s last location. Reset follows Overview.",
+			Description: "Choose a visible role or page destination at the observed revision, e.g. {\"body\":{\"expected_revision\":1,\"value\":{\"kind\":\"role\",\"role\":\"account\",\"entity\":7}}}. Set body.value to {\"kind\":\"last\"} for this browser’s last location. Reset follows Overview.",
 			MCP: MCPOperation{
 				Group: "shell", Name: "set_default_page",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
@@ -3927,7 +3927,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/shell/navigation",
 			Summary:     "Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {\"expected_revision\":1,\"value\":{\"order\":[{\"kind\":\"role\",\"role\":\"transactions\"},{\"kind\":\"role\",\"role\":\"account\",\"entity\":7},{\"kind\":\"page\",\"page_id\":\"custom_review\",\"inputs\":{\"tag\":12}}],\"hidden\":[],\"show_featured_balances\":true}}",
-			Description: "Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {\"expected_revision\":1,\"value\":{\"order\":[{\"kind\":\"role\",\"role\":\"transactions\"},{\"kind\":\"role\",\"role\":\"account\",\"entity\":7},{\"kind\":\"page\",\"page_id\":\"custom_review\",\"inputs\":{\"tag\":12}}],\"hidden\":[],\"show_featured_balances\":true}}",
+			Description: "Replace navigation at the observed revision. List the plain Transactions role. Order takes destinations and separators with optional label. Hidden takes destinations and removes their commands. Example {\"body\":{\"expected_revision\":1,\"value\":{\"order\":[{\"kind\":\"role\",\"role\":\"transactions\"},{\"kind\":\"role\",\"role\":\"account\",\"entity\":7},{\"kind\":\"page\",\"page_id\":\"custom_review\",\"inputs\":{\"tag\":12}}],\"hidden\":[],\"show_featured_balances\":true}}}",
 			MCP: MCPOperation{
 				Group: "shell", Name: "set_navigation",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
@@ -3963,7 +3963,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/shell/page-roles",
 			Summary:     "Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.",
-			Description: "Map system links (roles) to page IDs at the observed revision, as {\"expected_revision\":N,\"value\":{\"account\":\"custom_bank\"}}. Send the complete map. Each omitted role uses its default built-in page. A page may serve several roles. overview needs a page that opens without an entity from its address. transactions, recurring, accounts, categories, tags, members and templates need such a page that also holds their editor without a scope binding (the full transactions browser or the matching recurring_list, account_list, category_list, tag_list, member_list or template_list). account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}, or \"group\" for the _group roles. Remap a role here before saving its page without what it needs or deleting it.",
+			Description: "Map system links (roles) to page IDs at the observed revision, as {\"body\":{\"expected_revision\":1,\"value\":{\"account\":\"custom_bank\"}}}. Send the complete map. Each omitted role uses its default built-in page. A page may serve several roles. overview needs a page that opens without an entity from its address. transactions, recurring, accounts, categories, tags, members and templates need such a page that also holds their editor without a scope binding (the full transactions browser or the matching recurring_list, account_list, category_list, tag_list, member_list or template_list). account, account_group, category, category_group, tag, tag_group and member need a page whose scope is {\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}, or \"group\" for the _group roles. Remap a role here before saving its page without what it needs or deleting it.",
 			MCP: MCPOperation{
 				Group: "shell", Name: "set_page_roles",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
