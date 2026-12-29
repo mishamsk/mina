@@ -1,6 +1,7 @@
 import { Check, Close } from "pixelarticons/react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,24 +14,24 @@ import { Button } from "@/components/ui/button";
 import { FqnPath } from "@/features/ledger";
 import {
   escapeBelongsToAnotherOverlay,
+  useEditor,
   useOverlayOpener,
+  WidgetIdContext,
 } from "@/features/overlay-focus";
+
+import {
+  restructureEditorId,
+  type RestructureTarget,
+} from "./use-restructure-target";
 
 export interface RestructureSubmitInput {
   readonly fromFqn: string;
   readonly toFqn: string;
 }
 
-/** The path a list is moving, and the control that asked for it. */
-export interface RestructureTarget {
-  readonly fqn: string;
-  readonly opener: HTMLElement;
-}
-
 interface RestructureDialogProps {
   readonly entityLabel: string;
   readonly errorMessage?: string;
-  readonly escapeDisabled?: boolean;
   readonly hint: string;
   readonly onClearError?: () => void;
   readonly onClose: () => void;
@@ -44,7 +45,6 @@ const title = "Move or rename";
 export const RestructureDialog = ({
   entityLabel,
   errorMessage,
-  escapeDisabled = false,
   hint,
   onClearError,
   onClose,
@@ -68,6 +68,13 @@ export const RestructureDialog = ({
     onClose();
   }, [onClose, saving]);
 
+  const widgetId = useContext(WidgetIdContext);
+  useEditor({
+    id: restructureEditorId(widgetId),
+    label: "path",
+    panel: panelRef,
+    open: true,
+  });
   useOverlayOpener(opener);
   useLayoutEffect(() => {
     toInputRef.current?.focus({ preventScroll: true });
@@ -79,7 +86,6 @@ export const RestructureDialog = ({
       if (event.key === "Escape") {
         if (
           event.defaultPrevented ||
-          escapeDisabled ||
           escapeBelongsToAnotherOverlay(event, panelRef.current)
         ) {
           return;
@@ -94,7 +100,7 @@ export const RestructureDialog = ({
     return () => {
       document.removeEventListener("keydown", onKeyDown, { capture: true });
     };
-  }, [closeDialog, escapeDisabled]);
+  }, [closeDialog]);
 
   const submit = async () => {
     if (saving) {

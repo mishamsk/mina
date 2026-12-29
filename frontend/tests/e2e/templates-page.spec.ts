@@ -138,7 +138,7 @@ test("deleting a template removes its row", async ({ page }, testInfo) => {
   await expect(row).toHaveCount(0);
 });
 
-test("narrow template actions open a copied recurring draft", async ({
+test("narrow template actions open a copied recurring draft that Move cannot cover", async ({
   page,
 }, testInfo) => {
   const unique = `${testInfo.project.name.replace(/[^A-Za-z0-9]+/g, "")}${Date.now()}`;
@@ -169,4 +169,14 @@ test("narrow template actions open a copied recurring draft", async ({
   const record = editor.getByLabel("Definition records").locator("section");
   await expect(record.getByLabel("Amount")).toHaveValue("42.50000000");
   await expect(record.getByLabel("Account")).toHaveValue("");
+
+  await row.getByRole("button", { name: "More row actions" }).press("Enter");
+  await page
+    .locator(".row-actions-menu:visible")
+    .getByRole("button", { exact: true, name: "Move or rename" })
+    .click();
+  await expect(editor.getByLabel("Definition FQN")).toBeFocused();
+  await expect(
+    page.getByRole("dialog", { name: "Move or rename" }),
+  ).toHaveCount(0);
 });
