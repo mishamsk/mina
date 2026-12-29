@@ -253,27 +253,27 @@ test("overview switches the household flow report to real dollars and back", asy
   await page.goto("/overview");
 
   const chart = page.getByTestId("entity-overview-chart");
-  const topLine = page.getByTestId("entity-overview-top-line");
   const dollars = chart.getByRole("group", { name: "Dollars" });
   const nominal = dollars.getByRole("button", { exact: true, name: "Nominal" });
   const real = dollars.getByRole("button", { exact: true, name: "Real" });
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
-  await expect(chart).not.toContainText(caption);
+  const details = chart.getByRole("button", { name: "Report details" });
+  await expect(details).toHaveCount(0);
 
   await expect(real).toBeEnabled();
   await real.click();
 
   await expect(real).toHaveAttribute("aria-pressed", "true");
-  await expect(chart.getByTestId("flow-chart-inflation")).toHaveText(caption);
-  await expect(topLine.getByTestId("flow-top-line-inflation")).toHaveText(
+  await expect(details).toHaveAccessibleDescription("Real dollars");
+  await details.hover();
+  await expect(page.getByRole("dialog", { name: "Report details" })).toHaveText(
     caption,
   );
 
   await nominal.click();
 
   await expect(nominal).toHaveAttribute("aria-pressed", "true");
-  await expect(chart).not.toContainText(caption);
-  await expect(topLine).not.toContainText(caption);
+  await expect(details).toHaveCount(0);
 
   await page.goto("/categories/group?prefix=Food");
   await expect(
@@ -390,8 +390,9 @@ test("a selected report keeps its cards while filtering the chart and restores t
   await expect(
     report.getByRole("heading", { exact: true, name: "Net spend" }),
   ).toBeVisible();
-  const indicator = report.getByRole("button", { name: "Custom selection" });
-  const selection = page.getByRole("dialog", { name: "Report selection" });
+  const indicator = report.getByRole("button", { name: "Report details" });
+  await expect(indicator).toHaveAccessibleDescription("Custom selection");
+  const selection = page.getByRole("dialog", { name: "Report details" });
   await indicator.hover();
   await expect(selection).toContainText("Net spend · Expenses only");
   await page.mouse.move(0, 0);

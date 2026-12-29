@@ -15,7 +15,6 @@ import type {
   AccountingHistoryRange,
   HouseholdFlowBreakdownSeries,
   HouseholdFlowDataset,
-  HouseholdFlowInflationDisclosure,
   HouseholdFlowMetricValue,
   HouseholdFlowReportQuery,
   HouseholdFlowSelection,
@@ -46,7 +45,7 @@ import {
   useHistoryRange,
 } from "@/features/period-control";
 
-import { CustomSelectionIndicator } from "./custom-selection-indicator";
+import { FlowReportDetails } from "./flow-report-details";
 import {
   type InflationIndexReadinessState,
   useInflationIndexReadiness,
@@ -98,28 +97,6 @@ export const metricLabel = (dataset: HouseholdFlowDataset): string =>
     net_flow: "Net flow",
   })[dataset.configuration.core_metric];
 
-const inflationSourceLabels: Record<
-  NonNullable<HouseholdFlowInflationDisclosure["source"]>,
-  string
-> = { "bls-cpi-u": "CPI-U" };
-
-const inflationCaption = ({
-  source,
-  area_label,
-  base_period,
-  first,
-  last,
-}: HouseholdFlowInflationDisclosure): string => {
-  if (source === null || area_label === null) {
-    return "Real dollars · no CPI geography chosen";
-  }
-  const index = `${inflationSourceLabels[source]} ${area_label}`;
-  if (first === null || last === null) {
-    return `Real dollars · ${index} · CPI index not loaded`;
-  }
-  return `${base_period} dollars · ${index} · CPI ${first} through ${last}`;
-};
-
 const UnconvertedDisclosure = ({
   label,
   value,
@@ -170,14 +147,6 @@ export const FlowReportTopLine = ({
     className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     data-testid="entity-overview-top-line"
   >
-    {dataset.inflation ? (
-      <p
-        className="text-muted-foreground border-b border-[var(--hairline)] px-4 py-2 font-mono text-xs"
-        data-testid="flow-top-line-inflation"
-      >
-        {inflationCaption(dataset.inflation)}
-      </p>
-    ) : null}
     <dl className="grid @xl:grid-cols-2 @4xl:grid-cols-4 [&>*]:border-[var(--hairline)] @4xl:[&>*]:border-t-0 [&>*:not(:first-child)]:border-t @4xl:[&>*:not(:first-child)]:border-l @xl:[&>*:nth-child(2)]:border-t-0 @xl:[&>*:nth-child(even)]:border-l">
       <div className="min-w-0 px-4 py-3">
         <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
@@ -696,30 +665,25 @@ const FlowChart = ({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 grow basis-64">
-          <h2
-            id={chartTitleId}
-            className="font-heading text-sm font-semibold uppercase"
-          >
-            {dataset.configuration.grain === "month" ? "Monthly" : "Yearly"}{" "}
-            activity
-          </h2>
+          <div className="flex min-h-6 items-center gap-1">
+            <h2
+              id={chartTitleId}
+              className="font-heading text-sm font-semibold uppercase"
+            >
+              {dataset.configuration.grain === "month" ? "Monthly" : "Yearly"}{" "}
+              activity
+            </h2>
+            <FlowReportDetails
+              inflation={dataset.inflation}
+              metric={metricLabel(dataset)}
+              scope={dataset.configuration.scope}
+            />
+          </div>
           <p className="text-muted-foreground mt-1 text-xs">
             {dataset.configuration.period_count}-period window · bars show{" "}
             {metricLabel(dataset).toLowerCase()} · line shows{" "}
             {trendLabel.toLowerCase()}
           </p>
-          {dataset.inflation ? (
-            <p
-              className="mt-1 font-mono text-xs font-semibold"
-              data-testid="flow-chart-inflation"
-            >
-              {inflationCaption(dataset.inflation)}
-            </p>
-          ) : null}
-          <CustomSelectionIndicator
-            metric={metricLabel(dataset)}
-            scope={dataset.configuration.scope}
-          />
         </div>
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
