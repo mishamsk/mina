@@ -47,6 +47,10 @@ const compactClassLabels: Record<TransactionClass, string> = {
   transfer: "TRANSFER",
 };
 
+/** Names a hierarchy path as a scope over everything at or below it. */
+export const entireGroupLabel = (fqn: string): string =>
+  `${fqn}:* (entire group)`;
+
 export const transactionClassLabel = (
   transactionClass: TransactionClass,
 ): string => classLabels[transactionClass];

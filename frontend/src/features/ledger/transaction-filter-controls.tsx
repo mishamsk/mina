@@ -71,6 +71,7 @@ import {
   tagPickerOption,
 } from "./entity-picker-loaders";
 import {
+  entireGroupLabel,
   lifecycleStatusLabel,
   settlementStatusLabel,
   transactionClassLabel,
@@ -1939,7 +1940,7 @@ export const TransactionFilterControls = ({
             ? (account?.display_label ?? pickerOption?.label)
             : undefined,
         hidden: account?.is_hidden ?? pickerOption?.hidden,
-        label: scoped && value !== "*" ? `${value} (entire group)` : fqn,
+        label: scoped && value !== "*" ? entireGroupLabel(fqn) : fqn,
         tooltip: value,
       };
     }
@@ -1962,7 +1963,7 @@ export const TransactionFilterControls = ({
             ? (candidate?.display_label ?? pickerOption?.label)
             : undefined,
         hidden: candidate?.is_hidden ?? pickerOption?.hidden,
-        label: scoped && value !== "*" ? `${value} (entire group)` : fqn,
+        label: scoped && value !== "*" ? entireGroupLabel(fqn) : fqn,
         tooltip: value,
       };
     }

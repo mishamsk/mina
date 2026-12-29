@@ -39,6 +39,7 @@ export {
   canSplitTransaction,
   displayAmountKey,
   displayStatusLabel,
+  entireGroupLabel,
   formatDecimalAmount,
   formatInitiatedDate,
   formatInitiatedDateParts,

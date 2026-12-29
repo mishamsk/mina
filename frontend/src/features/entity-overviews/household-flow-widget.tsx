@@ -1,6 +1,6 @@
 import { Reload } from "pixelarticons/react";
 
-import type { FlowReportWidgetConfig, HouseholdFlowDataset } from "@/api";
+import type { FlowReportWidgetConfig } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -92,43 +92,6 @@ export const FlowReportWidget = ({
   );
 };
 
-type FlowScope = NonNullable<HouseholdFlowDataset["configuration"]["scope"]>;
-
-const SelectionLists = ({ scope }: { readonly scope: FlowScope }) => {
-  const lists = [
-    ["Included Categories", scope.include_categories],
-    ["Excluded Categories", scope.exclude_categories],
-    ["Included Tags", scope.include_tags],
-    ["Excluded Tags", scope.exclude_tags],
-  ] as const;
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2 font-mono text-sm text-[var(--frame-foreground)]">
-      {lists.map(([label, terms]) =>
-        terms.length ? (
-          <div key={label} className="min-w-0">
-            <h3 className="text-xs font-bold text-[var(--frame-muted)] uppercase">
-              {label}
-            </h3>
-            <ul aria-label={label}>
-              {terms.map(({ id, fqn }) => (
-                <li
-                  key={id === undefined ? `path:${fqn}` : `id:${id}`}
-                  className="wrap-anywhere"
-                >
-                  <span className="font-semibold">
-                    {id === undefined ? "Path" : `ID ${id}`}
-                  </span>{" "}
-                  {fqn}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null,
-      )}
-    </div>
-  );
-};
-
 const HouseholdFlowWidget = ({
   config,
   entity,
@@ -151,11 +114,9 @@ const HouseholdFlowWidget = ({
         key.startsWith("include_") ||
         key.startsWith("exclude_"),
     );
-  const intent = scope?.economic_intent;
   const heading =
     dataset && (scope || entity)
-      ? metricLabel(dataset) +
-        (intent ? (intent === "expense" ? " · Expenses" : " · Income") : "")
+      ? metricLabel(dataset)
       : selected
         ? "Flow report"
         : "Household net flow";
@@ -169,7 +130,6 @@ const HouseholdFlowWidget = ({
       )}
       data-testid="overview-flow-report"
     >
-      {scope && <SelectionLists scope={scope} />}
       {flow.notFound ? (
         <p
           className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"

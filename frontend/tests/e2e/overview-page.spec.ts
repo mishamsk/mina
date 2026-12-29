@@ -388,20 +388,35 @@ test("a selected report keeps its cards while filtering the chart and restores t
   await page.goto("/overview");
   const report = page.getByTestId("overview-flow-report");
   await expect(
-    report.getByRole("heading", { name: /Net spend · Expenses/i }),
+    report.getByRole("heading", { exact: true, name: "Net spend" }),
   ).toBeVisible();
+  const indicator = report.getByRole("button", { name: "Custom selection" });
+  const selection = page.getByRole("dialog", { name: "Report selection" });
+  await indicator.hover();
+  await expect(selection).toContainText("Net spend · Expenses only");
+  await page.mouse.move(0, 0);
+  await expect(selection).toBeHidden();
+  await indicator.press("Enter");
   await expect(
-    report.getByRole("list", { name: "Included Categories" }),
-  ).toHaveText("Path Housing");
+    selection.getByRole("list", { name: "Included Categories" }),
+  ).toHaveText("Housing:* (entire group)");
   await expect(
-    report.getByRole("list", { name: "Excluded Categories" }),
-  ).toHaveText(`ID ${utilities} Housing:Utilities`);
+    selection.getByRole("list", { name: "Excluded Categories" }),
+  ).toHaveText("Housing:Utilities");
   await expect(
-    report.getByRole("list", { name: "Included Tags" }).getByRole("listitem"),
-  ).toHaveText(["Path Housing", "Path Food, Home & Travel"]);
-  await expect(report.getByRole("list", { name: "Excluded Tags" })).toHaveText(
-    `ID ${work} Trips:Work`,
-  );
+    selection
+      .getByRole("list", { name: "Included Tags" })
+      .getByRole("listitem"),
+  ).toHaveText([
+    "Housing:* (entire group)",
+    "Food, Home & Travel:* (entire group)",
+  ]);
+  await expect(
+    selection.getByRole("list", { name: "Excluded Tags" }),
+  ).toHaveText("Trips:Work");
+  await page.keyboard.press("Escape");
+  await expect(selection).toBeHidden();
+  await expect(indicator).toBeFocused();
   await expect(report).toContainText("1 of 1 contributors included");
   const cards = report.getByTestId("entity-overview-top-line");
   const original = await cards.innerText();

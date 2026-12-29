@@ -46,6 +46,7 @@ import {
   useHistoryRange,
 } from "@/features/period-control";
 
+import { CustomSelectionIndicator } from "./custom-selection-indicator";
 import {
   type InflationIndexReadinessState,
   useInflationIndexReadiness,
@@ -715,6 +716,10 @@ const FlowChart = ({
               {inflationCaption(dataset.inflation)}
             </p>
           ) : null}
+          <CustomSelectionIndicator
+            metric={metricLabel(dataset)}
+            scope={dataset.configuration.scope}
+          />
         </div>
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
