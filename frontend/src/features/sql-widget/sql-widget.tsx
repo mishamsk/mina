@@ -14,7 +14,7 @@ import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
 import { useWidgetResourceView, widgetStateKey } from "@/store";
 
-import { loadReport } from "./reports";
+import { loadReport, mountReport } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
@@ -25,6 +25,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
     errorMessage: error,
     loading,
   } = useWidgetResourceView("sql", key);
+  useEffect(() => mountReport(key), [key]);
   useEffect(() => {
     void loadReport(key);
   }, [key, config.query, config.display]);

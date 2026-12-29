@@ -175,32 +175,61 @@ func (s *Service) List(ctx context.Context) ([]Summary, error) {
 // Get returns the current definition of id: the stored one when present, Mina's default otherwise. defaultView reads
 // a built-in page's default even under an override; custom pages have none.
 func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record, error) {
-	builtin, isBuiltin := builtinDefinitions[id]
-	if defaultView && isBuiltin {
+	var page *decodedPage
+	if !defaultView {
+		var err error
+		page, err = s.loadStored(ctx, id)
+		if err != nil {
+			return Record{}, err
+		}
+	}
+	if page == nil {
+		builtin, ok := builtinDefinitions[id]
+		if !ok {
+			return Record{}, services.NotFound("page not found")
+		}
 		return Record{Definition: builtin, Source: SourceDefault, Notices: []Notice{}}, nil
 	}
-	if defaultView || (!isBuiltin && !customPageIDPattern.MatchString(id)) {
-		return Record{}, services.NotFound("page not found")
+	problems, err := s.referenceProblems(ctx, *page)
+	if err != nil {
+		return Record{}, err
+	}
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems)}, nil
+}
+
+// loadStored returns nil without an error only for a built-in page without an override.
+func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, error) {
+	isBuiltin := catalogued(id)
+	if !isBuiltin && !customPageIDPattern.MatchString(id) {
+		return nil, services.NotFound("page not found")
 	}
 	document, err := s.repo.Get(ctx, id)
 	if errors.Is(err, services.ErrNotFound) {
 		if isBuiltin {
-			return Record{Definition: builtin, Source: SourceDefault, Notices: []Notice{}}, nil
+			return nil, nil
 		}
-		return Record{}, services.NotFound("page not found")
+		return nil, services.NotFound("page not found")
 	}
 	if err != nil {
-		return Record{}, err
+		return nil, err
 	}
 	page, err := (StoredPage{ID: id, Definition: document}).decode(s.clock.Now())
 	if err != nil {
-		return Record{}, fmt.Errorf("decode stored page %q: %w", id, err)
+		return nil, fmt.Errorf("decode stored page %q: %w", id, err)
+	}
+	return &page, nil
+}
+
+func (s *Service) referenceProblems(ctx context.Context, page decodedPage) ([]problem, error) {
+	named := page.references()
+	if len(named) == 0 {
+		return nil, nil
 	}
 	refs, err := s.repo.References(ctx)
 	if err != nil {
-		return Record{}, err
+		return nil, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(page.problems(refs))}, nil
+	return refs.problems(named), nil
 }
 
 // Candidate is a complete definition that passed every check but its references, ready to store.
@@ -245,11 +274,11 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error) {
 	page := candidate.page
 	err := s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
-		refs, err := s.repo.References(ctx)
+		problems, err := s.referenceProblems(ctx, page)
 		if err != nil {
 			return err
 		}
-		if problems := page.problems(refs); len(problems) > 0 {
+		if len(problems) > 0 {
 			return invalid(problems[0].path(), problems[0].message)
 		}
 		return s.repo.Put(ctx, page.ID, candidate.stored)
@@ -276,10 +305,7 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 	if err != nil {
 		return nil, err
 	}
-	refs, err := s.repo.References(ctx)
-	if err != nil {
-		return nil, err
-	}
+	var refs *References
 	findings := []dbvalidation.Finding{}
 	for _, row := range stored {
 		page, err := row.decode(s.clock.Now())
@@ -287,7 +313,18 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 			findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: fmt.Sprintf("page %q: %s", row.ID, err)})
 			continue
 		}
-		for _, problem := range page.problems(refs) {
+		named := page.references()
+		if len(named) == 0 {
+			continue
+		}
+		if refs == nil {
+			snapshot, err := s.repo.References(ctx)
+			if err != nil {
+				return nil, err
+			}
+			refs = &snapshot
+		}
+		for _, problem := range refs.problems(named) {
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityWarning,
 				Layer:    "referential",

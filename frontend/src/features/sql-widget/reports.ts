@@ -5,9 +5,11 @@ import {
 } from "@/api";
 import { reportDataChangedEvent } from "@/features/report-loads";
 import {
-  getLoadedWidgetResourceKeys,
+  getWidgetResource,
   getWidgetsSnapshot,
   invalidateWidgetResource,
+  mountWidgetResource,
+  refreshWidgetResources,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
@@ -42,10 +44,22 @@ export const loadReport = async (key: string) => {
   }
 };
 
+/** Refreshes the report while it is mounted. A removed widget waits for remount. */
+export const mountReport = (key: string) =>
+  mountWidgetResource("sql", key, async () => {
+    const { loading, snapshot } = getWidgetResource("sql", key);
+    if (loading || snapshot !== null) await loadReport(key);
+  });
+
 export const watchSqlReports = () => {
   const refresh = (event: Event) => {
     if (event instanceof CustomEvent && event.detail === "skip-reports") return;
-    for (const key of getLoadedWidgetResourceKeys("sql")) void loadReport(key);
+    for (const [key, controller] of active) {
+      if (getWidgetResource("sql", key).mounted) continue;
+      controller.abort();
+      active.delete(key);
+    }
+    void refreshWidgetResources(["sql"]);
   };
   window.addEventListener(apiMutationCompletedEvent, refresh);
   window.addEventListener(reportDataChangedEvent, refresh);

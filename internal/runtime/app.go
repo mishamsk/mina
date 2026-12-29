@@ -84,6 +84,7 @@ type accountingLeases struct {
 	references     *lease.Lease
 	exchangeRates  *lease.Lease
 	recurringState *lease.Lease
+	shell          *lease.Lease
 }
 
 // New opens the configured database, applies migrations, and wires the composed HTTP handler.
@@ -225,7 +226,7 @@ func ValidateDatabase(ctx context.Context, cfg appconfig.Config, level dbvalidat
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
-		catalog, shell.NewService(householdConfig, catalog),
+		catalog, shell.NewService(householdConfig, catalog, nil, nil),
 	).Validate(ctx, level)
 }
 
@@ -260,7 +261,7 @@ func validateStartupDatabase(ctx context.Context, cfg appconfig.Config, appDB *s
 		store.NewDBValidationStore(appDB),
 		store.NewTransactionStore(appDB),
 		householdConfig,
-		catalog, shell.NewService(householdConfig, catalog),
+		catalog, shell.NewService(householdConfig, catalog, nil, nil),
 	).Validate(ctx, level)
 	if err != nil {
 		return err
@@ -346,6 +347,7 @@ func newAppServices(
 		references:     lease.New(lease.SharedCapable),
 		exchangeRates:  lease.New(lease.ExclusiveOnly),
 		recurringState: lease.New(lease.ExclusiveOnly),
+		shell:          lease.New(lease.ExclusiveOnly),
 	}
 	services, err := newAccountingServices(appDB, cfg, opts, operationRepo, leases)
 	if err != nil {
@@ -533,7 +535,7 @@ func newAccountingServices(
 			ExchangeRates:    exchangeRates,
 			Transactions:     transactionService,
 			DataAggregates:   dataAggregateService,
-			Pages:            catalog, Shell: shell.NewService(householdConfig, catalog),
+			Pages:            catalog, Shell: shell.NewService(householdConfig, catalog, leases.references, leases.shell),
 			Templates: templateService,
 			Recurring: recurringService,
 			Clock:     opts.clock(),
@@ -669,6 +671,7 @@ func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, main
 				mainServices.Leases.references.WithExclusiveLease,
 				mainServices.Leases.exchangeRates.WithExclusiveLease,
 				mainServices.Leases.recurringState.WithExclusiveLease,
+				mainServices.Leases.shell.WithExclusiveLease,
 			}, func(ctx context.Context) error {
 				if err := appDB.WithTx(ctx, nil, func(txAppDB *store.AppDB) error {
 					txServices, err := newAccountingServices(txAppDB, cfg, opts, nil, mainServices.Leases)

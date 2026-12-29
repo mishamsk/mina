@@ -171,7 +171,7 @@ func TestPageRolesGuardPageAndNavigationWrites(t *testing.T) {
 	deleted, err := client.REST().DeletePageWithResponse(ctx, "custom_bank")
 	requireClientResponse(t, "delete a mapped page", err, deleted.StatusCode(), http.StatusConflict, deleted.Body)
 	for _, body := range [][]byte{saved.Body, deleted.Body} {
-		if !strings.Contains(string(body), `page \"custom_bank\" serves the account role, which needs scope`) || !strings.Contains(string(body), "shell set-page-roles") {
+		if !strings.Contains(string(body), `page \"custom_bank\" serves the account role, which needs scope`) || !strings.Contains(string(body), `; remap the role first"`) {
 			t.Fatal(string(body))
 		}
 	}

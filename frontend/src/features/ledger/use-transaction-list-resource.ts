@@ -15,8 +15,11 @@ import {
   defaultTransactionSort,
   defaultTransactionSortDirection,
 } from "@/models/transaction-sorting";
-import { getWidgetResource, useListResource } from "@/store";
-import { refreshListResources } from "@/store/widgets";
+import {
+  getWidgetResource,
+  refreshWidgetResources,
+  useListResource,
+} from "@/store";
 
 import {
   type readTransactionPageFromSearchParams,
@@ -24,7 +27,7 @@ import {
 } from "./transaction-page-position";
 
 export const refreshTransactionLists = () =>
-  refreshListResources(["transactionList"]);
+  refreshWidgetResources(["transactionList"]);
 
 type Position = ReturnType<typeof readTransactionPageFromSearchParams>;
 

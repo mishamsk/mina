@@ -473,6 +473,40 @@ export const invalidateWidgetResource = (
   );
 };
 
+/** Counts one mounted reader of the key, whose `reload` answers refreshes, until the returned cleanup runs. */
+export const mountWidgetResource = (
+  kind: WidgetResourceKind,
+  key: string,
+  reload: () => Promise<void>,
+): (() => void) => {
+  updateWidgetResource(
+    kind,
+    key,
+    (entry) => ({
+      ...entry,
+      mounted: { count: (entry.mounted?.count ?? 0) + 1, reload },
+    }),
+    "mountWidgetResource",
+  );
+  return () =>
+    updateWidgetResource(
+      kind,
+      key,
+      (entry) => {
+        const mounted = entry.mounted;
+        if (!mounted) return;
+        return {
+          ...entry,
+          mounted:
+            mounted.count === 1
+              ? undefined
+              : { ...mounted, count: mounted.count - 1 },
+        };
+      },
+      "unmountWidgetResource",
+    );
+};
+
 /** Start a newer read of one mounted list, even when a read is pending. */
 export const refreshListResource = (kind: ListKind, key: string) =>
   getWidgetResource(kind, key).mounted?.reload();
@@ -523,9 +557,9 @@ export const useReadAfterTransactionWrites = (
       generation !== undefined && sending === 0 && generation > refreshedAt,
   );
 
-/** Refresh every requested list key, including failed reads, and retire the rest. */
-export const refreshListResources = async (
-  kinds: readonly ListKind[],
+/** Refresh every mounted key, including failed reads, and retire the rest. */
+export const refreshWidgetResources = async (
+  kinds: readonly WidgetResourceKind[],
 ): Promise<void> => {
   if (kinds.includes("transactionList"))
     updateTransactionWrites(
@@ -535,7 +569,7 @@ export const refreshListResources = async (
   const reads: Promise<void>[] = [];
   for (const kind of kinds) {
     for (const key of Object.keys(getWidgetsSnapshot().resources[kind])) {
-      const read = refreshListResource(kind, key);
+      const read = getWidgetResource(kind, key).mounted?.reload();
       if (read) reads.push(read);
       else invalidateWidgetResource(kind, key);
     }
@@ -543,7 +577,7 @@ export const refreshListResources = async (
   await Promise.all(reads);
 };
 
-export const refreshManagementLists = () => refreshListResources(listKinds);
+export const refreshManagementLists = () => refreshWidgetResources(listKinds);
 
 const readList = async <K extends ListKind>(
   kind: K,
@@ -591,34 +625,11 @@ export const useListResource = <K extends ListKind>(
       };
     const { fetchSnapshot: fetch, force } = getRead();
     const reload = () => readList(kind, key, fetch);
-    updateWidgetResource(
-      kind,
-      key,
-      (entry) => ({
-        ...entry,
-        mounted: { count: (entry.mounted?.count ?? 0) + 1, reload },
-      }),
-      "mountList",
-    );
+    const unmount = mountWidgetResource(kind, key, reload);
     if (force || !getWidgetResource(kind, key).loading) void reload();
     return () => {
       current.current = undefined;
-      updateWidgetResource(
-        kind,
-        key,
-        (entry) => {
-          const mounted = entry.mounted;
-          if (!mounted) return;
-          return {
-            ...entry,
-            mounted:
-              mounted.count === 1
-                ? undefined
-                : { ...mounted, count: mounted.count - 1 },
-          };
-        },
-        "unmountList",
-      );
+      unmount();
     };
   }, [kind, key, enabled]);
 
