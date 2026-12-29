@@ -974,6 +974,13 @@ const EntityPickerContent = forwardRef<
   }, [open]);
 
   useEffect(() => {
+    if (activeOptionId)
+      document
+        .getElementById(activeOptionId)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [activeOptionId]);
+
+  useEffect(() => {
     if (requestPending || !open || !pendingEnterRef.current) {
       return;
     }
@@ -1518,7 +1525,8 @@ const EntityPickerContent = forwardRef<
             sideOffset={4}
             sticky="always"
             updatePositionStrategy="always"
-            className="w-[var(--radix-popover-trigger-width)] overflow-hidden p-0"
+            // The floor lets a list that grows while loading move to the roomier side instead of shrinking in place.
+            className="compact-shell:max-h-[max(10rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-x-hidden overflow-y-auto p-0"
             onCompactBack={() => {
               restoreInputFocusOnCloseRef.current = true;
               skipInitialAutoFocusOpenRef.current = true;
