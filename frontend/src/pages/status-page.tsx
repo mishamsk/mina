@@ -12,7 +12,6 @@ import {
 } from "@/store";
 
 import { getHealth, type HealthResponse, isNetworkFailure } from "../api";
-import { PageHelp } from "../components/page-help";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import {
@@ -20,7 +19,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
-import { PageHeader } from "../features/app-shell";
+import { PageHeader, PageHelp } from "../features/app-shell";
 import { StatusAuditLog, StatusOperations } from "../features/status";
 import { usePageInstance } from "./use-page-instance";
 

@@ -1,12 +1,12 @@
 import type { ReactNode, Ref } from "react";
 
 import type { PageHeader as HeaderConfig } from "@/api";
-import { PageHelp } from "@/components/page-help";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PageResource } from "@/features/page-definitions";
 import { cn } from "@/lib/utils";
 
 import { PageHeaderAction } from "./page-header-action";
+import { PageHelp } from "./page-help";
 
 interface PageHeaderProps {
   /** The page definition's header button. */

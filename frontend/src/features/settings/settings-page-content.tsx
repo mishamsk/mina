@@ -14,12 +14,11 @@ import {
   type SettingSource,
   type SettingsResponse,
 } from "@/api";
-import { PageHelp } from "@/components/page-help";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "@/features/app-shell";
+import { PageHeader, PageHelp } from "@/features/app-shell";
 import { useCommandPaletteOpen } from "@/store";
 
 const SettingsSkeletonRow = () => (

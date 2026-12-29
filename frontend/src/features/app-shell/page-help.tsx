@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
+import { escapeBelongsToAnotherOverlay } from "@/features/overlay-focus";
 
 interface PageHelpProps {
   readonly children: string;
@@ -30,7 +31,7 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        !document.querySelector("[data-modal-overlay]")
+        !escapeBelongsToAnotherOverlay(event, containerRef.current)
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -40,7 +41,7 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
     };
 
     document.addEventListener("pointerdown", closeOnOutsidePointer);
-    // Unless a modal is above it, the open note answers Escape before any panel beside it, which listens on the document.
+    // With focus in no overlay the note goes before the panels, which listen on the document.
     window.addEventListener("keydown", closeOnEscape, { capture: true });
 
     return () => {

@@ -1,7 +1,8 @@
 import { isInRowOf, overlaySelector } from "./overlay-opener";
 
-// A picker or sheet may give up its dialog role to the list inside it, so its slot names it.
-const escapeOwnerSelector = `${overlaySelector}, [data-slot='popover-content'], [data-slot='select-content']`;
+// A picker or sheet may give up its dialog role to the list inside it, so its slot names it. A type-ahead picker leaves
+// focus in its field, which then stands for it.
+const escapeOwnerSelector = `${overlaySelector}, [data-slot='popover-content'], [data-slot='select-content'], [role='combobox'][aria-expanded='true']`;
 
 /** A detail that opens as focus walks the rows leaves focus on its row, which then stands for it. */
 const isSourceOfAnotherOverlay = (

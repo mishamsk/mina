@@ -71,6 +71,12 @@ test("keyboard help shows route shortcuts, restores focus, and respects entry co
   await expect(dialog).toBeHidden();
   await input.fill("");
   await page.getByRole("button", { name: "Transactions help" }).click();
+  await page.getByRole("button", { name: /^Class:/ }).press("Enter");
+  const classes = page.getByRole("dialog", { name: "Transaction classes" });
+  await expect(classes).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(classes).toBeHidden();
+  await expect(page.getByRole("note")).toBeVisible();
   const newTransaction = page
     .locator("header")
     .getByRole("button", { name: "New transaction", exact: true });
