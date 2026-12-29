@@ -2493,7 +2493,14 @@ export type PageNotice = {
      * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
      */
     field: string;
+    /**
+     * Diagnostic naming the broken reference as configured, such as `tag #12 is not active`.
+     */
     message: string;
+    /**
+     * The reference as a person reads it, without its ID, such as `a missing tag.`; completes a sentence like "This widget refers to".
+     */
+    reference: string;
 };
 
 export type PageRecord = {

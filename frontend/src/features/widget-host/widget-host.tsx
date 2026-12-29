@@ -76,17 +76,19 @@ export const WidgetNotices = ({
       data-testid="widget-notices"
       tabIndex={0}
     >
-      {[...new Set(notices.map((notice) => notice.message))].map((message) => (
-        <li key={message} className="flex gap-2">
-          <WarningDiamond
-            className="mt-0.5 size-4 shrink-0"
-            aria-hidden="true"
-          />
-          <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
-            {subject} refers to {message}
-          </span>
-        </li>
-      ))}
+      {[...new Set(notices.map(({ reference }) => reference))].map(
+        (reference) => (
+          <li key={reference} className="flex gap-2">
+            <WarningDiamond
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
+              {subject} refers to {reference}
+            </span>
+          </li>
+        ),
+      )}
     </ul>
   );
 };

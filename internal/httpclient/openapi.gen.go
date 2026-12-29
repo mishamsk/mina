@@ -4596,9 +4596,14 @@ type PageListResponse struct {
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
 	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
-	Field    string `json:"field"`
-	Message  string `json:"message"`
-	WidgetId string `json:"widget_id"`
+	Field string `json:"field"`
+
+	// Message Diagnostic naming the broken reference as configured, such as `tag #12 is not active`.
+	Message string `json:"message"`
+
+	// Reference The reference as a person reads it, without its ID, such as `a missing tag.`; completes a sentence like "This widget refers to".
+	Reference string `json:"reference"`
+	WidgetId  string `json:"widget_id"`
 }
 
 // PageRecord defines model for PageRecord.

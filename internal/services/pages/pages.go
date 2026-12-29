@@ -102,11 +102,13 @@ type Summary struct {
 	Source Source
 }
 
-// Notice is a stored reference that no longer resolves, by widget and configuration field.
+// Notice is a stored reference that no longer resolves, by widget and configuration field. Message is the diagnostic
+// naming it as configured, ID included; Reference completes "refers to" for a person and never holds an ID.
 type Notice struct {
-	WidgetID string
-	Field    string
-	Message  string
+	WidgetID  string
+	Field     string
+	Message   string
+	Reference string
 }
 
 // Record is one served page definition with its source and reference notices.
