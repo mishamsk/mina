@@ -1478,7 +1478,7 @@ export const TransactionDetailPanel = ({
       data-testid="transaction-detail-panel"
       tabIndex={-1}
     >
-      <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">
         <div className="min-w-0">
           <p className="font-heading text-muted-foreground text-xs font-semibold uppercase">
             Transaction detail
@@ -1494,7 +1494,8 @@ export const TransactionDetailPanel = ({
                 className="font-heading text-xl font-bold [overflow-wrap:anywhere]"
                 tabIndex={0}
               >
-                {transaction.display_title}
+                {/* An arrow at the end of a line would read as a cut-off title. */}
+                {transaction.display_title.replaceAll("→ ", "→\u00a0")}
               </h2>
             </Tooltip>
           ) : (
