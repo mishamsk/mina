@@ -568,7 +568,7 @@ func (s *Service) writePage(ctx context.Context, id string, page *pages.Profile,
 			after.profiles[id] = *page
 		}
 		if p, ok := stranded(before, *after); ok {
-			return services.Conflict(fmt.Sprintf("page %q serves the %s role, which needs %s; remap the role first with shell set-page-roles", p.page, p.role.name, p.role.needs()))
+			return services.Conflict(fmt.Sprintf("page %q serves the %s role, which needs %s; remap the role first", p.page, p.role.name, p.role.needs()))
 		}
 		return nil
 	}, write)
