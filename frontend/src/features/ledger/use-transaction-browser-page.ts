@@ -352,7 +352,20 @@ export const useTransactionBrowserPage = ({
   }, [matching, patch, transactions]);
 
   const totalCount = displayedSnapshot?.totalCount;
-  const selectionPage = editMode ? displayedSnapshot?.listKey : undefined;
+  // Projected lists echo every explicit offset, even beyond the last row.
+  // A corrected offset means the server now treats this anchor as historical.
+  const historical =
+    anchorDate && currentPage && currentPage.offset !== request?.offset
+      ? true
+      : anchor?.historical;
+  // Historical anchors only locate a page. A projected list belongs to its date.
+  const selectionPage =
+    editMode && displayedSnapshot
+      ? JSON.stringify([
+          displayedSnapshot.listKey,
+          historical === false ? anchorDate : null,
+        ])
+      : undefined;
   const [previousSelectionPage, setPreviousSelectionPage] =
     useState(selectionPage);
   const [dockRead, setDockRead] = useState<number>();
@@ -416,12 +429,6 @@ export const useTransactionBrowserPage = ({
     const pruned = pruneSelection(selection, selectableTransactions);
     if (pruned !== selection) setSelection(pruned);
   }
-  // Projected lists echo every explicit offset, even beyond the last row.
-  // A corrected offset means the server now treats this anchor as historical.
-  const historical =
-    anchorDate && currentPage && currentPage.offset !== request?.offset
-      ? true
-      : anchor?.historical;
   const pagingDisabledReason =
     !anchorDate || historical !== undefined
       ? undefined
