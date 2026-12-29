@@ -209,7 +209,7 @@ export const TransactionsBrowserWidget = ({
     >
       {filterBar ? (
         <>
-          <TransactionsCaption entity={bound.entity} />
+          <TransactionsCaption entity={bound.entity} lookups={bound.lookups} />
           <WidgetToolbar>{toolbar}</WidgetToolbar>
         </>
       ) : (
@@ -217,6 +217,7 @@ export const TransactionsBrowserWidget = ({
           edit={<TransactionEditControls {...editControls} />}
           entity={bound.entity}
           filters={describedFilters}
+          lookups={bound.lookups}
           onReset={
             list.differs && !browser.editMode ? actions.reset : undefined
           }

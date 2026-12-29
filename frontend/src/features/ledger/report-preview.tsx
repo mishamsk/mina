@@ -38,7 +38,7 @@ import {
   transactionFilterRows,
   type TransactionFilters,
 } from "@/models/transaction-filters";
-import { type LedgerLookupsSnapshot, useLedgerLookupsView } from "@/store";
+import type { LedgerLookupsSnapshot } from "@/store";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import { useEntryRows } from "./entry-launch-context";
@@ -292,6 +292,7 @@ export const TransactionsCaption = ({
   entity,
   filters,
   limit,
+  lookups,
   onReset,
   range,
 }: {
@@ -303,14 +304,14 @@ export const TransactionsCaption = ({
   readonly filters?: TransactionFilters;
   /** Only a preview has one. */
   readonly limit?: number;
+  readonly lookups: LedgerLookupsSnapshot | undefined;
   readonly onReset?: () => void;
   readonly range?: InitiatedRange;
 }) => {
   const { classes = [], filterText, search } = filters ?? {};
-  const { snapshot } = useLedgerLookupsView();
   const { displaySource } = useFilterPresentation(
     filterText,
-    filterText ? snapshot : undefined,
+    filterText ? lookups : undefined,
   );
   const caption =
     entity || range || filterText || search || classes.length > 0 ? (
@@ -454,6 +455,7 @@ export const useReadOnlyTransactions = (
         entity,
         filters: preview ? filters : undefined,
         limit: preview ? position.limit : undefined,
+        lookups,
         range,
       }
     : undefined;
