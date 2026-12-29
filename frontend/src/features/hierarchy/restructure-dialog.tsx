@@ -78,6 +78,7 @@ export const RestructureDialog = ({
     label: "path",
     panel: panelRef,
     open: true,
+    saving,
   });
   useOverlayOpener(opener);
   useLayoutEffect(() => {
