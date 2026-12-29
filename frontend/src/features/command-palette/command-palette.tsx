@@ -1455,7 +1455,8 @@ export const CommandPalette = () => {
     <>
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-[color-mix(in_srgb,var(--frame),transparent_55%)] px-4 pt-[12svh]"
+          // Above the working panels (z-50) and below the modals (z-70).
+          className="fixed inset-0 z-60 flex items-start justify-center bg-[color-mix(in_srgb,var(--frame),transparent_55%)] px-4 pt-[12svh]"
           role="presentation"
           data-modal-overlay
           onMouseDown={(event) => {

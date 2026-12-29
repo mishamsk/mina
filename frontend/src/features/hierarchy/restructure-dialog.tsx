@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { sidePanelClassName } from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { FqnPath } from "@/features/ledger";
@@ -137,7 +138,7 @@ export const RestructureDialog = ({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       data-global-shortcut-blocking-overlay
-      className="bg-card fixed top-4 right-4 bottom-4 z-50 flex w-[min(520px,calc(100vw-2rem))] max-w-full flex-col border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+      className={sidePanelClassName}
       tabIndex={-1}
     >
       <div className="bg-card sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] p-4">

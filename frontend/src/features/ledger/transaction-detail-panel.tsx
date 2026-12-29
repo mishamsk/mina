@@ -46,6 +46,7 @@ import { useShortcutGroup } from "@/hooks/use-shortcut-group";
 import { cn } from "@/lib/utils";
 import {
   getCommandPaletteSnapshot,
+  getEditorGuardSnapshot,
   getTransactionEntryPanelSnapshot,
   type LedgerLookupsSnapshot,
   openNewRecurringDefinitionEditor,
@@ -1029,9 +1030,11 @@ export const TransactionDetailPanel = ({
     }
     const focusSource = document.activeElement;
     const frame = window.requestAnimationFrame(() => {
+      // Any of these shows above the panel, so focus stays where it was.
       if (
         getCommandPaletteSnapshot().open ||
-        getTransactionEntryPanelSnapshot().open
+        getTransactionEntryPanelSnapshot().open ||
+        getEditorGuardSnapshot().editor
       )
         return;
       if (
