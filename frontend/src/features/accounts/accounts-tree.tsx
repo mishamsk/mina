@@ -230,19 +230,19 @@ const HiddenRowIndicator = ({ label }: { readonly label: string }) => (
 );
 
 const accountsTreeSkeletonGridClass =
-  "grid grid-cols-[44%_32%_24%] sm:grid-cols-[36%_14%_30%_20%] md:grid-cols-[23%_14%_22%_20%_21%] lg:grid-cols-[28%_14%_14%_20%_24%]";
+  "grid grid-cols-[44%_32%_24%] wide-tree:grid-cols-[36%_14%_30%_20%] wide-tree:md:grid-cols-[23%_14%_22%_20%_21%] wide-tree:lg:grid-cols-[28%_14%_14%_20%_24%]";
 
 const accountTreeSkeletonColumnClasses = [
   "px-3",
-  "hidden px-3 sm:block",
-  "hidden px-1 md:block lg:px-3",
-  "px-2 sm:px-3",
-  "px-1 sm:px-3",
+  "hidden px-3 wide-tree:block",
+  "hidden px-1 wide-tree:md:block lg:px-3",
+  "px-2 wide-tree:px-3",
+  "px-1 wide-tree:px-3",
 ] as const;
 
 const AccountsTreeSkeleton = () => (
   <div
-    className="bg-card border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
+    className="bg-card @container border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]"
     aria-hidden="true"
   >
     <div
@@ -435,7 +435,7 @@ export const AccountsTree = ({
 
   if (loading && !accounts) {
     return (
-      <div className={fillStateClassName}>
+      <div className={cn(fillStateClassName, editor && "editable-tree")}>
         <AccountsTreeSkeleton />
       </div>
     );
@@ -513,41 +513,45 @@ export const AccountsTree = ({
       >
         <div
           ref={accountsTableScrollRef}
-          className={cn(fillScrollerClassName, "@container")}
+          className={cn(
+            fillScrollerClassName,
+            "@container",
+            editor && "editable-tree",
+          )}
           data-testid="accounts-table-scroll"
           tabIndex={-1}
         >
-          <table className="accounts-table w-full table-fixed border-collapse text-sm lg:@max-xl:[&_td]:px-1 lg:@max-xl:[&_th]:px-1">
+          <table className="accounts-table wide-tree:lg:@max-xl:[&_td]:px-1 wide-tree:lg:@max-xl:[&_th]:px-1 w-full table-fixed border-collapse text-sm">
             <thead className="text-foreground roomy-shell:sticky roomy-shell:top-0 roomy-shell:z-10 bg-[var(--table-header)]">
               <tr className="font-heading text-left text-xs font-semibold uppercase">
                 <th
                   scope="col"
-                  className="w-[44%] px-3 py-2 sm:w-[36%] md:w-[23%] lg:w-[28%]"
+                  className="wide-tree:w-[36%] wide-tree:md:w-[23%] wide-tree:lg:w-[28%] w-[44%] px-3 py-2"
                 >
                   Name
                 </th>
                 <th
                   scope="col"
-                  className="hidden w-[14%] px-3 py-2 sm:table-cell"
+                  className="wide-tree:table-cell hidden w-[14%] px-3 py-2"
                 >
                   Type
                 </th>
                 <th
                   scope="col"
-                  className="hidden w-[22%] px-1 py-2 md:table-cell lg:w-[14%] lg:px-3 lg:@max-xl:w-[16%]"
+                  className="wide-tree:md:table-cell hidden w-[22%] px-1 py-2 lg:w-[14%] lg:px-3 lg:@max-xl:w-[16%]"
                 >
                   Currency
                 </th>
                 <th
                   scope="col"
-                  className="w-[32%] px-2 py-2 text-right sm:w-[30%] sm:px-3 md:w-[20%]"
+                  className="wide-tree:w-[30%] wide-tree:px-3 wide-tree:md:w-[20%] w-[32%] px-2 py-2 text-right"
                 >
                   Balance
                 </th>
                 {editor && (
                   <th
                     scope="col"
-                    className="w-[24%] px-3 py-2 text-center sm:w-[20%] md:w-[21%] lg:w-[24%]"
+                    className="wide-tree:w-[20%] wide-tree:md:w-[21%] wide-tree:lg:w-[24%] w-[24%] px-3 py-2 text-center"
                   />
                 )}
               </tr>
@@ -734,12 +738,12 @@ export const AccountsTree = ({
                         )}
                       </div>
                     </td>
-                    <td className="hidden px-3 py-2 align-middle sm:table-cell">
+                    <td className="wide-tree:table-cell hidden px-3 py-2 align-middle">
                       {account ? (
                         <AccountTypeBadge accountType={account.account_type} />
                       ) : null}
                     </td>
-                    <td className="hidden px-1 py-2 align-middle font-mono text-sm md:table-cell lg:px-3">
+                    <td className="wide-tree:md:table-cell hidden px-1 py-2 align-middle font-mono text-sm lg:px-3">
                       {account ? (
                         account.currency ? (
                           <span className="block break-all">
@@ -755,7 +759,7 @@ export const AccountsTree = ({
                         )
                       ) : null}
                     </td>
-                    <td className="px-2 py-2 text-right align-middle sm:px-3">
+                    <td className="wide-tree:px-3 px-2 py-2 text-right align-middle">
                       {account?.account_type === "owned" ||
                       account?.account_type === "party" ? (
                         <BalanceAmounts balances={rowBalances} />

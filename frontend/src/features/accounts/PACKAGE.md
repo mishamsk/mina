@@ -11,7 +11,7 @@
 
 - Account trees and account/group registers opt into the shared guarded [table-entry focus contract](../app-shell/PACKAGE.md); a group prefix extends the route identity. The account tree includes saved list defaults in its focus identity and waits for the matching result. Register roving focus keeps an open detail panel following the walked record, including Home/End; Enter and Space share pointer activation.
 
-- Chart rows follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); their name links retain native navigation gestures. Long account paths truncate with the full name in a tooltip. Balances and currency badges wrap within their cells.
+- Chart rows follow the shared [roving focus contract](../../hooks/PACKAGE.md), [table rules](../../../../docs/webui-design.md#tables-and-filtering), and [theme](../../../../docs/webui-theme-arcade-cabinet.md); their name links retain native navigation gestures. Editable trees use the [narrow list layout](../../../../docs/webui-design.md#stored-list-and-detail-pages) by table width. Read-only trees keep the viewport's columns. Long paths truncate with a full-name tooltip and balances and currency badges wrap within their cells.
 
 - Account trees and registers scope row help to their widget. Ledger owns register detail help and dismissal.
 

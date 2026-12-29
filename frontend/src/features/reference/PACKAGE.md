@@ -12,7 +12,7 @@
 
 - Reference trees register row navigation help for their widget under the caller’s title and include activation help only with a destination or activation handler. Toolbar search shares the same owner across portals.
 
-- Narrow trees reserve room for the intent badge. Reference trees follow the [fill scroller](../../components/PACKAGE.md) in every state; callers place the tree directly in a growing flex column beneath headers and banners. The scroller is the containing block for absolutely positioned screen-reader labels, so they never extend the page.
+- Narrow trees reserve room for the intent badge and size the actions column by table width so nested names stay reachable. Reference trees follow the [fill scroller](../../components/PACKAGE.md) in every state; callers place the tree directly in a growing flex column beneath headers and banners. The scroller is the containing block for absolutely positioned screen-reader labels, so they never extend the page.
 - Reference lists use the first search and hidden values from [widget controls](../widget-url/PACKAGE.md). Toolbar writes start from the live parameters so consecutive actions preserve changes made before render.
 - The toolbar writes a trimmed search on input and retains the typed draft until blur or an explicit reset. Focus and blur alone never write. Widgets supply their controls and defaults so clearing a configured filter sticks.
 - The toolbar search field marks its native input for app-shell list-search shortcut resolution, registers List search help for exactly its mounted lifetime, and opts out of browser value-history suggestions so Mina's server-filtered search remains the only search experience.

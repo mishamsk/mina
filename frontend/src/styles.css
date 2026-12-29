@@ -10,6 +10,21 @@
 @import "@fontsource/ibm-plex-sans/600.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant in-editable-tree (&:where(.editable-tree *));
+
+@custom-variant wide-tree {
+  @container (width >= 40rem) {
+    @variant in-editable-tree {
+      @slot;
+    }
+  }
+
+  @media (width >= 40rem) {
+    @variant not-in-editable-tree {
+      @slot;
+    }
+  }
+}
 
 @custom-variant compact-shell {
   @media (width < 40rem), (48rem <= width <= 75rem) and (height <= 53rem) {

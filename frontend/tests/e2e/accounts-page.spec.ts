@@ -908,6 +908,13 @@ test("account register stays usable across representative widths", async ({
   const longCurrencyRow = page.getByRole("row", {
     name: `Open account ${longCurrencyFqn}`,
   });
+  await expect(longCurrencyRow.getByRole("link")).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Currency" }),
+  ).toBeHidden();
+  await expectNoDocumentHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 1024, height: 900 });
   await expect(
     longCurrencyRow.locator("td").nth(2).getByText(longCurrency, {
       exact: true,

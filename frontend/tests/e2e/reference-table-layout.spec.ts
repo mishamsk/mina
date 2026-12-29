@@ -180,7 +180,7 @@ test("compact Tags and Members stay usable at wide and narrow widths", async ({
   }
 });
 
-test("Account and Tag row actions remain reachable when they fold", async ({
+test("reference names and actions stay reachable in narrow widgets and on phones", async ({
   page,
 }, testInfo) => {
   const unique = `${testInfo.project.name.replace(/[^A-Za-z0-9]+/g, "")}${Date.now()}`;
@@ -216,7 +216,7 @@ test("Account and Tag row actions remain reachable when they fold", async ({
     },
   ];
 
-  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const target of targets) {
     await page.goto(`${target.path}?q=${encodeURIComponent(target.search)}`);
     const row = page.getByLabel(target.rowLabel, { exact: true });
@@ -228,6 +228,39 @@ test("Account and Tag row actions remain reachable when they fold", async ({
       row.getByRole("button", { name: "More row actions" }),
     ).toBeHidden();
   }
+
+  const saved = await page.request.put("/api/pages/custom_reference", {
+    data: {
+      id: "custom_reference",
+      title: "Reference",
+      primary_widget: "categories",
+      widgets: [
+        {
+          id: "categories",
+          kind: "category_list",
+          width: "narrow",
+          config: {},
+        },
+        {
+          id: "tags",
+          kind: "tag_list",
+          width: "narrow",
+          config: { read_only: true },
+        },
+        { id: "balances", kind: "balances", width: "wide", config: {} },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("/pages/custom_reference");
+  const books = page.getByRole("row", {
+    name: "Open category Entertainment:Books",
+  });
+  await expect(books.getByRole("link")).toBeVisible();
+  await expect(books.getByText("Expense")).toBeVisible();
+  await expect(
+    books.getByRole("button", { name: "More row actions" }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await page.setViewportSize({ width: 390, height: 800 });
