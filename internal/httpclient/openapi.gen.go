@@ -3899,7 +3899,7 @@ type FlowReportWidgetConfig struct {
 	// NamedSeriesCount Named contributors before Other; defaults to 5.
 	NamedSeriesCount *int `json:"named_series_count,omitempty"`
 
-	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int                `json:"period_count,omitempty"`
 	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
 }
@@ -4766,7 +4766,7 @@ type PeriodControlWidgetConfig struct {
 	AnchorDate *openapi_types.Date `json:"anchor_date,omitempty"`
 	Grain      *HouseholdFlowGrain `json:"grain,omitempty"`
 
-	// PeriodCount Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int `json:"period_count,omitempty"`
 }
 
@@ -6116,7 +6116,7 @@ type GetCategoryGroupOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6169,7 +6169,7 @@ type GetCategoryOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6331,7 +6331,7 @@ type GetHouseholdFlowReportParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6556,7 +6556,7 @@ type GetTagGroupOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.
@@ -6609,7 +6609,7 @@ type GetTagOverviewParams struct {
 	// Grain Calendar period grain; defaults to month.
 	Grain *HouseholdFlowGrain `form:"grain,omitempty" json:"grain,omitempty"`
 
-	// PeriodCount Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+	// PeriodCount Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
 	PeriodCount *HouseholdFlowPeriodCount `form:"period_count,omitempty" json:"period_count,omitempty"`
 
 	// AnchorDate Date whose calendar month or year is the final visible period; defaults to today and cannot be in the future.

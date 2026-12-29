@@ -1711,7 +1711,7 @@ func Operations() []Operation {
 					{
 						Name:        "period_count",
 						Type:        "integer",
-						Description: "Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
+						Description: "Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
 						Required:    false,
 					},
 					{
@@ -1792,7 +1792,7 @@ func Operations() []Operation {
 					{
 						Name:        "period_count",
 						Type:        "integer",
-						Description: "Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
+						Description: "Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
 						Required:    false,
 					},
 					{
@@ -2077,7 +2077,7 @@ func Operations() []Operation {
 					{
 						Name:        "period_count",
 						Type:        "integer",
-						Description: "Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
+						Description: "Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
 						Required:    false,
 					},
 					{
@@ -2385,7 +2385,7 @@ func Operations() []Operation {
 					{
 						Name:        "period_count",
 						Type:        "integer",
-						Description: "Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
+						Description: "Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
 						Required:    false,
 					},
 					{
@@ -2466,7 +2466,7 @@ func Operations() []Operation {
 					{
 						Name:        "period_count",
 						Type:        "integer",
-						Description: "Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
+						Description: "Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.",
 						Required:    false,
 					},
 					{

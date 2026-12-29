@@ -4781,10 +4781,10 @@ components:
       name: period_count
       in: query
       required: false
-      description: Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+      description: Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
       schema:
         type: integer
-        minimum: 3
+        minimum: 2
     HouseholdFlowAnchorDate:
       name: anchor_date
       in: query
@@ -8161,8 +8161,8 @@ components:
           $ref: "#/components/schemas/HouseholdFlowGrain"
         period_count:
           type: integer
-          minimum: 3
-          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+          minimum: 2
+          description: Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
         anchor_date:
           type: string
           format: date
@@ -8439,8 +8439,8 @@ components:
           $ref: "#/components/schemas/HouseholdFlowGrain"
         period_count:
           type: integer
-          minimum: 3
-          description: Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+          minimum: 2
+          description: Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
         anchor_date:
           type: string
           format: date

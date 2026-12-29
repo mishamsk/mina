@@ -121,7 +121,7 @@ const WindowSlider = ({
   selection,
 }: WindowProps) => {
   const { grain, periodCount, anchorDate } = selection;
-  const minimumSteps = grain === "month" ? 5 : 2;
+  const minimumSteps = grain === "month" ? 1 : 2;
   const rangeStart = periodOrdinal(historyRange.start_date, grain);
   const domainEnd = periodOrdinal(historyRange.end_date, grain);
   const selectedEnd = anchorDate ? periodOrdinal(anchorDate, grain) : domainEnd;

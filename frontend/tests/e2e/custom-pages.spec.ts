@@ -32,7 +32,7 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
       {
         id: "flow",
         kind: "flow_report",
-        config: { anchor_date: "2026-05-31", period_count: 6 },
+        config: { anchor_date: "2026-05-31", period_count: 3 },
       },
     ],
   });
@@ -41,7 +41,11 @@ test("a stored Overview replaces Mina's default until it is deleted", async ({
   await expect(
     page.getByRole("heading", { name: "Household net flow" }),
   ).toBeVisible();
-  await expect(page.getByText(/^6-period window\b/)).toBeVisible();
+  await expect(page.getByText(/^3-period window\b/)).toBeVisible();
+  await page
+    .getByRole("slider", { name: "First visible period" })
+    .press("ArrowRight");
+  await expect(page.getByText(/^2-period window\b/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Balances" })).toHaveCount(0);
 
   await deletePage(page, "overview");

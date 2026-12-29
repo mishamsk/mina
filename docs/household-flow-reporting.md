@@ -62,7 +62,7 @@ Every scope accepts the same chart and inflation settings. Omitted fields resolv
 - For selections, count only included Category IDs and paths before expansion. Tags, exclusions and intent never change the breakdown rule.
 - Category breakdown uses immediate children for Category groups and when the only included Category term is a path. Child identities follow their paths even when a leaf replaces a child group. A leaf occupying the selected path itself is its sole possible Category contributor and uses its ID. Other Category breakdowns use leaves. Account breakdown uses contributing accounts and their effective display labels.
 - Category leaf details and selections whose only included Category term is an ID require Accounts. Choosing Categories is invalid and returns a validation error.
-- Grain is `month` or `year`. Month defaults to 12 calendar buckets and accepts integer counts from 6 through 24. Year defaults to 6 calendar buckets and accepts every integer count from 3 upward.
+- Grain is `month` or `year`. Month defaults to 12 calendar buckets and accepts integer counts from 2 through 24. Year defaults to 6 calendar buckets and accepts every integer count from 3 upward.
 - The optional anchor date selects the final visible calendar bucket and defaults to today. It cannot be future-dated.
 - Named-series count defaults to 5 and accepts every integer at least 5, with no product maximum.
 - Trend is `rolling_average` or `rolling_sum`. On a grain change use the configured trend or, if omitted, rolling average for months and rolling sum for years. Same-grain changes keep the selected trend.

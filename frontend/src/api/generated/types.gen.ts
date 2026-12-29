@@ -1766,7 +1766,7 @@ export type PeriodControlPageWidget = {
 export type PeriodControlWidgetConfig = {
     grain?: HouseholdFlowGrain;
     /**
-     * Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+     * Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
      */
     period_count?: number;
     /**
@@ -1923,7 +1923,7 @@ export type FlowReportWidgetConfig = {
     breakdown?: HouseholdFlowBreakdownDimension;
     grain?: HouseholdFlowGrain;
     /**
-     * Month accepts 6–24 (default 12); year accepts 3 or more (default 6).
+     * Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
      */
     period_count?: number;
     /**
@@ -3162,7 +3162,7 @@ export type HouseholdFlowBreakdown = HouseholdFlowBreakdownDimension;
 export type HouseholdFlowGrain2 = HouseholdFlowGrain;
 
 /**
- * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+ * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
  */
 export type HouseholdFlowPeriodCount = number;
 
@@ -4238,7 +4238,7 @@ export type GetHouseholdFlowReportData = {
          */
         grain?: HouseholdFlowGrain;
         /**
-         * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+         * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
          */
         period_count?: number;
         /**
@@ -5162,7 +5162,7 @@ export type GetCategoryGroupOverviewData = {
          */
         grain?: HouseholdFlowGrain;
         /**
-         * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+         * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
          */
         period_count?: number;
         /**
@@ -5405,7 +5405,7 @@ export type GetCategoryOverviewData = {
          */
         grain?: HouseholdFlowGrain;
         /**
-         * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+         * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
          */
         period_count?: number;
         /**
@@ -5726,7 +5726,7 @@ export type GetTagGroupOverviewData = {
          */
         grain?: HouseholdFlowGrain;
         /**
-         * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+         * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
          */
         period_count?: number;
         /**
@@ -5969,7 +5969,7 @@ export type GetTagOverviewData = {
          */
         grain?: HouseholdFlowGrain;
         /**
-         * Visible period count. Month accepts 6–24 and defaults to 12; year accepts 3 or more and defaults to 6.
+         * Visible period count. Month accepts 2–24 and defaults to 12; year accepts 3 or more and defaults to 6.
          */
         period_count?: number;
         /**
