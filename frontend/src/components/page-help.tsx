@@ -28,7 +28,10 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !document.querySelector("[data-modal-overlay]")
+      ) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -37,7 +40,7 @@ export const PageHelp = ({ children, label }: PageHelpProps) => {
     };
 
     document.addEventListener("pointerdown", closeOnOutsidePointer);
-    // The open note answers Escape before any panel open beside it, which listens on the document.
+    // Unless a modal is above it, the open note answers Escape before any panel beside it, which listens on the document.
     window.addEventListener("keydown", closeOnEscape, { capture: true });
 
     return () => {
