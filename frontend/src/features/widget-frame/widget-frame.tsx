@@ -29,7 +29,7 @@ export const WidgetSwitchesContext = createContext<{
 }>({ showAdd: true, showHeader: true });
 
 /** Starts a widget's new item, as its own add button does, with the control that asked for it as the opener. */
-export type CreateCommand = (opener: HTMLElement) => void;
+type CreateCommand = (opener: HTMLElement) => void;
 type PageCommands = ReadonlyMap<
   string,
   { readonly name?: string; readonly create?: CreateCommand }

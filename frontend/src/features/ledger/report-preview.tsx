@@ -307,10 +307,7 @@ export const TransactionsCaption = ({
 }) => {
   const { classes = [], filterText, search } = filters ?? {};
   const { snapshot } = useLedgerLookupsView();
-  const { displaySource } = useFilterPresentation(
-    filterText,
-    filterText?.includes("#") ? snapshot : undefined,
-  );
+  const { displaySource } = useFilterPresentation(filterText, snapshot);
   const caption =
     entity || range || filterText || search || classes.length > 0 ? (
       <p

@@ -6,7 +6,6 @@ export {
   useControlsTargets,
 } from "./controls";
 export {
-  type CreateCommand,
   PageCommandsContext,
   usePageCommands,
   WidgetFrame,

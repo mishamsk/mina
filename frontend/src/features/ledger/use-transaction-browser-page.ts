@@ -425,16 +425,15 @@ export const useTransactionBrowserPage = ({
     [editablePage],
   );
   // Between editable results the selection stays visible, but nothing can be selected or written.
-  const displayedRows = useMemo(
-    () => new Map((transactions ?? []).map((row) => [row.transaction_id, row])),
-    [transactions],
-  );
   const selectedTransactions = useMemo(() => {
+    const displayedRows = new Map(
+      (transactions ?? []).map((row) => [row.transaction_id, row]),
+    );
     return Array.from(selection.ids).flatMap((id) => {
       const row = displayedRows.get(id);
       return row ? [row] : [];
     });
-  }, [selection.ids, displayedRows]);
+  }, [selection.ids, transactions]);
   // A list change clears the selection; each editable result of the same list prunes it and its anchor.
   if (selectionPage !== previousSelectionPage) {
     setPreviousSelectionPage(selectionPage);
