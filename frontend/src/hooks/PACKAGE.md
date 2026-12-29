@@ -13,7 +13,7 @@
 - Shortcut registration passes the same group to both callbacks so cleanup can identify its owner. Keep the group and callbacks stable until registration changes.
 
 - `useElementOverflow` tracks the attached element through layout, child, and content changes; a detached ref is not overflowing. The default tolerance is one pixel. Pass zero to detect single-pixel clipping.
-- `useOutsidePointerClose` closes on capture-phase outside `pointerdown` but treats the referenced panel and standard portaled overlays as inside. Callers add selectors for their own portaled controls.
+- `useOutsidePointerClose` closes on capture-phase outside `pointerdown` but treats the referenced panel and everything the app stacks above a side panel as inside. Callers add selectors only for what sits beside or below the panel.
 
 ## Boundaries
 

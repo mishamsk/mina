@@ -1457,8 +1457,10 @@ export const CommandPalette = () => {
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-[color-mix(in_srgb,var(--frame),transparent_55%)] px-4 pt-[12svh]"
           role="presentation"
+          data-modal-overlay
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
+              event.preventDefault();
               close();
             }
           }}
@@ -1469,6 +1471,7 @@ export const CommandPalette = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="command-palette-title"
+            tabIndex={-1}
             onKeyDownCapture={handleDialogKeyDownCapture}
           >
             {/* Reserve ribbon space even when neither actions nor a title are shown. */}

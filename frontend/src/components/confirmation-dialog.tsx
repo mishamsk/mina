@@ -127,7 +127,12 @@ export const ConfirmationDialog = ({
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-[80] bg-[color-mix(in_srgb,var(--frame),transparent_18%)]" />
+        <AlertDialog.Overlay
+          data-modal-overlay
+          className="fixed inset-0 z-[80] bg-[color-mix(in_srgb,var(--frame),transparent_18%)]"
+          // A press on the backdrop leaves focus in the dialog.
+          onMouseDown={(event) => event.preventDefault()}
+        />
         <AlertDialog.Content
           data-slot="confirmation-dialog-content"
           className="bg-card fixed top-1/2 left-1/2 z-[80] flex max-h-[calc(100dvh-2rem)] w-[min(480px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)]"

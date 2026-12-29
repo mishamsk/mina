@@ -599,6 +599,8 @@ export const TemplateEditorModal = ({
             data-modal-overlay
             data-testid="template-editor-overlay"
             className="fixed inset-0 z-[70] bg-[color-mix(in_srgb,var(--frame),transparent_35%)]"
+            // A press on the backdrop leaves focus in the dialog.
+            onMouseDown={(event) => event.preventDefault()}
           />
           <Dialog.Content
             data-global-shortcut-blocking-overlay

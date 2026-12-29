@@ -57,6 +57,7 @@ export const Toast = ({
         animation: `toast-auto-hide 1ms steps(1, end) ${durationMs}ms forwards`,
       }}
       role="status"
+      data-slot="toast"
       onAnimationEnd={dismiss}
     >
       <Tooltip label={message} asChild>

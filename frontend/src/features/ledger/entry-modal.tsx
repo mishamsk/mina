@@ -252,6 +252,8 @@ export const EntryModal = ({
         <Dialog.Overlay
           data-modal-overlay
           className="fixed inset-0 z-[70] bg-[color-mix(in_srgb,var(--frame),transparent_35%)]"
+          // A press on the backdrop leaves focus in the dialog.
+          onMouseDown={(event) => event.preventDefault()}
           onPointerDown={flashAttention}
         />
         <Dialog.Content

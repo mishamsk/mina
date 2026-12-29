@@ -139,10 +139,8 @@ interface TransactionDetailPanelProps {
 }
 
 const floatingOverlaySelectors = [
-  "[data-slot='confirmation-dialog-content']",
   "[data-page-help-content]",
   "[data-recurring-definition-editor]",
-  "[data-slot='select-content']",
   "[data-transaction-row='true']",
 ] as const;
 
@@ -970,12 +968,6 @@ export const TransactionDetailPanel = ({
 
   const period = useContext(WidgetReadsContext)?.period;
   useOutsidePointerClose({
-    enabled:
-      !confirmDeleteOpen &&
-      !confirmDismissOpen &&
-      !confirmExpectedOpen &&
-      !confirmPostOpen &&
-      !deferOpen,
     floatingOverlaySelectors: period
       ? [...floatingOverlaySelectors, `[data-widget-id="${period}"]`]
       : floatingOverlaySelectors,
