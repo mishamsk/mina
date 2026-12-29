@@ -147,6 +147,10 @@ export interface TransactionFilters {
   readonly search?: string;
 }
 
+export const emptyTransactionFilters: TransactionFilters = {
+  classes: [],
+};
+
 const uniqueAllowedValues = <T extends string>(
   values: readonly T[],
   allowed: readonly T[],
