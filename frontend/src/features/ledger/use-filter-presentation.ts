@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { getRecurringDefinition } from "@/api";
+import { getRecurringDefinition, listTransactions } from "@/api";
 import {
   filterEntityLiterals,
   quotedFilterName,
@@ -15,6 +15,20 @@ const entityIDFromLiteral = (value: string): number | undefined => {
   if (!match) return undefined;
   const id = Number(match[1]);
   return Number.isSafeInteger(id) ? id : undefined;
+};
+
+/** A cancelled definition has no read of its own, but its transactions keep its name. */
+const definitionName = async (id: number, signal: AbortSignal) => {
+  const { data: definition } = await getRecurringDefinition({
+    path: { recurring_definition_id: id },
+    signal,
+  });
+  if (definition) return definition.fqn;
+  const { data } = await listTransactions({
+    query: { filter: `recurring_definition:#${id}`, limit: 1 },
+    signal,
+  });
+  return data?.transactions[0]?.recurring_definition_fqn ?? undefined;
 };
 
 const useDefinitionNames = (
@@ -35,13 +49,10 @@ const useDefinitionNames = (
       const controller = new AbortController();
       request = controller;
       void Promise.all(
-        [...ids].map(async (id) => {
-          const { data } = await getRecurringDefinition({
-            path: { recurring_definition_id: id },
-            signal: controller.signal,
-          });
-          return [id, data?.fqn] as const;
-        }),
+        [...ids].map(
+          async (id) =>
+            [id, await definitionName(id, controller.signal)] as const,
+        ),
       ).then((entries) => {
         if (!controller.signal.aborted) setNames(new Map(entries));
       });
