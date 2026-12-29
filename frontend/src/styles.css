@@ -496,6 +496,13 @@
     padding-left: 0 !important;
   }
 
+  /* The Class heading shows from this width, so its column makes room for it. */
+  @container transactions-table (min-width: 76rem) {
+    .transactions-table .transactions-class-column {
+      width: 5%;
+    }
+  }
+
   @container transactions-table (max-width: 1120px) {
     .transactions-table .transactions-date-column {
       width: 8%;
