@@ -36,7 +36,6 @@ export {
 export { ExpectedTransactionConfirmDialog } from "./expected-transaction-confirm-dialog";
 export {
   buildLookupMaps,
-  canSplitTransaction,
   displayAmountKey,
   displayStatusLabel,
   entireGroupLabel,
@@ -70,6 +69,7 @@ export {
 } from "./mixed-sentinel";
 export { ScopeTitle } from "./scope-title";
 export { TagChip } from "./tag-chip";
+export { transactionActionApplicability } from "./transaction-action-applicability";
 export {
   TransactionDetailContent,
   TransactionDetailErrorContent,

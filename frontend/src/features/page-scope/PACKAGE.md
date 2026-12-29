@@ -8,7 +8,7 @@
 
 - The widget host supplies the page's effective shell scope through `ShellScopeContext`; outside a host there is none.
 - A `fixed` binding names its own entity, a `url` binding reads the page address on every route, a leaf ID from the key named by its entity kind and a group path from `prefix`, and a `shell` binding inherits the shell scope. Only explicit URL bindings and the page’s own URL scope contribute address inputs.
-- An unresolved binding means the widget must render no data, never its unscoped default; a missing or invalid URL input resolves to `MissingScope`, which the widget shows with `MissingScopeNotice`, naming the entity kind in words from one label per kind and the query key.
+- An unresolved binding means the widget must render no data, never its unscoped default; a missing or invalid URL input resolves to `MissingScope`, which the widget shows with `MissingScopeNotice`, naming the required entity or group in words.
 
 ## Boundaries
 

@@ -30,7 +30,7 @@ import {
   useSearchParams,
 } from "react-router";
 
-import { apiErrorMessage, fetchTransactionById } from "@/api";
+import { fetchTransactionById } from "@/api";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ErrorState } from "@/components/error-state";
 import { isPlainLinkClick } from "@/components/link-activation";
@@ -54,13 +54,13 @@ import { Separator } from "@/components/ui/separator";
 import { CommandPalette } from "@/features/command-palette";
 import { BalanceStrip } from "@/features/featured-balances";
 import {
-  canSplitTransaction,
   captureTransactionEntryLaunchContext,
   EntryModal,
   FqnPath,
   newEntryDate,
   refreshAfterTransactionWrite,
   refreshLedgerLookups,
+  transactionActionApplicability,
   transactionEntrySavedEvent,
   useKnownEntities,
   useLedgerLookupsResource,
@@ -858,8 +858,7 @@ const ShellFrame = () => {
           if (
             result.data &&
             !result.data.tombstoned_at &&
-            (type !== "edit" || result.data.lifecycle_status === "active") &&
-            (type !== "split" || canSplitTransaction(result.data))
+            transactionActionApplicability(result.data)[type]
           ) {
             resolveTransactionEntryRoute(entryParam, {
               transaction: result.data,
@@ -867,16 +866,16 @@ const ShellFrame = () => {
             });
             return;
           }
+          const action = {
+            edit: "Edit",
+            split: "Split",
+            duplicate: "Duplicate",
+          }[type];
           failTransactionEntryRoute(
             entryParam,
-            apiErrorMessage(
-              result.error,
-              type === "split"
-                ? `Transaction #${transactionId} is unavailable for Split.`
-                : type === "edit"
-                  ? `Transaction #${transactionId} is unavailable for Edit.`
-                  : `Transaction #${transactionId} could not be found.`,
-            ),
+            result.response?.status === 404 || result.data?.tombstoned_at
+              ? "This transaction could not be found."
+              : `This transaction is unavailable for ${action}.`,
           );
         });
       },

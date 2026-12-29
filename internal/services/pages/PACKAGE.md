@@ -21,7 +21,7 @@
 
 ### Widget binding and placement
 
-- A page may declare a fixed entity or read one from its address. An omitted widget binding uses the kind's default. A widget can bind its own fixed or URL entity or inherit the declared page scope with `shell`. It follows the page only when it binds `shell` and the page reads its scope from the URL. Group URL inputs share `prefix` and must name the same entity kind.
+- A page may declare a fixed entity or read one from its address. An omitted widget binding uses the kind's default. A widget can bind its own fixed or URL entity or inherit the declared page scope with `shell`. It follows the page only when it binds `shell` and the page reads its scope from the URL. Leaf URL inputs take an ID in `?account=`, `?category=`, `?tag=` or `?member=`. Group inputs share a path in `?prefix=` and must name the same entity kind.
 - A page needs at least one widget. Any page may hold one editor, as its `primary_widget`, among any other widgets.
 - Heading fields are `title` and `show_header`. Table fields add `fill` and `controls`, plus `show_add` for editors. Filling requires full width. Only editable management lists offer the header's `create` command.
 

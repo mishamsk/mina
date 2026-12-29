@@ -459,7 +459,7 @@ test("a custom page reads its scope from the page address", async ({
 
   await page.goto("/pages/custom_e2e_trip");
   await expect(page.getByTestId("missing-scope-notice")).toHaveText(
-    "Add a tag group path to the page address as ?prefix= to show this widget.",
+    "This widget needs a tag group.",
   );
   await expect(page.getByTestId("overview-recent-activity-link")).toHaveCount(
     0,
