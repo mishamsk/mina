@@ -680,7 +680,7 @@ export const DefinitionEditorPanel = ({
             {generalError}
           </p>
         ) : null}
-        <div className="grid gap-4">
+        <div className="grid gap-4 [&_input]:min-w-0">
           <label className="grid gap-1 font-mono text-sm">
             Definition FQN
             <input
@@ -690,7 +690,7 @@ export const DefinitionEditorPanel = ({
             />
           </label>
           <FieldError message={errors.fqn} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 font-mono text-sm">
               Schedule
               <select
