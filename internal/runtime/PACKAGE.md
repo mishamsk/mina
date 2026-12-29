@@ -9,7 +9,7 @@
 - Offline key rotation resolves credentials and wires the [rotation service](../services/keyrotation/PACKAGE.md) to DuckDB and the local file provider. It bypasses app startup, configuration discovery, migrations and version-bound validation.
 - Both REST trees share the same pages service and SQL slot. The serving pool has three connections so a report leaves two for ordinary traffic.
 - An `App` owns its `AppDB` and background runner; `Close` cancels and joins runner work and bounded pending audit inserts before closing the database.
-- One app-local read/write lease gives reference and reusable-definition mutations exclusive access and reference-dependent writes shared access; exchange-rate and recurring-state writers have separate app-local exclusive leases.
+- One app-local lease gives reference and reusable-definition mutations exclusive access. Reference-dependent writes and shell reads and writes hold shared access. Exchange-rate writers, recurring-state writers and the shell each have a separate exclusive lease.
 - Lock order is the reference lease, then an owner-specific writer lease, then the database transaction; the generic lease combinator preserves that order and propagates exact lease ownership through context.
 - Demo seeding holds every app lease through its single `AppDB` commit and main-cache invalidation; transaction-scoped services reuse those leases and safely re-enter them through the propagated context.
 - Long-running apps alone load online authentication, expose embedded MCP at `/mcp`, and can start automatic operations. One-shot apps skip startup validation and automatic operations; migration apps validate after migration without authentication or operations.
@@ -30,7 +30,7 @@
 - The system clock installs one cancelable timer for each recurring-operation deadline without periodic wakeups.
 - The offline schema command reads the embedded target DDL through a static accessor; constructing an app still follows the normal database lifecycle.
 - Runtime resolves one immutable build-metadata record for direct process commands and composed health; development metadata includes linker-supplied source-repository and commit-SHA values that each fall back to `unknown`.
-- Startup and offline full validation compose the pages service without the reference lease. Full startup warns about unusable shell destinations by field without logging authored IDs.
+- Startup and offline full validation compose pages and shell without leases. Full startup warns about unusable shell destinations by field without logging authored IDs.
 
 ## Boundaries
 

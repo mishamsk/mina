@@ -9,12 +9,12 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/dbvalidation"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/pages"
+	"github.com/mishamsk/mina/internal/x/lease"
 )
 
 const (
@@ -83,16 +83,32 @@ type State struct {
 	profiles map[string]pages.Profile
 }
 
+// ReferenceCoordinator keeps entity references stable during shell reads and writes.
+type ReferenceCoordinator interface {
+	WithSharedLease(context.Context, func(context.Context) error) error
+}
+
+// ShellCoordinator serializes shell reads and writes across service instances.
+type ShellCoordinator interface {
+	WithExclusiveLease(context.Context, func(context.Context) error) error
+}
+
 // Service serializes cross-section visibility checks through commit.
 type Service struct {
-	mu     sync.Mutex
 	config *householdconfig.Service
 	pages  *pages.Service
+	refs   ReferenceCoordinator
+	shell  ShellCoordinator
 }
 
 // NewService shares the application's registered config and page catalog.
-func NewService(config *householdconfig.Service, catalog *pages.Service) *Service {
-	return &Service{config: config, pages: catalog}
+// Both coordinators may be nil for validation-only use.
+func NewService(config *householdconfig.Service, catalog *pages.Service, refs ReferenceCoordinator, shell ShellCoordinator) *Service {
+	return &Service{config: config, pages: catalog, refs: refs, shell: shell}
+}
+
+func (s *Service) withLeases(ctx context.Context, fn func(context.Context) error) error {
+	return lease.Combine(ctx, []lease.Func{s.refs.WithSharedLease, s.shell.WithExclusiveLease}, fn)
 }
 
 // Definitions registers the shell sections with their structural checks.
@@ -271,13 +287,14 @@ func load[T any](setting *Setting[T], record householdconfig.Record) error {
 
 // Get resolves notices without changing saved choices.
 func (s *Service) Get(ctx context.Context) (State, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load(ctx)
-	if err != nil {
-		return State{}, err
-	}
-	err = s.resolve(ctx, &st, "", nil)
+	var st State
+	err := s.withLeases(ctx, func(ctx context.Context) (err error) {
+		st, err = s.load(ctx)
+		if err != nil {
+			return err
+		}
+		return s.resolve(ctx, &st, "", nil)
+	})
 	return st, err
 }
 
@@ -574,20 +591,20 @@ func (s *Service) writePage(ctx context.Context, id string, page *pages.Profile,
 	}, write)
 }
 
-// commit holds the lock while propose checks a write against the state it would leave and write applies it.
+// commit holds both leases while propose checks a write against the state it would leave and write applies it.
 func (s *Service) commit(ctx context.Context, propose func(before State, after *State) error, write func(context.Context) error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	before, err := s.load(ctx)
-	if err != nil {
-		return err
-	}
-	after := before
-	after.profiles = maps.Clone(before.profiles)
-	if err := propose(before, &after); err != nil {
-		return err
-	}
-	return write(ctx)
+	return s.withLeases(ctx, func(ctx context.Context) error {
+		before, err := s.load(ctx)
+		if err != nil {
+			return err
+		}
+		after := before
+		after.profiles = maps.Clone(before.profiles)
+		if err := propose(before, &after); err != nil {
+			return err
+		}
+		return write(ctx)
+	})
 }
 
 // ValidationFindings checks references after document validation, including before initialization.
