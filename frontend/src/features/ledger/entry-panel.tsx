@@ -143,6 +143,7 @@ export interface EntryPanelProps {
   readonly initialTemplate?: TransactionTemplate;
   readonly launch?: EntryPanelLaunch;
   readonly lookups: LedgerLookupsSnapshot | undefined;
+  readonly lookupsError?: ReactNode;
   readonly onClose: () => void;
   readonly onSaved: (
     transaction: Transaction,
@@ -2946,6 +2947,7 @@ export const EntryPanel = ({
   initialTemplate,
   launch,
   lookups: lookupSnapshot,
+  lookupsError,
   onClose,
   onSaved,
   open,
@@ -5552,6 +5554,7 @@ export const EntryPanel = ({
             }`}
             onScroll={measureAttentionErrors}
           >
+            {lookupsError}
             {activeTab === "advanced" ? (
               <>
                 <div className="flex flex-col gap-1">
