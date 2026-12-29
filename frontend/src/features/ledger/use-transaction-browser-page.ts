@@ -149,6 +149,19 @@ const pruneSelection = (
   return ids.length ? { anchor, ids: new Set(ids) } : emptySelection;
 };
 
+/** Writes that pick records by account type read the types first, and a failed read refuses the write. */
+const readCurrentAccounts = async () => {
+  await refreshLedgerLookups();
+  const { lookupErrorMessage, lookups } = getTransactionsSnapshot();
+  if (lookupErrorMessage)
+    throw new Error(
+      `Accounts could not be refreshed, so nothing was updated. ${lookupErrorMessage}`,
+    );
+  return new Map(
+    (lookups?.accounts ?? []).map((account) => [account.account_id, account]),
+  );
+};
+
 interface UseTransactionBrowserPageOptions {
   readonly controls: WidgetControls;
   readonly detailKey: string;
@@ -971,17 +984,6 @@ export const useTransactionBrowserPage = ({
     [isCurrentResult],
   );
 
-  // Settlement targets owned and party records and shows no prediction, so it reads current account types first.
-  const settlementAccountsById = useCallback(async () => {
-    await refreshLedgerLookups();
-    return new Map(
-      (getTransactionsSnapshot().lookups?.accounts ?? []).map((account) => [
-        account.account_id,
-        account,
-      ]),
-    );
-  }, []);
-
   const updateTransactionsEditReferences = useCallback(
     async (transactions: readonly Transaction[], update: EditDockUpdate) => {
       requireCurrentSelection(transactions);
@@ -1037,15 +1039,8 @@ export const useTransactionBrowserPage = ({
         targets(accountsById);
       // Category targets follow account types, so current types must still pick the predicted records.
       if (update.kind === "category") {
-        await refreshLedgerLookups();
+        const current = targets(await readCurrentAccounts()).ids;
         requireCurrentSelection(transactions);
-        const current = targets(
-          new Map(
-            (getTransactionsSnapshot().lookups?.accounts ?? []).map(
-              (account) => [account.account_id, account],
-            ),
-          ),
-        ).ids;
         if (current.join(",") !== recordIds.join(","))
           throw new Error(
             "Accounts changed elsewhere; review the update again.",
@@ -1110,9 +1105,7 @@ export const useTransactionBrowserPage = ({
     ) => {
       requireCurrentSelection(selected);
       const accountsById =
-        update.kind === "settlement"
-          ? await settlementAccountsById()
-          : undefined;
+        update.kind === "settlement" ? await readCurrentAccounts() : undefined;
       if (accountsById) requireCurrentSelection(selected);
       const recordIds = selected.flatMap((transaction) =>
         transaction.records
@@ -1143,12 +1136,7 @@ export const useTransactionBrowserPage = ({
         `${recordIds.length} record${recordIds.length === 1 ? "" : "s"} updated.`,
       );
     },
-    [
-      afterDockWrite,
-      settlementAccountsById,
-      requireCurrentSelection,
-      showNotice,
-    ],
+    [afterDockWrite, requireCurrentSelection, showNotice],
   );
 
   const changeDateJumpValue = useCallback(
