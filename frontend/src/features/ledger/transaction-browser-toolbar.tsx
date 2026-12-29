@@ -329,9 +329,7 @@ export const TransactionBrowserToolbar = ({
     : (filterError ??
       (!dateSortEnabled
         ? "Date jumping requires Date sorting with newest first"
-        : dateJumpLoading
-          ? "A date jump is in progress"
-          : null));
+        : null));
   const dateJumpDisabled = dateJumpDisabledReason !== null;
   const edit = useEditControls(editControls);
   const editMode = edit.header !== undefined;
