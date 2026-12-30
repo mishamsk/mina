@@ -9,7 +9,6 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
-	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // filterArgs collects the values a compiled filter binds: by position in Mina's own statements, by name in page SQL,
@@ -37,8 +36,6 @@ type filterCompiler struct {
 	db      *AppDB
 	records bool
 	args    *filterArgs
-	// named gives the value of a name the filter reads, nil when it is missing.
-	named func(string) any
 }
 
 func (c filterCompiler) condition(expression transactions.FilterExpression) string {
@@ -52,13 +49,9 @@ func (c filterCompiler) condition(expression transactions.FilterExpression) stri
 	case *transactions.FilterEntityTerm:
 		return c.entity(node)
 	case *transactions.FilterMemberTerm:
-		if node.Parameter != nil {
-			return c.record("jr.member_id IN (SELECT member_id FROM " + c.db.accountingName("member") +
-				" WHERE tombstoned_at IS NULL AND list_contains(" + c.list(node.Parameter) + ", name))")
-		}
-		return c.record("jr.member_id = " + c.cast(node.MemberID, "BIGINT"))
+		return c.record("list_contains(" + c.cast(node.MemberIDs, "BIGINT[]") + ", jr.member_id)")
 	case *transactions.FilterMemoTerm:
-		text := c.value(node.Parameter, node.Text, "VARCHAR")
+		text := c.operand(node.Parameter, node.Text, "VARCHAR")
 		if node.Exact {
 			return c.record("jr.memo = " + text)
 		}
@@ -70,7 +63,7 @@ func (c filterCompiler) condition(expression transactions.FilterExpression) stri
 	case *transactions.FilterDecimalTerm:
 		return c.amount(node)
 	case *transactions.FilterDateTerm:
-		return "COALESCE(tx.initiated_date " + filterComparisonSQL(node.Op) + " " + c.value(node.Parameter, node.Date, "DATE") + ", FALSE)"
+		return "COALESCE(tx.initiated_date " + filterComparisonSQL(node.Op) + " " + c.operand(node.Parameter, node.Date, "DATE") + ", FALSE)"
 	case *transactions.FilterTimestampTerm:
 		return c.timestamp(node)
 	default:
@@ -90,32 +83,12 @@ func (c filterCompiler) cast(value any, sqlType string) string {
 	return "CAST(" + c.args.bind(reportArg(value)) + " AS " + sqlType + ")"
 }
 
-// value is a term's literal, or the value of the name it reads instead.
-func (c filterCompiler) value(parameter *transactions.FilterParameter, literal any, sqlType string) string {
-	if parameter != nil {
-		literal = c.named(parameter.Name)
+// operand is a term's value, NULL when the name it reads has none.
+func (c filterCompiler) operand(parameter *transactions.FilterParameter, value any, sqlType string) string {
+	if parameter.Missing() {
+		value = nil
 	}
-	return c.cast(literal, sqlType)
-}
-
-// list is every element a name stands for: a list's own, one value alone, or none for a missing value.
-func (c filterCompiler) list(parameter *transactions.FilterParameter) string {
-	value := c.named(parameter.Name)
-	if parameter.Type == transactions.FilterValueInteger {
-		return "CAST(" + c.args.bind(listArg[int64](elements[int64](value))) + " AS BIGINT[])"
-	}
-	return "CAST(" + c.args.bind(listArg[string](elements[string](value))) + " AS VARCHAR[])"
-}
-
-func elements[T any](value any) []T {
-	switch typed := value.(type) {
-	case []T:
-		return typed
-	case T:
-		return []T{typed}
-	default:
-		return []T{}
-	}
+	return c.cast(value, sqlType)
 }
 
 // record states a condition on one record of the transaction. It may read only jr.
@@ -156,7 +129,7 @@ func (c filterCompiler) entity(term *transactions.FilterEntityTerm) string {
 
 func (c filterCompiler) ledgerID(term *transactions.FilterEntityTerm, column string) string {
 	if term.Parameter != nil {
-		return "list_contains(" + c.list(term.Parameter) + ", " + column + ")"
+		return "list_contains(" + c.cast(term.Parameter.IDs(), "BIGINT[]") + ", " + column + ")"
 	}
 	return column + " = " + c.cast(term.EntityID, "BIGINT")
 }
@@ -175,7 +148,7 @@ func (c filterCompiler) scope(term *transactions.FilterEntityTerm) (string, bool
 	active := "SELECT entity." + entity.id + " FROM " + c.db.accountingName(entity.table) + " entity WHERE entity.tombstoned_at IS NULL"
 	switch {
 	case term.Parameter != nil:
-		return active + " AND EXISTS (SELECT 1 FROM unnest(" + c.list(term.Parameter) + ") AS named(path) WHERE starts_with(entity.fqn || ':', named.path || ':'))", true
+		return active + " AND EXISTS (SELECT 1 FROM unnest(" + c.cast(term.Parameter.Texts(), "VARCHAR[]") + ") AS named(path) WHERE starts_with(entity.fqn || ':', named.path || ':'))", true
 	case term.Scoped && term.FQN != "":
 		return active + " AND starts_with(entity.fqn || ':', " + c.cast(term.FQN, "VARCHAR") + " || ':')", true
 	default:
@@ -190,10 +163,8 @@ func (c filterCompiler) timestamp(term *transactions.FilterTimestampTerm) string
 		column = "jr.posted_date"
 	}
 	var instant any
-	if term.Parameter == nil {
+	if !term.Parameter.Missing() {
 		instant = timestampArg(term.Time)
-	} else if date, ok := c.named(term.Parameter.Name).(values.CivilDate); ok {
-		instant = timestampArg(date.Time())
 	}
 	return c.record(column + " " + filterComparisonSQL(term.Op) + " CAST(" + c.args.bind(instant) + " AS TIMESTAMP WITH TIME ZONE)")
 }
@@ -231,14 +202,10 @@ func (c filterCompiler) amount(term *transactions.FilterDecimalTerm) string {
 		size = "abs(" + source + ".amount_usd)"
 	}
 	var condition string
-	switch {
-	case term.Parameter != nil:
-		// A named integer may exceed the whole digits an amount has.
-		condition = size + " " + filterComparisonSQL(term.Op) + " " + c.value(term.Parameter, nil, "DECIMAL(38,8)")
-	case term.Upper != nil:
+	if term.Upper != nil {
 		condition = size + " BETWEEN " + c.cast(term.Value, "DECIMAL(18,8)") + " AND " + c.cast(*term.Upper, "DECIMAL(18,8)")
-	default:
-		condition = size + " " + filterComparisonSQL(term.Op) + " " + c.cast(term.Value, "DECIMAL(18,8)")
+	} else {
+		condition = size + " " + filterComparisonSQL(term.Op) + " " + c.operand(term.Parameter, term.Value, "DECIMAL(18,8)")
 	}
 	if term.Currency != "" {
 		condition += " AND " + source + ".currency = " + c.cast(term.Currency, "VARCHAR")

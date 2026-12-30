@@ -14,34 +14,32 @@ import (
 // FilterEntityLookup finds the active entity of one kind with an exact name, or returns services.ErrInvalidReference.
 type FilterEntityLookup func(field FilterField, name string) (int64, error)
 
-// ResolveFilterEntities gives every term that names one entity exactly that entity's ID. A name without an active
-// entity is an invalid request.
+// ResolveFilterEntities gives every term that names entities exactly their IDs. A name without an active entity is an
+// invalid request.
 func ResolveFilterEntities(expression FilterExpression, lookup FilterEntityLookup) error {
 	for term := range FilterTerms(expression) {
-		var (
-			id    *int64
-			field FilterField
-			name  string
-		)
+		var err error
 		switch node := term.(type) {
 		case *FilterEntityTerm:
-			if !node.Scoped {
-				id, field, name = &node.EntityID, node.Field, node.FQN
+			if node.FQN != "" && !node.Scoped {
+				node.EntityID, err = lookup(node.Field, node.FQN)
 			}
 		case *FilterMemberTerm:
-			id, field, name = &node.MemberID, FilterFieldMember, node.Name
+			if node.Names != nil {
+				node.MemberIDs = make([]int64, len(node.Names))
+			}
+			for index, name := range node.Names {
+				if node.MemberIDs[index], err = lookup(FilterFieldMember, name); err != nil {
+					break
+				}
+			}
 		}
-		if id == nil || *id > 0 || TermParameter(term) != nil {
-			continue
-		}
-		found, err := lookup(field, name)
 		if errors.Is(err, services.ErrInvalidReference) {
 			return invalidTransactionFilterReferenceError()
 		}
 		if err != nil {
 			return err
 		}
-		*id = found
 	}
 	return nil
 }

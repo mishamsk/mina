@@ -107,8 +107,7 @@ const ledgerVariables = `
 	{"id":"none","kind":"list","label":"None","type":"integer","values":[]},
 	{"id":"cut","kind":"value","label":"Cut","type":"date","value":"2026-07-01"},
 	{"id":"size","kind":"value","label":"Size","type":"decimal","value":"54"},
-	{"id":"whole","kind":"value","label":"Whole","type":"integer","value":54},
-	{"id":"huge","kind":"value","label":"Huge","type":"integer","value":9223372036854775807}`
+	{"id":"whole","kind":"value","label":"Whole","type":"integer","value":54}`
 
 // picks lists the named rows a filter variable over transactions or records holds.
 func (l filterLedger) picks(t *testing.T, over string, expression string) []string {
@@ -217,11 +216,60 @@ func TestPageFilterVariableReadsNames(t *testing.T) {
 		{"pending<$(cut) or posted<$(cut) and account:$(nothing)", "", ""},
 		{"amount=$(size)", "dinner.meal", "dinner"},
 		{"amount_usd=$(whole)", "dinner.meal", "dinner"},
-		{"amount>$(huge)", "", ""},
 	} {
 		l.require(t, "records", tc.expression, tc.records)
 		l.require(t, "transactions", tc.expression, tc.transactions)
 	}
+}
+
+func TestPageFilterVariableHoldsNamedValuesToTheRulesForLiterals(t *testing.T) {
+	l := newFilterLedger(t)
+	const amounts = "needs nonnegative decimals with at most 10 integer digits and 8 fractional digits"
+	const gone = "transaction filters reference missing or inactive resource"
+	for _, tc := range []struct{ term, typ, saved, input, want string }{
+		{"memo:%s", "text", `"shop"`, "", "filter memo text must not be empty"},
+		{"memo=%s", "text", `"shop"`, "", "filter memo text must not be empty"},
+		{"amount>%s", "decimal", `"10"`, "-10", "filter field amount " + amounts},
+		{"amount>%s", "integer", `10`, "-10", "filter field amount " + amounts},
+		{"amount_usd<%s", "integer", `10`, "10000000000", "filter field amount_usd " + amounts},
+		{"category:%s", "text", `"Food"`, "Food::Fish", `filter entity value "Food::Fish" must be a valid FQN`},
+		{"record:%s", "integer", l.expand("{shop.food}"), "0", "filter field record needs positive IDs"},
+		{"member:%s", "text", `"Avery"`, "", "filter member value must be a member name"},
+		{"not member:%s", "text", `"Avery"`, "Nobody", gone},
+	} {
+		literal := "'" + tc.input + "'"
+		if tc.typ != "text" {
+			literal = tc.input
+		}
+		if tc.typ == "decimal" {
+			literal = "CAST(" + tc.input + " AS DECIMAL(18,8))"
+		}
+		variables := "[" + strings.Join([]string{
+			fmt.Sprintf(`{"id":"value","kind":"value","label":"V","type":%q,"value":%s}`, tc.typ, tc.saved),
+			queryVariable("found", fmt.Sprintf(`"columns":{"value":%q}`, tc.typ), "SELECT "+literal+" AS value"),
+			fmt.Sprintf(`{"id":"given","kind":"filter","label":"G","expression":%s}`, jsonText(fmt.Sprintf(tc.term, "$(value)"))),
+			fmt.Sprintf(`{"id":"returned","kind":"filter","label":"R","expression":%s}`, jsonText(fmt.Sprintf(tc.term, "$(found.value)"))),
+		}, ",") + "]"
+		name := tc.term + " " + tc.input
+		response := previewVariables(t, l.client, variables, "SELECT count(*) FROM given")
+		requireClientResponse(t, name, nil, response.StatusCode(), http.StatusOK, response.Body)
+		response = previewVariables(t, l.client, variables, "SELECT count(*) FROM given", "value="+tc.input)
+		requireRequestError(t, "input "+name, response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", `"message":`+strings.TrimSuffix(jsonText("variables[2].expression: "+tc.want), `"`))
+		response = previewVariables(t, l.client, variables, "SELECT count(*) FROM returned")
+		requireRequestError(t, "query "+name, response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", `"message":`+strings.TrimSuffix(jsonText("variables[3].expression: "+tc.want), `"`))
+	}
+
+	saved, err := l.client.REST().PutPageWithBodyWithResponse(t.Context(), "custom_report", "application/json", strings.NewReader(reportPage(`[
+		{"id":"least","kind":"value","label":"Least","type":"decimal","value":"-10"},{"id":"large","kind":"filter","label":"Large","expression":"amount>$(least)"}]`, "SELECT count(*) FROM large")))
+	requireNoTransportError(t, "save a negative amount", err)
+	requireRequestError(t, "save a negative amount", saved.StatusCode(), saved.Body, http.StatusBadRequest, "invalid_request", "variables[1].expression: filter field amount "+amounts)
+
+	putPage(t, l.client, "custom_report", reportPage(`[
+		{"id":"people","kind":"list","label":"People","type":"text","values":["Blake","Avery"]},{"id":"others","kind":"filter","label":"Others","expression":"not member:$(people)"}]`, "SELECT count(*) FROM others"))
+	renamed, err := l.client.REST().UpdateMemberWithResponse(t.Context(), *l.transactions["shop"].Records[1].MemberId, httpclient.UpdateMemberRequest{Name: "Robin"})
+	requireClientResponse(t, "rename", err, renamed.StatusCode(), http.StatusOK, renamed.Body)
+	read := readReport(t, l.client)
+	requireRequestError(t, "renamed member", read.StatusCode(), read.Body, http.StatusBadRequest, "invalid_request", "variables[1].expression: "+gone)
 }
 
 func TestPageSQLReadsFilterTables(t *testing.T) {

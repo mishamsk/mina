@@ -52,7 +52,7 @@ SELECT month, index_value, kind FROM inflation_index)`)
 		case name.Filter == nil:
 			args.values = append(args.values, sql.Named(id, reportArg(name.Value)))
 		default:
-			table, err := s.filterTable(ctx, conn, *name.Filter, names, args)
+			table, err := s.filterTable(ctx, conn, *name.Filter, args)
 			if issue := (*services.Error)(nil); errors.As(err, &issue) {
 				return "", nil, pages.VariableError{ID: id, Field: "expression", Message: issue.Message}
 			}
@@ -80,15 +80,11 @@ func figureTable(row []pages.SQLFigure, args *filterArgs) string {
 
 // filterTable selects what a filter picks among stored rows in any lifecycle: transaction_id, or record_id and
 // transaction_id over records.
-func (s *PageStore) filterTable(ctx context.Context, conn sqlQueryer, filter pages.SQLFilter, names pages.SQLNames, args *filterArgs) (string, error) {
+func (s *PageStore) filterTable(ctx context.Context, conn sqlQueryer, filter pages.SQLFilter, args *filterArgs) (string, error) {
 	if err := transactions.ResolveFilterEntities(filter.Expression, activeFilterEntity(ctx, conn, s.db)); err != nil {
 		return "", err
 	}
-	compiler := filterCompiler{db: s.db, records: filter.Records, args: args, named: func(name string) any {
-		read, _ := names.InFilter(name)
-		return read.Value
-	}}
-	condition := compiler.condition(filter.Expression)
+	condition := filterCompiler{db: s.db, records: filter.Records, args: args}.condition(filter.Expression)
 	if !filter.Records {
 		return `SELECT tx.transaction_id FROM ` + s.db.accountingName("transaction") + ` tx WHERE tx.tombstoned_at IS NULL AND ` + condition, nil
 	}

@@ -117,8 +117,14 @@ func filterReferences(from place, expression transactions.FilterExpression, pick
 			ref.kind, ref.id, ref.name = filterReferenceKinds[node.Field], node.EntityID, node.FQN
 			ref.scoped = node.Scoped || parameter != nil && !ref.kind.inLedger()
 		case *transactions.FilterMemberTerm:
-			parameter = node.Parameter
-			ref.kind, ref.id, ref.name = referenceMember, node.MemberID, node.Name
+			parameter, ref.kind = node.Parameter, referenceMember
+			switch {
+			case parameter != nil:
+			case node.Names != nil:
+				ref.name = node.Names[0]
+			default:
+				ref.id = node.MemberIDs[0]
+			}
 		default:
 			continue
 		}

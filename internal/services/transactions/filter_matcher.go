@@ -54,7 +54,7 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 		})
 	case *FilterMemberTerm:
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
-			return record.MemberID != nil && *record.MemberID == node.MemberID
+			return record.MemberID != nil && slices.Contains(node.MemberIDs, *record.MemberID)
 		})
 	case *FilterCurrencyTerm:
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {

@@ -26,7 +26,7 @@
 - Successful create and materially changing replacements call the injected currency-usage callback, which composition uses to invalidate dependent exchange-rate-loading caches; exact no-op replacement skips it.
 - Filter evaluation has two forms, SQL and the in-memory matcher for projections. Each names every field, so a new field must be added to both.
 - `ParseFilter` checks syntax and limits without looking entities up, so saved page filters keep their authored text; `ResolveFilterEntities` then looks exact names up through its caller's connection.
-- A `$(name)` term carries a `FilterParameter` instead of a literal. Only a caller that gives `ParseFilter` a resolver gets one, and only the SQL form reads it: the in-memory matcher never sees one.
+- A `$(name)` term carries a `FilterParameter` with what the name held when `ParseFilter` ran, already under the rules for a literal, so parse again when a name's value changes. Only a caller that gives `ParseFilter` a resolver gets one: the in-memory matcher never sees one.
 
 ## Boundaries
 

@@ -60,11 +60,33 @@ const (
 )
 
 // FilterParameter is the name a term reads its value from, written $(name) in place of a literal, and what that name
-// holds: one value, or a list any element of which may match.
+// holds: one value, or a list any element of which may match. Value is a values.CivilDate, int64, values.Decimal or
+// string by Type, an []int64 or []string for a list, and nil while it is missing.
 type FilterParameter struct {
-	Name string
-	List bool
-	Type FilterValueType
+	Name  string
+	List  bool
+	Type  FilterValueType
+	Value any
+}
+
+// Missing reports a term that reads a name without a value. Such a term matches nothing.
+func (p *FilterParameter) Missing() bool { return p != nil && p.Value == nil }
+
+// IDs lists the integers a name holds: a list's own, one alone, or none when it is missing.
+func (p *FilterParameter) IDs() []int64 { return parameterElements[int64](p.Value) }
+
+// Texts lists the texts a name holds: a list's own, one alone, or none when it is missing.
+func (p *FilterParameter) Texts() []string { return parameterElements[string](p.Value) }
+
+func parameterElements[T any](value any) []T {
+	switch value := value.(type) {
+	case []T:
+		return value
+	case T:
+		return []T{value}
+	default:
+		return []T{}
+	}
 }
 
 // FilterParameterResolver says what a name holds. Its error completes a sentence that starts with "filter".
@@ -108,11 +130,12 @@ type FilterEntityTerm struct {
 	Parameter *FilterParameter
 }
 
-// FilterMemberTerm matches active journal records attributed to one member, or to
-// any member a Parameter names exactly.
+// FilterMemberTerm matches active journal records attributed to any of its members.
+// Names are exact, and resolving the filter gives MemberIDs one ID for each. Names
+// is nil for an ID literal.
 type FilterMemberTerm struct {
-	Name      string
-	MemberID  int64
+	Names     []string
+	MemberIDs []int64
 	Parameter *FilterParameter
 }
 

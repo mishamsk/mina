@@ -196,11 +196,8 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 		if err != nil {
 			return nil, err
 		}
-		if parameter != nil && field == FilterFieldMember {
-			return &FilterMemberTerm{Parameter: parameter}, nil
-		}
 		if parameter != nil {
-			return &FilterEntityTerm{Field: field, Parameter: parameter}, nil
+			return namedMembershipTerm(token.offset, field, parameter)
 		}
 		onlyIDs := field == FilterFieldTransaction || field == FilterFieldRecord
 		if filterValueStartsEntityIDLiteral(rawValue) {
@@ -212,7 +209,7 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 				return nil, filterErrorf(valueOffset, "entity-ID literal must use # followed by a positive base-10 integer")
 			}
 			if field == FilterFieldMember {
-				return &FilterMemberTerm{MemberID: entityID}, nil
+				return &FilterMemberTerm{MemberIDs: []int64{entityID}}, nil
 			}
 			return &FilterEntityTerm{Field: field, EntityID: entityID}, nil
 		}
@@ -236,7 +233,7 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 			return nil, err
 		}
 		if parameter != nil {
-			return parameterComparison(field, FilterCompareOp(operator), parameter), nil
+			return namedComparison(token.offset, field, FilterCompareOp(operator), parameter)
 		}
 		if filterValueStartsEntityIDLiteral(rawValue) {
 			return nil, filterErrorf(valueOffset, "field %s does not accept entity-ID literals", fieldText)
@@ -254,20 +251,25 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 		if err != nil {
 			return nil, err
 		}
+		term := &FilterMemoTerm{Exact: operator == "=", Parameter: parameter}
+		if parameter.Missing() {
+			return term, nil
+		}
 		if parameter != nil {
-			return &FilterMemoTerm{Exact: operator == "=", Parameter: parameter}, nil
+			term.Text = parameter.Value.(string)
+		} else {
+			if filterValueStartsEntityIDLiteral(rawValue) {
+				return nil, filterErrorf(valueOffset, "memo text starting with # must be quoted")
+			}
+			var escapeOffset int
+			if term.Text, escapeOffset, err = decodeFilterValue(rawValue); err != nil {
+				return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
+			}
 		}
-		if filterValueStartsEntityIDLiteral(rawValue) {
-			return nil, filterErrorf(valueOffset, "memo text starting with # must be quoted")
-		}
-		text, escapeOffset, err := decodeFilterValue(rawValue)
-		if err != nil {
-			return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
-		}
-		if text == "" {
+		if term.Text == "" {
 			return nil, filterErrorf(valueOffset, "memo text must not be empty")
 		}
-		return &FilterMemoTerm{Text: text, Exact: operator == "="}, nil
+		return term, nil
 	default:
 		return nil, filterErrorf(token.offset, "has unknown field %q", fieldText)
 	}
@@ -305,15 +307,80 @@ func (p *filterParser) parseParameter(offset int, field FilterField, rawValue st
 	return &parameter, nil
 }
 
-func parameterComparison(field FilterField, op FilterCompareOp, parameter *FilterParameter) FilterExpression {
+// namedMembershipTerm puts each thing a name holds under the rules for a literal.
+func namedMembershipTerm(offset int, field FilterField, parameter *FilterParameter) (FilterExpression, error) {
+	switch field {
+	case FilterFieldMember:
+		names := parameter.Texts()
+		for _, name := range names {
+			if err := checkFilterMemberName(offset, name); err != nil {
+				return nil, err
+			}
+		}
+		return &FilterMemberTerm{Names: names, Parameter: parameter}, nil
+	case FilterFieldTransaction, FilterFieldRecord:
+		for _, id := range parameter.IDs() {
+			if id <= 0 {
+				return nil, filterErrorf(offset, "field %s needs positive IDs", field)
+			}
+		}
+	default:
+		for _, path := range parameter.Texts() {
+			if err := checkFilterFQN(offset, path); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &FilterEntityTerm{Field: field, Parameter: parameter}, nil
+}
+
+// namedComparison gives a term the value a name holds under the rules for a literal, or none when it is missing.
+func namedComparison(offset int, field FilterField, op FilterCompareOp, parameter *FilterParameter) (FilterExpression, error) {
+	date, _ := parameter.Value.(values.CivilDate)
 	switch field {
 	case FilterFieldAmount, FilterFieldAmountUSD:
-		return &FilterDecimalTerm{Field: field, Op: op, Parameter: parameter}
+		term := &FilterDecimalTerm{Field: field, Op: op, Parameter: parameter}
+		if parameter.Missing() {
+			return term, nil
+		}
+		var err error
+		term.Value, err = filterAmount(offset, field, parameter.Value)
+		return term, err
 	case FilterFieldInitiated:
-		return &FilterDateTerm{Op: op, Parameter: parameter}
+		return &FilterDateTerm{Op: op, Date: date, Parameter: parameter}, nil
 	default:
-		return &FilterTimestampTerm{Field: field, Op: op, Parameter: parameter}
+		return &FilterTimestampTerm{Field: field, Op: op, Time: date.Time().UTC(), Parameter: parameter}, nil
 	}
+}
+
+// filterAmount is an amount operand, from literal text or from what a name holds.
+func filterAmount(offset int, field FilterField, operand any) (amount values.Decimal, err error) {
+	switch operand := operand.(type) {
+	case values.Decimal:
+		amount = operand
+	case int64:
+		amount, err = values.DecimalFromInt64(operand)
+	case string:
+		amount, err = values.ParseNonNegativeDecimal(operand)
+	}
+	if err != nil || amount.Sign() < 0 {
+		return amount, filterErrorf(offset, "field %s needs nonnegative decimals with at most 10 integer digits and 8 fractional digits", field)
+	}
+	return amount, nil
+}
+
+func checkFilterMemberName(offset int, name string) error {
+	if name == "" {
+		return filterErrorf(offset, "member value must be a member name")
+	}
+	return nil
+}
+
+func checkFilterFQN(offset int, fqn string) error {
+	if err := services.ValidateFQN(fqn); !utf8.ValidString(fqn) || err != nil {
+		return filterErrorf(offset, "entity value %q must be a valid FQN", fqn)
+	}
+	return nil
 }
 
 func filterValueStartsEntityIDLiteral(rawValue string) bool {
@@ -406,10 +473,10 @@ func decodeFilterValue(rawValue string) (string, int, error) {
 func (p *filterParser) parseMembershipTermLeaf(offset int, field FilterField, value string) (FilterExpression, error) {
 	switch field {
 	case FilterFieldMember:
-		if value == "" {
-			return nil, filterErrorf(offset, "member value must be a member name")
+		if err := checkFilterMemberName(offset, value); err != nil {
+			return nil, err
 		}
-		return &FilterMemberTerm{Name: value}, nil
+		return &FilterMemberTerm{Names: []string{value}}, nil
 	case FilterFieldCurrency:
 		currency := normalizeFilterCurrency(value)
 		if !values.ValidCurrencyCode(currency) {
@@ -452,8 +519,8 @@ func parseFilterEntityTermLeaf(offset int, valueOffset int, field FilterField, r
 			return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
 		}
 	}
-	if err := services.ValidateFQN(fqn); !utf8.ValidString(fqn) || err != nil {
-		return nil, filterErrorf(offset, "entity value %q must be a valid FQN", fqn)
+	if err := checkFilterFQN(offset, fqn); err != nil {
+		return nil, err
 	}
 	return &FilterEntityTerm{Field: field, FQN: fqn, Scoped: scoped}, nil
 }
@@ -504,9 +571,9 @@ func (p *filterParser) parseComparisonTermLeaf(offset int, field FilterField, op
 			return nil, filterErrorf(offset, "field %s interval requires =lower..upper", field)
 		}
 		for index, bound := range bounds {
-			amount, err := values.ParseNonNegativeDecimal(bound)
+			amount, err := filterAmount(offset, field, bound)
 			if err != nil {
-				return nil, filterErrorf(offset, "field %s needs nonnegative decimals with at most 10 integer digits and 8 fractional digits", field)
+				return nil, err
 			}
 			if index == 0 {
 				term.Value = amount

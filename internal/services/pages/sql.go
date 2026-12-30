@@ -135,7 +135,8 @@ func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult
 	return s.read(ctx, now, preview.SQLConfig, variables, preview.Inputs)
 }
 
-// read runs one block's SQL and, before it, each query variable it needs, in one snapshot with one date throughout.
+// read runs one block's SQL in one snapshot with one date throughout. Before it, in order, each query variable it needs
+// runs and each filter variable takes the values its names hold by then.
 func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variables []variable, inputs []string) (SQLResult, error) {
 	today := values.LocalCivilDateFromTime(now)
 	names := sqlNames(variables, today)
@@ -156,16 +157,20 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 	err = s.repo.ReadSQL(ctx, func(run SQLRun) error {
 		for _, index := range needed {
 			declared := variables[index]
-			if declared.kind != variableQuery {
-				continue
-			}
 			field := variableField(index, declared.textField())
-			returned, err := s.run(ctx, run, field, declared.text, names)
-			if err != nil {
-				return err
-			}
-			if names[declared.id], err = declared.name.filled(returned); err != nil {
-				return sqlError(field, err)
+			switch declared.kind {
+			case variableFilter:
+				if names[declared.id], err = names.parseFilter(declared, now); err != nil {
+					return invalid(field, err.Error())
+				}
+			case variableQuery:
+				returned, err := s.run(ctx, run, field, declared.text, names)
+				if err != nil {
+					return err
+				}
+				if names[declared.id], err = declared.name.filled(returned); err != nil {
+					return sqlError(field, err)
+				}
 			}
 		}
 		result, err = s.run(ctx, run, "query", c.Query, names)

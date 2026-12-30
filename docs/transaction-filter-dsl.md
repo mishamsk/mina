@@ -98,7 +98,8 @@ These rules hold over transactions.
 | after a comparison on `initiated`, `pending`, `posted` | a date |
 | after a comparison on `amount`, `amount_usd` | a decimal or an integer |
 
-- A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name.
+- A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name, which must exist.
+- A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: an empty memo text, a negative or out-of-range amount, an invalid FQN and a missing member fail the filter.
 - A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion
@@ -119,7 +120,7 @@ These rules hold over transactions.
 - Exact human-readable entity values that do not resolve to an existing active entity return HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`. Hierarchy scopes and well-formed missing entity-ID literals validly match nothing; hidden entities resolve normally.
 - Invalid value shapes — unknown fields, bad enum values, malformed dates, negative or out-of-range amount operands, invalid currency suffixes, and missing, malformed, negative, reversed, or out-of-range interval bounds — are invalid requests. An interval counts as one term under the existing syntax and term limits.
 - A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other literal.
-- A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value.
+- A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value. A value that breaks a rule for a literal answers as that literal does.
 
 ## Reference zone
 

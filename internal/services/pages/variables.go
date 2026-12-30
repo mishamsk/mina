@@ -121,7 +121,8 @@ type SQLFigure struct {
 // Table reports a name that page SQL reads as a table.
 func (n SQLName) Table() bool { return n.Filter != nil || n.Row != nil }
 
-// SQLFilter is a parsed filter over transactions or, with Records, over records. It reads values and lists by name.
+// SQLFilter is a parsed filter over transactions or, with Records, over records. Its terms hold what the names they read
+// held when it was parsed.
 type SQLFilter struct {
 	Records    bool
 	Expression transactions.FilterExpression
@@ -147,8 +148,8 @@ type VariableError struct {
 
 func (e VariableError) Error() string { return e.Message }
 
-// variable is one decoded page variable. text is a filter's expression, parsed once every name is known, or a query's
-// SQL, checked and run through the repository.
+// variable is one decoded page variable. text is a filter's expression, parsed once every name is known and again by a
+// read that reaches it, or a query's SQL, checked and run through the repository.
 type variable struct {
 	id   string
 	kind string
@@ -199,8 +200,8 @@ func (names SQLNames) apply(inputs []string) error {
 	return nil
 }
 
-// InFilter is what a filter reads as $(name): a value, a list or, written query.figure, one figure of a query's row.
-func (names SQLNames) InFilter(name string) (SQLName, error) {
+// inFilter is what a filter reads as $(name): a value, a list or, written query.figure, one figure of a query's row.
+func (names SQLNames) inFilter(name string) (SQLName, error) {
 	id, figure, dotted := strings.Cut(name, ".")
 	declared, ok := names[id]
 	switch {
@@ -221,9 +222,14 @@ func (names SQLNames) InFilter(name string) (SQLName, error) {
 	return SQLName{}, fmt.Errorf("names $(%s), and %s has no figure %s,", name, id, figure)
 }
 
-func (names SQLNames) filterParameter(name string) (transactions.FilterParameter, error) {
-	read, err := names.InFilter(name)
-	return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type)}, err
+// parseFilter parses a filter variable with what the names it reads hold now, so one parser applies the rules of the
+// filter language to literals, saved values, session inputs and query results alike.
+func (names SQLNames) parseFilter(declared variable, now time.Time) (SQLName, error) {
+	expression, err := transactions.ParseFilter(declared.text, now, func(name string) (transactions.FilterParameter, error) {
+		read, err := names.inFilter(name)
+		return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type), Value: read.Value}, err
+	})
+	return SQLName{Filter: &SQLFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
 }
 
 // CheckVariables decodes the variables array of an unsaved page as a save does.
@@ -275,11 +281,9 @@ func decodeVariables(root object, now time.Time) ([]variable, error) {
 		if declared.kind != variableFilter {
 			continue
 		}
-		expression, err := transactions.ParseFilter(declared.text, now, names.filterParameter)
-		if err != nil {
+		if variables[index].name, err = names.parseFilter(declared, now); err != nil {
 			return nil, invalid(variableField(index, declared.textField()), err.Error())
 		}
-		declared.name.Filter.Expression = expression
 	}
 	return variables, nil
 }
