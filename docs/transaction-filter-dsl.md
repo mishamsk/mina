@@ -15,7 +15,7 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 ## Fields
 
-- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`.
+- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `bank_line`.
 - Comparison fields: `amount`, `amount_usd`, `initiated`, `pending`, `posted`.
 - Field names are lowercase and case-sensitive.
 
@@ -29,18 +29,19 @@ This document owns the filter expression language for `GET /api/transactions`: g
 - `lifecycle` takes a `LifecycleStatus` enum value: `active`, `expected`, `cancelled`.
 - `settlement` takes a `SettlementSummary` enum value: `pending`, `posted`, `mixed`, `not_applicable`.
 - `shape` takes a `TransactionShapeType` enum value: `spend`, `refund`, `income`, `clawback`, `adjustment`, `exchange`, `transfer`.
+- `bank_line` takes `unreconciled` or `reconciled` and matches a [bank line](import-semantics.md#terms) with that reconciliation status; a record that is not a bank line matches neither. The [review list](import-semantics.md#review) is `bank_line:unreconciled and lifecycle:active`.
 - `amount` and `amount_usd` take nonnegative decimals within DECIMAL(18,8) precision. Equality also accepts an inclusive atomic interval `lower..upper`, with two nonnegative bounds and lower no greater than upper; equal endpoints match exactly. Intervals are unsupported for other operators and fields.
 - Date and timestamp values accept an absolute civil date (`YYYY-MM-DD`), an RFC3339 timestamp, or a signed relative offset such as `-30d` or `+1w`. Units are `s`, `m`, `h`, `d`, `w`, `mo`, `y`; `mo` means calendar months so `m` can mean minutes. Relative offsets resolve against the transactions service clock at request time, never wall time by another path. Calendar-month and calendar-year offsets preserve the clock's time and use calendar normalization rather than clamping: overflow from a nonexistent target date rolls forward (`2024-01-31 +1mo` becomes `2024-03-02`, and `2024-02-29 +1y` becomes `2025-03-01`).
 
 ### Field cardinality
 
-- `account`, `category`, `tag`, `member`, `currency`, `role`, and `shape` are multi-valued per transaction.
+- `account`, `category`, `tag`, `member`, `currency`, `role`, `shape`, and `bank_line` are multi-valued per transaction.
 - `class`, `lifecycle`, `settlement`, and `recurring_definition` are single-valued per transaction; contradictory conjoined terms still parse and simply match nothing.
 - Browser presentation and editing behavior for these cardinalities is owned by the [web UI design](webui-design.md#tables-and-filtering).
 
 ## Matching semantics
 
-- Every leaf term is a transaction-level predicate. For record-derived fields — account, category, tag, member, currency, role, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
+- Every leaf term is a transaction-level predicate. For record-derived fields — account, category, tag, member, currency, role, bank_line, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
 - Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. A well-formed ID that does not exist validly matches nothing.
 - Same-record conjunction is out of scope: `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test.
 - `not term` matches transactions where the complete transaction-level predicate `term` is false, including amount terms evaluated over semantic candidates. Negation respects hierarchy scoping identically to the positive form.
