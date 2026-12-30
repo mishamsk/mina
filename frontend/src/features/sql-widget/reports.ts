@@ -51,6 +51,29 @@ export const mountReport = (key: string) =>
     if (loading || snapshot !== null) await loadReport(key);
   });
 
+const minimumWait = 60_000;
+
+/**
+ * Reloads the report once the server's date it was read on has ended. A tab that slept through that moment catches up
+ * when it becomes visible, and the minimum wait keeps a browser clock ahead of the server's from reading in a loop.
+ */
+export const watchReportDate = (key: string, endsAt: string) => {
+  const end = Date.parse(endsAt);
+  const timer = window.setTimeout(
+    () => void loadReport(key),
+    Math.max(end - Date.now(), minimumWait),
+  );
+  const catchUp = () => {
+    if (document.visibilityState === "visible" && Date.now() >= end)
+      void loadReport(key);
+  };
+  document.addEventListener("visibilitychange", catchUp);
+  return () => {
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", catchUp);
+  };
+};
+
 export const watchSqlReports = () => {
   const refresh = (event: Event) => {
     if (event instanceof CustomEvent && event.detail === "skip-reports") return;

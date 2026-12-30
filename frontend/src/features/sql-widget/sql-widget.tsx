@@ -12,9 +12,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WidgetFrame } from "@/features/widget-frame";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import type { WidgetProps } from "@/models/page-definition";
-import { useWidgetResourceView, widgetStateKey } from "@/store";
+import {
+  usePageRecordView,
+  useWidgetResourceView,
+  widgetStateKey,
+} from "@/store";
 
-import { loadReport, mountReport } from "./reports";
+import { loadReport, mountReport, watchReportDate } from "./reports";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
@@ -25,10 +29,17 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
     errorMessage: error,
     loading,
   } = useWidgetResourceView("sql", key);
+  const variables = JSON.stringify(
+    usePageRecordView(pageRead).record?.definition.variables,
+  );
   useEffect(() => mountReport(key), [key]);
   useEffect(() => {
     void loadReport(key);
-  }, [key, config.query, config.display]);
+  }, [key, config.query, config.display, variables]);
+  useEffect(
+    () => (result ? watchReportDate(key, result.today_ends_at) : undefined),
+    [key, result],
+  );
   return (
     <WidgetFrame
       ref={focusTarget}

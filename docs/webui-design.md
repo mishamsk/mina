@@ -265,7 +265,7 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 
 ## Screen Specifications
 
-A SQL widget shows a saved query as a read-only table or trend. Tables keep all returned columns in order and stack labeled values on narrow screens. Trends use the first column as the period and each remaining column as a series, with gaps for missing values. The tooltip moves immediately with the active period. A failed query shows its error and Retry inside the widget.
+A SQL widget shows a saved query as a read-only table or trend. Tables keep all returned columns in order and stack labeled values on narrow screens. Trends use the first column as the period and each remaining column as a series, with gaps for missing values. The tooltip moves immediately with the active period. The result refreshes when the page's variables change and when the server's date does. A failed query or variable shows its error and Retry inside the widget.
 
 Each screen below defines its purpose, layout, behavior, and primary data sources.
 

@@ -104,4 +104,6 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - An unknown id, a variable of another kind, a repeated id or a value of the wrong type is an invalid request that starts `input:`.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable is one that starts with its field, such as `variables[2].sql:`, whichever variable failed first. Blocks that do not need it read normally.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
+- The browser reads a SQL widget again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
+- The browser sends no inputs and does not understand `$(name)` itself: only the server reads variables. No transaction list takes a filter variable.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

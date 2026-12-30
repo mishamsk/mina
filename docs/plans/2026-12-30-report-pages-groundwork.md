@@ -210,10 +210,10 @@ Each task writes the part it makes true, in the same commit. The pull request de
 
 ## Success Criteria
 
-- [ ] On demo data served by `just ui-evidence 18093`, a custom page stored through REST shows one SQL widget that reads `$today`, a list, a row query's figure and a filter table of each universe.
-- [ ] The Transactions filter bar accepts memo and id terms, and the frontend e2e suite covers it.
-- [ ] Every other screen, every saved page without variables and every filter accepted before this pull request behaves as before; Task 1's tests pass unchanged except where a task names a changed refusal.
-- [ ] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered, and the documents say what [Documents](#documents) lists.
+- [x] On demo data served by `just ui-evidence 18093`, a custom page stored through REST shows one SQL widget that reads `$today`, a list, a row query's figure and a filter table of each universe.
+- [x] The Transactions filter bar accepts memo and id terms, and the frontend e2e suite covers it.
+- [x] Every other screen, every saved page without variables and every filter accepted before this pull request behaves as before; Task 1's tests pass unchanged except where a task names a changed refusal.
+- [x] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered, and the documents say what [Documents](#documents) lists.
 - [ ] The pull request description states `UI impact: yes`, attaches 1440x900 screenshots of the Advanced filter bar with memo and id terms and of the acceptance page, and lists every changed ground-truth sentence with its document.
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
 - [ ] The PR owner records the pull request on Kata `mina#qh75` and leaves it open; the implementer does not write to Kata.
@@ -293,7 +293,7 @@ Add the `query` kind in both shapes, the dependency graph on save, ordered resol
 
 Make the SQL widget re-read when its page's variables change and when `today_ends_at` passes. Store the acceptance page on the evidence server through REST; the demo generator does not change. Finish `PROJECT_STATE.md` and the frontend documents.
 
-- [ ] A frontend e2e test stores a page with variables and sees its SQL widget show a value that came through a variable.
-- [ ] The acceptance page of the first success criterion renders on `just ui-evidence 18093`, and both screenshots are captured at 1440x900.
-- [ ] The date refresh is checked once, by hand in a browser or with the e2e browser clock, and described in the pull request; no test waits on real time.
-- [ ] Commit as `feat(pages): refresh SQL widgets on variables and the server's date`.
+- [x] A frontend e2e test stores a page with variables and sees its SQL widget show a value that came through a variable.
+- [x] The acceptance page of the first success criterion renders on `just ui-evidence 18093`, and both screenshots are captured at 1440x900.
+- [x] The date refresh is checked once, by hand in a browser or with the e2e browser clock, and described in the pull request; no test waits on real time.
+- [x] Commit as `feat(pages): refresh SQL widgets on variables and the server's date`.

@@ -284,6 +284,72 @@ test("a saved report shows exact cells and labeled series", async ({
   await deletePage(page, id);
 });
 
+test("a saved report reads its page's variables and follows a change to one", async ({
+  page,
+}) => {
+  const id = "custom_e2e_variables";
+  const reportOf = (group: string) => ({
+    id,
+    title: "Report",
+    variables: [
+      {
+        id: "spend",
+        kind: "query",
+        label: "Spend",
+        columns: { total: "decimal", since: "date" },
+        sql: "SELECT sum(net_spend) AS total, $since AS since FROM records JOIN picked USING (record_id)",
+      },
+      {
+        id: "picked",
+        kind: "filter",
+        label: "Picked",
+        over: "records",
+        expression: "category:$(groups) and initiated>=$(since)",
+      },
+      {
+        id: "groups",
+        kind: "list",
+        label: "Groups",
+        type: "text",
+        values: [group],
+      },
+      {
+        id: "since",
+        kind: "value",
+        label: "Since",
+        type: "date",
+        value: "2020-05-01",
+      },
+    ],
+    widgets: [
+      {
+        id: "report",
+        kind: "sql",
+        config: {
+          display: "table",
+          query:
+            'SELECT (SELECT name FROM unnest($groups) AS t(name)) AS "Group", since AS "Since", total > 0 AS "Spent" FROM spend',
+        },
+      },
+    ],
+  });
+  await putPage(page, reportOf("Food"));
+  await page.goto("/pages/" + id);
+  const report = page.locator('[data-widget-id="report"]');
+  await expect(report.getByRole("cell", { name: "Food" })).toBeVisible();
+  await expect(report.getByRole("cell", { name: "May 1, 2020" })).toBeVisible();
+  await expect(report.getByRole("cell", { name: "true" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Overview", level: 1 }),
+  ).toBeVisible();
+  await putPage(page, reportOf("Housing"));
+  await page.goBack();
+  await expect(report.getByRole("cell", { name: "Housing" })).toBeVisible();
+  await deletePage(page, id);
+});
+
 test("Enter from palette search focuses the chosen page heading", async ({
   page,
 }) => {
