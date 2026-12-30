@@ -261,7 +261,7 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 - The chart displays that ship beyond the report's on one page: sideways and stacked bars, combined, donut, scatter.
 - The input controls with one invalid entry, beside a big number they drive.
 - A flow report narrowed by a filter beside a list that names one.
-- Overview's flow report, whose axis text changes.
+- Overview's flow report, whose axis reads compact amounts in mono.
 - The four printed sheets, as images of the PDF.
 
 ## Success Criteria
@@ -269,7 +269,7 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 - [ ] `just report-demo 18094` serves the demo household with five more years of history up to today, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
 - [ ] That page passes the print acceptance in [Print](#print).
 - [ ] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered or was dropped by the PR owner, and the documents say what [Documents](#documents) lists.
-- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, the filled hover band on the flow report and the shared tooltip on the trend.
+- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend.
 - [ ] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks the two beyond the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
 - [ ] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.
@@ -285,7 +285,7 @@ Add the format enum and `formats` on the SQL widget, where it holds for table co
 
 - [x] A stored table shows columns by their formats, with the design's edge cases right: 999,950 reads `$1.0M`, a negative reads with a true minus before the symbol, and an exact amount keeps its marker. One frontend e2e test shows such a table.
 - [x] An unknown format is refused on save by field. A format on a column the query does not return, or on a type it does not take, is refused by the read.
-- [x] The flow report and the trend look as before except for mono axis text, the 30% grid and the filled hover band of the approved look, and neither keeps a palette or legend of its own.
+- [x] The flow report and the trend look as before except for mono axis text, compact amounts on the flow report's axis, the 30% grid and the filled hover band of the approved look, and neither keeps a palette or legend of its own.
 - [x] Commit as `feat(pages): formats for report figures and one chart ground`.
 
 ### Task 2: Bar display

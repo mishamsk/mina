@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatDecimalAmount } from "@/features/ledger";
+import { seriesFormat } from "@/features/page-figures";
 import {
   anchorDateFromPeriod,
   FlowWindowControl,
@@ -59,9 +60,6 @@ type ChartDatum = Record<string, number | string | null> & {
 
 const formatUSDAmount = (amount: string, positiveSign = false): string =>
   `≈ ${formatDecimalAmount(amount, "USD", { positiveSign })}`;
-
-const formatUSDAxisTick = (amount: string, positiveSign = false): string =>
-  `${formatUSDAmount(amount, positiveSign)} USD`;
 
 const USDValue = ({
   amount,
@@ -724,9 +722,7 @@ const FlowChart = ({
           <YAxis
             tickLine={false}
             axisLine={false}
-            tickFormatter={(value) =>
-              formatUSDAxisTick(String(value), signedValues)
-            }
+            tickFormatter={seriesFormat("usd").axis}
             width="auto"
           />
           <ChartTooltip
