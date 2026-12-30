@@ -176,7 +176,7 @@ func (s *DataAggregateStore) adjustComponents(ctx context.Context, tables aggreg
 		baseMonth = civilDateArg(*adjustment.BaseMonth)
 	}
 	uncovered := `CREATE TEMP TABLE ` + tables.uncoveredMonths + ` AS
-WITH ` + inflationIndexCTE(s.db) + `
+WITH ` + inflationIndexCTE(s.db, "?", "?") + `
 SELECT CAST(report_month.month_start AS DATE) AS month_start
 FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 MONTH) report_month(month_start)
 LEFT JOIN inflation_index ON inflation_index.month = CAST(report_month.month_start AS DATE)
@@ -198,7 +198,7 @@ WHERE inflation_index.month IS NULL OR NOT EXISTS (SELECT 1 FROM inflation_index
 	) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8))`
 	}
 	statement := `CREATE TEMP TABLE ` + tables.economicComponents + ` AS
-WITH ` + inflationIndexCTE(s.db) + `,
+WITH ` + inflationIndexCTE(s.db, "?", "?") + `,
 base AS (
 	SELECT CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS base_scaled FROM inflation_index WHERE month = CAST(? AS DATE)
 ), record_index AS (
@@ -275,6 +275,10 @@ func flowCategoryPredicate(ids []int64) string {
 	return "jr.category_id IN (" + placeholders(len(ids)) + ")"
 }
 
+// contributionUSD is what a flow record jr contributes to net spend, and in reverse to net income: the record's own
+// amount gives the sign and its absolute stored USD amount the size, so an unconverted record contributes NULL.
+const contributionUSD = "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
+
 func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, matchedTransactions string) (string, []any) {
 	recordTable := s.db.accountingName("journal_record")
 	categoryTable := s.db.accountingName("category")
@@ -304,18 +308,17 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		args = append(args, int64Args(ids)...)
 	}
 
-	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"
-	barAmount := "-(" + signedAmountUSD + ")"
+	barAmount := "-(" + contributionUSD + ")"
 	coreAmount := barAmount
 	switch query.Configuration.CoreMetric {
 	case dataaggregates.CoreMetricNetSpend:
 		barGroup = "'net'"
-		barAmount = signedAmountUSD
-		coreAmount = signedAmountUSD
+		barAmount = contributionUSD
+		coreAmount = contributionUSD
 	case dataaggregates.CoreMetricNetIncome:
 		barGroup = "'net'"
-		barAmount = "-(" + signedAmountUSD + ")"
+		barAmount = "-(" + contributionUSD + ")"
 		coreAmount = barAmount
 	}
 	return `SELECT

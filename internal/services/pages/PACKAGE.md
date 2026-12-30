@@ -8,7 +8,7 @@
 
 - Page reads and full validation check SQL configuration only. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup, with a two-second cancellation timer starting at admission.
 - [Report pages](../../../docs/report-pages.md) owns variables and names in SQL. One clock reading per block read supplies `today`, relative filter dates and the date fields of the answer.
-- Every reserved name of page SQL is a reserved variable ID, so a page cannot hide an accounting table. `SQLTables` is the one list of those tables.
+- Every reserved name of page SQL is a reserved variable ID, so a page cannot hide an accounting table. `SQLTables` is the one list of those tables, `ReservedTables` of Mina's own.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.

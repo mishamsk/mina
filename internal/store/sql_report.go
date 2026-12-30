@@ -35,13 +35,23 @@ func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) 
 	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY"); err != nil {
 		return result, err
 	}
-	final, err := s.checkedReport(ctx, conn, q, names)
+	if _, err = conn.ExecContext(ctx, quantileMacros); err != nil {
+		return result, err
+	}
+	final, used, err := s.checkedReport(ctx, conn, q, names)
 	if err != nil {
 		return result, err
 	}
-	args := make([]any, 0, len(names))
+	var args []any
+	if used[pages.CPITable] {
+		if args, err = s.cpiArgs(ctx, conn); err != nil {
+			return result, err
+		}
+	}
 	for id, name := range names {
-		args = append(args, sql.Named(id, reportArg(name.Value)))
+		if used[id] {
+			args = append(args, sql.Named(id, reportArg(name.Value)))
+		}
 	}
 	rows, err := conn.QueryContext(ctx, final, args...)
 	if err != nil {

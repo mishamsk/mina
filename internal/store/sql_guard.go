@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -44,23 +44,25 @@ func parseReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) 
 
 // CheckSQL checks syntax, source permissions and the page's names without binding to live data.
 func (s *PageStore) CheckSQL(ctx context.Context, q string, names pages.SQLNames) error {
-	_, err := s.checkedReport(ctx, s.db.query(), q, names)
+	_, _, err := s.checkedReport(ctx, s.db.query(), q, names)
 	return err
 }
 
-func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNames) (string, error) {
+// checkedReport returns the statement to run and the names it uses.
+func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNames) (string, map[string]bool, error) {
 	tree, err := parseReport(ctx, db, q)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	scope := reportScope{tables: map[string]bool{}, names: names}
-	for _, name := range pages.SQLTables {
+	scope := reportScope{tables: map[string]bool{}, names: names, used: map[string]bool{}}
+	for _, name := range slices.Concat(pages.SQLTables, pages.ReservedTables) {
 		scope.tables[name] = true
 	}
 	if err := checkTree(tree, scope, nil); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return s.wrapReport(ctx, db, q, tree)
+	final, err := s.wrapReport(ctx, db, q, tree, scope.used)
+	return final, scope.used, err
 }
 
 var simpleName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
@@ -83,9 +85,11 @@ func reportName(name string) string {
 }
 
 // reportScope is what one level of a query may read: tables and enclosing CTEs by folded name, and the page's names.
+// used collects the tables and $ names of the whole query.
 type reportScope struct {
 	tables map[string]bool
 	names  pages.SQLNames
+	used   map[string]bool
 }
 
 // Walk every child, including expressions inside unused CTEs and table functions. parent is the enclosing node.
@@ -110,6 +114,9 @@ func checkTree(value any, scope reportScope, parent sqlNode) error {
 					return err
 				}
 				name := reportName(entry["key"].(string))
+				if slices.Contains(pages.ReservedTables, name) {
+					return pages.QueryError("CTE " + name + " has the name of a reserved table; rename the CTE")
+				}
 				if _, declared := scope.names[name]; declared && name != pages.TodayName {
 					return pages.QueryError("CTE " + name + " has the name of a page variable; rename the CTE")
 				}
@@ -154,7 +161,14 @@ func checkConstruct(n sqlNode, kind string, scope reportScope, parent sqlNode) e
 			"coalesce", "nullif", "lower", "upper", "trim", "length", "substr", "starts_with", "split_part",
 			"current_date", "date_trunc", "date_part", "year", "month", "day", "strftime", "list_contains",
 			"to_years", "to_quarters", "to_months", "to_weeks", "to_days", "to_hours", "to_minutes", "to_seconds", "to_milliseconds", "to_microseconds", "trunc",
-			"abs", "round", "count", "count_star", "sum", "avg", "min", "max", "row_number", "rank", "dense_rank", "lag", "lead":
+			"abs", "round", "count", "count_star", "sum", "avg", "min", "max", "row_number", "rank", "dense_rank", "lag", "lead",
+			"string_agg", "greatest", "least", "date_diff":
+			return nil
+		case "median", "quantile_cont":
+			orders, _ := n["order_bys"].(sqlNode)
+			if sorted, _ := orders["orders"].([]any); n["class"] != "FUNCTION" || n["filter"] != nil || n["distinct"] == true || len(sorted) > 0 {
+				return pages.QueryError(name + " takes no OVER, FILTER, DISTINCT or ORDER BY; pick its rows in a subquery")
+			}
 			return nil
 		}
 		return refused("function", name)
@@ -165,14 +179,18 @@ func checkConstruct(n sqlNode, kind string, scope reportScope, parent sqlNode) e
 		if n["catalog_name"] != "" || n["schema_name"] != "" || n["at_clause"] != nil {
 			return refused("source", name)
 		}
-		if folded := reportName(name); !scope.tables[folded] {
+		folded := reportName(name)
+		if !scope.tables[folded] {
 			if _, declared := scope.names[folded]; declared {
 				return pages.QueryError(folded + " is not a table; read it as $" + folded)
 			}
 			return refused("source", name)
 		}
+		scope.used[folded] = true
 	case "VALUE_PARAMETER":
-		return checkParameter(n["identifier"].(string), scope.names, parent)
+		id := n["identifier"].(string)
+		scope.used[id] = true
+		return checkParameter(id, scope.names, parent)
 	case "STRUCT_EXTRACT", "ARRAY_EXTRACT":
 		if child, ok := n["children"].([]any)[0].(sqlNode); ok && child["type"] == "VALUE_PARAMETER" {
 			return pages.QueryError("a $ name has no fields or elements; read a figure from the table of its variable and a list with list_contains or unnest")
@@ -233,12 +251,8 @@ func castsToDecimal(n sqlNode) bool {
 
 // Compare against a store-only template with the checked subtree substituted.
 // Byte offsets and the statement's parameter list are the only parser metadata changed by embedding.
-func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inner sqlNode) (string, error) {
-	sources := make([]string, len(pages.SQLTables))
-	for i, name := range pages.SQLTables {
-		sources[i] = fmt.Sprintf(`"%s" AS (SELECT * FROM %s)`, name, s.db.accountingName(name))
-	}
-	prefix := "WITH " + strings.Join(sources, ",") + " SELECT * FROM (\n"
+func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inner sqlNode, used map[string]bool) (string, error) {
+	prefix := "WITH " + s.reportSources(used) + " SELECT * FROM (\n"
 	suffix := "\n) AS report"
 	expected, err := parseReport(ctx, db, prefix+"SELECT 1"+suffix)
 	if err != nil {

@@ -1,0 +1,97 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/mishamsk/mina/internal/services/inflation"
+	"github.com/mishamsk/mina/internal/services/pages"
+)
+
+// ownArg starts every name Mina itself binds into page SQL. database/sql wants a letter first and DuckDB ignores ASCII
+// case, so only a letter outside ASCII stays clear of every page variable ID.
+const (
+	ownArg       = "ø"
+	cpiSourceArg = ownArg + "cpi_source"
+	cpiSeriesArg = ownArg + "cpi_series"
+)
+
+// reportSources renders the WITH entries that give page SQL its tables: every accounting table, and the reserved
+// tables the query names.
+func (s *PageStore) reportSources(used map[string]bool) string {
+	sources := make([]string, 0, len(pages.SQLTables)+len(pages.ReservedTables))
+	for _, name := range pages.SQLTables {
+		sources = append(sources, fmt.Sprintf(`"%s" AS (SELECT * FROM %s)`, name, s.db.accountingName(name)))
+	}
+	if used[pages.RecordsTable] {
+		sources = append(sources, pages.RecordsTable+` AS (`+recordsTable(s.db)+`)`)
+	}
+	if used[pages.CPITable] {
+		sources = append(sources, pages.CPITable+` AS (WITH `+inflationIndexCTE(s.db, "$"+cpiSourceArg, "$"+cpiSeriesArg)+`
+SELECT month, index_value, kind FROM inflation_index)`)
+	}
+	return strings.Join(sources, ",\n")
+}
+
+// recordsTable is every active record of every active transaction with its names, role and contributions.
+func recordsTable(db *AppDB) string {
+	return `WITH classified AS (
+	SELECT
+		jr.*, tx.initiated_date, a.fqn AS account, c.fqn AS category, m.name AS member,
+		` + recordRoleExpression(db) + ` AS role,
+		` + contributionUSD + ` AS contribution
+	FROM ` + db.accountingName("journal_record") + ` jr
+	JOIN ` + db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
+	JOIN ` + db.accountingName("account") + ` a ON a.account_id = jr.account_id
+	LEFT JOIN ` + db.accountingName("category") + ` c ON c.category_id = jr.category_id
+	LEFT JOIN ` + db.accountingName("member") + ` m ON m.member_id = jr.member_id
+	WHERE jr.tombstoned_at IS NULL
+	  AND tx.tombstoned_at IS NULL
+	  AND tx.lifecycle_status = CAST('ACTIVE' AS ` + db.accountingName("transaction_lifecycle_status") + `)
+), tagged AS (
+	SELECT record_id, unnest(tag_ids) AS tag_id, generate_subscripts(tag_ids, 1) AS ordinal FROM classified
+), tag_names AS (
+	SELECT tagged.record_id, list(tag.fqn ORDER BY tagged.ordinal) AS tags
+	FROM tagged JOIN ` + db.accountingName("tag") + ` tag ON tag.tag_id = tagged.tag_id
+	GROUP BY tagged.record_id
+)
+SELECT
+	record_id, transaction_id, initiated_date AS date, role, account_id, account, category_id, category,
+	member_id, member, tag_ids, COALESCE(tag_names.tags, CAST([] AS VARCHAR[])) AS tags, memo, currency, amount, amount_usd,
+	CASE WHEN role IN ('expense', 'refund') THEN CAST(contribution AS DECIMAL(18,8)) END AS net_spend,
+	CASE WHEN role IN ('income', 'clawback') THEN CAST(-contribution AS DECIMAL(18,8)) END AS net_income
+FROM classified LEFT JOIN tag_names USING (record_id)`
+}
+
+// cpiArgs binds the household's chosen index; without one the series matches nothing and cpi is empty.
+func (s *PageStore) cpiArgs(ctx context.Context, db sqlQueryer) ([]any, error) {
+	record, err := readHouseholdConfig(ctx, s.db, db, inflation.SectionName)
+	if err != nil {
+		return nil, err
+	}
+	choice, err := inflation.ParseChoice(record.Value)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", inflation.SectionName, err)
+	}
+	return []any{sql.Named(cpiSourceArg, choice.Source), sql.Named(cpiSeriesArg, inflation.SeriesID(choice.Area))}, nil
+}
+
+// quantileMacros replace DuckDB's median and quantile_cont, which interpolate in floating point and truncate, for one
+// transaction: rolling it back drops them. Values and positions are integers scaled by 10^8, so the interpolation is
+// exact until its one half-even rounding.
+const quantileMacros = `
+CREATE TEMP MACRO _sorted(v) AS list_sort(list(CAST(CAST(v AS DECIMAL(18,8)) * 100000000::HUGEINT AS HUGEINT)) FILTER (WHERE v IS NOT NULL));
+CREATE TEMP MACRO _place(q, items) AS
+	CASE WHEN q BETWEEN 0 AND 1 THEN CAST(CAST(q AS DECIMAL(9,8)) * 100000000 AS BIGINT) * (items - 1)
+	ELSE error('quantile must be between 0 and 1') END;
+CREATE TEMP MACRO _interpolate(items, place) AS
+	items[place // 100000000 + 1] * (100000000 - place % 100000000)
+	+ COALESCE(items[place // 100000000 + 2] * (place % 100000000), 0);
+CREATE TEMP MACRO _half_even(numerator) AS CAST((numerator // 100000000 + CASE
+	WHEN abs(numerator % 100000000) * 2 > 100000000
+		OR (abs(numerator % 100000000) * 2 = 100000000 AND abs(numerator // 100000000) % 2 = 1) THEN sign(numerator)
+	ELSE 0 END) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8));
+CREATE TEMP MACRO quantile_cont(v, q) AS _half_even(_interpolate(_sorted(v), _place(q, len(_sorted(v)))));
+CREATE TEMP MACRO median(v) AS quantile_cont(v, 0.5);`

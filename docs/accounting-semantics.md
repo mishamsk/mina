@@ -165,6 +165,17 @@ Only `expense`, `refund`, `income`, and `clawback` roles are reportable as spend
 
 `balance` covers both the funding side of a purchase and the legs of a transfer. Mina does not try to say which a given record is: a `-100.00` card record that funds `60.00` of spending and lends `40.00` to a friend is one record with one role, and the transaction shapes below report that both things happened.
 
+### Contributions
+
+One rule says what a record adds to a sum in USD, wherever Mina sums records:
+
+- The sign comes from the record's own amount and the size from its absolute stored USD amount. Mina accepts a stored USD amount whose sign differs from the record's own; that sign never counts here.
+- **Net spend** adds `expense` and `refund` records with that sign, so refunds reduce it.
+- **Net income** adds `income` and `clawback` records with the sign reversed, so clawbacks reduce it.
+- **Net flow** is net income less net spend.
+- A record of any other role adds to none of them.
+- A record without a stored USD amount contributes nothing. A report counts it as unconverted.
+
 ## Transaction Shapes
 
 A shape answers "is this kind of activity present in this transaction." Each is an independent test for the presence of a record role, so shapes never need a precedence table and any combination is legal.

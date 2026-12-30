@@ -17,7 +17,7 @@ A page declares named variables once, and its SQL reads them by name. This docum
 
 ## Names in Page SQL
 
-Page SQL is one read-only `SELECT` over the accounting tables. Values reach it as bound parameters, never as text.
+Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserved tables](#reserved-tables). Values reach it as bound parameters, never as text.
 
 | To read | Write | Type |
 | --- | --- | --- |
@@ -29,10 +29,30 @@ Page SQL is one read-only `SELECT` over the accounting tables. Values reach it a
 
 - A decimal is refused outside exactly that cast, because an uncast one computes wrong numbers.
 - Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
-- A CTE cannot take the id of a page variable. It may take the name of an accounting table, which it then hides.
+- A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
 - `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
 - An unnested empty list has no element type: cast its column, as in `lower(CAST(path AS VARCHAR))`, before a text function.
 - `$today` is the page's date. `current_date` is the database's own clock.
+
+## Reserved Tables
+
+- `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `sum(net_spend)` is what a flow report shows. Net flow is `sum(net_income) - sum(net_spend)`, with each sum in `coalesce(…, 0)`.
+- Each is NULL when the record's role does not count or it has no stored USD amount. Unconverted records are those with `amount_usd IS NULL`.
+- `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
+
+| Table | Columns |
+| --- | --- |
+| `records` | `record_id`, `transaction_id`, `date` (the initiated date), `role`, `account_id`, `account`, `category_id`, `category`, `member_id`, `member`, `tag_ids`, `tags`, `memo`, `currency`, `amount`, `amount_usd`, `net_spend`, `net_income` |
+| `cpi` | `month` (its first day), `index_value`, `kind` |
+
+- `account`, `category` and `tags` are FQNs and `member` is a name. `tags` and `tag_ids` are lists in the same order: `list_contains(tags, 'Trips:Coast')`.
+
+## Functions
+
+- The refusal of a query names any function page SQL does not take. `string_agg`, `greatest`, `least` and `date_diff` are among those it takes.
+- `median(x)` and `quantile_cont(x, q)` are exact for amounts: they interpolate between the two neighbouring values and round half-even once to 8 decimals. NULLs are ignored and no rows give NULL. They are plain aggregates without `OVER`, `FILTER`, `DISTINCT` or `ORDER BY`.
+- `avg` and `/` compute in floating point: cast their result to `DECIMAL(18,8)`.
 
 ## Reading a Block
 

@@ -593,7 +593,7 @@ func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.F
 	return `EXISTS (
 		WITH classified AS (
 			SELECT jr.transaction_id, jr.currency, jr.amount, jr.amount_usd, a.account_type,
-				` + s.recordRoleExpression() + ` AS role
+				` + recordRoleExpression(s.db) + ` AS role
 			FROM ` + s.db.accountingName("journal_record") + ` jr
 			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 			LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
@@ -719,7 +719,7 @@ func (s *TransactionStore) transactionFilterEnumCondition(term *transactions.Fil
 		return s.transactionListShapeCondition(transactions.TransactionShapeType(term.Value))
 	default:
 		*args = append(*args, term.Value)
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = ?")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = ?")
 	}
 }
 
@@ -735,9 +735,10 @@ func (s *TransactionStore) transactionListSemanticRecordExists(condition string)
 )`
 }
 
-func (s *TransactionStore) recordRoleExpression() string {
-	accountType := s.db.accountingName("account_type")
-	intentType := s.db.accountingName("category_economic_intent")
+// recordRoleExpression is the one record-role definition, over a record jr with its account a and optional category c.
+func recordRoleExpression(db *AppDB) string {
+	accountType := db.accountingName("account_type")
+	intentType := db.accountingName("category_economic_intent")
 
 	return `CASE
 	WHEN a.account_type = CAST('FLOW' AS ` + accountType + `)
@@ -766,21 +767,21 @@ END`
 func (s *TransactionStore) transactionListShapeCondition(shape transactions.TransactionShapeType) string {
 	switch shape {
 	case transactions.TransactionShapeSpend:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'expense'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'expense'")
 	case transactions.TransactionShapeRefund:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'refund'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'refund'")
 	case transactions.TransactionShapeIncome:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'income'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'income'")
 	case transactions.TransactionShapeClawback:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'clawback'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'clawback'")
 	case transactions.TransactionShapeAdjustment:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'adjustment'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'adjustment'")
 	case transactions.TransactionShapeExchange:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'exchange'")
+		return s.transactionListSemanticRecordExists(recordRoleExpression(s.db) + " = 'exchange'")
 	case transactions.TransactionShapeTransfer:
-		return "(" + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'balance' AND jr.amount > 0") +
-			" AND " + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'balance' AND jr.amount < 0") +
-			" AND NOT " + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'exchange'") + ")"
+		return "(" + s.transactionListSemanticRecordExists(recordRoleExpression(s.db)+" = 'balance' AND jr.amount > 0") +
+			" AND " + s.transactionListSemanticRecordExists(recordRoleExpression(s.db)+" = 'balance' AND jr.amount < 0") +
+			" AND NOT " + s.transactionListSemanticRecordExists(recordRoleExpression(s.db)+" = 'exchange'") + ")"
 	default:
 		return "FALSE"
 	}
@@ -817,7 +818,7 @@ FROM (
 			COALESCE(bool_or(role = 'adjustment'), false) AS has_adjustment,
 			COALESCE(bool_or(role = 'exchange'), false) AS has_exchange
 		FROM (
-			SELECT ` + s.recordRoleExpression() + ` AS role
+			SELECT ` + recordRoleExpression(s.db) + ` AS role
 			FROM ` + s.db.accountingName("journal_record") + ` jr
 			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 			LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
@@ -1133,7 +1134,7 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 		args = append(args, enumValue(*opts.ReconciliationStatus))
 	}
 	if opts.RecordRole != nil {
-		whereQuery += " AND " + s.recordRoleExpression() + " = ?"
+		whereQuery += " AND " + recordRoleExpression(s.db) + " = ?"
 		args = append(args, string(*opts.RecordRole))
 	}
 	if opts.AmountMin != nil {

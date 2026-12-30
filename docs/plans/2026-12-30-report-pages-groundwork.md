@@ -70,7 +70,7 @@ A reference is `$(name)`, or `$(query.figure)` for a row query's figure; `$(toda
 - A reference is the whole value: no interval, currency suffix, offset or quoting around it, and no other field takes one.
 - An element on an entity field is a path: it matches the active entity at that path and every active entity under it. A member element matches that name exactly. A list matches when any element does.
 - An empty list matches nothing and its negation everything. A missing figure fails the plain term, so its negation passes.
-- Each reference reaches DuckDB as one value bound by name and cast in Mina's SQL to its declared type; a list is one bound list. The compiled filter's own literals bind by name too, under names that start with an underscore, which no variable id can.
+- Each reference reaches DuckDB as one value bound by name and cast in Mina's SQL to its declared type; a list is one bound list. The compiled filter's own literals bind by name too, under names that start with `ø`, a letter no variable id can hold: `database/sql` refuses a name that does not start with a letter, and DuckDB ignores ASCII case.
 - The parser asks an injected resolver for each name and gets its kind and type, or that it is unknown. Parsing without a resolver (the Transactions list and widget `filter` configuration in this pull request) rejects a reference as an invalid request.
 - A reference counts toward the expression's length and term limits.
 
@@ -247,12 +247,12 @@ Add `variables` with the `value` and `list` kinds, `$today` and `$id` in SQL wid
 
 Add the two reserved tables, the admitted functions and the reserved CTE names. Extract the contribution rule into one store definition that flow reports and `records` both use. Deliver `median` and `quantile_cont` by Mina's rule; the mechanism is yours.
 
-- [ ] On one invented ledger with a refund, a clawback, a stored USD amount whose sign differs from the native one, an unconverted record, and an expected and a cancelled transaction, `sum(net_spend)` and `sum(net_income)` over `records` equal the flow report's net spend and net income for the same months, and flow-report answers are unchanged.
-- [ ] `cpi` equals the index read for a chosen index and is empty without one.
-- [ ] The four functions work; `median` and `quantile_cont` are exact for an even count that needs half-even rounding and for amounts beyond 2^53 hundred-millionths.
-- [ ] A CTE named `records` or `cpi` is refused by name, in a widget query and in an unused CTE alike; a CTE named for an accounting table still works.
-- [ ] If Mina-computed `median` and `quantile_cont` cannot be made to hold on Mina's connections, leave both refused, finish the rest of the task and ask the PR owner.
-- [ ] Commit as `feat(pages): add records, cpi and more functions to page SQL`.
+- [x] On one invented ledger with a refund, a clawback, a stored USD amount whose sign differs from the native one, an unconverted record, and an expected and a cancelled transaction, `sum(net_spend)` and `sum(net_income)` over `records` equal the flow report's net spend and net income for the same months, and flow-report answers are unchanged.
+- [x] `cpi` equals the index read for a chosen index and is empty without one.
+- [x] The four functions work; `median` and `quantile_cont` are exact for an even count that needs half-even rounding and for amounts beyond 2^53 hundred-millionths.
+- [x] A CTE named `records` or `cpi` is refused by name, in a widget query and in an unused CTE alike; a CTE named for an accounting table still works.
+- [x] If Mina-computed `median` and `quantile_cont` cannot be made to hold on Mina's connections, leave both refused, finish the rest of the task and ask the PR owner.
+- [x] Commit as `feat(pages): add records, cpi and more functions to page SQL`.
 
 ### Task 4: Memo and id terms
 

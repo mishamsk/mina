@@ -41,13 +41,13 @@ VALUES (?, ?, 1) ON CONFLICT (section) DO NOTHING`, record.Section, string(recor
 
 // Get reads one stored section document.
 func (s *HouseholdConfigStore) Get(ctx context.Context, section string) (householdconfig.Record, error) {
-	return readHouseholdConfig(ctx, s.db, section)
+	return readHouseholdConfig(ctx, s.db, s.db.query(), section)
 }
 
-func readHouseholdConfig(ctx context.Context, db *AppDB, section string) (householdconfig.Record, error) {
+func readHouseholdConfig(ctx context.Context, db *AppDB, query sqlQueryer, section string) (householdconfig.Record, error) {
 	var record householdconfig.Record
 	var value string
-	err := db.query().QueryRowContext(ctx,
+	err := query.QueryRowContext(ctx,
 		`SELECT section, CAST(value AS VARCHAR), revision FROM `+db.accountingName("household_config")+` WHERE section = ?`, section,
 	).Scan(&record.Section, &value, &record.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -85,7 +85,7 @@ func (s *HouseholdConfigStore) Snapshot(ctx context.Context) ([]householdconfig.
 func (s *HouseholdConfigStore) Replace(ctx context.Context, section string, revision int64, value json.RawMessage) (householdconfig.Record, error) {
 	var updated householdconfig.Record
 	err := s.db.WithTx(ctx, nil, func(tx *AppDB) error {
-		current, err := readHouseholdConfig(ctx, tx, section)
+		current, err := readHouseholdConfig(ctx, tx, tx.query(), section)
 		if err != nil {
 			return err
 		}
@@ -103,7 +103,7 @@ WHERE section = ?`, string(value), section)
 		if err != nil {
 			return err
 		}
-		updated, err = readHouseholdConfig(ctx, tx, section)
+		updated, err = readHouseholdConfig(ctx, tx, tx.query(), section)
 		return err
 	})
 	if isDuckDBTransactionConflictError(err) {

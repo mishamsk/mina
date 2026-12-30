@@ -14,6 +14,15 @@ import (
 // SQLTables are the accounting tables page SQL reads by bare name.
 var SQLTables = strings.Fields("account category tag member transaction journal_record record_link budget credit_limit_history exchange_rate inflation_index_observation transaction_template transaction_template_record recurring_definition recurring_definition_record")
 
+// The tables Mina adds to page SQL: records with their contributions, and the household's price index.
+const (
+	RecordsTable = "records"
+	CPITable     = "cpi"
+)
+
+// ReservedTables are Mina's own page SQL tables, which no CTE may replace.
+var ReservedTables = []string{RecordsTable, CPITable}
+
 const (
 	variableValue = "value"
 	variableList  = "list"
@@ -22,7 +31,7 @@ const (
 	TodayName = "today"
 )
 
-var reservedVariableIDs = slices.Concat([]string{TodayName, "records", "cpi"}, SQLTables)
+var reservedVariableIDs = slices.Concat([]string{TodayName}, ReservedTables, SQLTables)
 
 // ValueType is the declared type of a value or of a list's elements.
 type ValueType string
