@@ -22,8 +22,10 @@ Mina learns that Plaid exists without yet connecting a bank. It reads the two Pl
 - `internal/httpapi/api_audit.go` records request and response JSON for every operation that is not a GET. Only `previewSQLWidget` records neither, through a comparison inside the middleware.
 - The API's error codes are a closed list; `conflict` is the one that carries a refusal with its reason.
 - `docker/compose.yaml` passes a fixed list of variables to the `mina` service and binds the config directory.
+- `scripts/docker-service-test.sh` hands Compose the caller's environment apart from the variables it sets itself, and on any failure prints the whole container inspection, environment included.
+- `cmd/mina/cli_smoke_test.go` gives scripts `mcpcall` and `mcplist`.
 - `frontend/src/pages/status-page.tsx` holds the only tab strip, with a URL-owned `tab` and inline class strings. `frontend/src/features/settings` renders the settings read as one view.
-- `just ui-evidence` and the browser tests serve `--demo` only.
+- `just ui-evidence` serves `--demo` only. The browser tests seed one template with `--demo`, then give each test an ordinary `serve` on a copy of it with every `MINA_*` variable cleared, so a browser test sees Plaid as not configured.
 - `github.com/plaid/plaid-go` is not in `go.mod`.
 
 ## Behavior
@@ -47,20 +49,22 @@ Provider configuration:
 - Services own the contract. A provider declares its id and the one document version it knows, and loads. A load answers absent, the document, or unreadable with a reason, and the version check lives once, with the contract. The provider layer implements it on the filesystem, and runtime gives the provider a store bound to its own file.
 - The contract is shaped so that save is one more method with one implementation, and no caller of load changes.
 - The file carries its version and the whole Plaid document of `docs/plaid.md#provider-configuration`: the household id, and for each connection the handle, access token, Item id, institution id and name, environment, client-id digest, and bank accounts with Plaid's account id, name, last digits, type, subtype, and mapping.
+- Reading is strict: a field the document does not declare, or a connection without its handle, access token, or Item id, makes the whole file unreadable. A file that is only partly understood is never taken for an empty one.
 - A connection counts only when its environment is the running one and its digest is the running client id's. Any other is kept in the file and left out of status and refresh.
 - It is read once, when the app is composed. Nothing in this pull request writes, creates, renames, or removes it.
 
 Status and connections, the read operation:
 
 - It answers the state with its reason, whether each key is set, the provider's host settings as the settings read represents them and from the same startup snapshot, and the connections.
-- A connection shows its handle, the bank's name, health as not checked yet, healthy, or needs repair, the consent expiry and whether it falls within 30 days of Mina's clock, the last error with its time, and its bank accounts.
+- A connection shows its handle, the bank's name, health as not checked yet, healthy, or needs repair with why, the consent expiry and whether it falls within 30 days of Mina's clock, the last error with its time, and its bank accounts.
 - A bank account shows the bank's name for it, last digits, type, subtype, its mapping as stored (undecided, do not import, or the Mina account id with the first day), and the bank's balance with its currency and the time Mina read it.
 - It never returns a key, the access token, Plaid's Item, institution, or account ids, the household id, or the digest.
 
 Refresh:
 
 - For each connection that counts, refresh calls `/item/get`. A healthy connection is then asked `/accounts/get`; one that needs repair is not.
-- An Item error that asks for a new sign-in, whether Plaid reports it inside the Item or as the call's error, means needs repair. So does an Item that Plaid no longer knows.
+- An Item error that asks for a new sign-in, whether Plaid reports it inside the Item or as the call's error, means needs repair. So does an Item that Plaid no longer knows. The two reasons are kept apart, because a repair cannot bring back an Item that is gone.
+- Each Plaid call has its own short timeout inside the request's deadline, so one call without an answer leaves time for the connections after it.
 - The consent expiry is `consent_expiration_time`.
 - A bank account's balance is `balances.current`, matched by Plaid's account id to the accounts provider configuration holds; accounts it does not hold are ignored. The balance is kept in Mina's sign convention, so what is owed on credit and loan accounts is negative. There is no figure when Plaid gives none or only an unofficial currency code.
 - An institution error is bank unavailable. Keys that Plaid rejects are not configured. A rate limit, a Plaid outage, no answer, and every other error are try later. The error is kept as that connection's last error with its time and cleared by its next successful refresh; the other connections are still refreshed, and nothing is retried.
@@ -80,7 +84,8 @@ Settings tabs:
 
 - Settings has a URL-owned `tab`: Mina first and the default, then Plaid. An unknown value shows Mina, and switching keeps every other parameter of the address.
 - The Mina tab is today's settings view, unchanged.
-- The Plaid tab shows the provider's host settings, read-only with the same source indicators as the Mina tab, and one of: configured; which key is missing and that keys are set in the environment of the Mina process; why provider configuration cannot be read; or that Plaid is not contacted in demo.
+- The Plaid tab shows the provider's host settings, read-only with the same source indicators as the Mina tab, above one of: configured; why provider configuration cannot be read; or that Plaid is not contacted in demo.
+- Without both keys the tab shows no settings, only which key is missing and that keys are set in the environment of the Mina process.
 - It has no actions and no connection blocks. Its status lives in memory for the open tab and is never written to IndexedDB, `localStorage`, or `sessionStorage`.
 
 ## Decisions
@@ -112,11 +117,11 @@ Settings tabs:
 
 ## Constraints
 
-- No migration, no write to the accounting database, and no write to provider configuration.
+- No migration and no write to provider configuration. Nothing of a provider is written to the accounting database; a refresh leaves only its metadata audit entry there.
 - Nothing from the list above is built here. Refresh does not grow toward repair, loading, or re-reading a connection's account list.
 - `VISION.md`, `SCOPE.md`, `docs/architecture.md`, and `docs/plans/completed/` do not change. The design documents listed under Evidence do not change either: where the code cannot follow one, stop and report it to the PR owner with the evidence and a proposed adjustment.
 - The real SDK and the real adapter run in every test. Only the HTTP client is replaced; there is no stand-in provider above the adapter, and no failure is injected except as a scripted Plaid answer.
-- No test, script, or recipe contacts Plaid or needs real keys. Keys in tests, scripts, and screenshots are made up.
+- No test, script, or recipe contacts Plaid, needs real keys, or passes on a Plaid variable from the caller's environment. Keys in tests, scripts, and screenshots are made up.
 - Never print the environment or any `MINA_*` value, never open `.env` or `.envrc` files, and never use a deployed Mina or real household data.
 - Mina is local, household scale, and one process: no retries, no backoff, no caching layer, and no handling or test for a failure that cannot realistically happen there. One place validates each thing.
 - Tests stay inside the four classes of `docs/TESTING.md`. App-test fixtures use fixed handles, ids, and times.
@@ -152,7 +157,8 @@ Everything in Behavior except Refresh and the Settings tabs. No Plaid SDK yet: t
 - Add the read operation to `api/openapi.yaml` and `api/client-surfaces.yaml`, and regenerate with `just openapi` and `just frontend-openapi`.
 - Harness: clear both Plaid keys around every client; an option that sets made-up keys for composition only; an option that places a prepared provider configuration in the client's config directory; a way for a second client to share that directory and the database; a helper that reads the file's bytes back.
 
-- [ ] App-tests through the generated client: no keys, both named, and the settings read shows the Plaid group with its default; one key, the other named; both keys and no file, configured with no connections; a prepared file, its connections and bank accounts listed with each mapping state, health not checked yet, and none of the forbidden values anywhere in the answer; an unparseable file and an unknown version, each off with a reason and the file's bytes unchanged; a connection made for the other environment and one made with another client id, both left out; the demo option with keys set and an unparseable file in place, reporting demo; the one-shot profile answering the same read.
+- [ ] App-tests through the generated client: no keys, both named, and the settings read shows the Plaid group with its default; one key, the other named; both keys and no file, configured with no connections; a prepared file, its connections and bank accounts listed with each mapping state, health not checked yet, and none of the forbidden values anywhere in the answer; an unparseable file, an unknown version, and a well-formed file of the known version whose connection lacks its access token, each off with a reason and the file's bytes unchanged; a connection made for the other environment and one made with another client id, both left out; the demo option with keys set and an unparseable file in place, reporting demo; the one-shot profile answering the same read.
+- [ ] App-tests on the host settings: `[plaid] environment` set in a config file and overridden from the environment through `WithSettingsSources`, with the settings read and the provider status agreeing on its value and source; another value refusing to start through `NewResult`; with both keys set, the settings read holding neither.
 - [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass; the last one because the settings read the frontend renders gains a group.
 - [ ] Commit as `feat(plaid): report provider status and prepared connections`.
 
@@ -161,22 +167,25 @@ Everything in Behavior except Refresh and the Settings tabs. No Plaid SDK yet: t
 Add the current major version of `github.com/plaid/plaid-go` to `go.mod`, kept tidy with `just tidy`, then the adapter, provider state, and the refresh operation as Behavior describes.
 
 - The seam is one HTTP client on `runtime.Dependencies`, as `InflationHTTPClient` is for BLS. The endpoint stays the one the SDK derives from the environment setting, so a test can see which host a request names.
-- Harness: a scripted bank that answers `/item/get` and `/accounts/get` in Plaid's wire format, by access token, including Plaid's error bodies, and records the requests it received. Every client without one gets a transport that fails the test on any Plaid request. Build it so that later endpoints and recorded replays join the same seam.
+- Harness: a scripted bank that answers `/item/get` and `/accounts/get` in Plaid's wire format, by access token, including Plaid's error bodies and a call that gets no answer, and records the requests it received. It fails the test on any request it has no answer for, naming only the endpoint. Every client without one gets a transport that fails the test on any Plaid request. Build it so that later endpoints and recorded replays join the same seam.
 - Replace the `previewSQLWidget` comparison in `internal/httpapi/api_audit.go` with one named list of operations audited with metadata only, holding that operation and refresh.
 - Expose refresh in `api/client-surfaces.yaml` and regenerate.
 
-- [ ] App-tests on scripted answers: a healthy connection with a consent expiry and balances, including a credit account, an account with no figure, and an account the file does not hold; the consent reported as expiring once the fake clock is within 30 days; needs repair reported inside the Item and as the call's error, with no balance request; an institution error, a rate limit, and rejected keys, each kept as the last error while another connection refreshes, then cleared by a successful refresh; refresh refused with `conflict` when a key is missing, when provider configuration is unreadable, and in demo; a one-shot refresh answering the refreshed status.
-- [ ] An app-test proves the wiring: the recorded requests name the Sandbox host or the Production host as configured, carry the made-up keys and the API version, and send the prepared access token.
+- [ ] App-tests on scripted answers: a healthy connection with a consent expiry and balances, including a credit account, an account with no figure, and an account the file does not hold; the consent reported as expiring once the fake clock is within 30 days; needs repair reported inside the Item, as the call's error, and for an Item Plaid no longer knows, each with its reason and no balance request; an institution error, a rate limit, and a call that gets no answer, each kept as the last error while another connection refreshes, then cleared by a successful refresh; rejected keys kept as the last error of the connection they were tried on; refresh refused with `conflict` when a key is missing, when provider configuration is unreadable, and in demo; a one-shot refresh answering the refreshed status.
+- [ ] An app-test proves that provider state is kept: a read on the same client after a refresh shows the same health, consent expiry, balances, and last errors, with no further Plaid request. A scripted error's message and request id, made distinctive, appear in neither answer.
+- [ ] An app-test proves the wiring: the recorded requests name the Sandbox host or the Production host as configured, carry the made-up keys and the API version, and send the prepared access token. Its prepared file also holds a connection made for the other environment and one made with another client id, with no answer scripted for either, so a request for one of them fails the test.
 - [ ] An app-test proves the restart rule: a second client on the same database and config directory reports not checked yet and no balances, and the file's bytes are unchanged.
-- [ ] An app-test reads the audit log through its API after a refresh and finds the entry with no request or response JSON.
+- [ ] An app-test reads the audit log through its API after a refresh and after a refused one, and finds each entry marked as holding neither request nor response JSON.
 - [ ] `just pre-commit`, `just test`, and `just test-integration` pass.
 - [ ] Commit as `feat(plaid): refresh connection health and bank balances`.
 
 ### Task 3: A launched process and the container report Plaid
 
-- Add one script under `cmd/mina/testdata/script`, without network: with both made-up keys the CLI reports Plaid as configured with no connections; with one key it reports Plaid as off and names the missing one; a one-shot local session lists the connections of a prepared provider configuration, and its output holds no access token. The prepared file is literal JSON carrying the digest of the made-up client id.
+- Add one script under `cmd/mina/testdata/script`, without network: with both made-up keys the CLI reports Plaid as configured with no connections; with one key it reports Plaid as off and names the missing one; a one-shot local session lists the connections of a prepared provider configuration, and its output holds no access token; against a served process with both keys, `mcpcall` reads the same status and `mcplist` shows the refresh tool as reaching outside Mina. The prepared file is literal JSON carrying the digest of the made-up client id.
 - Pass `MINA_PLAID_CLIENT_ID`, `MINA_PLAID_SECRET`, and `MINA_PLAID_ENVIRONMENT` to the `mina` service in `docker/compose.yaml`, and update `docker/PACKAGE.md`.
-- Add one check to `scripts/docker-service-test.sh`: with made-up keys the CLI inside the container reports Plaid as configured, and a provider configuration placed in the config directory is listed and byte-identical after the container is recreated.
+- Before its first Compose call, `scripts/docker-service-test.sh` sets all three Plaid variables to made-up values of its own, so nothing from the caller's shell reaches a container.
+- Its failure diagnostics print chosen state and health fields of the container in place of the whole inspection. No assertion or message prints a key.
+- Add one check to it: with those keys the CLI inside the container reports Plaid as configured, and a provider configuration placed in the config directory is listed and byte-identical after the container is recreated.
 
 - [ ] `just pre-commit`, `just test-integration`, and `just test-docker` pass.
 - [ ] Commit as `test(plaid): cover provider status in a launched process and in Docker`.
@@ -188,10 +197,10 @@ Read `docs/frontend-architecture.md`, `docs/webui-design.md#status-and-settings`
 - Make the tab strip one shared piece that Status and Settings both use, without copying class strings, and leave Status looking and behaving as it does.
 - `features/settings` owns the Mina tab and a tab registry keyed by the generated provider-id list, so a new provider id fails the type check until its tab exists. A new `features/plaid` owns the Plaid tab and calls only the provider's read operation. Wire them within the import rules of `docs/frontend-architecture.md`.
 - The Plaid tab reuses the Mina tab's setting row and source indicators, and its loading and retry behavior.
-- Give `just ui-evidence` an optional argument that serves the same throwaway setup without `--demo`, still with every `MINA_*` variable cleared, so the tab can be seen without keys. This is the only recipe change.
+- Give `just ui-evidence` an optional argument with two modes beside demo, both on the same throwaway setup without `--demo` and with every inherited `MINA_*` variable cleared: one without keys, and one with made-up keys set after the clearing. This is the only recipe change.
 - Update `PROJECT_STATE.md` and the package docs of `frontend/src/pages`, `frontend/src/features/settings`, and `frontend/src/features/plaid`.
 
-- [ ] One browser test in `frontend/tests/e2e/settings-page.spec.ts`, on demo data: both tabs show with Mina first; choosing Plaid changes the address and shows the demo notice; reloading that address stays on Plaid; the Mina tab still shows the settings groups.
-- [ ] Screenshots at 1440x900 for the pull request: the Mina tab with the tab strip and the Plaid tab in demo, both from `just ui-evidence`; the Plaid tab naming both missing keys, from its mode without demo. Screenshots are public: keep the config-file and database paths the Mina tab shows out of the frame.
+- [ ] The browser test in `frontend/tests/e2e/settings-page.spec.ts` also covers the tabs: both show with Mina first; choosing Plaid changes the address and names both missing keys; reloading that address stays on Plaid; the Mina tab still shows the settings groups.
+- [ ] Screenshots at 1440x900 for the pull request: the Mina tab with the tab strip and the Plaid tab in demo, both from `just ui-evidence`; the Plaid tab naming both missing keys and the Plaid tab configured, from its other two modes. Screenshots are public: crop or cover the config-file location and the database path on the Mina tab.
 - [ ] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass.
 - [ ] Commit as `feat(webui): add Settings tabs with a Plaid status tab`.
