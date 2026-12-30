@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -147,6 +148,46 @@ func TestPagePreservesOmissionsAndAuthoredText(t *testing.T) {
 
 	reopened := apptest.New(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
 	requireDefinition(t, "reopened definition", getPage(t, reopened, "custom_review", nil).Definition, definition)
+}
+
+func TestPageRootFieldsRoundTripAndRejectNull(t *testing.T) {
+	client := newSharedClient(t)
+	client.Scenario().Category("Food:Groceries")
+	root := map[string]string{
+		"id":             `"custom_desk"`,
+		"title":          `"Desk"`,
+		"header":         `{"eyebrow":"Weekly","help":"Read on Sunday.","entity_title":true,"action":{"label":"Accounts","target":{"link":"/accounts"}}}`,
+		"scope":          `{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food"}`,
+		"primary_widget": `"list"`,
+		"widgets": `[{"id":"list","kind":"transactions","width":"full","title":"Food","show_header":true,"show_add":false,"fill":false,"controls":"filters","scope":{"source":"shell"},"config":{"form":"full"}},` +
+			`{"id":"filters","kind":"controls","config":{}},{"id":"total","kind":"sql","config":{"query":"SELECT 1 AS total;","display":"table"}}]`,
+	}
+	page := func(changed string, value string) string {
+		fields := []string{}
+		for _, field := range slices.Sorted(maps.Keys(root)) {
+			if field != changed {
+				fields = append(fields, fmt.Sprintf("%q:%s", field, root[field]))
+			}
+		}
+		if changed != "" {
+			fields = append(fields, fmt.Sprintf("%q:%s", changed, value))
+		}
+		return "{" + strings.Join(fields, ",") + "}"
+	}
+	complete := page("", "")
+	putPage(t, client, "custom_desk", complete)
+	requireDefinition(t, "every root field", getPage(t, client, "custom_desk", nil).Definition, complete)
+
+	for _, field := range append(slices.Sorted(maps.Keys(root)), "footer") {
+		message := `"message":"` + field + ": "
+		if field == "footer" {
+			message = `property \"footer\" is unsupported`
+		}
+		response, err := client.REST().PutPageWithBodyWithResponse(t.Context(), "custom_desk", "application/json", strings.NewReader(page(field, "null")))
+		requireNoTransportError(t, "null "+field, err)
+		requireRequestError(t, "null "+field, response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", message)
+	}
+	requireDefinition(t, "after rejected writes", getPage(t, client, "custom_desk", nil).Definition, complete)
 }
 
 func TestPagePutRejectsInvalidDefinitionsByField(t *testing.T) {
