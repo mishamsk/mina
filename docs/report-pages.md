@@ -66,8 +66,10 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 ## Reserved Tables
 
 - `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
-- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions). Over the same dates, categories and tags, `coalesce(sum(net_spend), 0)` is what a nominal flow report shows. Flow reports end at today and `records` does not, so add `date <= $today`. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
-- Each is NULL when the record's role does not count or it has no stored USD amount. A flow report's unconverted records are those with `amount_usd IS NULL` and a `role` it adds up: `expense` and `refund` for spending, `income` and `clawback` for income, all four for net flow. So a purchase counts once and its funding record not at all.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), the rule flow reports sum by too. A [flow report](household-flow-reporting.md) also has its own dates, scope and attribution, so a sum over `records` is not that report.
+- Each is NULL when the record's role does not count or it has no stored USD amount, and a sum over none is NULL. So write `coalesce(sum(net_spend), 0)`, and `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)` for net flow.
+- To count what those sums leave out for lack of a USD amount, count records with `amount_usd IS NULL` and the `role` `expense` or `refund` for spending, `income` or `clawback` for income. The funding record of a purchase then does not count.
+- `records` includes purchases dated after today. Add `date <= $today` to leave them out.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
 | Table | Columns |

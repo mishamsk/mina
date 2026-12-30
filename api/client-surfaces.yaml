@@ -152,7 +152,7 @@ operations:
     mcp:
       state: exposed
       name: preview_sql
-      description: Preview body after checking schema_get (includes unsupported tables and leaves out page SQL's own records and cpi tables). To sum spending or income as flow reports do, use coalesce(sum(net_spend), 0) or coalesce(sum(net_income), 0) from records where date <= $today. Pass the page's variables array as body.variables when the query reads them, and replace a value for one read with body.inputs such as ["as_of=2026-06-30"]. Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.
+      description: Preview body after checking schema_get (includes unsupported tables and leaves out page SQL's own records and cpi tables). To sum spending or income, use coalesce(sum(net_spend), 0) or coalesce(sum(net_income), 0) from records, with date <= $today to leave out later dates. Pass the page's variables array as body.variables when the query reads them, and replace a value for one read with body.inputs such as ["as_of=2026-06-30"]. Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   getSQLWidgetData:
     cli: {state: exposed, name: sql-data}

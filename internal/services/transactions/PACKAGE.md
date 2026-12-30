@@ -25,7 +25,7 @@
 - Transactions created by recurring definitions carry the definition ID directly. Store reads hydrate its FQN and active availability even after cancellation; opt-in tombstoned reads return the deleted transaction and its deletion-time record shape with the same provenance, while future projections carry it without persistence.
 - Successful create and materially changing replacements call the injected currency-usage callback, which composition uses to invalidate dependent exchange-rate-loading caches; exact no-op replacement skips it.
 - Filter evaluation has two forms, SQL and the in-memory matcher for projections. Each names every field, so a new field must be added to both.
-- `ParseFilter` checks syntax and limits without looking entities up, so saved page filters keep their authored text; `ResolveFilterEntities` then looks exact names up through its caller's connection.
+- `ParseFilter` checks syntax and limits without looking entities up, so saved page filters keep their authored text; `ResolveFilterEntities` then looks exact names up through its caller's lookup: the reference services for a Transactions list, the read's own connection for page SQL.
 - A `$(name)` term carries a `FilterParameter` with what the name held when `ParseFilter` ran, already under the rules for a literal, so parse again when a name's value changes. Only a caller that gives `ParseFilter` a resolver gets one: the in-memory matcher never sees one.
 
 ## Boundaries
