@@ -167,7 +167,7 @@ Only `expense`, `refund`, `income`, and `clawback` roles are reportable as spend
 
 ### Contributions
 
-One rule says what a record adds to a sum in USD, wherever Mina sums records:
+One rule says what a record adds to a sum in USD in [flow reports](household-flow-reporting.md) and in the `records` table of [page SQL](report-pages.md#reserved-tables):
 
 - The sign comes from the record's own amount and the size from its absolute stored USD amount. Mina accepts a stored USD amount whose sign differs from the record's own; that sign never counts here.
 - **Net spend** adds `expense` and `refund` records with that sign, so refunds reduce it.

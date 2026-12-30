@@ -8011,7 +8011,7 @@ components:
           type: string
           description: >-
             The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer.
-            A named text on an entity field is a path that also matches everything under it. An empty list or a missing figure matches nothing. A filter names no other filter.
+            A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
         over:
           type: string
           enum: [transactions, records]
@@ -8520,7 +8520,7 @@ components:
         Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits.
         Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. Both contributions are NULL on records that do not count or have no stored USD amount, so coalesce(sum(net_spend), 0) and coalesce(sum(net_income), 0) equal the flow reports. cpi has month, index_value and kind for the household's chosen price index.
         Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable.
-        Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY.
+        Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY; q runs from 0 to 1 with at most 8 decimals.
         Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
     SQLWidgetDisplay:
       type: string

@@ -77,7 +77,8 @@ These rules hold over transactions.
 
 - `amount` accepts an optional currency suffix with no separating whitespace: `amount=50USD`, `amount>19EUR`, or `amount=19..20USD`. The suffix applies to the entire comparison or interval and must match the same semantic candidate's native currency. Fiat codes normalize to uppercase; crypto uses the existing `C::` prefix and preserves token case, with the complete operand quoted, for example `amount="0.1C::BTC"`. Supply a range's currency once after its upper bound; per-bound suffixes are invalid.
 - Without a suffix, `amount` considers every native currency. `amount_usd` compares stored USD equivalents across all candidates and does not accept a currency suffix. Neither field performs query-time conversion.
-- Standalone `currency:` terms only test transaction membership. They never qualify amount candidates, regardless of AND, OR, NOT, or grouping. A transaction containing spend 100 USD and 19.50 EUR matches `currency:USD and amount=19.5`, but fails `amount=19.5USD`. `currency:EUR and amount=100USD` independently requires EUR membership and a USD amount of 100; `not amount=19..20USD` means no USD candidate lies inside that interval.
+- Over transactions, standalone `currency:` terms only test membership. They never qualify amount candidates, regardless of AND, OR, NOT, or grouping. A transaction containing spend 100 USD and 19.50 EUR matches `currency:USD and amount=19.5`, but fails `amount=19.5USD`. `currency:EUR and amount=100USD` independently requires EUR membership and a USD amount of 100; `not amount=19..20USD` means no USD candidate lies inside that interval.
+- Over records, both terms test the one record, so `currency:USD and amount=19.5` picks the same records as `amount=19.5USD`.
 
 ## Hierarchy scoping
 
@@ -99,7 +100,7 @@ These rules hold over transactions.
 | after a comparison on `amount`, `amount_usd` | a decimal or an integer |
 
 - A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name, which must exist.
-- A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: an empty memo text, a negative or out-of-range amount, an invalid FQN and a missing member fail the filter.
+- A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: an empty memo text, a negative or out-of-range amount, an ID below 1, an invalid FQN and a missing member fail the filter.
 - A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion

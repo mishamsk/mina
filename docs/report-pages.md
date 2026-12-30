@@ -16,7 +16,6 @@ A page declares named variables once, and its filters and SQL read them by name.
 
 - A date is `"YYYY-MM-DD"`, a decimal is a string within `DECIMAL(18,8)` and an integer is a JSON number within 64 bits.
 - `today` is built in and never declared: the server's date, fixed once for a whole read.
-
 - A query is one read-only `SELECT` like a widget's. With `columns` it returns at most one row of exactly those columns and types, in any order. With `list` it returns one column of that type without NULL.
 - A filter may read values, lists, query results and `$(today)`, never another filter.
 
@@ -62,13 +61,13 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only, so joining the two gives active rows.
 - Over transactions, joining `records` counts every record of each match: a dinner of 54 with 18 lent to a friend is 54 of spend. Over records it counts only the matches: a shop split into 80 of groceries and 40 of household goods is 80 for a groceries filter.
 - A tag may sit on a balance record alone. A record filter then picks that record, whose contributions are NULL, so sum `net_spend` or `net_income`, or restrict `role`, rather than `amount`.
-- A saved filter's entities, and the paths, names and ids its terms read from a value or a list, must exist when the page is saved. When one goes missing later, every widget that reads the variable shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
+- A saved filter's entities, and the paths, names and ids its terms read from a value or a list, must exist when the page is saved. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
 
 ## Reserved Tables
 
 - `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
-- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `coalesce(sum(net_spend), 0)` is what a flow report shows. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
-- Each is NULL when the record's role does not count or it has no stored USD amount. A flow report's unconverted records are those with `amount_usd IS NULL` whose `role` is `expense`, `refund`, `income` or `clawback`, so a purchase counts once and its funding record not at all.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `coalesce(sum(net_spend), 0)` is what a nominal flow report shows. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
+- Each is NULL when the record's role does not count or it has no stored USD amount. A flow report's unconverted records are those with `amount_usd IS NULL` and a `role` it adds up: `expense` and `refund` for spending, `income` and `clawback` for income, all four for net flow. So a purchase counts once and its funding record not at all.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
 | Table | Columns |
@@ -82,6 +81,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 
 - The refusal of a query names any function page SQL does not take. `string_agg`, `greatest`, `least` and `date_diff` are among those it takes.
 - `median(x)` and `quantile_cont(x, q)` are exact for amounts: they interpolate between the two neighbouring values and round half-even once to 8 decimals. NULLs are ignored and no rows give NULL. They are plain aggregates without `OVER`, `FILTER`, `DISTINCT` or `ORDER BY`.
+- The fraction `q` runs from 0 to 1 with at most 8 decimals, and any other is refused rather than shifted. For a third write `CAST(1.0 / 3 AS DECIMAL(9,8))`, which asks for 0.33333333.
 - `avg` and `/` compute in floating point: cast their result to `DECIMAL(18,8)`.
 
 ## Dependency Order
@@ -102,7 +102,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A read is one SQL widget with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind, a repeated id or a value of the wrong type is an invalid request that starts `input:`.
-- A failure of the block's own query is an invalid request that starts `query:`. A failed variable is one that starts with its field, such as `variables[2].sql:`, whichever variable failed first. Blocks that do not need it read normally.
+- A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
 - The browser reads a SQL widget again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
 - The browser sends no inputs and does not understand `$(name)` itself: only the server reads variables. No transaction list takes a filter variable.
