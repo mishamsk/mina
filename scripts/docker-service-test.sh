@@ -54,6 +54,12 @@ AUTH_API_KEY=""
 AUTH_CONFIG_FINGERPRINT=""
 AUTH_FILE_FINGERPRINT=""
 CHANGED_ADMIN_PASSWORD="docker-test-password-$RUN_ID"
+PLAID_CONFIG_FINGERPRINT=""
+
+# Compose passes these names through from the calling shell, so the test owns their values before its first Compose call.
+export MINA_PLAID_CLIENT_ID="made-up-client-id"
+export MINA_PLAID_SECRET="made-up-secret"
+export MINA_PLAID_ENVIRONMENT="sandbox"
 
 log() {
     printf '\n== %s ==\n' "$*"
@@ -220,7 +226,8 @@ diagnostics() {
     compose_base ps -a >&2 || true
     cid="$(compose_base ps -q mina 2>/dev/null || true)"
     if [[ -n "$cid" ]]; then
-        docker inspect "$cid" >&2 || true
+        # Chosen fields only: the whole inspection holds the container's environment.
+        docker inspect -f 'status={{.State.Status}} exit_code={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}} error={{json .State.Error}} health={{json .State.Health}}' "$cid" >&2 || true
         docker logs --tail 200 "$cid" >&2 || true
     fi
     compose_import ps -a >&2 || true
@@ -641,6 +648,44 @@ assert_auth_state_retained() {
     [[ "$(file_fingerprint "$CONFIG_DIR/auth.toml")" == "$AUTH_FILE_FINGERPRINT" ]]
     assert_login "$CHANGED_ADMIN_PASSWORD" 200
     curl_body "$(api_url '/api/accounts?limit=1')" >/dev/null
+}
+
+read_plaid() {
+    docker exec -e "MINA_API_KEY=$AUTH_API_KEY" "$1" mina client --server http://127.0.0.1:8080 providers get plaid
+}
+
+prepare_plaid_configuration() {
+    local cid="$1"
+
+    read_plaid "$cid" | jq -e '.state == "ready" and .connections == []' >/dev/null
+    # The digest is the SHA-256 of the made-up client id.
+    cat > "$CONFIG_DIR/provider-plaid.json" <<'JSON'
+{
+  "version": 1,
+  "document": {
+    "household_id": "made-up-household",
+    "connections": [
+      {
+        "handle": "prepared-bank",
+        "access_token": "made-up-access-token",
+        "item_id": "made-up-item",
+        "institution_id": "made-up-institution",
+        "institution_name": "Made-up Bank",
+        "environment": "sandbox",
+        "client_id_digest": "52280b5e27674fb79c19080523100b192767e0ac481517aa6b75d47b223acfe8",
+        "bank_accounts": []
+      }
+    ]
+  }
+}
+JSON
+    chmod 0600 "$CONFIG_DIR/provider-plaid.json"
+    PLAID_CONFIG_FINGERPRINT="$(file_fingerprint "$CONFIG_DIR/provider-plaid.json")"
+}
+
+assert_plaid_configuration_retained() {
+    read_plaid "$1" | jq -e '.state == "ready" and [.connections[].handle] == ["prepared-bank"]' >/dev/null
+    [[ "$(file_fingerprint "$CONFIG_DIR/provider-plaid.json")" == "$PLAID_CONFIG_FINGERPRINT" ]]
 }
 
 assert_missing_auth_file_fails_closed() {
@@ -1426,6 +1471,9 @@ printf 'pre-update backup: %s\n' "$PRE_UPDATE_BACKUP"
 assert_host_owned_file "$PRE_UPDATE_BACKUP"
 assert_private_file "$PRE_UPDATE_BACKUP"
 
+log "Plaid keys and prepared provider configuration"
+prepare_plaid_configuration "$NORMAL_CONTAINER_ID"
+
 log "updated-image recreation"
 CURRENT_IMAGE="$UPDATED_IMAGE"
 compose_base up -d --force-recreate
@@ -1442,6 +1490,7 @@ else
 fi
 assert_reachability
 assert_auth_state_retained
+assert_plaid_configuration_retained "$UPDATED_CONTAINER_ID"
 
 log "retained demo data after update"
 assert_demo_snapshot_retained

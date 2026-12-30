@@ -1,0 +1,75 @@
+# Plaid is reported from its keys and its provider configuration. Nothing here reaches the network.
+env MINA_FX_AUTO_LOAD_ENABLED=false
+env MINA_INFLATION_AUTO_LOAD_ENABLED=false
+env MINA_API_KEY=
+
+# With one key Plaid is off, and the reason names the missing one.
+env MINA_PLAID_CLIENT_ID=made-up-client-id
+env MINA_PLAID_SECRET=
+exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes providers get plaid
+stdout '"state":"not_configured"'
+stdout '"reason":"[^"]*MINA_PLAID_SECRET"'
+! stdout '"reason":"[^"]*MINA_PLAID_CLIENT_ID'
+! stderr .
+
+# With both keys and no provider configuration it is configured and has no connections.
+env MINA_PLAID_SECRET=made-up-secret
+exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes providers get plaid
+stdout '"state":"ready"'
+stdout '"connections":\[\]'
+! stdout 'made-up-client-id|made-up-secret'
+! stderr .
+
+# A one-shot local session lists the connections of a prepared provider configuration without its credentials.
+exec mina --config-file prepared/config.toml client --db $WORK/plaid.db --yes providers get plaid
+stdout '"state":"ready"'
+stdout '"handle":"prepared-bank"'
+stdout '"health":"not_checked"'
+stdout '"name":"Everyday Checking"'
+! stdout 'made-up-access-token'
+! stderr .
+
+# A served process answers the same status through MCP, and offers refresh as a tool that reaches outside Mina.
+freeport
+exec mina --config-file prepared/config.toml serve --db $WORK/plaid.db --yes --host 127.0.0.1 --port $PORT --quiet &server&
+httpwait -timeout 10s '"status":"ok"' http://127.0.0.1:$PORT/api/health
+mcpcall http http://127.0.0.1:$PORT/mcp providers_get '{"provider_id":"plaid"}'
+stdout '"state":"ready"'
+stdout '"handle":"prepared-bank"'
+! stdout 'made-up-access-token'
+mcplist http http://127.0.0.1:$PORT/mcp
+stdout '^transport=http tool=providers_get read_only=true destructive=false idempotent=true open_world=false$'
+stdout '^transport=http tool=providers_refresh read_only=false destructive=false idempotent=true open_world=true$'
+kill -INT server
+wait server
+
+-- empty/config.toml --
+-- prepared/config.toml --
+-- prepared/provider-plaid.json --
+{
+  "version": 1,
+  "document": {
+    "household_id": "made-up-household",
+    "connections": [
+      {
+        "handle": "prepared-bank",
+        "access_token": "made-up-access-token",
+        "item_id": "made-up-item",
+        "institution_id": "made-up-institution",
+        "institution_name": "Made-up Bank",
+        "environment": "sandbox",
+        "client_id_digest": "52280b5e27674fb79c19080523100b192767e0ac481517aa6b75d47b223acfe8",
+        "bank_accounts": [
+          {
+            "account_id": "made-up-account",
+            "name": "Everyday Checking",
+            "last_digits": "0101",
+            "type": "depository",
+            "subtype": "checking",
+            "mapping": {}
+          }
+        ]
+      }
+    ]
+  }
+}
