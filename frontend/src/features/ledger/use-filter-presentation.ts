@@ -6,6 +6,7 @@ import {
   quotedFilterName,
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
+import { currencyDisplayMarker } from "@/utils/currency";
 
 import { buildLookupMaps, formatDecimalAmount } from "./format";
 import {
@@ -142,7 +143,11 @@ export const useFilterPresentation = (
           positiveSign: false,
         });
         return {
-          name: [name, account?.display_label, `${amount} ${record.currency}`]
+          name: [
+            name,
+            account?.display_label,
+            `${amount} ${currencyDisplayMarker(record.currency)}`,
+          ]
             .filter(Boolean)
             .join(" · "),
         };

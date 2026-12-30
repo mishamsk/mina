@@ -182,7 +182,7 @@ test("memo and ID terms read by name in the Advanced filter", async ({
   await expect(row).toBeVisible();
   const title = `2026-05-31 ${picked.display_title}`;
   await expect(advanced.locator("code")).toHaveText(
-    `memo:"${memo}" and (transaction:"${title}" or record:"${title} · merchant:PowellsBooks · 75.00 USD" or transaction:Missing transaction or record:Missing record)`,
+    `memo:"${memo}" and (transaction:"${title}" or record:"${title} · merchant:PowellsBooks · 75.00 $" or transaction:Missing transaction or record:Missing record)`,
   );
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("filter") === source,
