@@ -61,7 +61,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only, so joining the two gives active rows.
 - Over transactions, joining `records` counts every record of each match: a dinner of 54 with 18 lent to a friend is 54 of spend. Over records it counts only the matches: a shop split into 80 of groceries and 40 of household goods is 80 for a groceries filter.
 - A tag may sit on a balance record alone. A record filter then picks that record, whose contributions are NULL, so sum `net_spend` or `net_income`, or restrict `role`, rather than `amount`.
-- A saved filter's entities, and the paths, names and ids its terms read from a value or a list, must exist when the page is saved. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
+- The names, paths and ids in a page's filters, a widget's own `filter` included, and in the values and lists their terms read, must exist when the page is saved or previewed. A path needs an active entity at or under it. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
 
 ## Reserved Tables
 

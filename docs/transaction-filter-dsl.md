@@ -33,7 +33,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 - `settlement` takes a `SettlementSummary` enum value: `pending`, `posted`, `mixed`, `not_applicable`.
 - `shape` takes a `TransactionShapeType` enum value: `spend`, `refund`, `income`, `clawback`, `adjustment`, `exchange`, `transfer`.
 - `amount` and `amount_usd` take nonnegative decimals within DECIMAL(18,8) precision. Equality also accepts an inclusive atomic interval `lower..upper`, with two nonnegative bounds and lower no greater than upper; equal endpoints match exactly. Intervals are unsupported for other operators and fields.
-- Date and timestamp values accept an absolute civil date (`YYYY-MM-DD`), an RFC3339 timestamp, or a signed relative offset such as `-30d` or `+1w`. Units are `s`, `m`, `h`, `d`, `w`, `mo`, `y`; `mo` means calendar months so `m` can mean minutes. Relative offsets resolve against the transactions service clock at request time, never wall time by another path. Calendar-month and calendar-year offsets preserve the clock's time and use calendar normalization rather than clamping: overflow from a nonexistent target date rolls forward (`2024-01-31 +1mo` becomes `2024-03-02`, and `2024-02-29 +1y` becomes `2025-03-01`).
+- Date and timestamp values accept an absolute civil date (`YYYY-MM-DD`), an RFC3339 timestamp, or a signed relative offset such as `-30d` or `+1w`. Units are `s`, `m`, `h`, `d`, `w`, `mo`, `y`; `mo` means calendar months so `m` can mean minutes. Relative offsets resolve against one server instant per read, which [Reference zone](#reference-zone) names, never wall time by another path. Calendar-month and calendar-year offsets preserve the clock's time and use calendar normalization rather than clamping: overflow from a nonexistent target date rolls forward (`2024-01-31 +1mo` becomes `2024-03-02`, and `2024-02-29 +1y` becomes `2025-03-01`).
 
 ### Field cardinality
 
@@ -44,8 +44,8 @@ This document owns the transaction filter language: grammar, fields, matching se
 ## Matching semantics
 
 - Every leaf term is a transaction-level predicate unless a page's filter variable picks [records](#over-records). For record-derived fields — account, category, tag, member, currency, role, memo, record, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
-- A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do.
-- Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. A well-formed ID that does not exist validly matches nothing.
+- A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do. A page's filter variable never picks a projected transaction.
+- Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. When a filter runs, a well-formed ID that does not exist matches nothing; [Errors](#errors) says when a page refuses one.
 - `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test. Only a filter over records asks for both on one record.
 - `not term` matches transactions where the complete transaction-level predicate `term` is false, including amount terms evaluated over semantic candidates. Negation respects hierarchy scoping identically to the positive form.
 - Single-valued transaction attributes conjoined with contradictory terms simply match nothing; validation does not special-case them.
@@ -83,7 +83,7 @@ These rules hold over transactions.
 ## Hierarchy scoping
 
 - For `account`, `category`, `tag`, and `recurring_definition`, a quoted value ending in an unescaped `:*` scopes the term to that node and all its active descendants (for example `category:"Food:*"`); the quoted value without the suffix matches that exact FQN only. A bare `*` scopes to all entities of the kind. A literal asterisk is otherwise ordinary FQN content; an exact FQN equal to `*` or ending in `:*` escapes the relevant asterisk (for example `tag:"\*"` and `category:"Compat:\*"`).
-- Scope values need not name an existing entity, because intermediate hierarchy segments are implicit groups rather than stored entities; an empty result is valid. Exact human-readable FQN values must resolve to an existing active entity; entity-ID literals compare directly without reference resolution.
+- Scope values need not name a stored entity, because intermediate hierarchy segments are implicit groups. When a filter runs, a scope with no active entity at or under it matches nothing; [Errors](#errors) says when a page refuses one. Exact human-readable FQN values must resolve to an existing active entity; entity-ID literals compare directly without reference resolution.
 - Member values never scope; they match one name exactly.
 
 ## Named values
@@ -117,13 +117,14 @@ These rules hold over transactions.
 
 ## Errors
 
-- Parse failures return the standard invalid-request envelope with a message naming the offending token and its byte offset. Missing boolean operators, malformed term forms, and violated limits report the applicable requirement.
-- Exact human-readable entity values that do not resolve to an existing active entity return HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`. Hierarchy scopes and well-formed missing entity-ID literals validly match nothing; hidden entities resolve normally.
+- Parse failures return the standard invalid-request envelope with a message naming the offending token and its byte offset. Missing boolean operators, malformed term forms, and violated limits report the applicable requirement. When a page refuses a filter, the message starts with the field, such as `widgets[0].config.filter` or `variables[0].expression`.
+- When a filter runs, an exact name without an active entity returns HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`, while a hierarchy scope or a well-formed ID that finds nothing is no error. Hidden entities resolve normally.
+- Saving or previewing a page checks what its filters name, and refuses a missing ID or scope as it does a missing name: see [filter tables](report-pages.md#filter-tables).
 - Invalid value shapes — unknown fields, bad enum values, malformed dates, negative or out-of-range amount operands, invalid currency suffixes, and missing, malformed, negative, reversed, or out-of-range interval bounds — are invalid requests. An interval counts as one term under the existing syntax and term limits.
 - A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other literal.
 - A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value. A value that breaks a rule for a literal answers as that literal does.
 
 ## Reference zone
 
-- Relative offsets use the transactions service clock, or on a page the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
+- Relative offsets use the transactions service clock, or in a page's filter variable the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
 - RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC. `initiated` compares literal civil dates directly and uses the UTC civil date of an RFC3339 timestamp. Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day.
