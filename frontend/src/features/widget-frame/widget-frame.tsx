@@ -47,25 +47,29 @@ export const PageCommandsContext = createContext<
 >(undefined);
 
 const headingClassName = {
-  section: "font-heading text-base font-bold wrap-anywhere",
-  table: "font-heading text-sm font-semibold wrap-anywhere",
+  section: "font-heading text-base font-bold wrap-anywhere paper:text-[13px]",
+  table: "font-heading text-sm font-semibold wrap-anywhere paper:text-[13px]",
 };
-const groupedHeadingClassName = "font-mono text-sm font-semibold wrap-anywhere";
+const groupedHeadingClassName =
+  "font-mono text-sm font-semibold wrap-anywhere paper:text-[13px]";
 
-/** The card that holds a widget's result. Inside a group the group draws the one card and this one is flat. */
+/**
+ * The card that holds a widget's result, as tall as its row. Inside a group the group draws the one card and this one is
+ * flat, without its `padding`.
+ */
 export const WidgetCard = ({
   className,
-  padded = true,
+  padding = "p-4 paper:px-3.5 paper:py-2.5",
   ...card
-}: ComponentProps<"div"> & { readonly padded?: boolean }) => {
+}: ComponentProps<"div"> & { readonly padding?: string }) => {
   const { grouped } = useContext(WidgetSwitchesContext);
   return (
     <div
       className={cn(
-        "min-w-0",
+        "min-w-0 grow",
         !grouped &&
           "bg-card text-card-foreground border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
-        !grouped && padded && "p-4",
+        !grouped && padding,
         className,
       )}
       {...card}
@@ -186,14 +190,18 @@ export const WidgetFrame = ({
   return (
     <section
       {...section}
-      className={cn(className, grouped && "gap-2")}
+      className={cn(
+        className,
+        "paper:gap-1.5 grow",
+        grouped && "paper:gap-1 gap-2",
+      )}
       aria-label={headingElement && !inline ? undefined : name}
       aria-labelledby={headingElement && !inline ? headingId : undefined}
     >
       {inline ? null : headingElement || addButton ? (
         <div
           className={cn(
-            "flex flex-wrap justify-between gap-3",
+            "paper:*:not-first:hidden flex flex-wrap justify-between gap-3",
             variant === "table" ? "items-end" : "items-center",
             !grouped && "text-[var(--frame-foreground)]",
           )}

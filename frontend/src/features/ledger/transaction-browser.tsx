@@ -374,7 +374,7 @@ const BrowserFrame = ({
       {...root}
       className={cn(
         "grid min-h-0 min-w-0 flex-1 gap-3",
-        paged ? "overflow-x-auto" : "overflow-visible",
+        paged ? "paper:overflow-visible overflow-x-auto" : "overflow-visible",
         dock &&
           "roomy-shell:@max-[39.75rem]/browser:grid-rows-[minmax(0,1fr)_fit-content(40%)] roomy-shell:@min-[39.75rem]/browser:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
       )}

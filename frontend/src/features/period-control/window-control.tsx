@@ -69,7 +69,8 @@ export const FlowWindowControl = ({
     <div
       className={cn(
         "grid items-end gap-4 @xl:grid-cols-[auto_minmax(0,1fr)]",
-        inline && "mt-3 border-t-2 border-[var(--border-ink)] pt-3",
+        inline &&
+          "paper:hidden mt-3 border-t-2 border-[var(--border-ink)] pt-3",
       )}
     >
       <div>

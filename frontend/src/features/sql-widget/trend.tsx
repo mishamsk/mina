@@ -69,6 +69,7 @@ export const Trend = ({
         onKeyDownCapture={endHoverOnArrowKey}
         config={config}
         className="aspect-auto h-64 w-full"
+        paperHeight={() => 136}
       >
         <LineChart
           key={rows.map((row) => row[0]).join(",")}
@@ -88,6 +89,7 @@ export const Trend = ({
           <YAxis
             tickLine={false}
             axisLine={false}
+            interval={0}
             width="auto"
             tickFormatter={
               formats[series[0]?.name ?? ""]

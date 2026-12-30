@@ -310,10 +310,10 @@ Add the `group` kind, `split`, and `group` on Markdown and SQL widgets. The host
 
 Build the paper layout and chart sizes as [Print](#print) settles them: the class set in `beforeprint`, the shell released, shared rows forced, dividers as sheet breaks, nothing split across sheets, chrome hidden, the foot, and numeric paper sizes through `ChartContainer` for the trend and the bar display.
 
-- [ ] A stored page with two dividers, a group of two bar charts and a trend prints from headless Chromium as three US Letter landscape sheets, from a wide and from a phone-width window, with a value on every bar and nothing cut off.
-- [ ] After printing, the page on screen is as it was: no paper class, and charts back at their screen size.
-- [ ] This task changes no API: run `just pre-commit`, `just test` and `just test-frontend-e2e`.
-- [ ] Commit as `feat(pages): print a page on US Letter landscape`.
+- [x] A stored page with two dividers, a group of two bar charts and a trend prints from headless Chromium as three US Letter landscape sheets, from a wide and from a phone-width window, with a value on every bar and nothing cut off.
+- [x] After printing, the page on screen is as it was: no paper class, and charts back at their screen size.
+- [x] This task changes no API: run `just pre-commit`, `just test` and `just test-frontend-e2e`.
+- [x] Commit as `feat(pages): print a page on US Letter landscape`.
 
 ### Task 5: Live text and the big number fed by text
 

@@ -54,7 +54,7 @@ export const useBrowserPageDefinition = (pageRead: PageRead) => {
  */
 export const screenPageClassName = cn(
   fixedPageClassName,
-  "roomy-shell:overflow-y-auto",
+  "roomy-shell:overflow-y-auto paper:overflow-visible",
 );
 
 /**

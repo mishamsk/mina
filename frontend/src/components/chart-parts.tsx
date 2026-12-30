@@ -105,7 +105,7 @@ export const ChartLegend = ({
     readonly swatch: ReactNode;
   }[];
 }) => (
-  <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs">
+  <ul className="paper:mb-1.5 mb-4 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs">
     {entries.map(({ key, name, swatch }) => (
       <li key={key} className="flex items-center gap-2 wrap-anywhere">
         {swatch}

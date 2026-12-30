@@ -386,7 +386,7 @@ const BreakdownControl = ({
           );
         })}
       </ul>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t-2 border-[var(--border-ink)] pt-4">
+      <div className="paper:hidden mt-auto flex flex-wrap items-end justify-between gap-3 border-t-2 border-[var(--border-ink)] pt-4">
         <div>
           <span className="font-heading block text-xs font-semibold uppercase">
             Named
@@ -499,7 +499,7 @@ const RealUnavailableHintRow = ({
 }) => {
   const hint = realUnavailableHint(readiness);
   return (
-    <div className="text-muted-foreground mt-2 grid text-xs">
+    <div className="paper:hidden text-muted-foreground mt-2 grid text-xs">
       {realUnavailableStates.map((state, index) => (
         <div
           key={index}
@@ -668,7 +668,7 @@ const FlowChart = ({
             {trendLabel.toLowerCase()}
           </p>
         </div>
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+        <div className="paper:hidden flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
             hintId={inflationHintId}
             onSelectionChange={onSelectionChange}

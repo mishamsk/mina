@@ -114,8 +114,10 @@ interface HostPage {
  * use document flow. Other widgets keep their natural height.
  */
 const fillClassName =
-  "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem]";
+  "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem] paper:[--list-min-height:0px]";
 const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
+/** On paper a row keeps to one sheet. Its margin sits below it, so none opens the next sheet. */
+const paperRowClassName = "paper:mb-2.5 paper:break-inside-avoid";
 
 /**
  * Every widget sits in one wrapper that names it for overlay focus return, so a warning appearing or clearing never
@@ -180,12 +182,13 @@ const HostedWidget = ({
   return (
     <div
       className={cn(
-        !shared && widgetPlacement(widget.kind),
         shared
-          ? "flex min-w-0 flex-col gap-3"
-          : widget.fill
-            ? fillClassName
-            : naturalClassName,
+          ? "flex min-w-0 grow flex-col gap-3"
+          : [
+              widget.fill ? fillClassName : naturalClassName,
+              paperRowClassName,
+              widgetPlacement[widget.kind],
+            ],
       )}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
       data-widget-fill={widget.fill ? "" : undefined}
@@ -233,7 +236,7 @@ const GroupRows = ({
       <div
         key={row.map(({ id }) => id).join(" ")}
         className={cn(
-          "gap-4 not-first:mt-4 not-first:border-t not-first:border-[var(--hairline)] not-first:pt-4",
+          "paper:gap-3.5 paper:not-first:mt-2 paper:not-first:pt-2 gap-4 not-first:mt-4 not-first:border-t not-first:border-[var(--hairline)] not-first:pt-4",
           shares
             ? ["grid", splitClassNames[shares.length - 2]]
             : "flex flex-col @lg:flex-row @lg:flex-wrap",
@@ -250,7 +253,7 @@ const GroupRows = ({
           <div
             key={widget.id}
             className={cn(
-              "min-w-0",
+              "flex min-w-0 flex-col",
               !shares &&
                 (isFull(widget)
                   ? "@lg:w-full"
@@ -300,16 +303,20 @@ const WidgetRows = ({
     return (
       <div
         key={row.map((widget) => widget.id).join(" ")}
-        className="flex flex-col gap-6 xl:flex-row xl:flex-wrap"
+        className={cn(
+          "paper:flex-row paper:flex-nowrap paper:gap-3.5 flex flex-col gap-6 xl:flex-row xl:flex-wrap",
+          paperRowClassName,
+        )}
       >
         {row.map((widget) => (
           <div
             key={widget.id}
             className={cn(
-              widgetPlacement(widget.kind),
+              "flex min-w-0 flex-col",
               widget.width === "narrow"
-                ? "min-w-0 xl:flex-[2_1_18rem]"
-                : "min-w-0 xl:flex-[3_1_27rem]",
+                ? "paper:flex-[2_1_0] xl:flex-[2_1_18rem]"
+                : "paper:flex-[3_1_0] xl:flex-[3_1_27rem]",
+              widgetPlacement[widget.kind],
             )}
           >
             <HostedWidget

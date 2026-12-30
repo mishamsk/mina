@@ -109,8 +109,12 @@ export const addressOwner = (definition: PageDefinition): AddressOwner => {
   return primary ? ownerFor(primary.kind, primary.config) : noAddress;
 };
 
-/** A row moved to the compact Controls sheet reserves no place in a shared row or the header band. */
-export const widgetPlacement = (kind: WidgetKind) =>
-  widgetRegistry[kind].render === ControlsWidget
-    ? "compact-shell:hidden"
-    : undefined;
+/**
+ * What a kind changes about its place in a row, the header band or a sheet: a table's controls move to the compact
+ * Controls sheet, no control takes room on paper, and a divider ends its sheet.
+ */
+export const widgetPlacement: { readonly [TKind in WidgetKind]?: string } = {
+  controls: "compact-shell:hidden paper:hidden",
+  divider: "paper:mb-0 paper:break-after-page",
+  period_control: "paper:hidden",
+};

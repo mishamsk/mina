@@ -26,9 +26,15 @@
   }
 }
 
+@custom-variant on-screen (:where(:root:not(.paper)) &);
+@custom-variant on-paper (:where(.paper) &);
+
+/* Paper takes the roomy shell's content whatever the window; its own rules follow and win. */
 @custom-variant compact-shell {
   @media (width < 40rem), (48rem <= width <= 75rem) and (height <= 53rem) {
-    @slot;
+    @variant on-screen {
+      @slot;
+    }
   }
 }
 
@@ -38,7 +44,14 @@
     (width >= 48rem) and (height > 53rem) {
     @slot;
   }
+
+  @variant on-paper {
+    @slot;
+  }
 }
+
+/* The root is `paper` while the browser prints. Paper has its own width, so these rules read no viewport. */
+@custom-variant paper (.paper &);
 
 @media (width < 40rem), (48rem <= width <= 75rem) and (height <= 53rem) {
   [data-radix-popper-content-wrapper]:has(
@@ -253,6 +266,54 @@
   }
 }
 
+.paper {
+  --ground: #fff;
+  --frame-foreground: var(--foreground);
+  --frame-muted: var(--muted-foreground);
+  --shadow-pixel: var(--shadow-chip);
+
+  print-color-adjust: exact;
+}
+
+.paper
+  :is(
+    body > :not(#root),
+    [role="dialog"],
+    [data-slot="toast"],
+    .recharts-tooltip-wrapper,
+    .recharts-tooltip-cursor
+  ) {
+  display: none;
+}
+
+.paper :is([data-slot="card"], tr) {
+  break-inside: avoid;
+}
+
+.paper :focus-visible {
+  outline: none;
+}
+
+@page {
+  size: letter landscape;
+  margin: 0.4in;
+
+  @bottom-left {
+    color: #6b667f;
+    font:
+      12px "IBM Plex Mono",
+      monospace;
+  }
+
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    color: #6b667f;
+    font:
+      12px "IBM Plex Mono",
+      monospace;
+  }
+}
+
 @layer utilities {
   .shadow-pixel {
     box-shadow: var(--shadow-pixel);
@@ -441,6 +502,24 @@
 
   .markdown-text hr {
     border-color: var(--hairline);
+  }
+
+  .paper .markdown-text {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .paper .markdown-text > * + *,
+  .paper .markdown-text :is(li, blockquote) > * + * {
+    margin-top: 6px;
+  }
+
+  .paper .markdown-text h3 {
+    font-size: 18px;
+  }
+
+  .paper .markdown-text h4 {
+    font-size: 13.5px;
   }
 
   .markdown-text table {

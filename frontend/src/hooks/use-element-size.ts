@@ -1,14 +1,20 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
 
+import { usePaper } from "./use-paper";
+
 export interface ElementSize {
   readonly height: number;
   readonly width: number;
 }
 
-/** The content box of an element, measured before the first paint and on every resize; null until it is attached. */
+/**
+ * The content box of an element, measured before the first paint, on every resize and at once when the page is laid out
+ * for paper; null until it is attached.
+ */
 export const useElementSize = (
   ref: RefObject<HTMLElement | null>,
 ): ElementSize | null => {
+  const paper = usePaper();
   const [size, setSize] = useState<ElementSize | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -25,6 +31,6 @@ export const useElementSize = (
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, paper]);
   return size;
 };

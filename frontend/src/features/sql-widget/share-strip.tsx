@@ -38,7 +38,7 @@ export const ShareStrip = ({
   const width = useElementSize(holder)?.width ?? 0;
   return (
     <div className="font-mono text-xs">
-      <div className="flex h-8" aria-hidden="true">
+      <div className="paper:h-6.5 flex h-8" aria-hidden="true">
         {entries.map(({ exact, key, light, name, percent, share, slot }) => (
           <Tooltip key={key} asChild label={`${name} · ${exact}`}>
             <span
@@ -58,7 +58,7 @@ export const ShareStrip = ({
       </div>
       <ul
         ref={holder}
-        className="mt-3 grid gap-x-4 gap-y-3"
+        className="paper:mt-2 paper:gap-y-1.5 mt-3 grid gap-x-4 gap-y-3"
         style={{
           gridTemplateColumns: `repeat(${legendColumns(entries.length, width)}, minmax(0, 1fr))`,
         }}
@@ -71,7 +71,7 @@ export const ShareStrip = ({
             </span>
             <Tooltip label={exact} triggerLabel={`${name}: ${exact}`}>
               <span className="flex items-baseline gap-1.5">
-                <span className="text-xl font-semibold tabular-nums">
+                <span className="paper:text-lg text-xl font-semibold tabular-nums">
                   {amount}
                 </span>
                 <span className="text-muted-foreground">{share}</span>

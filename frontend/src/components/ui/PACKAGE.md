@@ -13,7 +13,8 @@
 - Popover and Select option surfaces owned by compact table controls become viewport-fixed, full-width bottom sheets; compact Select triggers keep controlling their viewport listbox, and feature picker Popovers opt into a compact Back action outside any listbox semantics. Back closes its layer through the layer's own open state, never through a key event that an overlay beside it could claim.
 - `SelectItem` keeps `data-testid="select-option-{value}"` for browser automation.
 - The shared chart primitive owns Recharts context, semantic color variables, responsive framing, and tooltip presentation; keyboard-driven tooltip changes use a polite live region. Features provide complete datasets and draw legends with `ChartLegend` instead of the Recharts one. Chart text is 12px mono, whose width `utils/chart-layout` states.
-- `ChartContainer` measures its own holder before the first paint and passes the numbers to Recharts, which then measures nothing. The chart lies out of the holder's flow, so the holder can shrink under it. `useChartSize` gives a chart the same numbers.
+- `ChartContainer` measures its own holder before the first paint and passes the numbers to Recharts, which then measures nothing. The chart lies out of the holder's flow, so the holder can shrink under it. `useChartSize` gives a chart the same numbers. `paperHeight` replaces the holder's height on paper; without it the chart keeps the one its classes give.
+- A `Button` does not print.
 
 ## Boundaries
 

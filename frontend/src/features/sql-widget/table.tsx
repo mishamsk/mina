@@ -70,8 +70,8 @@ export const ReportTable = ({
     },
   });
   return (
-    <div ref={containerRef} className="overflow-x-auto">
-      <table className="w-full font-mono text-sm">
+    <div ref={containerRef} className="paper:overflow-visible overflow-x-auto">
+      <table className="paper:text-[12.5px] w-full font-mono text-sm">
         <thead
           className={
             "bg-[var(--table-header)] text-xs" +
@@ -86,7 +86,7 @@ export const ReportTable = ({
               <th
                 scope="col"
                 key={i}
-                className={alignment(type) + " px-3 py-2"}
+                className={alignment(type) + " paper:py-[3px] px-3 py-2"}
               >
                 {name}
               </th>
@@ -107,7 +107,7 @@ export const ReportTable = ({
                     key={j}
                     className={
                       alignment(type) +
-                      " px-3 py-2 wrap-anywhere whitespace-pre-wrap @max-md:flex @max-md:justify-between @max-md:gap-3 @max-md:py-1"
+                      " paper:py-[3px] px-3 py-2 wrap-anywhere whitespace-pre-wrap @max-md:flex @max-md:justify-between @max-md:gap-3 @max-md:py-1"
                     }
                   >
                     <span

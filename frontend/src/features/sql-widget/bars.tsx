@@ -203,18 +203,14 @@ const valueLabel = "fill-foreground font-semibold";
 const tickLabel = "fill-muted-foreground";
 const shareTicks = [0, 25, 50, 75, 100];
 
-const uprightLayout = (
-  model: BarModel,
-  width: number,
-  height: number,
-): BarLayout => {
+/** The bars of an upright chart and how their value labels stand, which its width decides. */
+const uprightBars = (model: BarModel, width: number) => {
   const { categories, series, shares, stacked } = model;
   const ticks = shares ? shareTicks : niceTicks(model.low, model.high);
   const tickRoom = longestTextWidth(ticks.map(model.formatTick)) + 12;
   const right = 8;
   const band = (width - tickRoom - right) / categories.length;
-  const bars = stacked ? 1 : series.length;
-  const bar = barWidth(band, bars);
+  const bar = barWidth(band, stacked ? 1 : series.length);
   const longest = longestTextWidth(
     categories.flatMap(({ marks, total }) =>
       stacked ? [total] : marks.map(({ label }) => label),
@@ -225,6 +221,19 @@ const uprightLayout = (
     : stacked
       ? labelMode(longest, band - 8, band)
       : labelMode(longest, bar + 1, bar + barGap);
+  return { band, bar, longest, mode, right, tickRoom, ticks } as const;
+};
+
+const uprightLayout = (
+  model: BarModel,
+  width: number,
+  height: number,
+): BarLayout => {
+  const { categories } = model;
+  const { band, bar, longest, mode, right, tickRoom, ticks } = uprightBars(
+    model,
+    width,
+  );
   // Short names such as months thin out. Longer ones wrap once and clip, and thin only when they could not be read.
   const names = categories.map(({ name }) => name);
   const longestName = longestTextWidth(names);
@@ -538,6 +547,13 @@ export const Bars = ({
         className="aspect-auto w-full"
         config={{}}
         onKeyDownCapture={endHoverOnArrowKey}
+        paperHeight={(width) =>
+          sideways
+            ? sidewaysHeight(model)
+            : uprightBars(model, width).mode === "upright"
+              ? 170
+              : 150
+        }
         style={{ height: sideways ? sidewaysHeight(model) : 256 }}
       >
         <BarPlot model={model} sideways={sideways} />

@@ -303,6 +303,10 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - The widgets inside draw without cards of their own, each under its own smaller title when it has one.
 - Inside a group, narrow and wide widgets share a row when the card is wide enough and stack when it is not; other widgets take a full row. A group never holds a group.
 - A group may set how its columns share the row, such as 1:3 to give text more room than a figure. Its widgets then fill the columns in order.
+- A page prints on US Letter, landscape. Each divider starts a new sheet and no widget splits across sheets.
+- Navigation, the page header, toolbars, tooltips and Retry do not print. Rows that share on a wide screen share on paper.
+- Charts are drawn at paper size with a value on every bar. A trend prints its marks against the grid.
+- Each sheet's foot carries the page title and `n / N` where the browser prints page-margin text.
 - A transaction preview lists the newest matching transactions. Compact rows link into Transactions. Table rows open read-only detail in place. View all opens the first page of Transactions with the binding and configured filter, and a table chip also requires its entity. Without a filter the preview leaves out expected transactions and View all includes them.
 - With a binding or filter the caption reads `Newest <limit>`, then `for <kind> <current name>` or `for <kind> group <path>` when bound, an account by its [display label](#hierarchical-names-accounts-categories-tags-templates), then `matching <filter>` when a filter is configured, as written but with entity-ID literals shown by name. Hiding the heading also hides View all and keeps the caption. Empty previews say `No transactions match this filter.`, `No activity in this scope yet.` or `No activity yet.` in that order of precedence.
 - A widget missing a required address input says which entity it waits for, such as `This widget needs a tag group.`, while other widgets load. The notice shows alone, without the widget's heading. An unknown entity shows a not-found notice without Retry. A failed lookup offers Retry.

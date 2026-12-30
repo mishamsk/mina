@@ -72,7 +72,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
         />
       )}
       {(result || !error) && (
-        <WidgetCard padded={result?.display !== "table"}>
+        <WidgetCard padding={result?.display === "table" ? "" : undefined}>
           {result ? (
             <>
               {result.display === "table" ? (

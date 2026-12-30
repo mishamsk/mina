@@ -402,7 +402,7 @@ export const MobileTableControls = ({
 
   return (
     <>
-      <div ref={sourceRef} className="roomy-shell:block hidden" />
+      <div ref={sourceRef} className="roomy-shell:block paper:hidden hidden" />
       {createPortal(controls, host)}
     </>
   );

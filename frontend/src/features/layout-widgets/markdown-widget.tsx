@@ -87,7 +87,7 @@ export const MarkdownWidget = ({
   widgetId,
 }: WidgetProps<MarkdownWidgetConfig>) => (
   <WidgetFrame className="flex min-w-0 flex-col gap-3">
-    <WidgetCard>
+    <WidgetCard padding="p-4 paper:px-3.5 paper:py-2">
       <Markdown
         options={options(`markdown-${widgetId}-`)}
         className="markdown-text"

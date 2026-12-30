@@ -4,6 +4,7 @@ import * as RechartsPrimitive from "recharts";
 import type { TooltipValueType } from "recharts";
 
 import { type ElementSize, useElementSize } from "@/hooks/use-element-size";
+import { usePaper } from "@/hooks/use-paper";
 import { cn } from "@/lib/utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -50,15 +51,24 @@ function ChartContainer({
   className,
   children,
   config,
+  paperHeight,
+  style,
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig;
+  /** The chart's height on paper, by its width there; without it paper keeps the height the chart has on screen. */
+  paperHeight?: (width: number) => number;
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"];
 }) {
   const holder = React.useRef<HTMLDivElement>(null);
-  const size = useElementSize(holder);
+  const paper = usePaper();
+  const measured = useElementSize(holder);
+  const size =
+    paper && measured && paperHeight
+      ? { ...measured, height: paperHeight(measured.width) }
+      : measured;
   const uniqueId = React.useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`;
 
@@ -72,6 +82,10 @@ function ChartContainer({
           "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/30 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border relative aspect-video font-mono text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent",
           className,
         )}
+        style={{
+          ...style,
+          ...(paper && paperHeight && { height: size?.height }),
+        }}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />

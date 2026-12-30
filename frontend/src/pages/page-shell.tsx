@@ -13,6 +13,7 @@ import {
   usePageCommands,
 } from "@/features/widget-frame";
 import { fillsScreen, hasHeaderArea, WidgetHost } from "@/features/widget-host";
+import { usePaper } from "@/hooks/use-paper";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 
 import { screenPageClassName, StoredPageWidgets } from "./stored-page-widgets";
@@ -22,6 +23,15 @@ type PageFrameProps = Omit<ComponentProps<typeof PageHeader>, "titleId"> & {
 };
 
 const titleId = "page-title";
+
+/** The page title in the foot of every printed sheet, a rule of its own because a margin box cannot read the document. */
+const PaperFoot = () => {
+  const title =
+    usePaper() && document.getElementById(titleId)?.textContent.trim();
+  return title ? (
+    <style>{`@page { @bottom-left { content: "${CSS.escape(title)}" } }`}</style>
+  ) : null;
+};
 
 /**
  * The header above the page's content, both sharing the page's create commands and controls widgets. A page with a
@@ -36,12 +46,15 @@ export const PageFrame = ({
   const controls = useControlsTargets();
   return (
     <section
-      className={fills ? screenPageClassName : "flex flex-col gap-6"}
+      className={
+        fills ? screenPageClassName : "paper:block flex flex-col gap-6"
+      }
       aria-labelledby={titleId}
     >
       <ControlsTargetsContext value={controls}>
         <PageCommandsContext value={commands}>
           <PageHeader {...header} titleId={titleId} />
+          <PaperFoot />
           {children}
         </PageCommandsContext>
       </ControlsTargetsContext>
