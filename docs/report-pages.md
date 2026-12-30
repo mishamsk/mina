@@ -66,7 +66,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 ## Reserved Tables
 
 - `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
-- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `coalesce(sum(net_spend), 0)` is what a nominal flow report shows. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions). Over the same dates, categories and tags, `coalesce(sum(net_spend), 0)` is what a nominal flow report shows. Flow reports end at today and `records` does not, so add `date <= $today`. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
 - Each is NULL when the record's role does not count or it has no stored USD amount. A flow report's unconverted records are those with `amount_usd IS NULL` and a `role` it adds up: `expense` and `refund` for spending, `income` and `clawback` for income, all four for net flow. So a purchase counts once and its funding record not at all.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
@@ -87,7 +87,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 ## Dependency Order
 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter is never run alone: it is part of each query that reads it.
-- A save refuses an unknown name, a name of the wrong kind or type and a variable that needs itself through others. What a query returns is checked only when it runs.
+- A save refuses an unknown name, a name of the wrong kind, a name of the wrong type in a filter and a variable that needs itself through others. In SQL the wrong kind is a table read as `$name`, a value or list read as a table, or one value where `unnest` or `list_contains` needs a list. Any other type error in SQL, and what a query returns, shows only when it runs.
 
 | A variable is | When | Then |
 | --- | --- | --- |
