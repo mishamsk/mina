@@ -1,7 +1,12 @@
 package plaid
 
 import (
+	"net/http"
 	"strings"
+	"sync"
+	"time"
+
+	"github.com/plaid/plaid-go/v52/client"
 
 	"github.com/mishamsk/mina/internal/services/bankfeeds"
 	"github.com/mishamsk/mina/internal/services/providerconfig"
@@ -13,6 +18,11 @@ type Key struct {
 	Value    string
 }
 
+// Clock supplies the time of reads and the day consent is measured against.
+type Clock interface {
+	Now() time.Time
+}
+
 // Options configures the provider outside demo.
 type Options struct {
 	ClientID Key
@@ -21,6 +31,9 @@ type Options struct {
 	Environment string
 	// Configuration holds the provider-configuration document. It is read once, and only with both keys present.
 	Configuration providerconfig.Store
+	Clock         Clock
+	// HTTPClient, when set, carries every request to Plaid.
+	HTTPClient *http.Client
 }
 
 // Provider is Plaid as a source of bank connections.
@@ -29,6 +42,12 @@ type Provider struct {
 	reason      string
 	keys        []bankfeeds.Key
 	connections []connection
+	client      *client.Client
+	clock       Clock
+
+	mu sync.Mutex
+	// observed is keyed by the connection's handle.
+	observed map[string]observation
 }
 
 var _ bankfeeds.Provider = (*Provider)(nil)
@@ -64,26 +83,43 @@ func New(opts Options) *Provider {
 		return provider
 	}
 	provider.state = bankfeeds.StateReady
+	provider.client = newClient(opts)
+	provider.clock = opts.Clock
+	provider.observed = map[string]observation{}
 	digest := clientIDDigest(opts.ClientID.Value)
 	for _, candidate := range stored.Connections {
 		if candidate.Environment == opts.Environment && candidate.ClientIDDigest == digest {
 			provider.connections = append(provider.connections, candidate)
+			provider.observed[candidate.Handle] = observation{health: bankfeeds.HealthNotChecked}
 		}
 	}
 
 	return provider
 }
 
-// Status reports the provider and the connections made for the running environment and client id.
+// Status reports the provider and the connections made for the running environment and client id, as last refreshed.
 func (p *Provider) Status() bankfeeds.Status {
 	status := bankfeeds.Status{State: p.state, Reason: p.reason, Keys: p.keys}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	for _, stored := range p.connections {
-		view := bankfeeds.Connection{Handle: stored.Handle, BankName: stored.InstitutionName, Health: bankfeeds.HealthNotChecked}
+		seen := p.observed[stored.Handle]
+		view := bankfeeds.Connection{
+			Handle: stored.Handle, BankName: stored.InstitutionName, Health: seen.health, RepairReason: seen.repairReason,
+			ConsentExpiresAt: seen.consentExpiresAt, LastError: seen.lastError,
+		}
+		if seen.consentExpiresAt != nil {
+			view.ConsentExpiring = !seen.consentExpiresAt.After(p.clock.Now().AddDate(0, 0, consentNoticeDays))
+		}
 		for _, account := range stored.BankAccounts {
-			view.BankAccounts = append(view.BankAccounts, bankfeeds.BankAccount{
+			listed := bankfeeds.BankAccount{
 				Name: account.Name, LastDigits: account.LastDigits, Type: account.Type, Subtype: account.Subtype,
 				Mapping: account.Mapping.view(),
-			})
+			}
+			if balance, read := seen.balances[account.AccountID]; read {
+				listed.Balance = &balance
+			}
+			view.BankAccounts = append(view.BankAccounts, listed)
 		}
 		status.Connections = append(status.Connections, view)
 	}

@@ -1,6 +1,7 @@
 package bankfeeds
 
 import (
+	"context"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services/values"
@@ -10,6 +11,9 @@ import (
 type Provider interface {
 	// Status reports the provider and the connections it can use now, without contacting the source.
 	Status() Status
+	// Refresh asks the source about every connection and keeps the answers in memory for Status to report.
+	// It is called only when the provider is ready. A failure is kept with its connection.
+	Refresh(ctx context.Context)
 }
 
 // State says whether a provider can be used, and why not.
@@ -55,6 +59,16 @@ const (
 	HealthNeedsRepair Health = "needs_repair"
 )
 
+// RepairReason says why a connection needs repair.
+type RepairReason string
+
+const (
+	// RepairSignInRequired means that signing in at the bank again repairs the connection.
+	RepairSignInRequired RepairReason = "sign_in_required"
+	// RepairConnectionGone means that the source no longer knows the connection, so only connecting the bank as new helps.
+	RepairConnectionGone RepairReason = "connection_gone"
+)
+
 // ErrorKind is the provider-neutral meaning of a failure at the source.
 type ErrorKind string
 
@@ -79,6 +93,8 @@ type Connection struct {
 	Handle   string
 	BankName string
 	Health   Health
+	// RepairReason is set only when the connection needs repair.
+	RepairReason RepairReason
 	// ConsentExpiresAt is nil until a refresh reads it, and when the bank's consent has no end.
 	ConsentExpiresAt *time.Time
 	ConsentExpiring  bool

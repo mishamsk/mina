@@ -121,6 +121,8 @@ type Dependencies struct {
 	FrankfurterCacheHTTPClient         *http.Client
 	// InflationHTTPClient, when set, carries every BLS request of the real provider.
 	InflationHTTPClient *http.Client
+	// PlaidHTTPClient, when set, carries every Plaid request of the real provider.
+	PlaidHTTPClient *http.Client
 }
 
 // OperationConfig controls whether and when runtime-owned background operations run.

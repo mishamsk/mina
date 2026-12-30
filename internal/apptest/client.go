@@ -623,6 +623,7 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 			Dependencies: runtime.Dependencies{
 				Clock:               clock,
 				InflationHTTPClient: &http.Client{Transport: unexpectedBLSTransport{t: t}},
+				PlaidHTTPClient:     &http.Client{Transport: unexpectedPlaidTransport{t: t}},
 			},
 		},
 	}

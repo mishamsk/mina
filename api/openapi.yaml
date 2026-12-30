@@ -241,6 +241,32 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/providers/{provider_id}/refresh:
+    post:
+      operationId: refreshProvider
+      tags:
+        - providers
+      summary: Refresh the health, consent expiry, and balances of a provider's bank connections.
+      description: Asks the provider's source about each connection once and answers with the status that results. A connection that fails keeps the failure as its last error and does not fail the request. Nothing is written to the household's books, and the result is lost on a restart.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The provider's status after the refresh.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/household-config:
     get:
       operationId: listHouseholdConfig
@@ -10070,6 +10096,15 @@ components:
         - ProviderConnectionHealthNotChecked
         - ProviderConnectionHealthHealthy
         - ProviderConnectionHealthNeedsRepair
+    ProviderConnectionRepairReason:
+      type: string
+      description: "`sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new."
+      enum:
+        - sign_in_required
+        - connection_gone
+      x-enum-varnames:
+        - ProviderConnectionRepairReasonSignInRequired
+        - ProviderConnectionRepairReasonConnectionGone
     ProviderConnectionErrorKind:
       type: string
       description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys."
@@ -10177,6 +10212,7 @@ components:
         - handle
         - bank_name
         - health
+        - repair_reason
         - consent_expires_at
         - consent_expiring
         - last_error
@@ -10189,6 +10225,11 @@ components:
           type: string
         health:
           $ref: "#/components/schemas/ProviderConnectionHealth"
+        repair_reason:
+          allOf:
+            - $ref: "#/components/schemas/ProviderConnectionRepairReason"
+          nullable: true
+          description: Why the connection needs repair; null when it does not.
         consent_expires_at:
           type: string
           format: date-time

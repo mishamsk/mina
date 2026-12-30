@@ -11,6 +11,14 @@ func (s *strictServer) GetProvider(_ context.Context, request openapi.GetProvide
 	return openapi.GetProvider200JSONResponse(providerResponse(request.ProviderId, s.deps.BankFeeds.Get())), nil
 }
 
+func (s *strictServer) RefreshProvider(ctx context.Context, request openapi.RefreshProviderRequestObject) (openapi.RefreshProviderResponseObject, error) {
+	view, err := s.deps.BankFeeds.Refresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.RefreshProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
+}
+
 func providerResponse(providerID openapi.ProviderId, view bankfeeds.View) openapi.ProviderResponse {
 	response := openapi.ProviderResponse{
 		ProviderId:  providerID,
@@ -38,6 +46,10 @@ func providerConnectionResponse(connection bankfeeds.Connection) openapi.Provide
 		ConsentExpiresAt: nullableOpenAPITimestamp(connection.ConsentExpiresAt),
 		ConsentExpiring:  connection.ConsentExpiring,
 		BankAccounts:     make([]openapi.ProviderBankAccount, 0, len(connection.BankAccounts)),
+	}
+	if connection.RepairReason != "" {
+		reason := openapi.ProviderConnectionRepairReason(connection.RepairReason)
+		response.RepairReason = &reason
 	}
 	if connection.LastError != nil {
 		response.LastError = &openapi.ProviderConnectionError{

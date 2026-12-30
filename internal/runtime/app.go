@@ -645,6 +645,8 @@ func plaidProvider(cfg appconfig.Config, opts Options) *plaid.Provider {
 		Secret:        plaid.Key{Variable: appconfig.PlaidSecretEnvironment, Value: appconfig.PlaidSecretFromEnvironment()},
 		Environment:   cfg.Plaid.Environment,
 		Configuration: providerconfigfile.NewStore(cfg.ConfigFilePath, plaid.Configuration.ProviderID),
+		Clock:         opts.clock(),
+		HTTPClient:    opts.Dependencies.PlaidHTTPClient,
 	})
 }
 

@@ -3070,6 +3070,11 @@ export type ProviderKey = {
 export type ProviderConnectionHealth = 'not_checked' | 'healthy' | 'needs_repair';
 
 /**
+ * `sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new.
+ */
+export type ProviderConnectionRepairReason = 'sign_in_required' | 'connection_gone';
+
+/**
  * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
  */
 export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured';
@@ -3130,6 +3135,10 @@ export type ProviderConnection = {
     handle: string;
     bank_name: string;
     health: ProviderConnectionHealth;
+    /**
+     * Why the connection needs repair; null when it does not.
+     */
+    repair_reason: ProviderConnectionRepairReason | null;
     /**
      * When the bank's consent ends; null until this process has read it, and when it has no end.
      */
@@ -4097,6 +4106,52 @@ export type GetProviderResponses = {
 };
 
 export type GetProviderResponse = GetProviderResponses[keyof GetProviderResponses];
+
+export type RefreshProviderData = {
+    body?: never;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/refresh';
+};
+
+export type RefreshProviderErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type RefreshProviderError = RefreshProviderErrors[keyof RefreshProviderErrors];
+
+export type RefreshProviderResponses = {
+    /**
+     * The provider's status after the refresh.
+     */
+    200: ProviderResponse;
+};
+
+export type RefreshProviderResponse = RefreshProviderResponses[keyof RefreshProviderResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;

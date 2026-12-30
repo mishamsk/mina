@@ -1594,6 +1594,24 @@ func (e ProviderConnectionHealth) Valid() bool {
 	}
 }
 
+// Defines values for ProviderConnectionRepairReason.
+const (
+	ProviderConnectionRepairReasonConnectionGone ProviderConnectionRepairReason = "connection_gone"
+	ProviderConnectionRepairReasonSignInRequired ProviderConnectionRepairReason = "sign_in_required"
+)
+
+// Valid indicates whether the value is a known member of the ProviderConnectionRepairReason enum.
+func (e ProviderConnectionRepairReason) Valid() bool {
+	switch e {
+	case ProviderConnectionRepairReasonConnectionGone:
+		return true
+	case ProviderConnectionRepairReasonSignInRequired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderId.
 const (
 	ProviderIdPlaid ProviderId = "plaid"
@@ -5612,6 +5630,9 @@ type ProviderConnection struct {
 
 	// LastError The failure of the last refresh; null when it succeeded.
 	LastError *ProviderConnectionError `json:"last_error"`
+
+	// RepairReason Why the connection needs repair; null when it does not.
+	RepairReason *ProviderConnectionRepairReason `json:"repair_reason"`
 }
 
 // ProviderConnectionError defines model for ProviderConnectionError.
@@ -5626,6 +5647,9 @@ type ProviderConnectionErrorKind string
 
 // ProviderConnectionHealth `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
 type ProviderConnectionHealth string
+
+// ProviderConnectionRepairReason `sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new.
+type ProviderConnectionRepairReason string
 
 // ProviderId defines model for ProviderId.
 type ProviderId string
@@ -9759,6 +9783,9 @@ type ClientInterface interface {
 	// GetProvider request
 	GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RefreshProvider request
+	RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -11169,6 +11196,18 @@ func (c *Client) GetWidgetFigures(ctx context.Context, pageId PageID, widgetId W
 
 func (c *Client) GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProviderRequest(c.Server, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshProviderRequest(c.Server, providerId)
 	if err != nil {
 		return nil, err
 	}
@@ -17129,6 +17168,40 @@ func NewGetProviderRequest(server string, providerId ProviderID) (*http.Request,
 	return req, nil
 }
 
+// NewRefreshProviderRequest generates requests for RefreshProvider
+func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/refresh", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSearchJournalRecordsRequest generates requests for SearchJournalRecords
 func NewSearchJournalRecordsRequest(server string, params *SearchJournalRecordsParams) (*http.Request, error) {
 	var err error
@@ -21032,6 +21105,9 @@ type ClientWithResponsesInterface interface {
 	// GetProviderWithResponse request
 	GetProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*GetProviderResponse, error)
 
+	// RefreshProviderWithResponse request
+	RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error)
+
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
 
@@ -23924,6 +24000,41 @@ func (r GetProviderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshProviderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26834,6 +26945,15 @@ func (c *ClientWithResponses) GetProviderWithResponse(ctx context.Context, provi
 		return nil, err
 	}
 	return ParseGetProviderResponse(rsp)
+}
+
+// RefreshProviderWithResponse request returning *RefreshProviderResponse
+func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error) {
+	rsp, err := c.RefreshProvider(ctx, providerId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshProviderResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -31477,6 +31597,67 @@ func ParseGetProviderResponse(rsp *http.Response) (*GetProviderResponse, error) 
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshProviderResponse parses an HTTP response from a RefreshProviderWithResponse call
+func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

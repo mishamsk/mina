@@ -3986,6 +3986,30 @@ func Operations() []Operation {
 			Invoke: invokePutPage,
 		},
 		{
+			ID:          "refreshProvider",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/refresh",
+			Summary:     "Refresh the health, consent expiry, and balances of a provider's bank connections.",
+			Description: "Ask a bank-feed provider such as plaid about every bank connection now and read the result, which is each connection's health, consent expiry, last error, and the bank's balances. It calls the provider over the internet, imports no transactions, and changes nothing in the books. It is refused while the provider is not configured and in demo.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "refresh",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+			},
+			Invoke: invokeRefreshProvider,
+		},
+		{
 			ID:          "replaceDefaultPage",
 			Method:      "PUT",
 			Path:        "/api/shell/default-page",
@@ -10732,6 +10756,29 @@ func invokePutPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 		}
 	}
 	response, err := client.PutPageWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeRefreshProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.RefreshProviderWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}

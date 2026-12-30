@@ -11,9 +11,12 @@
 - One connection without its handle, access token, or Item id makes the whole document unreadable, so a file is never taken for a shorter one.
 - A stored mapping without `account` and `do_not_import` is undecided.
 - Connections made for another environment or client id are left out of status; the file keeps them.
+- Refresh takes connections one after another and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place.
+- Only the meaning of a Plaid error is kept. An error's text holds Plaid's raw body, so it is neither returned nor logged.
+- The SDK falls back to `PLAID_*` environment variables and Production when a value is missing, so the client is always built with every value.
 - `NewDemo` takes neither keys nor a store, so demo cannot read them.
 
 ## Boundaries
 
-- Owns: the Plaid document and which of its connections count.
+- Owns: the Plaid document, which of its connections count, every Plaid request, and the meaning of Plaid's errors.
 - Does not own: reading the environment or app config (runtime passes the values), the file (`providerconfig`), or provider-neutral types (`internal/services/bankfeeds`).
