@@ -26,6 +26,9 @@ const (
 	FilterFieldInitiated           FilterField = "initiated"
 	FilterFieldPending             FilterField = "pending"
 	FilterFieldPosted              FilterField = "posted"
+	FilterFieldMemo                FilterField = "memo"
+	FilterFieldTransaction         FilterField = "transaction"
+	FilterFieldRecord              FilterField = "record"
 )
 
 // FilterCompareOp is a comparison-term operator.
@@ -69,9 +72,10 @@ type FilterNot struct {
 	Term FilterExpression
 }
 
-// FilterEntityTerm matches journal-record entities or direct recurring-definition
-// provenance by ID or FQN scope. An empty FQN with Scoped true matches any active
-// entity of the kind.
+// FilterEntityTerm matches journal-record entities, direct recurring-definition
+// provenance, or a transaction or journal record itself. Transactions and records
+// match by ID only, other kinds by ID or FQN scope. An empty FQN with Scoped true
+// matches any active entity of the kind.
 type FilterEntityTerm struct {
 	Field    FilterField
 	FQN      string
@@ -88,6 +92,13 @@ type FilterMemberTerm struct {
 // FilterCurrencyTerm matches active records in one currency code.
 type FilterCurrencyTerm struct {
 	Currency string
+}
+
+// FilterMemoTerm matches active records whose memo contains Text ignoring case,
+// or equals it when Exact.
+type FilterMemoTerm struct {
+	Text  string
+	Exact bool
 }
 
 // FilterEnumTerm matches one server-derived categorical value.
@@ -126,6 +137,7 @@ func (*FilterNot) filterExpression()           {}
 func (*FilterEntityTerm) filterExpression()    {}
 func (*FilterMemberTerm) filterExpression()    {}
 func (*FilterCurrencyTerm) filterExpression()  {}
+func (*FilterMemoTerm) filterExpression()      {}
 func (*FilterEnumTerm) filterExpression()      {}
 func (*FilterDecimalTerm) filterExpression()   {}
 func (*FilterDateTerm) filterExpression()      {}
@@ -143,6 +155,17 @@ var membershipFilterFields = map[FilterField]bool{
 	FilterFieldLifecycle:           true,
 	FilterFieldSettlement:          true,
 	FilterFieldShape:               true,
+	FilterFieldTransaction:         true,
+	FilterFieldRecord:              true,
+}
+
+// namedFilterFields are the membership fields whose quoted values are entity names.
+var namedFilterFields = map[FilterField]bool{
+	FilterFieldRecurringDefinition: true,
+	FilterFieldAccount:             true,
+	FilterFieldCategory:            true,
+	FilterFieldTag:                 true,
+	FilterFieldMember:              true,
 }
 
 var comparisonFilterFields = map[FilterField]bool{

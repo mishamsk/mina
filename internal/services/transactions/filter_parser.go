@@ -189,8 +189,9 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 			return nil, filterErrorf(token.offset, "field %s only supports : membership terms", fieldText)
 		}
 		valueOffset := token.offset + valueOffsetInToken
+		onlyIDs := field == FilterFieldTransaction || field == FilterFieldRecord
 		if filterValueStartsEntityIDLiteral(rawValue) {
-			if field != FilterFieldAccount && field != FilterFieldCategory && field != FilterFieldTag && field != FilterFieldMember && field != FilterFieldRecurringDefinition {
+			if !onlyIDs && !namedFilterFields[field] {
 				return nil, filterErrorf(valueOffset, "field %s does not accept entity-ID literals", fieldText)
 			}
 			entityID, err := parseFilterEntityIDLiteral(rawValue)
@@ -202,7 +203,10 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 			}
 			return &FilterEntityTerm{Field: field, EntityID: entityID}, nil
 		}
-		if field == FilterFieldAccount || field == FilterFieldCategory || field == FilterFieldTag || field == FilterFieldRecurringDefinition {
+		if onlyIDs {
+			return nil, filterErrorf(valueOffset, "field %s needs an ID literal such as #42", fieldText)
+		}
+		if namedFilterFields[field] && field != FilterFieldMember {
 			return parseFilterEntityTermLeaf(token.offset, valueOffset, field, rawValue)
 		}
 		value, escapeOffset, err := decodeFilterValue(rawValue)
@@ -223,6 +227,22 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 			return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
 		}
 		return p.parseComparisonTermLeaf(token.offset, field, FilterCompareOp(operator), value)
+	case field == FilterFieldMemo:
+		if operator != ":" && operator != "=" {
+			return nil, filterErrorf(token.offset, "field memo only supports : to search and = to match exactly")
+		}
+		valueOffset := token.offset + valueOffsetInToken
+		if filterValueStartsEntityIDLiteral(rawValue) {
+			return nil, filterErrorf(valueOffset, "memo text starting with # must be quoted")
+		}
+		text, escapeOffset, err := decodeFilterValue(rawValue)
+		if err != nil {
+			return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
+		}
+		if text == "" {
+			return nil, filterErrorf(valueOffset, "memo text must not be empty")
+		}
+		return &FilterMemoTerm{Text: text, Exact: operator == "="}, nil
 	default:
 		return nil, filterErrorf(token.offset, "has unknown field %q", fieldText)
 	}

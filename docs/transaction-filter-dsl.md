@@ -11,11 +11,12 @@ This document owns the filter expression language for `GET /api/transactions`: g
 - Comparison terms use `field OP value`, where `OP` is one of `=`, `>`, `>=`, `<`, or `<=`.
 - Values containing whitespace, parentheses, quotes, or colons beyond the membership separator must be double quoted with `"…"`; inside quotes, `\"`, `\\`, and `\*` represent a quote, backslash, and literal asterisk respectively. The asterisk escape distinguishes an exact entity FQN equal to `*` or ending in `:*` from an all-entity or hierarchy scope.
 - An empty expression is invalid; `filter` must contain at least one term.
-- Valid examples include `amount > 5`, `amount=19..20`, `member : "Avery Blake"`, and `(tag:A or tag:B) and not lifecycle:cancelled`.
+- Valid examples include `amount > 5`, `amount=19..20`, `member : "Avery Blake"`, `memo:"summit dinner"`, `not transaction:#42`, and `(tag:A or tag:B) and not lifecycle:cancelled`.
 
 ## Fields
 
-- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`.
+- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `transaction`, `record`.
+- Text field: `memo`, with `:` to search and `=` to match exactly.
 - Comparison fields: `amount`, `amount_usd`, `initiated`, `pending`, `posted`.
 - Field names are lowercase and case-sensitive.
 
@@ -23,6 +24,8 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 - `account`, `category`, `tag`, and `recurring_definition` take exact FQN or prefix-scoped values (for example `account:"checking:Chase"` and `category:"Food:*"`) as defined in Hierarchy scoping; `member` takes an exact household-member name. All five entity-valued fields also take an unquoted `#<entity-id>` literal, which matches that stable positive signed 64-bit ID from 1 through 9223372036854775807 exactly; quote a human-readable value beginning with `#` to keep it in name/FQN form.
 - `recurring_definition` matches direct definition provenance, independently of lifecycle selection, including expected, active, and cancelled transactions and future projections. IDs also match provenance from cancelled definitions; FQNs and hierarchy scopes use active definitions, as for other entities. Negation includes transactions without recurring provenance.
+- `transaction` and `record` take only an unquoted `#<id>` literal, the stable ID of one transaction or journal record.
+- `memo:"text"` matches a memo that contains the text, ignoring case. `memo="text"` matches the whole memo exactly, case included. The text is literal, with no patterns, and must not be empty. Quote text that starts with `#`.
 - `currency` takes ISO 4217 codes or quoted crypto codes prefixed with `C::`, for example `currency:"C::BTC"`. Fiat values normalize to uppercase and must be exactly three letters; the `C::` prefix keeps the remainder of the value verbatim.
 - `role` takes a `RecordRole` enum value: `expense`, `refund`, `income`, `clawback`, `exchange`, `adjustment`, `balance`.
 - `class` takes a `TransactionClass` enum value: `spend`, `income`, `refund`, `clawback`, `transfer`, `currency_exchange`, `adjustment`, `mixed`.
@@ -34,13 +37,14 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 ### Field cardinality
 
-- `account`, `category`, `tag`, `member`, `currency`, `role`, and `shape` are multi-valued per transaction.
-- `class`, `lifecycle`, `settlement`, and `recurring_definition` are single-valued per transaction; contradictory conjoined terms still parse and simply match nothing.
+- `account`, `category`, `tag`, `member`, `currency`, `role`, `shape`, `memo`, and `record` are multi-valued per transaction.
+- `class`, `lifecycle`, `settlement`, `recurring_definition`, and `transaction` are single-valued per transaction; contradictory conjoined terms still parse and simply match nothing.
 - Browser presentation and editing behavior for these cardinalities is owned by the [web UI design](webui-design.md#tables-and-filtering).
 
 ## Matching semantics
 
-- Every leaf term is a transaction-level predicate. For record-derived fields — account, category, tag, member, currency, role, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
+- Every leaf term is a transaction-level predicate. For record-derived fields — account, category, tag, member, currency, role, memo, record, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
+- A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do.
 - Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. A well-formed ID that does not exist validly matches nothing.
 - Same-record conjunction is out of scope: `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test.
 - `not term` matches transactions where the complete transaction-level predicate `term` is false, including amount terms evaluated over semantic candidates. Negation respects hierarchy scoping identically to the positive form.
@@ -83,7 +87,7 @@ This document owns the filter expression language for `GET /api/transactions`: g
 - Parse failures return the standard invalid-request envelope with a message naming the offending token and its byte offset. Missing boolean operators, malformed term forms, and violated limits report the applicable requirement.
 - Exact human-readable entity values that do not resolve to an existing active entity return HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`. Hierarchy scopes and well-formed missing entity-ID literals validly match nothing; hidden entities resolve normally.
 - Invalid value shapes — unknown fields, bad enum values, malformed dates, negative or out-of-range amount operands, invalid currency suffixes, and missing, malformed, negative, reversed, or out-of-range interval bounds — are invalid requests. An interval counts as one term under the existing syntax and term limits.
-- A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, and `recurring_definition` reject entity-ID literals as unsupported.
+- A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other value.
 
 ## Reference zone
 

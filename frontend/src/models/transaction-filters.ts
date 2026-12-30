@@ -232,6 +232,13 @@ const entityMembershipFields = new Set<TransactionFilterMembershipField>([
   "member",
 ]);
 
+/** Fields that take a stable `#<id>` literal. A transaction or record is named only that way. */
+const idLiteralFields = new Set<string>([
+  ...entityMembershipFields,
+  "transaction",
+  "record",
+]);
+
 const multiValueMembershipFields = new Set<TransactionFilterMembershipField>([
   "account",
   "category",
@@ -432,10 +439,9 @@ const serializeTransactionFilterExpression = (
                   expression.field === "category" ||
                   expression.field === "tag" ||
                   expression.field === "recurring_definition"),
-              expression.operator === ":" &&
-                entityMembershipFields.has(
-                  expression.field as TransactionFilterMembershipField,
-                ),
+              expression.field === "memo" ||
+                (expression.operator === ":" &&
+                  idLiteralFields.has(expression.field)),
             )
       }`;
     case "not":
@@ -584,9 +590,7 @@ const splitFilterTerm = (
 };
 
 const isEntityLiteral = (field: string, operator: string, rawValue: string) =>
-  operator === ":" &&
-  entityMembershipFields.has(field as TransactionFilterMembershipField) &&
-  rawValue.startsWith("#");
+  operator === ":" && idLiteralFields.has(field) && rawValue.startsWith("#");
 
 /** Offset only the literal, so the display can keep the surrounding source verbatim. */
 export const filterEntityLiterals = (source: string) =>

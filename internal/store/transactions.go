@@ -548,6 +548,12 @@ func (s *TransactionStore) transactionFilterExpressionSQL(expression transaction
 		return "(NOT " + s.transactionFilterExpressionSQL(node.Term, args) + ")"
 	case *transactions.FilterEntityTerm:
 		return s.transactionFilterEntityCondition(node, args)
+	case *transactions.FilterMemoTerm:
+		*args = append(*args, node.Text)
+		if node.Exact {
+			return s.transactionListRecordExists("jr.memo = ?")
+		}
+		return s.transactionListRecordExists("contains(lower(jr.memo), lower(?))")
 	case *transactions.FilterMemberTerm:
 		*args = append(*args, node.MemberID)
 		return s.transactionListRecordExists("jr.member_id = ?")
@@ -651,8 +657,14 @@ func (s *TransactionStore) transactionFilterEntityCondition(term *transactions.F
 			return s.transactionListRecordExists("jr.account_id = ?")
 		case transactions.FilterFieldCategory:
 			return s.transactionListRecordExists("jr.category_id = ?")
-		default:
+		case transactions.FilterFieldTag:
 			return s.transactionListRecordExists("list_contains(jr.tag_ids, ?)")
+		case transactions.FilterFieldTransaction:
+			return "tx.transaction_id = ?"
+		case transactions.FilterFieldRecord:
+			return s.transactionListRecordExists("jr.record_id = ?")
+		default:
+			panic("unsupported transaction filter entity field")
 		}
 	}
 	fqnCondition := func(column string) string {
@@ -690,7 +702,7 @@ func (s *TransactionStore) transactionFilterEntityCondition(term *transactions.F
 	  AND c.tombstoned_at IS NULL
 	  AND ` + fqnCondition("c.fqn") + `
 )`
-	default:
+	case transactions.FilterFieldTag:
 		return `EXISTS (
 	SELECT 1
 	FROM ` + s.db.accountingName("journal_record") + ` jr
@@ -701,6 +713,8 @@ func (s *TransactionStore) transactionFilterEntityCondition(term *transactions.F
 	  AND tg.tombstoned_at IS NULL
 	  AND ` + fqnCondition("tg.fqn") + `
 )`
+	default:
+		panic("unsupported transaction filter scope field")
 	}
 }
 

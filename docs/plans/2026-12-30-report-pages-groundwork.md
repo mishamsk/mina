@@ -258,12 +258,12 @@ Add the two reserved tables, the admitted functions and the reserved CTE names. 
 
 Add `memo`, `transaction` and `record` to the parser, the SQL compiler, the matcher for projected transactions, saved-reference handling and the filter bar. A saved id term is a reference of kind transaction or record: checked on save, a notice on read and a validation warning once the id is gone; only the named ids are looked up.
 
-- [ ] Through the Transactions list: contains ignores case and exact does not, both are literal, and each id term picks its transaction; negations and projected transactions behave as [Filter language additions](#filter-language-additions) says.
-- [ ] A page that saves a missing id is rejected by field; once the transaction is deleted, the page read carries a notice for the missing transaction on that widget and full validation warns.
-- [ ] In the filter bar an expression with these terms loads from the URL into the Advanced state with its source and Clear. An id reads as its transaction's date and title, a record adding its account label and amount; an id that resolves to nothing reads `Missing transaction` or `Missing record`; the URL keeps the id.
-- [ ] A bound table's View all and chip links keep a memo value quoted.
-- [ ] Frontend e2e covers the three bullets above that the browser shows.
-- [ ] Commit as `feat(transactions): filter by memo and by transaction and record id`.
+- [x] Through the Transactions list: contains ignores case and exact does not, both are literal, and each id term picks its transaction; negations and projected transactions behave as [Filter language additions](#filter-language-additions) says.
+- [x] A page that saves a missing id is rejected by field; once the transaction is deleted, the page read carries a notice for the missing transaction on that widget and full validation warns.
+- [x] In the filter bar an expression with these terms loads from the URL into the Advanced state with its source and Clear. An id reads as its transaction's date and title, a record adding its account label and amount; an id that resolves to nothing reads `Missing transaction` or `Missing record`; the URL keeps the id.
+- [x] A bound table's View all and chip links keep a memo value quoted.
+- [x] Frontend e2e covers the three bullets above that the browser shows.
+- [x] Commit as `feat(transactions): filter by memo and by transaction and record id`.
 
 ### Task 5: Filters over records and filter variables
 

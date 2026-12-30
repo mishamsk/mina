@@ -136,7 +136,8 @@ type Repository interface {
 	Put(context.Context, string, json.RawMessage) error
 	// Delete removes the document for id or returns services.ErrNotFound.
 	Delete(context.Context, string) error
-	References(context.Context) (References, error)
+	// References reads the entities a configuration may name and looks up only the given transactions and records.
+	References(context.Context, LedgerIDs) (References, error)
 }
 
 // ReferenceCoordinator holds the shared reference lease around reference validation and commit.
@@ -230,7 +231,7 @@ func (s *Service) referenceProblems(ctx context.Context, page decodedPage) ([]pr
 	if len(named) == 0 {
 		return nil, nil
 	}
-	refs, err := s.repo.References(ctx)
+	refs, err := s.repo.References(ctx, ledgerIDs(named))
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +312,8 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 	if err != nil {
 		return nil, err
 	}
-	var refs *References
+	pages := make([]decodedPage, 0, len(stored))
+	var named []reference
 	findings := []dbvalidation.Finding{}
 	for _, row := range stored {
 		page, err := row.decode(s.clock.Now())
@@ -319,22 +321,22 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 			findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: fmt.Sprintf("page %q: %s", row.ID, err)})
 			continue
 		}
-		named := page.references()
-		if len(named) == 0 {
-			continue
-		}
-		if refs == nil {
-			snapshot, err := s.repo.References(ctx)
-			if err != nil {
-				return nil, err
-			}
-			refs = &snapshot
-		}
-		for _, problem := range refs.problems(named) {
+		pages = append(pages, page)
+		named = append(named, page.references()...)
+	}
+	if len(named) == 0 {
+		return findings, nil
+	}
+	refs, err := s.repo.References(ctx, ledgerIDs(named))
+	if err != nil {
+		return nil, err
+	}
+	for _, page := range pages {
+		for _, problem := range refs.problems(page.references()) {
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityWarning,
 				Layer:    "referential",
-				Message:  fmt.Sprintf("page %q %s: %s", row.ID, page.findingField(problem), problem.message),
+				Message:  fmt.Sprintf("page %q %s: %s", page.ID, page.findingField(problem), problem.message),
 			})
 		}
 	}

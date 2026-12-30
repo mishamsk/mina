@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
@@ -15,9 +16,17 @@ type Entity struct {
 	Name string
 }
 
+// LedgerIDs are the transactions and journal records page configuration names by ID.
+type LedgerIDs struct {
+	Transactions []int64
+	Records      []int64
+}
+
 // References is one read of every entity page configuration may name, hidden rows included. Active slices hold
-// non-tombstoned rows; RecurringDefinitionIDs holds every stored definition, cancelled ones included.
+// non-tombstoned rows; RecurringDefinitionIDs holds every stored definition, cancelled ones included. LedgerIDs holds
+// those of the asked IDs that are not deleted.
 type References struct {
+	LedgerIDs
 	Accounts               []Entity
 	Categories             []Entity
 	Tags                   []Entity
@@ -34,6 +43,9 @@ const (
 	referenceTag       referenceKind = "tag"
 	referenceMember    referenceKind = "member"
 	referenceRecurring referenceKind = "recurring definition"
+	// Ledger rows are named by ID only.
+	referenceTransaction referenceKind = "transaction"
+	referenceRecord      referenceKind = "record"
 )
 
 // reference is one entity a scope or widget configuration names: by ID, by exact name or FQN, or by an FQN path
@@ -70,6 +82,8 @@ var filterReferenceKinds = map[transactions.FilterField]referenceKind{
 	transactions.FilterFieldCategory:            referenceCategory,
 	transactions.FilterFieldTag:                 referenceTag,
 	transactions.FilterFieldRecurringDefinition: referenceRecurring,
+	transactions.FilterFieldTransaction:         referenceTransaction,
+	transactions.FilterFieldRecord:              referenceRecord,
 }
 
 // filterReferences lists a parsed filter's entity terms under AND, OR and NOT. Wildcards without a target name nothing.
@@ -154,6 +168,19 @@ func (p decodedPage) references() []reference {
 	return result
 }
 
+func ledgerIDs(named []reference) LedgerIDs {
+	var ids LedgerIDs
+	for _, ref := range named {
+		switch ref.kind {
+		case referenceTransaction:
+			ids.Transactions = append(ids.Transactions, ref.id)
+		case referenceRecord:
+			ids.Records = append(ids.Records, ref.id)
+		}
+	}
+	return ids
+}
+
 func (r References) problems(named []reference) []problem {
 	var result []problem
 	seen := make(map[problem]bool)
@@ -217,13 +244,14 @@ func (r References) entities(kind referenceKind) []Entity {
 // an active row lies at or under it. Existing cancelled recurring definitions remain valid by ID.
 func (r References) check(ref reference) (string, bool) {
 	entities := r.entities(ref.kind)
+	stored := map[referenceKind][]int64{
+		referenceRecurring: r.RecurringDefinitionIDs, referenceTransaction: r.Transactions, referenceRecord: r.Records,
+	}
 	var message string
-	switch {
-	case ref.id > 0 && ref.kind == referenceRecurring:
-		for _, id := range r.RecurringDefinitionIDs {
-			if id == ref.id {
-				return "", true
-			}
+	switch ids, byID := stored[ref.kind]; {
+	case ref.id > 0 && byID:
+		if slices.Contains(ids, ref.id) {
+			return "", true
 		}
 		message = fmt.Sprintf("%s #%d does not exist", ref.kind, ref.id)
 	case ref.id > 0:
@@ -258,7 +286,7 @@ func (r References) check(ref reference) (string, bool) {
 // The check returns an empty message for a live leaf or path.
 func (s *Service) WithScopeCheck(ctx context.Context, use func(context.Context, func(Scope) string) error) error {
 	read := func(ctx context.Context) error {
-		refs, err := s.repo.References(ctx)
+		refs, err := s.repo.References(ctx, LedgerIDs{})
 		if err != nil {
 			return err
 		}

@@ -432,6 +432,57 @@ test("a custom page fixes its scope for one preview while another fixes its own"
   );
 });
 
+test("links out of a bound table keep its memo search quoted", async ({
+  page,
+}, testInfo) => {
+  const memo = `#7 ticket ${testInfo.project.name}${Date.now()}`;
+  await createSearchSpend(page, memo);
+  await putPage(page, {
+    id: "custom_e2e_ticket",
+    title: "E2E Ticket",
+    widgets: [
+      {
+        id: "ticket",
+        kind: "transactions",
+        scope: {
+          source: "fixed",
+          entity_kind: "category",
+          scope_kind: "group",
+          path: "Entertainment",
+        },
+        config: {
+          form: "preview",
+          limit: 3,
+          style: "table",
+          filter: `memo:"${memo}"`,
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/custom_e2e_ticket");
+  const preview = page.getByRole("region", { name: "Recent activity" });
+  const row = page.getByRole("row").filter({ hasText: memo });
+  await expect(row).toBeVisible();
+
+  await preview.getByRole("link", { name: "View all" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      url.searchParams.get("filter") ===
+        `(memo:"${memo}" and category:"Entertainment:*")`,
+  );
+  await expect(row).toBeVisible();
+
+  await page.goBack();
+  await preview.getByRole("button", { name: "Filter by Books" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      (url.searchParams.get("filter") ?? "").includes(`memo:"${memo}"`),
+  );
+  await expect(row).toBeVisible();
+});
+
 test("a custom page reads its scope from the page address", async ({
   page,
 }) => {

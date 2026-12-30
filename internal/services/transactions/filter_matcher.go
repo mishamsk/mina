@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 )
@@ -28,7 +29,10 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 	case *FilterNot:
 		return !filterExpressionMatchesTransaction(transaction, node.Term, referenceFQN)
 	case *FilterEntityTerm:
-		if node.Field == FilterFieldRecurringDefinition {
+		switch node.Field {
+		case FilterFieldTransaction:
+			return transaction.ID == node.EntityID
+		case FilterFieldRecurringDefinition:
 			if !node.Scoped {
 				return transaction.RecurringDefinitionID != nil && *transaction.RecurringDefinitionID == node.EntityID
 			}
@@ -36,6 +40,17 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 		}
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
 			return filterEntityMatchesRecord(record, node, referenceFQN)
+		})
+	case *FilterMemoTerm:
+		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
+			switch {
+			case record.Memo == nil:
+				return false
+			case node.Exact:
+				return *record.Memo == node.Text
+			default:
+				return strings.Contains(strings.ToLower(*record.Memo), strings.ToLower(node.Text))
+			}
 		})
 	case *FilterMemberTerm:
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
@@ -93,8 +108,12 @@ func filterEntityMatchesRecord(record JournalRecord, term *FilterEntityTerm, ref
 			return record.AccountID == term.EntityID
 		case FilterFieldCategory:
 			return record.CategoryID != nil && *record.CategoryID == term.EntityID
-		default:
+		case FilterFieldTag:
 			return slices.Contains(record.TagIDs, term.EntityID)
+		case FilterFieldRecord:
+			return record.ID == term.EntityID
+		default:
+			return false
 		}
 	}
 	matches := func(fqn string) bool {
@@ -108,10 +127,12 @@ func filterEntityMatchesRecord(record JournalRecord, term *FilterEntityTerm, ref
 		return matches(record.AccountFQN)
 	case FilterFieldCategory:
 		return record.CategoryID != nil && matches(referenceFQN(term.Field, *record.CategoryID))
-	default:
+	case FilterFieldTag:
 		return slices.ContainsFunc(record.TagIDs, func(id int64) bool {
 			return matches(referenceFQN(term.Field, id))
 		})
+	default:
+		return false
 	}
 }
 
