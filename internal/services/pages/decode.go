@@ -115,7 +115,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err != nil {
 		return decodedPage{}, err
 	}
-	variables, err := decodeVariables(root)
+	variables, err := decodeVariables(root, now)
 	if err != nil {
 		return decodedPage{}, err
 	}

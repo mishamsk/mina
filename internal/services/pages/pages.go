@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
@@ -199,7 +200,13 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems)}, nil
+	var reads []map[string]bool
+	if slices.ContainsFunc(problems, func(issue problem) bool { return issue.array == inVariables }) {
+		if reads, err = s.variableReads(ctx, *page); err != nil {
+			return Record{}, err
+		}
+	}
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, reads)}, nil
 }
 
 // loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
@@ -238,6 +245,15 @@ func (s *Service) referenceProblems(ctx context.Context, page decodedPage) ([]pr
 	return refs.problems(named), nil
 }
 
+// checkReferences rejects the first reference that does not resolve by its field.
+func (s *Service) checkReferences(ctx context.Context, page decodedPage) error {
+	problems, err := s.referenceProblems(ctx, page)
+	if err == nil && len(problems) > 0 {
+		err = invalid(problems[0].path(), problems[0].message)
+	}
+	return err
+}
+
 // Candidate is a complete definition that passed every check but its references, ready to store.
 type Candidate struct {
 	page   decodedPage
@@ -259,7 +275,7 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	names := sqlNames(page.variables, today)
 	for index, config := range page.configs {
 		if sql, ok := config.(SQLConfig); ok {
-			if err := s.repo.CheckSQL(ctx, sql.Query, names); err != nil {
+			if _, err := s.repo.CheckSQL(ctx, sql.Query, names); err != nil {
 				return Candidate{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
 			}
 		}
@@ -281,12 +297,8 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error) {
 	page := candidate.page
 	err := s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
-		problems, err := s.referenceProblems(ctx, page)
-		if err != nil {
+		if err := s.checkReferences(ctx, page); err != nil {
 			return err
-		}
-		if len(problems) > 0 {
-			return invalid(problems[0].path(), problems[0].message)
 		}
 		return s.repo.Put(ctx, page.ID, candidate.stored)
 	})

@@ -1,6 +1,6 @@
 # Report Pages
 
-A page declares named variables once, and its SQL reads them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
+A page declares named variables once, and its filters and SQL read them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
 
 ## Variables
 
@@ -11,9 +11,23 @@ A page declares named variables once, and its SQL reads them by name. This docum
 | --- | --- | --- |
 | `value` | `type` (`date`, `integer`, `decimal` or `text`) and `value` | `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}` |
 | `list` | `type` (`text` or `integer`) and `values`, which may be empty | `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}` |
+| `filter` | `expression` in the [filter language](transaction-filter-dsl.md) and optional `over`: `transactions` (the default) or `records` | `{"id":"home","kind":"filter","label":"Home","over":"records","expression":"category:$(housing) and initiated<=$(as_of)"}` |
 
 - A date is `"YYYY-MM-DD"`, a decimal is a string within `DECIMAL(18,8)` and an integer is a JSON number within 64 bits.
 - `today` is built in and never declared: the server's date, fixed once for a whole read.
+
+- A filter may read values and lists and `$(today)`, never another filter.
+
+## One Name, Two Spellings
+
+| Where | Write | Example |
+| --- | --- | --- |
+| in a filter | `$(name)` as the whole value | `category:$(housing) and initiated<=$(today)` |
+| in SQL, a value or a list | `$name` | `date <= $as_of AND list_contains($housing, category)` |
+| in SQL, a decimal value | `CAST($name AS DECIMAL(18,8))` | `amount_usd > CAST($rate AS DECIMAL(18,8)) * 100` |
+| in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
+
+- A list means different things in the two: in a filter each text also matches everything under that path, in SQL it is only the text.
 
 ## Names in Page SQL
 
@@ -26,6 +40,8 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 | a decimal value | `CAST($rate AS DECIMAL(18,8))` | `DECIMAL(18,8)` |
 | whether a list holds something | `list_contains($housing, c.fqn)` | `BOOLEAN` |
 | a list as rows | `FROM unnest($housing) AS t(path)` | `VARCHAR` or `BIGINT` |
+| a filter over transactions | `FROM trips` | a table of `transaction_id` |
+| a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
 - A decimal is refused outside exactly that cast, because an uncast one computes wrong numbers.
 - Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
@@ -33,6 +49,13 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
 - An unnested empty list has no element type: cast its column, as in `lower(CAST(path AS VARCHAR))`, before a text function.
 - `$today` is the page's date. `current_date` is the database's own clock.
+
+## Filter Tables
+
+- A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only, so joining the two gives active rows.
+- Over transactions, joining `records` counts every record of each match: a dinner of 54 with 18 lent to a friend is 54 of spend. Over records it counts only the matches: a shop split into 80 of groceries and 40 of household goods is 80 for a groceries filter.
+- A tag may sit on a balance record alone. A record filter then picks that record, whose contributions are NULL, so sum `net_spend` or `net_income`, or restrict `role`, rather than `amount`.
+- A saved filter's entities, and the paths, names and ids its terms read from a value or a list, must exist when the page is saved. When one goes missing later, every widget that reads the variable shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
 
 ## Reserved Tables
 
@@ -59,6 +82,6 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A read is one SQL widget with its session inputs. It uses one `today` and stops after two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind, a repeated id or a value of the wrong type is an invalid request that starts `input:`.
-- A failed query is an invalid request that starts `query:`. Other blocks of the page read normally.
+- A failed query is an invalid request that starts `query:`, and a filter that cannot be read one that starts with its field, such as `variables[2].expression:`. Blocks that do not read it are unaffected.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].value` or `widgets[2].config.query`.

@@ -200,7 +200,7 @@ func TestPageVariablesAreRejectedByField(t *testing.T) {
 		{`{}`, "variables: "},
 		{`null`, "variables: "},
 		{`[null]`, "variables[0]: "},
-		{`[{"id":"a","kind":"formula","label":"A"}]`, "variables[0].kind: must be list or value"},
+		{`[{"id":"a","kind":"formula","label":"A"}]`, "variables[0].kind: must be filter, list or value"},
 		{named("2nd"), "variables[0].id: must match"},
 		{named("Total"), "variables[0].id: must match"},
 		{named("today"), `variables[0].id: \"today\" is reserved in page SQL`},

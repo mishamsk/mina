@@ -11,66 +11,61 @@ import (
 	"github.com/mishamsk/mina/internal/services/tags"
 )
 
-func (s *Service) resolveFilterReferences(ctx context.Context, expression FilterExpression) error {
-	switch node := expression.(type) {
-	case *FilterAnd:
-		for _, term := range node.Terms {
-			if err := s.resolveFilterReferences(ctx, term); err != nil {
-				return err
-			}
-		}
-	case *FilterOr:
-		for _, term := range node.Terms {
-			if err := s.resolveFilterReferences(ctx, term); err != nil {
-				return err
-			}
-		}
-	case *FilterNot:
-		return s.resolveFilterReferences(ctx, node.Term)
-	case *FilterEntityTerm:
-		if node.Scoped || node.EntityID > 0 {
-			return nil
-		}
+// FilterEntityLookup finds the active entity of one kind with an exact name, or returns services.ErrInvalidReference.
+type FilterEntityLookup func(field FilterField, name string) (int64, error)
+
+// ResolveFilterEntities gives every term that names one entity exactly that entity's ID. A name without an active
+// entity is an invalid request.
+func ResolveFilterEntities(expression FilterExpression, lookup FilterEntityLookup) error {
+	for term := range FilterTerms(expression) {
 		var (
-			referenceID int64
-			err         error
+			id    *int64
+			field FilterField
+			name  string
 		)
-		switch node.Field {
-		case FilterFieldRecurringDefinition:
-			referenceID, err = s.recurring.ActiveReferenceIDByFQN(ctx, node.FQN)
-		case FilterFieldAccount:
-			reference, referenceErr := s.accounts.ActiveReferenceByFQN(ctx, node.FQN, accounts.ReferenceOptions{AllowHidden: true})
-			err = referenceErr
-			referenceID = reference.ID
-		case FilterFieldCategory:
-			reference, referenceErr := s.categories.ActiveReferenceByFQN(ctx, node.FQN, categories.ReferenceOptions{AllowHidden: true})
-			err = referenceErr
-			referenceID = reference.ID
-		case FilterFieldTag:
-			reference, referenceErr := s.tags.ActiveReferenceByFQN(ctx, node.FQN, tags.ReferenceOptions{AllowHidden: true})
-			err = referenceErr
-			referenceID = reference.ID
+		switch node := term.(type) {
+		case *FilterEntityTerm:
+			if !node.Scoped {
+				id, field, name = &node.EntityID, node.Field, node.FQN
+			}
+		case *FilterMemberTerm:
+			id, field, name = &node.MemberID, FilterFieldMember, node.Name
 		}
+		if id == nil || *id > 0 || TermParameter(term) != nil {
+			continue
+		}
+		found, err := lookup(field, name)
 		if errors.Is(err, services.ErrInvalidReference) {
 			return invalidTransactionFilterReferenceError()
 		}
 		if err != nil {
 			return err
 		}
-		node.EntityID = referenceID
-		return nil
-	case *FilterMemberTerm:
-		if node.MemberID > 0 {
-			return nil
-		}
-		reference, err := s.members.ActiveReferenceByName(ctx, node.Name, members.ReferenceOptions{AllowHidden: true})
-		if errors.Is(err, services.ErrInvalidReference) {
-			return invalidTransactionFilterReferenceError()
-		}
-		if err != nil {
-			return err
-		}
-		node.MemberID = reference.ID
+		*id = found
 	}
 	return nil
+}
+
+// activeFilterEntity looks an entity up through its owning service, hidden ones included.
+func (s *Service) activeFilterEntity(ctx context.Context) FilterEntityLookup {
+	return func(field FilterField, name string) (int64, error) {
+		switch field {
+		case FilterFieldRecurringDefinition:
+			return s.recurring.ActiveReferenceIDByFQN(ctx, name)
+		case FilterFieldAccount:
+			reference, err := s.accounts.ActiveReferenceByFQN(ctx, name, accounts.ReferenceOptions{AllowHidden: true})
+			return reference.ID, err
+		case FilterFieldCategory:
+			reference, err := s.categories.ActiveReferenceByFQN(ctx, name, categories.ReferenceOptions{AllowHidden: true})
+			return reference.ID, err
+		case FilterFieldTag:
+			reference, err := s.tags.ActiveReferenceByFQN(ctx, name, tags.ReferenceOptions{AllowHidden: true})
+			return reference.ID, err
+		case FilterFieldMember:
+			reference, err := s.members.ActiveReferenceByName(ctx, name, members.ReferenceOptions{AllowHidden: true})
+			return reference.ID, err
+		default:
+			panic("unsupported transaction filter entity field")
+		}
+	}
 }

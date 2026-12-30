@@ -3,11 +3,16 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/pages"
+	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
 // ownArg starts every name Mina itself binds into page SQL. database/sql wants a letter first and DuckDB ignores ASCII
@@ -18,10 +23,11 @@ const (
 	cpiSeriesArg = ownArg + "cpi_series"
 )
 
-// reportSources renders the WITH entries that give page SQL its tables: every accounting table, and the reserved
-// tables the query names.
-func (s *PageStore) reportSources(used map[string]bool) string {
-	sources := make([]string, 0, len(pages.SQLTables)+len(pages.ReservedTables))
+// reportSources renders the WITH entries that give page SQL its tables, every accounting table and those reserved tables
+// and filters the query uses, with the arguments the whole statement binds.
+func (s *PageStore) reportSources(ctx context.Context, conn sqlQueryer, names pages.SQLNames, used map[string]bool) (string, []any, error) {
+	args := &filterArgs{named: true}
+	sources := make([]string, 0, len(pages.SQLTables)+len(used))
 	for _, name := range pages.SQLTables {
 		sources = append(sources, fmt.Sprintf(`"%s" AS (SELECT * FROM %s)`, name, s.db.accountingName(name)))
 	}
@@ -31,8 +37,49 @@ func (s *PageStore) reportSources(used map[string]bool) string {
 	if used[pages.CPITable] {
 		sources = append(sources, pages.CPITable+` AS (WITH `+inflationIndexCTE(s.db, "$"+cpiSourceArg, "$"+cpiSeriesArg)+`
 SELECT month, index_value, kind FROM inflation_index)`)
+		index, err := s.cpiArgs(ctx, conn)
+		if err != nil {
+			return "", nil, err
+		}
+		args.values = append(args.values, index...)
 	}
-	return strings.Join(sources, ",\n")
+	for _, id := range slices.Sorted(maps.Keys(names)) {
+		name := names[id]
+		switch {
+		case !used[id]:
+		case name.Filter == nil:
+			args.values = append(args.values, sql.Named(id, reportArg(name.Value)))
+		default:
+			table, err := s.filterTable(ctx, conn, *name.Filter, names, args)
+			if issue := (*services.Error)(nil); errors.As(err, &issue) {
+				return "", nil, pages.VariableError{ID: id, Field: "expression", Message: issue.Message}
+			}
+			if err != nil {
+				return "", nil, err
+			}
+			sources = append(sources, `"`+id+`" AS (`+table+`)`)
+		}
+	}
+	return "WITH " + strings.Join(sources, ",\n") + " ", args.values, nil
+}
+
+// filterTable selects what a filter picks among stored rows in any lifecycle: transaction_id, or record_id and
+// transaction_id over records.
+func (s *PageStore) filterTable(ctx context.Context, conn sqlQueryer, filter pages.SQLFilter, names pages.SQLNames, args *filterArgs) (string, error) {
+	if err := transactions.ResolveFilterEntities(filter.Expression, activeFilterEntity(ctx, conn, s.db)); err != nil {
+		return "", err
+	}
+	compiler := filterCompiler{db: s.db, records: filter.Records, args: args, named: func(name string) any { return names[name].Value }}
+	condition := compiler.condition(filter.Expression)
+	if !filter.Records {
+		return `SELECT tx.transaction_id FROM ` + s.db.accountingName("transaction") + ` tx WHERE tx.tombstoned_at IS NULL AND ` + condition, nil
+	}
+	return `SELECT jr.record_id, jr.transaction_id
+FROM ` + s.db.accountingName("journal_record") + ` jr
+JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
+JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
+LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
+WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL AND ` + condition, nil
 }
 
 // recordsTable is every active record of every active transaction with its names, role and contributions.

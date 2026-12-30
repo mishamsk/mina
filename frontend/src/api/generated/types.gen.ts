@@ -1597,11 +1597,11 @@ export type PageDefinition = {
 };
 
 /**
- * Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+ * Named values, lists and filters the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
  */
 export type PageVariables = Array<PageVariable>;
 
-export type PageVariable = PageValueVariable | PageListVariable;
+export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable;
 
 /**
  * Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
@@ -1636,6 +1636,23 @@ export type PageListVariable = {
     label: PageVariableLabel;
     type: 'text' | 'integer';
     values: Array<string | number>;
+};
+
+/**
+ * One filter over transactions or records. SQL reads it as the table named by its ID, with transaction_id, and record_id too over records. Example: `{"id":"travel","kind":"filter","label":"Travel","over":"records","expression":"category:$(trips) and initiated<=$(today)"}`.
+ */
+export type PageFilterVariable = {
+    id: PageVariableId;
+    kind: 'filter';
+    label: PageVariableLabel;
+    /**
+     * The transaction filter language. `$(name)` reads a value or list of the page, or `$(today)`, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on an entity field is a path that also matches everything under it. An empty list matches nothing. A filter names no other filter.
+     */
+    expression: string;
+    /**
+     * What the filter picks, transactions when omitted. Over records every term tests one record, so `account:Checking and category:Groceries` needs both on the same record.
+     */
+    over?: 'transactions' | 'records';
 };
 
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
@@ -1927,7 +1944,7 @@ export type SqlWidgetConfig = {
 };
 
 /**
- * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
  */
 export type SqlWidgetQuery = string;
 
@@ -2558,7 +2575,7 @@ export type PageListResponse = {
 export type PageNotice = {
     widget_id: string;
     /**
-     * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
+     * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; `scope` when the page scope it inherits no longer resolves; or a page variable the widget reads, such as `variables[0].expression`.
      */
     field: string;
     /**

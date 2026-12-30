@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -24,8 +26,13 @@ const (
 var ReservedTables = []string{RecordsTable, CPITable}
 
 const (
-	variableValue = "value"
-	variableList  = "list"
+	variableValue  = "value"
+	variableList   = "list"
+	variableFilter = "filter"
+
+	// What a filter variable picks.
+	overTransactions = "transactions"
+	overRecords      = "records"
 
 	// TodayName is the built-in date page SQL reads as $today.
 	TodayName = "today"
@@ -92,21 +99,46 @@ func (t ValueType) decode(field string, value any) (any, error) {
 	return nil, invalid(field, t.expected())
 }
 
-// SQLName is what one name means in page SQL, read as $name. Value holds a values.CivilDate, int64, values.Decimal or
-// string by Type, or an []int64 or []string for a list.
+// SQLName is what one name means in page SQL. A value or a list is read as $name: Value holds a values.CivilDate, int64,
+// values.Decimal or string by Type, or an []int64 or []string for a list. A Filter is read as the table name instead.
 type SQLName struct {
-	List  bool
-	Type  ValueType
-	Value any
+	List   bool
+	Type   ValueType
+	Value  any
+	Filter *SQLFilter
+}
+
+// SQLFilter is a parsed filter over transactions or, with Records, over records. It reads values and lists by name.
+type SQLFilter struct {
+	Records    bool
+	Expression transactions.FilterExpression
+}
+
+// picks names one row the filter picks.
+func (f SQLFilter) picks() string {
+	if f.Records {
+		return "record"
+	}
+	return "transaction"
 }
 
 // SQLNames maps the names one page's SQL may use to their meaning, `today` included.
 type SQLNames map[string]SQLName
 
-// variable is one decoded page variable.
+// VariableError is a variable that stopped a read, its field at fault and the reason for the page's author.
+type VariableError struct {
+	ID      string
+	Field   string
+	Message string
+}
+
+func (e VariableError) Error() string { return e.Message }
+
+// variable is one decoded page variable. expression is a filter's text, parsed once every name is known.
 type variable struct {
-	id   string
-	name SQLName
+	id         string
+	name       SQLName
+	expression string
 }
 
 // sqlNames gives page SQL the page's variables and today.
@@ -129,7 +161,7 @@ func (names SQLNames) apply(inputs []string) error {
 			return invalid("input", "must be written id=value")
 		case !declared || id == TodayName:
 			return invalid("input", fmt.Sprintf("%q is not a variable of the page", id))
-		case name.List:
+		case name.List || name.Filter != nil:
 			return invalid("input", fmt.Sprintf("%q is not a value variable", id))
 		case given[id]:
 			return invalid("input", fmt.Sprintf("%q is given more than once", id))
@@ -144,13 +176,25 @@ func (names SQLNames) apply(inputs []string) error {
 	return nil
 }
 
+// filterParameter says what a filter reads under a name.
+func (names SQLNames) filterParameter(name string) (transactions.FilterParameter, error) {
+	declared, ok := names[name]
+	switch {
+	case !ok:
+		return transactions.FilterParameter{}, fmt.Errorf("names $(%s), which is not a variable of the page,", name)
+	case declared.Filter != nil:
+		return transactions.FilterParameter{}, fmt.Errorf("names $(%s), another filter,", name)
+	}
+	return transactions.FilterParameter{Name: name, List: declared.List, Type: transactions.FilterValueType(declared.Type)}, nil
+}
+
 // CheckVariables decodes the variables array of an unsaved page as a save does.
-func CheckVariables(array json.RawMessage) error {
-	_, err := parseVariables(array)
+func CheckVariables(array json.RawMessage, now time.Time) error {
+	_, err := parseVariables(array, now)
 	return err
 }
 
-func parseVariables(array json.RawMessage) ([]variable, error) {
+func parseVariables(array json.RawMessage, now time.Time) ([]variable, error) {
 	if array == nil {
 		return nil, nil
 	}
@@ -158,11 +202,11 @@ func parseVariables(array json.RawMessage) ([]variable, error) {
 	if err != nil {
 		return nil, invalid("variables", "must be an array")
 	}
-	return decodeVariables(object{values: map[string]any{"variables": parsed}})
+	return decodeVariables(object{values: map[string]any{"variables": parsed}}, now)
 }
 
-// decodeVariables reads the optional variables array of a page document.
-func decodeVariables(root object) ([]variable, error) {
+// decodeVariables reads the optional variables array of a page document. Relative dates in a filter resolve against now.
+func decodeVariables(root object, now time.Time) ([]variable, error) {
 	if _, ok, err := root.present("variables", false); err != nil || !ok {
 		return nil, err
 	}
@@ -188,15 +232,27 @@ func decodeVariables(root object) ([]variable, error) {
 		}
 		variables = append(variables, decoded)
 	}
+	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
+	for index, declared := range variables {
+		if declared.name.Filter == nil {
+			continue
+		}
+		expression, err := transactions.ParseFilter(declared.expression, now, names.filterParameter)
+		if err != nil {
+			return nil, invalid(fmt.Sprintf("variables[%d].expression", index), err.Error())
+		}
+		declared.name.Filter.Expression = expression
+	}
 	return variables, nil
 }
 
 var variableKinds = map[string]struct {
 	fields []string
-	decode func(object) (SQLName, error)
+	decode func(object) (variable, error)
 }{
-	variableValue: {fields: []string{"type", "value"}, decode: decodeValueVariable},
-	variableList:  {fields: []string{"type", "values"}, decode: decodeListVariable},
+	variableValue:  {fields: []string{"type", "value"}, decode: decodeValueVariable},
+	variableList:   {fields: []string{"type", "values"}, decode: decodeListVariable},
+	variableFilter: {fields: []string{"expression", "over"}, decode: decodeFilterVariable},
 }
 
 func decodeVariable(fields object) (variable, error) {
@@ -224,8 +280,9 @@ func decodeVariable(fields object) (variable, error) {
 	if _, err := fields.plainText("label"); err != nil {
 		return variable{}, err
 	}
-	name, err := spec.decode(fields)
-	return variable{id: *id, name: name}, err
+	decoded, err := spec.decode(fields)
+	decoded.id = *id
+	return decoded, err
 }
 
 func decodeValueType(fields object, types []ValueType) (ValueType, error) {
@@ -239,35 +296,50 @@ func decodeValueType(fields object, types []ValueType) (ValueType, error) {
 	return ValueType(*text), nil
 }
 
-func decodeValueVariable(fields object) (SQLName, error) {
+func decodeValueVariable(fields object) (variable, error) {
 	typ, err := decodeValueType(fields, scalarTypes)
 	if err != nil {
-		return SQLName{}, err
+		return variable{}, err
 	}
 	raw, _, err := fields.present("value", true)
 	if err != nil {
-		return SQLName{}, err
+		return variable{}, err
 	}
 	value, err := typ.decode(fields.field("value"), raw)
-	return SQLName{Type: typ, Value: value}, err
+	return variable{name: SQLName{Type: typ, Value: value}}, err
 }
 
-func decodeListVariable(fields object) (SQLName, error) {
+func decodeListVariable(fields object) (variable, error) {
 	typ, err := decodeValueType(fields, listTypes)
 	if err != nil {
-		return SQLName{}, err
+		return variable{}, err
 	}
 	items, err := fields.array("values")
 	if err != nil {
-		return SQLName{}, err
+		return variable{}, err
 	}
 	elements := make([]any, len(items))
 	for index, item := range items {
 		if elements[index], err = typ.decode(fmt.Sprintf("%s[%d]", fields.field("values"), index), item); err != nil {
-			return SQLName{}, err
+			return variable{}, err
 		}
 	}
-	return SQLName{List: true, Type: typ, Value: typ.list(elements)}, nil
+	return variable{name: SQLName{List: true, Type: typ, Value: typ.list(elements)}}, nil
+}
+
+func decodeFilterVariable(fields object) (variable, error) {
+	expression, err := fields.text("expression", true)
+	if err != nil {
+		return variable{}, err
+	}
+	over, err := fields.text("over", false)
+	if err != nil {
+		return variable{}, err
+	}
+	if over != nil && *over != overTransactions && *over != overRecords {
+		return variable{}, invalid(fields.field("over"), "must be "+overTransactions+" or "+overRecords)
+	}
+	return variable{name: SQLName{Filter: &SQLFilter{Records: over != nil && *over == overRecords}}, expression: *expression}, nil
 }
 
 // list gives parsed elements the slice type their list binds as.

@@ -43,26 +43,31 @@ func parseReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) 
 }
 
 // CheckSQL checks syntax, source permissions and the page's names without binding to live data.
-func (s *PageStore) CheckSQL(ctx context.Context, q string, names pages.SQLNames) error {
-	_, _, err := s.checkedReport(ctx, s.db.query(), q, names)
-	return err
+func (s *PageStore) CheckSQL(ctx context.Context, q string, names pages.SQLNames) (map[string]bool, error) {
+	tree, used, err := checkReport(ctx, s.db.query(), q, names)
+	if err != nil {
+		return nil, err
+	}
+	_, err = wrapReport(ctx, s.db.query(), "", q, tree)
+	return used, err
 }
 
-// checkedReport returns the statement to run and the names it uses.
-func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNames) (string, map[string]bool, error) {
+// checkReport returns the query's checked tree and the names it uses.
+func checkReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNames) (sqlNode, map[string]bool, error) {
 	tree, err := parseReport(ctx, db, q)
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	scope := reportScope{tables: map[string]bool{}, names: names, used: map[string]bool{}}
 	for _, name := range slices.Concat(pages.SQLTables, pages.ReservedTables) {
 		scope.tables[name] = true
 	}
-	if err := checkTree(tree, scope, nil); err != nil {
-		return "", nil, err
+	for id, name := range names {
+		if name.Filter != nil {
+			scope.tables[id] = true
+		}
 	}
-	final, err := s.wrapReport(ctx, db, q, tree, scope.used)
-	return final, scope.used, err
+	return tree, scope.used, checkTree(tree, scope, nil)
 }
 
 var simpleName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
@@ -234,6 +239,8 @@ func checkParameter(id string, names pages.SQLNames, parent sqlNode) error {
 		return pages.QueryError("$" + id + " is not a variable of the page")
 	case !ok:
 		return pages.QueryError("unknown $ name; page SQL reads $today and the page's variables")
+	case name.Filter != nil:
+		return pages.QueryError("$" + id + " is a filter; read it as the table " + id)
 	case name.Type == pages.ValueDecimal && !castsToDecimal(parent):
 		return pages.QueryError("$" + id + " is a decimal; write it as CAST($" + id + " AS DECIMAL(18,8))")
 	}
@@ -249,10 +256,11 @@ func castsToDecimal(n sqlNode) bool {
 	return ok && target["id"] == "DECIMAL" && info["width"] == json.Number("18") && info["scale"] == json.Number("8")
 }
 
-// Compare against a store-only template with the checked subtree substituted.
-// Byte offsets and the statement's parameter list are the only parser metadata changed by embedding.
-func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inner sqlNode, used map[string]bool) (string, error) {
-	prefix := "WITH " + s.reportSources(used) + " SELECT * FROM (\n"
+// wrapReport embeds a checked query after its WITH entries, none when it will not run. It compares the result against a
+// store-only template with the checked subtree substituted. Byte offsets and the statement's parameter list are the only
+// parser metadata changed by embedding.
+func wrapReport(ctx context.Context, db sqlQueryer, sources string, q string, inner sqlNode) (string, error) {
+	prefix := sources + "SELECT * FROM (\n"
 	suffix := "\n) AS report"
 	expected, err := parseReport(ctx, db, prefix+"SELECT 1"+suffix)
 	if err != nil {

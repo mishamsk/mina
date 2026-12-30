@@ -38,20 +38,17 @@ func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) 
 	if _, err = conn.ExecContext(ctx, quantileMacros); err != nil {
 		return result, err
 	}
-	final, used, err := s.checkedReport(ctx, conn, q, names)
+	tree, used, err := checkReport(ctx, conn, q, names)
 	if err != nil {
 		return result, err
 	}
-	var args []any
-	if used[pages.CPITable] {
-		if args, err = s.cpiArgs(ctx, conn); err != nil {
-			return result, err
-		}
+	sources, args, err := s.reportSources(ctx, conn, names, used)
+	if err != nil {
+		return result, err
 	}
-	for id, name := range names {
-		if used[id] {
-			args = append(args, sql.Named(id, reportArg(name.Value)))
-		}
+	final, err := wrapReport(ctx, conn, sources, q, tree)
+	if err != nil {
+		return result, err
 	}
 	rows, err := conn.QueryContext(ctx, final, args...)
 	if err != nil {
@@ -61,9 +58,11 @@ func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) 
 	return scanReport(ctx, rows)
 }
 
-// reportArg binds a page value with its declared type. A decimal travels as text, which the statement casts.
+// reportArg binds a value with its type, NULL for nil. A decimal travels as text, which the statement casts.
 func reportArg(value any) any {
 	switch v := value.(type) {
+	case nil:
+		return nil
 	case values.CivilDate:
 		return civilDateArg(v)
 	case int64:

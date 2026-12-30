@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,9 +14,9 @@ import (
 )
 
 // SQLRunner parses without binding on save and rechecks before read-only execution. Page SQL reads the names it is given
-// as bound parameters.
+// as bound parameters and tables. CheckSQL returns the names a query uses, tables included.
 type SQLRunner interface {
-	CheckSQL(context.Context, string, SQLNames) error
+	CheckSQL(context.Context, string, SQLNames) (map[string]bool, error)
 	RunSQL(context.Context, string, SQLNames) (SQLResult, error)
 }
 
@@ -104,16 +105,20 @@ type SQLPreview struct {
 	Inputs    []string
 }
 
-// PreviewSQL validates and runs an unsaved widget in the shared report slot.
+// PreviewSQL validates an unsaved widget and its page's variables as a save does, and runs it in the shared report slot.
 func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult, error) {
 	if err := preview.validate(object{}); err != nil {
 		return SQLResult{}, err
 	}
-	variables, err := parseVariables(preview.Variables)
+	now := s.clock.Now()
+	variables, err := parseVariables(preview.Variables, now)
 	if err != nil {
 		return SQLResult{}, err
 	}
-	return s.read(ctx, s.clock.Now(), preview.SQLConfig, variables, preview.Inputs)
+	if err := s.checkReferences(ctx, decodedPage{variables: variables}); err != nil {
+		return SQLResult{}, err
+	}
+	return s.read(ctx, now, preview.SQLConfig, variables, preview.Inputs)
 }
 
 // read runs one block's SQL with one date throughout.
@@ -124,6 +129,10 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 		return SQLResult{}, err
 	}
 	result, err := s.run(ctx, c, names)
+	if failed := (VariableError{}); errors.As(err, &failed) {
+		index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == failed.ID })
+		return SQLResult{}, invalid(fmt.Sprintf("variables[%d].%s", index, failed.Field), failed.Message)
+	}
 	if err != nil {
 		return SQLResult{}, err
 	}

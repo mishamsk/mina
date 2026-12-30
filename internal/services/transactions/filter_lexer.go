@@ -99,6 +99,13 @@ func scanFilterWord(text string, start int) (filterToken, int, error) {
 	for position < len(text) && filterWhitespace(text[position]) {
 		position++
 	}
+	if strings.HasPrefix(text[position:], "$(") {
+		length := strings.IndexByte(text[position:], ')')
+		if length < 0 {
+			return filterToken{}, 0, filterErrorf(position, "has an unclosed $( name")
+		}
+		position += length + 1
+	}
 	if position < len(text) && text[position] == '"' {
 		end, err := scanFilterQuoted(text, position)
 		if err != nil {

@@ -1021,6 +1021,39 @@ func (e PageEditorActionTargetEditor) Valid() bool {
 	}
 }
 
+// Defines values for PageFilterVariableKind.
+const (
+	PageFilterVariableKindFilter PageFilterVariableKind = "filter"
+)
+
+// Valid indicates whether the value is a known member of the PageFilterVariableKind enum.
+func (e PageFilterVariableKind) Valid() bool {
+	switch e {
+	case PageFilterVariableKindFilter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageFilterVariableOver.
+const (
+	PageFilterOverRecords      PageFilterVariableOver = "records"
+	PageFilterOverTransactions PageFilterVariableOver = "transactions"
+)
+
+// Valid indicates whether the value is a known member of the PageFilterVariableOver enum.
+func (e PageFilterVariableOver) Valid() bool {
+	switch e {
+	case PageFilterOverRecords:
+		return true
+	case PageFilterOverTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageFixedGroupScopeEntityKind.
 const (
 	PageFixedGroupScopeEntityKindAccount  PageFixedGroupScopeEntityKind = "account"
@@ -4597,6 +4630,28 @@ type PageEditorActionTarget struct {
 // PageEditorActionTargetEditor defines model for PageEditorActionTarget.Editor.
 type PageEditorActionTargetEditor string
 
+// PageFilterVariable One filter over transactions or records. SQL reads it as the table named by its ID, with transaction_id, and record_id too over records. Example: `{"id":"travel","kind":"filter","label":"Travel","over":"records","expression":"category:$(trips) and initiated<=$(today)"}`.
+type PageFilterVariable struct {
+	// Expression The transaction filter language. `$(name)` reads a value or list of the page, or `$(today)`, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on an entity field is a path that also matches everything under it. An empty list matches nothing. A filter names no other filter.
+	Expression string `json:"expression"`
+
+	// Id Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+	Id   PageVariableID         `json:"id"`
+	Kind PageFilterVariableKind `json:"kind"`
+
+	// Label Nonblank plain-text name for a person.
+	Label PageVariableLabel `json:"label"`
+
+	// Over What the filter picks, transactions when omitted. Over records every term tests one record, so `account:Checking and category:Groceries` needs both on the same record.
+	Over *PageFilterVariableOver `json:"over,omitempty"`
+}
+
+// PageFilterVariableKind defines model for PageFilterVariable.Kind.
+type PageFilterVariableKind string
+
+// PageFilterVariableOver What the filter picks, transactions when omitted. Over records every term tests one record, so `account:Checking and category:Groceries` needs both on the same record.
+type PageFilterVariableOver string
+
 // PageFixedGroupScope One fixed Account, Category or Tag group path, matching active leaves at or under it. It must have one when saved.
 type PageFixedGroupScope struct {
 	EntityKind PageFixedGroupScopeEntityKind `json:"entity_kind"`
@@ -4696,7 +4751,7 @@ type PageListVariable_Values_Item struct {
 
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
-	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
+	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; `scope` when the page scope it inherits no longer resolves; or a page variable the widget reads, such as `variables[0].expression`.
 	Field string `json:"field"`
 
 	// Message Diagnostic naming the broken reference as configured, such as `tag #12 is not active`.
@@ -4830,7 +4885,7 @@ type PageVariableID = string
 // PageVariableLabel Nonblank plain-text name for a person.
 type PageVariableLabel = string
 
-// PageVariables Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+// PageVariables Named values, lists and filters the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
 type PageVariables = json.RawMessage
 
 // PageViewMode `default` reads Mina's built-in definition.
@@ -5210,7 +5265,7 @@ type SQLWidgetConfig struct {
 	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
 	Display SQLWidgetDisplay `json:"display"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
 	Query SQLWidgetQuery `json:"query"`
 }
 
@@ -5225,14 +5280,14 @@ type SQLWidgetPreview struct {
 	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
 	Inputs *[]string `json:"inputs,omitempty"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
 	Query SQLWidgetQuery `json:"query"`
 
-	// Variables Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+	// Variables Named values, lists and filters the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
 	Variables *PageVariables `json:"variables,omitempty"`
 }
 
-// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
 type SQLWidgetQuery = string
 
 // SQLWidgetResult defines model for SQLWidgetResult.
@@ -7392,6 +7447,32 @@ func (t *PageVariable) FromPageListVariable(v PageListVariable) error {
 
 // MergePageListVariable performs a merge with any union data inside the PageVariable, using the provided PageListVariable
 func (t *PageVariable) MergePageListVariable(v PageListVariable) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageFilterVariable returns the union data inside the PageVariable as a PageFilterVariable
+func (t PageVariable) AsPageFilterVariable() (PageFilterVariable, error) {
+	var body PageFilterVariable
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageFilterVariable overwrites any union data inside the PageVariable as the provided PageFilterVariable
+func (t *PageVariable) FromPageFilterVariable(v PageFilterVariable) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageFilterVariable performs a merge with any union data inside the PageVariable, using the provided PageFilterVariable
+func (t *PageVariable) MergePageFilterVariable(v PageFilterVariable) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

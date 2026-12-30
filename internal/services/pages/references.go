@@ -2,12 +2,14 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Entity is one stored row a page configuration may name: a stable ID and its FQN or member name.
@@ -38,43 +40,56 @@ type References struct {
 type referenceKind string
 
 const (
-	referenceAccount   referenceKind = "account"
-	referenceCategory  referenceKind = "category"
-	referenceTag       referenceKind = "tag"
-	referenceMember    referenceKind = "member"
-	referenceRecurring referenceKind = "recurring definition"
-	// Ledger rows are named by ID only.
+	referenceAccount     referenceKind = "account"
+	referenceCategory    referenceKind = "category"
+	referenceTag         referenceKind = "tag"
+	referenceMember      referenceKind = "member"
+	referenceRecurring   referenceKind = "recurring definition"
 	referenceTransaction referenceKind = "transaction"
 	referenceRecord      referenceKind = "record"
 )
 
-// reference is one entity a scope or widget configuration names: by ID, by exact name or FQN, or by an FQN path
-// matched at or under. Negated references sit under a filter's not.
+// inLedger reports a kind whose rows have no name and are named by ID only.
+func (k referenceKind) inLedger() bool { return k == referenceTransaction || k == referenceRecord }
+
+// place is a field of the page itself, or of one item of its widgets or variables array, such as scope.path,
+// config.filter or values[2].
+type place struct {
+	array string
+	index int
+	field string
+}
+
+const (
+	inWidgets   = "widgets"
+	inVariables = "variables"
+)
+
+// path is the place's indexed field in the page document.
+func (p place) path() string {
+	if p.array == "" {
+		return p.field
+	}
+	return fmt.Sprintf("%s[%d].%s", p.array, p.index, p.field)
+}
+
+// reference is one entity a scope, a filter or widget configuration names: by ID, by exact name or FQN, or by an FQN
+// path matched at or under. Negated references sit under the not of a filter that picks rows of one kind.
 type reference struct {
-	widget  int
-	field   string
+	place
 	kind    referenceKind
 	id      int64
 	name    string
 	scoped  bool
 	negated bool
+	picks   string
 }
 
-// problem is one reference that does not resolve, in the page scope (widget -1) or in a widget's binding or
-// configuration; field is relative to the page or widget, such as scope.path or config.filter.
+// problem is one reference that does not resolve.
 type problem struct {
-	widget    int
-	field     string
+	place
 	message   string
 	reference string
-}
-
-// path is the problem's indexed field in the page document.
-func (p problem) path() string {
-	if p.widget < 0 {
-		return p.field
-	}
-	return fmt.Sprintf("widgets[%d].%s", p.widget, p.field)
 }
 
 var filterReferenceKinds = map[transactions.FilterField]referenceKind{
@@ -86,30 +101,67 @@ var filterReferenceKinds = map[transactions.FilterField]referenceKind{
 	transactions.FilterFieldRecord:              referenceRecord,
 }
 
-// filterReferences lists a parsed filter's entity terms under AND, OR and NOT. Wildcards without a target name nothing.
-func filterReferences(field string, expression transactions.FilterExpression, negated bool) []reference {
-	switch node := expression.(type) {
-	case *transactions.FilterAnd:
-		return termReferences(field, node.Terms, negated)
-	case *transactions.FilterOr:
-		return termReferences(field, node.Terms, negated)
-	case *transactions.FilterNot:
-		return filterReferences(field, node.Term, !negated)
-	case *transactions.FilterEntityTerm:
-		if node.Scoped && node.FQN == "" {
-			return nil
+// filterReferences lists a parsed filter's entity terms under AND, OR and NOT, each placed where its entity is written:
+// in the filter itself, at from, or in the page variable the term reads by name. Wildcards without a target name nothing.
+func filterReferences(from place, expression transactions.FilterExpression, picks string, variables []variable) []reference {
+	var result []reference
+	for term, negated := range transactions.FilterTerms(expression) {
+		ref := reference{place: from, negated: negated, picks: picks}
+		var parameter *transactions.FilterParameter
+		switch node := term.(type) {
+		case *transactions.FilterEntityTerm:
+			if node.Scoped && node.FQN == "" {
+				continue
+			}
+			parameter = node.Parameter
+			ref.kind, ref.id, ref.name = filterReferenceKinds[node.Field], node.EntityID, node.FQN
+			ref.scoped = node.Scoped || parameter != nil && !ref.kind.inLedger()
+		case *transactions.FilterMemberTerm:
+			parameter = node.Parameter
+			ref.kind, ref.id, ref.name = referenceMember, node.MemberID, node.Name
+		default:
+			continue
 		}
-		return []reference{{field: field, kind: filterReferenceKinds[node.Field], id: node.EntityID, name: node.FQN, scoped: node.Scoped, negated: negated}}
-	case *transactions.FilterMemberTerm:
-		return []reference{{field: field, kind: referenceMember, id: node.MemberID, name: node.Name, negated: negated}}
+		if parameter != nil {
+			result = append(result, variableReferences(ref, parameter.Name, variables)...)
+		} else {
+			result = append(result, ref)
+		}
 	}
-	return nil
+	return result
 }
 
-func termReferences(field string, terms []transactions.FilterExpression, negated bool) []reference {
-	result := []reference{}
-	for _, term := range terms {
-		result = append(result, filterReferences(field, term, negated)...)
+// variableReferences lists what the page writes in the value or list variable a filter term reads as ref.
+func variableReferences(ref reference, name string, variables []variable) []reference {
+	index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == name })
+	if index < 0 {
+		return nil
+	}
+	written := func(field string, value any) reference {
+		ref.place = place{array: inVariables, index: index, field: field}
+		switch value := value.(type) {
+		case int64:
+			ref.id = value
+		case string:
+			ref.name = value
+		}
+		return ref
+	}
+	var result []reference
+	switch value := variables[index].name.Value.(type) {
+	case []int64:
+		// One missing element of a list never makes a negated term match everything.
+		ref.negated = false
+		for element, id := range value {
+			result = append(result, written(fmt.Sprintf("values[%d]", element), id))
+		}
+	case []string:
+		ref.negated = false
+		for element, name := range value {
+			result = append(result, written(fmt.Sprintf("values[%d]", element), name))
+		}
+	default:
+		result = append(result, written("value", value))
 	}
 	return result
 }
@@ -120,21 +172,23 @@ func scopeReference(scope *Scope, field string) *reference {
 	case scope == nil || scope.Source != scopeSourceFixed:
 		return nil
 	case scope.ID != nil:
-		return &reference{field: field + ".id", kind: referenceKind(scope.EntityKind), id: *scope.ID}
+		return &reference{place: place{field: field + ".id"}, kind: referenceKind(scope.EntityKind), id: *scope.ID}
 	default:
-		return &reference{field: field + ".path", kind: referenceKind(scope.EntityKind), name: *scope.Path, scoped: true}
+		return &reference{place: place{field: field + ".path"}, kind: referenceKind(scope.EntityKind), name: *scope.Path, scoped: true}
 	}
 }
 
 func (ref reference) canMatchAll() bool {
-	return ref.negated && (ref.scoped || ref.id > 0)
+	return ref.negated && (ref.scoped || ref.byID())
 }
+
+func (ref reference) byID() bool { return ref.id != 0 || ref.kind.inLedger() }
 
 // describe is the reference as a person reads it, without its ID.
 func (ref reference) describe() string {
 	var entity string
 	switch {
-	case ref.id > 0:
+	case ref.byID():
 		entity = fmt.Sprintf("a missing %s.", ref.kind)
 	case ref.scoped:
 		entity = fmt.Sprintf("the missing %s group “%s”.", ref.kind, ref.name)
@@ -142,26 +196,30 @@ func (ref reference) describe() string {
 		entity = fmt.Sprintf("the missing %s “%s”.", ref.kind, ref.name)
 	}
 	if ref.canMatchAll() {
-		entity += " This condition can match every transaction."
+		entity += " This condition can match every " + ref.picks + "."
 	}
 	return entity
 }
 
-// references lists the page scope (widget -1), then each widget's binding and configuration in validation order.
+// references lists the page scope, the filter variables, then each widget's binding and configuration.
 func (p decodedPage) references() []reference {
 	var result []reference
 	if ref := scopeReference(p.Scope, "scope"); ref != nil {
-		ref.widget = -1
 		result = append(result, *ref)
+	}
+	for index, declared := range p.variables {
+		if filter := declared.name.Filter; filter != nil {
+			from := place{array: inVariables, index: index, field: "expression"}
+			result = append(result, filterReferences(from, filter.Expression, filter.picks(), p.variables)...)
+		}
 	}
 	for index, config := range p.configs {
 		if ref := scopeReference(p.Widgets[index].Scope, "scope"); ref != nil {
-			ref.widget = index
+			ref.array, ref.index = inWidgets, index
 			result = append(result, *ref)
 		}
 		for _, ref := range config.references() {
-			ref.widget = index
-			ref.field = "config." + ref.field
+			ref.place = place{array: inWidgets, index: index, field: "config." + ref.field}
 			result = append(result, ref)
 		}
 	}
@@ -189,7 +247,7 @@ func (r References) problems(named []reference) []problem {
 		if ok {
 			continue
 		}
-		issue := problem{widget: ref.widget, field: ref.field, message: message, reference: ref.describe()}
+		issue := problem{place: ref.place, message: message, reference: ref.describe()}
 		if !seen[issue] {
 			seen[issue] = true
 			result = append(result, issue)
@@ -198,31 +256,78 @@ func (r References) problems(named []reference) []problem {
 	return result
 }
 
-// notices reports each problem on the widgets it stops: a widget's own problem on that widget, and a page scope
-// problem on every widget that inherits the shell. Configuration fields drop their config prefix.
-func (p decodedPage) notices(problems []problem) []Notice {
+// notices reports each problem on the widgets it affects: a widget's own problem on that widget, a page scope problem on
+// every widget that inherits the shell, and a variable's problem on every widget that reads it, as reads tells by
+// widget. Configuration fields drop their config prefix.
+func (p decodedPage) notices(problems []problem, reads []map[string]bool) []Notice {
 	notices := []Notice{}
 	for _, issue := range problems {
-		if issue.widget >= 0 {
-			field := strings.TrimPrefix(issue.field, "config.")
-			notices = append(notices, Notice{WidgetID: p.Widgets[issue.widget].ID, Field: field, Message: issue.message, Reference: issue.reference})
-			continue
-		}
-		for _, widget := range p.Widgets {
-			if widget.Scope != nil && widget.Scope.Source == scopeSourceShell {
-				notices = append(notices, Notice{WidgetID: widget.ID, Field: "scope", Message: issue.message, Reference: issue.reference})
+		for index, widget := range p.Widgets {
+			field := issue.path()
+			switch issue.array {
+			case inWidgets:
+				if index != issue.index {
+					continue
+				}
+				field = strings.TrimPrefix(issue.field, "config.")
+			case inVariables:
+				if !reads[index][p.variables[issue.index].id] {
+					continue
+				}
+			default:
+				if widget.Scope == nil || widget.Scope.Source != scopeSourceShell {
+					continue
+				}
+				field = "scope"
 			}
+			notices = append(notices, Notice{WidgetID: widget.ID, Field: field, Message: issue.message, Reference: issue.reference})
 		}
 	}
 	return notices
 }
 
-// findingField names a problem's field for full validation, by widget ID when it lies in a widget.
+// findingField names a problem's field for full validation, by ID when it lies in a widget or a variable.
 func (p decodedPage) findingField(issue problem) string {
-	if issue.widget < 0 {
+	switch issue.array {
+	case inWidgets:
+		return fmt.Sprintf("widget %q %s", p.Widgets[issue.index].ID, issue.field)
+	case inVariables:
+		return fmt.Sprintf("variable %q %s", p.variables[issue.index].id, issue.field)
+	default:
 		return issue.field
 	}
-	return fmt.Sprintf("widget %q %s", p.Widgets[issue.widget].ID, issue.field)
+}
+
+// variableReads says which variables each widget reads, directly or through others. A query the check now refuses reads
+// none; its widget already fails.
+func (s *Service) variableReads(ctx context.Context, page decodedPage) ([]map[string]bool, error) {
+	names := sqlNames(page.variables, values.LocalCivilDateFromTime(s.clock.Now()))
+	reads := make([]map[string]bool, len(page.configs))
+	for index, config := range page.configs {
+		sql, ok := config.(SQLConfig)
+		if !ok {
+			continue
+		}
+		used, err := s.repo.CheckSQL(ctx, sql.Query, names)
+		if issue := QueryError(""); errors.As(err, &issue) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for id, name := range names {
+			if name.Filter == nil || !used[id] {
+				continue
+			}
+			for term := range transactions.FilterTerms(name.Filter.Expression) {
+				if parameter := transactions.TermParameter(term); parameter != nil {
+					used[parameter.Name] = true
+				}
+			}
+		}
+		reads[index] = used
+	}
+	return reads, nil
 }
 
 func (r References) entities(kind referenceKind) []Entity {
@@ -248,13 +353,13 @@ func (r References) check(ref reference) (string, bool) {
 		referenceRecurring: r.RecurringDefinitionIDs, referenceTransaction: r.Transactions, referenceRecord: r.Records,
 	}
 	var message string
-	switch ids, byID := stored[ref.kind]; {
-	case ref.id > 0 && byID:
+	switch ids, whole := stored[ref.kind]; {
+	case whole && ref.byID():
 		if slices.Contains(ids, ref.id) {
 			return "", true
 		}
 		message = fmt.Sprintf("%s #%d does not exist", ref.kind, ref.id)
-	case ref.id > 0:
+	case ref.byID():
 		for _, entity := range entities {
 			if entity.ID == ref.id {
 				return "", true

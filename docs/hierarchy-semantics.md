@@ -13,7 +13,7 @@ Hierarchy is encoded only in the colon-separated FQN string of each stored row. 
 - An account, category, or tag may store a non-unique display-label override for presentation. `name` remains the final FQN segment; without an override, the effective display label is the final one or two FQN segments. Restructure preserves overrides and recalculates only fallback labels from rewritten FQNs.
 - Entity-owned ranked search uses effective labels, complete FQNs, and individual segments for discovery; services derive navigation-only groups from eligible leaves, while picker forms keep selected leaves locally and use FQNs and stable leaf IDs as authoritative identity.
 
-Three sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, page shell and widget configuration, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
+Three sanctioned exceptions reference group paths by FQN string instead of referencing a leaf row: `budget.category_fqn`, page shell, page variable and widget configuration, and a possible future featured-groups table. Any such reference is valid while at least one active leaf of the referenced entity type exists at or under the referenced path.
 
 ## Operations and Enforcement
 

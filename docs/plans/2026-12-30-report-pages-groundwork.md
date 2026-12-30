@@ -269,13 +269,13 @@ Add `memo`, `transaction` and `record` to the parser, the SQL compiler, the matc
 
 Restructure the filter compiler so that each record-derived term yields one per-record condition: the transaction universe wraps it in the existing-record test, the record universe applies it to the row. Emit placeholders through one binder so the same compiler binds by position for the list and by name in a page statement. Add the `filter` kind, `over`, references to values and lists through the resolver, and filter tables in page SQL. Filter variables join saved-reference handling: a problem is rejected on save at `variables[i].<field>`, shown as a notice on every widget that names the variable, and warned by full validation.
 
-- [ ] Each row of the [Filters over records](#filters-over-records) table has a case, with: `account:Checking and category:Groceries` matching nothing, a flow record matching an account and a category term together, `not memo:"gift"` keeping a record without a memo, a shop split into 80 of groceries and 40 of household goods picking only the 80, and a tag carried only by a balance record.
-- [ ] Over transactions, a dinner of 54 with 18 lent to a friend picks the whole transaction, and its records' `net_spend` sums to 54.
-- [ ] A filter table holds expected and cancelled matches unless the expression leaves them out, never a projection, and joined to `records` gives active rows only.
-- [ ] `category:$(housing)` matches at and under each path; an empty list matches nothing and its negation everything; `initiated<=$(today)` follows the clock; a reference of the wrong kind or type, or in another position, is refused on save.
-- [ ] One statement holds `$today`, a list and a filter table of each universe.
-- [ ] Task 1's filter tests pass unchanged.
-- [ ] Commit as `feat(pages): filter variables over transactions or records`.
+- [x] Each row of the [Filters over records](#filters-over-records) table has a case, with: `account:Checking and category:Groceries` matching nothing, a flow record matching an account and a category term together, `not memo:"gift"` keeping a record without a memo, a shop split into 80 of groceries and 40 of household goods picking only the 80, and a tag carried only by a balance record.
+- [x] Over transactions, a dinner of 54 with 18 lent to a friend picks the whole transaction, and its records' `net_spend` sums to 54.
+- [x] A filter table holds expected and cancelled matches unless the expression leaves them out, never a projection, and joined to `records` gives active rows only.
+- [x] `category:$(housing)` matches at and under each path; an empty list matches nothing and its negation everything; `initiated<=$(today)` follows the clock; a reference of the wrong kind or type, or in another position, is refused on save.
+- [x] One statement holds `$today`, a list and a filter table of each universe.
+- [x] Task 1's filter tests pass unchanged.
+- [x] Commit as `feat(pages): filter variables over transactions or records`.
 
 ### Task 6: Query variables and dependency order
 

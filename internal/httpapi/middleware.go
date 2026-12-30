@@ -287,7 +287,7 @@ func bodySchemaErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, op
 			if err := json.Unmarshal(data, &preview); err != nil {
 				return err
 			}
-			return pages.CheckVariables(preview.Variables)
+			return pages.CheckVariables(preview.Variables, clock.Now())
 		}
 	case "replaceNavigation", "replaceDefaultPage", "replacePageRoles":
 		return schemaFieldError(schemaErr, "body")

@@ -1,6 +1,6 @@
 # Transaction Filter DSL
 
-This document owns the filter expression language for `GET /api/transactions`: grammar, fields, matching semantics, limits, and error behavior. The `filter` query parameter carries one expression string; it is the only composable filtering input on that endpoint. `transaction_class`, `search`, `anchor_date`, `sort`, `sort_dir`, `limit`, and `offset` remain separate parameters outside the expression.
+This document owns the transaction filter language: grammar, fields, matching semantics, limits, and error behavior. It serves `GET /api/transactions`, saved widget filters and the filter variables of [report pages](report-pages.md), which add [records](#over-records) and [named values](#named-values). On that endpoint the `filter` query parameter carries one expression string and is the only composable filtering input. `transaction_class`, `search`, `anchor_date`, `sort`, `sort_dir`, `limit`, and `offset` remain separate parameters outside the expression.
 
 ## Grammar
 
@@ -24,7 +24,7 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 - `account`, `category`, `tag`, and `recurring_definition` take exact FQN or prefix-scoped values (for example `account:"checking:Chase"` and `category:"Food:*"`) as defined in Hierarchy scoping; `member` takes an exact household-member name. All five entity-valued fields also take an unquoted `#<entity-id>` literal, which matches that stable positive signed 64-bit ID from 1 through 9223372036854775807 exactly; quote a human-readable value beginning with `#` to keep it in name/FQN form.
 - `recurring_definition` matches direct definition provenance, independently of lifecycle selection, including expected, active, and cancelled transactions and future projections. IDs also match provenance from cancelled definitions; FQNs and hierarchy scopes use active definitions, as for other entities. Negation includes transactions without recurring provenance.
-- `transaction` and `record` take only an unquoted `#<id>` literal, the stable ID of one transaction or journal record.
+- `transaction` and `record` take only the unquoted `#<id>` literal, the stable ID of one transaction or journal record.
 - `memo:"text"` matches a memo that contains the text, ignoring case. `memo="text"` matches the whole memo exactly, case included. The text is literal, with no patterns, and must not be empty. Quote text that starts with `#`.
 - `currency` takes ISO 4217 codes or quoted crypto codes prefixed with `C::`, for example `currency:"C::BTC"`. Fiat values normalize to uppercase and must be exactly three letters; the `C::` prefix keeps the remainder of the value verbatim.
 - `role` takes a `RecordRole` enum value: `expense`, `refund`, `income`, `clawback`, `exchange`, `adjustment`, `balance`.
@@ -43,14 +43,29 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 ## Matching semantics
 
-- Every leaf term is a transaction-level predicate. For record-derived fields — account, category, tag, member, currency, role, memo, record, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
+- Every leaf term is a transaction-level predicate unless a page's filter variable picks [records](#over-records). For record-derived fields — account, category, tag, member, currency, role, memo, record, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
 - A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do.
 - Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. A well-formed ID that does not exist validly matches nothing.
-- Same-record conjunction is out of scope: `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test.
+- `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test. Only a filter over records asks for both on one record.
 - `not term` matches transactions where the complete transaction-level predicate `term` is false, including amount terms evaluated over semantic candidates. Negation respects hierarchy scoping identically to the positive form.
 - Single-valued transaction attributes conjoined with contradictory terms simply match nothing; validation does not special-case them.
 
+### Over records
+
+- A page's filter variable with `over` set to `records` picks records instead of transactions, and every term tests one record. `and` means the same record: `account:Checking and category:Groceries` matches nothing unless one record carries both.
+- A value a record lacks fails the plain term, so `not memo:"gift"` and `not category:Groceries` keep a record without one.
+- Hierarchy scopes, entity-ID literals, exact names and `not` work as over transactions.
+- A filter variable without `over`, the Transactions list and every filter written in a widget pick transactions.
+
+| Reads | Fields |
+| --- | --- |
+| the record itself | `account`, `category`, `tag` (any tag it carries), `member`, `currency`, `role`, `memo`, `pending`, `posted`, `record` |
+| its whole transaction | `transaction`, `initiated`, `lifecycle`, `recurring_definition`, `class`, `shape`, `settlement` |
+| the record's own absolute size | `amount`, whose currency suffix tests the record's currency, and `amount_usd`, which fails without a stored USD amount |
+
 ### Semantic amounts
+
+These rules hold over transactions.
 
 - Candidates are every server-derived shape amount, separately by shape and native currency, as defined in [accounting semantics](accounting-semantics.md). Aggregate the shape's signed contributions first, then compare their absolute magnitude. Transfer candidates accompany economic shapes; compact-row primary amounts do not limit candidates. Never sum currencies or construct a transaction-wide total.
 - Ten expense records of 10 supply spend 100, not ten candidates of 10. Spend 54 plus lending 18 supplies 54 and 18, not funding 72. Spend 100 plus refund 20 supplies 100 and 20, not net 80 or total 120. Exchange supplies sold and bought amounts separately; adjustments and transfers preserve their shape aggregation, including meaningful zero.
@@ -70,6 +85,22 @@ This document owns the filter expression language for `GET /api/transactions`: g
 - Scope values need not name an existing entity, because intermediate hierarchy segments are implicit groups rather than stored entities; an empty result is valid. Exact human-readable FQN values must resolve to an existing active entity; entity-ID literals compare directly without reference resolution.
 - Member values never scope; they match one name exactly.
 
+## Named values
+
+- In a page's filter variable, `$(name)` reads one of the page's values or lists, or `$(today)`, the page's date. A filter names no other filter. Everywhere else a name is an invalid request.
+- A name is the whole value, unquoted: no interval, currency suffix, offset or other text around it. `category:"$(housing)"` is a category with that name.
+
+| Position | Takes |
+| --- | --- |
+| after `:` on `account`, `category`, `tag`, `recurring_definition`, `member` | a text or a text list |
+| after `:` on `transaction`, `record` | an integer or an integer list |
+| after `:` or `=` on `memo` | a text |
+| after a comparison on `initiated`, `pending`, `posted` | a date |
+| after a comparison on `amount`, `amount_usd` | a decimal or an integer |
+
+- A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name.
+- A list matches when any element does. An empty list matches nothing and its negation everything.
+
 ## Default exclusion
 
 - Without `filter`, expected transactions are excluded by default. Supplying any filter expression disables that implicit exclusion; the expression is then solely responsible for including or excluding lifecycle states.
@@ -80,16 +111,17 @@ This document owns the filter expression language for `GET /api/transactions`: g
 
 ## Limits
 
-- Structural expression syntax outside quoted `account`, `category`, `tag`, `member`, and `recurring_definition` values is limited to 4096 characters; quoted reference payloads are excluded so every otherwise-valid existing FQN or member name remains filterable. Expressions containing more than 100 terms, nested deeper than 10 levels, or using a relative-offset magnitude above 100000 units are rejected as invalid requests. These caps are deliberate guardrails against pathological input, not semantic boundaries.
+- Structural expression syntax outside quoted `account`, `category`, `tag`, `member`, and `recurring_definition` values is limited to 4096 characters; quoted reference payloads are excluded so every otherwise-valid existing FQN or member name remains filterable. Expressions containing more than 100 terms, nested deeper than 10 levels, or using a relative-offset magnitude above 100000 units are rejected as invalid requests. A named value counts as written. These caps are deliberate guardrails against pathological input, not semantic boundaries.
 
 ## Errors
 
 - Parse failures return the standard invalid-request envelope with a message naming the offending token and its byte offset. Missing boolean operators, malformed term forms, and violated limits report the applicable requirement.
 - Exact human-readable entity values that do not resolve to an existing active entity return HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`. Hierarchy scopes and well-formed missing entity-ID literals validly match nothing; hidden entities resolve normally.
 - Invalid value shapes — unknown fields, bad enum values, malformed dates, negative or out-of-range amount operands, invalid currency suffixes, and missing, malformed, negative, reversed, or out-of-range interval bounds — are invalid requests. An interval counts as one term under the existing syntax and term limits.
-- A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other value.
+- A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other literal.
+- A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value.
 
 ## Reference zone
 
-- Relative offsets use the transactions service clock. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
+- Relative offsets use the transactions service clock, or on a page the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
 - RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC. `initiated` compares literal civil dates directly and uses the UTC civil date of an RFC3339 timestamp. Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day.
