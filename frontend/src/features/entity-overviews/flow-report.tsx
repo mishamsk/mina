@@ -20,6 +20,7 @@ import type {
   HouseholdFlowSelection,
 } from "@/api";
 import { householdFlowSelectionFromDataset } from "@/api";
+import { BarSwatch, HoverBand, seriesSlot } from "@/components/chart-parts";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,18 +56,6 @@ type ChartDatum = Record<string, number | string | null> & {
   readonly period: string;
   readonly periodLabel: string;
 };
-
-const seriesPalette = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--muted-foreground)",
-] as const;
-
-const seriesColor = (index: number): string =>
-  seriesPalette[index % seriesPalette.length] ?? "var(--muted-foreground)";
 
 const formatUSDAmount = (amount: string, positiveSign = false): string =>
   `≈ ${formatDecimalAmount(amount, "USD", { positiveSign })}`;
@@ -370,11 +359,7 @@ const BreakdownControl = ({
                   onExcludedChange([...next]);
                 }}
               />
-              <span
-                className="size-3 shrink-0 border border-[var(--border-ink)]"
-                style={{ backgroundColor: seriesColor(index) }}
-                aria-hidden="true"
-              />
+              <BarSwatch slot={seriesSlot(index)} />
               {deeperHref ? (
                 <Tooltip asChild label={series.fqn ?? series.label}>
                   <Link
@@ -649,7 +634,7 @@ const FlowChart = ({
     dataset.breakdown.forEach((series, index) => {
       for (const group of dataset.configuration.bar_groups) {
         config[chartKey(index, group)] = {
-          color: seriesColor(index),
+          color: seriesSlot(index).ink,
           label: `${series.label} · ${barGroupLabel(group)}`,
         };
       }
@@ -746,7 +731,7 @@ const FlowChart = ({
             width="auto"
           />
           <ChartTooltip
-            cursor={{ fill: "var(--band)" }}
+            cursor={<HoverBand count={data.length} />}
             itemSorter={() => 0}
             content={
               <ChartTooltipContent

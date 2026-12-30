@@ -190,7 +190,8 @@ The design text names chart sizes as the one real risk. A throwaway page outside
 - A group card holds Markdown, SQL widgets and big numbers only: the approved look defines a flat form for those and no other.
 - An input control offers a text variable only as a choice, takes no header placement, and sends its page's session inputs with every read of that page.
 - The report demo is its own `just` recipe and gets CPI months through the real loader pointed at a local fixture endpoint, so nothing is written into a database file.
-- The demo page pins its cutoff in one `value` variable, so evidence is reproducible; a household's own page reads `today` there.
+- The demo page holds no date: its one `dates` query reads `$today` and works out a cutoff, the last day of the last completed month, and every year start, comparison, title and label derives from that. On January 3 the page shows the full year before.
+- Evidence is reproducible because the recipe takes an optional date: it anchors the demo data there, and the seed script stores the same `page.json` with the one `$today` in `dates` replaced by that date as a `DATE` literal.
 - Print is accepted by a printed PDF in the pull request, not by a frontend e2e test.
 
 ## Documents
@@ -265,11 +266,11 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 
 ## Success Criteria
 
-- [ ] `just report-demo 18094` serves the demo household with five more years of history, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
+- [ ] `just report-demo 18094` serves the demo household with five more years of history up to today, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
 - [ ] That page passes the print acceptance in [Print](#print).
 - [ ] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered or was dropped by the PR owner, and the documents say what [Documents](#documents) lists.
-- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except chart axis text in mono.
-- [ ] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), and lists every ground-truth sentence it adds or changes with its document.
+- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, the filled hover band on the flow report and the shared tooltip on the trend.
+- [ ] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks the two beyond the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
 - [ ] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
@@ -282,10 +283,10 @@ Tasks 1 to 4 need nothing the groundwork has yet to finish. Tasks 5 to 9 build o
 
 Add the format enum and `formats` on the SQL widget, where it holds for table columns and the trend. Build the one format module. Add the five `--chart-N-bright` tokens, set chart text to mono on `ChartContainer`, and move series slots, the legend and the hover band into the shared chart module, with today's trend and the flow report as its first readers.
 
-- [ ] A stored table shows columns by their formats, with the design's edge cases right: 999,950 reads `$1.0M`, a negative reads with a true minus before the symbol, and an exact amount keeps its marker. One frontend e2e test shows such a table.
-- [ ] An unknown format is refused on save by field. A format on a column the query does not return, or on a type it does not take, is refused by the read.
-- [ ] The flow report and the trend look as before except for mono axis text, and neither keeps a palette or legend of its own.
-- [ ] Commit as `feat(pages): formats for report figures and one chart ground`.
+- [x] A stored table shows columns by their formats, with the design's edge cases right: 999,950 reads `$1.0M`, a negative reads with a true minus before the symbol, and an exact amount keeps its marker. One frontend e2e test shows such a table.
+- [x] An unknown format is refused on save by field. A format on a column the query does not return, or on a type it does not take, is refused by the read.
+- [x] The flow report and the trend look as before except for mono axis text, the 30% grid and the filled hover band of the approved look, and neither keeps a palette or legend of its own.
+- [x] Commit as `feat(pages): formats for report figures and one chart ground`.
 
 ### Task 2: Bar display
 
@@ -357,7 +358,7 @@ Add `filter` to the flow-report widget and `page_id`, `filter` and `input` to th
 
 ### Task 9: The report on demo data
 
-Add `scripts/report-demo/` with a dependency-free seed script, run by a tool the project already pins, and `page.json`, the example page definition. Add `just report-demo [port]` in the `demo` group: it serves the demo household as `ui-evidence` does, adds five years of history and tags through REST, loads CPI months for those years through the inflation loader pointed at a local fixture by `[inflation.bls] base_url`, stores the page, prints its address and serves until interrupted. Nothing under `internal/services/demo` changes.
+Add `scripts/report-demo/` with a dependency-free seed script, run by a tool the project already pins, and `page.json`, the example page definition. Add `just report-demo [port] [date]` in the `demo` group: it serves the demo household as `ui-evidence` does, anchored at the real current date or at the given one, adds five years of history and tags up to that day through REST, loads CPI months for those years through the inflation loader pointed at a local fixture by `[inflation.bls] base_url`, stores the page, prints its address and serves until interrupted. Nothing under `internal/services/demo` changes.
 
 The page, `custom_household_spending`, titled `Household spending`, is the mockups' four sheets, separated by dividers:
 
@@ -369,8 +370,9 @@ The page, `custom_household_spending`, titled `Household spending`, is the mocku
 Each pair of charts sits in a group card because a page puts every run of adjacent narrow and wide widgets into one wrapping row.
 
 - [ ] The page uses a filter over records with tag, category and memo terms; a list used as an exclusion; record ids picked through a list query; a filter over transactions feeding a list query feeding a filter over records, summed with `amount`; `median` and `cpi`; big numbers fed by measures and by text; and live sentences.
-- [ ] No title, label or comparison carries a fixed year: all derive from the one cutoff variable. The page uses only what page SQL admits; a function it lacks is a question for the PR owner.
-- [ ] The print acceptance in [Print](#print) passes, and the report's screenshots and four printed sheets are captured.
+- [ ] The committed page holds no date. Only its `dates` query reads `$today`; no other variable, query, filter, window or sentence reads `today`, and every title, label and comparison derives from the cutoff in `dates`. The page uses only what page SQL admits; a function it lacks is a question for the PR owner.
+- [ ] Run without a date and pinned to an early January date, the page reads sensibly and prints four sheets.
+- [ ] The print acceptance in [Print](#print) passes, and the report's screenshots and four printed sheets are captured from a pinned run.
 - [ ] `docs/report-pages.md` links to the example page and `PROJECT_STATE.md` is current.
 - [ ] This task changes no application code: run `just pre-commit` and the recipe itself.
 - [ ] Commit as `chore(demo): household spending report page on demo data`.

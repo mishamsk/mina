@@ -3407,6 +3407,12 @@ func Operations() []Operation {
 							Enum:        []string{"table", "trend"},
 						},
 						{
+							Name:        "formats",
+							Type:        "object",
+							Description: "How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{\"Recorded\":\"usd\",\"Bought\":\"month\"}`.",
+							Required:    false,
+						},
+						{
 							Name:        "inputs",
 							Type:        "array",
 							Description: "Session inputs, each `<id>=<value>`, that replace `value` variables for this read.",

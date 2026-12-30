@@ -131,6 +131,9 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 ### Amounts and currency
 
 - Format: locale-grouped number with explicit sign for signed contexts, e.g. `−1,234.56`, followed by a de-emphasized currency marker: the conventional currency symbol when the currency has one (e.g. `−1,234.56 $`, `−1,234.56 €`), otherwise the ISO code. Crypto currencies always use their code. Contexts locked to one known currency (an account register header, a single-currency form) may drop the marker.
+- Compact amounts put the symbol first, with one decimal and `k` or `M` and whole dollars under 1,000: `$12.3k`, `$1.2M`, `$412`, and `+$1.1k` or `−$800` in signed contexts.
+- Compact amounts appear in big numbers, on a chart's axis, value labels and amount legend, and in live text whose author asks for them. Tables and tooltips keep exact amounts.
+- A bar's value label drops the symbol, and the decimal from 10k up (`9.8k`, `36k`); the axis carries the unit.
 - Fiat renders with 2 decimals; crypto (`C::` prefix) renders up to 8 decimals with trailing zeros trimmed.
 - Never sum mixed currencies natively. Aggregations across currencies display the USD equivalent, visibly marked as approximate: `≈ 1,234.56 USD`. Records with no `amount_usd` are surfaced as "unconverted" in any aggregate that needs them.
 - Shared transaction tables default to their native display amount and offer a page-local native/USD toolbar toggle; USD mode replaces each native chip with its server-derived USD chip or an accessible `N/A`, while more-parts rows keep their existing `+` fallback. Edit mode always shows authoritative native amount inputs and restores the selected browse mode on exit.

@@ -90,6 +90,45 @@ func TestSQLPreview(t *testing.T) {
 	}
 }
 
+func TestSQLFormats(t *testing.T) {
+	c := apptest.New(t)
+	ctx := context.Background()
+	const definition = `{"id":"custom_formats","title":"Formats","widgets":[{"id":"totals","kind":"sql","config":{"query":"SELECT 5.25 AS spent, DATE '2026-05-01' AS month, 'Food' AS name","display":"table","formats":{"spent":"usd_compact","month":"month"}}},{"id":"typo","kind":"sql","config":{"query":"SELECT 1 AS spent","display":"table","formats":{"spend":"usd"}}}]}`
+	putPage(t, c, "custom_formats", definition)
+	requireDefinition(t, "formats", getPage(t, c, "custom_formats", nil).Definition, definition)
+	requireRejections(t, c, "custom_formats", []rejection{
+		{name: "unknown format", body: strings.Replace(definition, `"usd_compact"`, `"eur"`, 1), fragment: "widgets[0].config.formats.spent: must be usd, usd_compact"},
+		{name: "unnamed format", body: strings.Replace(definition, `"usd_compact"`, `null`, 1), fragment: "widgets[0].config.formats.spent"},
+	})
+	data, err := c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_formats", "totals", nil)
+	requireClientResponse(t, "formatted columns", err, data.StatusCode(), 200, data.Body)
+	data, err = c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_formats", "typo", nil)
+	requireClientResponse(t, "format of an absent column", err, data.StatusCode(), 400, data.Body)
+	if !strings.Contains(data.JSON400.Error.Message, `formats: the query returned no column "spend"`) {
+		t.Fatal(string(data.Body))
+	}
+	for _, tc := range []struct {
+		column string
+		format httpclient.FigureFormat
+		status int
+		want   string
+	}{
+		{"1", httpclient.FormatPct, 200, `[["1"]]`},
+		{"1.5", httpclient.FormatNumber, 200, `[["1.50000000"]]`},
+		{"DATE '2026-05-01'", httpclient.FormatDate, 200, "2026-05-01"},
+		{"DATE '2026-05-01'", httpclient.FormatUSD, 400, "formats: column \\\"figure\\\": date takes the format date or month"},
+		{"1", httpclient.FormatMonth, 400, "integer takes the format usd"},
+		{"'Food'", httpclient.FormatNumber, 400, "text takes no format"},
+	} {
+		formats := httpclient.SQLWidgetFormats{"figure": tc.format}
+		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: "SELECT " + tc.column + " AS figure", Display: "table", Formats: &formats})
+		requireClientResponse(t, tc.column, err, r.StatusCode(), tc.status, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) {
+			t.Fatalf("%s as %s: %s", tc.column, tc.format, r.Body)
+		}
+	}
+}
+
 func TestSQLAuthentication(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	c := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))

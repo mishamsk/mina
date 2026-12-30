@@ -8512,6 +8512,18 @@ components:
           $ref: "#/components/schemas/SQLWidgetQuery"
         display:
           $ref: "#/components/schemas/SQLWidgetDisplay"
+        formats:
+          $ref: "#/components/schemas/SQLWidgetFormats"
+    SQLWidgetFormats:
+      type: object
+      description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column''s type. Example: `{"Recorded":"usd","Bought":"month"}`.'
+      additionalProperties:
+        $ref: "#/components/schemas/FigureFormat"
+    FigureFormat:
+      type: string
+      description: "How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip."
+      enum: [usd, usd_compact, usd_compact_signed, pct, pct_signed, number, date, month]
+      x-enum-varnames: [FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber, FormatDate, FormatMonth]
     SQLWidgetQuery:
       type: string
       description: >-
@@ -8536,6 +8548,8 @@ components:
           $ref: "#/components/schemas/SQLWidgetQuery"
         display:
           $ref: "#/components/schemas/SQLWidgetDisplay"
+        formats:
+          $ref: "#/components/schemas/SQLWidgetFormats"
         variables:
           $ref: "#/components/schemas/PageVariables"
         inputs:

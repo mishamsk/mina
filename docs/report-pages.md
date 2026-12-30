@@ -80,6 +80,24 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 
 - `account`, `category` and `tags` are FQNs and `member` is a name. `tags` and `tag_ids` are lists in the same order: `list_contains(tags, 'Trips:Coast')`.
 
+## Formats
+
+A format says how one figure reads. `formats` on a SQL widget maps a column's name to its format, for that column's table cells and for a chart's axis and tooltip.
+
+| Format | Takes | Reads |
+| --- | --- | --- |
+| `usd` | integer, decimal | the exact amount, `19,604.72 $` |
+| `usd_compact` | integer, decimal | `$18.4k`, `$1.2M`, `$412`, `−$800` |
+| `usd_compact_signed` | integer, decimal | `+$1.1k`, `−$800` |
+| `pct` | integer, decimal | `34%`, of a value already in percent |
+| `pct_signed` | integer, decimal | `+12.4%`, `−0.8%` |
+| `number` | integer, decimal | a grouped number, `1,204` |
+| `date` | date | `Oct 31`, with the year when it is not this one |
+| `month` | date | `Sep 2026` |
+
+- In a chart an amount reads compact on the axis and exact in the tooltip, whichever `usd` format its column has.
+- A save refuses an unknown format. A format on a column the query does not return, or on a type it does not take, fails the read with a message that starts `formats:`.
+
 ## Dependency Order
 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries that need it share its table.

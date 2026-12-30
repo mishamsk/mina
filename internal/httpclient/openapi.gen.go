@@ -598,6 +598,42 @@ func (e ExchangeRateLoadingStatusResponseState) Valid() bool {
 	}
 }
 
+// Defines values for FigureFormat.
+const (
+	FormatDate             FigureFormat = "date"
+	FormatMonth            FigureFormat = "month"
+	FormatNumber           FigureFormat = "number"
+	FormatPct              FigureFormat = "pct"
+	FormatPctSigned        FigureFormat = "pct_signed"
+	FormatUSD              FigureFormat = "usd"
+	FormatUSDCompact       FigureFormat = "usd_compact"
+	FormatUSDCompactSigned FigureFormat = "usd_compact_signed"
+)
+
+// Valid indicates whether the value is a known member of the FigureFormat enum.
+func (e FigureFormat) Valid() bool {
+	switch e {
+	case FormatDate:
+		return true
+	case FormatMonth:
+		return true
+	case FormatNumber:
+		return true
+	case FormatPct:
+		return true
+	case FormatPctSigned:
+		return true
+	case FormatUSD:
+		return true
+	case FormatUSDCompact:
+		return true
+	case FormatUSDCompactSigned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowReportPageWidgetKind.
 const (
 	FlowReportPageWidgetKindFlowReport FlowReportPageWidgetKind = "flow_report"
@@ -3999,6 +4035,9 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
+// FigureFormat How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+type FigureFormat string
+
 // FlowLeafIDs defines model for FlowLeafIDs.
 type FlowLeafIDs = []int64
 
@@ -5350,6 +5389,9 @@ type SQLWidgetConfig struct {
 	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
 	Display SQLWidgetDisplay `json:"display"`
 
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+	Formats *SQLWidgetFormats `json:"formats,omitempty"`
+
 	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 }
@@ -5357,10 +5399,16 @@ type SQLWidgetConfig struct {
 // SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
 type SQLWidgetDisplay string
 
+// SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+type SQLWidgetFormats map[string]FigureFormat
+
 // SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
 type SQLWidgetPreview struct {
 	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
 	Display SQLWidgetDisplay `json:"display"`
+
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
 	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
 	Inputs *[]string `json:"inputs,omitempty"`

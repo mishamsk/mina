@@ -41,12 +41,14 @@ func sqlError(path string, err error) error {
 type SQLConfig struct {
 	Query   string `json:"query"`
 	Display string `json:"display"`
+	// Formats says how result columns read, by column name.
+	Formats map[string]Format `json:"formats"`
 }
 
 func (SQLConfig) references() []reference { return nil }
 
 func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
-	if err := o.only("query", "display"); err != nil {
+	if err := o.only("query", "display", "formats"); err != nil {
 		return nil, err
 	}
 	q, err := o.text("query", true)
@@ -57,7 +59,11 @@ func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := SQLConfig{Query: *q, Display: *d}
+	formats, err := decodeFormats(o)
+	if err != nil {
+		return nil, err
+	}
+	c := SQLConfig{Query: *q, Display: *d, Formats: formats}
 	return c, c.validate(o)
 }
 
@@ -185,6 +191,9 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 		return SQLResult{}, err
 	}
 	if err := result.display(c.Display); err != nil {
+		return SQLResult{}, err
+	}
+	if err := checkFormats(c.Formats, result.Columns); err != nil {
 		return SQLResult{}, err
 	}
 	year, month, day := now.Date()

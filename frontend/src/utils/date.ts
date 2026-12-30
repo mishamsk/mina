@@ -51,15 +51,30 @@ export const formatInstantTimestamp = (value: string): string => {
   }).format(date);
 };
 
+// Formatting in UTC keeps the date's calendar fields fixed, even on days the local zone skips.
+const civilFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" });
+const monthDay = civilFormat({ day: "numeric", month: "short" });
+const fullDate = civilFormat({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const monthYear = civilFormat({ month: "short", year: "numeric" });
+
+/** `Oct 31` in the current year and `Oct 31, 2025` in any other. */
 export const formatLocalCivilDate = (value: string): string => {
-  const date = localCivilDate(value);
-  return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-    year:
-      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-  }).format(date);
+  const date = value.slice(0, 10);
+  const year = Number(date.slice(0, 4));
+  // Intl would render year zero as year 1 without an era.
+  if (year === 0) return date;
+  const formatter = year === new Date().getFullYear() ? monthDay : fullDate;
+  return formatter.format(new Date(date));
 };
+
+/** `Sep 2026`. */
+export const formatCivilMonth = (value: string): string =>
+  monthYear.format(new Date(value.slice(0, 10)));
 
 export const formatLocalCivilDateParts = (
   value: string,

@@ -1961,7 +1961,20 @@ export type DividerPageWidget = {
 export type SqlWidgetConfig = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
+    formats?: SqlWidgetFormats;
 };
+
+/**
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+ */
+export type SqlWidgetFormats = {
+    [key: string]: FigureFormat;
+};
+
+/**
+ * How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+ */
+export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' | 'pct_signed' | 'number' | 'date' | 'month';
 
 /**
  * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
@@ -1979,6 +1992,7 @@ export type SqlWidgetDisplay = 'table' | 'trend';
 export type SqlWidgetPreview = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
+    formats?: SqlWidgetFormats;
     variables?: PageVariables;
     /**
      * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
@@ -3252,6 +3266,13 @@ export type LoginRequestWritable = {
  * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControlsWritable = PageWidgetId;
+
+/**
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+ */
+export type SqlWidgetFormatsWritable = {
+    [key: string]: FigureFormat;
+};
 
 /**
  * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.

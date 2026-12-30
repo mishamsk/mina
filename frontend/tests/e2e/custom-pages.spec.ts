@@ -284,6 +284,44 @@ test("a saved report shows exact cells and labeled series", async ({
   await deletePage(page, id);
 });
 
+test("a saved report reads its columns in the formats its author chose", async ({
+  page,
+}) => {
+  const id = "custom_e2e_formats";
+  await putPage(page, {
+    id,
+    title: "Formats",
+    widgets: [
+      {
+        id: "figures",
+        kind: "sql",
+        config: {
+          display: "table",
+          query:
+            "SELECT 999950 AS spent, -1234.5 AS change, 12.44 AS percent, 19604.72 AS exact, DATE '2020-09-01' AS month",
+          formats: {
+            spent: "usd_compact",
+            change: "usd_compact_signed",
+            percent: "pct_signed",
+            exact: "usd",
+            month: "month",
+          },
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const cells = page.locator('[data-widget-id="figures"]').getByRole("cell");
+  await expect(cells).toHaveText([
+    /\$1\.0M$/,
+    /−\$1\.2k$/,
+    /\+12\.4%$/,
+    /19,604\.72 \$$/,
+    /Sep 2020$/,
+  ]);
+  await deletePage(page, id);
+});
+
 test("a saved report reads its page's variables and follows a change to one", async ({
   page,
 }) => {

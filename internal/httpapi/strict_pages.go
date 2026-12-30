@@ -68,6 +68,12 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 
 func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQLWidgetRequestObject) (openapi.PreviewSQLWidgetResponseObject, error) {
 	preview := pages.SQLPreview{SQLConfig: pages.SQLConfig{Query: r.Body.Query, Display: string(r.Body.Display)}}
+	if r.Body.Formats != nil {
+		preview.Formats = make(map[string]pages.Format, len(*r.Body.Formats))
+		for column, format := range *r.Body.Formats {
+			preview.Formats[column] = pages.Format(format)
+		}
+	}
 	if r.Body.Variables != nil {
 		preview.Variables = *r.Body.Variables
 	}
