@@ -48,7 +48,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 | a filter over transactions | `FROM trips` | a table of `transaction_id` |
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
-- A decimal is refused outside exactly that cast, because an uncast one computes wrong numbers.
+- A decimal is refused outside exactly that cast.
 - Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
 - A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
@@ -58,17 +58,17 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 
 ## Filter Tables
 
-- A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only, so joining the two gives active rows.
-- Over transactions, joining `records` counts every record of each match: a dinner of 54 with 18 lent to a friend is 54 of spend. Over records it counts only the matches: a shop split into 80 of groceries and 40 of household goods is 80 for a groceries filter.
+- A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only.
+- Joined with `records` on `transaction_id`, a filter over transactions gives every record of each match. Joined on `record_id`, a filter over records gives only the records that match.
 - A tag may sit on a balance record alone. A record filter then picks that record, whose contributions are NULL, so sum `net_spend` or `net_income`, or restrict `role`, rather than `amount`.
 - The names, paths and ids in a page's filters, a widget's own `filter` included, and in the values and lists their terms read, must exist when the page is saved or previewed. A path needs an active entity at or under it. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
 
 ## Reserved Tables
 
 - `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
-- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), the rule flow reports sum by too. A [flow report](household-flow-reporting.md) also has its own dates, scope and attribution, so a sum over `records` is not that report.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), the rule flow reports sum by too. A [flow report](household-flow-reporting.md) also has its own dates, scope and attribution.
 - Each is NULL when the record's role does not count or it has no stored USD amount, and a sum over none is NULL. So write `coalesce(sum(net_spend), 0)`, and `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)` for net flow.
-- To count what those sums leave out for lack of a USD amount, count records with `amount_usd IS NULL` and the `role` `expense` or `refund` for spending, `income` or `clawback` for income. The funding record of a purchase then does not count.
+- To count what those sums leave out for lack of a USD amount, count records with `amount_usd IS NULL` and the `role` `expense` or `refund` for spending, `income` or `clawback` for income.
 - `records` includes purchases dated after today. Add `date <= $today` to leave them out.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
