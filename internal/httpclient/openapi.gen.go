@@ -1102,6 +1102,39 @@ func (e PageFixedLeafScopeSource) Valid() bool {
 	}
 }
 
+// Defines values for PageListVariableKind.
+const (
+	PageListVariableKindList PageListVariableKind = "list"
+)
+
+// Valid indicates whether the value is a known member of the PageListVariableKind enum.
+func (e PageListVariableKind) Valid() bool {
+	switch e {
+	case PageListVariableKindList:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageListVariableType.
+const (
+	PageListInteger PageListVariableType = "integer"
+	PageListText    PageListVariableType = "text"
+)
+
+// Valid indicates whether the value is a known member of the PageListVariableType enum.
+func (e PageListVariableType) Valid() bool {
+	switch e {
+	case PageListInteger:
+		return true
+	case PageListText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageScopeEntityKind.
 const (
 	PageScopeEntityKindAccount  PageScopeEntityKind = "account"
@@ -1171,6 +1204,45 @@ const (
 func (e PageURLScopeSource) Valid() bool {
 	switch e {
 	case PageURLScopeSourceUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageValueVariableKind.
+const (
+	PageValueVariableKindValue PageValueVariableKind = "value"
+)
+
+// Valid indicates whether the value is a known member of the PageValueVariableKind enum.
+func (e PageValueVariableKind) Valid() bool {
+	switch e {
+	case PageValueVariableKindValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageValueVariableType.
+const (
+	PageValueDate    PageValueVariableType = "date"
+	PageValueDecimal PageValueVariableType = "decimal"
+	PageValueInteger PageValueVariableType = "integer"
+	PageValueText    PageValueVariableType = "text"
+)
+
+// Valid indicates whether the value is a known member of the PageValueVariableType enum.
+func (e PageValueVariableType) Valid() bool {
+	switch e {
+	case PageValueDate:
+		return true
+	case PageValueDecimal:
+		return true
+	case PageValueInteger:
+		return true
+	case PageValueText:
 		return true
 	default:
 		return false
@@ -1477,14 +1549,14 @@ func (e SQLWidgetColumnType) Valid() bool {
 	}
 }
 
-// Defines values for SQLWidgetConfigDisplay.
+// Defines values for SQLWidgetDisplay.
 const (
-	SQLDisplayTable SQLWidgetConfigDisplay = "table"
-	SQLDisplayTrend SQLWidgetConfigDisplay = "trend"
+	SQLDisplayTable SQLWidgetDisplay = "table"
+	SQLDisplayTrend SQLWidgetDisplay = "trend"
 )
 
-// Valid indicates whether the value is a known member of the SQLWidgetConfigDisplay enum.
-func (e SQLWidgetConfigDisplay) Valid() bool {
+// Valid indicates whether the value is a known member of the SQLWidgetDisplay enum.
+func (e SQLWidgetDisplay) Valid() bool {
 	switch e {
 	case SQLDisplayTable:
 		return true
@@ -4593,6 +4665,35 @@ type PageListResponse struct {
 	Pages []PageSummary `json:"pages"`
 }
 
+// PageListVariable One list, read in SQL as `list_contains($id, x)` or `unnest($id)` in FROM. It may be empty. Example: `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}`.
+type PageListVariable struct {
+	// Id Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+	Id   PageVariableID       `json:"id"`
+	Kind PageListVariableKind `json:"kind"`
+
+	// Label Nonblank plain-text name for a person.
+	Label  PageVariableLabel              `json:"label"`
+	Type   PageListVariableType           `json:"type"`
+	Values []PageListVariable_Values_Item `json:"values"`
+}
+
+// PageListVariableKind defines model for PageListVariable.Kind.
+type PageListVariableKind string
+
+// PageListVariableType defines model for PageListVariable.Type.
+type PageListVariableType string
+
+// PageListVariableValues0 defines model for .
+type PageListVariableValues0 = string
+
+// PageListVariableValues1 defines model for .
+type PageListVariableValues1 = int64
+
+// PageListVariable_Values_Item defines model for PageListVariable.values.Item.
+type PageListVariable_Values_Item struct {
+	union json.RawMessage
+}
+
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
 	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
@@ -4686,6 +4787,51 @@ type PageURLScope struct {
 
 // PageURLScopeSource defines model for PageURLScope.Source.
 type PageURLScopeSource string
+
+// PageValueVariable One value, read in SQL as `$id`. SQL reads a decimal only as `CAST($id AS DECIMAL(18,8))`. Example: `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}`.
+type PageValueVariable struct {
+	// Id Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+	Id   PageVariableID        `json:"id"`
+	Kind PageValueVariableKind `json:"kind"`
+
+	// Label Nonblank plain-text name for a person.
+	Label PageVariableLabel     `json:"label"`
+	Type  PageValueVariableType `json:"type"`
+
+	// Value A `YYYY-MM-DD` date, a decimal within DECIMAL(18,8) or a text as a string, or an integer as a number.
+	Value PageValueVariable_Value `json:"value"`
+}
+
+// PageValueVariableKind defines model for PageValueVariable.Kind.
+type PageValueVariableKind string
+
+// PageValueVariableType defines model for PageValueVariable.Type.
+type PageValueVariableType string
+
+// PageValueVariableValue0 defines model for .
+type PageValueVariableValue0 = string
+
+// PageValueVariableValue1 defines model for .
+type PageValueVariableValue1 = int64
+
+// PageValueVariable_Value A `YYYY-MM-DD` date, a decimal within DECIMAL(18,8) or a text as a string, or an integer as a number.
+type PageValueVariable_Value struct {
+	union json.RawMessage
+}
+
+// PageVariable defines model for PageVariable.
+type PageVariable struct {
+	union json.RawMessage
+}
+
+// PageVariableID Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+type PageVariableID = string
+
+// PageVariableLabel Nonblank plain-text name for a person.
+type PageVariableLabel = string
+
+// PageVariables Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+type PageVariables = json.RawMessage
 
 // PageViewMode `default` reads Mina's built-in definition.
 type PageViewMode string
@@ -5062,20 +5208,44 @@ type SQLWidgetColumnType string
 // SQLWidgetConfig defines model for SQLWidgetConfig.
 type SQLWidgetConfig struct {
 	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-	Display SQLWidgetConfigDisplay `json:"display"`
+	Display SQLWidgetDisplay `json:"display"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
-	Query string `json:"query"`
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetConfigDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-type SQLWidgetConfigDisplay string
+// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+type SQLWidgetDisplay string
+
+// SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
+type SQLWidgetPreview struct {
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	Display SQLWidgetDisplay `json:"display"`
+
+	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
+	Inputs *[]string `json:"inputs,omitempty"`
+
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+	Query SQLWidgetQuery `json:"query"`
+
+	// Variables Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+	Variables *PageVariables `json:"variables,omitempty"`
+}
+
+// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+type SQLWidgetQuery = string
 
 // SQLWidgetResult defines model for SQLWidgetResult.
 type SQLWidgetResult struct {
 	Columns []SQLWidgetColumn `json:"columns"`
 	Display string            `json:"display"`
 	Rows    [][]*string       `json:"rows"`
+
+	// Today The server's date this read used as `$today`.
+	Today openapi_types.Date `json:"today"`
+
+	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
+	TodayEndsAt time.Time `json:"today_ends_at"`
 }
 
 // SetHiddenByPathRequest defines model for SetHiddenByPathRequest.
@@ -6364,6 +6534,12 @@ type GetPageParams struct {
 	View *PageView `form:"view,omitempty" json:"view,omitempty"`
 }
 
+// GetSQLWidgetDataParams defines parameters for GetSQLWidgetData.
+type GetSQLWidgetDataParams struct {
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input *[]string `form:"input,omitempty" json:"input,omitempty"`
+}
+
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
 type SearchJournalRecordsParams struct {
 	// AccountId Account identifier to target or filter by.
@@ -6779,7 +6955,7 @@ type UpdateMemberJSONRequestBody = UpdateMemberRequest
 type UpdateMemberHiddenJSONRequestBody = UpdateMemberHiddenRequest
 
 // PreviewSQLWidgetJSONRequestBody defines body for PreviewSQLWidget for application/json ContentType.
-type PreviewSQLWidgetJSONRequestBody = SQLWidgetConfig
+type PreviewSQLWidgetJSONRequestBody = SQLWidgetPreview
 
 // PutPageJSONRequestBody defines body for PutPage for application/json ContentType.
 type PutPageJSONRequestBody = PageDefinition
@@ -6962,6 +7138,68 @@ func (t *PageHeaderActionTarget) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsPageListVariableValues0 returns the union data inside the PageListVariable_Values_Item as a PageListVariableValues0
+func (t PageListVariable_Values_Item) AsPageListVariableValues0() (PageListVariableValues0, error) {
+	var body PageListVariableValues0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageListVariableValues0 overwrites any union data inside the PageListVariable_Values_Item as the provided PageListVariableValues0
+func (t *PageListVariable_Values_Item) FromPageListVariableValues0(v PageListVariableValues0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageListVariableValues0 performs a merge with any union data inside the PageListVariable_Values_Item, using the provided PageListVariableValues0
+func (t *PageListVariable_Values_Item) MergePageListVariableValues0(v PageListVariableValues0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageListVariableValues1 returns the union data inside the PageListVariable_Values_Item as a PageListVariableValues1
+func (t PageListVariable_Values_Item) AsPageListVariableValues1() (PageListVariableValues1, error) {
+	var body PageListVariableValues1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageListVariableValues1 overwrites any union data inside the PageListVariable_Values_Item as the provided PageListVariableValues1
+func (t *PageListVariable_Values_Item) FromPageListVariableValues1(v PageListVariableValues1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageListVariableValues1 performs a merge with any union data inside the PageListVariable_Values_Item, using the provided PageListVariableValues1
+func (t *PageListVariable_Values_Item) MergePageListVariableValues1(v PageListVariableValues1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageListVariable_Values_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageListVariable_Values_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsPageURLScope returns the union data inside the PageScope as a PageURLScope
 func (t PageScope) AsPageURLScope() (PageURLScope, error) {
 	var body PageURLScope
@@ -7046,6 +7284,130 @@ func (t PageScope) MarshalJSON() ([]byte, error) {
 }
 
 func (t *PageScope) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPageValueVariableValue0 returns the union data inside the PageValueVariable_Value as a PageValueVariableValue0
+func (t PageValueVariable_Value) AsPageValueVariableValue0() (PageValueVariableValue0, error) {
+	var body PageValueVariableValue0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageValueVariableValue0 overwrites any union data inside the PageValueVariable_Value as the provided PageValueVariableValue0
+func (t *PageValueVariable_Value) FromPageValueVariableValue0(v PageValueVariableValue0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageValueVariableValue0 performs a merge with any union data inside the PageValueVariable_Value, using the provided PageValueVariableValue0
+func (t *PageValueVariable_Value) MergePageValueVariableValue0(v PageValueVariableValue0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageValueVariableValue1 returns the union data inside the PageValueVariable_Value as a PageValueVariableValue1
+func (t PageValueVariable_Value) AsPageValueVariableValue1() (PageValueVariableValue1, error) {
+	var body PageValueVariableValue1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageValueVariableValue1 overwrites any union data inside the PageValueVariable_Value as the provided PageValueVariableValue1
+func (t *PageValueVariable_Value) FromPageValueVariableValue1(v PageValueVariableValue1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageValueVariableValue1 performs a merge with any union data inside the PageValueVariable_Value, using the provided PageValueVariableValue1
+func (t *PageValueVariable_Value) MergePageValueVariableValue1(v PageValueVariableValue1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageValueVariable_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageValueVariable_Value) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPageValueVariable returns the union data inside the PageVariable as a PageValueVariable
+func (t PageVariable) AsPageValueVariable() (PageValueVariable, error) {
+	var body PageValueVariable
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageValueVariable overwrites any union data inside the PageVariable as the provided PageValueVariable
+func (t *PageVariable) FromPageValueVariable(v PageValueVariable) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageValueVariable performs a merge with any union data inside the PageVariable, using the provided PageValueVariable
+func (t *PageVariable) MergePageValueVariable(v PageValueVariable) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPageListVariable returns the union data inside the PageVariable as a PageListVariable
+func (t PageVariable) AsPageListVariable() (PageListVariable, error) {
+	var body PageListVariable
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPageListVariable overwrites any union data inside the PageVariable as the provided PageListVariable
+func (t *PageVariable) FromPageListVariable(v PageListVariable) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePageListVariable performs a merge with any union data inside the PageVariable, using the provided PageListVariable
+func (t *PageVariable) MergePageListVariable(v PageListVariable) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PageVariable) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PageVariable) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -8166,7 +8528,7 @@ type ClientInterface interface {
 	PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSQLWidgetData request
-	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9552,8 +9914,8 @@ func (c *Client) PutPage(ctx context.Context, pageId PageID, body PutPageJSONReq
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetSQLWidgetDataRequest(c.Server, pageId, widgetId)
+func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSQLWidgetDataRequest(c.Server, pageId, widgetId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15309,7 +15671,7 @@ func NewPutPageRequestWithBody(server string, pageId PageID, contentType string,
 }
 
 // NewGetSQLWidgetDataRequest generates requests for GetSQLWidgetData
-func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidgetID) (*http.Request, error) {
+func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -15339,6 +15701,33 @@ func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidge
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -19220,7 +19609,7 @@ type ClientWithResponsesInterface interface {
 	PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
 
 	// GetSQLWidgetDataWithResponse request
-	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
+	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -24930,8 +25319,8 @@ func (c *ClientWithResponses) PutPageWithResponse(ctx context.Context, pageId Pa
 }
 
 // GetSQLWidgetDataWithResponse request returning *GetSQLWidgetDataResponse
-func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
-	rsp, err := c.GetSQLWidgetData(ctx, pageId, widgetId, reqEditors...)
+func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
+	rsp, err := c.GetSQLWidgetData(ctx, pageId, widgetId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

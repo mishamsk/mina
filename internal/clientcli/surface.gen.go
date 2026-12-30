@@ -2303,6 +2303,16 @@ func Operations() []Operation {
 						Required:    true,
 					},
 				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "input",
+						Type:        "array",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+				},
 			},
 			Invoke: invokeGetSQLWidgetData,
 		},
@@ -3381,7 +3391,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/pages/sql/preview",
 			Summary:     "Preview a read-only SQL widget before saving.",
-			Description: "Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.\nPreview the widget with mina client pages preview-sql --json @config.json.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
+			Description: "Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.\nPreview the widget with mina client pages preview-sql --json @config.json. Its variables take the page's variables array and its inputs replace values for this read.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
 			CLI:         CLIOperation{Area: "pages", Name: "preview-sql"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -3397,14 +3407,30 @@ func Operations() []Operation {
 							Enum:        []string{"table", "trend"},
 						},
 						{
+							Name:        "inputs",
+							Type:        "array",
+							Description: "Session inputs, each `<id>=<value>`, that replace `value` variables for this read.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "string",
+						},
+						{
 							Name:        "query",
 							Type:        "string",
-							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \"transaction\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.",
+							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \"transaction\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.",
 							Required:    true,
+						},
+						{
+							Name:        "variables",
+							Type:        "array",
+							Description: "Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "",
 						},
 					},
 					RequiredProperties: []string{"display", "query"},
-					Simple:             true,
+					Simple:             false,
 				},
 			},
 			Invoke: invokePreviewSQLWidget,
@@ -3459,6 +3485,14 @@ func Operations() []Operation {
 							Type:        "string",
 							Description: "Nonblank plain-text heading.",
 							Required:    true,
+						},
+						{
+							Name:        "variables",
+							Type:        "array",
+							Description: "Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "",
 						},
 						{
 							Name:        "widgets",
@@ -7336,7 +7370,7 @@ func invokeGetRecurringDefinition(ctx context.Context, client httpclient.ClientW
 }
 
 func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, nil, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, []string{"input"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 httpclient.PageID
@@ -7357,7 +7391,30 @@ func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithRes
 			Err:      err,
 		}
 	}
-	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1)
+	params := &httpclient.GetSQLWidgetDataParams{}
+	queryValues0, querySupplied0 := input.Query["input"]
+	if querySupplied0 {
+		if len(queryValues0) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "input",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue0 := make([]string, len(queryValues0))
+		for valueIndex, raw := range queryValues0 {
+			if err := parseInvocationValue(raw, true, &queryValue0[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "input",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.Input = &queryValue0
+	}
+	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}

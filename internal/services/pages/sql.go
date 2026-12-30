@@ -2,18 +2,21 @@ package pages
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// SQLRunner parses without binding on save and rechecks before read-only execution.
+// SQLRunner parses without binding on save and rechecks before read-only execution. Page SQL reads the names it is given
+// as bound parameters.
 type SQLRunner interface {
-	CheckSQL(context.Context, string) error
-	RunSQL(context.Context, string) (SQLResult, error)
+	CheckSQL(context.Context, string, SQLNames) error
+	RunSQL(context.Context, string, SQLNames) (SQLResult, error)
 }
 
 // QueryError contains only safe, author-facing feedback from the runner.
@@ -66,35 +69,67 @@ func (c SQLConfig) validate(o object) error {
 // SQLColumn describes an ordered report column even for an empty result.
 type SQLColumn struct{ Name, Type string }
 
-// SQLResult preserves exact rendered cells and nulls in query order.
+// SQLResult preserves exact rendered cells and nulls in query order. Today is the date the read used and TodayEndsAt the
+// instant the server's date next changes.
 type SQLResult struct {
-	Display string
-	Columns []SQLColumn
-	Rows    [][]*string
+	Display     string
+	Columns     []SQLColumn
+	Rows        [][]*string
+	Today       values.CivilDate
+	TodayEndsAt time.Time
 }
 
-// SQLData runs only the selected widget from the current stored definition.
-func (s *Service) SQLData(ctx context.Context, pageID, widgetID string) (SQLResult, error) {
-	page, err := s.loadStored(ctx, pageID)
+// SQLData runs only the selected widget from the current stored definition. Each input, written id=value, replaces a
+// value variable for this read.
+func (s *Service) SQLData(ctx context.Context, pageID, widgetID string, inputs []string) (SQLResult, error) {
+	now := s.clock.Now()
+	page, err := s.loadStored(ctx, pageID, now)
 	if err != nil {
 		return SQLResult{}, err
 	}
 	if page != nil {
 		for index, config := range page.configs {
 			if sql, ok := config.(SQLConfig); ok && page.Widgets[index].ID == widgetID {
-				return s.run(ctx, sql)
+				return s.read(ctx, now, sql, page.variables, inputs)
 			}
 		}
 	}
 	return SQLResult{}, services.NotFound("SQL widget not found")
 }
 
+// SQLPreview is an unsaved SQL widget with the variables array of its unsaved page, nil for none, and session inputs.
+type SQLPreview struct {
+	SQLConfig
+	Variables json.RawMessage
+	Inputs    []string
+}
+
 // PreviewSQL validates and runs an unsaved widget in the shared report slot.
-func (s *Service) PreviewSQL(ctx context.Context, c SQLConfig) (SQLResult, error) {
-	if err := c.validate(object{}); err != nil {
+func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult, error) {
+	if err := preview.validate(object{}); err != nil {
 		return SQLResult{}, err
 	}
-	return s.run(ctx, c)
+	variables, err := parseVariables(preview.Variables)
+	if err != nil {
+		return SQLResult{}, err
+	}
+	return s.read(ctx, s.clock.Now(), preview.SQLConfig, variables, preview.Inputs)
+}
+
+// read runs one block's SQL with one date throughout.
+func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variables []variable, inputs []string) (SQLResult, error) {
+	today := values.LocalCivilDateFromTime(now)
+	names := sqlNames(variables, today)
+	if err := names.apply(inputs); err != nil {
+		return SQLResult{}, err
+	}
+	result, err := s.run(ctx, c, names)
+	if err != nil {
+		return SQLResult{}, err
+	}
+	year, month, day := now.Date()
+	result.Today, result.TodayEndsAt = today, time.Date(year, month, day+1, 0, 0, 0, 0, now.Location())
+	return result, nil
 }
 
 func requestError(ctx context.Context) error {
@@ -104,7 +139,7 @@ func requestError(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (s *Service) run(ctx context.Context, c SQLConfig) (SQLResult, error) {
+func (s *Service) run(ctx context.Context, c SQLConfig, names SQLNames) (SQLResult, error) {
 	select {
 	case s.slot <- struct{}{}:
 		defer func() { <-s.slot }()
@@ -119,7 +154,7 @@ func (s *Service) run(ctx context.Context, c SQLConfig) (SQLResult, error) {
 			cancel()
 		}
 	}()
-	result, err := s.repo.RunSQL(run, c.Query)
+	result, err := s.repo.RunSQL(run, c.Query, names)
 	if ctx.Err() != nil {
 		return SQLResult{}, requestError(ctx)
 	}

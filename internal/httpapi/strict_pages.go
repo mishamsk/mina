@@ -65,7 +65,14 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 }
 
 func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQLWidgetRequestObject) (openapi.PreviewSQLWidgetResponseObject, error) {
-	result, err := s.deps.Pages.PreviewSQL(ctx, pages.SQLConfig{Query: r.Body.Query, Display: string(r.Body.Display)})
+	preview := pages.SQLPreview{SQLConfig: pages.SQLConfig{Query: r.Body.Query, Display: string(r.Body.Display)}}
+	if r.Body.Variables != nil {
+		preview.Variables = *r.Body.Variables
+	}
+	if r.Body.Inputs != nil {
+		preview.Inputs = *r.Body.Inputs
+	}
+	result, err := s.deps.Pages.PreviewSQL(ctx, preview)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +80,11 @@ func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQ
 }
 
 func (s *strictServer) GetSQLWidgetData(ctx context.Context, r openapi.GetSQLWidgetDataRequestObject) (openapi.GetSQLWidgetDataResponseObject, error) {
-	result, err := s.deps.Pages.SQLData(ctx, r.PageId, r.WidgetId)
+	var inputs []string
+	if r.Params.Input != nil {
+		inputs = *r.Params.Input
+	}
+	result, err := s.deps.Pages.SQLData(ctx, r.PageId, r.WidgetId, inputs)
 	if err != nil {
 		return nil, err
 	}
@@ -85,5 +96,8 @@ func sqlResponse(result pages.SQLResult) openapi.SQLWidgetResult {
 	for i, c := range result.Columns {
 		cols[i] = openapi.SQLWidgetColumn{Name: c.Name, Type: openapi.SQLWidgetColumnType(c.Type)}
 	}
-	return openapi.SQLWidgetResult{Display: result.Display, Columns: cols, Rows: result.Rows}
+	return openapi.SQLWidgetResult{
+		Display: result.Display, Columns: cols, Rows: result.Rows,
+		Today: openAPIDate(result.Today), TodayEndsAt: result.TodayEndsAt.UTC(),
+	}
 }

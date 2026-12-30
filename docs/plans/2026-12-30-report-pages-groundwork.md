@@ -132,7 +132,7 @@ Run on 2026-12-30 against `duckdb-go` v2.10505.0 (DuckDB 1.5.5), the version `go
 | A date, integer or text binds with its exact type through `duckdb.Typed`; the same named value may appear in Mina's CTEs and in the authored text | `$today` and `$id` values in authored SQL | read values from a reserved one-row table cast in Mina's SQL; ask the PR owner first, because `$today` is the spelling the acceptance names |
 | A decimal has no exact binding, and declaring a type earlier in the statement does not carry to later uses | the cast rule for decimal values, and row-query figures cast inside Mina's CTE | none needed |
 | A struct parameter cannot be bound dependably (`$dates.as_of` parses, but a NULL field panics the driver) | figures are a one-row table, never struct access | none needed |
-| Text and integer lists bind as one value, empty ones included; an empty integer list arrives untyped but `list_contains` is false and `unnest` gives no rows | `$id` lists in authored SQL, lists cast in Mina's filter SQL | read lists from a reserved one-column table cast in Mina's SQL |
+| Text and integer lists bind as one value, empty ones included, when the driver types them from Go; it panics on a plain slice whose element type differs from the one the statement infers (`list_contains($ids, 1)`). An empty list arrives untyped but `list_contains` is false and `unnest` gives no rows | `$id` lists in authored SQL, lists cast in Mina's filter SQL | read lists from a reserved one-column table cast in Mina's SQL |
 | An inner CTE silently shadows an outer one of the same name | the check refuses reserved CTE names from the parse tree | none needed |
 | Wrapping a query moves its parameter list to the outer statement (`named_param_map`); parameter nodes carry no position | the wrapped comparison ignores that list as it ignores offsets | none needed |
 | `date_trunc('year', DATE)` returns a timestamp | documentation tells authors to cast back to `DATE` | none needed |
@@ -227,21 +227,21 @@ Task 1 changes no product code. Task 2 is the first that could change the approa
 
 Add app-tests that pass on the untouched code and pin the three seams the later tasks restructure.
 
-- [ ] The SQL check: one case for each admitted function and construct family and each class of refusal, including named and positional parameters, CTE scoping, a CTE that shadows an accounting table, and a refused construct inside an unused CTE.
-- [ ] The filter language: each field and operator, plain and negated, gives the same answer for a stored transaction through the list and for a projected one through the matcher; unknown fields and malformed terms keep their messages; `category:$housing` matches a category named `$housing`.
-- [ ] Page decoding: a stored page that uses every root field reads back as written, and an unknown root property or a null is rejected by field.
-- [ ] `just pre-commit` and `just test` pass.
-- [ ] Commit as `test(pages): pin the SQL check, filter language and page decoding`.
+- [x] The SQL check: one case for each admitted function and construct family and each class of refusal, including named and positional parameters, CTE scoping, a CTE that shadows an accounting table, and a refused construct inside an unused CTE.
+- [x] The filter language: each field and operator, plain and negated, gives the same answer for a stored transaction through the list and for a projected one through the matcher; unknown fields and malformed terms keep their messages; `category:$housing` matches a category named `$housing`.
+- [x] Page decoding: a stored page that uses every root field reads back as written, and an unknown root property or a null is rejected by field.
+- [x] `just pre-commit` and `just test` pass.
+- [x] Commit as `test(pages): pin the SQL check, filter language and page decoding`.
 
 ### Task 2: Values, lists and `today` in page SQL, proven on Mina's driver
 
 Add `variables` with the `value` and `list` kinds, `$today` and `$id` in SQL widget queries, session inputs on the data read, `variables` and `inputs` on preview, and `today` and `today_ends_at` on both answers. Prove every row of [Facts established on Mina's driver](#facts-established-on-minas-driver) that this task can reach through preview and stored reads; where one disagrees, take its fallback or stop and ask as the row says. Write the architecture and compatibility sentences and start `docs/report-pages.md`.
 
-- [ ] `$today` follows the fake clock, stays one date across a read, and differs from `current_date` when the two clocks differ.
-- [ ] A date, an integer, a text and a cast decimal value compute exactly; text and integer lists work through `list_contains` and `unnest`, empty ones included; an input replaces a value and a bad input is refused.
-- [ ] Each refusal in [Names in page SQL](#names-in-page-sql) that needs no filter or query variable is rejected on save by field and again on a stored read.
-- [ ] A page stored before this task reads and round-trips unchanged, and CLI and MCP carry `input` and the preview body.
-- [ ] Commit as `feat(pages): read values, lists and today in page SQL`.
+- [x] `$today` follows the fake clock, stays one date across a read, and differs from `current_date` when the two clocks differ.
+- [x] A date, an integer, a text and a cast decimal value compute exactly; text and integer lists work through `list_contains` and `unnest`, empty ones included; an input replaces a value and a bad input is refused.
+- [x] Each refusal in [Names in page SQL](#names-in-page-sql) that needs no filter or query variable is rejected on save by field and again on a stored read.
+- [x] A page stored before this task reads and round-trips unchanged, and CLI and MCP carry `input` and the preview body.
+- [x] Commit as `feat(pages): read values, lists and today in page SQL`.
 
 ### Task 3: `records`, `cpi` and more functions
 

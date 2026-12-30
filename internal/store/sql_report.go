@@ -18,7 +18,7 @@ import (
 
 // RunSQL pins the live database through rollback. The driver does not support
 // sql.TxOptions.ReadOnly, so both transaction statements must use this connection.
-func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResult, err error) {
+func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) (result pages.SQLResult, err error) {
 	conn, err := s.db.db.Conn(ctx)
 	if err != nil {
 		return result, err
@@ -35,17 +35,45 @@ func (s *PageStore) RunSQL(ctx context.Context, q string) (result pages.SQLResul
 	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY"); err != nil {
 		return result, err
 	}
-	final, err := s.checkedReport(ctx, conn, q)
+	final, err := s.checkedReport(ctx, conn, q, names)
 	if err != nil {
 		return result, err
 	}
-	rows, err := conn.QueryContext(ctx, final)
+	args := make([]any, 0, len(names))
+	for id, name := range names {
+		args = append(args, sql.Named(id, reportArg(name.Value)))
+	}
+	rows, err := conn.QueryContext(ctx, final, args...)
 	if err != nil {
 		return result, reportError(q, err)
 	}
 	defer func() { _ = rows.Close() }()
 	return scanReport(ctx, rows)
 }
+
+// reportArg binds a page value with its declared type. A decimal travels as text, which the statement casts.
+func reportArg(value any) any {
+	switch v := value.(type) {
+	case values.CivilDate:
+		return civilDateArg(v)
+	case int64:
+		return duckdb.Typed(v, duckdb.TYPE_BIGINT)
+	case values.Decimal:
+		return duckdb.Typed(v.String(), duckdb.TYPE_VARCHAR)
+	case []int64:
+		return listArg[int64](v)
+	case []string:
+		return listArg[string](v)
+	default:
+		return duckdb.Typed(v, duckdb.TYPE_VARCHAR)
+	}
+}
+
+// listArg binds a list by its Go element type. The driver panics on a plain slice whose element type differs from the
+// one the statement infers, such as BIGINT elements beside an INTEGER literal.
+type listArg[T any] []T
+
+func (l listArg[T]) Value() (driver.Value, error) { return []T(l), nil }
 
 var missingAlias = regexp.MustCompile(`Referenced table "([a-zA-Z_][a-zA-Z0-9_]*)" not found`)
 var missingColumn = regexp.MustCompile(`(?:Column |Referenced column |does not have a column named |Ambiguous reference to column name )"([^"\p{Cc}]+)"`)

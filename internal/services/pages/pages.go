@@ -15,14 +15,16 @@ import (
 )
 
 // Definition is one page document: an identity, a plain-text title, an optional header, an optional shell scope, an
-// optional primary widget and ordered widgets. Header and Scope are nil on pages without one.
+// optional primary widget, optional variables and ordered widgets. Header and Scope are nil on pages without one.
+// Variables is the stored array text, kept as written and nil when omitted.
 type Definition struct {
-	ID            string   `json:"id"`
-	Title         string   `json:"title"`
-	Header        *Header  `json:"header,omitempty"`
-	Scope         *Scope   `json:"scope,omitempty"`
-	PrimaryWidget *string  `json:"primary_widget,omitempty"`
-	Widgets       []Widget `json:"widgets"`
+	ID            string          `json:"id"`
+	Title         string          `json:"title"`
+	Header        *Header         `json:"header,omitempty"`
+	Scope         *Scope          `json:"scope,omitempty"`
+	PrimaryWidget *string         `json:"primary_widget,omitempty"`
+	Variables     json.RawMessage `json:"variables,omitempty"`
+	Widgets       []Widget        `json:"widgets"`
 }
 
 // Header is the page header's configuration beside its title: plain-text eyebrow and help, whether the title shows the
@@ -180,7 +182,7 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	var page *decodedPage
 	if !defaultView {
 		var err error
-		page, err = s.loadStored(ctx, id)
+		page, err = s.loadStored(ctx, id, s.clock.Now())
 		if err != nil {
 			return Record{}, err
 		}
@@ -199,8 +201,9 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems)}, nil
 }
 
-// loadStored returns nil without an error only for a built-in page without an override.
-func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, error) {
+// loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
+// against now.
+func (s *Service) loadStored(ctx context.Context, id string, now time.Time) (*decodedPage, error) {
 	isBuiltin := catalogued(id)
 	if !isBuiltin && !customPageIDPattern.MatchString(id) {
 		return nil, services.NotFound("page not found")
@@ -215,7 +218,7 @@ func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, erro
 	if err != nil {
 		return nil, err
 	}
-	page, err := (StoredPage{ID: id, Definition: document}).decode(s.clock.Now())
+	page, err := (StoredPage{ID: id, Definition: document}).decode(now)
 	if err != nil {
 		return nil, services.Internal("Cannot read stored page definition: " + err.Error())
 	}
@@ -252,9 +255,10 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 		return Candidate{}, invalid("id", "must match the page ID in the path")
 	}
 	today := values.LocalCivilDateFromTime(now)
+	names := sqlNames(page.variables, today)
 	for index, config := range page.configs {
 		if sql, ok := config.(SQLConfig); ok {
-			if err := s.repo.CheckSQL(ctx, sql.Query); err != nil {
+			if err := s.repo.CheckSQL(ctx, sql.Query, names); err != nil {
 				return Candidate{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
 			}
 		}

@@ -13,8 +13,6 @@ import (
 	"github.com/mishamsk/mina/internal/services/pages"
 )
 
-var reportTables = strings.Fields("account category tag member transaction journal_record record_link budget credit_limit_history exchange_rate inflation_index_observation transaction_template transaction_template_record recurring_definition recurring_definition_record")
-
 type sqlNode = map[string]any
 
 // Parse as data. Even preparing a multi-statement string can execute earlier statements.
@@ -44,22 +42,22 @@ func parseReport(ctx context.Context, db sqlQueryer, q string) (sqlNode, error) 
 	return parsed.Statements[0], nil
 }
 
-// CheckSQL checks syntax and source permissions without binding to live data.
-func (s *PageStore) CheckSQL(ctx context.Context, q string) error {
-	_, err := s.checkedReport(ctx, s.db.query(), q)
+// CheckSQL checks syntax, source permissions and the page's names without binding to live data.
+func (s *PageStore) CheckSQL(ctx context.Context, q string, names pages.SQLNames) error {
+	_, err := s.checkedReport(ctx, s.db.query(), q, names)
 	return err
 }
 
-func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string) (string, error) {
+func (s *PageStore) checkedReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNames) (string, error) {
 	tree, err := parseReport(ctx, db, q)
 	if err != nil {
 		return "", err
 	}
-	scope := map[string]bool{}
-	for _, name := range reportTables {
-		scope[name] = true
+	scope := reportScope{tables: map[string]bool{}, names: names}
+	for _, name := range pages.SQLTables {
+		scope.tables[name] = true
 	}
-	if err := checkTree(tree, scope, false); err != nil {
+	if err := checkTree(tree, scope, nil); err != nil {
 		return "", err
 	}
 	return s.wrapReport(ctx, db, q, tree)
@@ -84,13 +82,19 @@ func reportName(name string) string {
 	}, name)
 }
 
-// Walk every child, including expressions inside unused CTEs and table functions.
+// reportScope is what one level of a query may read: tables and enclosing CTEs by folded name, and the page's names.
+type reportScope struct {
+	tables map[string]bool
+	names  pages.SQLNames
+}
+
+// Walk every child, including expressions inside unused CTEs and table functions. parent is the enclosing node.
 // DuckDB's JSON stores WITH entries in declaration order.
-func checkTree(value any, scope map[string]bool, tableFunction bool) error {
+func checkTree(value any, scope reportScope, parent sqlNode) error {
 	switch n := value.(type) {
 	case []any:
 		for _, item := range n {
-			if err := checkTree(item, scope, false); err != nil {
+			if err := checkTree(item, scope, parent); err != nil {
 				return err
 			}
 		}
@@ -98,26 +102,29 @@ func checkTree(value any, scope map[string]bool, tableFunction bool) error {
 		if ctes, ok := n["cte_map"].(sqlNode); ok {
 			entries := ctes["map"].([]any)
 			if len(entries) > 0 {
-				scope = maps.Clone(scope)
+				scope.tables = maps.Clone(scope.tables)
 			}
 			for _, item := range entries {
 				entry := item.(sqlNode)
-				if err := checkTree(entry["value"], scope, false); err != nil {
+				if err := checkTree(entry["value"], scope, nil); err != nil {
 					return err
 				}
-				name := entry["key"].(string)
-				scope[reportName(name)] = true
+				name := reportName(entry["key"].(string))
+				if _, declared := scope.names[name]; declared && name != pages.TodayName {
+					return pages.QueryError("CTE " + name + " has the name of a page variable; rename the CTE")
+				}
+				scope.tables[name] = true
 			}
 		}
 		kind, _ := n["type"].(string)
-		if err := checkConstruct(n, kind, scope, tableFunction); err != nil {
+		if err := checkConstruct(n, kind, scope, parent); err != nil {
 			return err
 		}
 		for key, child := range n {
 			if key == "cte_map" {
 				continue
 			}
-			if err := checkTree(child, scope, kind == "TABLE_FUNCTION" && key == "function"); err != nil {
+			if err := checkTree(child, scope, n); err != nil {
 				return err
 			}
 		}
@@ -125,7 +132,7 @@ func checkTree(value any, scope map[string]bool, tableFunction bool) error {
 	return nil
 }
 
-func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction bool) error {
+func checkConstruct(n sqlNode, kind string, scope reportScope, parent sqlNode) error {
 	if n["sample"] != nil || n["qualify"] != nil || n["export_state"] == true || n["columns"] == true {
 		return refused("SELECT modifier", kind)
 	}
@@ -135,7 +142,7 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 		if n["schema"] != "" && !builtin || n["catalog"] != "" {
 			return refused("qualified function", name)
 		}
-		if tableFunction {
+		if parent["type"] == "TABLE_FUNCTION" {
 			switch name {
 			case "generate_series", "range", "unnest":
 				return nil
@@ -155,9 +162,22 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 	switch kind {
 	case "BASE_TABLE":
 		name := n["table_name"].(string)
-		if n["catalog_name"] != "" || n["schema_name"] != "" || n["at_clause"] != nil || !scope[reportName(name)] {
+		if n["catalog_name"] != "" || n["schema_name"] != "" || n["at_clause"] != nil {
 			return refused("source", name)
 		}
+		if folded := reportName(name); !scope.tables[folded] {
+			if _, declared := scope.names[folded]; declared {
+				return pages.QueryError(folded + " is not a table; read it as $" + folded)
+			}
+			return refused("source", name)
+		}
+	case "VALUE_PARAMETER":
+		return checkParameter(n["identifier"].(string), scope.names, parent)
+	case "STRUCT_EXTRACT", "ARRAY_EXTRACT":
+		if child, ok := n["children"].([]any)[0].(sqlNode); ok && child["type"] == "VALUE_PARAMETER" {
+			return pages.QueryError("a $ name has no fields or elements; read a figure from the table of its variable and a list with list_contains or unnest")
+		}
+		return refused("SQL construct", kind)
 	case "COLUMN_REF":
 		names := n["column_names"].([]any)
 		if len(names) == 1 {
@@ -183,11 +203,39 @@ func checkConstruct(n sqlNode, kind string, scope map[string]bool, tableFunction
 	return nil
 }
 
+var positional = regexp.MustCompile("^[0-9]+$")
+
+// checkParameter admits today and the page's values and lists by their exact name. The driver would bind any other name
+// by position, and an uncast decimal, which it carries as text, would compute wrong numbers.
+func checkParameter(id string, names pages.SQLNames, parent sqlNode) error {
+	name, ok := names[id]
+	switch {
+	case positional.MatchString(id):
+		return pages.QueryError("unsupported positional parameter; name a page variable as $name")
+	case !ok && simpleName.MatchString(id):
+		return pages.QueryError("$" + id + " is not a variable of the page")
+	case !ok:
+		return pages.QueryError("unknown $ name; page SQL reads $today and the page's variables")
+	case name.Type == pages.ValueDecimal && !castsToDecimal(parent):
+		return pages.QueryError("$" + id + " is a decimal; write it as CAST($" + id + " AS DECIMAL(18,8))")
+	}
+	return nil
+}
+
+func castsToDecimal(n sqlNode) bool {
+	if n["type"] != "OPERATOR_CAST" {
+		return false
+	}
+	target := n["cast_type"].(sqlNode)
+	info, ok := target["type_info"].(sqlNode)
+	return ok && target["id"] == "DECIMAL" && info["width"] == json.Number("18") && info["scale"] == json.Number("8")
+}
+
 // Compare against a store-only template with the checked subtree substituted.
-// Byte offsets are the only parser metadata changed by embedding.
+// Byte offsets and the statement's parameter list are the only parser metadata changed by embedding.
 func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inner sqlNode) (string, error) {
-	sources := make([]string, len(reportTables))
-	for i, name := range reportTables {
+	sources := make([]string, len(pages.SQLTables))
+	for i, name := range pages.SQLTables {
 		sources[i] = fmt.Sprintf(`"%s" AS (SELECT * FROM %s)`, name, s.db.accountingName(name))
 	}
 	prefix := "WITH " + strings.Join(sources, ",") + " SELECT * FROM (\n"
@@ -207,24 +255,25 @@ func (s *PageStore) wrapReport(ctx context.Context, db sqlQueryer, q string, inn
 		}
 		return "", err
 	}
-	clearOffsets(expected)
-	clearOffsets(actual)
+	clearPlacement(expected)
+	clearPlacement(actual)
 	if !reflect.DeepEqual(actual, expected) {
 		return "", pages.QueryError("expected one complete SELECT")
 	}
 	return final, nil
 }
 
-func clearOffsets(value any) {
+func clearPlacement(value any) {
 	switch n := value.(type) {
 	case sqlNode:
 		delete(n, "query_location")
+		delete(n, "named_param_map")
 		for _, v := range n {
-			clearOffsets(v)
+			clearPlacement(v)
 		}
 	case []any:
 		for _, v := range n {
-			clearOffsets(v)
+			clearPlacement(v)
 		}
 	}
 }

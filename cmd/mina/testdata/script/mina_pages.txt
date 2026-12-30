@@ -8,6 +8,12 @@ stdout '"23"'
 exec mina client --db $WORK/pages.duckdb --yes pages put custom_sql --json '{"id":"custom_sql","title":"Report","widgets":[{"id":"counts","kind":"sql","config":{"query":"SELECT count(*) AS n FROM category","display":"table"}}]}'
 exec mina client --db $WORK/pages.duckdb --yes pages sql-data custom_sql counts
 stdout '"1"'
+exec mina client --db $WORK/pages.duckdb --yes pages preview-sql --json '{"query":"SELECT $month, $note, $today IS NOT NULL","display":"table","variables":[{"id":"month","kind":"value","label":"Month","type":"date","value":"2026-01-01"},{"id":"note","kind":"value","label":"Note","type":"text","value":"none"}],"inputs":["month=2026-02-01","note=a, b"]}'
+stdout '\["2026-02-01","a, b","true"\]'
+stdout '"today_ends_at":'
+exec mina client --db $WORK/pages.duckdb --yes pages put custom_inputs --json '{"id":"custom_inputs","title":"Inputs","variables":[{"id":"month","kind":"value","label":"Month","type":"date","value":"2026-01-01"},{"id":"note","kind":"value","label":"Note","type":"text","value":"none"}],"widgets":[{"id":"picked","kind":"sql","config":{"query":"SELECT $month, $note","display":"table"}}]}'
+exec mina client --db $WORK/pages.duckdb --yes pages sql-data custom_inputs picked --input month=2026-02-01 --input 'note=a, b'
+stdout '\["2026-02-01","a, b"\]'
 
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Food, Home & Travel:Dining","economic_intent":"expense"}'
 exec mina client --db $WORK/pages.duckdb --yes categories create --json '{"fqn":"Housing:Utilities","economic_intent":"expense"}'

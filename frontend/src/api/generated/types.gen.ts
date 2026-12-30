@@ -1592,7 +1592,50 @@ export type PageDefinition = {
      * ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.
      */
     primary_widget?: string;
+    variables?: PageVariables;
     widgets: Array<PageWidget>;
+};
+
+/**
+ * Named values and lists the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+ */
+export type PageVariables = Array<PageVariable>;
+
+export type PageVariable = PageValueVariable | PageListVariable;
+
+/**
+ * Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+ */
+export type PageVariableId = string;
+
+/**
+ * Nonblank plain-text name for a person.
+ */
+export type PageVariableLabel = string;
+
+/**
+ * One value, read in SQL as `$id`. SQL reads a decimal only as `CAST($id AS DECIMAL(18,8))`. Example: `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}`.
+ */
+export type PageValueVariable = {
+    id: PageVariableId;
+    kind: 'value';
+    label: PageVariableLabel;
+    type: 'date' | 'integer' | 'decimal' | 'text';
+    /**
+     * A `YYYY-MM-DD` date, a decimal within DECIMAL(18,8) or a text as a string, or an integer as a number.
+     */
+    value: string | number;
+};
+
+/**
+ * One list, read in SQL as `list_contains($id, x)` or `unnest($id)` in FROM. It may be empty. Example: `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}`.
+ */
+export type PageListVariable = {
+    id: PageVariableId;
+    kind: 'list';
+    label: PageVariableLabel;
+    type: 'text' | 'integer';
+    values: Array<string | number>;
 };
 
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
@@ -1879,20 +1922,45 @@ export type DividerPageWidget = {
 };
 
 export type SqlWidgetConfig = {
+    query: SqlWidgetQuery;
+    display: SqlWidgetDisplay;
+};
+
+/**
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Reads the page's variables and the server's date as `$id` and `$today`; positional parameters are refused. A WITH name cannot be the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+ */
+export type SqlWidgetQuery = string;
+
+/**
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+ */
+export type SqlWidgetDisplay = 'table' | 'trend';
+
+/**
+ * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
+ */
+export type SqlWidgetPreview = {
+    query: SqlWidgetQuery;
+    display: SqlWidgetDisplay;
+    variables?: PageVariables;
     /**
-     * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+     * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
      */
-    query: string;
-    /**
-     * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-     */
-    display: 'table' | 'trend';
+    inputs?: Array<string>;
 };
 
 export type SqlWidgetResult = {
     display: string;
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
+    /**
+     * The server's date this read used as `$today`.
+     */
+    today: string;
+    /**
+     * The instant the server's date next changes, when a new read may differ.
+     */
+    today_ends_at: string;
 };
 
 export type SqlWidgetColumn = {
@@ -3905,7 +3973,7 @@ export type ListPagesResponses = {
 export type ListPagesResponse = ListPagesResponses[keyof ListPagesResponses];
 
 export type PreviewSqlWidgetData = {
-    body: SqlWidgetConfig;
+    body: SqlWidgetPreview;
     path?: never;
     query?: never;
     url: '/api/pages/sql/preview';
@@ -3950,7 +4018,12 @@ export type GetSqlWidgetDataData = {
         page_id: string;
         widget_id: PageWidgetId;
     };
-    query?: never;
+    query?: {
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
+    };
     url: '/api/pages/{page_id}/widgets/{widget_id}/data';
 };
 

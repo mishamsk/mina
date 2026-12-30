@@ -13,7 +13,7 @@ import (
 
 func previewSQL(t *testing.T, client *apptest.Client, query string) *httpclient.PreviewSQLWidgetResponse {
 	t.Helper()
-	response, err := client.REST().PreviewSQLWidgetWithResponse(context.Background(), httpclient.SQLWidgetConfig{Query: query, Display: "table"})
+	response, err := client.REST().PreviewSQLWidgetWithResponse(context.Background(), httpclient.SQLWidgetPreview{Query: query, Display: "table"})
 	requireNoTransportError(t, "preview "+query, err)
 	return response
 }
