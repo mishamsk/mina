@@ -188,7 +188,11 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 		return SQLResult{}, err
 	}
 	year, month, day := now.Date()
-	result.Today, result.TodayEndsAt = today, time.Date(year, month, day+1, 0, 0, 0, 0, now.Location())
+	ends := time.Date(year, month, day+1, 0, 0, 0, 0, now.Location())
+	if ends.Day() == day { // The clocks skip midnight, so the date ends when they change.
+		_, ends = ends.ZoneBounds()
+	}
+	result.Today, result.TodayEndsAt = today, ends
 	return result, nil
 }
 
