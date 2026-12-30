@@ -200,13 +200,13 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	if err != nil {
 		return Record{}, err
 	}
-	var reads []map[string]bool
+	var needs [][]int
 	if slices.ContainsFunc(problems, func(issue problem) bool { return issue.array == inVariables }) {
-		if reads, err = s.variableReads(ctx, *page); err != nil {
+		if needs, err = s.widgetNeeds(ctx, *page); err != nil {
 			return Record{}, err
 		}
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, reads)}, nil
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, needs)}, nil
 }
 
 // loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
@@ -270,6 +270,9 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	}
 	if page.ID != id {
 		return Candidate{}, invalid("id", "must match the page ID in the path")
+	}
+	if err := s.checkVariables(ctx, page.variables, now); err != nil {
+		return Candidate{}, err
 	}
 	today := values.LocalCivilDateFromTime(now)
 	names := sqlNames(page.variables, today)

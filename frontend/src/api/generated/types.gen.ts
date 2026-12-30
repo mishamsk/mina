@@ -1597,11 +1597,11 @@ export type PageDefinition = {
 };
 
 /**
- * Named values, lists and filters the page's SQL reads. The built-in `$today`, the server's date, needs no variable.
+ * Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
  */
 export type PageVariables = Array<PageVariable>;
 
-export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable;
+export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable | PageQueryVariable;
 
 /**
  * Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
@@ -1639,6 +1639,26 @@ export type PageListVariable = {
 };
 
 /**
+ * One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column without NULL, read like a list variable. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, CAST(date_trunc('year', $today) AS DATE) AS year_start"}`.
+ */
+export type PageQueryVariable = {
+    id: PageVariableId;
+    kind: 'query';
+    label: PageVariableLabel;
+    sql: SqlWidgetQuery;
+    /**
+     * The type of each figure by column name, which matches `^[a-z][a-z0-9_]*$`. Every figure is NULL when the query returns no row.
+     */
+    columns?: {
+        [key: string]: 'date' | 'integer' | 'decimal' | 'text';
+    };
+    /**
+     * The type of the list's elements. No row is an empty list.
+     */
+    list?: 'text' | 'integer';
+};
+
+/**
  * One filter over transactions or records. SQL reads it as the table named by its ID, with transaction_id, and record_id too over records. Example: `{"id":"travel","kind":"filter","label":"Travel","over":"records","expression":"category:$(trips) and initiated<=$(today)"}`.
  */
 export type PageFilterVariable = {
@@ -1646,7 +1666,7 @@ export type PageFilterVariable = {
     kind: 'filter';
     label: PageVariableLabel;
     /**
-     * The transaction filter language. `$(name)` reads a value or list of the page, or `$(today)`, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on an entity field is a path that also matches everything under it. An empty list matches nothing. A filter names no other filter.
+     * The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on an entity field is a path that also matches everything under it. An empty list or a missing figure matches nothing. A filter names no other filter.
      */
     expression: string;
     /**
@@ -1944,7 +1964,7 @@ export type SqlWidgetConfig = {
 };
 
 /**
- * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. sum(net_spend) and sum(net_income) equal the flow reports and are NULL on records that do not count or have no stored USD amount. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
  */
 export type SqlWidgetQuery = string;
 

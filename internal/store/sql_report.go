@@ -16,12 +16,12 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// RunSQL pins the live database through rollback. The driver does not support
+// ReadSQL pins the live database through rollback. The driver does not support
 // sql.TxOptions.ReadOnly, so both transaction statements must use this connection.
-func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) (result pages.SQLResult, err error) {
+func (s *PageStore) ReadSQL(ctx context.Context, read func(pages.SQLRun) error) (err error) {
 	conn, err := s.db.db.Conn(ctx)
 	if err != nil {
-		return result, err
+		return err
 	}
 	defer func() { _ = conn.Close() }()
 	defer func() {
@@ -33,26 +33,32 @@ func (s *PageStore) RunSQL(ctx context.Context, q string, names pages.SQLNames) 
 		}
 	}()
 	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY"); err != nil {
-		return result, err
+		return err
 	}
 	if _, err = conn.ExecContext(ctx, quantileMacros); err != nil {
-		return result, err
+		return err
 	}
+	return read(func(ctx context.Context, q string, names pages.SQLNames) (pages.SQLResult, error) {
+		return s.runReport(ctx, conn, q, names)
+	})
+}
+
+func (s *PageStore) runReport(ctx context.Context, conn sqlQueryer, q string, names pages.SQLNames) (pages.SQLResult, error) {
 	tree, used, err := checkReport(ctx, conn, q, names)
 	if err != nil {
-		return result, err
+		return pages.SQLResult{}, err
 	}
 	sources, args, err := s.reportSources(ctx, conn, names, used)
 	if err != nil {
-		return result, err
+		return pages.SQLResult{}, err
 	}
 	final, err := wrapReport(ctx, conn, sources, q, tree)
 	if err != nil {
-		return result, err
+		return pages.SQLResult{}, err
 	}
 	rows, err := conn.QueryContext(ctx, final, args...)
 	if err != nil {
-		return result, reportError(q, err)
+		return pages.SQLResult{}, reportError(q, err)
 	}
 	defer func() { _ = rows.Close() }()
 	return scanReport(ctx, rows)

@@ -28,6 +28,7 @@ var ReservedTables = []string{RecordsTable, CPITable}
 const (
 	variableValue  = "value"
 	variableList   = "list"
+	variableQuery  = "query"
 	variableFilter = "filter"
 
 	// What a filter variable picks.
@@ -100,13 +101,25 @@ func (t ValueType) decode(field string, value any) (any, error) {
 }
 
 // SQLName is what one name means in page SQL. A value or a list is read as $name: Value holds a values.CivilDate, int64,
-// values.Decimal or string by Type, or an []int64 or []string for a list. A Filter is read as the table name instead.
+// values.Decimal or string by Type, or an []int64 or []string for a list. A Filter, or the Row of figures a query
+// returned, is read as the table name instead. What a query returns is filled in as a read reaches it.
 type SQLName struct {
 	List   bool
 	Type   ValueType
 	Value  any
 	Filter *SQLFilter
+	Row    []SQLFigure
 }
+
+// SQLFigure is one column of a query's one row. Value is nil when the figure is missing: NULL, or no row at all.
+type SQLFigure struct {
+	Name  string
+	Type  ValueType
+	Value any
+}
+
+// Table reports a name that page SQL reads as a table.
+func (n SQLName) Table() bool { return n.Filter != nil || n.Row != nil }
 
 // SQLFilter is a parsed filter over transactions or, with Records, over records. It reads values and lists by name.
 type SQLFilter struct {
@@ -134,11 +147,21 @@ type VariableError struct {
 
 func (e VariableError) Error() string { return e.Message }
 
-// variable is one decoded page variable. expression is a filter's text, parsed once every name is known.
+// variable is one decoded page variable. text is a filter's expression, parsed once every name is known, or a query's
+// SQL, checked and run through the repository.
 type variable struct {
-	id         string
-	name       SQLName
-	expression string
+	id   string
+	kind string
+	name SQLName
+	text string
+}
+
+// textField is the field that holds a filter's or a query's text.
+func (v variable) textField() string {
+	if v.kind == variableQuery {
+		return "sql"
+	}
+	return "expression"
 }
 
 // sqlNames gives page SQL the page's variables and today.
@@ -161,7 +184,7 @@ func (names SQLNames) apply(inputs []string) error {
 			return invalid("input", "must be written id=value")
 		case !declared || id == TodayName:
 			return invalid("input", fmt.Sprintf("%q is not a variable of the page", id))
-		case name.List || name.Filter != nil:
+		case name.List || name.Table():
 			return invalid("input", fmt.Sprintf("%q is not a value variable", id))
 		case given[id]:
 			return invalid("input", fmt.Sprintf("%q is given more than once", id))
@@ -176,16 +199,31 @@ func (names SQLNames) apply(inputs []string) error {
 	return nil
 }
 
-// filterParameter says what a filter reads under a name.
-func (names SQLNames) filterParameter(name string) (transactions.FilterParameter, error) {
-	declared, ok := names[name]
+// InFilter is what a filter reads as $(name): a value, a list or, written query.figure, one figure of a query's row.
+func (names SQLNames) InFilter(name string) (SQLName, error) {
+	id, figure, dotted := strings.Cut(name, ".")
+	declared, ok := names[id]
 	switch {
 	case !ok:
-		return transactions.FilterParameter{}, fmt.Errorf("names $(%s), which is not a variable of the page,", name)
+		return SQLName{}, fmt.Errorf("names $(%s), which is not a variable of the page,", name)
 	case declared.Filter != nil:
-		return transactions.FilterParameter{}, fmt.Errorf("names $(%s), another filter,", name)
+		return SQLName{}, fmt.Errorf("names $(%s), another filter,", name)
+	case !dotted && declared.Row != nil:
+		return SQLName{}, fmt.Errorf("names $(%s), which holds figures, so write one as $(%s.%s),", name, id, declared.Row[0].Name)
+	case !dotted:
+		return declared, nil
 	}
-	return transactions.FilterParameter{Name: name, List: declared.List, Type: transactions.FilterValueType(declared.Type)}, nil
+	for _, column := range declared.Row {
+		if column.Name == figure {
+			return SQLName{Type: column.Type, Value: column.Value}, nil
+		}
+	}
+	return SQLName{}, fmt.Errorf("names $(%s), and %s has no figure %s,", name, id, figure)
+}
+
+func (names SQLNames) filterParameter(name string) (transactions.FilterParameter, error) {
+	read, err := names.InFilter(name)
+	return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type)}, err
 }
 
 // CheckVariables decodes the variables array of an unsaved page as a save does.
@@ -234,12 +272,12 @@ func decodeVariables(root object, now time.Time) ([]variable, error) {
 	}
 	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
 	for index, declared := range variables {
-		if declared.name.Filter == nil {
+		if declared.kind != variableFilter {
 			continue
 		}
-		expression, err := transactions.ParseFilter(declared.expression, now, names.filterParameter)
+		expression, err := transactions.ParseFilter(declared.text, now, names.filterParameter)
 		if err != nil {
-			return nil, invalid(fmt.Sprintf("variables[%d].expression", index), err.Error())
+			return nil, invalid(variableField(index, declared.textField()), err.Error())
 		}
 		declared.name.Filter.Expression = expression
 	}
@@ -252,6 +290,7 @@ var variableKinds = map[string]struct {
 }{
 	variableValue:  {fields: []string{"type", "value"}, decode: decodeValueVariable},
 	variableList:   {fields: []string{"type", "values"}, decode: decodeListVariable},
+	variableQuery:  {fields: []string{"sql", "columns", "list"}, decode: decodeQueryVariable},
 	variableFilter: {fields: []string{"expression", "over"}, decode: decodeFilterVariable},
 }
 
@@ -281,23 +320,27 @@ func decodeVariable(fields object) (variable, error) {
 		return variable{}, err
 	}
 	decoded, err := spec.decode(fields)
-	decoded.id = *id
+	decoded.id, decoded.kind = *id, *kind
 	return decoded, err
 }
 
-func decodeValueType(fields object, types []ValueType) (ValueType, error) {
-	text, err := fields.text("type", true)
+func variableField(index int, field string) string {
+	return fmt.Sprintf("variables[%d].%s", index, field)
+}
+
+func decodeValueType(fields object, key string, types []ValueType) (ValueType, error) {
+	text, err := fields.text(key, true)
 	if err != nil {
 		return "", err
 	}
 	if !slices.Contains(types, ValueType(*text)) {
-		return "", invalid(fields.field("type"), "must be "+alternatives(types))
+		return "", invalid(fields.field(key), "must be "+alternatives(types))
 	}
 	return ValueType(*text), nil
 }
 
 func decodeValueVariable(fields object) (variable, error) {
-	typ, err := decodeValueType(fields, scalarTypes)
+	typ, err := decodeValueType(fields, "type", scalarTypes)
 	if err != nil {
 		return variable{}, err
 	}
@@ -310,7 +353,7 @@ func decodeValueVariable(fields object) (variable, error) {
 }
 
 func decodeListVariable(fields object) (variable, error) {
-	typ, err := decodeValueType(fields, listTypes)
+	typ, err := decodeValueType(fields, "type", listTypes)
 	if err != nil {
 		return variable{}, err
 	}
@@ -339,7 +382,87 @@ func decodeFilterVariable(fields object) (variable, error) {
 	if over != nil && *over != overTransactions && *over != overRecords {
 		return variable{}, invalid(fields.field("over"), "must be "+overTransactions+" or "+overRecords)
 	}
-	return variable{name: SQLName{Filter: &SQLFilter{Records: over != nil && *over == overRecords}}, expression: *expression}, nil
+	return variable{name: SQLName{Filter: &SQLFilter{Records: over != nil && *over == overRecords}}, text: *expression}, nil
+}
+
+func decodeQueryVariable(fields object) (variable, error) {
+	query, err := fields.text("sql", true)
+	if err != nil {
+		return variable{}, err
+	}
+	if err := checkQueryText(fields.field("sql"), *query); err != nil {
+		return variable{}, err
+	}
+	_, list := fields.values["list"]
+	if _, row := fields.values["columns"]; row == list {
+		return variable{}, invalid(fields.field("columns"), "give either columns or list")
+	}
+	decoded := variable{text: *query, name: SQLName{List: list}}
+	if list {
+		decoded.name.Type, err = decodeValueType(fields, "list", listTypes)
+		return decoded, err
+	}
+	columns, err := fields.object("columns")
+	if err != nil {
+		return variable{}, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(columns.values)) {
+		if !widgetIDPattern.MatchString(name) {
+			return variable{}, invalid(fields.field("columns"), fmt.Sprintf("figure name %q must match ^[a-z][a-z0-9_]*$", name))
+		}
+		typ, err := decodeValueType(columns, name, scalarTypes)
+		if err != nil {
+			return variable{}, err
+		}
+		decoded.name.Row = append(decoded.name.Row, SQLFigure{Name: name, Type: typ})
+	}
+	if decoded.name.Row == nil {
+		return variable{}, invalid(fields.field("columns"), "must declare at least one figure")
+	}
+	return decoded, nil
+}
+
+// filled holds what a query variable's SQL returned: the elements of its list, or its one row of figures.
+func (n SQLName) filled(result SQLResult) (SQLName, error) {
+	returned := make([]string, len(result.Columns))
+	for index, column := range result.Columns {
+		returned[index] = column.Name + " " + column.Type
+	}
+	if n.List {
+		if len(result.Columns) != 1 || result.Columns[0].Type != string(n.Type) {
+			return n, QueryError(fmt.Sprintf("must return one column of type %s for its list; it returned %s", n.Type, strings.Join(returned, ", ")))
+		}
+		elements := make([]any, len(result.Rows))
+		for index, row := range result.Rows {
+			if row[0] == nil {
+				return n, QueryError("returned NULL in its list; leave NULL out in the query")
+			}
+			elements[index], _ = n.Type.parse(*row[0])
+		}
+		n.Value = n.Type.list(elements)
+		return n, nil
+	}
+	declared := make([]string, len(n.Row))
+	for index, figure := range n.Row {
+		declared[index] = figure.Name + " " + string(figure.Type)
+	}
+	slices.Sort(declared)
+	if !slices.Equal(declared, slices.Sorted(slices.Values(returned))) {
+		return n, QueryError(fmt.Sprintf("must return exactly the declared columns %s; it returned %s", strings.Join(declared, ", "), strings.Join(returned, ", ")))
+	}
+	if len(result.Rows) > 1 {
+		return n, QueryError(fmt.Sprintf("returned %d rows; a query with columns returns at most one", len(result.Rows)))
+	}
+	n.Row = slices.Clone(n.Row)
+	for _, row := range result.Rows {
+		for index, column := range result.Columns {
+			figure := &n.Row[slices.IndexFunc(n.Row, func(figure SQLFigure) bool { return figure.Name == column.Name })]
+			if row[index] != nil {
+				figure.Value, _ = figure.Type.parse(*row[index])
+			}
+		}
+	}
+	return n, nil
 }
 
 // list gives parsed elements the slice type their list binds as.

@@ -23,8 +23,8 @@ const (
 	cpiSeriesArg = ownArg + "cpi_series"
 )
 
-// reportSources renders the WITH entries that give page SQL its tables, every accounting table and those reserved tables
-// and filters the query uses, with the arguments the whole statement binds.
+// reportSources renders the WITH entries that give page SQL its tables, every accounting table and those reserved tables,
+// filters and rows of figures the query uses, with the arguments the whole statement binds.
 func (s *PageStore) reportSources(ctx context.Context, conn sqlQueryer, names pages.SQLNames, used map[string]bool) (string, []any, error) {
 	args := &filterArgs{named: true}
 	sources := make([]string, 0, len(pages.SQLTables)+len(used))
@@ -47,6 +47,8 @@ SELECT month, index_value, kind FROM inflation_index)`)
 		name := names[id]
 		switch {
 		case !used[id]:
+		case name.Row != nil:
+			sources = append(sources, `"`+id+`" AS (`+figureTable(name.Row, args)+`)`)
 		case name.Filter == nil:
 			args.values = append(args.values, sql.Named(id, reportArg(name.Value)))
 		default:
@@ -63,13 +65,29 @@ SELECT month, index_value, kind FROM inflation_index)`)
 	return "WITH " + strings.Join(sources, ",\n") + " ", args.values, nil
 }
 
+var figureTypes = map[pages.ValueType]string{
+	pages.ValueDate: "DATE", pages.ValueInteger: "BIGINT", pages.ValueDecimal: "DECIMAL(18,8)", pages.ValueText: "VARCHAR",
+}
+
+// figureTable is exactly one row of typed figures, NULL where one is missing.
+func figureTable(row []pages.SQLFigure, args *filterArgs) string {
+	columns := make([]string, len(row))
+	for index, figure := range row {
+		columns[index] = "CAST(" + args.bind(reportArg(figure.Value)) + " AS " + figureTypes[figure.Type] + `) AS "` + figure.Name + `"`
+	}
+	return "SELECT " + strings.Join(columns, ", ")
+}
+
 // filterTable selects what a filter picks among stored rows in any lifecycle: transaction_id, or record_id and
 // transaction_id over records.
 func (s *PageStore) filterTable(ctx context.Context, conn sqlQueryer, filter pages.SQLFilter, names pages.SQLNames, args *filterArgs) (string, error) {
 	if err := transactions.ResolveFilterEntities(filter.Expression, activeFilterEntity(ctx, conn, s.db)); err != nil {
 		return "", err
 	}
-	compiler := filterCompiler{db: s.db, records: filter.Records, args: args, named: func(name string) any { return names[name].Value }}
+	compiler := filterCompiler{db: s.db, records: filter.Records, args: args, named: func(name string) any {
+		read, _ := names.InFilter(name)
+		return read.Value
+	}}
 	condition := compiler.condition(filter.Expression)
 	if !filter.Records {
 		return `SELECT tx.transaction_id FROM ` + s.db.accountingName("transaction") + ` tx WHERE tx.tombstoned_at IS NULL AND ` + condition, nil

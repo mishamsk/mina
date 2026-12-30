@@ -11,12 +11,14 @@ A page declares named variables once, and its filters and SQL read them by name.
 | --- | --- | --- |
 | `value` | `type` (`date`, `integer`, `decimal` or `text`) and `value` | `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}` |
 | `list` | `type` (`text` or `integer`) and `values`, which may be empty | `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}` |
+| `query` | `sql`, and either `columns` (each figure's name and type) or `list` (`text` or `integer`) | `{"id":"dates","kind":"query","label":"Report dates","columns":{"year_start":"date"},"sql":"SELECT CAST(date_trunc('year', $as_of) AS DATE) AS year_start"}` |
 | `filter` | `expression` in the [filter language](transaction-filter-dsl.md) and optional `over`: `transactions` (the default) or `records` | `{"id":"home","kind":"filter","label":"Home","over":"records","expression":"category:$(housing) and initiated<=$(as_of)"}` |
 
 - A date is `"YYYY-MM-DD"`, a decimal is a string within `DECIMAL(18,8)` and an integer is a JSON number within 64 bits.
 - `today` is built in and never declared: the server's date, fixed once for a whole read.
 
-- A filter may read values and lists and `$(today)`, never another filter.
+- A query is one read-only `SELECT` like a widget's. With `columns` it returns at most one row of exactly those columns and types, in any order. With `list` it returns one column of that type without NULL.
+- A filter may read values, lists, query results and `$(today)`, never another filter.
 
 ## One Name, Two Spellings
 
@@ -25,8 +27,11 @@ A page declares named variables once, and its filters and SQL read them by name.
 | in a filter | `$(name)` as the whole value | `category:$(housing) and initiated<=$(today)` |
 | in SQL, a value or a list | `$name` | `date <= $as_of AND list_contains($housing, category)` |
 | in SQL, a decimal value | `CAST($name AS DECIMAL(18,8))` | `amount_usd > CAST($rate AS DECIMAL(18,8)) * 100` |
+| in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
+| in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
 
+- A query's list reads like any other list, `$(name)` in a filter and `$name` in SQL.
 - A list means different things in the two: in a filter each text also matches everything under that path, in SQL it is only the text.
 
 ## Names in Page SQL
@@ -40,11 +45,13 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 | a decimal value | `CAST($rate AS DECIMAL(18,8))` | `DECIMAL(18,8)` |
 | whether a list holds something | `list_contains($housing, c.fqn)` | `BOOLEAN` |
 | a list as rows | `FROM unnest($housing) AS t(path)` | `VARCHAR` or `BIGINT` |
+| a query's figures | `FROM dates` | a table of exactly one row, one typed column per figure |
 | a filter over transactions | `FROM trips` | a table of `transaction_id` |
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
 - A decimal is refused outside exactly that cast, because an uncast one computes wrong numbers.
 - Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
+- A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
 - `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
 - An unnested empty list has no element type: cast its column, as in `lower(CAST(path AS VARCHAR))`, before a text function.
@@ -77,11 +84,24 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - `median(x)` and `quantile_cont(x, q)` are exact for amounts: they interpolate between the two neighbouring values and round half-even once to 8 decimals. NULLs are ignored and no rows give NULL. They are plain aggregates without `OVER`, `FILTER`, `DISTINCT` or `ORDER BY`.
 - `avg` and `/` compute in floating point: cast their result to `DECIMAL(18,8)`.
 
+## Dependency Order
+
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter is never run alone: it is part of each query that reads it.
+- A save refuses an unknown name, a name of the wrong kind or type and a variable that needs itself through others. What a query returns is checked only when it runs.
+
+| A variable is | When | Then |
+| --- | --- | --- |
+| a value | it was worked out | whatever reads it gets that value |
+| missing | its query returned NULL for the figure, or no row | it is NULL in SQL, and a filter term on it matches nothing |
+| failed | its query broke, ran over two seconds or returned another shape, or its filter names an entity that is gone | everything that needs it fails with its message |
+
+- A list query that returns no row is an empty list, not a missing value. A term on an empty list matches nothing and its negation everything.
+
 ## Reading a Block
 
-- A read is one SQL widget with its session inputs. It uses one `today` and stops after two seconds.
+- A read is one SQL widget with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind, a repeated id or a value of the wrong type is an invalid request that starts `input:`.
-- A failed query is an invalid request that starts `query:`, and a filter that cannot be read one that starts with its field, such as `variables[2].expression:`. Blocks that do not read it are unaffected.
+- A failure of the block's own query is an invalid request that starts `query:`. A failed variable is one that starts with its field, such as `variables[2].sql:`, whichever variable failed first. Blocks that do not need it read normally.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
-- A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].value` or `widgets[2].config.query`.
+- A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

@@ -63,7 +63,7 @@ func checkReport(ctx context.Context, db sqlQueryer, q string, names pages.SQLNa
 		scope.tables[name] = true
 	}
 	for id, name := range names {
-		if name.Filter != nil {
+		if name.Table() {
 			scope.tables[id] = true
 		}
 	}
@@ -239,8 +239,8 @@ func checkParameter(id string, names pages.SQLNames, parent sqlNode) error {
 		return pages.QueryError("$" + id + " is not a variable of the page")
 	case !ok:
 		return pages.QueryError("unknown $ name; page SQL reads $today and the page's variables")
-	case name.Filter != nil:
-		return pages.QueryError("$" + id + " is a filter; read it as the table " + id)
+	case name.Table():
+		return pages.QueryError("$" + id + " is a table; read it by its name, " + id)
 	case name.Type == pages.ValueDecimal && !castsToDecimal(parent):
 		return pages.QueryError("$" + id + " is a decimal; write it as CAST($" + id + " AS DECIMAL(18,8))")
 	}

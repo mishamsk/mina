@@ -251,7 +251,7 @@ func TestPageSQLReadsFilterTables(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ query, want string }{
-		{"SELECT $meals", "query: $meals is a filter; read it as the table meals"},
+		{"SELECT $meals", "query: $meals is a table; read it by its name, meals"},
 		{"SELECT * FROM paths", "query: paths is not a table; read it as $paths"},
 		{"WITH meals AS (SELECT 1) SELECT * FROM meals", "query: CTE meals has the name of a page variable; rename the CTE"},
 	} {

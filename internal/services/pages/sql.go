@@ -14,11 +14,15 @@ import (
 )
 
 // SQLRunner parses without binding on save and rechecks before read-only execution. Page SQL reads the names it is given
-// as bound parameters and tables. CheckSQL returns the names a query uses, tables included.
+// as bound parameters and tables. CheckSQL returns the names a query uses, tables included. ReadSQL lets read run any
+// number of queries in one snapshot.
 type SQLRunner interface {
 	CheckSQL(context.Context, string, SQLNames) (map[string]bool, error)
-	RunSQL(context.Context, string, SQLNames) (SQLResult, error)
+	ReadSQL(ctx context.Context, read func(SQLRun) error) error
 }
+
+// SQLRun checks and runs one query.
+type SQLRun func(context.Context, string, SQLNames) (SQLResult, error)
 
 // QueryError contains only safe, author-facing feedback from the runner.
 type QueryError string
@@ -58,11 +62,18 @@ func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
 }
 
 func (c SQLConfig) validate(o object) error {
-	if strings.TrimSpace(c.Query) == "" || strings.ContainsRune(c.Query, 0) {
-		return invalid(o.field("query"), "expected nonblank SQL without NUL")
+	if err := checkQueryText(o.field("query"), c.Query); err != nil {
+		return err
 	}
 	if c.Display != "table" && c.Display != "trend" {
 		return invalid(o.field("display"), "expected table or trend")
+	}
+	return nil
+}
+
+func checkQueryText(field, query string) error {
+	if strings.TrimSpace(query) == "" || strings.ContainsRune(query, 0) {
+		return invalid(field, "expected nonblank SQL without NUL")
 	}
 	return nil
 }
@@ -115,25 +126,59 @@ func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult
 	if err != nil {
 		return SQLResult{}, err
 	}
+	if err := s.checkVariables(ctx, variables, now); err != nil {
+		return SQLResult{}, err
+	}
 	if err := s.checkReferences(ctx, decodedPage{variables: variables}); err != nil {
 		return SQLResult{}, err
 	}
 	return s.read(ctx, now, preview.SQLConfig, variables, preview.Inputs)
 }
 
-// read runs one block's SQL with one date throughout.
+// read runs one block's SQL and, before it, each query variable it needs, in one snapshot with one date throughout.
 func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variables []variable, inputs []string) (SQLResult, error) {
 	today := values.LocalCivilDateFromTime(now)
 	names := sqlNames(variables, today)
 	if err := names.apply(inputs); err != nil {
 		return SQLResult{}, err
 	}
-	result, err := s.run(ctx, c, names)
+	needed, err := s.queryNeeds(ctx, "query", c.Query, variables, names)
+	if err != nil {
+		return SQLResult{}, err
+	}
+	select {
+	case s.slot <- struct{}{}:
+		defer func() { <-s.slot }()
+	case <-ctx.Done():
+		return SQLResult{}, requestError(ctx)
+	}
+	var result SQLResult
+	err = s.repo.ReadSQL(ctx, func(run SQLRun) error {
+		for _, index := range needed {
+			declared := variables[index]
+			if declared.kind != variableQuery {
+				continue
+			}
+			field := variableField(index, declared.textField())
+			returned, err := s.run(ctx, run, field, declared.text, names)
+			if err != nil {
+				return err
+			}
+			if names[declared.id], err = declared.name.filled(returned); err != nil {
+				return sqlError(field, err)
+			}
+		}
+		result, err = s.run(ctx, run, "query", c.Query, names)
+		return err
+	})
 	if failed := (VariableError{}); errors.As(err, &failed) {
 		index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == failed.ID })
-		return SQLResult{}, invalid(fmt.Sprintf("variables[%d].%s", index, failed.Field), failed.Message)
+		return SQLResult{}, invalid(variableField(index, failed.Field), failed.Message)
 	}
 	if err != nil {
+		return SQLResult{}, err
+	}
+	if err := result.display(c.Display); err != nil {
 		return SQLResult{}, err
 	}
 	year, month, day := now.Date()
@@ -148,48 +193,46 @@ func requestError(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (s *Service) run(ctx context.Context, c SQLConfig, names SQLNames) (SQLResult, error) {
-	select {
-	case s.slot <- struct{}{}:
-		defer func() { <-s.slot }()
-	case <-ctx.Done():
-		return SQLResult{}, requestError(ctx)
-	}
+// run gives one query its own two seconds.
+func (s *Service) run(ctx context.Context, run SQLRun, field string, query string, names SQLNames) (SQLResult, error) {
 	deadline := s.clock.Now().Add(2 * time.Second)
-	run, cancel := context.WithCancel(ctx)
+	limited, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() {
-		if s.clock.WaitUntil(run, deadline) {
+		if s.clock.WaitUntil(limited, deadline) {
 			cancel()
 		}
 	}()
-	result, err := s.repo.RunSQL(run, c.Query, names)
+	result, err := run(limited, query, names)
 	if ctx.Err() != nil {
 		return SQLResult{}, requestError(ctx)
 	}
-	if run.Err() != nil {
-		return SQLResult{}, invalid("query", "execution exceeded two seconds")
+	if limited.Err() != nil {
+		return SQLResult{}, invalid(field, "execution exceeded two seconds")
 	}
-	if err != nil {
-		return SQLResult{}, sqlError("query", err)
+	return result, sqlError(field, err)
+}
+
+// display checks that a result fits its display.
+func (r *SQLResult) display(display string) error {
+	r.Display = display
+	if display != "trend" {
+		return nil
 	}
-	result.Display = c.Display
-	if c.Display == "trend" {
-		if len(result.Columns) < 2 || result.Columns[0].Type != "date" {
-			return SQLResult{}, invalid("display", "trend needs a DATE first and at least one numeric series")
-		}
-		for i, col := range result.Columns[1:] {
-			if col.Type != "integer" && col.Type != "decimal" {
-				return SQLResult{}, invalid("display", fmt.Sprintf("trend column %d must be integer or decimal", i+2))
-			}
-		}
-		last := ""
-		for _, row := range result.Rows {
-			if row[0] == nil || *row[0] <= last {
-				return SQLResult{}, invalid("display", "trend dates must be non-null and strictly increasing")
-			}
-			last = *row[0]
+	if len(r.Columns) < 2 || r.Columns[0].Type != "date" {
+		return invalid("display", "trend needs a DATE first and at least one numeric series")
+	}
+	for i, col := range r.Columns[1:] {
+		if col.Type != "integer" && col.Type != "decimal" {
+			return invalid("display", fmt.Sprintf("trend column %d must be integer or decimal", i+2))
 		}
 	}
-	return result, nil
+	last := ""
+	for _, row := range r.Rows {
+		if row[0] == nil || *row[0] <= last {
+			return invalid("display", "trend dates must be non-null and strictly increasing")
+		}
+		last = *row[0]
+	}
+	return nil
 }

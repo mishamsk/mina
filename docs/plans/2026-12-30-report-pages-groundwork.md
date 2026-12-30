@@ -281,13 +281,13 @@ Restructure the filter compiler so that each record-derived term yields one per-
 
 Add the `query` kind in both shapes, the dependency graph on save, ordered resolution on read, and the missing and failed rules in [Reads](#reads).
 
-- [ ] A chain of a value, a row query, a list query, a filter naming that list and a figure, and a query reading that filter's table resolves in order whatever the declaration order.
-- [ ] On invented data two chained patterns work: a transaction filter, a list query of its transaction ids, a record filter naming that list and a plain sum of the picked records' amounts; and a list query of the transactions with more than one category, then a filter saying `not transaction:$(split)`.
-- [ ] A cycle, an unknown name and a mismatched kind or type are refused on save by field.
-- [ ] No row gives NULL figures and dependents still run; an empty list query is an empty list; a second row, another column set, another type and a NULL list element each fail the variable.
-- [ ] A failed variable stops its dependents; the widget's read names it as [Reads](#reads) says; another widget on the page still reads.
-- [ ] Each query has its own two-second limit under the fake clock, and one read uses one `today`.
-- [ ] Commit as `feat(pages): query variables resolved in dependency order`.
+- [x] A chain of a value, a row query, a list query, a filter naming that list and a figure, and a query reading that filter's table resolves in order whatever the declaration order.
+- [x] On invented data two chained patterns work: a transaction filter, a list query of its transaction ids, a record filter naming that list and a plain sum of the picked records' amounts; and a list query of the transactions with more than one category, then a filter saying `not transaction:$(split)`.
+- [x] A cycle, an unknown name and a mismatched kind or type are refused on save by field.
+- [x] No row gives NULL figures and dependents still run; an empty list query is an empty list; a second row, another column set, another type and a NULL list element each fail the variable.
+- [x] A failed variable stops its dependents; the widget's read names it as [Reads](#reads) says; another widget on the page still reads.
+- [x] Each query has its own two-second limit under the fake clock, and one read uses one `today`.
+- [x] Commit as `feat(pages): query variables resolved in dependency order`.
 
 ### Task 7: The browser follows, and the acceptance page
 

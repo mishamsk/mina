@@ -87,7 +87,7 @@ These rules hold over transactions.
 
 ## Named values
 
-- In a page's filter variable, `$(name)` reads one of the page's values or lists, or `$(today)`, the page's date. A filter names no other filter. Everywhere else a name is an invalid request.
+- In a page's filter variable, `$(name)` reads one of the page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A filter names no other filter. Everywhere else a name is an invalid request.
 - A name is the whole value, unquoted: no interval, currency suffix, offset or other text around it. `category:"$(housing)"` is a category with that name.
 
 | Position | Takes |
@@ -99,7 +99,7 @@ These rules hold over transactions.
 | after a comparison on `amount`, `amount_usd` | a decimal or an integer |
 
 - A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name.
-- A list matches when any element does. An empty list matches nothing and its negation everything.
+- A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion
 

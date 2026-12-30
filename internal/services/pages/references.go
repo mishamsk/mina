@@ -134,8 +134,8 @@ func filterReferences(from place, expression transactions.FilterExpression, pick
 // variableReferences lists what the page writes in the value or list variable a filter term reads as ref.
 func variableReferences(ref reference, name string, variables []variable) []reference {
 	index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == name })
-	if index < 0 {
-		return nil
+	if index < 0 || variables[index].name.Value == nil {
+		return nil // today, or what a query returns when it runs
 	}
 	written := func(field string, value any) reference {
 		ref.place = place{array: inVariables, index: index, field: field}
@@ -257,9 +257,9 @@ func (r References) problems(named []reference) []problem {
 }
 
 // notices reports each problem on the widgets it affects: a widget's own problem on that widget, a page scope problem on
-// every widget that inherits the shell, and a variable's problem on every widget that reads it, as reads tells by
+// every widget that inherits the shell, and a variable's problem on every widget that needs it, as needs lists by
 // widget. Configuration fields drop their config prefix.
-func (p decodedPage) notices(problems []problem, reads []map[string]bool) []Notice {
+func (p decodedPage) notices(problems []problem, needs [][]int) []Notice {
 	notices := []Notice{}
 	for _, issue := range problems {
 		for index, widget := range p.Widgets {
@@ -271,7 +271,7 @@ func (p decodedPage) notices(problems []problem, reads []map[string]bool) []Noti
 				}
 				field = strings.TrimPrefix(issue.field, "config.")
 			case inVariables:
-				if !reads[index][p.variables[issue.index].id] {
+				if !slices.Contains(needs[index], issue.index) {
 					continue
 				}
 			default:
@@ -298,36 +298,23 @@ func (p decodedPage) findingField(issue problem) string {
 	}
 }
 
-// variableReads says which variables each widget reads, directly or through others. A query the check now refuses reads
-// none; its widget already fails.
-func (s *Service) variableReads(ctx context.Context, page decodedPage) ([]map[string]bool, error) {
+// widgetNeeds lists the variables each widget needs by index. A widget whose SQL the check now refuses needs none; it
+// already fails.
+func (s *Service) widgetNeeds(ctx context.Context, page decodedPage) ([][]int, error) {
 	names := sqlNames(page.variables, values.LocalCivilDateFromTime(s.clock.Now()))
-	reads := make([]map[string]bool, len(page.configs))
+	needs := make([][]int, len(page.configs))
 	for index, config := range page.configs {
 		sql, ok := config.(SQLConfig)
 		if !ok {
 			continue
 		}
-		used, err := s.repo.CheckSQL(ctx, sql.Query, names)
-		if issue := QueryError(""); errors.As(err, &issue) {
-			continue
-		}
-		if err != nil {
+		var err error
+		needs[index], err = s.queryNeeds(ctx, "config.query", sql.Query, page.variables, names)
+		if refused := (*services.Error)(nil); err != nil && !errors.As(err, &refused) {
 			return nil, err
 		}
-		for id, name := range names {
-			if name.Filter == nil || !used[id] {
-				continue
-			}
-			for term := range transactions.FilterTerms(name.Filter.Expression) {
-				if parameter := transactions.TermParameter(term); parameter != nil {
-					used[parameter.Name] = true
-				}
-			}
-		}
-		reads[index] = used
 	}
-	return reads, nil
+	return needs, nil
 }
 
 func (r References) entities(kind referenceKind) []Entity {

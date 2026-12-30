@@ -7,10 +7,10 @@
 ## Implicit Contracts
 
 - Key rotation identifies Mina by the version table shape, core accounting tables and shared sequence in one schema. The [rotation service](../services/keyrotation/PACKAGE.md) holds the read-only source through replacement. The store checks every table and row count after reopening the encrypted copy. DuckDB errors containing key-bearing SQL must stay internal.
-- SQL widget saves and runs parse authored and wrapped text as bound data. Only runs prepare the checked statement. A report pins a live connection through explicit read-only rollback and discards it on uncertain cleanup.
+- SQL widget saves and runs parse authored and wrapped text as bound data. Only runs prepare the checked statement. A block read pins a live connection for all its queries through explicit read-only rollback and discards it on uncertain cleanup.
 - Page SQL binds by name only. The driver falls back to position for a name it does not know, so the check admits exact names alone. Decimals bind as text that the statement must cast. Lists bind through `listArg`, because the driver panics on a slice whose element type differs from the one the statement infers.
 - `contributionUSD` is the one [contribution rule](../../docs/accounting-semantics.md#contributions): flow reports and the page SQL table `records` both sum it. `recordRoleExpression` is the one record role.
-- Page SQL's `median` and `quantile_cont` are temporary macros created inside the run's read-only transaction, so its rollback drops them. The check keeps them plain aggregates, the only form a macro supports.
+- Page SQL's `median` and `quantile_cont` are temporary macros created inside the read's read-only transaction, so its rollback drops them. The check keeps them plain aggregates, the only form a macro supports.
 - `filterCompiler` is the one SQL form of the transaction filter language. Over transactions a record term wraps its condition in an existence test, over records it applies it to the row, coalesced so negation keeps missing values. Its placeholders must appear in the order they bind, because Mina's own statements bind them by position; page SQL binds the same ones by name.
 - Names Mina binds into page SQL start with `ownArg`, a letter no page variable ID can hold. DuckDB ignores ASCII case in names, so an uppercase prefix would collide silently.
 - Recurring-definition predicates coalesce absent provenance to false so boolean negation includes ordinary transactions.
