@@ -1,6 +1,6 @@
 # Accounting Semantics and Transaction Classification
 
-This document defines Mina's business semantics for accounts, categories, journal records, record roles, transaction classes, and display amounts. It explains how user-facing accounting meaning is derived from double-entry records within the product stance defined in [`checkbook-accounting.md`](checkbook-accounting.md). It does not define SQL migrations, REST DTO shapes, import matching, reconciliation workflow, report layouts, or UI screens.
+This document defines Mina's business semantics for accounts, categories, journal records, record roles, transaction classes, and display amounts. It explains how user-facing accounting meaning is derived from double-entry records within the product stance defined in [`checkbook-accounting.md`](checkbook-accounting.md). It does not define SQL migrations, REST DTO shapes, import matching, reconciliation workflow, report layouts, or UI screens; [import and match link semantics](import-semantics.md) owns bank import, match links, and review.
 
 Mina stores transactions as balanced journal records. Meaning is derived from three explicit signals on those records: **account type**, **record sign**, and **category economic intent**. Users never declare a transaction class, a record role, or a transfer flavor; Mina derives all of them.
 
