@@ -49,7 +49,13 @@ func TestPageSQLRecordsSumLikeFlowReports(t *testing.T) {
 		},
 	})
 	runRecurringCatchUp(t, client)
-	requireSQLRows(t, client, `SELECT lifecycle_status, count(*) FROM "transaction" WHERE tombstoned_at IS NULL GROUP BY 1 ORDER BY 1`, "ACTIVE 9 / EXPECTED 1 / CANCELLED 1")
+	for lifecycle, want := range map[string]int64{"active": 9, "expected": 1, "cancelled": 1} {
+		listed, err := client.REST().ListTransactionsWithResponse(t.Context(), &httpclient.ListTransactionsParams{Filter: ptrTo("lifecycle:" + lifecycle)})
+		requireClientResponse(t, "list "+lifecycle, err, listed.StatusCode(), http.StatusOK, listed.Body)
+		if listed.JSON200.TotalCount != want {
+			t.Fatalf("%s transactions = %d, want %d", lifecycle, listed.JSON200.TotalCount, want)
+		}
+	}
 
 	requireSQLRows(t, client, "SELECT strftime(date, '%Y-%m'), sum(net_spend), sum(net_income), count(*) FROM records WHERE role <> 'balance' GROUP BY 1 ORDER BY 1",
 		"2026-06 50.00000000 900.00000000 4 / 2026-07 10.00000000 200.00000000 3 / 2026-08 1.00000000 NULL 1")

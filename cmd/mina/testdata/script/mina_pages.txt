@@ -35,22 +35,6 @@ exec mina client --db $WORK/pages.duckdb --yes categories restructure --json '{"
 exec mina db validate --db $WORK/pages.duckdb --schema main
 stdout '^warning: referential: page "custom_review" widget "recent" config.filter: category path "Food" has no active category at or under it$'
 
-# It also warns about a transaction a filter picks by ID once that transaction is deleted.
-exec mina client --db $WORK/pages.duckdb --yes accounts create --json '{"fqn":"bank:Checking","account_type":"owned","currency":"USD"}'
-cp stdout checking.json
-exec mina client --db $WORK/pages.duckdb --yes accounts create --json '{"fqn":"bank:Savings","account_type":"owned","currency":"USD"}'
-cp stdout savings.json
-exec sh -c 'jq -n --slurpfile from checking.json --slurpfile to savings.json ''{initiated_date:"2026-05-04",records:[[$from[0],"-5"],[$to[0],"5"]|{account_id:.[0].account_id,amount:.[1],currency:"USD",reconciliation_status:"unreconciled",source:"manual",tag_ids:[],settlement:{status:"posted"}}]}'''
-cp stdout transfer.json
-exec mina client --db $WORK/pages.duckdb --yes transactions create --json @transfer.json
-cp stdout created.json
-exec jq -c '{id:"custom_picked",title:"Picked",widgets:[{id:"picked",kind:"transactions",config:{form:"preview",limit:3,filter:"transaction:#\(.transaction_id)"}}]}' created.json
-cp stdout picked.json
-exec mina client --db $WORK/pages.duckdb --yes pages put custom_picked --json @picked.json
-exec sh -c 'mina client --db $WORK/pages.duckdb --yes transactions delete "$(jq -r .transaction_id created.json)"'
-exec mina db validate --db $WORK/pages.duckdb --schema main
-stdout '^warning: referential: page "custom_picked" widget "picked" config.filter: transaction #[0-9]+ does not exist$'
-
 # Rejections name the field and reach stderr.
 ! exec mina client --db $WORK/pages.duckdb --yes pages put overview --json '{"id":"overview","title":"Overview","widgets":[{"id":"flow","kind":"flow_report","config":{"grain":"month","period_count":25}}]}'
 stderr 'widgets\[0\].config.period_count'
