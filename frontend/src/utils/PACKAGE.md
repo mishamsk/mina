@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Owns shared formatting, date-value, chart-text and link helpers.
+- Owns shared formatting, date-value, chart-layout and link helpers.
 
 ## Implicit Contracts
 
@@ -12,5 +12,5 @@
 
 ## Boundaries
 
-- Owns: shared value transformation, display formatting, chart text arithmetic and in-app link classification.
+- Owns: shared value transformation, display formatting, chart layout arithmetic and in-app link classification.
 - Does not own: browser persistence, React state, API access, or route behavior.

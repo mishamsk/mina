@@ -8514,6 +8514,28 @@ components:
           $ref: "#/components/schemas/SQLWidgetDisplay"
         formats:
           $ref: "#/components/schemas/SQLWidgetFormats"
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChart"
+    SQLWidgetChart:
+      type: object
+      additionalProperties: false
+      description: 'How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.'
+      properties:
+        orientation:
+          type: string
+          enum: [upright, sideways]
+          x-enum-varnames: [BarUpright, BarSideways]
+          description: Upright when omitted.
+        stack:
+          type: boolean
+          description: Stacks a row's series into one bar that carries its total.
+        shares:
+          type: boolean
+          description: Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+        light:
+          type: array
+          description: Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+          items: {type: string}
     SQLWidgetFormats:
       type: object
       description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column''s type. Example: `{"Recorded":"usd","Bought":"month"}`.'
@@ -8535,9 +8557,9 @@ components:
         Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-      enum: [table, trend]
-      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend]
+      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
+      enum: [table, trend, bar]
+      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar]
     SQLWidgetPreview:
       type: object
       additionalProperties: false
@@ -8550,6 +8572,8 @@ components:
           $ref: "#/components/schemas/SQLWidgetDisplay"
         formats:
           $ref: "#/components/schemas/SQLWidgetFormats"
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChart"
         variables:
           $ref: "#/components/schemas/PageVariables"
         inputs:
@@ -8573,6 +8597,8 @@ components:
             items:
               type: string
               nullable: true
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChartFigures"
         today:
           type: string
           format: date
@@ -8581,6 +8607,20 @@ components:
           type: string
           format: date-time
           description: The instant the server's date next changes, when a new read may differ.
+    SQLWidgetChartFigures:
+      type: object
+      description: What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+      properties:
+        totals:
+          type: array
+          description: The sum of each row of a stack. Null when the row holds no value.
+          items: {type: string, nullable: true}
+        shares:
+          type: array
+          description: The percent of its row for each series of each row of a bar of shares. Null for a missing value and for a row that sums to zero.
+          items:
+            type: array
+            items: {type: string, nullable: true}
     SQLWidgetColumn:
       type: object
       required: [name, type]

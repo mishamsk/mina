@@ -12,6 +12,7 @@
 - `dependencies` is the one order of variables: saves and previews run it over all of them, which checks every query variable and refuses a cycle, and a read runs it over what its block needs. A read fills in what each query returned before the next one runs, so later queries and filters read it. A figure left nil is missing.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - The browser alone renders a figure. The service checks a format's name on save and its type on a read, once the query's columns are known.
+- `arrange` is the one step between a query's rows and its display. It checks the shape and works out every total and share, so the browser computes none.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.

@@ -1,1 +1,7 @@
-export { formatFigure, isNumeric, numberText, seriesFormat } from "./format";
+export {
+  formatFigure,
+  isNumeric,
+  numberText,
+  type SeriesFormat,
+  seriesFormat,
+} from "./format";

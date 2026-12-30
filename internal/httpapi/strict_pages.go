@@ -8,6 +8,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
 	"github.com/mishamsk/mina/internal/services/pages"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 func (s *strictServer) ListPages(ctx context.Context, _ openapi.ListPagesRequestObject) (openapi.ListPagesResponseObject, error) {
@@ -74,6 +75,7 @@ func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQ
 			preview.Formats[column] = pages.Format(format)
 		}
 	}
+	preview.Chart = chartSettings(r.Body.Chart)
 	if r.Body.Variables != nil {
 		preview.Variables = *r.Body.Variables
 	}
@@ -99,6 +101,46 @@ func (s *strictServer) GetSQLWidgetData(ctx context.Context, r openapi.GetSQLWid
 	return openapi.GetSQLWidgetData200JSONResponse(sqlResponse(result)), nil
 }
 
+func chartSettings(chart *openapi.SQLWidgetChart) *pages.ChartSettings {
+	if chart == nil {
+		return nil
+	}
+	settings := &pages.ChartSettings{
+		Stack:  chart.Stack != nil && *chart.Stack,
+		Shares: chart.Shares != nil && *chart.Shares,
+	}
+	if chart.Orientation != nil {
+		settings.Orientation = string(*chart.Orientation)
+	}
+	if chart.Light != nil {
+		settings.Light = *chart.Light
+	}
+	return settings
+}
+
+func chartFigures(chart *pages.ChartFigures) *openapi.SQLWidgetChartFigures {
+	if chart == nil {
+		return nil
+	}
+	figures := &openapi.SQLWidgetChartFigures{Totals: new(decimalStrings(chart.Totals))}
+	if chart.Shares != nil {
+		shares := make([][]*string, len(chart.Shares))
+		for index, row := range chart.Shares {
+			shares[index] = decimalStrings(row)
+		}
+		figures.Shares = &shares
+	}
+	return figures
+}
+
+func decimalStrings(amounts []*values.Decimal) []*string {
+	written := make([]*string, len(amounts))
+	for index, amount := range amounts {
+		written[index] = nullableDecimalString(amount)
+	}
+	return written
+}
+
 func sqlCell(value any) string {
 	if instant, ok := value.(time.Time); ok {
 		return instant.Format(time.RFC3339Nano)
@@ -122,6 +164,7 @@ func sqlResponse(result pages.SQLResult) openapi.SQLWidgetResult {
 	}
 	return openapi.SQLWidgetResult{
 		Display: result.Display, Columns: cols, Rows: rows,
+		Chart: chartFigures(result.Chart),
 		Today: openAPIDate(result.Today), TodayEndsAt: result.TodayEndsAt.UTC(),
 	}
 }

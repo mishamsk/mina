@@ -280,7 +280,7 @@ test("a saved report shows exact cells and labeled series", async ({
   await expect(tooltip).toContainText("May 1, 2020");
   await page.keyboard.press("ArrowRight");
   await expect(tooltip).toContainText("Jun 1, 2020");
-  await expect(tooltip).toContainText("Visits · 2.75");
+  await expect(tooltip).toContainText("2.75");
   await deletePage(page, id);
 });
 
@@ -319,6 +319,45 @@ test("a saved report reads its columns in the formats its author chose", async (
     /19,604\.72 \$$/,
     /Sep 2020$/,
   ]);
+  await deletePage(page, id);
+});
+
+test("a saved bar chart names its series and carries a value on each bar", async ({
+  page,
+}) => {
+  const id = "custom_e2e_bars";
+  await putPage(page, {
+    id,
+    title: "Bars",
+    widgets: [
+      {
+        id: "years",
+        kind: "sql",
+        config: {
+          display: "bar",
+          query:
+            'SELECT 2025 AS "Year", 9800 AS "Recorded", 10800 AS "Restated" UNION ALL SELECT 2026, 18420.55, 0',
+          chart: { light: ["Restated"] },
+          formats: { Recorded: "usd", Restated: "usd" },
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const years = page.locator('[data-widget-id="years"]');
+  await expect(years.getByRole("listitem")).toHaveText([
+    "Recorded",
+    "Restated",
+  ]);
+  const chart = years.getByRole("application");
+  for (const label of ["9.8k", "11k", "18k", "0", "2025", "$20k"]) {
+    await expect(chart.getByText(label, { exact: true })).toBeVisible();
+  }
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    years.getByRole("status").filter({ hasText: "2026" }),
+  ).toContainText("18,420.55 $");
   await deletePage(page, id);
 });
 

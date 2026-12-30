@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { DefaultZIndexes, ZIndexLayer } from "recharts";
 
 /** One series color: the ink form it fills with and the bright form of a lighter series beside it. */
@@ -24,13 +24,57 @@ const slots = [...accentSlots, neutralSlot];
 export const seriesSlot = (index: number): SeriesSlot =>
   slots[index % slots.length] ?? neutralSlot;
 
-export const BarSwatch = ({ slot }: { readonly slot: SeriesSlot }) => (
+/** The fill of a block in a series color; a lighter series is the bright form inside an outline of the ink form. */
+export const slotStyle = (slot: SeriesSlot, light = false): CSSProperties =>
+  light
+    ? { backgroundColor: slot.bright, border: `2px solid ${slot.ink}` }
+    : { backgroundColor: slot.ink };
+
+export const BarSwatch = ({
+  light,
+  slot,
+}: {
+  readonly light?: boolean;
+  readonly slot: SeriesSlot;
+}) => (
   <span
     aria-hidden="true"
     className="size-3 shrink-0 border border-[var(--border-ink)]"
-    style={{ backgroundColor: slot.ink }}
+    style={slotStyle(slot, light)}
   />
 );
+
+/** A square bar. It draws nothing at zero, where Recharts drops a bar without a shape of its own, label included. */
+export const BarShape = ({
+  height = 0,
+  light,
+  slot,
+  width = 0,
+  x = 0,
+  y = 0,
+}: {
+  readonly height?: number;
+  readonly light: boolean;
+  readonly slot: SeriesSlot;
+  readonly width?: number;
+  readonly x?: number;
+  readonly y?: number;
+}) => {
+  // Recharts gives a negative bar a negative length. The outline lies inside the bar, which keeps its width.
+  const inset = light ? 1 : 0;
+  const rectangle = {
+    height: Math.max(0, Math.abs(height) - 2 * inset),
+    width: Math.max(0, Math.abs(width) - 2 * inset),
+    x: Math.min(x, x + width) + inset,
+    y: Math.min(y, y + height) + inset,
+  };
+  if (!width || !height) return <g />;
+  return light ? (
+    <rect {...rectangle} fill={slot.bright} stroke={slot.ink} strokeWidth={2} />
+  ) : (
+    <rect {...rectangle} fill={slot.ink} shapeRendering="crispEdges" />
+  );
+};
 
 export const LineSwatch = ({
   dash,
@@ -71,6 +115,33 @@ export const ChartLegend = ({
   </ul>
 );
 
+export interface ChartTipRow {
+  readonly name: string;
+  readonly value: string;
+}
+
+/** The one tooltip of a report chart: the active category or mark, then its values. */
+export const ChartTip = ({
+  rows,
+  title,
+}: {
+  readonly rows: readonly ChartTipRow[];
+  readonly title: string;
+}) => (
+  <div
+    role="status"
+    className="max-w-[75cqw] bg-[var(--border-ink)] p-2 text-xs/normal wrap-anywhere whitespace-normal text-[var(--frame-foreground)]"
+  >
+    <div className="font-semibold">{title}</div>
+    {rows.map(({ name, value }, index) => (
+      <div key={index} className="flex justify-between gap-4">
+        <span>{name}</span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums">{value}</span>
+      </div>
+    ))}
+  </div>
+);
+
 /**
  * The tooltip cursor of every chart over a category axis: a band behind the active category's marks. Recharts supplies
  * all but `count`, the number of categories. The stock cursor of a composed chart is a line, drawn above the bars.
@@ -80,6 +151,7 @@ export const HoverBand = ({
   height = 0,
   left = 0,
   payloadIndex,
+  sideways = false,
   top = 0,
   width = 0,
 }: {
@@ -87,17 +159,21 @@ export const HoverBand = ({
   readonly height?: number;
   readonly left?: number;
   readonly payloadIndex?: number | string;
+  readonly sideways?: boolean;
   readonly top?: number;
   readonly width?: number;
-}) => (
-  <ZIndexLayer zIndex={DefaultZIndexes.cursorRectangle}>
-    <rect
-      x={left + (Number(payloadIndex ?? 0) * width) / count}
-      y={top}
-      width={width / count}
-      height={height}
-      fill="var(--band)"
-      pointerEvents="none"
-    />
-  </ZIndexLayer>
-);
+}) => {
+  const index = Number(payloadIndex ?? 0);
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.cursorRectangle}>
+      <rect
+        x={sideways ? left : left + (index * width) / count}
+        y={sideways ? top + (index * height) / count : top}
+        width={sideways ? width : width / count}
+        height={sideways ? height / count : height}
+        fill="var(--band)"
+        pointerEvents="none"
+      />
+    </ZIndexLayer>
+  );
+};

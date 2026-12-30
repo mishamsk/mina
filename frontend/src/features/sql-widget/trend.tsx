@@ -1,15 +1,25 @@
-import { useCallback, useRef } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import type { SqlWidgetConfig, SqlWidgetResult } from "@/api";
-import { ChartLegend, LineSwatch, seriesSlot } from "@/components/chart-parts";
+import {
+  ChartLegend,
+  ChartTip,
+  LineSwatch,
+  seriesSlot,
+} from "@/components/chart-parts";
 import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
 } from "@/components/ui/chart";
-import { formatFigure, seriesFormat } from "@/features/page-figures";
-import { chartTextWidth } from "@/utils/chart-text";
+import {
+  formatFigure,
+  numberText,
+  seriesFormat,
+} from "@/features/page-figures";
+import { chartTextWidth } from "@/utils/chart-layout";
+
+import { endHoverOnArrowKey, useChartFocus } from "./use-chart-focus";
 
 const strokes = [undefined, "6 3", "2 3"];
 export const Trend = ({
@@ -19,23 +29,7 @@ export const Trend = ({
   readonly formats?: SqlWidgetConfig["formats"];
   readonly result: SqlWidgetResult;
 }) => {
-  // Recharts retains cursor coordinates when the periods move. Reset the
-  // chart on a new timeline, keeping focus only if it was on the old SVG.
-  const restoreFocus = useRef(false);
-  const chartRef = useCallback((svg: SVGSVGElement | null) => {
-    if (!svg) return;
-    if (restoreFocus.current) {
-      // Let the automatic Y axis width settle before focus places the cursor.
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body) {
-          svg.focus({ preventScroll: true });
-        }
-      });
-    }
-    return () => {
-      restoreFocus.current = document.activeElement === svg;
-    };
-  }, []);
+  const chartRef = useChartFocus();
   const config: ChartConfig = {};
   const series = columns.slice(1).map(({ name }, i) => {
     const key = "s" + String(i);
@@ -72,14 +66,7 @@ export const Trend = ({
         }))}
       />
       <ChartContainer
-        onKeyDownCapture={(event) => {
-          // Recharts gives an active hover priority over keyboard navigation.
-          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-            event.target.dispatchEvent(
-              new MouseEvent("mouseout", { bubbles: true }),
-            );
-          }
-        }}
+        onKeyDownCapture={endHoverOnArrowKey}
         config={config}
         className="aspect-auto h-64 w-full"
       >
@@ -102,7 +89,11 @@ export const Trend = ({
             tickLine={false}
             axisLine={false}
             width="auto"
-            tickFormatter={series[0]?.format.axis}
+            tickFormatter={
+              formats[series[0]?.name ?? ""]
+                ? series[0]?.format.axis
+                : (value: number) => numberText(String(value))
+            }
           />
           <ChartTooltip
             isAnimationActive={false}
@@ -111,20 +102,16 @@ export const Trend = ({
               const row = rows[Number(label)];
               if (!active || !row) return null;
               return (
-                <div
-                  role="status"
-                  className="max-w-[75cqw] bg-[var(--border-ink)] p-2 font-mono text-xs wrap-anywhere whitespace-normal text-[var(--frame-foreground)]"
-                >
-                  {points[Number(label)]?.period}
-                  {series.map(({ format, name, key }, i) => {
+                <ChartTip
+                  title={points[Number(label)]?.period ?? ""}
+                  rows={series.map(({ format, name }, i) => {
                     const value = row[i + 1];
-                    return (
-                      <div key={key}>
-                        {name} · {value == null ? "—" : format.exact(value)}
-                      </div>
-                    );
+                    return {
+                      name,
+                      value: value == null ? "—" : format.exact(value),
+                    };
                   })}
-                </div>
+                />
               );
             }}
           />

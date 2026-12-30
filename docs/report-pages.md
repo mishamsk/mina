@@ -82,7 +82,7 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 
 ## Formats
 
-A format says how one figure reads. `formats` on a SQL widget maps a column's name to its format, for that column's table cells and for a chart's axis and tooltip.
+A format says how one figure reads. `formats` on a SQL widget maps a column's name to its format, for that column's table cells and for a chart's axis, labels, legend and tooltip.
 
 | Format | Takes | Reads |
 | --- | --- | --- |
@@ -95,8 +95,21 @@ A format says how one figure reads. `formats` on a SQL widget maps a column's na
 | `date` | date | `Oct 31`, with the year when it is not this one |
 | `month` | date | `Sep 2026` |
 
-- In a chart an amount reads compact on the axis and exact in the tooltip, whichever `usd` format its column has.
+- In a chart an amount reads compact on the axis, value labels and legend and exact in the tooltip, whichever `usd` format its column has. A bar series without a format reads the same way without the symbol.
 - A save refuses an unknown format. A format on a column the query does not return, or on a type it does not take, fails the read with a message that starts `formats:`.
+
+## Chart Displays
+
+A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
+
+| `display` | Result | `chart` |
+| --- | --- | --- |
+| `bar` | the axis first, text or integer, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, with `stack`; `light`: series drawn lighter |
+
+- A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one.
+- The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded half-even to 8 decimals. A row that sums to zero has no shares.
+- A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
+- A result that does not fit its display, a negative value under `shares` and a setting that names no series fail the read with a message that starts `display:`.
 
 ## Dependency Order
 

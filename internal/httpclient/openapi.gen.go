@@ -1645,6 +1645,24 @@ func (e SQLPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for SQLWidgetChartOrientation.
+const (
+	BarSideways SQLWidgetChartOrientation = "sideways"
+	BarUpright  SQLWidgetChartOrientation = "upright"
+)
+
+// Valid indicates whether the value is a known member of the SQLWidgetChartOrientation enum.
+func (e SQLWidgetChartOrientation) Valid() bool {
+	switch e {
+	case BarSideways:
+		return true
+	case BarUpright:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SQLWidgetColumnType.
 const (
 	SQLBoolean SQLWidgetColumnType = "boolean"
@@ -1677,6 +1695,7 @@ func (e SQLWidgetColumnType) Valid() bool {
 
 // Defines values for SQLWidgetDisplay.
 const (
+	SQLDisplayBar   SQLWidgetDisplay = "bar"
 	SQLDisplayTable SQLWidgetDisplay = "table"
 	SQLDisplayTrend SQLWidgetDisplay = "trend"
 )
@@ -1684,6 +1703,8 @@ const (
 // Valid indicates whether the value is a known member of the SQLWidgetDisplay enum.
 func (e SQLWidgetDisplay) Valid() bool {
 	switch e {
+	case SQLDisplayBar:
+		return true
 	case SQLDisplayTable:
 		return true
 	case SQLDisplayTrend:
@@ -5375,6 +5396,33 @@ type SQLPageWidget struct {
 // SQLPageWidgetKind defines model for SQLPageWidget.Kind.
 type SQLPageWidgetKind string
 
+// SQLWidgetChart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+type SQLWidgetChart struct {
+	// Light Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+	Light *[]string `json:"light,omitempty"`
+
+	// Orientation Upright when omitted.
+	Orientation *SQLWidgetChartOrientation `json:"orientation,omitempty"`
+
+	// Shares Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+	Shares *bool `json:"shares,omitempty"`
+
+	// Stack Stacks a row's series into one bar that carries its total.
+	Stack *bool `json:"stack,omitempty"`
+}
+
+// SQLWidgetChartOrientation Upright when omitted.
+type SQLWidgetChartOrientation string
+
+// SQLWidgetChartFigures What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+type SQLWidgetChartFigures struct {
+	// Shares The percent of its row for each series of each row of a bar of shares. Null for a missing value and for a row that sums to zero.
+	Shares *[][]*string `json:"shares,omitempty"`
+
+	// Totals The sum of each row of a stack. Null when the row holds no value.
+	Totals *[]*string `json:"totals,omitempty"`
+}
+
 // SQLWidgetColumn defines model for SQLWidgetColumn.
 type SQLWidgetColumn struct {
 	Name string              `json:"name"`
@@ -5386,7 +5434,10 @@ type SQLWidgetColumnType string
 
 // SQLWidgetConfig defines model for SQLWidgetConfig.
 type SQLWidgetConfig struct {
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	// Chart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+	Chart *SQLWidgetChart `json:"chart,omitempty"`
+
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5396,7 +5447,7 @@ type SQLWidgetConfig struct {
 	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
 type SQLWidgetDisplay string
 
 // SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5404,7 +5455,10 @@ type SQLWidgetFormats map[string]FigureFormat
 
 // SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
 type SQLWidgetPreview struct {
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	// Chart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+	Chart *SQLWidgetChart `json:"chart,omitempty"`
+
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5425,9 +5479,11 @@ type SQLWidgetQuery = string
 
 // SQLWidgetResult defines model for SQLWidgetResult.
 type SQLWidgetResult struct {
-	Columns []SQLWidgetColumn `json:"columns"`
-	Display string            `json:"display"`
-	Rows    [][]*string       `json:"rows"`
+	// Chart What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+	Chart   *SQLWidgetChartFigures `json:"chart,omitempty"`
+	Columns []SQLWidgetColumn      `json:"columns"`
+	Display string                 `json:"display"`
+	Rows    [][]*string            `json:"rows"`
 
 	// Today The server's date this read used as `$today`.
 	Today openapi_types.Date `json:"today"`

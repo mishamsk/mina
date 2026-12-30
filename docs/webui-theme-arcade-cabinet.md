@@ -67,6 +67,7 @@ Extended theme namespace (theme-owned, used by domain components): `--color-mone
 - Pending: `--muted-foreground` text plus the pending indicator; cancelled: strikethrough + `--muted-foreground`.
 - Status chips (posted, pending, reconciliation when relevant): mint bright for settled/positive states, yellow bright for in-flight states, ink text always.
 - Chart series fill with the accents' ink forms, the one place an ink form is a large fill: `--chart-1` to `--chart-5` in order, then `--muted-foreground` as a sixth, neutral slot.
+- `--chart-1-bright` to `--chart-5-bright` are the bright forms of the same accents (sky, mint, magenta, coral, yellow). A lighter series fills with the bright form of the series before it and takes no slot of its own.
 
 ## Typography
 
@@ -80,6 +81,7 @@ Two families, bundled locally (local-first app; no CDN fetches). No bitmap/pixel
 Rules:
 
 - Scale: page title 20–24 mono bold uppercase; section heading 16 mono bold uppercase; table header 12 mono uppercase; data cells 13–14 mono regular; secondary/meta 12; prose 14 sans.
+- Chart text (legend, axis ticks, axis titles, value labels) is 12px mono, value labels SemiBold.
 - Emphasis within data comes from weight (mono SemiBold) and chips, not from color or italics.
 - Amounts always mono, tabular numerals, right-aligned (per webui-design rules).
 - Uppercase is reserved for headings, table headers, nav, buttons, and chip micro-labels whose text Mina supplies. Text from a stored page definition, household navigation or an entity keeps its own case wherever it is drawn.
@@ -132,6 +134,8 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Markdown block: a white card with ink outline and pixel shadow holding 14px sans prose with oblique emphasis; headings sans SemiBold, sized by rank and never uppercased because the text is the household's own; inline code and code blocks in mono on `--band`; links underlined with the standard focus ring; table cells and quotes ruled with `--hairline`.
 - Divider: a 2px `--frame-muted` rule on the ground.
 - Charts: flat fills in series colors with square corners, a 4px gap inside a group, a 1px ink grid at 30% and no axis lines; the active band fills `--band`. Legend swatches are 12px squares with a 1px ink outline.
+- Chart value labels are ink, and white inside ink-form fills. They stand upright down to 13px from bar to bar.
+- A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
 - `AmountText`: IBM Plex Mono, tabular; color per domain color rules; in transaction lines wrapped as an amount chip (white fill, ink text for all classes).
 - `FqnPath`: de-emphasized ancestors + emphasized leaf in mono; dense-cell leaf-chip variant per webui-design display rules.
 - `AccountDisplayLabel`: effective label in mono with a flat full-FQN tooltip. Link mode (transaction detail record account cells): rest state matches the non-interactive label; hover underlines with no fill (fill stays filter vocabulary); no press-in; standard focus ring.

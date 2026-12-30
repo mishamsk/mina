@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -43,12 +42,13 @@ type SQLConfig struct {
 	Display string `json:"display"`
 	// Formats says how result columns read, by column name.
 	Formats map[string]Format `json:"formats"`
+	Chart   *ChartSettings    `json:"chart"`
 }
 
 func (SQLConfig) references() []reference { return nil }
 
 func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
-	if err := o.only("query", "display", "formats"); err != nil {
+	if err := o.only("query", "display", "formats", "chart"); err != nil {
 		return nil, err
 	}
 	q, err := o.text("query", true)
@@ -63,7 +63,11 @@ func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := SQLConfig{Query: *q, Display: *d, Formats: formats}
+	chart, err := decodeChart(o)
+	if err != nil {
+		return nil, err
+	}
+	c := SQLConfig{Query: *q, Display: *d, Formats: formats, Chart: chart}
 	return c, c.validate(o)
 }
 
@@ -71,10 +75,10 @@ func (c SQLConfig) validate(o object) error {
 	if err := checkQueryText(o.field("query"), c.Query); err != nil {
 		return err
 	}
-	if c.Display != "table" && c.Display != "trend" {
-		return invalid(o.field("display"), "expected table or trend")
+	if !slices.Contains(displays, c.Display) {
+		return invalid(o.field("display"), "must be "+alternatives(displays))
 	}
-	return nil
+	return c.Chart.validate(object{path: o.field("chart")}, c.Display)
 }
 
 func checkQueryText(field, query string) error {
@@ -94,6 +98,7 @@ type SQLResult struct {
 	Display     string
 	Columns     []SQLColumn
 	Rows        [][]any
+	Chart       *ChartFigures
 	Today       values.CivilDate
 	TodayEndsAt time.Time
 }
@@ -190,7 +195,7 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 	if err != nil {
 		return SQLResult{}, err
 	}
-	if err := result.display(c.Display); err != nil {
+	if err := result.arrange(c); err != nil {
 		return SQLResult{}, err
 	}
 	if err := checkFormats(c.Formats, result.Columns); err != nil {
@@ -230,29 +235,4 @@ func (s *Service) run(ctx context.Context, run SQLRun, field string, query strin
 		return SQLResult{}, invalid(field, "execution exceeded two seconds")
 	}
 	return result, sqlError(field, err)
-}
-
-// display checks that a result fits its display.
-func (r *SQLResult) display(display string) error {
-	r.Display = display
-	if display != "trend" {
-		return nil
-	}
-	if len(r.Columns) < 2 || r.Columns[0].Type != "date" {
-		return invalid("display", "trend needs a DATE first and at least one numeric series")
-	}
-	for i, col := range r.Columns[1:] {
-		if col.Type != "integer" && col.Type != "decimal" {
-			return invalid("display", fmt.Sprintf("trend column %d must be integer or decimal", i+2))
-		}
-	}
-	var last time.Time
-	for index, row := range r.Rows {
-		date, ok := row[0].(values.CivilDate)
-		if !ok || index > 0 && !date.Time().After(last) {
-			return invalid("display", "trend dates must be non-null and strictly increasing")
-		}
-		last = date.Time()
-	}
-	return nil
 }

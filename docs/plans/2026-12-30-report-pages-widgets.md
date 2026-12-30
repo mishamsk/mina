@@ -86,7 +86,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `donut` | a text name, then one numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; `total`; `shares`, one percent for each row |
 | `scatter` | the columns its settings name | `x`, `y`; optional `size`, `series`, `name` | nothing |
 
-- Settings name columns by the name the query returns, so a chart's column names are unique.
+- Settings name columns by the name the query returns. The database numbers a repeated name, so names are unique.
 - A `light` series follows the series it restates and is never the first series or a line. A single sideways bar of shares draws as the strip with its amount legend; it has no setting.
 - A result that does not fit its display, a negative value under `shares` or `donut`, or a setting that names no column is refused as `trend` refuses today, with a message that starts `display:`.
 
@@ -216,7 +216,7 @@ Each task writes the sentences it makes true, in the same commit; the approved w
 
 ## Contracts from the groundwork
 
-Read at the groundwork branch's tip, 0d123506. Each is provided unless the last column says otherwise.
+Read at the groundwork branch's tip, ef07aa0f. Each is provided unless the last column says otherwise.
 
 | Task | Needs | State |
 | --- | --- | --- |
@@ -292,10 +292,10 @@ Add the format enum and `formats` on the SQL widget, where it holds for table co
 
 Add `bar` with its settings, the display check and the totals and shares of [Chart displays](#chart-displays), on the stored read and on preview. Draw it as the design text says: grouped or stacked, upright or sideways, shares of 100%, a lighter series, a value on every bar by the label-fit rule, axis names that wrap or thin, the single bar of shares as a strip with its amount legend, and the tooltip with exact amounts.
 
-- [ ] App-tests cover each refusal, exact totals, and shares that round as flow-report percentages do.
-- [ ] Every bar series takes a shape that still carries a `0` label at zero; a missing value has no bar and no label.
-- [ ] One frontend e2e test stores a page and sees a grouped bar chart with its legend and a value on each bar.
-- [ ] Commit as `feat(pages): bar display for SQL widgets`.
+- [x] App-tests cover each refusal, exact totals, and shares that round as flow-report percentages do.
+- [x] Every bar series takes a shape that still carries a `0` label at zero; a missing value has no bar and no label.
+- [x] One frontend e2e test stores a page and sees a grouped bar chart with its legend and a value on each bar.
+- [x] Commit as `feat(pages): bar display for SQL widgets`.
 
 ### Task 3: Group card
 

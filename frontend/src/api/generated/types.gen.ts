@@ -1962,6 +1962,29 @@ export type SqlWidgetConfig = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
     formats?: SqlWidgetFormats;
+    chart?: SqlWidgetChart;
+};
+
+/**
+ * How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+ */
+export type SqlWidgetChart = {
+    /**
+     * Upright when omitted.
+     */
+    orientation?: 'upright' | 'sideways';
+    /**
+     * Stacks a row's series into one bar that carries its total.
+     */
+    stack?: boolean;
+    /**
+     * Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+     */
+    shares?: boolean;
+    /**
+     * Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+     */
+    light?: Array<string>;
 };
 
 /**
@@ -1982,9 +2005,9 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
  */
-export type SqlWidgetDisplay = 'table' | 'trend';
+export type SqlWidgetDisplay = 'table' | 'trend' | 'bar';
 
 /**
  * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
@@ -1993,6 +2016,7 @@ export type SqlWidgetPreview = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
     formats?: SqlWidgetFormats;
+    chart?: SqlWidgetChart;
     variables?: PageVariables;
     /**
      * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
@@ -2004,6 +2028,7 @@ export type SqlWidgetResult = {
     display: string;
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
+    chart?: SqlWidgetChartFigures;
     /**
      * The server's date this read used as `$today`.
      */
@@ -2012,6 +2037,20 @@ export type SqlWidgetResult = {
      * The instant the server's date next changes, when a new read may differ.
      */
     today_ends_at: string;
+};
+
+/**
+ * What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+ */
+export type SqlWidgetChartFigures = {
+    /**
+     * The sum of each row of a stack. Null when the row holds no value.
+     */
+    totals?: Array<string | null>;
+    /**
+     * The percent of its row for each series of each row of a bar of shares. Null for a missing value and for a row that sums to zero.
+     */
+    shares?: Array<Array<string | null>>;
 };
 
 export type SqlWidgetColumn = {

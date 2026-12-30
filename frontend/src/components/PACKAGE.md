@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- `chart-parts` owns series colors by position, legends, swatches and the hover band for every chart, so no feature keeps a palette. `HoverBand` needs the number of categories and one equal band for each.
+- `chart-parts` owns series colors by position, legends, swatches, bar shapes, the report tooltip and the hover band for every chart, so no feature keeps a palette. `HoverBand` needs the number of categories and one equal band for each.
 - Row keyboard and pointer handlers share the interactive-target guard with link activation so nested controls retain their own behavior.
 
 - `fixedPageClassName` in `reference-table-frame` bounds roomy pages to the canvas, establishes the containing block for absolute descendants, and clips overflow with physical padding for pixel shadows/focus outlines; compensating margins preserve the content inset, and compact pages retain document flow. Flexing content slots reserve space for headers and banners.

@@ -32,30 +32,41 @@ const exactAmount = (value: string, positiveSign = false): string =>
 const signed = (rounded: number, text: string, plus = false): string =>
   rounded < 0 ? `−${text}` : plus && rounded > 0 ? `+${text}` : text;
 
+const units = [
+  { size: 1, suffix: "" },
+  { size: 1000, suffix: "k" },
+  { size: 1_000_000, suffix: "M" },
+] as const;
+
 /**
- * An absolute value rounded first and only then given its unit, so 999,950 is 1.0 M and never 1,000.0 k. `value` counts
- * tenths of the unit, or whole ones without a unit.
+ * An absolute value rounded first and only then given its unit, so 999,950 is 1.0M and never 1,000.0k. It keeps one
+ * decimal with a unit and none without. A tight one also drops the decimal from ten of a unit up.
  */
-const compactUnit = (
+const compactDigits = (
   absolute: number,
-): { readonly unit: "" | "k" | "M"; readonly value: number } => {
-  if (Math.round(absolute) < 1000) {
-    return { unit: "", value: Math.round(absolute) };
+  tight = false,
+): {
+  readonly decimals: 0 | 1;
+  readonly rounded: number;
+  readonly suffix: string;
+} => {
+  for (const { size, suffix } of units) {
+    const tenth = Math.round(absolute / (size / 10)) / 10;
+    const decimals = size > 1 && !(tight && tenth >= 10) ? 1 : 0;
+    const rounded = decimals ? tenth : Math.round(absolute / size);
+    if (rounded < 1000 || suffix === "M") return { decimals, rounded, suffix };
   }
-  const thousands = Math.round(absolute / 100);
-  return thousands < 10_000
-    ? { unit: "k", value: thousands }
-    : { unit: "M", value: Math.round(absolute / 100_000) };
+  return { decimals: 0, rounded: absolute, suffix: "" };
 };
 
-/** `$18.4k`, `$1.2M`, `$412`, `−$800`. */
-const compactAmount = (value: number, plus = false): string => {
-  const { unit, value: rounded } = compactUnit(Math.abs(value));
-  const text = unit
-    ? `$${tenths.format(rounded / 10)}${unit}`
-    : `$${wholeNumbers.format(rounded)}`;
-  return signed(value < 0 ? -rounded : rounded, text, plus);
+const compact = (absolute: number, tight = false): string => {
+  const { decimals, rounded, suffix } = compactDigits(absolute, tight);
+  return `${(decimals ? tenths : wholeNumbers).format(rounded)}${suffix}`;
 };
+
+/** `$18.4k`, `$1.2M`, `$412`, `−$800`. A value that rounds to zero takes no sign. */
+const compactAmount = (value: number, plus = false): string =>
+  signed(Math.round(value), `$${compact(Math.abs(value))}`, plus);
 
 const percent = (value: number): string => {
   const rounded = Math.round(Math.abs(value));
@@ -111,21 +122,31 @@ export const formatFigure = (
 export interface SeriesFormat {
   /** A round value beside the plot. */
   readonly axis: (value: number) => string;
+  /** The compact figure of a legend. */
+  readonly compact: (value: number) => string;
   /** The exact value in the tooltip. */
   readonly exact: (value: string) => string;
+  /** The value on a bar, as short as it reads. The axis carries its unit. */
+  readonly label: (value: number) => string;
 }
 
-const isAmount = (format: FigureFormat | undefined): boolean =>
-  format === "usd" ||
-  format === "usd_compact" ||
-  format === "usd_compact_signed";
+/** A compact number without a symbol. Small ones that are not whole keep three digits: `7.5k`, `412`, `0.25`. */
+const compactNumber = (value: number, tight = false): string => {
+  const absolute = Math.abs(value);
+  return signed(
+    value,
+    absolute < 1000 && !Number.isInteger(value)
+      ? smallNumbers.format(absolute)
+      : compact(absolute, tight),
+  );
+};
 
-/** Trims the decimal of a round value and keeps small ones to three digits: `7.5k`, `20k`, `0.25`. */
-const compactTick = (value: number): string => {
-  const { unit, value: rounded } = compactUnit(value);
-  return unit
-    ? `${numbers.format(rounded / 10)}${unit}`
-    : smallNumbers.format(value);
+/** Trims the decimal of a round value: `7.5k`, `20k`. */
+const tick = (value: number): string => {
+  const { rounded, suffix } = compactDigits(Math.abs(value));
+  return suffix
+    ? `${numbers.format(rounded)}${suffix}`
+    : smallNumbers.format(Math.abs(value));
 };
 
 /**
@@ -133,18 +154,35 @@ const compactTick = (value: number): string => {
  * its column has.
  */
 export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
-  if (isAmount(format)) {
-    return {
-      axis: (value) => signed(value, `$${compactTick(Math.abs(value))}`),
-      exact: (value) => exactAmount(value, format === "usd_compact_signed"),
-    };
+  switch (format) {
+    case "usd":
+    case "usd_compact":
+    case "usd_compact_signed": {
+      const plus = format === "usd_compact_signed";
+      return {
+        axis: (value) => signed(value, `$${tick(value)}`),
+        compact: (value) => compactAmount(value, plus),
+        exact: (value) => exactAmount(value, plus),
+        label: (value) =>
+          signed(Math.round(value), compact(Math.abs(value), true)),
+      };
+    }
+    case "pct":
+    case "pct_signed": {
+      const exact = (value: string) => formatFigure(value, "decimal", format);
+      return {
+        axis: (value) => signed(value, `${tick(value)}%`),
+        compact: (value) => exact(String(value)),
+        exact,
+        label: (value) => exact(String(value)),
+      };
+    }
+    default:
+      return {
+        axis: (value) => signed(value, tick(value)),
+        compact: (value) => compactNumber(value),
+        exact: numberText,
+        label: (value) => compactNumber(value, true),
+      };
   }
-  if (format === "pct" || format === "pct_signed") {
-    return {
-      axis: (value) =>
-        signed(value, `${smallNumbers.format(Math.abs(value))}%`),
-      exact: (value) => formatFigure(value, "decimal", format),
-    };
-  }
-  return { axis: (value) => numbers.format(value), exact: numberText };
 };

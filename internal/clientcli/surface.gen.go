@@ -3400,11 +3400,17 @@ func Operations() []Operation {
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
 						{
+							Name:        "chart",
+							Type:        "object",
+							Description: "How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}`.",
+							Required:    false,
+						},
+						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.",
 							Required:    true,
-							Enum:        []string{"table", "trend"},
+							Enum:        []string{"table", "trend", "bar"},
 						},
 						{
 							Name:        "formats",

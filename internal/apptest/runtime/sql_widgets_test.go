@@ -129,6 +129,71 @@ func TestSQLFormats(t *testing.T) {
 	}
 }
 
+func TestSQLBars(t *testing.T) {
+	c := apptest.New(t)
+	ctx := context.Background()
+	const spending = "SELECT 'Food' AS name, 10.10 AS spent, 20.20 AS planned, NULL::BIGINT AS gifts UNION ALL SELECT 'Rent', 0, 0, 0 UNION ALL SELECT 'Fun', 1, 1, 1 UNION ALL SELECT NULL, NULL, NULL, NULL"
+	preview := func(query string, chart httpclient.SQLWidgetChart) *httpclient.PreviewSQLWidgetResponse {
+		t.Helper()
+		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: query, Display: httpclient.SQLDisplayBar, Chart: &chart})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	yes, sideways, tilted := true, httpclient.BarSideways, httpclient.SQLWidgetChartOrientation("tilted")
+	for _, tc := range []struct {
+		name  string
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{"grouped", httpclient.SQLWidgetChart{Light: &[]string{"planned"}}, ``},
+		{"stacked", httpclient.SQLWidgetChart{Stack: &yes, Orientation: &sideways}, `"chart":{"totals":["30.30000000","0.00000000","3.00000000",null]}`},
+		{"shares", httpclient.SQLWidgetChart{Stack: &yes, Shares: &yes}, `"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null]]`},
+	} {
+		r := preview(spending, tc.chart)
+		requireClientResponse(t, tc.name, nil, r.StatusCode(), 200, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) || tc.want == "" && r.JSON200.Chart != nil {
+			t.Fatalf("%s: %s", tc.name, r.Body)
+		}
+	}
+	for _, tc := range []struct {
+		query string
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{"SELECT 'Food' AS name", httpclient.SQLWidgetChart{}, "display: bar needs a text or integer axis first and at least one numeric series"},
+		{"SELECT DATE '2026-01-01' AS month, 1 AS spent", httpclient.SQLWidgetChart{}, "display: bar needs a text or integer axis"},
+		{"SELECT 'Food' AS name, 1 AS spent, 'x' AS note", httpclient.SQLWidgetChart{}, "display: bar column 3 must be integer or decimal"},
+		{spending, httpclient.SQLWidgetChart{Light: &[]string{"plan"}}, "display: light names no series"},
+		{spending, httpclient.SQLWidgetChart{Light: &[]string{"spent"}}, "display: light names the first series"},
+		{"SELECT 'Food' AS name, -1 AS spent, 2 AS planned", httpclient.SQLWidgetChart{Stack: &yes, Shares: &yes}, "display: shares take no negative value"},
+		{spending, httpclient.SQLWidgetChart{Shares: &yes}, "chart.shares: needs stack"},
+		{spending, httpclient.SQLWidgetChart{Orientation: &tilted}, "chart.orientation: value is not one of the allowed values"},
+	} {
+		r := preview(tc.query, tc.chart)
+		requireClientResponse(t, tc.want, nil, r.StatusCode(), 400, r.Body)
+		if !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+	const definition = `{"id":"custom_bars","title":"Bars","widgets":[{"id":"bars","kind":"sql","config":{"query":"SELECT 2026 AS year, 5 AS spent, 6 AS restated","display":"bar","chart":{"stack":true,"light":["restated"]}}}]}`
+	putPage(t, c, "custom_bars", definition)
+	requireDefinition(t, "bars", getPage(t, c, "custom_bars", nil).Definition, definition)
+	data, err := c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_bars", "bars", nil)
+	requireClientResponse(t, "stored bars", err, data.StatusCode(), 200, data.Body)
+	if totals := data.JSON200.Chart.Totals; totals == nil || *(*totals)[0] != "11.00000000" {
+		t.Fatal(string(data.Body))
+	}
+	requireRejections(t, c, "custom_bars", []rejection{
+		{name: "chart of a table", body: strings.Replace(definition, `"bar"`, `"table"`, 1), fragment: "widgets[0].config.chart: is not supported by the display table"},
+		{name: "unknown setting", body: strings.Replace(definition, `"stack":true`, `"height":3`, 1), fragment: "widgets[0].config.chart.height: is not a supported property"},
+		{name: "repeated series", body: strings.Replace(definition, `["restated"]`, `["restated","restated"]`, 1), fragment: "widgets[0].config.chart.light[1]: repeats a series"},
+		{name: "unknown orientation", body: strings.Replace(definition, `"stack":true`, `"orientation":"tilted"`, 1), fragment: "widgets[0].config.chart.orientation: must be upright or sideways"},
+		{name: "shares alone", body: strings.Replace(definition, `"stack":true`, `"shares":true`, 1), fragment: "widgets[0].config.chart.shares: needs stack"},
+	})
+}
+
 func TestSQLAuthentication(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	c := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))

@@ -708,7 +708,6 @@ const FlowChart = ({
       <ChartContainer
         config={chartConfig}
         className="mt-4 aspect-auto h-[22rem] w-full"
-        initialDimension={{ width: 720, height: 352 }}
       >
         <ComposedChart
           accessibilityLayer
