@@ -49,6 +49,16 @@ func (s *Service) Get() Snapshot {
 	return cloneSnapshot(s.snapshot)
 }
 
+// GroupFields returns the fields of one settings group, the same ones Get reports.
+func (s *Service) GroupFields(groupKey string) []Field {
+	for _, group := range s.snapshot.Groups {
+		if group.Key == groupKey {
+			return append([]Field(nil), group.Fields...)
+		}
+	}
+	return nil
+}
+
 func cloneSnapshot(snapshot Snapshot) Snapshot {
 	clone := snapshot
 	clone.Groups = append([]Group(nil), snapshot.Groups...)

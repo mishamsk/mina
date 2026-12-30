@@ -1,0 +1,124 @@
+package bankfeeds
+
+import (
+	"time"
+
+	"github.com/mishamsk/mina/internal/services/values"
+)
+
+// Provider is one source of bank connections. It holds everything specific to that source.
+type Provider interface {
+	// Status reports the provider and the connections it can use now, without contacting the source.
+	Status() Status
+}
+
+// State says whether a provider can be used, and why not.
+type State string
+
+const (
+	// StateNotConfigured means that a key is missing.
+	StateNotConfigured State = "not_configured"
+	// StateConfigurationUnreadable means that provider configuration exists but cannot be used.
+	StateConfigurationUnreadable State = "configuration_unreadable"
+	// StateReady means that the provider can contact its source.
+	StateReady State = "ready"
+	// StateDemo means that the provider never contacts its source.
+	StateDemo State = "demo"
+)
+
+// Status is what a client may see of a provider: no credential and no id its source gave out.
+type Status struct {
+	State State
+	// Reason explains every state but ready.
+	Reason string
+	// Keys lists the provider's keys; demo lists none because it never looks for them.
+	Keys        []Key
+	Connections []Connection
+}
+
+// Key is one credential the provider takes from the environment.
+type Key struct {
+	// Name is the environment variable that holds the key.
+	Name  string
+	IsSet bool
+}
+
+// Health is what the source last said about a connection.
+type Health string
+
+const (
+	// HealthNotChecked means that this process has not asked the source yet.
+	HealthNotChecked Health = "not_checked"
+	// HealthHealthy means that the source can read the bank.
+	HealthHealthy Health = "healthy"
+	// HealthNeedsRepair means that the source needs a new sign-in at the bank.
+	HealthNeedsRepair Health = "needs_repair"
+)
+
+// ErrorKind is the provider-neutral meaning of a failure at the source.
+type ErrorKind string
+
+const (
+	// ErrorBankUnavailable means that the source cannot reach the bank.
+	ErrorBankUnavailable ErrorKind = "bank_unavailable"
+	// ErrorTryLater means that the source gave no usable answer this time.
+	ErrorTryLater ErrorKind = "try_later"
+	// ErrorNotConfigured means that the source rejected the provider's keys.
+	ErrorNotConfigured ErrorKind = "not_configured"
+)
+
+// ConnectionError is the failure that ended the last refresh of a connection.
+type ConnectionError struct {
+	Kind       ErrorKind
+	OccurredAt time.Time
+}
+
+// Connection is one sign-in at one bank.
+type Connection struct {
+	// Handle is Mina's own name for the connection.
+	Handle   string
+	BankName string
+	Health   Health
+	// ConsentExpiresAt is nil until a refresh reads it, and when the bank's consent has no end.
+	ConsentExpiresAt *time.Time
+	ConsentExpiring  bool
+	LastError        *ConnectionError
+	BankAccounts     []BankAccount
+}
+
+// BankAccount is one account the bank shares through a connection.
+type BankAccount struct {
+	Name       string
+	LastDigits string
+	Type       string
+	Subtype    string
+	Mapping    Mapping
+	// Balance is nil until a refresh reads it, and when the bank gives no figure.
+	Balance *Balance
+}
+
+// MappingState says what Mina does with a bank account.
+type MappingState string
+
+const (
+	// MappingUndecided means that nobody has chosen yet.
+	MappingUndecided MappingState = "undecided"
+	// MappingDoNotImport means that the bank account is left out on purpose.
+	MappingDoNotImport MappingState = "do_not_import"
+	// MappingMapped means that the bank account feeds a Mina account.
+	MappingMapped MappingState = "mapped"
+)
+
+// Mapping is the stored choice for a bank account. AccountID and FirstDay are set only when it is mapped.
+type Mapping struct {
+	State     MappingState
+	AccountID *int64
+	FirstDay  *values.CivilDate
+}
+
+// Balance is the bank's figure in Mina's sign convention: what is owed is negative.
+type Balance struct {
+	Amount   values.Decimal
+	Currency string
+	ReadAt   time.Time
+}

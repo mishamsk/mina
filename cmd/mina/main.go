@@ -474,6 +474,7 @@ func serve(
 
 	runtimeOpts := runtime.Options{
 		ExecutionProfile: runtime.ExecutionProfileLongRunning,
+		Demo:             seedDemo,
 		HTTP: runtime.HTTPConfig{
 			AccessLog:  accessLog,
 			ErrorLog:   stderr,

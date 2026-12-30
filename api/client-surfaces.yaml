@@ -55,6 +55,13 @@ operations:
       name: get
       description: Use to inspect the configuration selected for this running Mina process, including backend-owned groups, active values, effective sources, and the resolved config-file location. This operation is read-only and does not predict or apply future configuration.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  getProvider:
+    cli: {state: exposed, name: get}
+    mcp:
+      state: exposed
+      name: get
+      description: Read whether a bank-feed provider such as plaid is configured and why not, its host settings, and its bank connections with health, consent expiry, last error, bank accounts, their mapping to Mina accounts, and the bank's balance. It never contacts the provider, so health and balances show what this process last read.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:

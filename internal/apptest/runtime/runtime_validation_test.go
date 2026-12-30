@@ -41,6 +41,13 @@ func TestRuntimeValidationExpectedBehavior(t *testing.T) {
 		}
 	})
 
+	t.Run("unsupported Plaid environment fails runtime composition", func(t *testing.T) {
+		_, err := apptest.NewResult(t, apptest.WithPlaidEnvironment("development"))
+		if err == nil || !strings.Contains(err.Error(), "plaid environment must be one of sandbox or production") {
+			t.Fatalf("runtime composition error = %v, want Plaid environment validation failure", err)
+		}
+	})
+
 	for _, retention := range []int{0, -1} {
 		t.Run("non-positive audit-log retention fails runtime composition", func(t *testing.T) {
 			_, err := apptest.NewResult(t, apptest.WithAuditLogRetentionMonths(retention))

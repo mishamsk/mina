@@ -2254,6 +2254,26 @@ func Operations() []Operation {
 			Invoke: invokeGetPage,
 		},
 		{
+			ID:          "getProvider",
+			Method:      "GET",
+			Path:        "/api/providers/{provider_id}",
+			Summary:     "Read a bank-feed provider's status, host settings, and connections.",
+			Description: "Answers every provider state with 200 and never contacts the provider's source. Health, consent expiry, balances, and last errors are what this process last read; they start empty after a restart. Keys, access tokens, and the source's own ids are never returned.",
+			CLI:         CLIOperation{Area: "providers", Name: "get"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+			},
+			Invoke: invokeGetProvider,
+		},
+		{
 			ID:          "getRecurringCatchUpRun",
 			Method:      "GET",
 			Path:        "/api/background-operations/recurring-catch-up/runs/{operation_run_id}",
@@ -7443,6 +7463,29 @@ func invokeGetPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 		params.View = &queryValue0
 	}
 	response, err := client.GetPageWithResponse(ctx, pathValue0, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetProviderWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}

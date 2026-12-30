@@ -40,6 +40,8 @@ type Client struct {
 	clock  runtime.Clock
 	closed bool
 
+	configDirectory string
+
 	transactionGate bool
 }
 
@@ -174,6 +176,8 @@ type clientOptions struct {
 	accountingSchemaSpecified bool
 	databaseEncryptionKey     *string
 	blsRegistrationKey        *string
+	plaidKeys                 *plaidKeys
+	plaidConfiguration        []byte
 	runtimeOptions            runtime.Options
 	processDB                 *ProcessDB
 	duckDBTimeZone            string
@@ -192,6 +196,7 @@ type SettingsSourceValues struct {
 	AuthenticationEmail                   string
 	AuthenticationPassword                string
 	EnvironmentBackupDirectory            string
+	EnvironmentPlaidEnvironment           string
 	CLIOverrideAccountingSchema           *string
 	CLIOverrideServePort                  *int
 	CLIOverrideAuditRetentionMonths       *int
@@ -265,6 +270,9 @@ func WithSettingsSources(
 	environment := map[string]string{}
 	if values.EnvironmentBackupDirectory != "" {
 		environment["MINA_BACKUP_FILE_DIRECTORY"] = values.EnvironmentBackupDirectory
+	}
+	if values.EnvironmentPlaidEnvironment != "" {
+		environment["MINA_PLAID_ENVIRONMENT"] = values.EnvironmentPlaidEnvironment
 	}
 	restoreEnvironment := isolateSettingsEnvironment(t, environment)
 	defer restoreEnvironment()
@@ -424,6 +432,20 @@ func WithCacheDir(path string) Option {
 	}
 }
 
+// WithConfigDirectory places the app's config-file location in a test-owned directory, so that several clients can share it.
+func WithConfigDirectory(path string) Option {
+	return func(opts *clientOptions) {
+		opts.config.ConfigFilePath = filepath.Join(path, "config.toml")
+	}
+}
+
+// WithDemo composes the app as serve --demo does, without seeding it.
+func WithDemo() Option {
+	return func(opts *clientOptions) {
+		opts.runtimeOptions.Demo = true
+	}
+}
+
 // WithAuthenticationFile enables authentication from a test-owned file.
 func WithAuthenticationFile(path string) Option {
 	return func(opts *clientOptions) {
@@ -579,6 +601,10 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	defer restoreEncryptionKey()
 	restoreBLSKey := isolateEnvironmentSecret(t, appconfig.BLSRegistrationKeyEnvironment)
 	defer restoreBLSKey()
+	restorePlaidClientID := isolateEnvironmentSecret(t, appconfig.PlaidClientIDEnvironment)
+	defer restorePlaidClientID()
+	restorePlaidSecret := isolateEnvironmentSecret(t, appconfig.PlaidSecretEnvironment)
+	defer restorePlaidSecret()
 
 	ctx := context.Background()
 	schema := testSchemaName(t)
@@ -612,6 +638,13 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		if err := os.Setenv(appconfig.BLSRegistrationKeyEnvironment, *opts.blsRegistrationKey); err != nil {
 			t.Fatalf("set test BLS registration key: %v", err)
 		}
+	}
+	if opts.plaidKeys != nil {
+		opts.plaidKeys.setEnvironment(t)
+	}
+	configDirectory := filepath.Dir(opts.config.ConfigFilePath)
+	if opts.plaidConfiguration != nil {
+		writePlaidConfiguration(t, configDirectory, opts.plaidConfiguration)
 	}
 	if opts.config.AccountingSchema == "" && !opts.accountingSchemaSpecified {
 		opts.config.AccountingSchema = schema
@@ -669,6 +702,7 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 		app:   appInstance,
 		clock: opts.runtimeOptions.Dependencies.Clock,
 
+		configDirectory: configDirectory,
 		transactionGate: opts.transactionGate,
 	}
 	if opts.processDB != nil && opts.config.DatabasePath == "" {

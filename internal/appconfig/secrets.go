@@ -15,6 +15,14 @@ const DatabaseEncryptionKeyEnvironment = "MINA_DATABASE_ENCRYPTION_KEY"
 // settings snapshots.
 const BLSRegistrationKeyEnvironment = "MINA_BLS_REGISTRATION_KEY"
 
+// PlaidClientIDEnvironment is the sole source of the Plaid client id. It is
+// deliberately outside Config and settings snapshots.
+const PlaidClientIDEnvironment = "MINA_PLAID_CLIENT_ID"
+
+// PlaidSecretEnvironment is the sole source of the Plaid secret. It is
+// deliberately outside Config and settings snapshots.
+const PlaidSecretEnvironment = "MINA_PLAID_SECRET"
+
 // APIKeyEnvironment is the sole source used by remote Mina client modes.
 const APIKeyEnvironment = "MINA_API_KEY"
 
@@ -39,4 +47,16 @@ func APIKeyFromEnvironment() string {
 // without admitting it to the ordinary configuration system.
 func BLSRegistrationKeyFromEnvironment() string {
 	return os.Getenv(BLSRegistrationKeyEnvironment)
+}
+
+// PlaidClientIDFromEnvironment returns the Plaid client id without admitting
+// it to the ordinary configuration system; an empty value is a missing key.
+func PlaidClientIDFromEnvironment() string {
+	return os.Getenv(PlaidClientIDEnvironment)
+}
+
+// PlaidSecretFromEnvironment returns the Plaid secret without admitting it to
+// the ordinary configuration system; an empty value is a missing key.
+func PlaidSecretFromEnvironment() string {
+	return os.Getenv(PlaidSecretEnvironment)
 }

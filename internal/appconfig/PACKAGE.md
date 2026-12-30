@@ -12,7 +12,8 @@
 - `auth_file` is optional, file-only, and resolves relative paths against the loaded config file's directory.
 - `Load`, rather than `DefaultConfig`, resolves the cache directory under `$XDG_CACHE_HOME/mina` or `os.UserCacheDir()/mina`; an explicit cache override is the only replacement.
 - Every TOML-backed field needs matching settings metadata with a compatible display type and unique group/field ordering. Snapshot construction rejects metadata or value-map drift so the runtime cannot expose an incomplete settings view.
-- `MINA_DATABASE_ENCRYPTION_KEY`, `MINA_BLS_REGISTRATION_KEY`, and `MINA_API_KEY` use dedicated environment accessors and never enter ordinary config or settings snapshots; a present empty database-encryption key is invalid.
+- `MINA_DATABASE_ENCRYPTION_KEY`, `MINA_BLS_REGISTRATION_KEY`, `MINA_PLAID_CLIENT_ID`, `MINA_PLAID_SECRET`, and `MINA_API_KEY` use dedicated environment accessors and never enter ordinary config or settings snapshots; a present empty database-encryption key is invalid.
+- A provider's settings group key equals its provider id; runtime uses it to give the provider's read the same fields.
 - API audit history defaults to six retained calendar months with compaction at midnight UTC on each month's first day; both values follow ordinary source precedence and attribution.
 
 ## Boundaries

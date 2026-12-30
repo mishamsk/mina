@@ -30,6 +30,7 @@ const (
 	defaultAuditLogCompactionSchedule  = "0 0 1 * *"
 	defaultBLSBaseURL                  = "https://api.bls.gov/publicAPI/v2"
 	defaultInflationLoadScheduleUTC    = "0 15 * * *"
+	defaultPlaidEnvironment            = "sandbox"
 )
 
 // ConfigFileHelp documents the local config file path used by the loader.
@@ -51,6 +52,7 @@ type Config struct {
 	Backups           BackupConfig
 	AuditLog          AuditLogConfig
 	Inflation         InflationConfig
+	Plaid             PlaidConfig
 }
 
 // ServeConfig contains source-loaded REST listener settings.
@@ -90,6 +92,12 @@ type InflationConfig struct {
 type BLSConfig struct {
 	// BaseURL may be set by config file or MINA_INFLATION_BLS_BASE_URL.
 	BaseURL string
+}
+
+// PlaidConfig contains source-loaded Plaid settings.
+type PlaidConfig struct {
+	// Environment may be set by config file or MINA_PLAID_ENVIRONMENT; it is "sandbox" or "production".
+	Environment string
 }
 
 // BackupConfig contains source-loaded backup settings.
@@ -246,6 +254,8 @@ const (
 	SourceInflationLoadScheduleUTC SourceKey = "inflation.load_schedule_utc"
 	// SourceInflationBLSBaseURL identifies the BLS base URL config source.
 	SourceInflationBLSBaseURL SourceKey = "inflation.bls.base_url"
+	// SourcePlaidEnvironment identifies the Plaid environment config source.
+	SourcePlaidEnvironment SourceKey = "plaid.environment"
 )
 
 type fileConfig struct {
@@ -258,6 +268,11 @@ type fileConfig struct {
 	Backups           backupFileConfig       `toml:"backups"`
 	AuditLog          auditLogFileConfig     `toml:"audit_log"`
 	Inflation         inflationFileConfig    `toml:"inflation"`
+	Plaid             plaidFileConfig        `toml:"plaid"`
+}
+
+type plaidFileConfig struct {
+	Environment *string `toml:"environment" env:"MINA_PLAID_ENVIRONMENT"`
 }
 
 type inflationFileConfig struct {
@@ -319,6 +334,7 @@ func DefaultConfig() Config {
 		ExchangeRates:     DefaultExchangeRateConfig(),
 		AuditLog:          DefaultAuditLogConfig(),
 		Inflation:         DefaultInflationConfig(),
+		Plaid:             PlaidConfig{Environment: defaultPlaidEnvironment},
 	}
 }
 
@@ -386,6 +402,7 @@ func Sources() map[SourceKey]Source {
 		SourceInflationAutomaticLoadingEnabled:    sourceFor(SourceInflationAutomaticLoadingEnabled),
 		SourceInflationLoadScheduleUTC:            sourceFor(SourceInflationLoadScheduleUTC),
 		SourceInflationBLSBaseURL:                 sourceFor(SourceInflationBLSBaseURL),
+		SourcePlaidEnvironment:                    sourceFor(SourcePlaidEnvironment),
 	}
 }
 
@@ -412,6 +429,7 @@ func Load(opts LoadOptions, overrides Overrides) (Config, error) {
 	applyBackupFile(&cfg, fileCfg)
 	applyAuditLogFile(&cfg, fileCfg)
 	applyInflationFile(&cfg, fileCfg)
+	applyPlaidFile(&cfg, fileCfg)
 	if fileCfg.AuthFile != nil {
 		if strings.TrimSpace(*fileCfg.AuthFile) == "" {
 			return Config{}, fmt.Errorf("read config file %s: auth_file must not be empty", configFilePath)
@@ -430,6 +448,7 @@ func Load(opts LoadOptions, overrides Overrides) (Config, error) {
 	applyBackupFile(&cfg, envCfg)
 	applyAuditLogFile(&cfg, envCfg)
 	applyInflationFile(&cfg, envCfg)
+	applyPlaidFile(&cfg, envCfg)
 	markSettingSources(cfg.SettingSources, envCfg, SettingSourceEnvironment)
 
 	applyOverrides(&cfg, overrides)
@@ -490,6 +509,12 @@ func applyInflationFile(cfg *Config, fileCfg fileConfig) {
 	}
 	if fileCfg.Inflation.BLS.BaseURL != nil {
 		cfg.Inflation.BLS.BaseURL = *fileCfg.Inflation.BLS.BaseURL
+	}
+}
+
+func applyPlaidFile(cfg *Config, fileCfg fileConfig) {
+	if fileCfg.Plaid.Environment != nil {
+		cfg.Plaid.Environment = *fileCfg.Plaid.Environment
 	}
 }
 

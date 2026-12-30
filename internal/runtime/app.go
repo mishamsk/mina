@@ -20,14 +20,17 @@ import (
 	"github.com/mishamsk/mina/internal/httpapi"
 	"github.com/mishamsk/mina/internal/mcpserver"
 	backupfile "github.com/mishamsk/mina/internal/providers/backups/file"
+	"github.com/mishamsk/mina/internal/providers/bankfeeds/plaid"
 	"github.com/mishamsk/mina/internal/providers/exchangerates/frankfurter"
 	"github.com/mishamsk/mina/internal/providers/inflation/bls"
 	rotationfile "github.com/mishamsk/mina/internal/providers/keyrotation/file"
+	providerconfigfile "github.com/mishamsk/mina/internal/providers/providerconfig/file"
 	"github.com/mishamsk/mina/internal/services/accountingschema"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
 	authentication "github.com/mishamsk/mina/internal/services/authentication/online"
 	"github.com/mishamsk/mina/internal/services/backups"
+	"github.com/mishamsk/mina/internal/services/bankfeeds"
 	"github.com/mishamsk/mina/internal/services/categories"
 	"github.com/mishamsk/mina/internal/services/creditlimits"
 	"github.com/mishamsk/mina/internal/services/dataaggregates"
@@ -366,6 +369,8 @@ func newAppServices(
 		return appServices{}, err
 	}
 	services.Settings = settingsService
+	// Appconfig keys a provider's settings group by the provider's id.
+	services.BankFeeds = bankfeeds.NewService(plaidProvider(cfg, opts), settingsService.GroupFields(plaid.Configuration.ProviderID))
 	services.Demo = newDemoService(appDB, cfg, opts, services)
 	services.Authentication = authenticationService
 
@@ -628,6 +633,18 @@ func inflationProvider(cfg appconfig.Config, opts Options) inflationloading.Prov
 		BaseURL:         cfg.Inflation.BLS.BaseURL,
 		RegistrationKey: appconfig.BLSRegistrationKeyFromEnvironment(),
 		HTTPClient:      opts.Dependencies.InflationHTTPClient,
+	})
+}
+
+func plaidProvider(cfg appconfig.Config, opts Options) *plaid.Provider {
+	if opts.Demo {
+		return plaid.NewDemo()
+	}
+	return plaid.New(plaid.Options{
+		ClientID:      plaid.Key{Variable: appconfig.PlaidClientIDEnvironment, Value: appconfig.PlaidClientIDFromEnvironment()},
+		Secret:        plaid.Key{Variable: appconfig.PlaidSecretEnvironment, Value: appconfig.PlaidSecretFromEnvironment()},
+		Environment:   cfg.Plaid.Environment,
+		Configuration: providerconfigfile.NewStore(cfg.ConfigFilePath, plaid.Configuration.ProviderID),
 	})
 }
 

@@ -36,6 +36,7 @@ const (
 	settingGroupBackups        settingGroupKey = "backups"
 	settingGroupAuditLog       settingGroupKey = "audit_log"
 	settingGroupInflation      settingGroupKey = "inflation"
+	settingGroupPlaid          settingGroupKey = "plaid"
 )
 
 type settingMetadata struct {
@@ -55,6 +56,7 @@ var settingGroupMetadataByKey = map[settingGroupKey]settingGroupMetadata{
 	settingGroupBackups:        {Label: "Backups", Order: 40},
 	settingGroupAuditLog:       {Label: "API audit log", Order: 50},
 	settingGroupInflation:      {Label: "Inflation", Order: 35},
+	settingGroupPlaid:          {Label: "Plaid", Order: 37},
 }
 
 // This map is the readable presentation companion to fileConfig. Snapshot
@@ -117,6 +119,10 @@ var settingMetadataByKey = map[SourceKey]settingMetadata{
 	SourceInflationBLSBaseURL: {
 		Group: settingGroupInflation,
 		Label: "BLS base URL", Help: "Base URL used for BLS Public Data API requests that load the CPI index.", Order: 30, Control: SettingControlText,
+	},
+	SourcePlaidEnvironment: {
+		Group: settingGroupPlaid,
+		Label: "Environment", Help: "Plaid environment for bank connections: sandbox serves Plaid's test banks and production serves real ones.", Order: 10, Control: SettingControlSelect,
 	},
 	SourceBackupFileDirectory: {
 		Group: settingGroupBackups,
@@ -271,5 +277,6 @@ func settingValues(cfg Config) map[SourceKey]string {
 		SourceInflationAutomaticLoadingEnabled:    strconv.FormatBool(cfg.Inflation.AutomaticLoadingEnabled),
 		SourceInflationLoadScheduleUTC:            cfg.Inflation.LoadScheduleUTC,
 		SourceInflationBLSBaseURL:                 cfg.Inflation.BLS.BaseURL,
+		SourcePlaidEnvironment:                    cfg.Plaid.Environment,
 	}
 }

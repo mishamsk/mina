@@ -1531,6 +1531,108 @@ func (e PeriodControlPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for ProviderBankAccountMappingState.
+const (
+	ProviderBankAccountMappingStateDoNotImport ProviderBankAccountMappingState = "do_not_import"
+	ProviderBankAccountMappingStateMapped      ProviderBankAccountMappingState = "mapped"
+	ProviderBankAccountMappingStateUndecided   ProviderBankAccountMappingState = "undecided"
+)
+
+// Valid indicates whether the value is a known member of the ProviderBankAccountMappingState enum.
+func (e ProviderBankAccountMappingState) Valid() bool {
+	switch e {
+	case ProviderBankAccountMappingStateDoNotImport:
+		return true
+	case ProviderBankAccountMappingStateMapped:
+		return true
+	case ProviderBankAccountMappingStateUndecided:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderConnectionErrorKind.
+const (
+	ProviderConnectionErrorKindBankUnavailable ProviderConnectionErrorKind = "bank_unavailable"
+	ProviderConnectionErrorKindNotConfigured   ProviderConnectionErrorKind = "not_configured"
+	ProviderConnectionErrorKindTryLater        ProviderConnectionErrorKind = "try_later"
+)
+
+// Valid indicates whether the value is a known member of the ProviderConnectionErrorKind enum.
+func (e ProviderConnectionErrorKind) Valid() bool {
+	switch e {
+	case ProviderConnectionErrorKindBankUnavailable:
+		return true
+	case ProviderConnectionErrorKindNotConfigured:
+		return true
+	case ProviderConnectionErrorKindTryLater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderConnectionHealth.
+const (
+	ProviderConnectionHealthHealthy     ProviderConnectionHealth = "healthy"
+	ProviderConnectionHealthNeedsRepair ProviderConnectionHealth = "needs_repair"
+	ProviderConnectionHealthNotChecked  ProviderConnectionHealth = "not_checked"
+)
+
+// Valid indicates whether the value is a known member of the ProviderConnectionHealth enum.
+func (e ProviderConnectionHealth) Valid() bool {
+	switch e {
+	case ProviderConnectionHealthHealthy:
+		return true
+	case ProviderConnectionHealthNeedsRepair:
+		return true
+	case ProviderConnectionHealthNotChecked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderId.
+const (
+	ProviderIdPlaid ProviderId = "plaid"
+)
+
+// Valid indicates whether the value is a known member of the ProviderId enum.
+func (e ProviderId) Valid() bool {
+	switch e {
+	case ProviderIdPlaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderState.
+const (
+	ProviderStateConfigurationUnreadable ProviderState = "configuration_unreadable"
+	ProviderStateDemo                    ProviderState = "demo"
+	ProviderStateNotConfigured           ProviderState = "not_configured"
+	ProviderStateReady                   ProviderState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ProviderState enum.
+func (e ProviderState) Valid() bool {
+	switch e {
+	case ProviderStateConfigurationUnreadable:
+		return true
+	case ProviderStateDemo:
+		return true
+	case ProviderStateNotConfigured:
+		return true
+	case ProviderStateReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReconciliationStatus.
 const (
 	Reconciled   ReconciliationStatus = "reconciled"
@@ -5453,6 +5555,111 @@ type PeriodControlWidgetConfig struct {
 	Variable string `json:"variable"`
 }
 
+// ProviderBankAccount defines model for ProviderBankAccount.
+type ProviderBankAccount struct {
+	// Balance Null until this process has read it, and when the bank gives no figure in an official currency.
+	Balance    *ProviderBankAccountBalance `json:"balance"`
+	LastDigits *string                     `json:"last_digits"`
+	Mapping    ProviderBankAccountMapping  `json:"mapping"`
+
+	// Name The bank's name for the account.
+	Name    string  `json:"name"`
+	Subtype *string `json:"subtype"`
+
+	// Type Account type as the provider reports it, such as `depository` or `credit`.
+	Type string `json:"type"`
+}
+
+// ProviderBankAccountBalance defines model for ProviderBankAccountBalance.
+type ProviderBankAccountBalance struct {
+	// Amount The bank's current balance in Mina's sign convention, so what is owed is negative.
+	Amount   string `json:"amount"`
+	Currency string `json:"currency"`
+
+	// ReadAt When Mina read the balance.
+	ReadAt time.Time `json:"read_at"`
+}
+
+// ProviderBankAccountMapping defines model for ProviderBankAccountMapping.
+type ProviderBankAccountMapping struct {
+	// AccountId Mina account the bank account feeds; null unless it is mapped.
+	AccountId *int64 `json:"account_id"`
+
+	// FirstDay First bank day to import; null unless the bank account is mapped.
+	FirstDay *openapi_types.Date             `json:"first_day"`
+	State    ProviderBankAccountMappingState `json:"state"`
+}
+
+// ProviderBankAccountMappingState defines model for ProviderBankAccountMappingState.
+type ProviderBankAccountMappingState string
+
+// ProviderConnection defines model for ProviderConnection.
+type ProviderConnection struct {
+	BankAccounts []ProviderBankAccount `json:"bank_accounts"`
+	BankName     string                `json:"bank_name"`
+
+	// ConsentExpiresAt When the bank's consent ends; null until this process has read it, and when it has no end.
+	ConsentExpiresAt *time.Time `json:"consent_expires_at"`
+
+	// ConsentExpiring Whether the consent ends within 30 days or has ended.
+	ConsentExpiring bool `json:"consent_expiring"`
+
+	// Handle Mina's stable name for the connection.
+	Handle string `json:"handle"`
+
+	// Health `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
+	Health ProviderConnectionHealth `json:"health"`
+
+	// LastError The failure of the last refresh; null when it succeeded.
+	LastError *ProviderConnectionError `json:"last_error"`
+}
+
+// ProviderConnectionError defines model for ProviderConnectionError.
+type ProviderConnectionError struct {
+	// Kind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+	Kind       ProviderConnectionErrorKind `json:"kind"`
+	OccurredAt time.Time                   `json:"occurred_at"`
+}
+
+// ProviderConnectionErrorKind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+type ProviderConnectionErrorKind string
+
+// ProviderConnectionHealth `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
+type ProviderConnectionHealth string
+
+// ProviderId defines model for ProviderId.
+type ProviderId string
+
+// ProviderKey defines model for ProviderKey.
+type ProviderKey struct {
+	IsSet bool `json:"is_set"`
+
+	// Name Environment variable of the Mina process that holds the key.
+	Name string `json:"name"`
+}
+
+// ProviderResponse defines model for ProviderResponse.
+type ProviderResponse struct {
+	// Connections Connections made for the running environment and keys. Others are kept and not listed.
+	Connections []ProviderConnection `json:"connections"`
+
+	// Keys The provider's keys and whether each is set; empty in demo, which never looks for them.
+	Keys       []ProviderKey `json:"keys"`
+	ProviderId ProviderId    `json:"provider_id"`
+
+	// Reason Why the provider cannot be used; null when it is ready.
+	Reason *string `json:"reason"`
+
+	// Settings The provider's host settings, as the settings read reports them.
+	Settings []SettingField `json:"settings"`
+
+	// State `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
+	State ProviderState `json:"state"`
+}
+
+// ProviderState `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
+type ProviderState string
+
 // ReadToday The server's date this read used as `today`.
 type ReadToday = openapi_types.Date
 
@@ -6733,6 +6940,9 @@ type PageInput = []string
 
 // PageView `default` reads Mina's built-in definition.
 type PageView = PageViewMode
+
+// ProviderID defines model for ProviderID.
+type ProviderID = ProviderId
 
 // WidgetID Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 type WidgetID = PageWidgetID
@@ -9546,6 +9756,9 @@ type ClientInterface interface {
 	// GetWidgetFigures request
 	GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProvider request
+	GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -10944,6 +11157,18 @@ func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId W
 
 func (c *Client) GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWidgetFiguresRequest(c.Server, pageId, widgetId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProviderRequest(c.Server, providerId)
 	if err != nil {
 		return nil, err
 	}
@@ -16870,6 +17095,40 @@ func NewGetWidgetFiguresRequest(server string, pageId PageID, widgetId WidgetID,
 	return req, nil
 }
 
+// NewGetProviderRequest generates requests for GetProvider
+func NewGetProviderRequest(server string, providerId ProviderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSearchJournalRecordsRequest generates requests for SearchJournalRecords
 func NewSearchJournalRecordsRequest(server string, params *SearchJournalRecordsParams) (*http.Request, error) {
 	var err error
@@ -20770,6 +21029,9 @@ type ClientWithResponsesInterface interface {
 	// GetWidgetFiguresWithResponse request
 	GetWidgetFiguresWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*GetWidgetFiguresResponse, error)
 
+	// GetProviderWithResponse request
+	GetProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*GetProviderResponse, error)
+
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
 
@@ -23629,6 +23891,39 @@ func (r GetWidgetFiguresResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWidgetFiguresResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProviderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26530,6 +26825,15 @@ func (c *ClientWithResponses) GetWidgetFiguresWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetWidgetFiguresResponse(rsp)
+}
+
+// GetProviderWithResponse request returning *GetProviderResponse
+func (c *ClientWithResponses) GetProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*GetProviderResponse, error) {
+	rsp, err := c.GetProvider(ctx, providerId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProviderResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -31126,6 +31430,53 @@ func ParseGetWidgetFiguresResponse(rsp *http.Response) (*GetWidgetFiguresRespons
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProviderResponse parses an HTTP response from a GetProviderWithResponse call
+func ParseGetProviderResponse(rsp *http.Response) (*GetProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	}
 

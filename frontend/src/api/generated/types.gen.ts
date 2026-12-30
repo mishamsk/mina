@@ -3049,6 +3049,123 @@ export type SettingGroup = {
     fields: Array<SettingField>;
 };
 
+export type ProviderId = 'plaid';
+
+/**
+ * `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
+ */
+export type ProviderState = 'not_configured' | 'configuration_unreadable' | 'ready' | 'demo';
+
+export type ProviderKey = {
+    /**
+     * Environment variable of the Mina process that holds the key.
+     */
+    name: string;
+    is_set: boolean;
+};
+
+/**
+ * `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
+ */
+export type ProviderConnectionHealth = 'not_checked' | 'healthy' | 'needs_repair';
+
+/**
+ * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+ */
+export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured';
+
+export type ProviderConnectionError = {
+    kind: ProviderConnectionErrorKind;
+    occurred_at: string;
+};
+
+export type ProviderBankAccountMappingState = 'undecided' | 'do_not_import' | 'mapped';
+
+export type ProviderBankAccountMapping = {
+    state: ProviderBankAccountMappingState;
+    /**
+     * Mina account the bank account feeds; null unless it is mapped.
+     */
+    account_id: number | null;
+    /**
+     * First bank day to import; null unless the bank account is mapped.
+     */
+    first_day: string | null;
+};
+
+export type ProviderBankAccountBalance = {
+    /**
+     * The bank's current balance in Mina's sign convention, so what is owed is negative.
+     */
+    amount: string;
+    currency: string;
+    /**
+     * When Mina read the balance.
+     */
+    read_at: string;
+};
+
+export type ProviderBankAccount = {
+    /**
+     * The bank's name for the account.
+     */
+    name: string;
+    last_digits: string | null;
+    /**
+     * Account type as the provider reports it, such as `depository` or `credit`.
+     */
+    type: string;
+    subtype: string | null;
+    mapping: ProviderBankAccountMapping;
+    /**
+     * Null until this process has read it, and when the bank gives no figure in an official currency.
+     */
+    balance: ProviderBankAccountBalance | null;
+};
+
+export type ProviderConnection = {
+    /**
+     * Mina's stable name for the connection.
+     */
+    handle: string;
+    bank_name: string;
+    health: ProviderConnectionHealth;
+    /**
+     * When the bank's consent ends; null until this process has read it, and when it has no end.
+     */
+    consent_expires_at: string | null;
+    /**
+     * Whether the consent ends within 30 days or has ended.
+     */
+    consent_expiring: boolean;
+    /**
+     * The failure of the last refresh; null when it succeeded.
+     */
+    last_error: ProviderConnectionError | null;
+    bank_accounts: Array<ProviderBankAccount>;
+};
+
+export type ProviderResponse = {
+    provider_id: ProviderId;
+    state: ProviderState;
+    /**
+     * Why the provider cannot be used; null when it is ready.
+     */
+    reason: string | null;
+    /**
+     * The provider's keys and whether each is set; empty in demo, which never looks for them.
+     */
+    keys: Array<ProviderKey>;
+    /**
+     * The provider's host settings, as the settings read reports them.
+     */
+    settings: Array<SettingField>;
+    /**
+     * Connections made for the running environment and keys. Others are kept and not listed.
+     */
+    connections: Array<ProviderConnection>;
+};
+
 export type SettingsResponse = {
     /**
      * Resolved config file path; an empty string means the platform config directory could not be resolved.
@@ -3599,6 +3716,11 @@ export type SqlWidgetFormatsWritable = {
 };
 
 /**
+ * Bank-feed provider.
+ */
+export type ProviderId2 = ProviderId;
+
+/**
  * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
  */
 export type PageId = string;
@@ -3937,6 +4059,44 @@ export type GetSettingsResponses = {
 };
 
 export type GetSettingsResponse = GetSettingsResponses[keyof GetSettingsResponses];
+
+export type GetProviderData = {
+    body?: never;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}';
+};
+
+export type GetProviderErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetProviderError = GetProviderErrors[keyof GetProviderErrors];
+
+export type GetProviderResponses = {
+    /**
+     * The provider's current status.
+     */
+    200: ProviderResponse;
+};
+
+export type GetProviderResponse = GetProviderResponses[keyof GetProviderResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;
