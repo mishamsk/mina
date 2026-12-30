@@ -1,15 +1,9 @@
 import { RefreshCw } from "lucide-react";
 import { Database, ExternalLink, Lock, Server } from "pixelarticons/react";
-import { Tabs } from "radix-ui";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
 
 import { useShortcutGroup } from "@/hooks/use-shortcut-group";
-import {
-  registerShortcutGroup,
-  type ShortcutGroup,
-  unregisterShortcutGroup,
-} from "@/store";
+import { registerShortcutGroup, unregisterShortcutGroup } from "@/store";
 
 import { getHealth, type HealthResponse, isNetworkFailure } from "../api";
 import { Badge } from "../components/ui/badge";
@@ -19,8 +13,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../components/ui/tabs";
 import { PageHeader, PageHelp } from "../features/app-shell";
 import { StatusAuditLog, StatusOperations } from "../features/status";
+import { tabShortcutGroup, useTabParameter } from "./page-tabs";
 import { usePageInstance } from "./use-page-instance";
 
 interface HealthState {
@@ -36,8 +37,6 @@ const initialHealthState: HealthState = {
   loading: true,
   serverTime: undefined,
 };
-
-type StatusTabValue = "operations" | "audit-log";
 
 const errorMessage = (error: unknown): string => {
   if (isNetworkFailure(error)) {
@@ -306,28 +305,7 @@ const ServerInfoPopover = ({ health, serverTime }: ServerInfoPopoverProps) => {
   );
 };
 
-const statusShortcuts: ShortcutGroup = {
-  id: "status",
-  title: "Status",
-  order: 10,
-  shortcuts: [
-    {
-      id: "status-0",
-      keys: ["←", "→"],
-      label: "Switch tabs",
-    },
-    {
-      id: "status-1",
-      keys: ["Home"],
-      label: "Go to the first tab",
-    },
-    {
-      id: "status-2",
-      keys: ["End"],
-      label: "Go to the last tab",
-    },
-  ],
-};
+const statusShortcuts = tabShortcutGroup("status", "Status");
 
 export const StatusPage = () => {
   usePageInstance();
@@ -337,19 +315,10 @@ export const StatusPage = () => {
     unregisterShortcutGroup,
     true,
   );
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useTabParameter();
   const [health, setHealth] = useState<HealthState>(initialHealthState);
   const [refreshRevision, setRefreshRevision] = useState(0);
-  const activeTab =
-    searchParams.get("tab") === "audit-log" ? "audit-log" : "operations";
-
-  const setActiveTab = (tab: StatusTabValue) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("tab", tab);
-      return next;
-    });
-  };
+  const activeTab = tab === "audit-log" ? tab : "operations";
 
   useEffect(() => {
     let active = true;
@@ -440,34 +409,18 @@ export const StatusPage = () => {
         </div>
       ) : null}
 
-      <Tabs.Root
-        value={activeTab}
-        onValueChange={(value) => setActiveTab(value as StatusTabValue)}
-      >
-        <Tabs.List
-          className="bg-muted flex w-full border-2 border-[var(--border-ink)] p-1 shadow-[var(--shadow-pixel)] sm:w-fit"
-          aria-label="Status views"
-        >
-          <Tabs.Trigger
-            value="operations"
-            className="font-heading text-muted-foreground hover:text-foreground min-h-9 flex-1 border-2 border-transparent px-4 text-xs font-semibold uppercase transition-colors duration-150 ease-[steps(2)] data-[state=active]:border-[var(--border-ink)] data-[state=active]:bg-[var(--color-interactive-bright)] data-[state=active]:text-[var(--foreground)] motion-reduce:transition-none sm:flex-none"
-          >
-            Background operations
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="audit-log"
-            className="font-heading text-muted-foreground hover:text-foreground min-h-9 flex-1 border-2 border-transparent px-4 text-xs font-semibold uppercase transition-colors duration-150 ease-[steps(2)] data-[state=active]:border-[var(--border-ink)] data-[state=active]:bg-[var(--color-interactive-bright)] data-[state=active]:text-[var(--foreground)] motion-reduce:transition-none sm:flex-none"
-          >
-            Audit log
-          </Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="operations" className="mt-4">
+      <Tabs value={activeTab} onValueChange={setTab}>
+        <TabsList aria-label="Status views">
+          <TabsTrigger value="operations">Background operations</TabsTrigger>
+          <TabsTrigger value="audit-log">Audit log</TabsTrigger>
+        </TabsList>
+        <TabsContent value="operations">
           <StatusOperations refreshRevision={refreshRevision} />
-        </Tabs.Content>
-        <Tabs.Content value="audit-log" className="mt-4">
+        </TabsContent>
+        <TabsContent value="audit-log">
           <StatusAuditLog refreshRevision={refreshRevision} />
-        </Tabs.Content>
-      </Tabs.Root>
+        </TabsContent>
+      </Tabs>
     </section>
   );
 };
