@@ -81,12 +81,13 @@ func checkQueryText(field, query string) error {
 // SQLColumn describes an ordered report column even for an empty result.
 type SQLColumn struct{ Name, Type string }
 
-// SQLResult preserves exact rendered cells and nulls in query order. Today is the date the read used and TodayEndsAt the
+// SQLResult preserves exact cells in query order. A cell is nil for NULL, or by its column's type a string, bool, int64,
+// values.Decimal, values.CivilDate or, for an instant, a time.Time. Today is the date the read used and TodayEndsAt the
 // instant the server's date next changes.
 type SQLResult struct {
 	Display     string
 	Columns     []SQLColumn
-	Rows        [][]*string
+	Rows        [][]any
 	Today       values.CivilDate
 	TodayEndsAt time.Time
 }
@@ -232,12 +233,13 @@ func (r *SQLResult) display(display string) error {
 			return invalid("display", fmt.Sprintf("trend column %d must be integer or decimal", i+2))
 		}
 	}
-	last := ""
-	for _, row := range r.Rows {
-		if row[0] == nil || *row[0] <= last {
+	var last time.Time
+	for index, row := range r.Rows {
+		date, ok := row[0].(values.CivilDate)
+		if !ok || index > 0 && !date.Time().After(last) {
 			return invalid("display", "trend dates must be non-null and strictly increasing")
 		}
-		last = *row[0]
+		last = date.Time()
 	}
 	return nil
 }

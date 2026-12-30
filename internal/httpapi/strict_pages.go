@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"time"
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -91,13 +93,29 @@ func (s *strictServer) GetSQLWidgetData(ctx context.Context, r openapi.GetSQLWid
 	return openapi.GetSQLWidgetData200JSONResponse(sqlResponse(result)), nil
 }
 
+func sqlCell(value any) string {
+	if instant, ok := value.(time.Time); ok {
+		return instant.Format(time.RFC3339Nano)
+	}
+	return fmt.Sprint(value)
+}
+
 func sqlResponse(result pages.SQLResult) openapi.SQLWidgetResult {
 	cols := make([]openapi.SQLWidgetColumn, len(result.Columns))
 	for i, c := range result.Columns {
 		cols[i] = openapi.SQLWidgetColumn{Name: c.Name, Type: openapi.SQLWidgetColumnType(c.Type)}
 	}
+	rows := make([][]*string, len(result.Rows))
+	for i, row := range result.Rows {
+		rows[i] = make([]*string, len(row))
+		for j, cell := range row {
+			if cell != nil {
+				rows[i][j] = new(sqlCell(cell))
+			}
+		}
+	}
 	return openapi.SQLWidgetResult{
-		Display: result.Display, Columns: cols, Rows: result.Rows,
+		Display: result.Display, Columns: cols, Rows: rows,
 		Today: openAPIDate(result.Today), TodayEndsAt: result.TodayEndsAt.UTC(),
 	}
 }

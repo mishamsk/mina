@@ -441,7 +441,7 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 			if row[0] == nil {
 				return n, QueryError("returned NULL in its list; leave NULL out in the query")
 			}
-			elements[index], _ = n.Type.parse(*row[0])
+			elements[index] = row[0]
 		}
 		n.Value = n.Type.list(elements)
 		return n, nil
@@ -461,9 +461,7 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 	for _, row := range result.Rows {
 		for index, column := range result.Columns {
 			figure := &n.Row[slices.IndexFunc(n.Row, func(figure SQLFigure) bool { return figure.Name == column.Name })]
-			if row[index] != nil {
-				figure.Value, _ = figure.Type.parse(*row[index])
-			}
+			figure.Value = row[index]
 		}
 	}
 	return n, nil

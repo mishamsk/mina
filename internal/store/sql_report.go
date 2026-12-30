@@ -118,7 +118,7 @@ func scanReport(ctx context.Context, rows *sql.Rows) (pages.SQLResult, error) {
 	if err != nil {
 		return pages.SQLResult{}, err
 	}
-	result := pages.SQLResult{Rows: [][]*string{}}
+	result := pages.SQLResult{Rows: [][]any{}}
 	cells := make([]any, len(types))
 	dest := make([]any, len(types))
 	for i, t := range types {
@@ -136,16 +136,15 @@ func scanReport(ctx context.Context, rows *sql.Rows) (pages.SQLResult, error) {
 		if err := rows.Scan(dest...); err != nil {
 			return pages.SQLResult{}, pages.QueryError("cannot read result; check casts")
 		}
-		row := make([]*string, len(types))
+		row := make([]any, len(types))
 		for i, value := range cells {
 			if value == nil {
 				continue
 			}
-			text, ok := reportCell(value, result.Columns[i].Type)
-			if !ok {
+			var ok bool
+			if row[i], ok = reportCell(value, result.Columns[i].Type); !ok {
 				return pages.SQLResult{}, pages.QueryError(fmt.Sprintf("column %d is outside the supported range; check casts", i+1))
 			}
-			row[i] = &text
 		}
 		result.Rows = append(result.Rows, row)
 	}
@@ -176,24 +175,27 @@ func reportType(name string) string {
 	return ""
 }
 
-func reportCell(value any, kind string) (string, bool) {
+func reportCell(value any, kind string) (any, bool) {
 	switch v := value.(type) {
 	case *big.Int:
-		return v.String(), v.IsInt64()
+		return v.Int64(), v.IsInt64()
 	case duckdb.Decimal:
 		d, err := values.ParseDecimal(v.String())
-		return d.String(), err == nil
+		return d, err == nil
 	case time.Time:
 		v = v.UTC()
-		if v.Year() < 0 || v.Year() > 9999 {
-			return "", false
-		}
 		if kind == "date" {
-			return v.Format(time.DateOnly), true
+			return values.CivilDateFromTime(v), v.Year() >= 0 && v.Year() <= 9999
 		}
-		return v.Format(time.RFC3339Nano), true
-	case string, bool, int8, int16, int32, int64:
-		return fmt.Sprint(v), true
+		return v, v.Year() >= 0 && v.Year() <= 9999
+	case int8:
+		return int64(v), true
+	case int16:
+		return int64(v), true
+	case int32:
+		return int64(v), true
+	case string, bool, int64:
+		return v, true
 	}
-	return "", false
+	return nil, false
 }
