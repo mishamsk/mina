@@ -52,7 +52,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 
 ### Over records
 
-- A page's filter variable with `over` set to `records` picks records instead of transactions, and every term tests one record. `and` means the same record: `account:Checking and category:Groceries` matches nothing unless one record carries both.
+- A page's filter variable with `over` set to `records` picks records, each judged by itself. `and` means the same record: `account:Checking and category:Groceries` matches nothing unless one record carries both.
 - A value a record lacks fails the plain term, so `not memo:"gift"` and `not category:Groceries` keep a record without one.
 - Hierarchy scopes, entity-ID literals, exact names and `not` work as over transactions.
 - A filter variable without `over`, the Transactions list and every filter written in a widget pick transactions.
@@ -119,10 +119,10 @@ These rules hold over transactions.
 
 - Parse failures return the standard invalid-request envelope with a message naming the offending token and its byte offset. Missing boolean operators, malformed term forms, and violated limits report the applicable requirement. When a page refuses a filter, the message starts with the field, such as `widgets[0].config.filter` or `variables[0].expression`.
 - When a filter runs, an exact name without an active entity returns HTTP 400 with public code `invalid_request` and message `transaction filters reference missing or inactive resource`, while a hierarchy scope or a well-formed ID that finds nothing is no error. Hidden entities resolve normally.
-- Saving or previewing a page checks what its filters name, and refuses a missing ID or scope as it does a missing name: see [filter tables](report-pages.md#filter-tables).
+- Saving a page checks what its filters name, and a preview what its filter variables name. Both refuse a missing ID or scope as they do a missing name: see [filter tables](report-pages.md#filter-tables).
 - Invalid value shapes — unknown fields, bad enum values, malformed dates, negative or out-of-range amount operands, invalid currency suffixes, and missing, malformed, negative, reversed, or out-of-range interval bounds — are invalid requests. An interval counts as one term under the existing syntax and term limits.
 - A malformed entity-ID literal is an invalid request with `entity-ID literal must use # followed by a positive base-10 integer`; fields outside `account`, `category`, `tag`, `member`, `recurring_definition`, `transaction`, and `record` reject entity-ID literals as unsupported. `transaction` and `record` reject every other literal.
-- A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value. A value that breaks a rule for a literal answers as that literal does.
+- A name that is unknown, of the wrong type for its position, another filter, or in a field that takes none is an invalid request with the byte offset of the value.
 
 ## Reference zone
 

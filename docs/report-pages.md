@@ -1,6 +1,6 @@
 # Report Pages
 
-A page declares named variables once, and its filters and SQL read them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
+A page declares named variables once, and its filter variables and SQL read them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
 
 ## Variables
 
@@ -35,7 +35,7 @@ A page declares named variables once, and its filters and SQL read them by name.
 
 ## Names in Page SQL
 
-Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserved tables](#reserved-tables). Values reach it as bound parameters, never as text.
+Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserved tables](#reserved-tables). Values reach it as bound parameters, never as SQL text.
 
 | To read | Write | Type |
 | --- | --- | --- |
@@ -53,15 +53,15 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
 - `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
-- An unnested empty list has no element type: cast its column, as in `lower(CAST(path AS VARCHAR))`, before a text function.
+- An unnested empty list has no element type, which some functions refuse: cast its column, as in `starts_with(category, CAST(path AS VARCHAR))`.
 - `$today` is the page's date. `current_date` is the database's own clock.
 
 ## Filter Tables
 
 - A filter's table holds every stored match in any lifecycle its expression admits, expected and cancelled ones included, and never a projection or a deleted row. `records` holds active transactions only.
-- Joined with `records` on `transaction_id`, a filter over transactions gives every record of each match. Joined on `record_id`, a filter over records gives only the records that match.
+- Joined with `records` on `transaction_id`, a filter over transactions gives every record of each active match. Joined on `record_id`, a filter over records gives only the records that match.
 - A tag may sit on a balance record alone. A record filter then picks that record, whose contributions are NULL, so sum `net_spend` or `net_income`, or restrict `role`, rather than `amount`.
-- The names, paths and ids in a page's filters, a widget's own `filter` included, and in the values and lists their terms read, must exist when the page is saved or previewed. A path needs an active entity at or under it. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
+- The names, paths and ids in a page's filters, a widget's own `filter` included, and in the values and lists their terms read, must exist when the page is saved. A path needs an active entity at or under it. When one goes missing later, every widget that reads the filter shows a notice. An exact name that no longer exists also fails the filter; a path or an id then matches nothing.
 
 ## Reserved Tables
 
@@ -69,7 +69,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), the rule flow reports sum by too. A [flow report](household-flow-reporting.md) also has its own dates, scope and attribution.
 - Each is NULL when the record's role does not count or it has no stored USD amount, and a sum over none is NULL. So write `coalesce(sum(net_spend), 0)`, and `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)` for net flow.
 - To count what those sums leave out for lack of a USD amount, count records with `amount_usd IS NULL` and the `role` `expense` or `refund` for spending, `income` or `clawback` for income.
-- `records` includes purchases dated after today. Add `date <= $today` to leave them out.
+- `records` includes active transactions dated after today. Add `date <= $today` to leave them out.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
 | Table | Columns |
@@ -81,7 +81,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 
 ## Functions
 
-- The refusal of a query names any function page SQL does not take. `string_agg`, `greatest`, `least` and `date_diff` are among those it takes.
+- The refusal of a query names the function page SQL does not take. `string_agg`, `greatest`, `least` and `date_diff` are among those it takes.
 - `median(x)` and `quantile_cont(x, q)` are exact for amounts: they interpolate between the two neighbouring values and round half-even once to 8 decimals. NULLs are ignored and no rows give NULL. They are plain aggregates without `OVER`, `FILTER`, `DISTINCT` or `ORDER BY`.
 - The fraction `q` runs from 0 to 1 with at most 8 decimals, and any other is refused rather than shifted. For a third write `CAST(1.0 / 3 AS DECIMAL(9,8))`, which asks for 0.33333333.
 - `avg` and `/` compute in floating point: cast their result to `DECIMAL(18,8)`.
@@ -89,7 +89,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 ## Dependency Order
 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter is never run alone: it is part of each query that reads it.
-- A save refuses an unknown name, a name of the wrong kind, a name of the wrong type in a filter and a variable that needs itself through others. In SQL the wrong kind is a table read as `$name`, a value or list read as a table, or one value where `unnest` or `list_contains` needs a list. Any other type error in SQL, and what a query returns, shows only when it runs.
+- A save refuses an unknown name, a name of the wrong kind, a name of the wrong type in a filter and a variable that needs itself. In SQL the wrong kind is a table read as `$name`, a value or list read as a table, or one value where `unnest` or `list_contains` needs a list. What a query returns, and most type errors in SQL, show only when it runs.
 
 | A variable is | When | Then |
 | --- | --- | --- |
