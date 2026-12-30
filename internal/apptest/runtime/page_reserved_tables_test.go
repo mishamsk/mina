@@ -133,6 +133,7 @@ func TestPageSQLAggregatesExactly(t *testing.T) {
 	for _, tc := range []struct{ query, want string }{
 		{"SELECT string_agg(s, ', ' ORDER BY s DESC), greatest(1, 3, 2), least(DATE '2026-02-01', DATE '2026-01-31'), date_diff('month', DATE '2025-11-30', DATE '2026-02-01') FROM (SELECT 'a' AS s UNION ALL SELECT 'b')", "b, a 3 2026-01-31 3"},
 		{"SELECT median(i), quantile_cont(i, 0.25), quantile_cont(i, 0), quantile_cont(i, 1), quantile_cont(i, 0.9) FROM range(1, 5) r(i)", "2.50000000 1.75000000 1.00000000 4.00000000 3.70000000"},
+		{"SELECT quantile_cont(i, 3 / 10), quantile_cont(i, CAST(1.0 / 3 AS DECIMAL(9,8))) FROM range(1, 5) r(i)", "1.90000000 1.99999999"},
 		{"SELECT median(v) FROM " + rows("0.00000001", "0.00000002"), "0.00000002"},
 		{"SELECT median(v) FROM " + rows("0.00000002", "0.00000003"), "0.00000002"},
 		{"SELECT median(v) FROM " + rows("-0.00000001", "-0.00000002"), "-0.00000002"},
@@ -150,7 +151,9 @@ func TestPageSQLAggregatesExactly(t *testing.T) {
 	for _, query := range []string{"SELECT median(i) OVER () FROM range(3) r(i)", "SELECT median(i) FILTER (WHERE i > 1) FROM range(3) r(i)", "SELECT median(DISTINCT i) FROM range(3) r(i)"} {
 		requireSQLRefusal(t, client, query, "median takes no OVER, FILTER, DISTINCT or ORDER BY; pick its rows in a subquery")
 	}
-	requireSQLRefusal(t, client, "SELECT quantile_cont(i, 1.5) FROM range(3) r(i)", "could not execute SELECT")
+	for _, fraction := range []string{"1.5", "50", "1.0 / 3", "0.333333333", "'0.333333333'", "NULL", "max(i) / 7"} {
+		requireSQLRefusal(t, client, "SELECT quantile_cont(i, "+fraction+") FROM range(3) r(i)", "quantile_cont takes a fraction from 0 to 1 with at most 8 decimals; round it with CAST(x AS DECIMAL(9,8))")
+	}
 	requireSQLRefusal(t, client, "SELECT quantile_disc(i, 0.5) FROM range(3) r(i)", "unsupported function quantile_disc")
 	response := previewVariables(t, client, pageVariables, "SELECT quantile_cont(i, CAST($rate AS DECIMAL(18,8))) FROM range(101) r(i)")
 	requireClientResponse(t, "quantile by variable", nil, response.StatusCode(), http.StatusOK, response.Body)

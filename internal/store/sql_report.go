@@ -101,6 +101,9 @@ func reportError(q string, err error) error {
 			return err
 		}
 	}
+	if strings.Contains(err.Error(), quantileFraction) {
+		return pages.QueryError(quantileFraction)
+	}
 	if match := missingAlias.FindStringSubmatch(err.Error()); match != nil && strings.Contains(q, match[1]) {
 		return pages.QueryError("Check table alias " + match[1] + " in the query")
 	}

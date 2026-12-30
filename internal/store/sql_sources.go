@@ -139,14 +139,16 @@ func (s *PageStore) cpiArgs(ctx context.Context, db sqlQueryer) ([]any, error) {
 	return []any{sql.Named(cpiSourceArg, choice.Source), sql.Named(cpiSeriesArg, inflation.SeriesID(choice.Area))}, nil
 }
 
+const quantileFraction = "quantile_cont takes a fraction from 0 to 1 with at most 8 decimals; round it with CAST(x AS DECIMAL(9,8))"
+
 // quantileMacros replace DuckDB's median and quantile_cont, which interpolate in floating point and truncate, for one
 // transaction: rolling it back drops them. Values and positions are integers scaled by 10^8, so the interpolation is
-// exact until its one half-even rounding.
+// exact until its one half-even rounding, and a fraction that this scale would shift is an error.
 const quantileMacros = `
 CREATE TEMP MACRO _sorted(v) AS list_sort(list(CAST(CAST(v AS DECIMAL(18,8)) * 100000000::HUGEINT AS HUGEINT)) FILTER (WHERE v IS NOT NULL));
 CREATE TEMP MACRO _place(q, items) AS
-	CASE WHEN q BETWEEN 0 AND 1 THEN CAST(CAST(q AS DECIMAL(9,8)) * 100000000 AS BIGINT) * (items - 1)
-	ELSE error('quantile must be between 0 and 1') END;
+	CASE WHEN TRY_CAST(q AS DOUBLE) BETWEEN 0 AND 1 AND TRY_CAST(q AS DECIMAL(9,8)) = TRY_CAST(q AS DOUBLE) THEN CAST(CAST(q AS DECIMAL(9,8)) * 100000000 AS BIGINT) * (items - 1)
+	ELSE error('` + quantileFraction + `') END;
 CREATE TEMP MACRO _interpolate(items, place) AS
 	items[place // 100000000 + 1] * (100000000 - place % 100000000)
 	+ COALESCE(items[place // 100000000 + 2] * (place % 100000000), 0);
