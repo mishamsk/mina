@@ -229,7 +229,8 @@ func checkConstruct(n sqlNode, kind string, scope reportScope, parent sqlNode) e
 var positional = regexp.MustCompile("^[0-9]+$")
 
 // checkParameter admits today and the page's values and lists by their exact name. The driver would bind any other name
-// by position, and an uncast decimal, which it carries as text, would compute wrong numbers.
+// by position, and an uncast decimal, which it carries as text, would compute wrong numbers. One value never stands where
+// a list is read.
 func checkParameter(id string, names pages.SQLNames, parent sqlNode) error {
 	name, ok := names[id]
 	switch {
@@ -241,10 +242,19 @@ func checkParameter(id string, names pages.SQLNames, parent sqlNode) error {
 		return pages.QueryError("unknown $ name; page SQL reads $today and the page's variables")
 	case name.Table():
 		return pages.QueryError("$" + id + " is a table; read it by its name, " + id)
+	case !name.List && readsList(parent, id):
+		return pages.QueryError("$" + id + " is one value; unnest and list_contains read a list")
 	case name.Type == pages.ValueDecimal && !castsToDecimal(parent):
 		return pages.QueryError("$" + id + " is a decimal; write it as CAST($" + id + " AS DECIMAL(18,8))")
 	}
 	return nil
+}
+
+// readsList reports a call that takes the parameter id as its list.
+func readsList(call sqlNode, id string) bool {
+	arguments, _ := call["children"].([]any)
+	return (call["function_name"] == "unnest" || call["function_name"] == "list_contains") &&
+		len(arguments) > 0 && arguments[0].(sqlNode)["identifier"] == id
 }
 
 func castsToDecimal(n sqlNode) bool {
