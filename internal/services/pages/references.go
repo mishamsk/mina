@@ -74,15 +74,20 @@ func (p place) path() string {
 }
 
 // reference is one entity a scope, a filter or widget configuration names: by ID, by exact name or FQN, or by an FQN
-// path matched at or under. Negated references sit under the not of a filter that picks rows of one kind. A reference
-// placed in the page's variables comes from the filter variable at index filter, wherever it is written.
+// path matched at or under. A filter's references belong to the term that reads them, several to a term that reads a list.
 type reference struct {
 	place
+	kind   referenceKind
+	id     int64
+	name   string
+	scoped bool
+	term   *filterTerm
+}
+
+// filterTerm is one leaf of a filter that picks rows of one kind, negated when it sits under not. filter is the index of
+// the filter variable it belongs to, unused in a widget's own filter.
+type filterTerm struct {
 	filter  int
-	kind    referenceKind
-	id      int64
-	name    string
-	scoped  bool
 	negated bool
 	picks   string
 }
@@ -109,7 +114,7 @@ var filterReferenceKinds = map[transactions.FilterField]referenceKind{
 func filterReferences(from place, expression transactions.FilterExpression, picks string, variables []variable) []reference {
 	var result []reference
 	for term, negated := range transactions.FilterTerms(expression) {
-		ref := reference{place: from, filter: from.index, negated: negated, picks: picks}
+		ref := reference{place: from, term: &filterTerm{filter: from.index, negated: negated, picks: picks}}
 		var parameter *transactions.FilterParameter
 		switch node := term.(type) {
 		case *transactions.FilterEntityTerm:
@@ -132,7 +137,7 @@ func filterReferences(from place, expression transactions.FilterExpression, pick
 			continue
 		}
 		if parameter != nil {
-			result = append(result, variableReferences(ref, parameter.Name, variables)...)
+			result = append(result, variableReferences(ref, parameter, variables)...)
 		} else {
 			result = append(result, ref)
 		}
@@ -140,37 +145,24 @@ func filterReferences(from place, expression transactions.FilterExpression, pick
 	return result
 }
 
-// variableReferences lists what the page writes in the value or list variable a filter term reads as ref.
-func variableReferences(ref reference, name string, variables []variable) []reference {
-	index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == name })
-	if index < 0 || variables[index].name.Value == nil {
-		return nil // today, or what a query returns when it runs
-	}
-	written := func(field string, value any) reference {
-		ref.place = place{array: inVariables, index: index, field: field}
-		switch value := value.(type) {
-		case int64:
-			ref.id = value
-		case string:
-			ref.name = value
-		}
-		return ref
-	}
+// variableReferences lists what the page writes in the value or list variable a filter term reads as ref. What a query
+// returns is known only when it runs.
+func variableReferences(ref reference, read *transactions.FilterParameter, variables []variable) []reference {
+	index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == read.Name })
 	var result []reference
-	switch value := variables[index].name.Value.(type) {
-	case []int64:
-		// One missing element makes a negated term match everything only when it is the whole list.
-		ref.negated = ref.negated && len(value) == 1
-		for element, id := range value {
-			result = append(result, written(fmt.Sprintf("values[%d]", element), id))
+	add := func(element int, id int64, name string) {
+		field := "value"
+		if read.List {
+			field = fmt.Sprintf("values[%d]", element)
 		}
-	case []string:
-		ref.negated = ref.negated && len(value) == 1
-		for element, name := range value {
-			result = append(result, written(fmt.Sprintf("values[%d]", element), name))
-		}
-	default:
-		result = append(result, written("value", value))
+		ref.place, ref.id, ref.name = place{array: inVariables, index: index, field: field}, id, name
+		result = append(result, ref)
+	}
+	for element, id := range read.IDs() {
+		add(element, id, "")
+	}
+	for element, name := range read.Texts() {
+		add(element, 0, name)
 	}
 	return result
 }
@@ -187,27 +179,18 @@ func scopeReference(scope *Scope, field string) *reference {
 	}
 }
 
-func (ref reference) canMatchAll() bool {
-	return ref.negated && (ref.scoped || ref.byID())
-}
-
 func (ref reference) byID() bool { return ref.id != 0 }
 
 // describe is the reference as a person reads it, without its ID.
 func (ref reference) describe() string {
-	var entity string
 	switch {
 	case ref.byID():
-		entity = fmt.Sprintf("a missing %s.", ref.kind)
+		return fmt.Sprintf("a missing %s.", ref.kind)
 	case ref.scoped:
-		entity = fmt.Sprintf("the missing %s group “%s”.", ref.kind, ref.name)
+		return fmt.Sprintf("the missing %s group “%s”.", ref.kind, ref.name)
 	default:
-		entity = fmt.Sprintf("the missing %s “%s”.", ref.kind, ref.name)
+		return fmt.Sprintf("the missing %s “%s”.", ref.kind, ref.name)
 	}
-	if ref.canMatchAll() {
-		entity += " This condition can match every " + ref.picks + "."
-	}
-	return entity
 }
 
 // references lists the page scope, the filter variables, then each widget's binding and configuration.
@@ -248,19 +231,34 @@ func ledgerIDs(named []reference) LedgerIDs {
 	return ids
 }
 
+// problems checks every reference. A term whose every path or ID is missing matches nothing, so under not it matches
+// everything. A missing exact name fails the filter instead.
 func (r References) problems(named []reference) []problem {
+	matching := make(map[*filterTerm]bool)
+	for _, ref := range named {
+		if _, ok := r.check(ref); ok {
+			matching[ref.term] = true
+		}
+	}
 	var result []problem
 	for _, ref := range named {
 		message, ok := r.check(ref)
 		if ok {
 			continue
 		}
-		issue := problem{place: ref.place, message: message, reference: ref.describe(), filters: []int{ref.filter}}
+		issue := problem{place: ref.place, message: message, reference: ref.describe()}
+		if term := ref.term; term != nil {
+			issue.filters = []int{term.filter}
+			if term.negated && !matching[term] && (ref.scoped || ref.byID()) {
+				issue.message += "; under not, the filter can match every row"
+				issue.reference += " This condition can match every " + term.picks + "."
+			}
+		}
 		same := slices.IndexFunc(result, func(known problem) bool {
 			return known.place == issue.place && known.message == issue.message && known.reference == issue.reference
 		})
 		if same >= 0 {
-			result[same].filters = append(result[same].filters, ref.filter)
+			result[same].filters = append(result[same].filters, issue.filters...)
 			continue
 		}
 		result = append(result, issue)
@@ -379,9 +377,6 @@ func (r References) check(ref reference) (string, bool) {
 			}
 		}
 		message = fmt.Sprintf("%s %q is not active", ref.kind, ref.name)
-	}
-	if ref.canMatchAll() {
-		message += "; under not, the filter can match every row"
 	}
 	return message, false
 }

@@ -366,7 +366,8 @@ func TestPageKeepsTheReferencesOfItsFilterVariables(t *testing.T) {
 			{"id":"meals","kind":"filter","label":"Meals","expression":"category:\"Food:Restaurants\" and not tag:\"Home\""},
 			{"id":"food","kind":"value","label":"Food","type":"text","value":"Food"},
 			{"id":"eaten","kind":"filter","label":"Eaten","over":"records","expression":"category:$(food)"},
-			{"id":"rest","kind":"filter","label":"Rest","over":"records","expression":"not category:$(food)"}],
+			{"id":"rest","kind":"filter","label":"Rest","over":"records","expression":"not category:$(food) and not record:$(dinner)"},
+			{"id":"dinner","kind":"list","label":"Dinner","type":"integer","values":[{dinner.meal},{dinner.paid}]}],
 			"widgets":[
 			{"id":"eaten","kind":"sql","config":{"query":"SELECT count(*) FROM eaten","display":"table"}},
 			{"id":"rest","kind":"sql","config":{"query":"SELECT count(*) FROM rest","display":"table"}},
@@ -397,6 +398,8 @@ func TestPageKeepsTheReferencesOfItsFilterVariables(t *testing.T) {
 		{WidgetId: "meals", Field: "variables[5].expression", Message: `category "Food:Restaurants" is not active`, Reference: "the missing category “Food:Restaurants”."},
 		{WidgetId: "eaten", Field: "variables[6].value", Message: `category path "Food" has no active category at or under it`, Reference: "the missing category group “Food”."},
 		{WidgetId: "rest", Field: "variables[6].value", Message: `category path "Food" has no active category at or under it` + whole, Reference: "the missing category group “Food”. This condition can match every record."},
+		{WidgetId: "rest", Field: "variables[9].values[0]", Message: l.expand("record #{dinner.meal} does not exist") + whole, Reference: "a missing record. This condition can match every record."},
+		{WidgetId: "rest", Field: "variables[9].values[1]", Message: l.expand("record #{dinner.paid} does not exist") + whole, Reference: "a missing record. This condition can match every record."},
 	}
 	if notices := getPage(t, l.client, "custom_report", nil).Notices; !reflect.DeepEqual(notices, want) {
 		t.Errorf("notices = %+v, want %+v", notices, want)
