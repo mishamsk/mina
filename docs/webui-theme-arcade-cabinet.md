@@ -136,6 +136,8 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Charts: flat fills in series colors with square corners, a 4px gap inside a group, a 1px ink grid at 30% and no axis lines; the active band fills `--band`. Legend swatches are 12px squares with a 1px ink outline.
 - Chart value labels are ink, and white inside ink-form fills. They stand upright down to 13px from bar to bar.
 - A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
+- Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding.
+- Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.
 - `AmountText`: IBM Plex Mono, tabular; color per domain color rules; in transaction lines wrapped as an amount chip (white fill, ink text for all classes).
 - `FqnPath`: de-emphasized ancestors + emphasized leaf in mono; dense-cell leaf-chip variant per webui-design display rules.
 - `AccountDisplayLabel`: effective label in mono with a flat full-FQN tooltip. Link mode (transaction detail record account cells): rest state matches the non-interactive label; hover underlines with no fill (fill stays filter vocabulary); no press-in; standard focus ring.

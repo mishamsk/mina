@@ -1675,7 +1675,7 @@ export type PageFilterVariable = {
     over?: 'transactions' | 'records';
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -1731,7 +1731,7 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
  */
 export type PageWidgetTitle = string;
 
@@ -1754,6 +1754,11 @@ export type PageWidgetFill = boolean;
  * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControls = PageWidgetId;
+
+/**
+ * The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+ */
+export type PageWidgetGroup = PageWidgetId;
 
 /**
  * Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
@@ -1926,6 +1931,7 @@ export type SqlPageWidget = {
     width?: PageWidgetWidth;
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
     config: SqlWidgetConfig;
 };
 
@@ -1938,6 +1944,7 @@ export type MarkdownPageWidget = {
     width?: PageWidgetWidth;
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
     config: MarkdownWidgetConfig;
 };
 
@@ -1946,6 +1953,25 @@ export type MarkdownWidgetConfig = {
      * Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
      */
     text: string;
+};
+
+/**
+ * One titled card holding the `markdown` and `sql` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+ */
+export type GroupPageWidget = {
+    id: PageWidgetId;
+    kind: 'group';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: GroupWidgetConfig;
+};
+
+export type GroupWidgetConfig = {
+    /**
+     * How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
+     */
+    split?: Array<number>;
 };
 
 /**
@@ -3305,6 +3331,11 @@ export type LoginRequestWritable = {
  * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControlsWritable = PageWidgetId;
+
+/**
+ * The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+ */
+export type PageWidgetGroupWritable = PageWidgetId;
 
 /**
  * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.

@@ -85,3 +85,25 @@ func requireRejections(t *testing.T, client *apptest.Client, id string, rejectio
 		})
 	}
 }
+
+func TestPageGroups(t *testing.T) {
+	client := apptest.New(t)
+	const definition = `{"id":"custom_groups","title":"Groups","widgets":[` +
+		`{"id":"chart","kind":"sql","width":"narrow","group":"card","config":{"query":"SELECT 1 AS spent","display":"table"}},` +
+		`{"id":"card","kind":"group","title":"Travel","width":"wide","config":{"split":[1,3]}},` +
+		`{"id":"note","kind":"markdown","group":"card","config":{"text":"Mostly flights."}}]}`
+	putPage(t, client, "custom_groups", definition)
+	requireDefinition(t, "groups", getPage(t, client, "custom_groups", nil).Definition, definition)
+	with := func(old, new string) string { return strings.Replace(definition, old, new, 1) }
+	requireRejections(t, client, "custom_groups", []rejection{
+		{name: "unknown group", body: with(`"group":"card"`, `"group":"cards"`), fragment: "widgets[0].group: must name a group on the page"},
+		{name: "not a group", body: with(`"group":"card"`, `"group":"note"`), fragment: "widgets[0].group: must name a group on the page"},
+		{name: "empty group", body: strings.ReplaceAll(definition, `"group":"card",`, ""), fragment: "widgets[1]: is a group no widget names"},
+		{name: "group in a group", body: with(`"title":"Travel"`, `"group":"card"`), fragment: "widgets[1].group: is not supported by group"},
+		{name: "kind without a flat form", body: with(`"kind":"markdown","group":"card","config":{"text":"Mostly flights."}`, `"kind":"balances","group":"card","config":{}`), fragment: "widgets[2].group: is not supported by balances"},
+		{name: "one column", body: with(`[1,3]`, `[1]`), fragment: "widgets[1].config.split: must hold two to four columns"},
+		{name: "five columns", body: with(`[1,3]`, `[1,1,1,1,1]`), fragment: "widgets[1].config.split: must hold two to four columns"},
+		{name: "no share", body: with(`[1,3]`, `[1,0]`), fragment: "widgets[1].config.split[1]: must be a positive integer"},
+		{name: "text share", body: with(`[1,3]`, `["1",3]`), fragment: "widgets[1].config.split[0]: must be a positive integer"},
+	})
+}

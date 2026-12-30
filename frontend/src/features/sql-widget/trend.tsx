@@ -57,7 +57,7 @@ export const Trend = ({
   }));
   const lastTickOverhang = chartTextWidth(points.at(-1)?.period ?? "") / 2;
   return (
-    <div className="p-4">
+    <>
       <ChartLegend
         entries={series.map(({ dash, key, name, slot }) => ({
           key,
@@ -123,12 +123,13 @@ export const Trend = ({
               stroke={"var(--color-" + key + ")"}
               strokeWidth={2}
               strokeDasharray={dash}
+              dot={{ strokeDasharray: "none" }}
               isAnimationActive={false}
               connectNulls={false}
             />
           ))}
         </LineChart>
       </ChartContainer>
-    </div>
+    </>
   );
 };

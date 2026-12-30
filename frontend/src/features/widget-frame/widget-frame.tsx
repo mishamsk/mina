@@ -19,9 +19,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * A hosted widget's heading and add button switches and its title, `verbatimTitle` when the household wrote it; outside a
- * host both show under the kind's heading.
+ * host both show under the kind's heading. A `grouped` widget draws flat inside its group's card.
  */
 export const WidgetSwitchesContext = createContext<{
+  readonly grouped?: boolean;
   readonly showAdd: boolean;
   readonly showHeader: boolean;
   readonly title?: string;
@@ -46,23 +47,45 @@ export const PageCommandsContext = createContext<
 >(undefined);
 
 const headingClassName = {
-  section:
-    "font-heading text-base font-bold wrap-anywhere text-[var(--frame-foreground)]",
-  table:
-    "font-heading text-sm font-semibold wrap-anywhere text-[var(--frame-foreground)]",
+  section: "font-heading text-base font-bold wrap-anywhere",
+  table: "font-heading text-sm font-semibold wrap-anywhere",
+};
+const groupedHeadingClassName = "font-mono text-sm font-semibold wrap-anywhere";
+
+/** The card that holds a widget's result. Inside a group the group draws the one card and this one is flat. */
+export const WidgetCard = ({
+  className,
+  padded = true,
+  ...card
+}: ComponentProps<"div"> & { readonly padded?: boolean }) => {
+  const { grouped } = useContext(WidgetSwitchesContext);
+  return (
+    <div
+      className={cn(
+        "min-w-0",
+        !grouped &&
+          "bg-card text-card-foreground border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]",
+        !grouped && padded && "p-4",
+        className,
+      )}
+      {...card}
+    />
+  );
 };
 
 /**
- * Draws a widget's `h2`, the links or status beside it, and its add button, each hidden by the host's switches. The
- * heading is the widget's title, else the kind's own, and its text names the section even while hidden; without either
- * there is no heading, so no links or status beside it and no section name. A widget whose heading sits inside its
- * content, such as a label in a card, passes a function as children and places the heading it receives. A title the
- * household wrote and a `heading` built from an entity keep their case; text Mina supplies is uppercase. The add action
- * is also the page's create command, and the widget's controls join the compact Controls sheet under its heading text.
+ * Draws a widget's `h2`, or `h3` inside a group, the links or status beside it, and its add button, each hidden by the
+ * host's switches. The heading is the widget's title, else the kind's own, and its text names the section even while
+ * hidden; without either there is no heading, so no links or status beside it and no section name. A widget whose
+ * heading sits inside its content, such as a label in a card, passes a function as children and places the heading it
+ * receives. A title the household wrote and a `heading` built from an entity keep their case; text Mina supplies is
+ * uppercase. The add action is also the page's create command, and the widget's controls join the compact Controls
+ * sheet under its heading text.
  */
 export const WidgetFrame = ({
   add,
   children,
+  className,
   description,
   heading,
   title,
@@ -88,6 +111,7 @@ export const WidgetFrame = ({
   readonly variant?: keyof typeof headingClassName;
 }) => {
   const {
+    grouped = false,
     showAdd,
     showHeader,
     title: configured,
@@ -119,18 +143,22 @@ export const WidgetFrame = ({
     };
   }, [hasAdd, name, setCommands, widgetId]);
 
+  const Heading = grouped ? "h3" : "h2";
   const headingElement =
     showHeader && name !== undefined ? (
-      <h2
+      <Heading
         id={headingId}
         className={
           inline
             ? "min-w-0 wrap-anywhere"
-            : cn(headingClassName[variant], !ownCase && "uppercase")
+            : cn(
+                grouped ? groupedHeadingClassName : headingClassName[variant],
+                !ownCase && "uppercase",
+              )
         }
       >
         {configured ?? heading ?? title}
-      </h2>
+      </Heading>
     ) : null;
   const button = add ? (
     <Button
@@ -158,6 +186,7 @@ export const WidgetFrame = ({
   return (
     <section
       {...section}
+      className={cn(className, grouped && "gap-2")}
       aria-label={headingElement && !inline ? undefined : name}
       aria-labelledby={headingElement && !inline ? headingId : undefined}
     >
@@ -166,6 +195,7 @@ export const WidgetFrame = ({
           className={cn(
             "flex flex-wrap justify-between gap-3",
             variant === "table" ? "items-end" : "items-center",
+            !grouped && "text-[var(--frame-foreground)]",
           )}
         >
           {headingElement && description ? (

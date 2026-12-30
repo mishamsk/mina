@@ -8033,6 +8033,7 @@ components:
         - $ref: "#/components/schemas/SQLPageWidget"
         - $ref: "#/components/schemas/MarkdownPageWidget"
         - $ref: "#/components/schemas/DividerPageWidget"
+        - $ref: "#/components/schemas/GroupPageWidget"
         - $ref: "#/components/schemas/ControlsPageWidget"
         - $ref: "#/components/schemas/PeriodControlPageWidget"
     PageScope:
@@ -8149,7 +8150,7 @@ components:
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -8163,6 +8164,10 @@ components:
       allOf:
         - $ref: "#/components/schemas/PageWidgetID"
       description: The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
+    PageWidgetGroup:
+      allOf:
+        - $ref: "#/components/schemas/PageWidgetID"
+      description: The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
     ControlsPageWidget:
       type: object
       additionalProperties: false
@@ -8448,6 +8453,8 @@ components:
           $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
         config:
           $ref: "#/components/schemas/SQLWidgetConfig"
     MarkdownPageWidget:
@@ -8472,6 +8479,8 @@ components:
           $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
         config:
           $ref: "#/components/schemas/MarkdownWidgetConfig"
     MarkdownWidgetConfig:
@@ -8483,6 +8492,40 @@ components:
           type: string
           minLength: 1
           description: Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+    GroupPageWidget:
+      type: object
+      additionalProperties: false
+      description: One titled card holding the `markdown` and `sql` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - group
+          x-enum-varnames: [GroupPageWidgetKindGroup]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/GroupWidgetConfig"
+    GroupWidgetConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        split:
+          type: array
+          description: How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
+          minItems: 2
+          maxItems: 4
+          items: {type: integer, format: int64, minimum: 1}
     DividerPageWidget:
       type: object
       additionalProperties: false

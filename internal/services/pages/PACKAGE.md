@@ -16,6 +16,7 @@
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.
+- A `group` widget holds only its columns' shares; `markdown` and `sql` widgets name it in `group`. Every named group exists and every group is named.
 - Profiles give the shell each readable page's scope, editor and URL inputs. The page scope wins over a widget reading the same URL key. The shell checks a prepared write's profile before storage.
 - A rejected stored document, including an override, is absent from both catalogs and counts as missing for shell references. Reading it directly returns a server error with the decoder diagnostic. Full validation reports the row. Default views, replacement and deletion remain available.
 - The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.
@@ -43,7 +44,8 @@
 | `controls`, `period_control` | Heading and `area` | None |
 | `divider` | None | None |
 | `flow_report` | Heading and `reads` | None or follow the page's Category or Tag |
-| `balances`, `markdown`, `month_pulse`, `sql` | Heading | None |
+| `balances`, `group`, `month_pulse` | Heading | None |
+| `markdown`, `sql` | Heading and `group` | None |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.

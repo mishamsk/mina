@@ -37,7 +37,7 @@ export const ShareStrip = ({
   const holder = useRef<HTMLUListElement>(null);
   const width = useElementSize(holder)?.width ?? 0;
   return (
-    <div className="p-4 font-mono text-xs">
+    <div className="font-mono text-xs">
       <div className="flex h-8" aria-hidden="true">
         {entries.map(({ exact, key, light, name, percent, share, slot }) => (
           <Tooltip key={key} asChild label={`${name} · ${exact}`}>

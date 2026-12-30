@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type {
   PageRoleTarget,
   PageScopeEntityKind,
@@ -29,6 +31,8 @@ export type ResolvedScope =
 
 /** Everything a widget receives. */
 export interface WidgetProps<TConfig> {
+  /** A group's widgets, laid out by the host; no other kind receives any. */
+  readonly children?: ReactNode;
   readonly config: TConfig;
   readonly pageRead: PageRead;
   /** The declared binding: `shell` inherits the page scope, `fixed` names its own entity; a bound widget never widens without its entity. */

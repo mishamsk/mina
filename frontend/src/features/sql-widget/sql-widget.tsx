@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { SqlWidgetConfig } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { WidgetFrame } from "@/features/widget-frame";
+import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
 import {
@@ -49,7 +49,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
           role="status"
           // It takes only the room the title leaves, so it never wraps under it.
           className={cn(
-            "min-w-0 flex-1 basis-0 truncate text-right text-xs text-[var(--frame-foreground)]",
+            "min-w-0 flex-1 basis-0 truncate text-right text-xs",
             !(loading && result) && "invisible",
           )}
         >
@@ -72,13 +72,13 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
         />
       )}
       {(result || !error) && (
-        <div className="bg-card min-w-0 border-2 border-[var(--border-ink)] shadow-[var(--shadow-pixel)]">
+        <WidgetCard padded={result?.display !== "table"}>
           {result ? (
             <>
               {result.display === "table" ? (
                 <ReportTable result={result} formats={config.formats} />
               ) : result.rows.length === 0 ? (
-                <p className="p-4">No rows returned.</p>
+                <p>No rows returned.</p>
               ) : result.display === "trend" ? (
                 <Trend result={result} formats={config.formats} />
               ) : (
@@ -86,9 +86,9 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
               )}
             </>
           ) : result === null && !loading ? (
-            <p className="p-4">This widget is no longer on the page.</p>
+            <p>This widget is no longer on the page.</p>
           ) : (
-            <div role="status" className="space-y-4 p-4">
+            <div role="status" className="space-y-4">
               <span className="sr-only">Loading report</span>
               {config.display === "table" ? (
                 <>
@@ -110,7 +110,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
               )}
             </div>
           )}
-        </div>
+        </WidgetCard>
       )}
     </WidgetFrame>
   );

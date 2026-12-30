@@ -524,7 +524,7 @@ export const Bars = ({
     );
   }
   return (
-    <div className="p-4">
+    <>
       {series.length > 1 && (
         <ChartLegend
           entries={series.map(({ key, light, name, slot }) => ({
@@ -542,6 +542,6 @@ export const Bars = ({
       >
         <BarPlot model={model} sideways={sideways} />
       </ChartContainer>
-    </div>
+    </>
   );
 };

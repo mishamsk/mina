@@ -361,6 +361,42 @@ test("a saved bar chart names its series and carries a value on each bar", async
   await deletePage(page, id);
 });
 
+test("a group card holds a chart above its note", async ({ page }) => {
+  const id = "custom_e2e_group";
+  await putPage(page, {
+    id,
+    title: "Travel",
+    widgets: [
+      { id: "travel", kind: "group", title: "Where it went", config: {} },
+      {
+        id: "years",
+        kind: "sql",
+        title: "By year",
+        group: "travel",
+        config: {
+          display: "bar",
+          query: 'SELECT 2025 AS "Year", 9800 AS "Spent"',
+        },
+      },
+      { id: "after", kind: "markdown", config: { text: "Outside the card." } },
+      {
+        id: "note",
+        kind: "markdown",
+        group: "travel",
+        config: { text: "Mostly flights." },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const card = page.getByRole("region", { name: "Where it went" });
+  await expect(
+    card.getByRole("region", { name: "By year" }).getByRole("application"),
+  ).toBeVisible();
+  await expect(card).toContainText(/By year.*Mostly flights\.$/s);
+  await expect(page.getByText("Outside the card.")).toBeVisible();
+  await deletePage(page, id);
+});
+
 test("a saved report reads its page's variables and follows a change to one", async ({
   page,
 }) => {

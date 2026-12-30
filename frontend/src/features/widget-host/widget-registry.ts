@@ -10,7 +10,11 @@ import {
 } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
-import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
+import {
+  DividerWidget,
+  GroupWidget,
+  MarkdownWidget,
+} from "@/features/layout-widgets";
 import { listParamNames, TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
@@ -68,6 +72,7 @@ export const widgetRegistry: WidgetRegistry = {
   controls: { render: ControlsWidget },
   divider: { render: DividerWidget },
   flow_report: { render: FlowReportWidget },
+  group: { render: GroupWidget },
   markdown: { render: MarkdownWidget },
   month_pulse: { render: MonthPulseWidget },
   member_list: { render: MemberListWidget, address: list(referenceParamNames) },

@@ -147,6 +147,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := checkPeriods(page); err != nil {
 		return decodedPage{}, err
 	}
+	if err := checkGroups(page.Definition); err != nil {
+		return decodedPage{}, err
+	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
 		return decodedPage{}, invalid("primary_widget", "must name a widget on the page")
 	}
@@ -209,7 +212,7 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 	if err != nil {
 		return err
 	}
-	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "reads", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "group", "reads", "scope", "config"); err != nil {
 		return err
 	}
 	id, err := widget.text("id", true)
@@ -342,6 +345,26 @@ func checkPeriods(page decodedPage) error {
 	return nil
 }
 
+// checkGroups places every grouped widget in a group of the page and leaves no group empty.
+func checkGroups(page Definition) error {
+	filled := map[string]bool{}
+	for index, widget := range page.Widgets {
+		if widget.Group == nil {
+			continue
+		}
+		if !slices.ContainsFunc(page.Widgets, func(target Widget) bool { return target.ID == *widget.Group && target.Kind == groupKind }) {
+			return invalid(fmt.Sprintf("widgets[%d].group", index), "must name a group on the page")
+		}
+		filled[*widget.Group] = true
+	}
+	for index, widget := range page.Widgets {
+		if widget.Kind == groupKind && !filled[widget.ID] {
+			return invalid(fmt.Sprintf("widgets[%d]", index), "is a group no widget names")
+		}
+	}
+	return nil
+}
+
 // decodeSwitches checks the optional envelope fields against the resolved kind.
 func decodeSwitches(widget object, kind string, spec resolvedKind, width *string) (Widget, error) {
 	var decoded Widget
@@ -388,6 +411,12 @@ func decodeSwitches(widget object, kind string, spec resolvedKind, width *string
 	}
 	if decoded.Controls != nil && !spec.takes("controls") {
 		return Widget{}, invalid(widget.field("controls"), spec.label+" has no search and filter row")
+	}
+	if decoded.Group, err = widget.text("group", false); err != nil {
+		return Widget{}, err
+	}
+	if decoded.Group != nil && !spec.takes("group") {
+		return Widget{}, invalid(widget.field("group"), "is not supported by "+spec.label)
 	}
 	reads, present, err := widget.optionalObject("reads")
 	if err != nil {

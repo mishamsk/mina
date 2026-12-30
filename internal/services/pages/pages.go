@@ -76,6 +76,7 @@ type Widget struct {
 	ShowAdd    *bool           `json:"show_add,omitempty"`
 	Fill       *bool           `json:"fill,omitempty"`
 	Controls   *string         `json:"controls,omitempty"`
+	Group      *string         `json:"group,omitempty"`
 	Reads      *Reads          `json:"reads,omitempty"`
 	Scope      *Scope          `json:"scope,omitempty"`
 	Config     json.RawMessage `json:"config"`

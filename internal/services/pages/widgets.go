@@ -42,6 +42,9 @@ type widgetKind struct {
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
 const controlsKind = "controls"
 
+// groupKind is a card that holds the widgets naming it in their group field.
+const groupKind = "group"
+
 // widgetConfig is a decoded configuration; references lists the stored entities it names.
 type widgetConfig interface {
 	references() []reference
@@ -50,6 +53,7 @@ type widgetConfig interface {
 var (
 	transactionBindings = []string{entityAccount, entityCategory, entityTag, entityMember}
 	headingFields       = []string{"title", "show_header"}
+	groupedFields       = slices.Concat(headingFields, []string{"group"})
 	tableFields         = slices.Concat(headingFields, []string{"fill", "controls"})
 )
 
@@ -88,15 +92,16 @@ var widgetKinds = map[string]*widgetKind{
 	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
 	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
 	"divider":        {decode: decodeEmptyConfig},
+	groupKind:        {decode: decodeGroupConfig, takes: headingFields},
 	"flow_report": {
 		decode: decodeFlowReportConfig, takes: slices.Concat(headingFields, []string{"reads"}),
 		inherits:  []string{entityCategory, entityTag},
 		fixedHint: "fix its selection with its include and exclude Category and Tag selectors",
 	},
 	"balances":    {decode: decodeEmptyConfig, takes: headingFields},
-	"markdown":    {decode: decodeMarkdownConfig, takes: headingFields},
+	"markdown":    {decode: decodeMarkdownConfig, takes: groupedFields},
 	"month_pulse": {decode: decodeEmptyConfig, takes: headingFields},
-	"sql":         {decode: decodeSQLConfig, takes: headingFields},
+	"sql":         {decode: decodeSQLConfig, takes: groupedFields},
 }
 
 type emptyConfig struct{}
@@ -105,6 +110,30 @@ func (emptyConfig) references() []reference { return nil }
 
 func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
+}
+
+// decodeGroupConfig reads split, the shares of a group's columns.
+func decodeGroupConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+	if err := config.only("split"); err != nil {
+		return nil, err
+	}
+	if _, written := config.values["split"]; !written {
+		return emptyConfig{}, nil
+	}
+	columns, err := config.array("split")
+	if err != nil {
+		return nil, err
+	}
+	if len(columns) < 2 || len(columns) > 4 {
+		return nil, invalid(config.field("split"), "must hold two to four columns")
+	}
+	for index, column := range columns {
+		number, _ := column.(json.Number)
+		if share, err := number.Int64(); err != nil || share < 1 {
+			return nil, invalid(config.field(fmt.Sprintf("split[%d]", index)), "must be a positive integer")
+		}
+	}
+	return emptyConfig{}, nil
 }
 
 // decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.

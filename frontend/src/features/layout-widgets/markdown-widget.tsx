@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import type { MarkdownWidgetConfig } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
-import { WidgetFrame } from "@/features/widget-frame";
+import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
 import { isInAppPath } from "@/utils/link";
 
@@ -87,11 +87,13 @@ export const MarkdownWidget = ({
   widgetId,
 }: WidgetProps<MarkdownWidgetConfig>) => (
   <WidgetFrame className="flex min-w-0 flex-col gap-3">
-    <Markdown
-      options={options(`markdown-${widgetId}-`)}
-      className="markdown-text bg-card text-card-foreground min-w-0 border-2 border-[var(--border-ink)] p-4 shadow-[var(--shadow-pixel)]"
-    >
-      {config.text}
-    </Markdown>
+    <WidgetCard>
+      <Markdown
+        options={options(`markdown-${widgetId}-`)}
+        className="markdown-text"
+      >
+        {config.text}
+      </Markdown>
+    </WidgetCard>
   </WidgetFrame>
 );

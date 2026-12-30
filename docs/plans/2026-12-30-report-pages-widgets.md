@@ -301,10 +301,10 @@ Add `bar` with its settings, the display check and the totals and shares of [Cha
 
 Add the `group` kind, `split`, and `group` on Markdown and SQL widgets. The host draws a group as one card and lays its widgets out inside it with the page's own row rule, flat and under their own smaller titles.
 
-- [ ] A save refuses an unknown or non-group id, an empty group, a group inside a group and a kind a group does not hold, each by field.
-- [ ] Inside a group a narrow and a wide widget share a row 2:3, or by `split`, and stack when the card is too narrow. A full widget takes its own row.
-- [ ] A widget's notices, errors and Retry work inside a group as outside. One frontend e2e test shows a chart above its note in one card.
-- [ ] Commit as `feat(pages): group card`.
+- [x] A save refuses an unknown or non-group id, an empty group, a group inside a group and a kind a group does not hold, each by field.
+- [x] Inside a group a narrow and a wide widget share a row 2:3, or by `split`, and stack when the card is too narrow. A full widget takes its own row.
+- [x] A widget's notices, errors and Retry work inside a group as outside. One frontend e2e test shows a chart above its note in one card.
+- [x] Commit as `feat(pages): group card`.
 
 ### Task 4: Print
 
