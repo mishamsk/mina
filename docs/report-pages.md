@@ -32,7 +32,7 @@ A page declares named variables once, and its filters and SQL read them by name.
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
 
 - A query's list reads like any other list, `$(name)` in a filter and `$name` in SQL.
-- A list means different things in the two: in a filter each text also matches everything under that path, in SQL it is only the text.
+- A text means different things in the two: on `account`, `category`, `tag` or `recurring_definition` in a filter it is a path that also matches everything under it, on `member` an exact name, and in SQL only the text.
 
 ## Names in Page SQL
 
@@ -67,8 +67,8 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 ## Reserved Tables
 
 - `records` has one row per record of an active transaction. Expected, cancelled and deleted transactions are never in it.
-- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `sum(net_spend)` is what a flow report shows. Net flow is `sum(net_income) - sum(net_spend)`, with each sum in `coalesce(…, 0)`.
-- Each is NULL when the record's role does not count or it has no stored USD amount. Unconverted records are those with `amount_usd IS NULL`.
+- `net_spend` and `net_income` are the record's [contribution](accounting-semantics.md#contributions), so `coalesce(sum(net_spend), 0)` is what a flow report shows. Net flow is `coalesce(sum(net_income), 0) - coalesce(sum(net_spend), 0)`: a sum over no contribution is NULL.
+- Each is NULL when the record's role does not count or it has no stored USD amount. A flow report's unconverted records are those with `amount_usd IS NULL` whose `role` is `expense`, `refund`, `income` or `clawback`, so a purchase counts once and its funding record not at all.
 - `cpi` has one row per month of the household's chosen price index, the same months, values and kinds the index read serves. It is empty when no index is chosen.
 
 | Table | Columns |
@@ -93,7 +93,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 | --- | --- | --- |
 | a value | it was worked out | whatever reads it gets that value |
 | missing | its query returned NULL for the figure, or no row | it is NULL in SQL, and a filter term on it matches nothing |
-| failed | its query broke, ran over two seconds or returned another shape, or its filter names an entity that is gone | everything that needs it fails with its message |
+| failed | its query broke, ran over two seconds or returned another shape, or its filter names an entity by an exact name that is gone or reads a value its term does not take | everything that needs it fails with its message |
 
 - A list query that returns no row is an empty list, not a missing value. A term on an empty list matches nothing and its negation everything.
 

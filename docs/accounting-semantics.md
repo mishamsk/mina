@@ -174,7 +174,7 @@ One rule says what a record adds to a sum in USD, wherever Mina sums records:
 - **Net income** adds `income` and `clawback` records with the sign reversed, so clawbacks reduce it.
 - **Net flow** is net income less net spend.
 - A record of any other role adds to none of them.
-- A record without a stored USD amount contributes nothing. A report counts it as unconverted.
+- A record without a stored USD amount contributes nothing. A report counts it as unconverted when its role would have added to the report, so a purchase counts once, not again for its funding record.
 
 ## Transaction Shapes
 
