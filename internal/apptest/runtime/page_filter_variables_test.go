@@ -360,7 +360,9 @@ func TestPageKeepsTheReferencesOfItsFilterVariables(t *testing.T) {
 		return l.expand(`{"id":"custom_report","title":"Report","variables":[
 			{"id":"paths","kind":"list","label":"Paths","type":"text","values":["Household","` + housing + `"]},
 			{"id":"picked","kind":"value","label":"Picked","type":"integer","value":{dinner.meal}},
-			{"id":"goods","kind":"filter","label":"Goods","over":"records","expression":"category:$(paths) or not record:$(picked)"},
+			{"id":"goods","kind":"filter","label":"Goods","over":"records","expression":"category:$(paths) or not record:$(picked) or not record:$(only) or not record:$(several)"},
+			{"id":"only","kind":"list","label":"Only","type":"integer","values":[{dinner.paid}]},
+			{"id":"several","kind":"list","label":"Several","type":"integer","values":[{dinner.lent},{shop.food}]},
 			{"id":"meals","kind":"filter","label":"Meals","expression":"category:\"Food:Restaurants\" and not tag:\"Home\""}],
 			"widgets":[
 			{"id":"sums","kind":"sql","config":{"query":"SELECT count(*) FROM goods","display":"table"}},
@@ -380,11 +382,13 @@ func TestPageKeepsTheReferencesOfItsFilterVariables(t *testing.T) {
 	requireClientResponse(t, "delete", err, deleted.StatusCode(), http.StatusNoContent, deleted.Body)
 	moved, err := l.client.REST().RestructureCategoriesWithResponse(t.Context(), httpclient.RestructureRequest{FromFqn: "Food", ToFqn: "Eating"})
 	requireClientResponse(t, "move", err, moved.StatusCode(), http.StatusOK, moved.Body)
-	recordMessage := l.expand("record #{dinner.meal} does not exist; under not, the filter can match every row")
+	const whole = "; under not, the filter can match every row"
 	want := []httpclient.PageNotice{
 		{WidgetId: "sums", Field: "variables[0].values[1]", Message: `category path "Food" has no active category at or under it`, Reference: "the missing category group “Food”."},
-		{WidgetId: "sums", Field: "variables[1].value", Message: recordMessage, Reference: "a missing record. This condition can match every record."},
-		{WidgetId: "meals", Field: "variables[3].expression", Message: `category "Food:Restaurants" is not active`, Reference: "the missing category “Food:Restaurants”."},
+		{WidgetId: "sums", Field: "variables[1].value", Message: l.expand("record #{dinner.meal} does not exist") + whole, Reference: "a missing record. This condition can match every record."},
+		{WidgetId: "sums", Field: "variables[3].values[0]", Message: l.expand("record #{dinner.paid} does not exist") + whole, Reference: "a missing record. This condition can match every record."},
+		{WidgetId: "sums", Field: "variables[4].values[0]", Message: l.expand("record #{dinner.lent} does not exist"), Reference: "a missing record."},
+		{WidgetId: "meals", Field: "variables[5].expression", Message: `category "Food:Restaurants" is not active`, Reference: "the missing category “Food:Restaurants”."},
 	}
 	if notices := getPage(t, l.client, "custom_report", nil).Notices; !reflect.DeepEqual(notices, want) {
 		t.Errorf("notices = %+v, want %+v", notices, want)
@@ -394,5 +398,5 @@ func TestPageKeepsTheReferencesOfItsFilterVariables(t *testing.T) {
 	}
 	failed, err := l.client.REST().GetSQLWidgetDataWithResponse(t.Context(), "custom_report", "meals", nil)
 	requireNoTransportError(t, "read meals", err)
-	requireRequestError(t, "missing exact name", failed.StatusCode(), failed.Body, http.StatusBadRequest, "invalid_request", "variables[3].expression: transaction filters reference missing or inactive resource")
+	requireRequestError(t, "missing exact name", failed.StatusCode(), failed.Body, http.StatusBadRequest, "invalid_request", "variables[5].expression: transaction filters reference missing or inactive resource")
 }

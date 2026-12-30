@@ -156,13 +156,13 @@ func variableReferences(ref reference, name string, variables []variable) []refe
 	var result []reference
 	switch value := variables[index].name.Value.(type) {
 	case []int64:
-		// One missing element of a list never makes a negated term match everything.
-		ref.negated = false
+		// One missing element makes a negated term match everything only when it is the whole list.
+		ref.negated = ref.negated && len(value) == 1
 		for element, id := range value {
 			result = append(result, written(fmt.Sprintf("values[%d]", element), id))
 		}
 	case []string:
-		ref.negated = false
+		ref.negated = ref.negated && len(value) == 1
 		for element, name := range value {
 			result = append(result, written(fmt.Sprintf("values[%d]", element), name))
 		}
