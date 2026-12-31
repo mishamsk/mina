@@ -107,7 +107,7 @@ func (t ValueType) decode(field string, value any) (any, error) {
 
 // SQLName is what one name means in page SQL. A value or a list is read as $name: Value holds a values.CivilDate, int64,
 // values.Decimal or string by Type, or an []int64 or []string for a list. A Filter, or the Row of figures a query
-// returned, is read as the table name instead. What a query returns is filled in as a read reaches it.
+// returned, sorted by name, is read as the table name instead. What a query returns is filled in as a read reaches it.
 type SQLName struct {
 	List   bool
 	Type   ValueType
@@ -430,20 +430,25 @@ func decodeQueryVariable(fields object) (variable, error) {
 	return decoded, nil
 }
 
-// filled holds what a query variable's SQL returned: the elements of its list, or its one row of figures.
+// filled holds what a query variable's SQL returned: the elements of its list, or its one row of figures. The declared
+// type is checked on each value, because a column without one can come back as any type.
 func (n SQLName) filled(result SQLResult) (SQLName, error) {
 	returned := make([]string, len(result.Columns))
 	for index, column := range result.Columns {
 		returned[index] = column.Name + " " + column.Type
 	}
 	if n.List {
-		if len(result.Columns) != 1 || result.Columns[0].Type != string(n.Type) {
-			return n, QueryError(fmt.Sprintf("must return one column of type %s for its list; it returned %s", n.Type, strings.Join(returned, ", ")))
+		mismatch := QueryError(fmt.Sprintf("must return one column of type %s for its list; it returned %s", n.Type, strings.Join(returned, ", ")))
+		if len(result.Columns) != 1 {
+			return n, mismatch
 		}
 		elements := make([]any, len(result.Rows))
 		for index, row := range result.Rows {
 			if row[0] == nil {
 				return n, QueryError("returned NULL in its list; leave NULL out in the query")
+			}
+			if result.Columns[0].Type != string(n.Type) {
+				return n, mismatch
 			}
 			elements[index] = row[0]
 		}
@@ -454,9 +459,10 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 	for index, figure := range n.Row {
 		declared[index] = figure.Name + " " + string(figure.Type)
 	}
-	slices.Sort(declared)
-	if !slices.Equal(declared, slices.Sorted(slices.Values(returned))) {
-		return n, QueryError(fmt.Sprintf("must return exactly the declared columns %s; it returned %s", strings.Join(declared, ", "), strings.Join(returned, ", ")))
+	mismatch := QueryError(fmt.Sprintf("must return exactly the declared columns %s; it returned %s", strings.Join(declared, ", "), strings.Join(returned, ", ")))
+	byName := slices.SortedFunc(slices.Values(result.Columns), func(a, b SQLColumn) int { return strings.Compare(a.Name, b.Name) })
+	if !slices.EqualFunc(n.Row, byName, func(figure SQLFigure, column SQLColumn) bool { return figure.Name == column.Name }) {
+		return n, mismatch
 	}
 	if len(result.Rows) > 1 {
 		return n, QueryError(fmt.Sprintf("returned %d rows; a query with columns returns at most one", len(result.Rows)))
@@ -465,6 +471,9 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 	for _, row := range result.Rows {
 		for index, column := range result.Columns {
 			figure := &n.Row[slices.IndexFunc(n.Row, func(figure SQLFigure) bool { return figure.Name == column.Name })]
+			if row[index] != nil && column.Type != string(figure.Type) {
+				return n, mismatch
+			}
 			figure.Value = row[index]
 		}
 	}

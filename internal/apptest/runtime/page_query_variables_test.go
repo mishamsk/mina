@@ -74,13 +74,18 @@ func TestPageQueryVariablesMissingAndEmpty(t *testing.T) {
 	l := newFilterLedger(t)
 	variables := `[` + queryVariable("gone", `"columns":{"day":"date","size":"decimal","n":"integer","word":"text"}`, "SELECT date AS day, amount AS size, record_id AS n, memo AS word FROM records WHERE false") + `,` +
 		queryVariable("partly", `"columns":{"day":"date","n":"integer"}`, "SELECT CAST(NULL AS DATE) AS day, 7 AS n") + `,` +
-		queryVariable("empty", `"list":"text"`, "SELECT fqn FROM category WHERE false") + `,
+		queryVariable("empty", `"list":"text"`, "SELECT fqn FROM category WHERE false") + `,` +
+		queryVariable("narrowed", `"list":"text"`, "SELECT path FROM unnest($empty) AS t(path) WHERE path <> 'Food'") + `,` +
+		queryVariable("first", `"columns":{"day":"date","path":"text"}`, "SELECT NULL AS day, min(path) AS path FROM unnest($empty) AS t(path)") + `,
 		{"id":"early","kind":"filter","label":"Early","expression":"initiated<$(gone.day) or amount>$(gone.size) or memo:$(gone.word) or transaction:$(gone.n) or category:$(gone.word) or posted<$(gone.day)"},
 		{"id":"late","kind":"filter","label":"Late","expression":"not initiated<$(gone.day)"},
 		{"id":"none","kind":"filter","label":"None","expression":"category:$(empty)"},
 		{"id":"any","kind":"filter","label":"Any","expression":"not category:$(empty)"}]`
 	requireVariableRows(t, l.client, variables, "SELECT g.day, g.size, g.n, g.word, coalesce(g.size, CAST(1 AS DECIMAL(18,8))), p.day, p.n FROM gone g, partly p", "NULL NULL NULL NULL 1.00000000 NULL 7")
 	requireVariableRows(t, l.client, variables, "SELECT (SELECT count(*) FROM early), (SELECT count(*) FROM late), (SELECT count(*) FROM none), (SELECT count(*) FROM \"any\"), list_contains($empty, 'Food')", "0 6 0 6 false")
+	// The database does not know the type of an empty list's elements or of a bare NULL.
+	requireVariableRows(t, l.client, variables, "SELECT path, day, list_contains($narrowed, 'Food') FROM first", "NULL NULL false")
+	requireVariableRows(t, l.client, variables, "SELECT path FROM unnest($narrowed) AS t(path)", "")
 }
 
 func TestPageQueryVariablesFailByField(t *testing.T) {
