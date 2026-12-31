@@ -310,6 +310,36 @@ func TestPageSQLReadsFilterTables(t *testing.T) {
 	requireRequestError(t, "filter input", response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", `input: \"meals\" is not a value variable`)
 }
 
+func TestPageSQLFollowsACorrectedSplit(t *testing.T) {
+	client := newSharedClient(t)
+	f := newSemanticFixture(t, client)
+	household := client.Scenario().Category("Household").CategoryId
+	line := func(categoryID int64, amount string) httpclient.CreateJournalRecordRequest {
+		return record(f.supermarket.AccountId, categoryID, "USD", amount)
+	}
+	paid := balanceRecord(f.checking.AccountId, "USD", "-120")
+	shop := createOverviewTransaction(t, client, "2026-05-04", paid, line(f.groceries.CategoryId, "80"), line(household, "40"))
+	require := func(spending, lines string) {
+		t.Helper()
+		requireSQLRows(t, client, "SELECT category, sum(net_spend) FROM records WHERE role = 'expense' GROUP BY 1 ORDER BY 1", spending)
+		requireVariableRows(t, client, `[{"id":"bought","kind":"filter","label":"Bought","over":"records","expression":"account:\"merchants:*\""}]`, "SELECT count(*) FROM bought", lines)
+	}
+	require("Food:Groceries 80.00000000 / Household 40.00000000", "2")
+
+	// The receipt says 70 for groceries, and the other line was a lunch and a lamp.
+	corrected, err := client.REST().ReplaceTransactionWithResponse(t.Context(), shop.TransactionId, &httpclient.ReplaceTransactionParams{IfMatch: shop.Etag}, httpclient.UpdateTransactionRequest{
+		InitiatedDate: shop.InitiatedDate,
+		Records: []httpclient.UpdateTransactionRequest_Records_Item{
+			apptest.ExistingTransactionRecord(shop.Records[0].RecordId, paid),
+			apptest.ExistingTransactionRecord(shop.Records[1].RecordId, line(f.groceries.CategoryId, "70")),
+			apptest.NewTransactionRecord(line(f.expense.CategoryId, "20")),
+			apptest.NewTransactionRecord(line(household, "30")),
+		},
+	})
+	requireClientResponse(t, "correct the split", err, corrected.StatusCode(), http.StatusOK, corrected.Body)
+	require("Food:Groceries 70.00000000 / Food:Restaurants 20.00000000 / Household 30.00000000", "3")
+}
+
 func TestPageFilterVariablesAreRejectedByField(t *testing.T) {
 	client := newSharedClient(t)
 	newSemanticFixture(t, client)
