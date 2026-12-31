@@ -381,10 +381,10 @@ Each pair of charts sits in a group card because a page puts every run of adjace
 
 Needs Task 8. A filter over records narrows the records the report sums, and its excluded-activity counts count the transactions that have a picked adjustment or exchange record. The report's own Tag choices stay transaction-wide and its Category choices per record.
 
-- [ ] On an invented ledger a shop split into 80 of groceries and 40 of household goods reports 80 under a groceries record filter, and the rejected sibling record does not come back through its transaction.
-- [ ] A tag carried only by a balance record gives spend under the report's Tag scope and nothing under a record filter on that tag.
-- [ ] Unconverted and excluded-activity counts follow the picked records.
-- [ ] Commit as `feat(reports): flow reports over a record filter`.
+- [x] On an invented ledger a shop split into 80 of groceries and 40 of household goods reports 80 under a groceries record filter, and the rejected sibling record does not come back through its transaction.
+- [x] A tag carried only by a balance record gives spend under the report's Tag scope and nothing under a record filter on that tag.
+- [x] Unconverted and excluded-activity counts follow the picked records.
+- [x] Commit as `feat(reports): flow reports over a record filter`.
 
 ### Task 11: Input control
 

@@ -4283,7 +4283,7 @@ type FlowReportWidgetConfig struct {
 	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on a report following a Category group.
 	ExcludedContributorId *[]string `json:"excluded_contributor_id,omitempty"`
 
-	// Filter The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
+	// Filter The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
 	Filter              *string                           `json:"filter,omitempty"`
 	Grain               *HouseholdFlowGrain               `json:"grain,omitempty"`
 	IncludeCategoryId   *FlowLeafIDs                      `json:"include_category_id,omitempty"`
@@ -7129,7 +7129,7 @@ type GetHouseholdFlowReportParams struct {
 	// PageId The page that declares `filter`.
 	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
 
-	// Filter The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+	// Filter The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
 	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.

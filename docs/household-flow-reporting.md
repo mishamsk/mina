@@ -26,7 +26,9 @@ Owning documents:
 - Within Categories and within Tags, take the union of inclusions or start unrestricted when omitted. Count overlaps once. Exclusions win.
 - A Tag inclusion requires a match to at least one included Tag on any active record. An excluded Tag on any active record drops the whole transaction. Tag exclusions alone keep untagged transactions.
 - Apply Category inclusions, exclusions and optional expense or income intent to individual categorized economic-flow records. With any Category or intent rule, a transaction must have a retained record. Apply selection before summaries, ranking, contributor filters and trend lookback.
-- A report on a page may also take one [filter variable](report-pages.md#variables) of that page over transactions. It narrows the matched transactions beside the selectors, and each one it picks counts as it would without the filter. The report stays on active transactions through today, whatever the filter admits. The filter alone never changes the metric or the breakdown rule.
+- A report on a page may also take one [filter variable](report-pages.md#variables) of that page beside its selectors. The report stays on active transactions through today, whatever the filter admits. The filter alone never changes the metric or the breakdown rule.
+- A filter over transactions narrows the matched transactions, and each one it picks counts as it would without the filter.
+- A filter over records narrows the records the report sums and the ones its adjustment and exchange counts look at. Tag selectors still test the whole transaction, while a Category or intent rule needs a retained record among the picked ones. So a tag on a balance record alone gives spend under a Tag selector and nothing under a filter over records.
 - For any Category or intent rule, determine the metric from all eligible Categories before Tag matching or date limits. Include hidden and idle leaves. Expense alone gives net spend, income alone gives net income and mixed intent gives net flow. An empty set keeps the explicit intent or defaults to net flow.
 
 ### Members

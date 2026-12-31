@@ -1998,7 +1998,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.",
+						Description: "The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.",
 						Required:    false,
 					},
 					{

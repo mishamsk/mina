@@ -57,16 +57,16 @@ func (s *DataAggregateStore) FlowReport(ctx context.Context, query dataaggregate
 }
 
 type aggregateTables struct {
-	matchedTransactions string
-	nominalComponents   string
-	economicComponents  string
-	uncoveredMonths     string
-	rankedContributors  string
+	matchedRecords     string
+	nominalComponents  string
+	economicComponents string
+	uncoveredMonths    string
+	rankedContributors string
 }
 
 func (t aggregateTables) drop(ctx context.Context, db sqlQueryer) error {
 	var err error
-	for _, table := range []string{t.rankedContributors, t.uncoveredMonths, t.economicComponents, t.nominalComponents, t.matchedTransactions} {
+	for _, table := range []string{t.rankedContributors, t.uncoveredMonths, t.economicComponents, t.nominalComponents, t.matchedRecords} {
 		if table == "" {
 			continue
 		}
@@ -131,17 +131,17 @@ func (s *DataAggregateStore) flowReport(ctx context.Context, query dataaggregate
 
 func (s *DataAggregateStore) prepareFlowTables(ctx context.Context, query dataaggregates.Query) (aggregateTables, error) {
 	tables := aggregateTables{
-		matchedTransactions: "data_aggregate_matched",
-		economicComponents:  "data_aggregate_economic",
-		uncoveredMonths:     "data_aggregate_uncovered",
-		rankedContributors:  "data_aggregate_ranked",
+		matchedRecords:     "data_aggregate_matched",
+		economicComponents: "data_aggregate_economic",
+		uncoveredMonths:    "data_aggregate_uncovered",
+		rankedContributors: "data_aggregate_ranked",
 	}
 	db := s.db.query()
-	matched, matchedArgs := s.flowMatchedTransactions(query)
-	if _, err := db.ExecContext(ctx, "CREATE TEMP TABLE "+tables.matchedTransactions+" AS "+matched, matchedArgs...); err != nil {
+	matched, matchedArgs := s.flowMatchedRecords(query)
+	if _, err := db.ExecContext(ctx, "CREATE TEMP TABLE "+tables.matchedRecords+" AS "+matched, matchedArgs...); err != nil {
 		return aggregateTables{}, fmt.Errorf("materialize flow-report matches: %w", err)
 	}
-	economic, economicArgs := s.flowEconomicComponents(query, tables.matchedTransactions)
+	economic, economicArgs := s.flowEconomicComponents(query, tables.matchedRecords)
 	componentTable := tables.economicComponents
 	if query.Inflation != nil {
 		tables.nominalComponents = "data_aggregate_economic_nominal"
@@ -244,17 +244,13 @@ GROUP BY contributor_key`
 	return nil
 }
 
-func (s *DataAggregateStore) flowMatchedTransactions(query dataaggregates.Query) (string, []any) {
-	transactionTable := s.db.accountingName("transaction")
-	where := `WHERE tx.tombstoned_at IS NULL
-	  AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.db.accountingName("transaction_lifecycle_status") + `)
-	  AND tx.initiated_date <= ?`
-	args := &filterArgs{values: []any{civilDateArg(query.Today)}}
+// flowMatchedRecords lists the records a report may sum or count: every active record of the transactions it matches, or
+// the ones a page's filter over records picks among them. Tag rules hold for the whole transaction, and category rules
+// need one listed record.
+func (s *DataAggregateStore) flowMatchedRecords(query dataaggregates.Query) (string, []any) {
 	recordTable := s.db.accountingName("journal_record")
-	if ids := query.Filter.CategoryIDs; ids != nil {
-		where += " AND EXISTS (SELECT 1 FROM " + recordTable + " jr WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL AND " + flowCategoryPredicate(ids) + ")"
-		args.values = append(args.values, int64Args(ids)...)
-	}
+	args := &filterArgs{values: []any{civilDateArg(query.Today)}}
+	where := ""
 	for _, rule := range []struct {
 		ids      []int64
 		modifier string
@@ -266,9 +262,26 @@ func (s *DataAggregateStore) flowMatchedTransactions(query dataaggregates.Query)
 		args.values = append(args.values, int64Args(rule.ids)...)
 	}
 	if filter := query.Filter.Page; filter != nil {
-		where += " AND " + filterCompiler{db: s.db, args: args}.condition(filter.Expression)
+		key := "transaction_id"
+		if filter.Records {
+			key = "record_id"
+		}
+		where += " AND jr." + key + " IN (SELECT " + key + " FROM (" + filterTable(s.db, *filter, args) + "))"
 	}
-	return "SELECT tx.transaction_id, tx.initiated_date FROM " + transactionTable + " tx " + where, args.values
+	retained := ""
+	if ids := query.Filter.CategoryIDs; ids != nil {
+		retained = " WHERE transaction_id IN (SELECT jr.transaction_id FROM listed jr WHERE " + flowCategoryPredicate(ids) + ")"
+		args.values = append(args.values, int64Args(ids)...)
+	}
+	return `WITH listed AS (
+	SELECT jr.record_id, jr.transaction_id, jr.category_id, tx.initiated_date
+	FROM ` + s.db.accountingName("transaction") + ` tx
+	JOIN ` + recordTable + ` jr ON jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL
+	WHERE tx.tombstoned_at IS NULL
+	  AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.db.accountingName("transaction_lifecycle_status") + `)
+	  AND tx.initiated_date <= ?` + where + `
+)
+SELECT record_id, transaction_id, initiated_date FROM listed` + retained, args.values
 }
 
 func flowCategoryPredicate(ids []int64) string {
@@ -282,7 +295,7 @@ func flowCategoryPredicate(ids []int64) string {
 // amount gives the sign and its absolute stored USD amount the size, so an unconverted record contributes NULL.
 const contributionUSD = "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 
-func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, matchedTransactions string) (string, []any) {
+func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, matchedRecords string) (string, []any) {
 	recordTable := s.db.accountingName("journal_record")
 	categoryTable := s.db.accountingName("category")
 	accountTable := s.db.accountingName("account")
@@ -335,12 +348,11 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		CAST(` + barAmount + ` AS DECIMAL(18,8)) AS bar_amount_usd,
 		CAST(` + coreAmount + ` AS DECIMAL(18,8)) AS core_amount_usd,
 		CAST(CASE WHEN jr.amount_usd IS NULL THEN 1 ELSE 0 END AS BIGINT) AS unconverted_count
-	FROM ` + matchedTransactions + ` matched
-	JOIN ` + recordTable + ` jr ON jr.transaction_id = matched.transaction_id
+	FROM ` + matchedRecords + ` matched
+	JOIN ` + recordTable + ` jr ON jr.record_id = matched.record_id
 	JOIN ` + accountTable + ` a ON a.account_id = jr.account_id
 	JOIN ` + categoryTable + ` c ON c.category_id = jr.category_id
-	WHERE jr.tombstoned_at IS NULL
-	  AND c.tombstoned_at IS NULL
+	WHERE c.tombstoned_at IS NULL
 	  AND a.account_type = CAST('FLOW' AS ` + accountType + `)` + where, args
 }
 
@@ -380,8 +392,8 @@ func (s *DataAggregateStore) flowSummary(ctx context.Context, tables aggregateTa
 	SELECT
 		COUNT(DISTINCT matched.transaction_id) FILTER (WHERE a.fqn IN ('system:suspense', 'system:correction', 'system:opening_balance')) AS adjustment_count,
 		COUNT(DISTINCT matched.transaction_id) FILTER (WHERE a.fqn = 'system:exchange') AS exchange_count
-	FROM ` + tables.matchedTransactions + ` matched
-	JOIN ` + s.db.accountingName("journal_record") + ` jr ON jr.transaction_id = matched.transaction_id AND jr.tombstoned_at IS NULL
+	FROM ` + tables.matchedRecords + ` matched
+	JOIN ` + s.db.accountingName("journal_record") + ` jr ON jr.record_id = matched.record_id
 	JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 	WHERE matched.initiated_date >= CAST(? AS DATE) - INTERVAL 11 MONTH
 )

@@ -53,7 +53,7 @@
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
-- Reports following a period control omit its three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable over transactions. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
+- Reports following a period control omit its three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 

@@ -59,7 +59,7 @@ type Selection struct {
 	CategoriesAvailable                  bool
 }
 
-// FlowFilter restricts records by eligible categories, and transactions by tag inclusion and veto and by a page's filter.
+// FlowFilter restricts records by eligible categories, transactions by tag inclusion and veto, and either by a page's filter.
 // A nil category slice or page filter is unrestricted. A non-nil empty slice matches nothing.
 type FlowFilter struct {
 	CategoryIDs                  []int64
@@ -90,9 +90,6 @@ func (s *Service) pageFilter(ctx context.Context, input SelectionInput) (*transa
 		return nil, fieldError("page_id", "filter needs page_id, the page that declares it")
 	}
 	filter, err := s.pages.PageFilter(ctx, input.Page, input.Filter)
-	if err == nil && filter.Records {
-		err = fieldError("filter", "filter must be a filter over transactions")
-	}
 	return &filter, err
 }
 

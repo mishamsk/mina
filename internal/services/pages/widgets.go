@@ -311,9 +311,6 @@ func (c *flowReportConfig) decodeSelection(config object, names SQLNames, input 
 		return err
 	}
 	if filter != nil {
-		if names[*filter].Filter.Records {
-			return invalid(config.field("filter"), "must be a filter over transactions")
-		}
 		c.filter, input.Filter = *filter, *filter
 	}
 	intent, err := config.text("economic_intent", false)

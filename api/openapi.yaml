@@ -723,7 +723,7 @@ paths:
           schema: {type: string, minLength: 1}
         - name: filter
           in: query
-          description: The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+          description: The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
           schema: {type: string, minLength: 1}
         - $ref: "#/components/parameters/PageInput"
         - name: economic_intent
@@ -8949,7 +8949,7 @@ components:
         filter:
           type: string
           minLength: 1
-          description: The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
+          description: The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
         breakdown:
           $ref: "#/components/schemas/HouseholdFlowBreakdownDimension"
         grain:

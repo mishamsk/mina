@@ -92,13 +92,51 @@ func TestFlowReportOverAFilterEqualsTheReportOverWhatItPicks(t *testing.T) {
 	}
 }
 
+func TestFlowReportOverRecordsSumsOnlyWhatItPicks(t *testing.T) {
+	l := newFilterLedger(t)
+	found := l.client.Scenario().Tag("Found").TagId
+	createOverviewTransaction(t, l.client, "2026-06-20",
+		balanceRecord(l.f.checking.AccountId, "USD", "-20"),
+		record(l.f.supermarket.AccountId, l.f.groceries.CategoryId, "USD", "25"),
+		withOverviewTags(semanticRecordWithoutSettlement(l.f.correction.AccountId, "-5", "USD", nil), found))
+	expense, coast, food, household := ptrTo(httpclient.CategoryEconomicIntentExpense), &[]string{"Trips:Coast"}, &[]string{"Food"}, &[]string{"Household"}
+	for _, tc := range []struct {
+		name, expression string
+		params           httpclient.GetHouseholdFlowReportParams
+		june             string
+		julyUnconverted  int64
+		adjustments      int64
+	}{
+		{name: "one record of a split shop", expression: `category:"Food:Groceries"`, june: "105.00000000", julyUnconverted: 1},
+		{name: "its sibling", expression: `category:Household`, june: "40.00000000"},
+		{name: "an adjustment record alone", expression: `tag:Found`, june: "0.00000000"},
+		{name: "a tag on a balance record", expression: `tag:"Trips:Coast"`, june: "0.00000000"},
+		{name: "beside that tag as a selector", expression: `category:"Food:*"`, params: httpclient.GetHouseholdFlowReportParams{IncludeTagPath: coast}, june: "54.00000000"},
+		{name: "beside a category it rejects", expression: `category:"Food:*" or tag:Found`, params: httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: household}, june: "0.00000000"},
+		{name: "beside a category it picks", expression: `category:"Food:Groceries" or tag:Found`, params: httpclient.GetHouseholdFlowReportParams{IncludeCategoryPath: food}, june: "105.00000000", julyUnconverted: 1, adjustments: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			putPage(t, l.client, "custom_flow", flowPage(pickedBy("records", tc.expression), flowWidget))
+			tc.params.EconomicIntent = expense
+			report := getHouseholdFlowReportWithParams(t, l.client, narrowedBy(tc.params))
+			june, july := report.Periods[len(report.Periods)-3].BarGroupTotals[0], report.Periods[len(report.Periods)-2].BarGroupTotals[0]
+			if *june.AmountUsd != tc.june || july.UnconvertedCount != tc.julyUnconverted || report.ExcludedActivity.AdjustmentTransactionCount != tc.adjustments {
+				t.Errorf("June %s, July unconverted %d, adjustments %d, want %s, %d, %d", *june.AmountUsd, july.UnconvertedCount, report.ExcludedActivity.AdjustmentTransactionCount, tc.june, tc.julyUnconverted, tc.adjustments)
+			}
+		})
+	}
+	putPage(t, l.client, "custom_flow", flowPage(pickedBy("records", `tag:Found`), flowWidget))
+	if got := getHouseholdFlowReportWithParams(t, l.client, narrowedBy(httpclient.GetHouseholdFlowReportParams{})).ExcludedActivity.AdjustmentTransactionCount; got != 1 {
+		t.Errorf("adjustments without a category rule = %d, want 1", got)
+	}
+}
+
 func TestFlowReportReadsThePageItNames(t *testing.T) {
 	l := newFilterLedger(t)
 	variables := strings.Join([]string{
 		pickedBy("transactions", `category:$(place) and initiated>=$(start)`),
 		`{"id":"place","kind":"value","label":"Place","type":"text","value":"Food"}`,
 		`{"id":"start","kind":"value","label":"Start","type":"date","value":"2026-07-01"}`,
-		`{"id":"split","kind":"filter","label":"Split","over":"records","expression":"category:$(place)"}`,
 		queryVariable("broken", `"columns":{"day":"date"}`, "SELECT CAST(account AS DATE) AS day FROM records LIMIT 1"),
 		`{"id":"later","kind":"filter","label":"Later","expression":"initiated>$(broken.day)"}`,
 		`{"id":"shopping","kind":"filter","label":"Shopping","expression":"category:\"Food:Groceries\""}`,
@@ -125,9 +163,8 @@ func TestFlowReportReadsThePageItNames(t *testing.T) {
 		{httpclient.GetHouseholdFlowReportParams{Filter: ptrTo("picks")}, "filter needs page_id"},
 		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow")}, "page_id and input need filter"},
 		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("place")}, "filter: must be the ID of a filter variable of the page"},
-		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("split")}, "filter must be a filter over transactions"},
-		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("later")}, "variables[4].sql: could not execute SELECT"},
-		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("shopping")}, "variables[6].expression: "},
+		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("later")}, "variables[3].sql: could not execute SELECT"},
+		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("shopping")}, "variables[5].expression: "},
 	} {
 		response, err := l.client.REST().GetHouseholdFlowReportWithResponse(t.Context(), &tc.params)
 		requireClientResponse(t, "refuse", err, response.StatusCode(), http.StatusBadRequest, response.Body)
@@ -140,14 +177,13 @@ func TestFlowReportReadsThePageItNames(t *testing.T) {
 func TestFlowReportFiltersAreRejectedByField(t *testing.T) {
 	client := newSharedClient(t)
 	variables := pickedBy("transactions", "class:spend") +
-		`,{"id":"split","kind":"filter","label":"Split","over":"records","expression":"class:spend"},{"id":"word","kind":"value","label":"Word","type":"text","value":"x"}`
+		`,{"id":"word","kind":"value","label":"Word","type":"text","value":"x"}`
 	naming := func(id string) string { return strings.Replace(flowWidget, "picks", id, 1) }
 	follows := strings.Replace(flowPage(variables, strings.Replace(flowWidget, `"config"`, `"scope":{"source":"shell"},"config"`, 1)),
 		`"variables"`, `"scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"variables"`, 1)
 	requireRejections(t, client, "custom_flow", []rejection{
 		{name: "unknown", body: flowPage(variables, naming("nothing")), fragment: "widgets[0].config.filter: must be the ID of a filter variable of the page"},
 		{name: "not a filter", body: flowPage(variables, naming("word")), fragment: "widgets[0].config.filter: must be the ID of a filter variable of the page"},
-		{name: "over records", body: flowPage(variables, naming("split")), fragment: "widgets[0].config.filter: must be a filter over transactions"},
 		{name: "follows the page's tag", body: follows, fragment: "widgets[0].config.filter: is not a supported property"},
 	})
 }

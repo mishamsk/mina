@@ -2261,7 +2261,7 @@ export type FlowReportWidgetConfig = {
     include_tag_path?: FlowPaths;
     exclude_tag_path?: FlowPaths;
     /**
-     * The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
+     * The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
      */
     filter?: string;
     breakdown?: HouseholdFlowBreakdownDimension;
@@ -4660,7 +4660,7 @@ export type GetHouseholdFlowReportData = {
          */
         page_id?: string;
         /**
-         * The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+         * The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
          */
         filter?: string;
         /**
