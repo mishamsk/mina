@@ -29,7 +29,10 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      use: { ...devices["Desktop Safari"] },
+      use: {
+        ...devices["Desktop Safari"],
+        trace: { mode: "retain-on-failure", screenshots: false },
+      },
     },
   ],
   use: {
