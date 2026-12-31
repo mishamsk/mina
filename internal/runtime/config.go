@@ -155,6 +155,11 @@ func Validate(cfg appconfig.Config, operationsEnabled bool) error {
 	default:
 		return fmt.Errorf("plaid environment must be one of sandbox or production")
 	}
+	if operationsEnabled && cfg.Plaid.LoadScheduleUTC != "" {
+		if err := background.ValidateSchedule(cfg.Plaid.LoadScheduleUTC); err != nil {
+			return fmt.Errorf("plaid load schedule: %w", err)
+		}
+	}
 	if cfg.Backups.File.RetentionCount < 0 {
 		return fmt.Errorf("backup file retention count must be greater than or equal to 0")
 	}

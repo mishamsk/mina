@@ -43,6 +43,9 @@ func errorKind(answer *sdk.PlaidError) bankfeeds.ErrorKind {
 	switch {
 	case answer.GetErrorCode() == "INVALID_API_KEYS" || answer.GetErrorCode() == "UNAUTHORIZED_ENVIRONMENT":
 		return bankfeeds.ErrorNotConfigured
+	case answer.GetErrorCode() == "INVALID_FIELD":
+		// Of everything a request holds, only the position comes from an earlier answer.
+		return bankfeeds.ErrorPositionNotAccepted
 	case answer.GetErrorType() == sdk.PlaidErrorTypeInstitutionError:
 		return bankfeeds.ErrorBankUnavailable
 	default:

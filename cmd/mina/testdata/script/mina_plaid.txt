@@ -20,6 +20,22 @@ stdout '"connections":\[\]'
 ! stdout 'made-up-client-id|made-up-secret'
 ! stderr .
 
+# Loading waits for a person to ask, and a load with no connection to read ends as succeeded.
+env MINA_PLAID_LOAD_SCHEDULE_UTC=
+exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes operations plaid-transaction-loading-status
+stdout '"schedule_utc":""'
+stdout '"state":"idle"'
+exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes operations start-plaid-transaction-loading
+stdout '"operation_id":"plaid-transaction-loading"'
+stdout '"outcome":"succeeded"'
+stdout '"connections":\[\]'
+
+# With a schedule it is listed as scheduled.
+env MINA_PLAID_LOAD_SCHEDULE_UTC='0 6 * * *'
+exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes operations plaid-transaction-loading-status
+stdout '"schedule_utc":"0 6 \* \* \*"'
+env MINA_PLAID_LOAD_SCHEDULE_UTC=
+
 # A one-shot local session lists the connections of a prepared provider configuration without its credentials.
 exec mina --config-file prepared/config.toml client --db $WORK/plaid.db --yes providers get plaid
 stdout '"state":"ready"'

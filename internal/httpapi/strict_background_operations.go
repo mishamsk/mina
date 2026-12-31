@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
+	"github.com/mishamsk/mina/internal/services/bankfeeds"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 )
 
@@ -202,6 +203,108 @@ func (s *strictServer) GetInflationIndexLoadingRun(
 		CompletedAt:    run.CompletedAt,
 		Error:          run.Error,
 	}), nil
+}
+
+func (s *strictServer) GetPlaidTransactionLoadingStatus(
+	ctx context.Context,
+	_ openapi.GetPlaidTransactionLoadingStatusRequestObject,
+) (openapi.GetPlaidTransactionLoadingStatusResponseObject, error) {
+	status, err := s.deps.Operations.PlaidTransactionLoadingStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return openapi.GetPlaidTransactionLoadingStatus200JSONResponse{
+		OperationId:          openapi.PlaidTransactionLoadingStatusResponseOperationId(status.ID),
+		Enabled:              status.Enabled,
+		ScheduleUtc:          status.ScheduleUTC,
+		State:                openapi.PlaidTransactionLoadingStatusResponseState(status.State),
+		LastStartedAt:        status.LastStartedAt,
+		LastCompletedAt:      status.LastCompletedAt,
+		LastSuccess:          status.LastSuccess,
+		LastError:            status.LastError,
+		RunCount:             status.RunCount,
+		CompletedRunRevision: status.CompletedRunRevision,
+	}, nil
+}
+
+func (s *strictServer) StartPlaidTransactionLoadingRun(
+	ctx context.Context,
+	request openapi.StartPlaidTransactionLoadingRunRequestObject,
+) (openapi.StartPlaidTransactionLoadingRunResponseObject, error) {
+	var input operationruns.RunInput
+	if request.Body != nil && request.Body.ReadFromStart != nil {
+		input.ReadFromStart = *request.Body.ReadFromStart
+	}
+	run, err := s.deps.Operations.TriggerPlaidTransactionLoadingOperation(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+
+	return openapi.StartPlaidTransactionLoadingRun202JSONResponse{
+		OperationRunId: run.ID,
+		OperationId:    openapi.OperationRunReferenceResponseOperationId(run.OperationID),
+		StatusUrl:      plaidTransactionLoadingRunURL(run.ID),
+	}, nil
+}
+
+func (s *strictServer) GetPlaidTransactionLoadingRun(
+	ctx context.Context,
+	request openapi.GetPlaidTransactionLoadingRunRequestObject,
+) (openapi.GetPlaidTransactionLoadingRunResponseObject, error) {
+	run, err := s.deps.Operations.GetPlaidTransactionLoadingRun(ctx, request.OperationRunId)
+	if err != nil {
+		return nil, err
+	}
+	response := openapi.PlaidTransactionLoadingRun{
+		OperationRunId: run.ID,
+		OperationId:    openapi.PlaidTransactionLoadingRunOperationId(run.OperationID),
+		Outcome:        openapi.BackgroundOperationRunOutcome(run.Status),
+		Trigger:        openapi.BackgroundOperationRunTrigger(run.Trigger),
+		StartedAt:      run.StartedAt,
+		CompletedAt:    run.CompletedAt,
+		Error:          run.Error,
+		Connections:    make([]openapi.ConnectionLoad, 0, len(run.Detail.Connections)),
+		ProposedLinks:  run.Detail.ProposedLinks,
+	}
+	for _, connection := range run.Detail.Connections {
+		response.Connections = append(response.Connections, connectionLoadResponse(connection))
+	}
+
+	return openapi.GetPlaidTransactionLoadingRun200JSONResponse(response), nil
+}
+
+func connectionLoadResponse(connection bankfeeds.ConnectionLoad) openapi.ConnectionLoad {
+	response := openapi.ConnectionLoad{
+		ConnectionHandle: connection.ConnectionHandle,
+		BankName:         connection.BankName,
+		SkipReason:       nullableSkipReason(connection.Skipped),
+		Added:            connection.Added,
+		Changed:          connection.Changed,
+		Deleted:          connection.Deleted,
+		LeftOut:          make([]openapi.ConnectionLoadLeftOutLine, 0, len(connection.LeftOut)),
+	}
+	if connection.FromStart != "" {
+		reason := openapi.ConnectionLoadFromStartReason(connection.FromStart)
+		response.FromStartReason = &reason
+	}
+	for _, line := range connection.LeftOut {
+		response.LeftOut = append(response.LeftOut, openapi.ConnectionLoadLeftOutLine{
+			Day: openAPIDate(line.Day), Description: line.Description, Amount: line.Amount.String(), Currency: nullableText(line.Currency),
+			Reason: openapi.ConnectionLoadLeftOutLineReason(line.Reason),
+		})
+	}
+
+	return response
+}
+
+func nullableSkipReason(reason bankfeeds.SkipReason) *openapi.ConnectionLoadSkipReason {
+	if reason == "" {
+		return nil
+	}
+	value := openapi.ConnectionLoadSkipReason(reason)
+
+	return &value
 }
 
 func (s *strictServer) StartExchangeRateLoadingRun(
@@ -405,6 +508,10 @@ func inflationIndexLoadingRunURL(runID int64) string {
 	return fmt.Sprintf("/api/background-operations/inflation-index-loading/runs/%d", runID)
 }
 
+func plaidTransactionLoadingRunURL(runID int64) string {
+	return fmt.Sprintf("/api/background-operations/plaid-transaction-loading/runs/%d", runID)
+}
+
 func operationLinks(operationID operationruns.OperationID) openapi.BackgroundOperationLinks {
 	switch operationID {
 	case operationruns.ExchangeRateLoadingOperationID:
@@ -441,6 +548,13 @@ func operationLinks(operationID operationruns.OperationID) openapi.BackgroundOpe
 			StartRun: "/api/background-operations/inflation-index-loading/runs",
 			Run:      "/api/background-operations/inflation-index-loading/runs/{operation_run_id}",
 			Runs:     "/api/background-operations/runs?operation_id=inflation-index-loading",
+		}
+	case operationruns.PlaidTransactionLoadingOperationID:
+		return openapi.BackgroundOperationLinks{
+			Status:   "/api/background-operations/plaid-transaction-loading/status",
+			StartRun: "/api/background-operations/plaid-transaction-loading/runs",
+			Run:      "/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}",
+			Runs:     "/api/background-operations/runs?operation_id=plaid-transaction-loading",
 		}
 	default:
 		return openapi.BackgroundOperationLinks{}

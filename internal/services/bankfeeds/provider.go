@@ -16,9 +16,12 @@ type Provider interface {
 	ID() string
 	// Status reports the provider and the connections it can use now, without contacting the source.
 	Status() Status
-	// Refresh asks the source about every connection and keeps the answers in memory for Status to report.
-	// A failure is kept with its connection.
-	Refresh(ctx context.Context)
+	// Refresh asks the source about one connection's health and balances and keeps the answers in memory for Status to report.
+	// A failure is kept there too and returned as a SourceError.
+	Refresh(ctx context.Context, connectionHandle string) error
+	// ReadChanges reads what the bank changed on a connection since position, or its whole history when position is empty.
+	// It keeps nothing of what it reads. A failure is kept for Status to report and returned as a SourceError.
+	ReadChanges(ctx context.Context, connectionHandle string, position string) (Changes, error)
 	// StartSignIn prepares a sign-in to connect a bank and returns the address where the person completes it.
 	StartSignIn(ctx context.Context) (StartedSignIn, error)
 	// CheckSignIn asks the source once what became of a sign-in, and saves the connection of a finished one.
@@ -31,7 +34,7 @@ type Provider interface {
 	// SetMapping stores what a person chose for a bank account. When another bank account fed the same Mina account, that one
 	// becomes undecided and is returned. Demo answers too.
 	SetMapping(connectionHandle string, bankAccountHandle string, mapping Mapping) (*UnlinkedAccount, error)
-	// Feeds returns the mapped bank accounts of every connection for a load. They hold ids of the source, so no client sees them.
+	// Feeds returns every connection with its mapped bank accounts for a load. They hold ids of the source, so no client sees them.
 	Feeds() []Feed
 }
 
@@ -144,9 +147,22 @@ const (
 	ErrorTryLater ErrorKind = "try_later"
 	// ErrorNotConfigured means that the source rejected the provider's keys.
 	ErrorNotConfigured ErrorKind = "not_configured"
+	// ErrorPositionNotAccepted means that the source cannot continue from the position it was given.
+	ErrorPositionNotAccepted ErrorKind = "position_not_accepted"
+	// ErrorNeedsRepair means that the connection needs repair. A status reports it as the connection's health.
+	ErrorNeedsRepair ErrorKind = "needs_repair"
 )
 
-// ConnectionError is the failure that ended the last refresh of a connection.
+// SourceError is a failure at the source with nothing left of the source's own answer.
+type SourceError struct {
+	Kind ErrorKind
+}
+
+func (e SourceError) Error() string {
+	return "bank feed: " + string(e.Kind)
+}
+
+// ConnectionError is the failure that ended the last read from a connection.
 type ConnectionError struct {
 	Kind       ErrorKind
 	OccurredAt time.Time
@@ -164,7 +180,24 @@ type Connection struct {
 	ConsentExpiresAt *time.Time
 	ConsentExpiring  bool
 	LastError        *ConnectionError
-	BankAccounts     []BankAccount
+	// LastLoad and Period are what this process last loaded. The service sets them, because it owns loading.
+	LastLoad *LastLoad
+	// Period is nil until a read from the start has shown it.
+	Period       *Period
+	BankAccounts []BankAccount
+}
+
+// LastLoad is how the last load of a connection ended.
+type LastLoad struct {
+	FinishedAt time.Time
+	// Skipped is empty when the connection was loaded.
+	Skipped SkipReason
+}
+
+// Period is the stretch of bank days that a read from the start covered.
+type Period struct {
+	From    values.CivilDate
+	Through values.CivilDate
 }
 
 // BankAccount is one account the bank shares through a connection.
@@ -234,9 +267,10 @@ type UnlinkedAccount struct {
 	Name              string
 }
 
-// Feed is what a load needs to know of one connection's mapping.
+// Feed is what a load needs to know of one connection and its mapping.
 type Feed struct {
 	ConnectionHandle string
+	BankName         string
 	Accounts         []FeedAccount
 }
 
@@ -251,4 +285,54 @@ type Balance struct {
 	Amount   values.Decimal
 	Currency string
 	ReadAt   time.Time
+}
+
+// History says how much of the bank's history the source has read by now.
+type History string
+
+const (
+	// HistoryNotReady means that the source has nothing yet, so the read says nothing about the bank.
+	HistoryNotReady History = "not_ready"
+	// HistoryPartial means that older lines are still to come.
+	HistoryPartial History = "partial"
+	// HistoryComplete means that the source has all the history it will have.
+	HistoryComplete History = "complete"
+)
+
+// Changes is what one read of a connection returned.
+type Changes struct {
+	// Added and Changed are in the order the source reports them.
+	Added   []Line
+	Changed []Line
+	// Removed lists the ids of lines the bank took back.
+	Removed []string
+	// Position is where the next read continues.
+	Position string
+	History  History
+	// Period is set by a read from the start that returned a line.
+	Period *Period
+}
+
+// Line is one bank transaction as the source describes it.
+type Line struct {
+	// ID is the source's id of the line, and Replaces the id of the line it takes the place of, as a posted line does of its
+	// pending one.
+	ID       string
+	Replaces string
+	// SourceID is the source's id of the bank account.
+	SourceID string
+	// Amount is in Mina's sign convention: money that enters the account is positive.
+	Amount values.Decimal
+	// Currency is empty when the source gives no official code.
+	Currency string
+	// Day is the bank's day for the line, and At its exact time when the bank gives one.
+	Day values.CivilDate
+	At  *time.Time
+	// AuthorizedDay and AuthorizedAt tell when the purchase was made, when the bank says so.
+	AuthorizedDay *values.CivilDate
+	AuthorizedAt  *time.Time
+	Description   string
+	Merchant      string
+	Category      string
+	Pending       bool
 }

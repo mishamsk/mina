@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - `Close` rejects new work, cancels the runner context, and joins accepted work; callers must close the runner before resources used by its work.
+- A run function receives its run's id and the input of the manual trigger; startup and scheduled runs get an empty input.
 - Manual triggers record their initial run with the request context; when accepted, the body runs on the runner context, so request cancellation does not stop it.
 - Startup, scheduled, and manual invocations share a key-based no-overlap guard; a contender records a skipped run, and the guard remains held through its terminal status write.
 - Default and optional startup invocations pair their run function with one timeout budget shared by all retry attempts.

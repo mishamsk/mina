@@ -80,6 +80,7 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 
 ## Loading Operation
 
-- The operation id is `plaid-transaction-loading`. The provider supplies it; runtime registers it and schedules it only when `[plaid] load_schedule_utc` is set.
+- The operation id is `plaid-transaction-loading`. Runtime registers it when Plaid is configured or in demo, and attaches the schedule only when `[plaid] load_schedule_utc` is set and the app profile runs schedules.
+- Without the keys, or with provider configuration that cannot be read, the operation is not listed, a start is refused with the reason, and its status and runs are not found. In demo it is listed, and a start answers that it is unavailable there.
 - A run follows the [loading order](import-semantics.md#loading), and its detail lists for each connection what was added, changed, deleted, left out and why, or why the connection was skipped, and how many links were proposed.
 - A one-shot session loads from the stored reading position, as the server does.

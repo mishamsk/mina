@@ -60,6 +60,8 @@ PLAID_CONFIG_FINGERPRINT=""
 export MINA_PLAID_CLIENT_ID="made-up-client-id"
 export MINA_PLAID_SECRET="made-up-secret"
 export MINA_PLAID_ENVIRONMENT="sandbox"
+# A leap day keeps the test from ever contacting Plaid on the schedule.
+export MINA_PLAID_LOAD_SCHEDULE_UTC="0 4 29 2 *"
 
 log() {
     printf '\n== %s ==\n' "$*"

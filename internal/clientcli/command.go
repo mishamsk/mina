@@ -588,9 +588,6 @@ func composeInvocationInput(
 			return InvocationInput{}, fmt.Errorf("request body field --%s is required when composing the body from flags", required)
 		}
 	}
-	if len(changedFields) == 0 && !operation.Input.Body.Required {
-		return input, nil
-	}
 	values := make(map[string]any, len(changedFields))
 	for _, name := range changedFields {
 		property := bodyFields[name]

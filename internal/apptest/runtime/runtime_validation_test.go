@@ -48,6 +48,13 @@ func TestRuntimeValidationExpectedBehavior(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid Plaid load schedule fails runtime composition", func(t *testing.T) {
+		_, err := apptest.NewResult(t, apptest.WithOperationsEnabled(true), apptest.WithPlaidLoadScheduleUTC("not-a-schedule"))
+		if err == nil || !strings.Contains(err.Error(), "plaid load schedule") {
+			t.Fatalf("runtime composition error = %v, want Plaid load schedule validation failure", err)
+		}
+	})
+
 	for _, retention := range []int{0, -1} {
 		t.Run("non-positive audit-log retention fails runtime composition", func(t *testing.T) {
 			_, err := apptest.NewResult(t, apptest.WithAuditLogRetentionMonths(retention))

@@ -2365,6 +2365,35 @@ func Operations() []Operation {
 			Invoke: invokeGetPage,
 		},
 		{
+			ID:          "getPlaidTransactionLoadingRun",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}",
+			Summary:     "Get one load of bank lines through Plaid.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "get-plaid-transaction-loading-run"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "operation_run_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the background-operation run.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetPlaidTransactionLoadingRun,
+		},
+		{
+			ID:          "getPlaidTransactionLoadingStatus",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/status",
+			Summary:     "Get the status of loading bank lines through Plaid.",
+			Description: "Not found while Plaid has no keys or no readable provider configuration, because the operation does not exist then.",
+			CLI:         CLIOperation{Area: "operations", Name: "plaid-transaction-loading-status"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeGetPlaidTransactionLoadingStatus,
+		},
+		{
 			ID:          "getProvider",
 			Method:      "GET",
 			Path:        "/api/providers/{provider_id}",
@@ -2978,7 +3007,7 @@ func Operations() []Operation {
 						Type:        "string",
 						Description: "Filter run history to one registered background-operation type.",
 						Required:    false,
-						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading"},
+						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading", "plaid-transaction-loading"},
 					},
 					{
 						Name:        "limit",
@@ -5133,6 +5162,41 @@ func Operations() []Operation {
 			},
 			Input:  InputDescriptor{},
 			Invoke: invokeStartInflationIndexLoadingRun,
+		},
+		{
+			ID:          "startPlaidTransactionLoadingRun",
+			Method:      "POST",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs",
+			Summary:     "Start a load of bank lines through Plaid.",
+			Description: "Brings recurring transactions up to today and then reads what each connected bank changed since the last load. A connection that cannot be read is skipped and the others go on. A start during a load is recorded as skipped. Refused while Plaid is not configured and in demo.",
+			CLI: CLIOperation{
+				Area: "operations", Name: "start-plaid-transaction-loading",
+				RunWait: &RunWait{
+					StatusOperationID:   "getPlaidTransactionLoadingRun",
+					RunIDResponseField:  "operation_run_id",
+					StatusPathParameter: "operation_run_id",
+					TerminalField:       "outcome",
+					TerminalValues:      []string{"succeeded", "failed", "skipped", "canceled"},
+					FailureValues:       []string{"failed", "canceled"},
+				},
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "read_from_start",
+							Type:        "boolean",
+							Description: "Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.",
+							Required:    false,
+						},
+					},
+					Simple: true,
+				},
+			},
+			Invoke: invokeStartPlaidTransactionLoadingRun,
 		},
 		{
 			ID:          "startProviderSignIn",
@@ -7771,6 +7835,43 @@ func invokeGetPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 		params.View = &queryValue0
 	}
 	response, err := client.GetPageWithResponse(ctx, pathValue0, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"operation_run_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 int64
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "operation_run_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetPlaidTransactionLoadingRunWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetPlaidTransactionLoadingStatus(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetPlaidTransactionLoadingStatusWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -13037,6 +13138,20 @@ func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.
 		return InvocationResult{}, err
 	}
 	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

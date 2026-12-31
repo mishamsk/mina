@@ -69,8 +69,15 @@ func AlreadyDone(err error) error {
 	return OperationError{Kind: ErrorKindAlreadyDone, Err: err}
 }
 
-// OperationFunc is one operation invocation body.
-type OperationFunc func(context.Context) error
+// OperationFunc is one operation invocation body. It gets the recorded run it belongs to.
+type OperationFunc func(context.Context, Run) error
+
+// Run is one recorded invocation as its body sees it.
+type Run struct {
+	ID int64
+	// Input is what a manual start asked for; a startup or scheduled run has the zero value.
+	Input operationruns.RunInput
+}
 
 // Invocation describes one operation body and its total timeout across retries.
 type Invocation struct {
@@ -246,7 +253,7 @@ func (r *Runner) Close() {
 }
 
 // Trigger starts one registered operation asynchronously and returns an already recorded run envelope.
-func (r *Runner) Trigger(ctx context.Context, operationID operationruns.OperationID) (operationruns.RunEnvelope, error) {
+func (r *Runner) Trigger(ctx context.Context, operationID operationruns.OperationID, input operationruns.RunInput) (operationruns.RunEnvelope, error) {
 	if err := ctx.Err(); err != nil {
 		return operationruns.RunEnvelope{}, err
 	}
@@ -260,7 +267,7 @@ func (r *Runner) Trigger(ctx context.Context, operationID operationruns.Operatio
 	}
 	if run.Status == operationruns.RunStatusRunning {
 		accepted := r.Submit(string(op.ID), func(ctx context.Context) error {
-			_, err := r.finish(ctx, op, run)
+			_, err := r.finish(ctx, op, run, input)
 			return err
 		})
 		if !accepted {
@@ -337,7 +344,7 @@ func (r *Runner) run(ctx context.Context, op registeredOperation, trigger operat
 		return started, nil
 	}
 
-	return r.finish(ctx, op, started)
+	return r.finish(ctx, op, started, operationruns.RunInput{})
 }
 
 func (r *Runner) start(ctx context.Context, op registeredOperation, trigger operationruns.RunTrigger) (operationruns.RunEnvelope, error) {
@@ -357,12 +364,13 @@ func (r *Runner) finish(
 	ctx context.Context,
 	op registeredOperation,
 	started operationruns.RunEnvelope,
+	input operationruns.RunInput,
 ) (operationruns.RunEnvelope, error) {
 	defer r.release(op.Key)
 
 	runCtx, cancel := context.WithTimeout(ctx, op.Invocation.Timeout)
 	defer cancel()
-	err := r.invokeWithRetry(runCtx, op)
+	err := r.invokeWithRetry(runCtx, op, Run{ID: started.ID, Input: input})
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return operationruns.RunEnvelope{}, ctxErr
 	}
@@ -384,10 +392,10 @@ func (r *Runner) finish(
 	return run, nil
 }
 
-func (r *Runner) invokeWithRetry(ctx context.Context, op registeredOperation) error {
+func (r *Runner) invokeWithRetry(ctx context.Context, op registeredOperation, run Run) error {
 	maxTries := op.MaxRetries + 1
 	for attempt := uint(0); ; attempt++ {
-		err := runSafely(ctx, op.Invocation.Run)
+		err := runSafely(ctx, func(ctx context.Context) error { return op.Invocation.Run(ctx, run) })
 		if err == nil || operationErrorKind(err) != ErrorKindTransient || attempt+1 >= maxTries {
 			return err
 		}
@@ -410,7 +418,7 @@ func operationErrorKind(err error) ErrorKind {
 	return ErrorKindPermanent
 }
 
-func runSafely(ctx context.Context, run OperationFunc) (err error) {
+func runSafely(ctx context.Context, run func(context.Context) error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("panic: %v", recovered)

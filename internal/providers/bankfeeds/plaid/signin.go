@@ -241,7 +241,8 @@ func (p *Provider) exchange(ctx context.Context, publicToken string) (*sdk.ItemP
 func (p *Provider) refreshBank(ctx context.Context, institutionID string) {
 	for _, stored := range p.connections() {
 		if stored.InstitutionID == institutionID {
-			p.refresh(ctx, stored)
+			// The status holds the failure of a connection.
+			_ = p.refresh(ctx, stored)
 		}
 	}
 }

@@ -11,14 +11,13 @@ import (
 
 // Disconnect removes the connection at Plaid first, so that a connection Plaid still holds never leaves Mina.
 func (p *Provider) Disconnect(ctx context.Context, connectionHandle string) error {
-	connections := p.connections()
-	index := slices.IndexFunc(connections, func(stored connection) bool { return stored.Handle == connectionHandle })
-	if index < 0 {
-		return services.NotFound("connection not found")
+	stored, err := p.connection(connectionHandle)
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	_, err := p.client.Item.Remove(ctx, &sdk.ItemRemoveRequest{AccessToken: connections[index].AccessToken})
+	_, err = p.client.Item.Remove(ctx, &sdk.ItemRemoveRequest{AccessToken: stored.AccessToken})
 	if answer := plaidAnswer(err); err != nil && !itemGone(answer) {
 		return refused(answer)
 	}

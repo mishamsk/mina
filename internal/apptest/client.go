@@ -197,6 +197,7 @@ type SettingsSourceValues struct {
 	AuthenticationPassword                string
 	EnvironmentBackupDirectory            string
 	EnvironmentPlaidEnvironment           string
+	EnvironmentPlaidLoadScheduleUTC       string
 	CLIOverrideAccountingSchema           *string
 	CLIOverrideServePort                  *int
 	CLIOverrideAuditRetentionMonths       *int
@@ -273,6 +274,9 @@ func WithSettingsSources(
 	}
 	if values.EnvironmentPlaidEnvironment != "" {
 		environment["MINA_PLAID_ENVIRONMENT"] = values.EnvironmentPlaidEnvironment
+	}
+	if values.EnvironmentPlaidLoadScheduleUTC != "" {
+		environment["MINA_PLAID_LOAD_SCHEDULE_UTC"] = values.EnvironmentPlaidLoadScheduleUTC
 	}
 	restoreEnvironment := isolateSettingsEnvironment(t, environment)
 	defer restoreEnvironment()

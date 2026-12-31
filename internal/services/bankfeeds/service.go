@@ -2,11 +2,13 @@ package bankfeeds
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/settings"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Repository is what the use cases need of the accounting database.
@@ -22,7 +24,12 @@ type Accounts interface {
 	Get(ctx context.Context, id int64, includeTombstoned bool) (accounts.Account, error)
 }
 
-// Clock supplies the day a suggestion counts from.
+// Recurring materializes due recurring transactions.
+type Recurring interface {
+	CatchUp(ctx context.Context, today values.CivilDate) error
+}
+
+// Clock supplies today and the time of loads.
 type Clock interface {
 	Now() time.Time
 }
@@ -40,6 +47,7 @@ type Options struct {
 	Settings   []settings.Field
 	Repository Repository
 	Accounts   Accounts
+	Recurring  Recurring
 	Clock      Clock
 	// OneShot is a session that ends with its request, before a person could complete a sign-in.
 	OneShot bool
@@ -47,30 +55,42 @@ type Options struct {
 
 // Service owns the use cases over one provider.
 type Service struct {
-	provider Provider
-	settings []settings.Field
-	repo     Repository
-	accounts Accounts
-	clock    Clock
-	oneShot  bool
+	provider  Provider
+	settings  []settings.Field
+	repo      Repository
+	accounts  Accounts
+	recurring Recurring
+	clock     Clock
+	oneShot   bool
+
+	// mu guards loads, which is keyed by the connection's handle.
+	mu    sync.Mutex
+	loads map[string]loaded
 }
 
 // NewService creates the service over one provider.
 func NewService(opts Options) *Service {
 	return &Service{
-		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, clock: opts.Clock, oneShot: opts.OneShot,
+		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, recurring: opts.Recurring,
+		clock: opts.Clock, oneShot: opts.OneShot, loads: map[string]loaded{},
 	}
 }
 
-// Get returns the provider's current status, with each mapping measured against Mina's accounts as they are now.
+// Get returns the provider's current status with the last loads, and with each mapping measured against Mina's accounts as
+// they are now.
 func (s *Service) Get(ctx context.Context) (View, error) {
 	status := s.provider.Status()
-	for _, connection := range status.Connections {
-		for index := range connection.BankAccounts {
-			if err := s.resolveAccounts(ctx, &connection.BankAccounts[index]); err != nil {
+	for index := range status.Connections {
+		connection := &status.Connections[index]
+		for position := range connection.BankAccounts {
+			if err := s.resolveAccounts(ctx, &connection.BankAccounts[position]); err != nil {
 				return View{}, err
 			}
 		}
+		s.mu.Lock()
+		last := s.loads[connection.Handle]
+		s.mu.Unlock()
+		connection.LastLoad, connection.Period = last.load, last.period
 	}
 	return View{Status: status, Settings: s.settings}, nil
 }
@@ -81,7 +101,13 @@ func (s *Service) Refresh(ctx context.Context) (View, error) {
 	if err := s.requireReady("refresh"); err != nil {
 		return View{}, err
 	}
-	s.provider.Refresh(ctx)
+	for _, feed := range s.provider.Feeds() {
+		// The status holds the failure of a connection, and the next one is asked all the same.
+		_ = s.provider.Refresh(ctx, feed.ConnectionHandle)
+		if err := ctx.Err(); err != nil {
+			return View{}, err
+		}
+	}
 	return s.Get(ctx)
 }
 

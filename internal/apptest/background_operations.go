@@ -153,6 +153,62 @@ func (c *Client) AwaitRecurringCatchUpRun(runID int64) *httpclient.RecurringCatc
 	})
 }
 
+// PlaidTransactionLoadingStatus returns the public status of loading bank lines.
+func (c *Client) PlaidTransactionLoadingStatus() *httpclient.PlaidTransactionLoadingStatusResponse {
+	c.t.Helper()
+	response, err := c.REST().GetPlaidTransactionLoadingStatusWithResponse(context.Background())
+	requireNoClientError(c, "get Plaid transaction loading status", err)
+	requireStatus(c, "get Plaid transaction loading status", response.StatusCode(), http.StatusOK, response.Body)
+
+	return response.JSON200
+}
+
+// StartPlaidLoad starts a load of bank lines without waiting for it.
+func (c *Client) StartPlaidLoad(readFromStart bool) int64 {
+	c.t.Helper()
+	response, err := c.REST().StartPlaidTransactionLoadingRunWithResponse(
+		context.Background(), httpclient.PlaidTransactionLoadingStartRequest{ReadFromStart: &readFromStart},
+	)
+	requireNoClientError(c, "start Plaid transaction loading", err)
+	requireStatus(c, "start Plaid transaction loading", response.StatusCode(), http.StatusAccepted, response.Body)
+
+	return response.JSON202.OperationRunId
+}
+
+// AwaitPlaidLoad waits for a concrete load of bank lines through REST.
+func (c *Client) AwaitPlaidLoad(runID int64) *httpclient.PlaidTransactionLoadingRun {
+	c.t.Helper()
+
+	return awaitCondition(c.t, fmt.Sprintf("Plaid transaction loading run %d", runID), func(ctx context.Context) (*httpclient.PlaidTransactionLoadingRun, bool) {
+		response, err := c.REST().GetPlaidTransactionLoadingRunWithResponse(ctx, runID)
+		requireNoClientError(c, "get Plaid transaction loading run", err)
+		requireStatus(c, "get Plaid transaction loading run", response.StatusCode(), http.StatusOK, response.Body)
+		return response.JSON200, response.JSON200.Outcome != httpclient.BackgroundOperationRunOutcomeRunning
+	})
+}
+
+// LoadPlaid runs one load of bank lines and fails the test unless the run succeeds.
+func (c *Client) LoadPlaid() *httpclient.PlaidTransactionLoadingRun {
+	c.t.Helper()
+	return c.requirePlaidLoad(c.StartPlaidLoad(false))
+}
+
+// LoadPlaidFromStart is LoadPlaid for a load that is asked to read from the start.
+func (c *Client) LoadPlaidFromStart() *httpclient.PlaidTransactionLoadingRun {
+	c.t.Helper()
+	return c.requirePlaidLoad(c.StartPlaidLoad(true))
+}
+
+func (c *Client) requirePlaidLoad(runID int64) *httpclient.PlaidTransactionLoadingRun {
+	c.t.Helper()
+	run := c.AwaitPlaidLoad(runID)
+	if run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
+		c.t.Fatalf("Plaid load = %q, error %v; want it to succeed", run.Outcome, run.Error)
+	}
+
+	return run
+}
+
 // AwaitBackgroundOperationRun waits for an exact terminal run envelope through REST.
 func (c *Client) AwaitBackgroundOperationRun(
 	operationID httpclient.BackgroundOperationId,

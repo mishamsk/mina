@@ -98,6 +98,9 @@ type BLSConfig struct {
 type PlaidConfig struct {
 	// Environment may be set by config file or MINA_PLAID_ENVIRONMENT; it is "sandbox" or "production".
 	Environment string
+	// LoadScheduleUTC is a five-field cron-style UTC schedule and may be set by config file or MINA_PLAID_LOAD_SCHEDULE_UTC.
+	// Empty leaves loading to manual starts.
+	LoadScheduleUTC string
 }
 
 // BackupConfig contains source-loaded backup settings.
@@ -256,6 +259,8 @@ const (
 	SourceInflationBLSBaseURL SourceKey = "inflation.bls.base_url"
 	// SourcePlaidEnvironment identifies the Plaid environment config source.
 	SourcePlaidEnvironment SourceKey = "plaid.environment"
+	// SourcePlaidLoadScheduleUTC identifies the bank-line load schedule config source.
+	SourcePlaidLoadScheduleUTC SourceKey = "plaid.load_schedule_utc"
 )
 
 type fileConfig struct {
@@ -272,7 +277,8 @@ type fileConfig struct {
 }
 
 type plaidFileConfig struct {
-	Environment *string `toml:"environment" env:"MINA_PLAID_ENVIRONMENT"`
+	Environment     *string `toml:"environment" env:"MINA_PLAID_ENVIRONMENT"`
+	LoadScheduleUTC *string `toml:"load_schedule_utc" env:"MINA_PLAID_LOAD_SCHEDULE_UTC"`
 }
 
 type inflationFileConfig struct {
@@ -403,6 +409,7 @@ func Sources() map[SourceKey]Source {
 		SourceInflationLoadScheduleUTC:            sourceFor(SourceInflationLoadScheduleUTC),
 		SourceInflationBLSBaseURL:                 sourceFor(SourceInflationBLSBaseURL),
 		SourcePlaidEnvironment:                    sourceFor(SourcePlaidEnvironment),
+		SourcePlaidLoadScheduleUTC:                sourceFor(SourcePlaidLoadScheduleUTC),
 	}
 }
 
@@ -515,6 +522,9 @@ func applyInflationFile(cfg *Config, fileCfg fileConfig) {
 func applyPlaidFile(cfg *Config, fileCfg fileConfig) {
 	if fileCfg.Plaid.Environment != nil {
 		cfg.Plaid.Environment = *fileCfg.Plaid.Environment
+	}
+	if fileCfg.Plaid.LoadScheduleUTC != nil {
+		cfg.Plaid.LoadScheduleUTC = *fileCfg.Plaid.LoadScheduleUTC
 	}
 }
 

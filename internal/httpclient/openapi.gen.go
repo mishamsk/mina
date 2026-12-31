@@ -246,11 +246,12 @@ func (e AuditLogCompactionStatusResponseState) Valid() bool {
 
 // Defines values for BackgroundOperationId.
 const (
-	BackgroundOperationIdAuditLogCompaction    BackgroundOperationId = "audit-log-compaction"
-	BackgroundOperationIdDatabaseBackup        BackgroundOperationId = "database-backup"
-	BackgroundOperationIdExchangeRateLoading   BackgroundOperationId = "exchange-rate-loading"
-	BackgroundOperationIdInflationIndexLoading BackgroundOperationId = "inflation-index-loading"
-	BackgroundOperationIdRecurringCatchUp      BackgroundOperationId = "recurring-catch-up"
+	BackgroundOperationIdAuditLogCompaction      BackgroundOperationId = "audit-log-compaction"
+	BackgroundOperationIdDatabaseBackup          BackgroundOperationId = "database-backup"
+	BackgroundOperationIdExchangeRateLoading     BackgroundOperationId = "exchange-rate-loading"
+	BackgroundOperationIdInflationIndexLoading   BackgroundOperationId = "inflation-index-loading"
+	BackgroundOperationIdPlaidTransactionLoading BackgroundOperationId = "plaid-transaction-loading"
+	BackgroundOperationIdRecurringCatchUp        BackgroundOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the BackgroundOperationId enum.
@@ -263,6 +264,8 @@ func (e BackgroundOperationId) Valid() bool {
 	case BackgroundOperationIdExchangeRateLoading:
 		return true
 	case BackgroundOperationIdInflationIndexLoading:
+		return true
+	case BackgroundOperationIdPlaidTransactionLoading:
 		return true
 	case BackgroundOperationIdRecurringCatchUp:
 		return true
@@ -379,6 +382,81 @@ func (e CategorySearchItemKind) Valid() bool {
 	case CategorySearchItemKindGroup:
 		return true
 	case CategorySearchItemKindLeaf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadFromStartReason.
+const (
+	ConnectionLoadFromStartReasonAsked          ConnectionLoadFromStartReason = "asked"
+	ConnectionLoadFromStartReasonMappingChanged ConnectionLoadFromStartReason = "mapping_changed"
+	ConnectionLoadFromStartReasonNoPosition     ConnectionLoadFromStartReason = "no_position"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadFromStartReason enum.
+func (e ConnectionLoadFromStartReason) Valid() bool {
+	switch e {
+	case ConnectionLoadFromStartReasonAsked:
+		return true
+	case ConnectionLoadFromStartReasonMappingChanged:
+		return true
+	case ConnectionLoadFromStartReasonNoPosition:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadLeftOutLineReason.
+const (
+	ConnectionLoadLeftOutLineReasonAccountCurrency ConnectionLoadLeftOutLineReason = "account_currency"
+	ConnectionLoadLeftOutLineReasonNoCurrency      ConnectionLoadLeftOutLineReason = "no_currency"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadLeftOutLineReason enum.
+func (e ConnectionLoadLeftOutLineReason) Valid() bool {
+	switch e {
+	case ConnectionLoadLeftOutLineReasonAccountCurrency:
+		return true
+	case ConnectionLoadLeftOutLineReasonNoCurrency:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadSkipReason.
+const (
+	ConnectionLoadSkipReasonBankUnavailable     ConnectionLoadSkipReason = "bank_unavailable"
+	ConnectionLoadSkipReasonDisconnected        ConnectionLoadSkipReason = "disconnected"
+	ConnectionLoadSkipReasonHistoryNotReady     ConnectionLoadSkipReason = "history_not_ready"
+	ConnectionLoadSkipReasonMappingChanged      ConnectionLoadSkipReason = "mapping_changed"
+	ConnectionLoadSkipReasonNeedsRepair         ConnectionLoadSkipReason = "needs_repair"
+	ConnectionLoadSkipReasonNotConfigured       ConnectionLoadSkipReason = "not_configured"
+	ConnectionLoadSkipReasonPositionNotAccepted ConnectionLoadSkipReason = "position_not_accepted"
+	ConnectionLoadSkipReasonTryLater            ConnectionLoadSkipReason = "try_later"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadSkipReason enum.
+func (e ConnectionLoadSkipReason) Valid() bool {
+	switch e {
+	case ConnectionLoadSkipReasonBankUnavailable:
+		return true
+	case ConnectionLoadSkipReasonDisconnected:
+		return true
+	case ConnectionLoadSkipReasonHistoryNotReady:
+		return true
+	case ConnectionLoadSkipReasonMappingChanged:
+		return true
+	case ConnectionLoadSkipReasonNeedsRepair:
+		return true
+	case ConnectionLoadSkipReasonNotConfigured:
+		return true
+	case ConnectionLoadSkipReasonPositionNotAccepted:
+		return true
+	case ConnectionLoadSkipReasonTryLater:
 		return true
 	default:
 		return false
@@ -1044,11 +1122,12 @@ func (e NavigationItemKind) Valid() bool {
 
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
-	OperationRunReferenceResponseOperationIdAuditLogCompaction    OperationRunReferenceResponseOperationId = "audit-log-compaction"
-	OperationRunReferenceResponseOperationIdDatabaseBackup        OperationRunReferenceResponseOperationId = "database-backup"
-	OperationRunReferenceResponseOperationIdExchangeRateLoading   OperationRunReferenceResponseOperationId = "exchange-rate-loading"
-	OperationRunReferenceResponseOperationIdInflationIndexLoading OperationRunReferenceResponseOperationId = "inflation-index-loading"
-	OperationRunReferenceResponseOperationIdRecurringCatchUp      OperationRunReferenceResponseOperationId = "recurring-catch-up"
+	OperationRunReferenceResponseOperationIdAuditLogCompaction      OperationRunReferenceResponseOperationId = "audit-log-compaction"
+	OperationRunReferenceResponseOperationIdDatabaseBackup          OperationRunReferenceResponseOperationId = "database-backup"
+	OperationRunReferenceResponseOperationIdExchangeRateLoading     OperationRunReferenceResponseOperationId = "exchange-rate-loading"
+	OperationRunReferenceResponseOperationIdInflationIndexLoading   OperationRunReferenceResponseOperationId = "inflation-index-loading"
+	OperationRunReferenceResponseOperationIdPlaidTransactionLoading OperationRunReferenceResponseOperationId = "plaid-transaction-loading"
+	OperationRunReferenceResponseOperationIdRecurringCatchUp        OperationRunReferenceResponseOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the OperationRunReferenceResponseOperationId enum.
@@ -1061,6 +1140,8 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	case OperationRunReferenceResponseOperationIdExchangeRateLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdInflationIndexLoading:
+		return true
+	case OperationRunReferenceResponseOperationIdPlaidTransactionLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdRecurringCatchUp:
 		return true
@@ -1531,6 +1612,54 @@ func (e PeriodControlPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for PlaidTransactionLoadingRunOperationId.
+const (
+	PlaidTransactionLoadingRunOperationIdPlaidTransactionLoading PlaidTransactionLoadingRunOperationId = "plaid-transaction-loading"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingRunOperationId enum.
+func (e PlaidTransactionLoadingRunOperationId) Valid() bool {
+	switch e {
+	case PlaidTransactionLoadingRunOperationIdPlaidTransactionLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaidTransactionLoadingStatusResponseOperationId.
+const (
+	PlaidTransactionLoading PlaidTransactionLoadingStatusResponseOperationId = "plaid-transaction-loading"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingStatusResponseOperationId enum.
+func (e PlaidTransactionLoadingStatusResponseOperationId) Valid() bool {
+	switch e {
+	case PlaidTransactionLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaidTransactionLoadingStatusResponseState.
+const (
+	PlaidTransactionLoadingStatusResponseStateIdle    PlaidTransactionLoadingStatusResponseState = "idle"
+	PlaidTransactionLoadingStatusResponseStateRunning PlaidTransactionLoadingStatusResponseState = "running"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingStatusResponseState enum.
+func (e PlaidTransactionLoadingStatusResponseState) Valid() bool {
+	switch e {
+	case PlaidTransactionLoadingStatusResponseStateIdle:
+		return true
+	case PlaidTransactionLoadingStatusResponseStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderBankAccountMappingState.
 const (
 	ProviderBankAccountMappingStateDoNotImport ProviderBankAccountMappingState = "do_not_import"
@@ -1554,9 +1683,10 @@ func (e ProviderBankAccountMappingState) Valid() bool {
 
 // Defines values for ProviderConnectionErrorKind.
 const (
-	ProviderConnectionErrorKindBankUnavailable ProviderConnectionErrorKind = "bank_unavailable"
-	ProviderConnectionErrorKindNotConfigured   ProviderConnectionErrorKind = "not_configured"
-	ProviderConnectionErrorKindTryLater        ProviderConnectionErrorKind = "try_later"
+	ProviderConnectionErrorKindBankUnavailable     ProviderConnectionErrorKind = "bank_unavailable"
+	ProviderConnectionErrorKindNotConfigured       ProviderConnectionErrorKind = "not_configured"
+	ProviderConnectionErrorKindPositionNotAccepted ProviderConnectionErrorKind = "position_not_accepted"
+	ProviderConnectionErrorKindTryLater            ProviderConnectionErrorKind = "try_later"
 )
 
 // Valid indicates whether the value is a known member of the ProviderConnectionErrorKind enum.
@@ -1565,6 +1695,8 @@ func (e ProviderConnectionErrorKind) Valid() bool {
 	case ProviderConnectionErrorKindBankUnavailable:
 		return true
 	case ProviderConnectionErrorKindNotConfigured:
+		return true
+	case ProviderConnectionErrorKindPositionNotAccepted:
 		return true
 	case ProviderConnectionErrorKindTryLater:
 		return true
@@ -1788,13 +1920,13 @@ func (e RecurringCatchUpRunOperationId) Valid() bool {
 
 // Defines values for RecurringCatchUpStatusResponseOperationId.
 const (
-	RecurringCatchUp RecurringCatchUpStatusResponseOperationId = "recurring-catch-up"
+	RecurringCatchUpStatusResponseOperationIdRecurringCatchUp RecurringCatchUpStatusResponseOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the RecurringCatchUpStatusResponseOperationId enum.
 func (e RecurringCatchUpStatusResponseOperationId) Valid() bool {
 	switch e {
-	case RecurringCatchUp:
+	case RecurringCatchUpStatusResponseOperationIdRecurringCatchUp:
 		return true
 	default:
 		return false
@@ -3828,6 +3960,56 @@ type ClassifyTransactionRequest struct {
 	Records []ClassifyJournalRecordRequest `json:"records"`
 }
 
+// ConnectionLoad defines model for ConnectionLoad.
+type ConnectionLoad struct {
+	// Added Bank lines that became new transactions.
+	Added    int    `json:"added"`
+	BankName string `json:"bank_name"`
+
+	// Changed Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+	Changed int `json:"changed"`
+
+	// ConnectionHandle Mina's stable name for the connection.
+	ConnectionHandle string `json:"connection_handle"`
+
+	// Deleted Bank lines in the books that the bank took back.
+	Deleted int `json:"deleted"`
+
+	// FromStartReason Why the connection was read from the start; null when it was read since the last load, or not at all.
+	FromStartReason *ConnectionLoadFromStartReason `json:"from_start_reason"`
+
+	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+	LeftOut []ConnectionLoadLeftOutLine `json:"left_out"`
+
+	// SkipReason Why nothing of this connection was applied; null when it was loaded.
+	SkipReason *ConnectionLoadSkipReason `json:"skip_reason"`
+}
+
+// ConnectionLoadFromStartReason `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load.
+type ConnectionLoadFromStartReason string
+
+// ConnectionLoadLeftOutLine defines model for ConnectionLoadLeftOutLine.
+type ConnectionLoadLeftOutLine struct {
+	// Amount The amount in the journal's sign convention.
+	Amount string `json:"amount"`
+
+	// Currency Null when the bank gives no official currency code.
+	Currency *string `json:"currency"`
+
+	// Day The bank's day for the line.
+	Day         openapi_types.Date `json:"day"`
+	Description string             `json:"description"`
+
+	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+	Reason ConnectionLoadLeftOutLineReason `json:"reason"`
+}
+
+// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+type ConnectionLoadLeftOutLineReason string
+
+// ConnectionLoadSkipReason `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again.
+type ConnectionLoadSkipReason string
+
 // ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
 type ControlsPageWidget struct {
 	Area *ControlsPageWidgetArea `json:"area,omitempty"`
@@ -5642,6 +5824,56 @@ type PeriodControlWidgetConfig struct {
 	Variable string `json:"variable"`
 }
 
+// PlaidTransactionLoadingRun defines model for PlaidTransactionLoadingRun.
+type PlaidTransactionLoadingRun struct {
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+
+	// Connections What the load did for each connection it has come to, in order.
+	Connections    []ConnectionLoad                      `json:"connections"`
+	Error          *string                               `json:"error,omitempty"`
+	OperationId    PlaidTransactionLoadingRunOperationId `json:"operation_id"`
+	OperationRunId int64                                 `json:"operation_run_id"`
+	Outcome        BackgroundOperationRunOutcome         `json:"outcome"`
+
+	// ProposedLinks How many match links the load proposed.
+	ProposedLinks int                           `json:"proposed_links"`
+	StartedAt     time.Time                     `json:"started_at"`
+	Trigger       BackgroundOperationRunTrigger `json:"trigger"`
+}
+
+// PlaidTransactionLoadingRunOperationId defines model for PlaidTransactionLoadingRun.OperationId.
+type PlaidTransactionLoadingRunOperationId string
+
+// PlaidTransactionLoadingStartRequest defines model for PlaidTransactionLoadingStartRequest.
+type PlaidTransactionLoadingStartRequest struct {
+	// ReadFromStart Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.
+	ReadFromStart *bool `json:"read_from_start,omitempty"`
+}
+
+// PlaidTransactionLoadingStatusResponse defines model for PlaidTransactionLoadingStatusResponse.
+type PlaidTransactionLoadingStatusResponse struct {
+	CompletedRunRevision int64 `json:"completed_run_revision"`
+
+	// Enabled Whether a load can run; false in demo.
+	Enabled         bool                                             `json:"enabled"`
+	LastCompletedAt *time.Time                                       `json:"last_completed_at,omitempty"`
+	LastError       *string                                          `json:"last_error,omitempty"`
+	LastStartedAt   *time.Time                                       `json:"last_started_at,omitempty"`
+	LastSuccess     *bool                                            `json:"last_success,omitempty"`
+	OperationId     PlaidTransactionLoadingStatusResponseOperationId `json:"operation_id"`
+	RunCount        int64                                            `json:"run_count"`
+
+	// ScheduleUtc Five-field cron-style schedule interpreted in UTC; empty when loads run only when asked.
+	ScheduleUtc string                                     `json:"schedule_utc"`
+	State       PlaidTransactionLoadingStatusResponseState `json:"state"`
+}
+
+// PlaidTransactionLoadingStatusResponseOperationId defines model for PlaidTransactionLoadingStatusResponse.OperationId.
+type PlaidTransactionLoadingStatusResponseOperationId string
+
+// PlaidTransactionLoadingStatusResponseState defines model for PlaidTransactionLoadingStatusResponse.State.
+type PlaidTransactionLoadingStatusResponseState string
+
 // ProviderBankAccount defines model for ProviderBankAccount.
 type ProviderBankAccount struct {
 	// Balance Null until this process has read it, and when the bank gives no figure in an official currency.
@@ -5709,8 +5941,14 @@ type ProviderConnection struct {
 	// Health `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
 	Health ProviderConnectionHealth `json:"health"`
 
-	// LastError The failure of the last refresh; null when it succeeded.
+	// LastError The failure of the last refresh or load; null when it succeeded.
 	LastError *ProviderConnectionError `json:"last_error"`
+
+	// LastLoad The last load of the connection; null until this process has loaded it.
+	LastLoad *ProviderConnectionLastLoad `json:"last_load"`
+
+	// Period The bank days the bank returned; null until a load of this process has read the connection from the start.
+	Period *ProviderConnectionPeriod `json:"period"`
 
 	// RepairReason Why the connection needs repair; null when it does not.
 	RepairReason *ProviderConnectionRepairReason `json:"repair_reason"`
@@ -5718,16 +5956,30 @@ type ProviderConnection struct {
 
 // ProviderConnectionError defines model for ProviderConnectionError.
 type ProviderConnectionError struct {
-	// Kind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+	// Kind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
 	Kind       ProviderConnectionErrorKind `json:"kind"`
 	OccurredAt time.Time                   `json:"occurred_at"`
 }
 
-// ProviderConnectionErrorKind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+// ProviderConnectionErrorKind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
 type ProviderConnectionErrorKind string
 
 // ProviderConnectionHealth `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
 type ProviderConnectionHealth string
+
+// ProviderConnectionLastLoad defines model for ProviderConnectionLastLoad.
+type ProviderConnectionLastLoad struct {
+	FinishedAt time.Time `json:"finished_at"`
+
+	// SkipReason Why nothing was applied; null when the connection was loaded.
+	SkipReason *ConnectionLoadSkipReason `json:"skip_reason"`
+}
+
+// ProviderConnectionPeriod defines model for ProviderConnectionPeriod.
+type ProviderConnectionPeriod struct {
+	From    openapi_types.Date `json:"from"`
+	Through openapi_types.Date `json:"through"`
+}
 
 // ProviderConnectionRepairReason `sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new.
 type ProviderConnectionRepairReason string
@@ -8146,6 +8398,9 @@ type CreateCreditLimitHistoryJSONRequestBody = CreateCreditLimitHistoryRequest
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
+// StartPlaidTransactionLoadingRunJSONRequestBody defines body for StartPlaidTransactionLoadingRun for application/json ContentType.
+type StartPlaidTransactionLoadingRunJSONRequestBody = PlaidTransactionLoadingStartRequest
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CreateCategoryRequest
 
@@ -9826,6 +10081,17 @@ type ClientInterface interface {
 	// GetInflationIndexLoadingStatus request
 	GetInflationIndexLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StartPlaidTransactionLoadingRunWithBody request with any body
+	StartPlaidTransactionLoadingRunWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	StartPlaidTransactionLoadingRun(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPlaidTransactionLoadingRun request
+	GetPlaidTransactionLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPlaidTransactionLoadingStatus request
+	GetPlaidTransactionLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartRecurringCatchUpRun request
 	StartRecurringCatchUpRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -10731,6 +10997,54 @@ func (c *Client) GetInflationIndexLoadingRun(ctx context.Context, operationRunId
 
 func (c *Client) GetInflationIndexLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInflationIndexLoadingStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartPlaidTransactionLoadingRunWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPlaidTransactionLoadingRunRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartPlaidTransactionLoadingRun(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPlaidTransactionLoadingRunRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetPlaidTransactionLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPlaidTransactionLoadingRunRequest(c.Server, operationRunId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetPlaidTransactionLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPlaidTransactionLoadingStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14532,6 +14846,107 @@ func NewGetInflationIndexLoadingStatusRequest(server string) (*http.Request, err
 	}
 
 	operationPath := fmt.Sprintf("/api/background-operations/inflation-index-loading/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartPlaidTransactionLoadingRunRequest calls the generic StartPlaidTransactionLoadingRun builder with application/json body
+func NewStartPlaidTransactionLoadingRunRequest(server string, body StartPlaidTransactionLoadingRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartPlaidTransactionLoadingRunRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartPlaidTransactionLoadingRunRequestWithBody generates requests for StartPlaidTransactionLoadingRun with any type of body
+func NewStartPlaidTransactionLoadingRunRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/runs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPlaidTransactionLoadingRunRequest generates requests for GetPlaidTransactionLoadingRun
+func NewGetPlaidTransactionLoadingRunRequest(server string, operationRunId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_run_id", operationRunId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/runs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPlaidTransactionLoadingStatusRequest generates requests for GetPlaidTransactionLoadingStatus
+func NewGetPlaidTransactionLoadingStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/status")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -21573,6 +21988,17 @@ type ClientWithResponsesInterface interface {
 	// GetInflationIndexLoadingStatusWithResponse request
 	GetInflationIndexLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingStatusResponse, error)
 
+	// StartPlaidTransactionLoadingRunWithBodyWithResponse request with any body
+	StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error)
+
+	StartPlaidTransactionLoadingRunWithResponse(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error)
+
+	// GetPlaidTransactionLoadingRunWithResponse request
+	GetPlaidTransactionLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingRunResponse, error)
+
+	// GetPlaidTransactionLoadingStatusWithResponse request
+	GetPlaidTransactionLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingStatusResponse, error)
+
 	// StartRecurringCatchUpRunWithResponse request
 	StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error)
 
@@ -23125,6 +23551,108 @@ func (r GetInflationIndexLoadingStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInflationIndexLoadingStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartPlaidTransactionLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *OperationRunReferenceResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r StartPlaidTransactionLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartPlaidTransactionLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartPlaidTransactionLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPlaidTransactionLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PlaidTransactionLoadingRun
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPlaidTransactionLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPlaidTransactionLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPlaidTransactionLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPlaidTransactionLoadingStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PlaidTransactionLoadingStatusResponse
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPlaidTransactionLoadingStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPlaidTransactionLoadingStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPlaidTransactionLoadingStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27310,6 +27838,41 @@ func (c *ClientWithResponses) GetInflationIndexLoadingStatusWithResponse(ctx con
 	return ParseGetInflationIndexLoadingStatusResponse(rsp)
 }
 
+// StartPlaidTransactionLoadingRunWithBodyWithResponse request with arbitrary body returning *StartPlaidTransactionLoadingRunResponse
+func (c *ClientWithResponses) StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.StartPlaidTransactionLoadingRunWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPlaidTransactionLoadingRunResponse(rsp)
+}
+
+func (c *ClientWithResponses) StartPlaidTransactionLoadingRunWithResponse(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.StartPlaidTransactionLoadingRun(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPlaidTransactionLoadingRunResponse(rsp)
+}
+
+// GetPlaidTransactionLoadingRunWithResponse request returning *GetPlaidTransactionLoadingRunResponse
+func (c *ClientWithResponses) GetPlaidTransactionLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.GetPlaidTransactionLoadingRun(ctx, operationRunId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPlaidTransactionLoadingRunResponse(rsp)
+}
+
+// GetPlaidTransactionLoadingStatusWithResponse request returning *GetPlaidTransactionLoadingStatusResponse
+func (c *ClientWithResponses) GetPlaidTransactionLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingStatusResponse, error) {
+	rsp, err := c.GetPlaidTransactionLoadingStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPlaidTransactionLoadingStatusResponse(rsp)
+}
+
 // StartRecurringCatchUpRunWithResponse request returning *StartRecurringCatchUpRunResponse
 func (c *ClientWithResponses) StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error) {
 	rsp, err := c.StartRecurringCatchUpRun(ctx, reqEditors...)
@@ -30296,6 +30859,168 @@ func ParseGetInflationIndexLoadingStatusResponse(rsp *http.Response) (*GetInflat
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartPlaidTransactionLoadingRunResponse parses an HTTP response from a StartPlaidTransactionLoadingRunWithResponse call
+func ParseStartPlaidTransactionLoadingRunResponse(rsp *http.Response) (*StartPlaidTransactionLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartPlaidTransactionLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest OperationRunReferenceResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPlaidTransactionLoadingRunResponse parses an HTTP response from a GetPlaidTransactionLoadingRunWithResponse call
+func ParseGetPlaidTransactionLoadingRunResponse(rsp *http.Response) (*GetPlaidTransactionLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPlaidTransactionLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PlaidTransactionLoadingRun
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPlaidTransactionLoadingStatusResponse parses an HTTP response from a GetPlaidTransactionLoadingStatusWithResponse call
+func ParseGetPlaidTransactionLoadingStatusResponse(rsp *http.Response) (*GetPlaidTransactionLoadingStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPlaidTransactionLoadingStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PlaidTransactionLoadingStatusResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed

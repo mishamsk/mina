@@ -47,7 +47,7 @@ func (p *Provider) SetMapping(connectionHandle string, bankAccountHandle string,
 func (p *Provider) Feeds() []bankfeeds.Feed {
 	var feeds []bankfeeds.Feed
 	for _, stored := range p.connections() {
-		feed := bankfeeds.Feed{ConnectionHandle: stored.Handle}
+		feed := bankfeeds.Feed{ConnectionHandle: stored.Handle, BankName: stored.InstitutionName}
 		for _, account := range stored.BankAccounts {
 			if mapped := account.Mapping.view().Account; mapped != nil {
 				feed.Accounts = append(feed.Accounts, bankfeeds.FeedAccount{SourceID: account.AccountID, Account: *mapped})

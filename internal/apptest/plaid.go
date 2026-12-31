@@ -52,6 +52,13 @@ func WithPlaidEnvironment(environment string) Option {
 	}
 }
 
+// WithPlaidLoadScheduleUTC schedules loads of bank lines through app config.
+func WithPlaidLoadScheduleUTC(schedule string) Option {
+	return func(opts *clientOptions) {
+		opts.config.Plaid.LoadScheduleUTC = schedule
+	}
+}
+
 // PlaidConnection is one connection of a prepared Plaid provider configuration.
 type PlaidConnection struct {
 	Handle          string             `json:"handle"`

@@ -1373,7 +1373,7 @@ export type BackgroundOperationSummary = {
     links: BackgroundOperationLinks;
 };
 
-export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
+export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading' | 'plaid-transaction-loading';
 
 export type BackgroundOperationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped' | 'canceled';
 
@@ -1469,9 +1469,35 @@ export type InflationIndexLoadingStatusResponse = {
     completed_run_revision: number;
 };
 
+export type PlaidTransactionLoadingStatusResponse = {
+    operation_id: 'plaid-transaction-loading';
+    /**
+     * Whether a load can run; false in demo.
+     */
+    enabled: boolean;
+    /**
+     * Five-field cron-style schedule interpreted in UTC; empty when loads run only when asked.
+     */
+    schedule_utc: string;
+    state: 'idle' | 'running';
+    last_started_at?: string | null;
+    last_completed_at?: string | null;
+    last_success?: boolean | null;
+    last_error?: string | null;
+    run_count: number;
+    completed_run_revision: number;
+};
+
+export type PlaidTransactionLoadingStartRequest = {
+    /**
+     * Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.
+     */
+    read_from_start?: boolean;
+};
+
 export type OperationRunReferenceResponse = {
     operation_run_id: number;
-    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
+    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading' | 'plaid-transaction-loading';
     status_url: string;
 };
 
@@ -1503,6 +1529,80 @@ export type RecurringCatchUpRun = BackgroundOperationRun & {
 
 export type InflationIndexLoadingRun = BackgroundOperationRun & {
     operation_id: 'inflation-index-loading';
+};
+
+export type PlaidTransactionLoadingRun = BackgroundOperationRun & {
+    operation_id: 'plaid-transaction-loading';
+    /**
+     * What the load did for each connection it has come to, in order.
+     */
+    connections: Array<ConnectionLoad>;
+    /**
+     * How many match links the load proposed.
+     */
+    proposed_links: number;
+};
+
+export type ConnectionLoad = {
+    /**
+     * Mina's stable name for the connection.
+     */
+    connection_handle: string;
+    bank_name: string;
+    /**
+     * Why nothing of this connection was applied; null when it was loaded.
+     */
+    skip_reason: ConnectionLoadSkipReason | null;
+    /**
+     * Why the connection was read from the start; null when it was read since the last load, or not at all.
+     */
+    from_start_reason: ConnectionLoadFromStartReason | null;
+    /**
+     * Bank lines that became new transactions.
+     */
+    added: number;
+    /**
+     * Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+     */
+    changed: number;
+    /**
+     * Bank lines in the books that the bank took back.
+     */
+    deleted: number;
+    /**
+     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+     */
+    left_out: Array<ConnectionLoadLeftOutLine>;
+};
+
+/**
+ * `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again.
+ */
+export type ConnectionLoadSkipReason = 'needs_repair' | 'bank_unavailable' | 'try_later' | 'not_configured' | 'position_not_accepted' | 'history_not_ready' | 'mapping_changed' | 'disconnected';
+
+/**
+ * `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load.
+ */
+export type ConnectionLoadFromStartReason = 'asked' | 'no_position' | 'mapping_changed';
+
+export type ConnectionLoadLeftOutLine = {
+    /**
+     * The bank's day for the line.
+     */
+    day: string;
+    description: string;
+    /**
+     * The amount in the journal's sign convention.
+     */
+    amount: string;
+    /**
+     * Null when the bank gives no official currency code.
+     */
+    currency: string | null;
+    /**
+     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+     */
+    reason: 'no_currency' | 'account_currency';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -3075,9 +3175,9 @@ export type ProviderConnectionHealth = 'not_checked' | 'healthy' | 'needs_repair
 export type ProviderConnectionRepairReason = 'sign_in_required' | 'connection_gone';
 
 /**
- * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
+ * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
  */
-export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured';
+export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured' | 'position_not_accepted';
 
 export type ProviderConnectionError = {
     kind: ProviderConnectionErrorKind;
@@ -3216,10 +3316,31 @@ export type ProviderConnection = {
      */
     consent_expiring: boolean;
     /**
-     * The failure of the last refresh; null when it succeeded.
+     * The failure of the last refresh or load; null when it succeeded.
      */
     last_error: ProviderConnectionError | null;
+    /**
+     * The last load of the connection; null until this process has loaded it.
+     */
+    last_load: ProviderConnectionLastLoad | null;
+    /**
+     * The bank days the bank returned; null until a load of this process has read the connection from the start.
+     */
+    period: ProviderConnectionPeriod | null;
     bank_accounts: Array<ProviderBankAccount>;
+};
+
+export type ProviderConnectionLastLoad = {
+    finished_at: string;
+    /**
+     * Why nothing was applied; null when the connection was loaded.
+     */
+    skip_reason: ConnectionLoadSkipReason | null;
+};
+
+export type ProviderConnectionPeriod = {
+    from: string;
+    through: string;
 };
 
 /**
@@ -6093,6 +6214,122 @@ export type GetInflationIndexLoadingRunResponses = {
 };
 
 export type GetInflationIndexLoadingRunResponse = GetInflationIndexLoadingRunResponses[keyof GetInflationIndexLoadingRunResponses];
+
+export type GetPlaidTransactionLoadingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/status';
+};
+
+export type GetPlaidTransactionLoadingStatusErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetPlaidTransactionLoadingStatusError = GetPlaidTransactionLoadingStatusErrors[keyof GetPlaidTransactionLoadingStatusErrors];
+
+export type GetPlaidTransactionLoadingStatusResponses = {
+    /**
+     * Bank-line loading status.
+     */
+    200: PlaidTransactionLoadingStatusResponse;
+};
+
+export type GetPlaidTransactionLoadingStatusResponse = GetPlaidTransactionLoadingStatusResponses[keyof GetPlaidTransactionLoadingStatusResponses];
+
+export type StartPlaidTransactionLoadingRunData = {
+    body?: PlaidTransactionLoadingStartRequest;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/runs';
+};
+
+export type StartPlaidTransactionLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type StartPlaidTransactionLoadingRunError = StartPlaidTransactionLoadingRunErrors[keyof StartPlaidTransactionLoadingRunErrors];
+
+export type StartPlaidTransactionLoadingRunResponses = {
+    /**
+     * A load of bank lines was invoked.
+     */
+    202: OperationRunReferenceResponse;
+};
+
+export type StartPlaidTransactionLoadingRunResponse = StartPlaidTransactionLoadingRunResponses[keyof StartPlaidTransactionLoadingRunResponses];
+
+export type GetPlaidTransactionLoadingRunData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the background-operation run.
+         */
+        operation_run_id: number;
+    };
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}';
+};
+
+export type GetPlaidTransactionLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetPlaidTransactionLoadingRunError = GetPlaidTransactionLoadingRunErrors[keyof GetPlaidTransactionLoadingRunErrors];
+
+export type GetPlaidTransactionLoadingRunResponses = {
+    /**
+     * The load and what it did for each connection.
+     */
+    200: PlaidTransactionLoadingRun;
+};
+
+export type GetPlaidTransactionLoadingRunResponse = GetPlaidTransactionLoadingRunResponses[keyof GetPlaidTransactionLoadingRunResponses];
 
 export type ListCategoriesData = {
     body?: never;

@@ -37,6 +37,10 @@ func TestPlaidWithoutKeysIsOffAndNamesThem(t *testing.T) {
 	if environment.Value != "sandbox" || environment.Source != httpclient.Default {
 		t.Fatalf("Plaid environment = %+v, want the sandbox default", environment)
 	}
+	schedule := settingsField(t, group.Fields, "plaid.load_schedule_utc", 20)
+	if schedule.Value != "" || schedule.Source != httpclient.Default {
+		t.Fatalf("Plaid load schedule = %+v, want none by default", schedule)
+	}
 }
 
 func TestPlaidWithOneKeyNamesTheOther(t *testing.T) {
@@ -65,19 +69,20 @@ func TestPlaidWithBothKeysIsReady(t *testing.T) {
 }
 
 func TestPlaidShowsItsHostSettingsAsTheSettingsReadDoes(t *testing.T) {
-	const configFile = "[plaid]\nenvironment = \"production\"\n"
+	const configFile = "[plaid]\nenvironment = \"production\"\nload_schedule_utc = \"0 6 * * *\"\n"
 	for name, test := range map[string]struct {
-		sources    apptest.SettingsSourceValues
-		wantValue  string
-		wantSource httpclient.SettingSource
+		sources         apptest.SettingsSourceValues
+		wantEnvironment string
+		wantSchedule    string
+		wantSource      httpclient.SettingSource
 	}{
 		"config file": {
-			sources:   apptest.SettingsSourceValues{ConfigFile: configFile},
-			wantValue: "production", wantSource: httpclient.ConfigFile,
+			sources:         apptest.SettingsSourceValues{ConfigFile: configFile},
+			wantEnvironment: "production", wantSchedule: "0 6 * * *", wantSource: httpclient.ConfigFile,
 		},
 		"environment over config file": {
-			sources:   apptest.SettingsSourceValues{ConfigFile: configFile, EnvironmentPlaidEnvironment: "sandbox"},
-			wantValue: "sandbox", wantSource: httpclient.Environment,
+			sources:         apptest.SettingsSourceValues{ConfigFile: configFile, EnvironmentPlaidEnvironment: "sandbox", EnvironmentPlaidLoadScheduleUTC: "0 7 * * *"},
+			wantEnvironment: "sandbox", wantSchedule: "0 7 * * *", wantSource: httpclient.Environment,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -88,8 +93,12 @@ func TestPlaidShowsItsHostSettingsAsTheSettingsReadDoes(t *testing.T) {
 			requireSettingsResponse(t, err, settings.StatusCode(), settings.Body)
 			group := settingsGroup(t, settings.JSON200.Groups, "plaid", "Plaid", 37)
 			environment := settingsField(t, group.Fields, "plaid.environment", 10)
-			if environment.Value != test.wantValue || environment.Source != test.wantSource {
-				t.Fatalf("Plaid environment = %+v, want %q from %q", environment, test.wantValue, test.wantSource)
+			if environment.Value != test.wantEnvironment || environment.Source != test.wantSource {
+				t.Fatalf("Plaid environment = %+v, want %q from %q", environment, test.wantEnvironment, test.wantSource)
+			}
+			schedule := settingsField(t, group.Fields, "plaid.load_schedule_utc", 20)
+			if schedule.Value != test.wantSchedule || schedule.Source != test.wantSource {
+				t.Fatalf("Plaid load schedule = %+v, want %q from %q", schedule, test.wantSchedule, test.wantSource)
 			}
 			if provider := getPlaid(t, client); !reflect.DeepEqual(provider.Settings, group.Fields) {
 				t.Fatalf("Plaid settings = %+v, want those of the settings read %+v", provider.Settings, group.Fields)

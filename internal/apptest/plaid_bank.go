@@ -33,6 +33,30 @@ const (
 type PlaidAnswer struct {
 	status int
 	body   map[string]any
+	hold   *PlaidHold
+}
+
+// PlaidHold keeps one scripted answer back while the test does something else.
+type PlaidHold struct {
+	reached chan struct{}
+	release chan struct{}
+}
+
+// Held returns the answer with a hold on it. An answer is held once.
+func (a PlaidAnswer) Held() (PlaidAnswer, *PlaidHold) {
+	a.hold = &PlaidHold{reached: make(chan struct{}), release: make(chan struct{})}
+	return a, a.hold
+}
+
+// WaitUntilReached returns when the app waits for the held answer.
+func (h *PlaidHold) WaitUntilReached(t testing.TB) {
+	t.Helper()
+	AwaitSignal(t, h.reached, "request for the held Plaid answer")
+}
+
+// Release sends the held answer.
+func (h *PlaidHold) Release() {
+	close(h.release)
 }
 
 // PlaidItem answers /item/get for an Item without an error; an empty consentExpiresAt is a consent without an end.
@@ -93,6 +117,85 @@ func PlaidAccounts(accounts ...PlaidAccount) PlaidAnswer {
 		})
 	}
 	return PlaidAnswer{status: http.StatusOK, body: map[string]any{"accounts": listed, "request_id": PlaidTestRequestID}}
+}
+
+// PlaidLine is one transaction as Plaid lists it: a positive amount leaves the account.
+type PlaidLine struct {
+	ID        string
+	AccountID string
+	// Amount is a JSON number.
+	Amount string
+	// Currency is the official code, USD when both are empty; Unofficial replaces it for a line without one.
+	Currency   string
+	Unofficial string
+	Date       string
+	// Datetime, AuthorizedDate, and AuthorizedDatetime are null when empty, as most banks leave them.
+	Datetime            string
+	AuthorizedDate      string
+	AuthorizedDatetime  string
+	Name                string
+	OriginalDescription string
+	Merchant            string
+	Category            string
+	Pending             bool
+	// Replaces is the id of the pending line that this one takes the place of.
+	Replaces string
+}
+
+func (l PlaidLine) body() map[string]any {
+	optional := func(value string) any {
+		if value == "" {
+			return nil
+		}
+		return value
+	}
+	body := map[string]any{
+		"transaction_id": l.ID, "account_id": l.AccountID, "amount": json.Number(l.Amount), "date": l.Date, "datetime": optional(l.Datetime),
+		"authorized_date": optional(l.AuthorizedDate), "authorized_datetime": optional(l.AuthorizedDatetime),
+		"iso_currency_code": cmp.Or(l.Currency, "USD"), "unofficial_currency_code": nil,
+		"name": l.Name, "original_description": optional(l.OriginalDescription), "merchant_name": optional(l.Merchant),
+		"personal_finance_category": nil, "pending": l.Pending, "pending_transaction_id": optional(l.Replaces),
+		"payment_channel": "in store", "payment_meta": map[string]any{}, "location": map[string]any{}, "counterparties": []any{},
+	}
+	if l.Unofficial != "" {
+		body["iso_currency_code"], body["unofficial_currency_code"] = nil, l.Unofficial
+	}
+	if l.Category != "" {
+		body["personal_finance_category"] = map[string]any{"primary": "MADE_UP", "detailed": l.Category, "confidence_level": "HIGH"}
+	}
+	return body
+}
+
+// PlaidPage is one page of changes. The zero value is a last page without any, from a bank whose history is complete.
+type PlaidPage struct {
+	Added    []PlaidLine
+	Modified []PlaidLine
+	Removed  []string
+	// Next is the position after this page, and HasMore says that Plaid holds another page there.
+	Next    string
+	HasMore bool
+	// Status is transactions_update_status, HISTORICAL_UPDATE_COMPLETE when empty.
+	Status string
+}
+
+// PlaidChanges answers /transactions/sync.
+func PlaidChanges(page PlaidPage) PlaidAnswer {
+	lines := func(listed []PlaidLine) []map[string]any {
+		bodies := make([]map[string]any, 0, len(listed))
+		for _, line := range listed {
+			bodies = append(bodies, line.body())
+		}
+		return bodies
+	}
+	removed := make([]map[string]any, 0, len(page.Removed))
+	for _, id := range page.Removed {
+		removed = append(removed, map[string]any{"transaction_id": id, "account_id": "answered-account"})
+	}
+	return PlaidAnswer{status: http.StatusOK, body: map[string]any{
+		"transactions_update_status": cmp.Or(page.Status, "HISTORICAL_UPDATE_COMPLETE"), "accounts": []any{},
+		"added": lines(page.Added), "modified": lines(page.Modified), "removed": removed,
+		"next_cursor": page.Next, "has_more": page.HasMore, "request_id": PlaidTestRequestID,
+	}}
 }
 
 // PlaidLinkToken answers /link/token/create for a hosted sign-in page.
@@ -190,20 +293,23 @@ func PlaidNoAnswer() PlaidAnswer {
 type plaidCall struct {
 	path  string
 	token string
+	// position is where a read of changes begins; it is empty for a read from the start.
+	position string
 }
 
-// FakePlaid is a scripted bank behind the real Plaid provider and SDK: it answers each endpoint by the request's token.
-// An answer stays in place until it is replaced, and a request without one fails the test.
+// FakePlaid is a scripted bank behind the real Plaid provider and SDK: it answers each endpoint by the request's token, and
+// changes also by their position. Several answers are given in turn. The last one stays in place until it is replaced, and a
+// request without an answer fails the test.
 type FakePlaid struct {
 	t        testing.TB
 	mu       sync.Mutex
-	answers  map[plaidCall]PlaidAnswer
+	answers  map[plaidCall][]PlaidAnswer
 	requests []PlaidRequest
 }
 
 // NewFakePlaid returns a scripted bank with no answers.
 func NewFakePlaid(t testing.TB) *FakePlaid {
-	return &FakePlaid{t: t, answers: map[plaidCall]PlaidAnswer{}}
+	return &FakePlaid{t: t, answers: map[plaidCall][]PlaidAnswer{}}
 }
 
 // WithFakePlaid routes every Plaid request of the real provider to fake.
@@ -215,38 +321,67 @@ func WithFakePlaid(fake *FakePlaid) Option {
 
 // AnswerItem scripts /item/get for a prepared connection.
 func (f *FakePlaid) AnswerItem(connection PlaidConnection, answer PlaidAnswer) {
-	f.answer("/item/get", connection.AccessToken, answer)
+	f.answer(plaidCall{path: "/item/get", token: connection.AccessToken}, answer)
 }
 
 // AnswerAccounts scripts /accounts/get for a prepared connection.
 func (f *FakePlaid) AnswerAccounts(connection PlaidConnection, answer PlaidAnswer) {
-	f.answer("/accounts/get", connection.AccessToken, answer)
+	f.answer(plaidCall{path: "/accounts/get", token: connection.AccessToken}, answer)
+}
+
+// AnswerHealthy scripts a connection that needs no repair and has no balances.
+func (f *FakePlaid) AnswerHealthy(connections ...PlaidConnection) {
+	for _, connection := range connections {
+		f.AnswerItem(connection, PlaidItem(""))
+		f.AnswerAccounts(connection, PlaidAccounts())
+	}
+}
+
+// AnswerChanges scripts /transactions/sync for a prepared connection and the position its request carries, which is empty for
+// a read from the start.
+func (f *FakePlaid) AnswerChanges(connection PlaidConnection, position string, answers ...PlaidAnswer) {
+	f.answer(plaidCall{path: "/transactions/sync", token: connection.AccessToken, position: position}, answers...)
 }
 
 // AnswerRemove scripts /item/remove for a prepared connection.
 func (f *FakePlaid) AnswerRemove(connection PlaidConnection, answer PlaidAnswer) {
-	f.answer("/item/remove", connection.AccessToken, answer)
+	f.answer(plaidCall{path: "/item/remove", token: connection.AccessToken}, answer)
 }
 
 // AnswerLinkStart scripts /link/token/create for a sign-in that connects a bank.
 func (f *FakePlaid) AnswerLinkStart(answer PlaidAnswer) {
-	f.answer("/link/token/create", "", answer)
+	f.answer(plaidCall{path: "/link/token/create"}, answer)
 }
 
 // AnswerLinkCheck scripts /link/token/get for the sign-in of linkToken.
 func (f *FakePlaid) AnswerLinkCheck(linkToken string, answer PlaidAnswer) {
-	f.answer("/link/token/get", linkToken, answer)
+	f.answer(plaidCall{path: "/link/token/get", token: linkToken}, answer)
 }
 
 // AnswerExchange scripts /item/public_token/exchange for publicToken.
 func (f *FakePlaid) AnswerExchange(publicToken string, answer PlaidAnswer) {
-	f.answer("/item/public_token/exchange", publicToken, answer)
+	f.answer(plaidCall{path: "/item/public_token/exchange", token: publicToken}, answer)
 }
 
-func (f *FakePlaid) answer(path string, token string, answer PlaidAnswer) {
+func (f *FakePlaid) answer(call plaidCall, answers ...PlaidAnswer) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.answers[plaidCall{path: path, token: token}] = answer
+	f.answers[call] = answers
+}
+
+// next takes the call's answer; the last one of several stays for every later request.
+func (f *FakePlaid) next(call plaidCall, request PlaidRequest) (PlaidAnswer, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, request)
+	answers := f.answers[call]
+	if len(answers) == 0 {
+		return PlaidAnswer{}, false
+	}
+	if len(answers) > 1 {
+		f.answers[call] = answers[1:]
+	}
+	return answers[0], true
 }
 
 // Requests returns every request received so far.
@@ -262,24 +397,32 @@ func (f *FakePlaid) RoundTrip(request *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	var tokens struct {
+	var named struct {
 		AccessToken string `json:"access_token"`
 		LinkToken   string `json:"link_token"`
 		PublicToken string `json:"public_token"`
+		Cursor      string `json:"cursor"`
 	}
-	if err := json.Unmarshal(sent, &tokens); err != nil {
+	if err := json.Unmarshal(sent, &named); err != nil {
 		return nil, err
 	}
-	call := plaidCall{path: request.URL.Path, token: cmp.Or(tokens.AccessToken, tokens.LinkToken, tokens.PublicToken)}
-	f.mu.Lock()
-	f.requests = append(f.requests, PlaidRequest{
-		Host: request.URL.Host, Path: request.URL.Path, Body: strings.TrimSpace(string(sent)),
-		ClientID: request.Header.Get("PLAID-CLIENT-ID"), Secret: request.Header.Get("PLAID-SECRET"), Version: request.Header.Get("Plaid-Version"),
-	})
-	answer, scripted := f.answers[call]
-	f.mu.Unlock()
+	answer, scripted := f.next(
+		plaidCall{path: request.URL.Path, token: cmp.Or(named.AccessToken, named.LinkToken, named.PublicToken), position: named.Cursor},
+		PlaidRequest{
+			Host: request.URL.Host, Path: request.URL.Path, Body: strings.TrimSpace(string(sent)),
+			ClientID: request.Header.Get("PLAID-CLIENT-ID"), Secret: request.Header.Get("PLAID-SECRET"), Version: request.Header.Get("Plaid-Version"),
+		},
+	)
 	if !scripted {
-		f.t.Errorf("Plaid request to %s has no scripted answer", request.URL.Path)
+		f.t.Errorf("Plaid request to %s from position %q has no scripted answer", request.URL.Path, named.Cursor)
+	}
+	if answer.hold != nil {
+		close(answer.hold.reached)
+		select {
+		case <-answer.hold.release:
+		case <-request.Context().Done():
+			return nil, request.Context().Err()
+		}
 	}
 	if answer.status == 0 {
 		return nil, errors.New("no answer from the scripted Plaid")

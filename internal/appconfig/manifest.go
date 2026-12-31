@@ -124,6 +124,10 @@ var settingMetadataByKey = map[SourceKey]settingMetadata{
 		Group: settingGroupPlaid,
 		Label: "Environment", Help: "Plaid environment for bank connections: sandbox serves Plaid's test banks and production serves real ones.", Order: 10, Control: SettingControlSelect,
 	},
+	SourcePlaidLoadScheduleUTC: {
+		Group: settingGroupPlaid,
+		Label: "Load schedule (UTC)", Help: "Five-field UTC schedule for loading bank lines; empty loads them only when asked.", Order: 20, Control: SettingControlText,
+	},
 	SourceBackupFileDirectory: {
 		Group: settingGroupBackups,
 		Label: "Backup directory", Help: "Directory receiving file backups.", Order: 10, Control: SettingControlText,
@@ -278,5 +282,6 @@ func settingValues(cfg Config) map[SourceKey]string {
 		SourceInflationLoadScheduleUTC:            cfg.Inflation.LoadScheduleUTC,
 		SourceInflationBLSBaseURL:                 cfg.Inflation.BLS.BaseURL,
 		SourcePlaidEnvironment:                    cfg.Plaid.Environment,
+		SourcePlaidLoadScheduleUTC:                cfg.Plaid.LoadScheduleUTC,
 	}
 }

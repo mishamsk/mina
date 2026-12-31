@@ -1469,6 +1469,86 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/plaid-transaction-loading/status:
+    get:
+      operationId: getPlaidTransactionLoadingStatus
+      tags:
+        - operations
+      summary: Get the status of loading bank lines through Plaid.
+      description: Not found while Plaid has no keys or no readable provider configuration, because the operation does not exist then.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: Bank-line loading status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaidTransactionLoadingStatusResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/background-operations/plaid-transaction-loading/runs:
+    post:
+      operationId: startPlaidTransactionLoadingRun
+      tags:
+        - operations
+      summary: Start a load of bank lines through Plaid.
+      description: Brings recurring transactions up to today and then reads what each connected bank changed since the last load. A connection that cannot be read is skipped and the others go on. A start during a load is recorded as skipped. Refused while Plaid is not configured and in demo.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaidTransactionLoadingStartRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "202":
+          description: A load of bank lines was invoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRunReferenceResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/background-operations/plaid-transaction-loading/runs/{operation_run_id}:
+    parameters:
+      - name: operation_run_id
+        description: "Numeric identifier of the background-operation run."
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getPlaidTransactionLoadingRun
+      tags:
+        - operations
+      summary: Get one load of bank lines through Plaid.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The load and what it did for each connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaidTransactionLoadingRun"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/categories:
     get:
       operationId: listCategories
@@ -7637,12 +7717,14 @@ components:
         - audit-log-compaction
         - recurring-catch-up
         - inflation-index-loading
+        - plaid-transaction-loading
       x-enum-varnames:
         - BackgroundOperationIdExchangeRateLoading
         - BackgroundOperationIdDatabaseBackup
         - BackgroundOperationIdAuditLogCompaction
         - BackgroundOperationIdRecurringCatchUp
         - BackgroundOperationIdInflationIndexLoading
+        - BackgroundOperationIdPlaidTransactionLoading
     BackgroundOperationRunOutcome:
       type: string
       enum:
@@ -7935,6 +8017,65 @@ components:
           type: integer
           format: int64
           minimum: 0
+    PlaidTransactionLoadingStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - operation_id
+        - enabled
+        - schedule_utc
+        - state
+        - run_count
+        - completed_run_revision
+      properties:
+        operation_id:
+          type: string
+          enum:
+            - plaid-transaction-loading
+        enabled:
+          type: boolean
+          description: Whether a load can run; false in demo.
+        schedule_utc:
+          type: string
+          description: Five-field cron-style schedule interpreted in UTC; empty when loads run only when asked.
+        state:
+          type: string
+          enum:
+            - idle
+            - running
+          x-enum-varnames:
+            - PlaidTransactionLoadingStatusResponseStateIdle
+            - PlaidTransactionLoadingStatusResponseStateRunning
+        last_started_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_success:
+          type: boolean
+          nullable: true
+        last_error:
+          type: string
+          nullable: true
+        run_count:
+          type: integer
+          format: int64
+          minimum: 0
+        completed_run_revision:
+          type: integer
+          format: int64
+          minimum: 0
+    PlaidTransactionLoadingStartRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        read_from_start:
+          type: boolean
+          default: false
+          description: Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.
     OperationRunReferenceResponse:
       type: object
       additionalProperties: false
@@ -7955,6 +8096,7 @@ components:
             - audit-log-compaction
             - recurring-catch-up
             - inflation-index-loading
+            - plaid-transaction-loading
         status_url:
           type: string
     BackgroundOperationRun:
@@ -8041,6 +8183,137 @@ components:
               type: string
               enum:
                 - inflation-index-loading
+    PlaidTransactionLoadingRun:
+      allOf:
+        - $ref: "#/components/schemas/BackgroundOperationRun"
+        - type: object
+          required:
+            - operation_id
+            - connections
+            - proposed_links
+          properties:
+            operation_id:
+              type: string
+              enum:
+                - plaid-transaction-loading
+            connections:
+              type: array
+              description: What the load did for each connection it has come to, in order.
+              items:
+                $ref: "#/components/schemas/ConnectionLoad"
+            proposed_links:
+              type: integer
+              minimum: 0
+              description: How many match links the load proposed.
+    ConnectionLoad:
+      type: object
+      additionalProperties: false
+      required:
+        - connection_handle
+        - bank_name
+        - skip_reason
+        - from_start_reason
+        - added
+        - changed
+        - deleted
+        - left_out
+      properties:
+        connection_handle:
+          type: string
+          description: Mina's stable name for the connection.
+        bank_name:
+          type: string
+        skip_reason:
+          allOf:
+            - $ref: "#/components/schemas/ConnectionLoadSkipReason"
+          nullable: true
+          description: Why nothing of this connection was applied; null when it was loaded.
+        from_start_reason:
+          allOf:
+            - $ref: "#/components/schemas/ConnectionLoadFromStartReason"
+          nullable: true
+          description: Why the connection was read from the start; null when it was read since the last load, or not at all.
+        added:
+          type: integer
+          minimum: 0
+          description: Bank lines that became new transactions.
+        changed:
+          type: integer
+          minimum: 0
+          description: Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+        deleted:
+          type: integer
+          minimum: 0
+          description: Bank lines in the books that the bank took back.
+        left_out:
+          type: array
+          description: Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+          items:
+            $ref: "#/components/schemas/ConnectionLoadLeftOutLine"
+    ConnectionLoadSkipReason:
+      type: string
+      description: "`needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again."
+      enum:
+        - needs_repair
+        - bank_unavailable
+        - try_later
+        - not_configured
+        - position_not_accepted
+        - history_not_ready
+        - mapping_changed
+        - disconnected
+      x-enum-varnames:
+        - ConnectionLoadSkipReasonNeedsRepair
+        - ConnectionLoadSkipReasonBankUnavailable
+        - ConnectionLoadSkipReasonTryLater
+        - ConnectionLoadSkipReasonNotConfigured
+        - ConnectionLoadSkipReasonPositionNotAccepted
+        - ConnectionLoadSkipReasonHistoryNotReady
+        - ConnectionLoadSkipReasonMappingChanged
+        - ConnectionLoadSkipReasonDisconnected
+    ConnectionLoadFromStartReason:
+      type: string
+      description: "`asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load."
+      enum:
+        - asked
+        - no_position
+        - mapping_changed
+      x-enum-varnames:
+        - ConnectionLoadFromStartReasonAsked
+        - ConnectionLoadFromStartReasonNoPosition
+        - ConnectionLoadFromStartReasonMappingChanged
+    ConnectionLoadLeftOutLine:
+      type: object
+      additionalProperties: false
+      required:
+        - day
+        - description
+        - amount
+        - currency
+        - reason
+      properties:
+        day:
+          type: string
+          format: date
+          description: The bank's day for the line.
+        description:
+          type: string
+        amount:
+          type: string
+          description: The amount in the journal's sign convention.
+        currency:
+          type: string
+          nullable: true
+          description: Null when the bank gives no official currency code.
+        reason:
+          type: string
+          description: "`no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency."
+          enum:
+            - no_currency
+            - account_currency
+          x-enum-varnames:
+            - ConnectionLoadLeftOutLineReasonNoCurrency
+            - ConnectionLoadLeftOutLineReasonAccountCurrency
     BackgroundOperationRunListResponse:
       type: object
       additionalProperties: false
@@ -10309,15 +10582,17 @@ components:
         - ProviderConnectionRepairReasonConnectionGone
     ProviderConnectionErrorKind:
       type: string
-      description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys."
+      description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended."
       enum:
         - bank_unavailable
         - try_later
         - not_configured
+        - position_not_accepted
       x-enum-varnames:
         - ProviderConnectionErrorKindBankUnavailable
         - ProviderConnectionErrorKindTryLater
         - ProviderConnectionErrorKindNotConfigured
+        - ProviderConnectionErrorKindPositionNotAccepted
     ProviderConnectionError:
       type: object
       additionalProperties: false
@@ -10537,6 +10812,8 @@ components:
         - consent_expires_at
         - consent_expiring
         - last_error
+        - last_load
+        - period
         - bank_accounts
       properties:
         handle:
@@ -10563,11 +10840,49 @@ components:
           allOf:
             - $ref: "#/components/schemas/ProviderConnectionError"
           nullable: true
-          description: The failure of the last refresh; null when it succeeded.
+          description: The failure of the last refresh or load; null when it succeeded.
+        last_load:
+          allOf:
+            - $ref: "#/components/schemas/ProviderConnectionLastLoad"
+          nullable: true
+          description: The last load of the connection; null until this process has loaded it.
+        period:
+          allOf:
+            - $ref: "#/components/schemas/ProviderConnectionPeriod"
+          nullable: true
+          description: The bank days the bank returned; null until a load of this process has read the connection from the start.
         bank_accounts:
           type: array
           items:
             $ref: "#/components/schemas/ProviderBankAccount"
+    ProviderConnectionLastLoad:
+      type: object
+      additionalProperties: false
+      required:
+        - finished_at
+        - skip_reason
+      properties:
+        finished_at:
+          type: string
+          format: date-time
+        skip_reason:
+          allOf:
+            - $ref: "#/components/schemas/ConnectionLoadSkipReason"
+          nullable: true
+          description: Why nothing was applied; null when the connection was loaded.
+    ProviderConnectionPeriod:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - through
+      properties:
+        from:
+          type: string
+          format: date
+        through:
+          type: string
+          format: date
     ProviderSignInState:
       type: string
       description: "`pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection."

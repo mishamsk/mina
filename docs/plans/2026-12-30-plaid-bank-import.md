@@ -234,12 +234,12 @@ Makes true: the run order, the skipping rules, and the schedule of `docs/import-
   - `docs/plaid.md#loading-operation`: the wording of Decisions on when the operation is registered.
   - `docs/PLAID-TESTING.md`: the Trouble group says that each of its scenarios runs beside a connection that loads, and the Reading group loses "one connection failing while another loads".
 
-- [ ] App-tests for registration: without the keys the operation list is the one before this pull request and a direct start is refused with the reason; with the keys the operation is listed as manual; with a schedule it is listed as scheduled, and with the fake clock a run starts; a one-shot session starts a load and schedules none; in demo it is listed and its start answers unavailable.
-- [ ] App-tests on connections whose accounts are undecided, from the **Reading** group: several pages; data changing while pages are read; history not ready yet. The whole **Trouble** group, each scenario with a second connection that is still read.
-- [ ] The launched-process script shows the loading operation as scheduled with a schedule and as manual without one, and a manual start with no connection ending as succeeded through the CLI.
-- [ ] Screenshots at 1440x900 from `just ui-evidence` in its `made-up-keys` mode, where Plaid is ready with no connection and the books are empty: Status with the loading operation and its Run now offering a read from the start; the detail of a finished run that had no connection to read.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass.
-- [ ] Commit as `feat(plaid): run the loading operation on demand and on a schedule`.
+- [x] App-tests for registration: without the keys the operation list is the one before this pull request and a direct start is refused with the reason; with the keys the operation is listed as manual; with a schedule it is listed as scheduled, and with the fake clock a run starts; a one-shot session starts a load and schedules none; in demo it is listed and its start answers unavailable.
+- [x] App-tests on connections whose accounts are undecided, from the **Reading** group: several pages; data changing while pages are read; history not ready yet. The whole **Trouble** group, each scenario with a second connection that is still read.
+- [x] The launched-process script shows the loading operation as scheduled with a schedule and as manual without one, and a manual start with no connection ending as succeeded through the CLI.
+- [x] Screenshots at 1440x900 from `just ui-evidence` in its `made-up-keys` mode, where Plaid is ready with no connection and the books are empty: Status with the loading operation and its Run now offering a read from the start; the detail of a finished run that had no connection to read.
+- [x] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass.
+- [x] Commit as `feat(plaid): run the loading operation on demand and on a schedule`.
 
 ### Task 5: A load keeps the books equal to what the bank says
 

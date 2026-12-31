@@ -10,6 +10,7 @@ import (
 
 	"github.com/plaid/plaid-go/v52/client"
 
+	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/bankfeeds"
 	"github.com/mishamsk/mina/internal/services/providerconfig"
 )
@@ -154,6 +155,16 @@ func (p *Provider) connections() []connection {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.running()
+}
+
+// connection returns one of the running environment's connections.
+func (p *Provider) connection(handle string) (connection, error) {
+	for _, stored := range p.connections() {
+		if stored.Handle == handle {
+			return stored, nil
+		}
+	}
+	return connection{}, services.NotFound("connection not found")
 }
 
 // running is connections for a caller that holds mu.

@@ -143,6 +143,14 @@ func providerConnectionResponse(connection bankfeeds.Connection) openapi.Provide
 			Kind: openapi.ProviderConnectionErrorKind(connection.LastError.Kind), OccurredAt: connection.LastError.OccurredAt.UTC(),
 		}
 	}
+	if connection.LastLoad != nil {
+		response.LastLoad = &openapi.ProviderConnectionLastLoad{
+			FinishedAt: connection.LastLoad.FinishedAt.UTC(), SkipReason: nullableSkipReason(connection.LastLoad.Skipped),
+		}
+	}
+	if connection.Period != nil {
+		response.Period = &openapi.ProviderConnectionPeriod{From: openAPIDate(connection.Period.From), Through: openAPIDate(connection.Period.Through)}
+	}
 	for _, account := range connection.BankAccounts {
 		response.BankAccounts = append(response.BankAccounts, providerBankAccountResponse(account))
 	}

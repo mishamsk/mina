@@ -352,7 +352,7 @@ func newAppServices(
 		recurringState: lease.New(lease.ExclusiveOnly),
 		shell:          lease.New(lease.ExclusiveOnly),
 	}
-	services, err := newAccountingServices(appDB, cfg, opts, operationRepo, leases)
+	services, err := newAccountingServices(appDB, cfg, opts, leases)
 	if err != nil {
 		return appServices{}, err
 	}
@@ -375,13 +375,45 @@ func newAppServices(
 		Settings:   settingsService.GroupFields(plaid.Configuration.ProviderID),
 		Repository: store.NewBankFeedStore(appDB),
 		Accounts:   services.Accounts,
+		Recurring:  services.Recurring,
 		Clock:      opts.clock(),
 		OneShot:    opts.ExecutionProfile == ExecutionProfileOneShot,
 	})
+	services.Operations = operationruns.NewService(operationsConfig(cfg, services.BankFeeds), operationRepo, opts.clock())
 	services.Demo = newDemoService(appDB, cfg, opts, services)
 	services.Authentication = authenticationService
 
 	return services, nil
+}
+
+func operationsConfig(cfg appconfig.Config, bankFeeds *bankfeeds.Service) operationruns.Config {
+	return operationruns.Config{
+		ExchangeRateLoading: operationruns.OperationConfig{
+			Enabled:     cfg.ExchangeRates.AutomaticLoadingEnabled,
+			ScheduleUTC: cfg.ExchangeRates.LoadScheduleUTC,
+		},
+		DatabaseBackup: operationruns.OperationConfig{
+			Enabled:     cfg.Backups.File.Directory != "",
+			ScheduleUTC: cfg.Backups.File.ScheduleUTC,
+		},
+		AuditLogCompaction: operationruns.OperationConfig{
+			Enabled:     true,
+			ScheduleUTC: cfg.AuditLog.CompactionScheduleUTC,
+		},
+		RecurringCatchUp: operationruns.RecurringCatchUpConfig{
+			Enabled:       true,
+			ScheduleLocal: recurringCatchUpScheduleLocal,
+		},
+		InflationIndex: operationruns.OperationConfig{
+			Enabled:     cfg.Inflation.AutomaticLoadingEnabled,
+			ScheduleUTC: cfg.Inflation.LoadScheduleUTC,
+		},
+		PlaidTransactionLoading: operationruns.PlaidTransactionLoadingConfig{
+			Registered:  bankFeeds.HasLoading(),
+			Refusal:     bankFeeds.RequireLoading(),
+			ScheduleUTC: cfg.Plaid.LoadScheduleUTC,
+		},
+	}
 }
 
 func composeHTTPHandler(restHandler http.Handler, mcpHandler http.Handler, webUIHandler http.Handler) http.Handler {
@@ -412,7 +444,6 @@ func newAccountingServices(
 	appDB *store.AppDB,
 	cfg appconfig.Config,
 	opts Options,
-	operationRepo operationruns.Repository,
 	leases accountingLeases,
 ) (appServices, error) {
 	exchangeRateStore := store.NewExchangeRateStore(appDB)
@@ -444,32 +475,6 @@ func newAccountingServices(
 	backupService := backups.NewService(
 		store.NewBackupSource(appDB),
 		backupProvider,
-		opts.clock(),
-	)
-	operationRuns := operationruns.NewService(
-		operationruns.Config{
-			ExchangeRateLoading: operationruns.OperationConfig{
-				Enabled:     cfg.ExchangeRates.AutomaticLoadingEnabled,
-				ScheduleUTC: cfg.ExchangeRates.LoadScheduleUTC,
-			},
-			DatabaseBackup: operationruns.OperationConfig{
-				Enabled:     cfg.Backups.File.Directory != "",
-				ScheduleUTC: cfg.Backups.File.ScheduleUTC,
-			},
-			AuditLogCompaction: operationruns.OperationConfig{
-				Enabled:     true,
-				ScheduleUTC: cfg.AuditLog.CompactionScheduleUTC,
-			},
-			RecurringCatchUp: operationruns.RecurringCatchUpConfig{
-				Enabled:       true,
-				ScheduleLocal: recurringCatchUpScheduleLocal,
-			},
-			InflationIndex: operationruns.OperationConfig{
-				Enabled:     cfg.Inflation.AutomaticLoadingEnabled,
-				ScheduleUTC: cfg.Inflation.LoadScheduleUTC,
-			},
-		},
-		operationRepo,
 		opts.clock(),
 	)
 	accountStore := store.NewAccountStore(appDB)
@@ -540,7 +545,6 @@ func newAccountingServices(
 			Inflation:        inflationService,
 			APIAudit:         apiAuditService,
 			Health:           newHealthService(store.NewHealthStore(appDB)),
-			Operations:       operationRuns,
 			Categories:       categoryService,
 			Tags:             tagService,
 			Members:          memberService,
@@ -702,7 +706,7 @@ func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, main
 				mainServices.Leases.shell.WithExclusiveLease,
 			}, func(ctx context.Context) error {
 				if err := appDB.WithTx(ctx, nil, func(txAppDB *store.AppDB) error {
-					txServices, err := newAccountingServices(txAppDB, cfg, opts, nil, mainServices.Leases)
+					txServices, err := newAccountingServices(txAppDB, cfg, opts, mainServices.Leases)
 					if err != nil {
 						return err
 					}
@@ -835,7 +839,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		ID:  operationruns.AuditLogCompactionOperationID,
 		Key: string(operationruns.AuditLogCompactionOperationID),
 		Invocation: background.Invocation{
-			Run: func(ctx context.Context) error {
+			Run: func(ctx context.Context, _ background.Run) error {
 				return services.APIAudit.Compact(ctx, opts.clock().Now(), cfg.AuditLog.RetentionMonths)
 			},
 			Timeout: 2 * time.Minute,
@@ -854,7 +858,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		Key:           string(operationruns.RecurringCatchUpOperationID),
 		ScheduleLocal: true,
 		Invocation: background.Invocation{
-			Run: func(ctx context.Context) error {
+			Run: func(ctx context.Context, _ background.Run) error {
 				return services.Recurring.CatchUp(ctx, values.LocalCivilDateFromTime(opts.clock().Now()))
 			},
 			Timeout: 2 * time.Minute,
@@ -873,7 +877,7 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		ID:  operationruns.InflationIndexLoadingOperationID,
 		Key: string(operationruns.InflationIndexLoadingOperationID),
 		Invocation: background.Invocation{
-			Run: func(ctx context.Context) error {
+			Run: func(ctx context.Context, _ background.Run) error {
 				return classifyInflationIndexOperationError(services.InflationLoading.Load(ctx))
 			},
 			Timeout: inflationIndexLoadTimeout,
@@ -888,6 +892,27 @@ func newAppBackgroundRunner(cfg appconfig.Config, opts Options, services appServ
 		return nil, err
 	}
 
+	if services.BankFeeds.HasLoading() {
+		plaidLoadingOp := background.Operation{
+			ID:  operationruns.PlaidTransactionLoadingOperationID,
+			Key: string(operationruns.PlaidTransactionLoadingOperationID),
+			Invocation: background.Invocation{
+				Run: func(ctx context.Context, run background.Run) error {
+					return services.BankFeeds.Load(ctx, run.Input.ReadFromStart, func(detail bankfeeds.LoadDetail) {
+						services.Operations.RecordPlaidTransactionLoadingDetail(run.ID, detail)
+					})
+				},
+				Timeout: bankLoadTimeout,
+			},
+		}
+		if opts.automaticOperationsEnabled() && services.BankFeeds.RequireLoading() == nil {
+			plaidLoadingOp.Schedule = cfg.Plaid.LoadScheduleUTC
+		}
+		if err := runner.Register(plaidLoadingOp); err != nil {
+			return nil, err
+		}
+	}
+
 	services.Operations.SetTrigger(runner)
 
 	return runner, nil
@@ -900,7 +925,7 @@ func startupExchangeRateLoad(
 	rebuild func(context.Context) error,
 	backfill func(context.Context) error,
 ) background.OperationFunc {
-	return func(ctx context.Context) error {
+	return func(ctx context.Context, _ background.Run) error {
 		if populatesFrankfurterCacheAtStartup(cfg, opts) {
 			cacheCtx, cancelCache := context.WithTimeout(ctx, frankfurterInitialCacheLoadTimeout)
 			err := ensureFrankfurterCache(cacheCtx, cfg, opts)
@@ -922,6 +947,8 @@ const (
 	frankfurterInitialCacheLoadTimeout = 15 * time.Minute
 	recurringCatchUpScheduleLocal      = "1 0 * * *"
 	inflationIndexLoadTimeout          = 2 * time.Minute
+	// bankLoadTimeout leaves time for the whole history of every bank, page by page.
+	bankLoadTimeout = 30 * time.Minute
 )
 
 func populatesFrankfurterCacheAtStartup(cfg appconfig.Config, opts Options) bool {
@@ -930,18 +957,18 @@ func populatesFrankfurterCacheAtStartup(cfg appconfig.Config, opts Options) bool
 }
 
 func exchangeRateOperationRun(
-	run background.OperationFunc,
+	run func(context.Context) error,
 	rebuild func(context.Context) error,
 	backfill func(context.Context) error,
 ) background.OperationFunc {
-	return func(ctx context.Context) error {
+	return func(ctx context.Context, _ background.Run) error {
 		return runExchangeRateLoadWithBackfill(ctx, run, rebuild, backfill)
 	}
 }
 
 func runExchangeRateLoadWithBackfill(
 	ctx context.Context,
-	run background.OperationFunc,
+	run func(context.Context) error,
 	rebuild func(context.Context) error,
 	backfill func(context.Context) error,
 ) error {
@@ -990,8 +1017,8 @@ func classifyInflationIndexOperationError(err error) error {
 	}
 }
 
-func databaseBackupOperationRun(run background.OperationFunc) background.OperationFunc {
-	return func(ctx context.Context) error {
+func databaseBackupOperationRun(run func(context.Context) error) background.OperationFunc {
+	return func(ctx context.Context, _ background.Run) error {
 		return classifyDatabaseBackupOperationError(run(ctx))
 	}
 }

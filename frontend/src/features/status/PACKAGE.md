@@ -11,10 +11,11 @@
 - The audit browser registers row keyboard help only while that tab is mounted.
 
 - `operation`, `runsPage`, `runsPageSize`, and `run` are URL-owned state. Changing operation or pagination clears `run`, resets the page when needed, and preserves unrelated query parameters.
-- Starting an operation refreshes its operation list, status, and runs, then selects the returned run on the first page. Inflation and exchange-rate loads and recurring catch-up use [report loads](../report-loads/PACKAGE.md) to follow the started run.
+- Starting an operation refreshes its operation list, status, and runs, then selects the returned run on the first page. Inflation, exchange-rate, and bank loads and recurring catch-up use [report loads](../report-loads/PACKAGE.md) to follow the started run; its end refreshes the same reads and the open run detail in place.
+- A module may offer one choice beside Run now. It applies to one start and is cleared by it and by a change of operation.
 - A manual start that finishes after Background operations unmounts does not update route state.
 - Every generated background-operation ID requires an operation-specific module for status, start, and typed detail; the browser and detail frame stay shared, with no generic detail fallback.
-- The complete module registry presents exchange-rate loading, database backup, API audit-log compaction, recurring catch-up, and inflation index loading through the same operation browser while preserving each schedule's UTC or server-local basis.
+- The complete module registry presents exchange-rate loading, database backup, API audit-log compaction, recurring catch-up, inflation index loading, and Plaid bank loading through the same operation browser while preserving each schedule's UTC or server-local basis.
 - Run rows remain keyboard-activatable and expose the URL-selected run as expanded.
 - `auditMethod`, `auditOperation`, `auditSurface`, `auditPage`, `auditPageSize`, and `auditEntry` are URL-owned state. Filter or pagination changes clear the selected entry, and audit rows stay newest-first and backend-paginated.
 - The operation-filter draft follows URL history changes while retaining unapplied typing until navigation or submission.
