@@ -308,3 +308,19 @@ func scanRecordLink(scanner recordLinkScanner) (RecordLink, error) {
 
 	return link, nil
 }
+
+func optionalStringArg(value *string) any {
+	if value == nil {
+		return nil
+	}
+
+	return *value
+}
+
+func optionalStringFromSQL(value sql.NullString) *string {
+	if !value.Valid {
+		return nil
+	}
+
+	return &value.String
+}

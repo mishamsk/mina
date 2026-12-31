@@ -167,9 +167,9 @@ Makes true: the database parts of `docs/import-semantics.md#where-state-lives`, 
 - Update the schema artifact with `just accounting-schema`, the pinned hash in `internal/store/db_validation.go`, and database validation for the new tables: no two bank lines share a provider id, tombstoned ones counted; a link's records exist; an approved link names the record it absorbed.
 - Produce `v00022` as `internal/apptest/testdata/migrations/README.md` says, from `main`, holding data.
 
-- [ ] A migration app-test opens the archive: its transactions read as before, and full validation passes.
-- [ ] `just accounting-schema-check`, `just pre-commit`, and `just test` pass.
-- [ ] Commit as `feat(store): add import details, match links and reading positions`.
+- [x] A migration app-test opens the archive: its transactions read as before, and full validation passes.
+- [x] `just accounting-schema-check`, `just pre-commit`, and `just test` pass.
+- [x] Commit as `feat(store): add import details, match links and reading positions`.
 
 ### Task 2: A bank is connected and disconnected, and provider configuration is written
 

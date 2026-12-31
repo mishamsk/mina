@@ -106,14 +106,19 @@ duckdbexec $WORK/ref_tombstoned_category.db ref_tombstoned_category.sql
 ! exec mina db validate --db $WORK/ref_tombstoned_category.db --schema demo
 stderr 'error: referential: active journal_record.category_id references tombstoned category'
 
-duckdbclone $WORK/demo.db $WORK/ref_dangling_imported_metadata.db
-duckdbexec $WORK/ref_dangling_imported_metadata.db ref_dangling_imported_metadata.sql
-! exec mina db validate --db $WORK/ref_dangling_imported_metadata.db --schema demo
-stderr 'error: referential: active imported_record_metadata.record_id references missing journal_record'
+duckdbclone $WORK/demo.db $WORK/ref_dangling_import_details.db
+duckdbexec $WORK/ref_dangling_import_details.db ref_dangling_import_details.sql
+! exec mina db validate --db $WORK/ref_dangling_import_details.db --schema demo
+stderr 'error: referential: import_details.record_id references missing journal_record'
 
-duckdbclone $WORK/demo.db $WORK/ref_tombstoned_imported_metadata_parent.db
-duckdbexec $WORK/ref_tombstoned_imported_metadata_parent.db ref_tombstoned_imported_metadata_parent.sql
-exec mina db validate --db $WORK/ref_tombstoned_imported_metadata_parent.db --schema demo
+duckdbclone $WORK/demo.db $WORK/ref_dangling_match_link.db
+duckdbexec $WORK/ref_dangling_match_link.db ref_dangling_match_link.sql
+! exec mina db validate --db $WORK/ref_dangling_match_link.db --schema demo
+stderr 'error: referential: match_link.other_record_id references missing journal_record'
+
+duckdbclone $WORK/demo.db $WORK/ref_tombstoned_import_details_parent.db
+duckdbexec $WORK/ref_tombstoned_import_details_parent.db ref_tombstoned_import_details_parent.sql
+exec mina db validate --db $WORK/ref_tombstoned_import_details_parent.db --schema demo
 stdout 'ok: database is valid'
 
 duckdbclone $WORK/demo.db $WORK/ref_dangling_record_link.db
@@ -265,10 +270,20 @@ exec mina db validate --db $WORK/inv_duplicate_active_category.db --schema demo
 stdout 'warning: schema: missing unique index category_active_fqn_unique'
 stdout 'warning: invariant: duplicate active category.fqn'
 
-duckdbclone $WORK/demo.db $WORK/inv_duplicate_active_imported_metadata.db
-duckdbexec $WORK/inv_duplicate_active_imported_metadata.db inv_duplicate_active_imported_metadata.sql
-exec mina db validate --db $WORK/inv_duplicate_active_imported_metadata.db --schema demo
-stdout 'warning: invariant: duplicate active imported_record_metadata.record_id'
+duckdbclone $WORK/demo.db $WORK/inv_duplicate_import_details.db
+duckdbexec $WORK/inv_duplicate_import_details.db inv_duplicate_import_details.sql
+! exec mina db validate --db $WORK/inv_duplicate_import_details.db --schema demo
+stderr 'error: invariant: a journal record has more than one import_details row'
+
+duckdbclone $WORK/demo.db $WORK/inv_shared_bank_line_id.db
+duckdbexec $WORK/inv_shared_bank_line_id.db inv_shared_bank_line_id.sql
+! exec mina db validate --db $WORK/inv_shared_bank_line_id.db --schema demo
+stderr 'error: invariant: two bank lines share a provider id'
+
+duckdbclone $WORK/demo.db $WORK/inv_approved_match_link_without_absorbed_record.db
+duckdbexec $WORK/inv_approved_match_link_without_absorbed_record.db inv_approved_match_link_without_absorbed_record.sql
+! exec mina db validate --db $WORK/inv_approved_match_link_without_absorbed_record.db --schema demo
+stderr 'error: invariant: match_link names an absorbed record without being approved'
 
 duckdbclone $WORK/demo.db $WORK/inv_duplicate_active_record_link.db
 duckdbexec $WORK/inv_duplicate_active_record_link.db inv_duplicate_active_record_link.sql

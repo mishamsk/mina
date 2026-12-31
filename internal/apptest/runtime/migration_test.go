@@ -453,3 +453,27 @@ func TestMigrationV22AddsPagesWithoutOverridesOrChangedAccountingData(t *testing
 		t.Fatalf("preserved category = %+v", category.JSON200)
 	}
 }
+
+func TestMigrationV23AddsImportDetailsWithoutChangingExistingAccountingData(t *testing.T) {
+	client := apptest.NewFromMigrationFixture(t, 22)
+	transactions, err := client.REST().ListTransactionsWithResponse(context.Background(), nil)
+	requireClientResponse(t, "read preserved transactions after migration", err, transactions.StatusCode(), http.StatusOK, transactions.Body)
+	if transactions.JSON200.TotalCount != 1 || len(transactions.JSON200.Transactions) != 1 {
+		t.Fatalf("preserved transactions = total %d rows %d, want 1", transactions.JSON200.TotalCount, len(transactions.JSON200.Transactions))
+	}
+	transaction := transactions.JSON200.Transactions[0]
+	savedAt := apptest.Timestamp("2026-12-31T00:10:45.598968Z")
+	assertMigratedTransaction(t, transaction, migratedTransactionExpectation{
+		createdAt: savedAt, updatedAt: savedAt, initiatedDate: "2026-12-14", lifecycleStatus: httpclient.Active,
+		records: []migratedRecordExpectation{{id: 9, accountID: 5, amount: "-42.50000000"}, {id: 10, accountID: 6, amount: "42.50000000"}},
+	})
+	balance, spend := transaction.Records[0], transaction.Records[1]
+	if balance.Memo == nil || *balance.Memo != "weekly shop" ||
+		balance.PendingDate == nil || !balance.PendingDate.Equal(apptest.Timestamp("2026-12-14T15:30:00Z")) ||
+		balance.PostedDate == nil || !balance.PostedDate.Equal(apptest.Timestamp("2026-12-15T09:00:00Z")) {
+		t.Fatalf("preserved bank record = %+v", balance)
+	}
+	if spend.CategoryId == nil || *spend.CategoryId != 7 {
+		t.Fatalf("preserved spend record = %+v, want category 7", spend)
+	}
+}

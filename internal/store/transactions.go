@@ -1507,8 +1507,8 @@ func guardJournalRecordRemovals(ctx context.Context, tx *sql.Tx, db *AppDB, reco
 FROM (
 	SELECT CASE
 		WHEN jr.source = CAST('IMPORTED' AS `+db.accountingName("source")+`) OR EXISTS (
-			SELECT 1 FROM `+db.accountingName("imported_record_metadata")+` AS metadata
-			WHERE metadata.record_id = jr.record_id AND metadata.tombstoned_at IS NULL
+			SELECT 1 FROM `+db.accountingName("import_details")+` AS details
+			WHERE details.record_id = jr.record_id
 		) THEN 'imported'
 		WHEN EXISTS (
 			SELECT 1 FROM `+db.accountingName("record_link")+` AS link
