@@ -2589,6 +2589,41 @@ func Operations() []Operation {
 			Invoke: invokeGetTransactionTemplate,
 		},
 		{
+			ID:          "getWidgetFigures",
+			Method:      "GET",
+			Path:        "/api/pages/{page_id}/widgets/{widget_id}/figures",
+			Summary:     "Read the figures a stored big number or live text widget quotes.",
+			Description: "Answers for a `stat` widget and for a `markdown` widget with `live`; any other widget is not found. A variable that cannot be worked out fails only the figures that need it, so the read still answers 200 with each figure's own state.",
+			CLI:         CLIOperation{Area: "pages", Name: "figures"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.",
+						Required:    true,
+					},
+					{
+						Name:        "widget_id",
+						Type:        "string",
+						Description: "",
+						Required:    true,
+					},
+				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "input",
+						Type:        "array",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+				},
+			},
+			Invoke: invokeGetWidgetFigures,
+		},
+		{
 			ID:          "listAPIAuditEntries",
 			Method:      "GET",
 			Path:        "/api/audit-log/entries",
@@ -7394,7 +7429,7 @@ func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithRes
 			Err:      err,
 		}
 	}
-	var pathValue1 httpclient.PageWidgetID
+	var pathValue1 httpclient.WidgetID
 	if err := parseInvocationValue(input.Path[1], true, &pathValue1); err != nil {
 		return InvocationResult{}, &InvocationInputError{
 			Location: "path",
@@ -8038,6 +8073,61 @@ func invokeGetTransactionTemplate(ctx context.Context, client httpclient.ClientW
 		}
 	}
 	response, err := client.GetTransactionTemplateWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetWidgetFigures(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, []string{"input"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.PageID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "page_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	var pathValue1 httpclient.WidgetID
+	if err := parseInvocationValue(input.Path[1], true, &pathValue1); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "widget_id",
+			Value:    input.Path[1],
+			Err:      err,
+		}
+	}
+	params := &httpclient.GetWidgetFiguresParams{}
+	queryValues0, querySupplied0 := input.Query["input"]
+	if querySupplied0 {
+		if len(queryValues0) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "input",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue0 := make([]string, len(queryValues0))
+		for valueIndex, raw := range queryValues0 {
+			if err := parseInvocationValue(raw, true, &queryValue0[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "input",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.Input = &queryValue0
+	}
+	response, err := client.GetWidgetFiguresWithResponse(ctx, pathValue0, pathValue1, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}

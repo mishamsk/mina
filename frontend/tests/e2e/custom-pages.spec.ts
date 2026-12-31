@@ -397,6 +397,74 @@ test("a group card holds a chart above its note", async ({ page }) => {
   await deletePage(page, id);
 });
 
+test("live text quotes page figures and names a failed one", async ({
+  page,
+}) => {
+  const id = "custom_e2e_live_text";
+  const reportOf = (sql: string) => ({
+    id,
+    title: "Travel",
+    variables: [
+      {
+        id: "travel",
+        kind: "query",
+        label: "Travel figures",
+        columns: { spent: "decimal", change: "decimal" },
+        sql,
+      },
+      { id: "year", kind: "value", label: "Year", type: "text", value: "2025" },
+    ],
+    widgets: [
+      {
+        id: "spent",
+        kind: "stat",
+        width: "narrow",
+        config: {
+          label: "Travel in {{year}}",
+          value: "{{travel.spent | usd_compact}}",
+          captions: ["{{travel.change | pct_signed}} on the year before"],
+        },
+      },
+      {
+        id: "note",
+        kind: "markdown",
+        width: "wide",
+        config: {
+          live: true,
+          text: "Travel cost **{{travel.spent | usd}}** in {{year}}.",
+        },
+      },
+      {
+        id: "years",
+        kind: "sql",
+        title: "Other report",
+        config: { display: "table", query: 'SELECT 412 AS "Nights"' },
+      },
+    ],
+  });
+  await putPage(page, reportOf("SELECT 18420.55 AS spent, 12.4 AS change"));
+  await page.goto("/pages/" + id);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Travel in 2025$18.4k+12.4% on the year");
+  await expect(main).toContainText("Travel cost 18,420.55 $ in 2025.");
+
+  await putPage(
+    page,
+    reportOf(
+      "SELECT CAST(account AS DECIMAL(18, 2)) AS spent, 1 AS change FROM records LIMIT 1",
+    ),
+  );
+  await page.reload();
+  await expect(main).toContainText("Travel cost unavailable in 2025.");
+  await expect(
+    main.getByText("“Travel figures” could not be worked out."),
+  ).toHaveCount(2);
+  await expect(
+    main.getByRole("region", { name: "Other report" }).getByRole("cell"),
+  ).toContainText("412");
+  await deletePage(page, id);
+});
+
 test("a saved report reads its page's variables and follows a change to one", async ({
   page,
 }) => {

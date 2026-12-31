@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 var (
@@ -88,11 +89,11 @@ func (row StoredPage) decode(now time.Time) (decodedPage, error) {
 
 func decode(data []byte, now time.Time) (decodedPage, error) {
 	document, err := parseJSON(data)
-	values, ok := document.(map[string]any)
+	fields, ok := document.(map[string]any)
 	if err != nil || !ok {
 		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
 	}
-	root := object{values: values}
+	root := object{values: fields}
 	if err := root.only("id", "title", "header", "scope", "primary_widget", "variables", "widgets"); err != nil {
 		return decodedPage{}, err
 	}
@@ -133,8 +134,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		} `json:"widgets"`
 	}
 	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}, variables: variables}
+	at := surroundings{names: sqlNames(variables, values.LocalCivilDateFromTime(now)), now: now}
 	for index, item := range items {
-		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, now); err != nil {
+		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, at); err != nil {
 			return decodedPage{}, err
 		}
 	}
@@ -207,7 +209,7 @@ func asObject(path string, item any) (object, error) {
 	return object{path: path, values: values}, nil
 }
 
-func (page *decodedPage) decodeWidget(path string, item any, now time.Time) error {
+func (page *decodedPage) decodeWidget(path string, item any, at surroundings) error {
 	widget, err := asObject(path, item)
 	if err != nil {
 		return err
@@ -270,7 +272,8 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 			}
 		}
 	}
-	decoded, err := spec.decode(config, scope, now)
+	at.scope = scope
+	decoded, err := spec.decode(config, at)
 	if err != nil {
 		return err
 	}
@@ -771,10 +774,16 @@ func (o object) plainText(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(*text) == "" || strings.ContainsFunc(*text, unicode.IsControl) {
-		return "", invalid(o.field(key), "must be nonblank plain text")
+	if !isPlainText(*text) {
+		return "", invalid(o.field(key), notPlainText)
 	}
 	return *text, nil
+}
+
+const notPlainText = "must be nonblank plain text"
+
+func isPlainText(text string) bool {
+	return strings.TrimSpace(text) != "" && !strings.ContainsFunc(text, unicode.IsControl)
 }
 
 // optionalObject reads an optional object property; ok reports whether it is present.

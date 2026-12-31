@@ -27,6 +27,7 @@ import type {
   Transaction,
   TransactionMonthTotalsResponse,
   TransactionTemplate,
+  WidgetFigures,
 } from "@/api";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
@@ -95,6 +96,7 @@ const listKinds: readonly ListKind[] = [
 interface WidgetSnapshots extends ListSnapshots {
   readonly historyRange: AccountingHistoryRange;
   readonly balances: BalancesSnapshot;
+  readonly figures: WidgetFigures | null;
   readonly householdFlow: HouseholdFlowSnapshot;
   readonly monthPulse: MonthPulseSnapshot;
   readonly sql: SqlWidgetResult | null;
@@ -175,6 +177,7 @@ const initialWidgetsState: WidgetsState = {
     categories: {},
     members: {},
     tags: {},
+    figures: {},
     historyRange: {},
     householdFlow: {},
     monthPulse: {},

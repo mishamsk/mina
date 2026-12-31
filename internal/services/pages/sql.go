@@ -47,7 +47,10 @@ type SQLConfig struct {
 
 func (SQLConfig) references() []reference { return nil }
 
-func decodeSQLConfig(o object, _ *Scope, _ time.Time) (widgetConfig, error) {
+// variables is empty: what a query reads is in its SQL.
+func (SQLConfig) variables() map[string]bool { return nil }
+
+func decodeSQLConfig(o object, _ surroundings) (widgetConfig, error) {
 	if err := o.only("query", "display", "formats", "chart"); err != nil {
 		return nil, err
 	}
@@ -92,15 +95,13 @@ func checkQueryText(field, query string) error {
 type SQLColumn struct{ Name, Type string }
 
 // SQLResult preserves exact cells in query order. A cell is nil for NULL, or by its column's type a string, bool, int64,
-// values.Decimal, values.CivilDate or, for an instant, a time.Time. Today is the date the read used and TodayEndsAt the
-// instant the server's date next changes.
+// values.Decimal, values.CivilDate or, for an instant, a time.Time.
 type SQLResult struct {
-	Display     string
-	Columns     []SQLColumn
-	Rows        [][]any
-	Chart       *ChartFigures
-	Today       values.CivilDate
-	TodayEndsAt time.Time
+	Day
+	Display string
+	Columns []SQLColumn
+	Rows    [][]any
+	Chart   *ChartFigures
 }
 
 // SQLData runs only the selected widget from the current stored definition. Each input, written id=value, replaces a
@@ -147,51 +148,21 @@ func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult
 	return s.read(ctx, now, preview.SQLConfig, variables, preview.Inputs)
 }
 
-// read runs one block's SQL in one snapshot with one date throughout. Before it, in order, each query variable it needs
-// runs and each filter variable takes the values its names hold by then.
+// read runs one block's SQL with what the names it reads hold.
 func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variables []variable, inputs []string) (SQLResult, error) {
-	today := values.LocalCivilDateFromTime(now)
-	names := sqlNames(variables, today)
+	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
 	if err := names.apply(inputs); err != nil {
 		return SQLResult{}, err
 	}
-	needed, err := s.queryNeeds(ctx, "query", c.Query, variables, names)
+	needs, err := s.needs(ctx, "query", c, variables, names)
 	if err != nil {
 		return SQLResult{}, err
 	}
-	select {
-	case s.slot <- struct{}{}:
-		defer func() { <-s.slot }()
-	case <-ctx.Done():
-		return SQLResult{}, requestError(ctx)
-	}
 	var result SQLResult
-	err = s.repo.ReadSQL(ctx, func(run SQLRun) error {
-		for _, index := range needed {
-			declared := variables[index]
-			field := variableField(index, declared.textField())
-			switch declared.kind {
-			case variableFilter:
-				if names[declared.id], err = names.parseFilter(declared, now); err != nil {
-					return invalid(field, err.Error())
-				}
-			case variableQuery:
-				returned, err := s.run(ctx, run, field, declared.text, names)
-				if err != nil {
-					return err
-				}
-				if names[declared.id], err = declared.name.filled(returned); err != nil {
-					return sqlError(field, err)
-				}
-			}
-		}
-		result, err = s.run(ctx, run, "query", c.Query, names)
+	err = s.resolve(ctx, now, variables, names, needs, false, func(run SQLRun, read resolved) error {
+		result, err = s.run(ctx, run, "query", c.Query, read.names)
 		return err
 	})
-	if failed := (VariableError{}); errors.As(err, &failed) {
-		index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == failed.ID })
-		return SQLResult{}, invalid(variableField(index, variables[index].textField()), failed.Message)
-	}
 	if err != nil {
 		return SQLResult{}, err
 	}
@@ -201,13 +172,23 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 	if err := checkFormats(c.Formats, result.Columns); err != nil {
 		return SQLResult{}, err
 	}
+	result.Day = dayOf(now)
+	return result, nil
+}
+
+// Day is the server's date a read used and the instant it ends, when a new read may differ.
+type Day struct {
+	Today       values.CivilDate
+	TodayEndsAt time.Time
+}
+
+func dayOf(now time.Time) Day {
 	year, month, day := now.Date()
 	ends := time.Date(year, month, day+1, 0, 0, 0, 0, now.Location())
 	if ends.Day() == day { // The clocks skip midnight, so the date ends when they change.
 		_, ends = ends.ZoneBounds()
 	}
-	result.Today, result.TodayEndsAt = today, ends
-	return result, nil
+	return Day{Today: values.LocalCivilDateFromTime(now), TodayEndsAt: ends}
 }
 
 func requestError(ctx context.Context) error {

@@ -22,7 +22,7 @@ const maxPreviewLimit = 8
 // widgetKind describes a kind or one of its forms. A kind with forms delegates to the row named by config.form.
 type widgetKind struct {
 	forms      map[string]*widgetKind
-	decode     func(config object, scope *Scope, now time.Time) (widgetConfig, error)
+	decode     func(config object, at surroundings) (widgetConfig, error)
 	takes      []string // optional envelope fields
 	editor     bool
 	create     bool // offers the create command to header actions
@@ -45,9 +45,19 @@ const controlsKind = "controls"
 // groupKind is a card that holds the widgets naming it in their group field.
 const groupKind = "group"
 
-// widgetConfig is a decoded configuration; references lists the stored entities it names.
+// surroundings is what a widget's configuration may depend on: the scope its binding resolves to, the page's names and
+// the time relative filter dates resolve against.
+type surroundings struct {
+	scope *Scope
+	names SQLNames
+	now   time.Time
+}
+
+// widgetConfig is a decoded configuration; references lists the stored entities it names and variables the page
+// variables, by ID.
 type widgetConfig interface {
 	references() []reference
+	variables() map[string]bool
 }
 
 var (
@@ -102,18 +112,21 @@ var widgetKinds = map[string]*widgetKind{
 	"markdown":    {decode: decodeMarkdownConfig, takes: groupedFields},
 	"month_pulse": {decode: decodeEmptyConfig, takes: headingFields},
 	"sql":         {decode: decodeSQLConfig, takes: groupedFields},
+	"stat":        {decode: decodeStatConfig, takes: groupedFields},
 }
 
 type emptyConfig struct{}
 
 func (emptyConfig) references() []reference { return nil }
 
-func decodeEmptyConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func (emptyConfig) variables() map[string]bool { return nil }
+
+func decodeEmptyConfig(config object, _ surroundings) (widgetConfig, error) {
 	return emptyConfig{}, config.only()
 }
 
 // decodeGroupConfig reads split, the shares of a group's columns.
-func decodeGroupConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func decodeGroupConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err := config.only("split"); err != nil {
 		return nil, err
 	}
@@ -137,8 +150,9 @@ func decodeGroupConfig(config object, _ *Scope, _ time.Time) (widgetConfig, erro
 }
 
 // decodeMarkdownConfig keeps the household's Markdown text exactly as written; the browser owns rendering it safely.
-func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
-	if err := config.only("text"); err != nil {
+// Only live text quotes figures: without live, {{ is written text.
+func decodeMarkdownConfig(config object, at surroundings) (widgetConfig, error) {
+	if err := config.only("text", "live"); err != nil {
 		return nil, err
 	}
 	text, err := config.text("text", true)
@@ -148,31 +162,41 @@ func decodeMarkdownConfig(config object, _ *Scope, _ time.Time) (widgetConfig, e
 	if strings.TrimSpace(*text) == "" {
 		return nil, invalid(config.field("text"), "must be nonblank Markdown text")
 	}
-	return emptyConfig{}, nil
+	live, err := config.boolean("live")
+	if err != nil {
+		return nil, err
+	}
+	if live == nil || !*live {
+		return emptyConfig{}, nil
+	}
+	decoded := textConfig{}
+	err = decoded.quote(at.names, config.field("text"), *text)
+	return decoded, err
 }
 
 var periodFields = []string{"grain", "period_count", "anchor_date"}
 
 // A control stores just the window of a report request, including its save-only anchor check.
-func decodePeriodConfig(config object, scope *Scope, now time.Time) (widgetConfig, error) {
+func decodePeriodConfig(config object, at surroundings) (widgetConfig, error) {
 	if err := config.only(periodFields...); err != nil {
 		return nil, err
 	}
-	return decodeFlowReportConfig(config, scope, now)
+	return decodeFlowReportConfig(config, at)
 }
 
 // flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
 type flowReportConfig struct {
+	emptyConfig
 	anchor *values.CivilDate
 	refs   []reference
 }
 
-func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetConfig, error) {
+func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error) {
 	keys := slices.Concat(periodFields, []string{"breakdown", "named_series_count",
 		"excluded_contributor_id", "trend", "inflation_adjustment", "inflation_base_period"})
 	var input dataaggregates.ReportConfigurationInput
 	decoded := flowReportConfig{}
-	if scope == nil {
+	if at.scope == nil {
 		keys = append(keys, "economic_intent", "include_category_id", "include_category_path", "exclude_category_id", "exclude_category_path", "include_tag_id", "include_tag_path", "exclude_tag_id", "exclude_tag_path")
 		if err := decoded.decodeSelection(config, &input.Selection); err != nil {
 			return nil, err
@@ -233,8 +257,8 @@ func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetCon
 		return nil, err
 	}
 	reportScope := dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}
-	if scope != nil {
-		reportScope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKind(scope.EntityKind), ScopeKind: dataaggregates.ScopeKind(scope.ScopeKind)}
+	if at.scope != nil {
+		reportScope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKind(at.scope.EntityKind), ScopeKind: dataaggregates.ScopeKind(at.scope.ScopeKind)}
 	}
 	resolved, err := dataaggregates.CheckConfiguration(reportScope, input)
 	var fieldErr *dataaggregates.FieldError
@@ -251,7 +275,7 @@ func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetCon
 	}
 	// A Category group report names each child category by its full path, a group path plus at least one child segment;
 	// the shared template is valid while any active category lies at or under that path.
-	childPaths := kind == referenceCategory && scope != nil && scope.EntityKind == entityCategory && scope.ScopeKind == scopeGroup
+	childPaths := kind == referenceCategory && at.scope != nil && at.scope.EntityKind == entityCategory && at.scope.ScopeKind == scopeGroup
 	for index, identity := range input.ExcludedContributorIDs {
 		if identity == "other" {
 			continue
@@ -356,10 +380,11 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 }
 
 type transactionFilterConfig struct {
+	emptyConfig
 	expression transactions.FilterExpression
 }
 
-func decodeTransactionsPreviewConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
+func decodeTransactionsPreviewConfig(config object, at surroundings) (widgetConfig, error) {
 	if err := config.only("form", "limit", "filter", "style"); err != nil {
 		return nil, err
 	}
@@ -377,7 +402,7 @@ func decodeTransactionsPreviewConfig(config object, _ *Scope, now time.Time) (wi
 	if style != nil && *style != "compact" && *style != "table" {
 		return nil, invalid(config.field("style"), "must be compact or table")
 	}
-	return decodeTransactionFilter(config, now)
+	return decodeTransactionFilter(config, at.now)
 }
 
 func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error) {
@@ -396,7 +421,7 @@ func (c transactionFilterConfig) references() []reference {
 	return filterReferences(place{field: "filter"}, c.expression, SQLFilter{}.picks(), nil)
 }
 
-func decodeAccountListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func decodeAccountListConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err := config.only("account_type", "include_hidden", "hide_zero_balances", "q"); err != nil {
 		return nil, err
 	}
@@ -412,7 +437,7 @@ func decodeAccountListConfig(config object, _ *Scope, _ time.Time) (widgetConfig
 	return emptyConfig{}, config.flagsAndSearch("include_hidden", "hide_zero_balances")
 }
 
-func decodeCategoryListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func decodeCategoryListConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden", "economic_intent"); err != nil {
 		return nil, err
 	}
@@ -427,7 +452,7 @@ func decodeCategoryListConfig(config object, _ *Scope, _ time.Time) (widgetConfi
 }
 
 // decodeVisibleListConfig decodes the Tags and Members lists.
-func decodeVisibleListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func decodeVisibleListConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err := config.only("q", "include_hidden"); err != nil {
 		return nil, err
 	}
@@ -435,7 +460,7 @@ func decodeVisibleListConfig(config object, _ *Scope, _ time.Time) (widgetConfig
 }
 
 // decodeSearchListConfig decodes the Templates and Recurring lists.
-func decodeSearchListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {
+func decodeSearchListConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err := config.only("q"); err != nil {
 		return nil, err
 	}
@@ -453,7 +478,7 @@ func (o object) flagsAndSearch(flags ...string) error {
 	return err
 }
 
-func decodePagedTransactionsConfig(config object, _ *Scope, now time.Time) (widgetConfig, error) {
+func decodePagedTransactionsConfig(config object, at surroundings) (widgetConfig, error) {
 	if err := config.only("form", "filter", "transaction_class", "search", "sort", "sort_dir"); err != nil {
 		return nil, err
 	}
@@ -488,5 +513,5 @@ func decodePagedTransactionsConfig(config object, _ *Scope, now time.Time) (widg
 	if direction != nil && *direction != string(services.SortDirectionAsc) && *direction != string(services.SortDirectionDesc) {
 		return nil, invalid(config.field("sort_dir"), "must be asc or desc")
 	}
-	return decodeTransactionFilter(config, now)
+	return decodeTransactionFilter(config, at.now)
 }

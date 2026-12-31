@@ -293,6 +293,13 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 
 - Agents save custom pages with `PUT /api/pages/{page_id}` using the same widgets as Overview. Every page opens at `/pages/<id>`, a detail page with its entity in the standard query key, such as `?account=` or `?prefix=`. An ID that names no page shows "Page not found". The [navigation rules](#layout--structure) apply to custom pages too. Each page shows its saved title and widgets in order, and an eyebrow, help and header button only when its definition sets them; with `entity_title` its title is its scope entity's name. Adjacent narrow and wide widgets share available rows on wide screens and stack below.
 - A Markdown block shows the household's note in a card, under its title when it has one and the heading is shown. It renders CommonMark with GFM tables, strikethrough and read-only task lists. Headings rank below the widget's. Raw HTML reads as written text and images show only their alt text. Fragment links target headings and footnotes within the note, in-app paths navigate in place and other URLs are ordinary links. Link titles use the shared tooltip. Long words wrap and wide tables and code scroll by keyboard inside the card. A divider draws a rule across its column with no heading or focus stop.
+- A Markdown block or a big number with live text quotes page figures inside its sentences, each in the format its author chose. A live figure is plain text and never breaks across lines.
+- While a figure loads, a skeleton chip holds its place and the sentence stays.
+- A figure that could not be worked out shows an `unavailable` marker in its place, and a figure with no value shows `no value`. Neither ever reads as zero.
+- A block with a failed figure adds one line beneath its content for each failed variable, such as `“Travel headline figures” could not be worked out.`, with the error detail and Retry. It names the variable by its label.
+- A chart or table that depends on a failed variable shows that sentence as its widget error.
+- A big number shows a label, one value and caption lines in a card, in the household's own words and case.
+- A big number sits left in its card, or centered when its page asks. Centered, the value always sits above its details.
 - A bar chart draws grouped or stacked bars, upright or sideways, or each bar as shares of 100%, over a text or year axis in the query's order. A sideways chart grows with its rows.
 - Every bar carries its value: above an upright bar and after a sideways one. A stack carries its total at its end and each segment's value where it has room, and a bar of shares labels each segment with its share.
 - An upright chart's value labels turn upright together when one would not fit level. They are left out only when bars are too close to hold them, and the tooltip then carries the values.
@@ -306,6 +313,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - A page prints on US Letter, landscape. Each divider starts a new sheet and no widget splits across sheets.
 - Navigation, the page header, toolbars, tooltips and Retry do not print. Rows that share on a wide screen share on paper.
 - Charts are drawn at paper size with a value on every bar. A trend prints its marks against the grid.
+- A failed figure prints as its marker.
 - Each sheet's foot carries the page title and `n / N` where the browser prints page-margin text.
 - A transaction preview lists the newest matching transactions. Compact rows link into Transactions. Table rows open read-only detail in place. View all opens the first page of Transactions with the binding and configured filter, and a table chip also requires its entity. Without a filter the preview leaves out expected transactions and View all includes them.
 - With a binding or filter the caption reads `Newest <limit>`, then `for <kind> <current name>` or `for <kind> group <path>` when bound, an account by its [display label](#hierarchical-names-accounts-categories-tags-templates), then `matching <filter>` when a filter is configured, as written but with entity-ID literals shown by name. Hiding the heading also hides View all and keeps the caption. Empty previews say `No transactions match this filter.`, `No activity in this scope yet.` or `No activity yet.` in that order of precedence.
@@ -474,6 +482,7 @@ Mina-specific building blocks used across screens (names indicative; placement p
 - `Kbd` — shared keyboard hint chip for help rows and palette commands; `Mod` displays as `Cmd/Ctrl`.
 - `BalanceStrip` — featured-account balances in roomy navigation and the compact Navigation sheet.
 - `AmountText` — signed, tabular, currency-code-aware amount with class-aware emphasis.
+- `FigureMarker` — the `unavailable` and `no value` marks that stand in for a page figure in big numbers and live text.
 - `FqnPath` — de-emphasized-ancestors path renderer with truncation and tooltip.
 - `ClassIcon` / `StatusIcon` / `RecordRoleIcon` — narrow icon-encoded class, status, and record-role indicators with tooltips; `ClassBadge` chip form remains for detail headers.
 - `CategoryChip`, `TagChip`, `MemberChip` — entity chips that add their entity to the active filters; `AccountTypeBadge`, `IntentBadge` — descriptive indicators.

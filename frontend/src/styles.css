@@ -427,6 +427,18 @@
     container: row-actions / inline-size;
   }
 
+  .live-figure {
+    font-family: var(--font-mono-family);
+    font-size: max(0.93em, 12px);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  :is(h3, h4, h5, h6, strong, th) .live-figure {
+    font-weight: inherit;
+  }
+
   .markdown-text {
     font-family: var(--font-body-family);
     font-size: 0.875rem;

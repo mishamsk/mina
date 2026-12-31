@@ -1,43 +1,28 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import type { SqlWidgetConfig } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { failureText } from "@/features/page-figures";
+import { usePageBlock } from "@/features/page-reads";
 import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
-import {
-  usePageRecordView,
-  useWidgetResourceView,
-  widgetStateKey,
-} from "@/store";
 
 import { Bars } from "./bars";
-import { loadReport, mountReport, watchReportDate } from "./reports";
 import { ReportTable } from "./table";
 import { Trend } from "./trend";
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
   const focusTarget = useRef<HTMLElement>(null);
-  const key = widgetStateKey(pageRead, widgetId);
   const {
-    snapshot: result,
     errorMessage: error,
+    failedLabel,
     loading,
-  } = useWidgetResourceView("sql", key);
-  const variables = JSON.stringify(
-    usePageRecordView(pageRead).record?.definition.variables,
-  );
-  const drawing = JSON.stringify([config.formats, config.chart]);
-  useEffect(() => mountReport(key), [key]);
-  useEffect(() => {
-    void loadReport(key);
-  }, [key, config.query, config.display, drawing, variables]);
-  useEffect(
-    () => (result ? watchReportDate(key, result.today_ends_at) : undefined),
-    [key, result],
-  );
+    reload,
+    snapshot: result,
+  } = usePageBlock("sql", pageRead, widgetId, config);
   return (
     <WidgetFrame
       ref={focusTarget}
@@ -60,14 +45,16 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
       {error && (
         <ErrorState
           message={
-            result
-              ? "Couldn’t refresh this report. Showing the last result."
-              : "Couldn’t load this report. Check the saved query and try again."
+            failedLabel
+              ? failureText(failedLabel)
+              : result
+                ? "Couldn’t refresh this report. Showing the last result."
+                : "Couldn’t load this report. Check the saved query and try again."
           }
           details={error}
           onRetry={() => {
             focusTarget.current?.focus();
-            void loadReport(key);
+            reload();
           }}
         />
       )}

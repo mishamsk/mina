@@ -90,15 +90,46 @@ func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQ
 }
 
 func (s *strictServer) GetSQLWidgetData(ctx context.Context, r openapi.GetSQLWidgetDataRequestObject) (openapi.GetSQLWidgetDataResponseObject, error) {
-	var inputs []string
-	if r.Params.Input != nil {
-		inputs = *r.Params.Input
-	}
-	result, err := s.deps.Pages.SQLData(ctx, r.PageId, r.WidgetId, inputs)
+	result, err := s.deps.Pages.SQLData(ctx, r.PageId, r.WidgetId, pageInputs(r.Params.Input))
 	if err != nil {
 		return nil, err
 	}
 	return openapi.GetSQLWidgetData200JSONResponse(sqlResponse(result)), nil
+}
+
+func (s *strictServer) GetWidgetFigures(ctx context.Context, r openapi.GetWidgetFiguresRequestObject) (openapi.GetWidgetFiguresResponseObject, error) {
+	read, err := s.deps.Pages.WidgetFigures(ctx, r.PageId, r.WidgetId, pageInputs(r.Params.Input))
+	if err != nil {
+		return nil, err
+	}
+	response := openapi.WidgetFigures{
+		Today: openAPIDate(read.Today), TodayEndsAt: read.TodayEndsAt.UTC(),
+		Figures: make([]openapi.WidgetFigure, len(read.Figures)), Failures: make([]openapi.WidgetFailure, len(read.Failures)),
+	}
+	for index, figure := range read.Figures {
+		written := openapi.WidgetFigure{Text: figure.Text, Type: openapi.WidgetFigureType(figure.Type), State: openapi.WidgetFigureState(figure.State)}
+		if figure.Format != "" {
+			written.Format = new(openapi.FigureFormat(figure.Format))
+		}
+		if figure.Value != nil {
+			written.Value = new(sqlCell(figure.Value))
+		}
+		if figure.Variable != "" {
+			written.Variable = &figure.Variable
+		}
+		response.Figures[index] = written
+	}
+	for index, failure := range read.Failures {
+		response.Failures[index] = openapi.WidgetFailure{Variable: failure.Variable, Label: failure.Label, Message: failure.Message}
+	}
+	return openapi.GetWidgetFigures200JSONResponse(response), nil
+}
+
+func pageInputs(given *openapi.PageInput) []string {
+	if given == nil {
+		return nil
+	}
+	return *given
 }
 
 func chartSettings(chart *openapi.SQLWidgetChart) *pages.ChartSettings {

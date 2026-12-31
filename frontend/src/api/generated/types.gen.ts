@@ -1675,7 +1675,7 @@ export type PageFilterVariable = {
     over?: 'transactions' | 'records';
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -1731,7 +1731,7 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
  */
 export type PageWidgetTitle = string;
 
@@ -1953,10 +1953,14 @@ export type MarkdownWidgetConfig = {
      * Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
      */
     text: string;
+    /**
+     * Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
+     */
+    live?: boolean;
 };
 
 /**
- * One titled card holding the `markdown` and `sql` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+ * One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
  */
 export type GroupPageWidget = {
     id: PageWidgetId;
@@ -1972,6 +1976,83 @@ export type GroupWidgetConfig = {
      * How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
      */
     split?: Array<number>;
+};
+
+/**
+ * A big number, one value under its label with up to three caption lines.
+ */
+export type StatPageWidget = {
+    id: PageWidgetId;
+    kind: 'stat';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
+    config: StatWidgetConfig;
+};
+
+/**
+ * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+ */
+export type StatWidgetConfig = {
+    label: LiveText;
+    value: LiveText;
+    captions?: Array<LiveText>;
+    /**
+     * Left when omitted. Centered, the value always sits above its details.
+     */
+    align?: 'left' | 'center';
+};
+
+/**
+ * Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
+ */
+export type LiveText = string;
+
+export type WidgetFigures = {
+    today: ReadToday;
+    today_ends_at: ReadTodayEndsAt;
+    /**
+     * One entry for each different `{{…}}` of the widget, in order of first appearance.
+     */
+    figures: Array<WidgetFigure>;
+    /**
+     * One entry for each variable the widget needs that could not be worked out by itself.
+     */
+    failures: Array<WidgetFailure>;
+};
+
+export type WidgetFigure = {
+    /**
+     * What stands between the braces, as written.
+     */
+    text: string;
+    type: 'text' | 'integer' | 'decimal' | 'date';
+    format?: FigureFormat;
+    /**
+     * `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+     */
+    state: 'value' | 'missing' | 'failed';
+    /**
+     * The value as a SQL cell gives it. Only in state `value`.
+     */
+    value?: string;
+    /**
+     * The ID of the variable in `failures` that failed it. Only in state `failed`.
+     */
+    variable?: string;
+};
+
+export type WidgetFailure = {
+    variable: string;
+    /**
+     * The variable's name for people.
+     */
+    label: string;
+    /**
+     * The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
+     */
+    message: string;
 };
 
 /**
@@ -2055,15 +2136,19 @@ export type SqlWidgetResult = {
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
     chart?: SqlWidgetChartFigures;
-    /**
-     * The server's date this read used as `$today`.
-     */
-    today: string;
-    /**
-     * The instant the server's date next changes, when a new read may differ.
-     */
-    today_ends_at: string;
+    today: ReadToday;
+    today_ends_at: ReadTodayEndsAt;
 };
+
+/**
+ * The server's date this read used as `today`.
+ */
+export type ReadToday = string;
+
+/**
+ * The instant the server's date next changes, when a new read may differ.
+ */
+export type ReadTodayEndsAt = string;
 
 /**
  * What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
@@ -3349,6 +3434,13 @@ export type SqlWidgetFormatsWritable = {
  */
 export type PageId = string;
 
+export type WidgetId = PageWidgetId;
+
+/**
+ * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+ */
+export type PageInput = Array<string>;
+
 /**
  * `default` reads Mina's built-in definition instead of a stored override.
  */
@@ -4188,6 +4280,58 @@ export type GetSqlWidgetDataResponses = {
 };
 
 export type GetSqlWidgetDataResponse = GetSqlWidgetDataResponses[keyof GetSqlWidgetDataResponses];
+
+export type GetWidgetFiguresData = {
+    body?: never;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+        widget_id: PageWidgetId;
+    };
+    query?: {
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
+    };
+    url: '/api/pages/{page_id}/widgets/{widget_id}/figures';
+};
+
+export type GetWidgetFiguresErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type GetWidgetFiguresError = GetWidgetFiguresErrors[keyof GetWidgetFiguresErrors];
+
+export type GetWidgetFiguresResponses = {
+    /**
+     * The widget's figures.
+     */
+    200: WidgetFigures;
+};
+
+export type GetWidgetFiguresResponse = GetWidgetFiguresResponses[keyof GetWidgetFiguresResponses];
 
 export type DeletePageData = {
     body?: never;

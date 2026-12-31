@@ -98,6 +98,15 @@ A format says how one figure reads. `formats` on a SQL widget maps a column's na
 - In a chart an amount reads compact on the axis, value labels and legend and exact in the tooltip, whichever `usd` format its column has. A bar series without a format reads the same way without the symbol.
 - A save refuses an unknown format. A format on a column the query does not return, or on a type it does not take, fails the read with a message that starts `formats:`.
 
+## Live Text
+
+A big number's `label`, `value` and `captions`, and the `text` of a Markdown block with `live`, quote page figures between double braces: `{{totals.spent | usd_compact}} through {{dates.cutoff}}`.
+
+- A figure is a `value` variable, one figure of a query with columns or `today`, with an optional format after a bar. The same text may quote any number of them.
+- Without a format a text reads as written, an integer as plain digits, a decimal as a SQL table shows it and a date as `date`.
+- A save refuses an unknown name, a list, a filter and a format the figure's type does not take. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
+- A value is only ever text: it is never read as Markdown, and a figure inside code or a link address stays as written.
+
 ## Chart Displays
 
 A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
@@ -126,11 +135,12 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 ## Reading a Block
 
-- A read is one SQL widget with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
+- A read is one block, a SQL widget or a widget with live text, with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
+- The figures read of a big number or a live Markdown block goes on past a failed variable: it gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
-- The browser reads a SQL widget again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
+- The browser reads such a block again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
 - The browser sends no inputs and does not understand `$(name)` itself: only the server reads variables. No transaction list takes a filter variable.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

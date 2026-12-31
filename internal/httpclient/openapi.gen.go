@@ -1816,6 +1816,39 @@ func (e Source) Valid() bool {
 	}
 }
 
+// Defines values for StatPageWidgetKind.
+const (
+	StatPageWidgetKindStat StatPageWidgetKind = "stat"
+)
+
+// Valid indicates whether the value is a known member of the StatPageWidgetKind enum.
+func (e StatPageWidgetKind) Valid() bool {
+	switch e {
+	case StatPageWidgetKindStat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatWidgetConfigAlign.
+const (
+	StatCenter StatWidgetConfigAlign = "center"
+	StatLeft   StatWidgetConfigAlign = "left"
+)
+
+// Valid indicates whether the value is a known member of the StatWidgetConfigAlign enum.
+func (e StatWidgetConfigAlign) Valid() bool {
+	switch e {
+	case StatCenter:
+		return true
+	case StatLeft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TagListPageWidgetKind.
 const (
 	TagListPageWidgetKindTagList TagListPageWidgetKind = "tag_list"
@@ -2170,6 +2203,51 @@ func (e TransactionsPreviewWidgetConfigStyle) Valid() bool {
 	case TransactionsPreviewWidgetConfigStyleCompact:
 		return true
 	case TransactionsPreviewWidgetConfigStyleTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetFigureState.
+const (
+	FigureFailed   WidgetFigureState = "failed"
+	FigureHasValue WidgetFigureState = "value"
+	FigureMissing  WidgetFigureState = "missing"
+)
+
+// Valid indicates whether the value is a known member of the WidgetFigureState enum.
+func (e WidgetFigureState) Valid() bool {
+	switch e {
+	case FigureFailed:
+		return true
+	case FigureHasValue:
+		return true
+	case FigureMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetFigureType.
+const (
+	FigureDate    WidgetFigureType = "date"
+	FigureDecimal WidgetFigureType = "decimal"
+	FigureInteger WidgetFigureType = "integer"
+	FigureText    WidgetFigureType = "text"
+)
+
+// Valid indicates whether the value is a known member of the WidgetFigureType enum.
+func (e WidgetFigureType) Valid() bool {
+	switch e {
+	case FigureDate:
+		return true
+	case FigureDecimal:
+		return true
+	case FigureInteger:
+		return true
+	case FigureText:
 		return true
 	default:
 		return false
@@ -2921,7 +2999,7 @@ type AccountListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2975,7 +3053,7 @@ type AccountRegisterPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3039,7 +3117,7 @@ type AccountSummaryPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3186,7 +3264,7 @@ type BalancesPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3345,7 +3423,7 @@ type CategoryListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3452,7 +3530,7 @@ type ControlsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4098,7 +4176,7 @@ type FlowReportPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4159,7 +4237,7 @@ type FlowSelector struct {
 	Id  *int64 `json:"id,omitempty"`
 }
 
-// GroupPageWidget One titled card holding the `markdown` and `sql` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+// GroupPageWidget One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
 type GroupPageWidget struct {
 	Config GroupWidgetConfig `json:"config"`
 
@@ -4170,7 +4248,7 @@ type GroupPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4587,6 +4665,9 @@ type JournalRecordSearchResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
+// LiveText Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
+type LiveText = string
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string  `json:"email"`
@@ -4607,7 +4688,7 @@ type MarkdownPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4619,6 +4700,9 @@ type MarkdownPageWidgetKind string
 
 // MarkdownWidgetConfig defines model for MarkdownWidgetConfig.
 type MarkdownWidgetConfig struct {
+	// Live Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
+	Live *bool `json:"live,omitempty"`
+
 	// Text Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
 	Text string `json:"text"`
 }
@@ -4657,7 +4741,7 @@ type MemberListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4713,7 +4797,7 @@ type MonthPulsePageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5126,7 +5210,7 @@ type PageWidgetShowAdd = bool
 // PageWidgetShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 type PageWidgetShowHeader = bool
 
-// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 type PageWidgetTitle = string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5146,7 +5230,7 @@ type PeriodControlPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5168,6 +5252,12 @@ type PeriodControlWidgetConfig struct {
 	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int `json:"period_count,omitempty"`
 }
+
+// ReadToday The server's date this read used as `today`.
+type ReadToday = openapi_types.Date
+
+// ReadTodayEndsAt The instant the server's date next changes, when a new read may differ.
+type ReadTodayEndsAt = time.Time
 
 // ReconciliationStatus Whether a journal record has been reconciled with its external or expected source.
 type ReconciliationStatus string
@@ -5384,7 +5474,7 @@ type RecurringListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5437,7 +5527,7 @@ type SQLPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5536,11 +5626,11 @@ type SQLWidgetResult struct {
 	Display string                 `json:"display"`
 	Rows    [][]*string            `json:"rows"`
 
-	// Today The server's date this read used as `$today`.
-	Today openapi_types.Date `json:"today"`
+	// Today The server's date this read used as `today`.
+	Today ReadToday `json:"today"`
 
 	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
-	TodayEndsAt time.Time `json:"today_ends_at"`
+	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
 }
 
 // SetHiddenByPathRequest defines model for SetHiddenByPathRequest.
@@ -5642,6 +5732,47 @@ type ShellRevision struct {
 // Source defines model for Source.
 type Source string
 
+// StatPageWidget A big number, one value under its label with up to three caption lines.
+type StatPageWidget struct {
+	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+	Config StatWidgetConfig `json:"config"`
+
+	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+	Group *PageWidgetGroup `json:"group,omitempty"`
+
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+	Id   PageWidgetID       `json:"id"`
+	Kind StatPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// StatPageWidgetKind defines model for StatPageWidget.Kind.
+type StatPageWidgetKind string
+
+// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+type StatWidgetConfig struct {
+	// Align Left when omitted. Centered, the value always sits above its details.
+	Align    *StatWidgetConfigAlign `json:"align,omitempty"`
+	Captions *[]LiveText            `json:"captions,omitempty"`
+
+	// Label Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
+	Label LiveText `json:"label"`
+
+	// Value Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
+	Value LiveText `json:"value"`
+}
+
+// StatWidgetConfigAlign Left when omitted. Centered, the value always sits above its details.
+type StatWidgetConfigAlign string
+
 // Tag defines model for Tag.
 type Tag struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -5690,7 +5821,7 @@ type TagListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5768,7 +5899,7 @@ type TemplateListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -6069,7 +6200,7 @@ type TransactionsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -6227,6 +6358,56 @@ type Version struct {
 	union json.RawMessage
 }
 
+// WidgetFailure defines model for WidgetFailure.
+type WidgetFailure struct {
+	// Label The variable's name for people.
+	Label string `json:"label"`
+
+	// Message The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
+	Message  string `json:"message"`
+	Variable string `json:"variable"`
+}
+
+// WidgetFigure defines model for WidgetFigure.
+type WidgetFigure struct {
+	// Format How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+	Format *FigureFormat `json:"format,omitempty"`
+
+	// State `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+	State WidgetFigureState `json:"state"`
+
+	// Text What stands between the braces, as written.
+	Text string           `json:"text"`
+	Type WidgetFigureType `json:"type"`
+
+	// Value The value as a SQL cell gives it. Only in state `value`.
+	Value *string `json:"value,omitempty"`
+
+	// Variable The ID of the variable in `failures` that failed it. Only in state `failed`.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// WidgetFigureState `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+type WidgetFigureState string
+
+// WidgetFigureType defines model for WidgetFigure.Type.
+type WidgetFigureType string
+
+// WidgetFigures defines model for WidgetFigures.
+type WidgetFigures struct {
+	// Failures One entry for each variable the widget needs that could not be worked out by itself.
+	Failures []WidgetFailure `json:"failures"`
+
+	// Figures One entry for each different `{{…}}` of the widget, in order of first appearance.
+	Figures []WidgetFigure `json:"figures"`
+
+	// Today The server's date this read used as `today`.
+	Today ReadToday `json:"today"`
+
+	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
+	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
+}
+
 // WritableAccountType User-writable account semantic type. System accounts are installed and managed only by Mina.
 type WritableAccountType string
 
@@ -6254,8 +6435,14 @@ type HouseholdFlowPeriodCount = int
 // PageID defines model for PageID.
 type PageID = string
 
+// PageInput defines model for PageInput.
+type PageInput = []string
+
 // PageView `default` reads Mina's built-in definition.
 type PageView = PageViewMode
+
+// WidgetID Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+type WidgetID = PageWidgetID
 
 // AccountFQNConflict defines model for AccountFQNConflict.
 type AccountFQNConflict = ErrorResponse
@@ -6832,7 +7019,13 @@ type GetPageParams struct {
 // GetSQLWidgetDataParams defines parameters for GetSQLWidgetData.
 type GetSQLWidgetDataParams struct {
 	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
-	Input *[]string `form:"input,omitempty" json:"input,omitempty"`
+	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
+}
+
+// GetWidgetFiguresParams defines parameters for GetWidgetFigures.
+type GetWidgetFiguresParams struct {
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 }
 
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
@@ -8227,6 +8420,32 @@ func (t *PageWidget) MergePeriodControlPageWidget(v PeriodControlPageWidget) err
 	return err
 }
 
+// AsStatPageWidget returns the union data inside the PageWidget as a StatPageWidget
+func (t PageWidget) AsStatPageWidget() (StatPageWidget, error) {
+	var body StatPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromStatPageWidget overwrites any union data inside the PageWidget as the provided StatPageWidget
+func (t *PageWidget) FromStatPageWidget(v StatPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeStatPageWidget performs a merge with any union data inside the PageWidget, using the provided StatPageWidget
+func (t *PageWidget) MergeStatPageWidget(v StatPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t PageWidget) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -8901,7 +9120,10 @@ type ClientInterface interface {
 	PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSQLWidgetData request
-	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWidgetFigures request
+	GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10287,8 +10509,20 @@ func (c *Client) PutPage(ctx context.Context, pageId PageID, body PutPageJSONReq
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSQLWidgetDataRequest(c.Server, pageId, widgetId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWidgetFiguresRequest(c.Server, pageId, widgetId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16044,7 +16278,7 @@ func NewPutPageRequestWithBody(server string, pageId PageID, contentType string,
 }
 
 // NewGetSQLWidgetDataRequest generates requests for GetSQLWidgetData
-func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams) (*http.Request, error) {
+func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -16067,6 +16301,74 @@ func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidge
 	}
 
 	operationPath := fmt.Sprintf("/api/pages/%s/widgets/%s/data", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWidgetFiguresRequest generates requests for GetWidgetFigures
+func NewGetWidgetFiguresRequest(server string, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "widget_id", widgetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s/widgets/%s/figures", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19982,7 +20284,10 @@ type ClientWithResponsesInterface interface {
 	PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
 
 	// GetSQLWidgetDataWithResponse request
-	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
+	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
+
+	// GetWidgetFiguresWithResponse request
+	GetWidgetFiguresWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*GetWidgetFiguresResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -22807,6 +23112,41 @@ func (r GetSQLWidgetDataResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSQLWidgetDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWidgetFiguresResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WidgetFigures
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWidgetFiguresResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWidgetFiguresResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWidgetFiguresResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25692,12 +26032,21 @@ func (c *ClientWithResponses) PutPageWithResponse(ctx context.Context, pageId Pa
 }
 
 // GetSQLWidgetDataWithResponse request returning *GetSQLWidgetDataResponse
-func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
+func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
 	rsp, err := c.GetSQLWidgetData(ctx, pageId, widgetId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseGetSQLWidgetDataResponse(rsp)
+}
+
+// GetWidgetFiguresWithResponse request returning *GetWidgetFiguresResponse
+func (c *ClientWithResponses) GetWidgetFiguresWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*GetWidgetFiguresResponse, error) {
+	rsp, err := c.GetWidgetFigures(ctx, pageId, widgetId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWidgetFiguresResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -30187,6 +30536,67 @@ func ParseGetSQLWidgetDataResponse(rsp *http.Response) (*GetSQLWidgetDataRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SQLWidgetResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWidgetFiguresResponse parses an HTTP response from a GetWidgetFiguresWithResponse call
+func ParseGetWidgetFiguresResponse(rsp *http.Response) (*GetWidgetFiguresResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWidgetFiguresResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WidgetFigures
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

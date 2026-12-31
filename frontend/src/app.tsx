@@ -9,7 +9,7 @@ import { ErrorBoundary } from "./components/error-boundary";
 import { AppTooltipProvider } from "./components/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { LoginScreen } from "./features/authentication";
-import { watchSqlReports } from "./features/sql-widget";
+import { watchPageReads } from "./features/page-reads";
 import { router } from "./pages/router";
 import { useAuthenticationView } from "./store/authentication";
 import { useBootstrapView } from "./store/bootstrap";
@@ -27,7 +27,7 @@ export const App = () => {
       authentication.phase === "disabled");
 
   useEffect(() => {
-    if (ready) return watchSqlReports();
+    if (ready) return watchPageReads();
   }, [ready]);
 
   if (status === "failed") {

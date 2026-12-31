@@ -319,11 +319,11 @@ Build the paper layout and chart sizes as [Print](#print) settles them: the clas
 
 Turn the groundwork's SQL read into the one path that resolves a block's names, each to a value, missing or failed, and that can go on past a failure. Add live text with its save checks, `live` on Markdown, the `stat` kind fed by text with `captions` and `align`, `group` on it, and the figures read over REST, CLI and MCP. In the browser build `page-figures`: the live figure, the markers, the failure line, and the big number in all its text-fed states and layouts, refreshed by the rule SQL reports follow.
 
-- [ ] App-tests cover a figure in each state; a failed query marking its own dependents and no others; two failed variables giving two failures; an input replacing a value; and each save refusal by field.
-- [ ] A value is never read as Markdown, a figure works inside a Markdown table cell although it holds a bar, and a block without `live` shows `{{` as written.
-- [ ] The big number matches the design text at its three widths, centered, and as a flat tile in a group; a failure line names its variable by label and its Retry reads the block again.
-- [ ] One frontend e2e test shows a live sentence and a big number with their figures, then a broken query as `unavailable` with its failure line while another block still reads.
-- [ ] Commit as `feat(pages): live text and the big number`.
+- [x] App-tests cover a figure in each state; a failed query marking its own dependents and no others; two failed variables giving two failures; an input replacing a value; and each save refusal by field.
+- [x] A value is never read as Markdown, a figure works inside a Markdown table cell although it holds a bar, and a block without `live` shows `{{` as written.
+- [x] The big number matches the design text at its three widths, centered, and as a flat tile in a group; a failure line names its variable by label and its Retry reads the block again.
+- [x] One frontend e2e test shows a live sentence and a big number with their figures, then a broken query as `unavailable` with its failure line while another block still reads.
+- [x] Commit as `feat(pages): live text and the big number`.
 
 ### Task 6: Measures over one filter
 

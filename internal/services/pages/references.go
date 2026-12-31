@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -312,19 +311,17 @@ func (p decodedPage) findingField(issue problem) string {
 // already fails.
 func (s *Service) widgetNeeds(ctx context.Context, page decodedPage) ([][]int, error) {
 	names := sqlNames(page.variables, values.LocalCivilDateFromTime(s.clock.Now()))
-	needs := make([][]int, len(page.configs))
+	result := make([][]int, len(page.configs))
 	for index, config := range page.configs {
-		sql, ok := config.(SQLConfig)
-		if !ok {
-			continue
-		}
-		var err error
-		needs[index], err = s.queryNeeds(ctx, "config.query", sql.Query, page.variables, names)
-		if refused := (*services.Error)(nil); err != nil && !errors.As(err, &refused) {
+		needs, err := s.needs(ctx, "config.query", config, page.variables, names)
+		if err != nil && !isRefusal(err) {
 			return nil, err
 		}
+		for _, needed := range needs {
+			result[index] = append(result[index], needed.index)
+		}
 	}
-	return needs, nil
+	return result, nil
 }
 
 func (r References) entities(kind referenceKind) []Entity {

@@ -146,13 +146,14 @@ type VariableError struct {
 
 func (e VariableError) Error() string { return e.Message }
 
-// variable is one decoded page variable. text is a filter's expression, parsed once every name is known and again by a
+// variable is one decoded page variable. label is its name for people. text is a filter's expression, parsed once every name is known and again by a
 // read that reaches it, or a query's SQL, checked and run through the repository.
 type variable struct {
-	id   string
-	kind string
-	name SQLName
-	text string
+	id    string
+	kind  string
+	label string
+	name  SQLName
+	text  string
 }
 
 // textField is the field that holds a filter's or a query's text.
@@ -195,17 +196,16 @@ func (names SQLNames) apply(inputs []string) error {
 	return nil
 }
 
-// inFilter is what a filter reads as $(name): a value, a list or, written query.figure, one figure of a query's row.
-func (names SQLNames) inFilter(name string) (SQLName, error) {
+// lookup is what a name written in the page holds: a value, a list, a filter or, written query.figure, one figure of a
+// query's row. spell writes a name the way its place does.
+func (names SQLNames) lookup(name string, spell func(string) string) (SQLName, error) {
 	id, figure, dotted := strings.Cut(name, ".")
 	declared, ok := names[id]
 	switch {
 	case !ok:
-		return SQLName{}, fmt.Errorf("names $(%s), which is not a variable of the page,", name)
-	case declared.Filter != nil:
-		return SQLName{}, fmt.Errorf("names $(%s), another filter,", name)
+		return SQLName{}, fmt.Errorf("names %s, which is not a variable of the page", spell(name))
 	case !dotted && declared.Row != nil:
-		return SQLName{}, fmt.Errorf("names $(%s), which holds figures, so write one as $(%s.%s),", name, id, declared.Row[0].Name)
+		return SQLName{}, fmt.Errorf("names %s, which holds figures, so write one as %s", spell(name), spell(id+"."+declared.Row[0].Name))
 	case !dotted:
 		return declared, nil
 	}
@@ -214,14 +214,22 @@ func (names SQLNames) inFilter(name string) (SQLName, error) {
 			return SQLName{Type: column.Type, Value: column.Value}, nil
 		}
 	}
-	return SQLName{}, fmt.Errorf("names $(%s), and %s has no figure %s,", name, id, figure)
+	return SQLName{}, fmt.Errorf("names %s, and %s has no figure %s", spell(name), id, figure)
 }
+
+func spellReference(name string) string { return "$(" + name + ")" }
 
 // parseFilter parses a filter variable with what the names it reads hold now, so one parser applies the rules of the
 // filter language to literals, saved values, session inputs and query results alike.
 func (names SQLNames) parseFilter(declared variable, now time.Time) (SQLName, error) {
 	expression, err := transactions.ParseFilter(declared.text, now, func(name string) (transactions.FilterParameter, error) {
-		read, err := names.inFilter(name)
+		read, err := names.lookup(name, spellReference)
+		if err == nil && read.Filter != nil {
+			err = fmt.Errorf("names %s, another filter", spellReference(name))
+		}
+		if err != nil {
+			err = fmt.Errorf("%w,", err) // the parser goes on to say where
+		}
 		return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type), Value: read.Value}, err
 	})
 	return SQLName{Filter: &SQLFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
@@ -312,11 +320,12 @@ func decodeVariable(fields object) (variable, error) {
 	if slices.Contains(reservedVariableIDs, *id) {
 		return variable{}, invalid(fields.field("id"), fmt.Sprintf("%q is reserved in page SQL", *id))
 	}
-	if _, err := fields.plainText("label"); err != nil {
+	label, err := fields.plainText("label")
+	if err != nil {
 		return variable{}, err
 	}
 	decoded, err := spec.decode(fields)
-	decoded.id, decoded.kind = *id, *kind
+	decoded.id, decoded.kind, decoded.label = *id, *kind, label
 	return decoded, err
 }
 

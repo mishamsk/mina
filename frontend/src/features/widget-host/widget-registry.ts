@@ -18,6 +18,7 @@ import {
 import { listParamNames, TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { StatWidget } from "@/features/page-figures";
 import { PeriodControlWidget } from "@/features/period-control";
 import { RecurringListWidget } from "@/features/recurring";
 import {
@@ -82,6 +83,7 @@ export const widgetRegistry: WidgetRegistry = {
     address: list(searchParamNames),
   },
   sql: { render: SqlWidget },
+  stat: { render: StatWidget },
   tag_list: { render: TagListWidget, address: list(referenceParamNames) },
   template_list: {
     render: TemplateListWidget,

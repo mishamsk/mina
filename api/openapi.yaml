@@ -515,21 +515,8 @@ paths:
       summary: Run a stored SQL widget by page and widget ID.
       parameters:
         - $ref: "#/components/parameters/PageID"
-        - name: widget_id
-          in: path
-          required: true
-          schema:
-            $ref: "#/components/schemas/PageWidgetID"
-        - name: input
-          description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables."
-          in: query
-          required: false
-          style: form
-          explode: true
-          schema:
-            type: array
-            minItems: 1
-            items: {type: string, minLength: 1}
+        - $ref: "#/components/parameters/WidgetID"
+        - $ref: "#/components/parameters/PageInput"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -539,6 +526,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SQLWidgetResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/pages/{page_id}/widgets/{widget_id}/figures:
+    get:
+      operationId: getWidgetFigures
+      tags:
+        - pages
+      summary: Read the figures a stored big number or live text widget quotes.
+      description: Answers for a `stat` widget and for a `markdown` widget with `live`; any other widget is not found. A variable that cannot be worked out fails only the figures that need it, so the read still answers 200 with each figure's own state.
+      parameters:
+        - $ref: "#/components/parameters/PageID"
+        - $ref: "#/components/parameters/WidgetID"
+        - $ref: "#/components/parameters/PageInput"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The widget's figures.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WidgetFigures"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "404":
@@ -4771,6 +4786,23 @@ components:
       schema:
         type: string
         minLength: 1
+    WidgetID:
+      name: widget_id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/PageWidgetID"
+    PageInput:
+      name: input
+      description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables."
+      in: query
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        minItems: 1
+        items: {type: string, minLength: 1}
     PageView:
       name: view
       in: query
@@ -8036,6 +8068,7 @@ components:
         - $ref: "#/components/schemas/GroupPageWidget"
         - $ref: "#/components/schemas/ControlsPageWidget"
         - $ref: "#/components/schemas/PeriodControlPageWidget"
+        - $ref: "#/components/schemas/StatPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict."
       oneOf:
@@ -8150,7 +8183,7 @@ components:
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -8492,10 +8525,13 @@ components:
           type: string
           minLength: 1
           description: Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+        live:
+          type: boolean
+          description: Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
     GroupPageWidget:
       type: object
       additionalProperties: false
-      description: One titled card holding the `markdown` and `sql` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+      description: One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
       required:
         - id
         - kind
@@ -8526,6 +8562,111 @@ components:
           minItems: 2
           maxItems: 4
           items: {type: integer, format: int64, minimum: 1}
+    StatPageWidget:
+      type: object
+      additionalProperties: false
+      description: A big number, one value under its label with up to three caption lines.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - stat
+          x-enum-varnames: [StatPageWidgetKindStat]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
+        config:
+          $ref: "#/components/schemas/StatWidgetConfig"
+    StatWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.'
+      required: [label, value]
+      properties:
+        label:
+          $ref: "#/components/schemas/LiveText"
+        value:
+          $ref: "#/components/schemas/LiveText"
+        captions:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/LiveText"
+        align:
+          type: string
+          enum: [left, center]
+          x-enum-varnames: [StatLeft, StatCenter]
+          description: Left when omitted. Centered, the value always sits above its details.
+    LiveText:
+      type: string
+      minLength: 1
+      description: "Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it."
+    WidgetFigures:
+      type: object
+      required: [today, today_ends_at, figures, failures]
+      properties:
+        today:
+          $ref: "#/components/schemas/ReadToday"
+        today_ends_at:
+          $ref: "#/components/schemas/ReadTodayEndsAt"
+        figures:
+          type: array
+          description: One entry for each different `{{…}}` of the widget, in order of first appearance.
+          items:
+            $ref: "#/components/schemas/WidgetFigure"
+        failures:
+          type: array
+          description: One entry for each variable the widget needs that could not be worked out by itself.
+          items:
+            $ref: "#/components/schemas/WidgetFailure"
+    WidgetFigure:
+      type: object
+      required: [text, type, state]
+      properties:
+        text:
+          type: string
+          description: What stands between the braces, as written.
+        type:
+          type: string
+          enum: [text, integer, decimal, date]
+          x-enum-varnames: [FigureText, FigureInteger, FigureDecimal, FigureDate]
+        format:
+          $ref: "#/components/schemas/FigureFormat"
+        state:
+          type: string
+          enum: [value, missing, failed]
+          x-enum-varnames: [FigureHasValue, FigureMissing, FigureFailed]
+          description: "`missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out."
+        value:
+          type: string
+          description: The value as a SQL cell gives it. Only in state `value`.
+        variable:
+          type: string
+          description: The ID of the variable in `failures` that failed it. Only in state `failed`.
+    WidgetFailure:
+      type: object
+      required: [variable, label, message]
+      properties:
+        variable:
+          type: string
+        label:
+          type: string
+          description: The variable's name for people.
+        message:
+          type: string
+          description: The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
     DividerPageWidget:
       type: object
       additionalProperties: false
@@ -8643,13 +8784,17 @@ components:
         chart:
           $ref: "#/components/schemas/SQLWidgetChartFigures"
         today:
-          type: string
-          format: date
-          description: The server's date this read used as `$today`.
+          $ref: "#/components/schemas/ReadToday"
         today_ends_at:
-          type: string
-          format: date-time
-          description: The instant the server's date next changes, when a new read may differ.
+          $ref: "#/components/schemas/ReadTodayEndsAt"
+    ReadToday:
+      type: string
+      format: date
+      description: The server's date this read used as `today`.
+    ReadTodayEndsAt:
+      type: string
+      format: date-time
+      description: The instant the server's date next changes, when a new read may differ.
     SQLWidgetChartFigures:
       type: object
       description: What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
