@@ -23,7 +23,7 @@ import {
   usePageRecords,
 } from "@/store";
 
-import { PageFrame, StoredPage } from "./page-shell";
+import { focusHeading, PageFrame, StoredPage } from "./page-shell";
 import { useBrowserPageDefinition } from "./stored-page-widgets";
 import { usePageInstance } from "./use-page-instance";
 
@@ -76,14 +76,6 @@ const placeholders = new Map<string, Placeholder>(
     member: { skeleton: table },
   }),
 );
-
-const focusHeading = (heading: HTMLHeadingElement | null) => {
-  if (
-    document.activeElement === document.body &&
-    !new URLSearchParams(window.location.search).get("entry")
-  )
-    heading?.focus();
-};
 
 const custom = {
   fallbackTitle: "Page",

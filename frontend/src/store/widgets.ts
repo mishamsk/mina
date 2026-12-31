@@ -19,7 +19,6 @@ import type {
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
   Member,
-  PageDefinition,
   PageVariable,
   PageWidget,
   PeriodControlWidgetConfig,
@@ -32,6 +31,7 @@ import type {
   WidgetFigures,
 } from "@/api";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
+import { stillTakesInput } from "@/models/page-input";
 import { localYearMonth } from "@/utils/date";
 
 import { pageReadKey, usePagesStore } from "./page-definitions";
@@ -254,14 +254,6 @@ export const setPageInput = (
   );
 };
 
-const inputSource = (definition: PageDefinition | undefined, id: string) =>
-  JSON.stringify([
-    definition?.variables?.find((variable) => variable.id === id),
-    definition?.widgets.filter(
-      (widget) => widget.kind === "input" && widget.config.variable === id,
-    ),
-  ]);
-
 const reportSource = (widget: PageWidget) =>
   JSON.stringify([
     widget.kind,
@@ -270,7 +262,7 @@ const reportSource = (widget: PageWidget) =>
   ]);
 
 // A definition may change while its widgets are unmounted. A report follows its own config and binding,
-// while a control resets for any change to its entry, and an input also for a change to its variable. Changing a control
+// a control resets for any change to its entry, and an input once the page no longer takes its value. Changing a control
 // alone preserves report sessions.
 usePagesStore.subscribe(({ records }, previous) => {
   for (const [readKey, view] of Object.entries(records)) {
@@ -281,10 +273,14 @@ usePagesStore.subscribe(({ records }, previous) => {
       view.record?.definition.widgets.map((widget) => [widget.id, widget]),
     );
     const { inputs, periods, householdFlowSessions } = getWidgetsSnapshot();
-    for (const id of Object.keys(inputs[readKey] ?? {})) {
+    for (const [id, value] of Object.entries(inputs[readKey] ?? {})) {
       if (
-        inputSource(before.record?.definition, id) !==
-        inputSource(view.record?.definition, id)
+        !stillTakesInput(
+          before.record?.definition,
+          view.record?.definition,
+          id,
+          value,
+        )
       )
         setPageInput(before.pageRead, id, undefined);
     }

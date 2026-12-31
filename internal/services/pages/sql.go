@@ -102,9 +102,10 @@ func checkQueryText(field, query string) error {
 type SQLColumn struct{ Name, Type string }
 
 // SQLResult preserves exact cells in query order. A cell is nil for NULL, or by its column's type a string, bool, int64,
-// values.Decimal, values.CivilDate or, for an instant, a time.Time.
+// values.Decimal, values.CivilDate or, for an instant, a time.Time. Version is the stored page's, empty for a preview.
 type SQLResult struct {
 	Day
+	Version Version
 	Display string
 	Columns []SQLColumn
 	Rows    [][]any
@@ -122,7 +123,9 @@ func (s *Service) SQLData(ctx context.Context, pageID, widgetID string, inputs [
 	if page != nil {
 		for index, config := range page.configs {
 			if sql, ok := config.(SQLConfig); ok && page.Widgets[index].ID == widgetID {
-				return s.read(ctx, now, sql, page.variables, inputs)
+				result, err := s.read(ctx, now, sql, page.variables, inputs)
+				result.Version = page.version
+				return result, err
 			}
 		}
 	}

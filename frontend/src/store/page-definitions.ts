@@ -16,6 +16,8 @@ export interface PageRecordView {
   readonly missing: boolean;
   readonly record: PageRecord | undefined;
   readonly pageRead?: PageRead;
+  /** How often the stored page changed within the visit that shows it. */
+  readonly updates: number;
   readonly visit?: symbol;
 }
 
@@ -38,6 +40,7 @@ const emptyPageRecordView: PageRecordView = {
   errorMessage: undefined,
   missing: false,
   record: undefined,
+  updates: 0,
 };
 
 export const getPagesSnapshot = (): PagesState => pagesStore.getState();
@@ -69,12 +72,24 @@ export const setPageRecord = (
   pageRead: PageRead,
   record: PageRecord,
   visit: symbol,
-): void =>
+): void => {
+  const shown =
+    getPagesSnapshot().records[pageReadKey(pageRead)] ?? emptyPageRecordView;
+  const updated =
+    shown.visit === visit && shown.record?.version !== record.version;
   setPageRecordView(
     pageRead,
-    { errorMessage: undefined, missing: false, record, pageRead, visit },
+    {
+      errorMessage: undefined,
+      missing: false,
+      record,
+      pageRead,
+      updates: shown.updates + (updated ? 1 : 0),
+      visit,
+    },
     "setPageRecord",
   );
+};
 
 export const setPageRecordError = (pageRead: PageRead, message: string): void =>
   setPageRecordView(
@@ -91,7 +106,7 @@ export const setPageRecordError = (pageRead: PageRead, message: string): void =>
 export const setPageRecordMissing = (pageRead: PageRead): void =>
   setPageRecordView(
     pageRead,
-    { errorMessage: undefined, missing: true, record: undefined },
+    { ...emptyPageRecordView, missing: true },
     "setPageRecordMissing",
   );
 

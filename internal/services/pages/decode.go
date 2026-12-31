@@ -24,9 +24,10 @@ var (
 )
 
 // decodedPage is a definition plus its typed variables and each widget's resolved kind and typed configuration, in
-// written order.
+// written order. Only a stored page has a version.
 type decodedPage struct {
 	Definition
+	version   Version
 	variables []variable
 	kinds     []resolvedKind
 	configs   []widgetConfig
@@ -84,6 +85,7 @@ func (row StoredPage) decode(now time.Time) (decodedPage, error) {
 	if err == nil && page.ID != row.ID {
 		return decodedPage{}, fmt.Errorf("stored under a different page ID than its id %q", page.ID)
 	}
+	page.version = versionOf(row.Definition)
 	return page, err
 }
 

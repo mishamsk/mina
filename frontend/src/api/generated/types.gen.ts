@@ -2059,6 +2059,7 @@ export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'a
 export type LiveText = string;
 
 export type WidgetFigures = {
+    version?: PageVersion;
     today: ReadToday;
     today_ends_at: ReadTodayEndsAt;
     /**
@@ -2257,6 +2258,7 @@ export type SqlWidgetResult = {
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
     chart?: SqlWidgetChartFigures;
+    version?: PageVersion;
     today: ReadToday;
     today_ends_at: ReadTodayEndsAt;
 };
@@ -2903,10 +2905,16 @@ export type PageNotice = {
 
 export type PageRecord = {
     definition: PageDefinition;
+    version?: PageVersion;
     source: PageSource;
     notices: Array<PageNotice>;
     reads: PageReads;
 };
+
+/**
+ * Tells the stored definition this answer was worked out from apart from any other. A page's answer and the reads of its widgets name the same one until the page changes. Absent where nothing is stored, as for a built-in default or a preview.
+ */
+export type PageVersion = string;
 
 /**
  * The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.

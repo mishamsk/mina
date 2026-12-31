@@ -14,6 +14,7 @@
 - A list widget's `filter` is an expression or one filter variable. `ParsePageFilter` works out what a list request's expression reads, for the `transactions` service, and `PageFilter` works out the filter variable a flow report names, entity IDs included, for `dataaggregates`. Each service owns its port and never imports this package.
 - Live text is parsed here and in the browser by the same braces. The service checks each figure's name and format on save and never formats a value.
 - A big number's measure runs after its names are worked out, in the same snapshot. The store adds up; this package moves the window for a comparison and works out the change.
+- A version is a digest of the stored text, worked out by each read and never stored. A page, SQL or figures answer takes it from the one document that read loaded, so equal versions mean one definition.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - The browser alone renders a figure. The service checks a format's name on save, and its type then for live text and on a read for a SQL widget, once the query's columns are known.
 - `arrange` is the one step between a query's rows and its display. It checks the shape and works out every total and share, so the browser computes none.

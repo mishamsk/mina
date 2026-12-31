@@ -4,6 +4,8 @@ package pages
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -114,12 +116,21 @@ type Notice struct {
 	Reference string
 }
 
-// Record is one served page definition with its source and reference notices.
+// Record is one served page definition with its source, version and reference notices.
 type Record struct {
 	Definition Definition
+	Version    Version
 	Source     Source
 	Notices    []Notice
 	Reads      VariableReads
+}
+
+// Version tells one stored document from another: equal documents share it, and it is empty where none is stored.
+type Version string
+
+func versionOf(document json.RawMessage) Version {
+	digest := sha256.Sum256(document)
+	return Version(hex.EncodeToString(digest[:8]))
 }
 
 // StoredPage is one stored definition document under its page ID.
@@ -206,7 +217,7 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	if err != nil && !isRefusal(err) {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, reads), Reads: reads}, nil
+	return Record{Definition: page.Definition, Version: page.version, Source: source(id), Notices: page.notices(problems, reads), Reads: reads}, nil
 }
 
 // loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
@@ -303,7 +314,7 @@ func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(page.ID), Notices: []Notice{}, Reads: candidate.reads}, nil
+	return Record{Definition: page.Definition, Version: versionOf(candidate.stored), Source: source(page.ID), Notices: []Notice{}, Reads: candidate.reads}, nil
 }
 
 // Delete removes only the stored document for id; the next read serves the built-in default or no custom page.

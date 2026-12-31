@@ -1,12 +1,8 @@
 import { useShallow } from "zustand/react/shallow";
 
-import type {
-  PageReads,
-  PageRecord,
-  PageValueVariable,
-  PageVariable,
-} from "@/api";
+import type { PageReads, PageRecord, PageVariable } from "@/api";
 import type { PageRead } from "@/models/page-definition";
+import { inputText } from "@/models/page-input";
 import {
   getPagesSnapshot,
   getWidgetsSnapshot,
@@ -38,9 +34,10 @@ export interface NamesRead {
   readonly variables: readonly PageVariable[];
 }
 
-/** All names of a page, with what the server says reads them. */
+/** All names of a page, with what the server says reads them and the version of the stored page they come from. */
 export interface PageNames extends NamesRead {
   readonly reads: PageReads | undefined;
+  readonly version: string | undefined;
 }
 
 /** One list for every page without variables, because hooks compare it by identity. */
@@ -55,6 +52,7 @@ const pageNames = (
   inputs: requestInputs(inputs),
   reads: record?.reads,
   variables: record?.definition.variables ?? noVariables,
+  version: record?.version,
 });
 
 export const usePageNames = (pageRead: PageRead): PageNames =>
@@ -107,26 +105,6 @@ export const filterVariable = (
 
 export const useFilterVariable = (pageRead: PageRead, id: string | undefined) =>
   filterVariable(usePageVariables(pageRead), id);
-
-/**
- * One spelling for equal numbers, so `02.40` is `2.4`. Anything else stays as written.
- */
-const plainNumber = (text: string): string => {
-  const match = /^(-?)0*(\d+?)(?:\.(\d*?)0*)?$/.exec(text);
-  if (!match) return text;
-  const [, sign, whole, fraction] = match;
-  const digits = fraction ? `${whole}.${fraction}` : whole;
-  return digits === "0" ? "0" : `${sign}${digits}`;
-};
-
-/** How a request writes a value of the variable, the same for equal values. */
-export const inputText = (
-  { type }: PageValueVariable,
-  value: string | number,
-): string =>
-  type === "integer" || type === "decimal"
-    ? plainNumber(String(value))
-    : String(value);
 
 /**
  * The page's value variable with an ID, its own value and the one it holds for the session. Setting its own value, or

@@ -22,6 +22,7 @@
 - Editable journal-record drafts retain server record identities; only newly introduced draft records lack an identity.
 - The router, page resolver and canonical address builder share one role table. Page placeholders and default-view destinations share built-in titles. Entity addresses and URL inputs share the same leaf and group validation.
 - `WidgetKind` and `WidgetConfig` derive from the generated `PageWidget` union, so a kind or configuration field added to the contract needs no edit here. `ResolvedScope` is the entity a widget's binding came to, never the binding itself.
+- `page-input` spells equal numbers of a page's value alike and says whether a changed page still takes what its reader set.
 - Converted journal drafts retain the originating shorthand input fingerprint so saving can distinguish unchanged source input from later edits, including after reload.
 
 ## Boundaries

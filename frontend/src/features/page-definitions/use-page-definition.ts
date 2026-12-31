@@ -35,14 +35,17 @@ export type PageResource =
       readonly source: PageRecord["source"];
       readonly definition: PageDefinition;
       readonly notices: readonly PageNotice[];
+      /** How often the stored page changed within a visit. */
+      readonly updates: number;
     };
 
 const pendingReads = new Map<string, { visit: symbol }>();
 
+/** Resolves to the record it published, undefined when it failed or a newer read superseded it. */
 const loadPageDefinition = async (
   pageRead: PageRead,
   visit: symbol,
-): Promise<void> => {
+): Promise<PageRecord | undefined> => {
   const key = pageReadKey(pageRead);
   const request = { visit };
   pendingReads.set(key, request);
@@ -50,7 +53,7 @@ const loadPageDefinition = async (
     path: { page_id: pageRead.page_id },
     query: { view: pageRead.view },
   });
-  if (pendingReads.get(key) !== request) return;
+  if (pendingReads.get(key) !== request) return undefined;
   pendingReads.delete(key);
   if (result.data) {
     setPageRecord(pageRead, result.data, visit);
@@ -59,6 +62,7 @@ const loadPageDefinition = async (
   } else {
     setPageRecordError(pageRead, apiErrorMessage(result.error));
   }
+  return result.data;
 };
 
 /**
@@ -101,6 +105,7 @@ export const usePageDefinition = (
       source: view.record.source,
       definition: view.record.definition,
       notices: view.record.notices,
+      updates: view.updates,
     };
   }
   if (view.errorMessage !== undefined) {
@@ -109,14 +114,31 @@ export const usePageDefinition = (
   return { status: "loading" };
 };
 
+/** The visit a further read of a page serves: the one that waits for its read, else the one it was last read for. */
+const servedVisit = (id: string) =>
+  pendingReads.get(id)?.visit ?? getPagesSnapshot().records[id]?.visit;
+
+const repeatedReads = new Map<string, Promise<PageRecord | undefined>>();
+
+/** Reads a page again whose stored definition is not the one on screen. Every caller meanwhile shares one read. */
+export const readPageAgain = async (pageRead: PageRead) => {
+  const id = pageReadKey(pageRead);
+  const visit = servedVisit(id);
+  if (!visit) return undefined;
+  const read =
+    repeatedReads.get(id) ??
+    loadPageDefinition(pageRead, visit).finally(() => repeatedReads.delete(id));
+  repeatedReads.set(id, read);
+  return read;
+};
+
 /** Inline creation may restore a missing saved path while entry covers the page. */
 export const refreshPageNotices = () => {
   const pageRead = getPageInstance()?.pageRead;
   if (!pageRead) return;
   const id = pageReadKey(pageRead);
-  const view = getPagesSnapshot().records[id];
-  const visit =
-    pendingReads.get(id)?.visit ??
-    (view?.record?.notices.length ? view.visit : undefined);
-  if (visit) void loadPageDefinition(pageRead, visit);
+  const visit = servedVisit(id);
+  const noticed = getPagesSnapshot().records[id]?.record?.notices.length;
+  if (visit && (pendingReads.has(id) || noticed))
+    void loadPageDefinition(pageRead, visit);
 };
