@@ -125,7 +125,7 @@ A big number may take its value from a measure over one filter instead of a text
 | `compare` | optional `previous_year` |
 
 - The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `baseline` and the `change_percent`.
-- `matched` counts what the filter picks whatever its role, so transfers alone sum to zero with matches. A `count` is its `matched` and always has a null `value`; a null sum means that records count and none has a stored USD amount.
+- `matched` counts what the filter picks whatever its role, so transfers alone give the net measures zero with matches. A `count` is its `matched` and always has a null `value`; a null sum means that records count and none has a stored USD amount.
 - Its `state` is `missing` when a date of the window is missing, and `failed` when the filter or a date failed.
 
 ## Chart Displays
@@ -141,7 +141,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 - A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one or a line.
 - The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
-- A donut of up to five rows keeps them as returned. With more, the server keeps the five largest in row order and adds up the rest, with any row the query names `Other`, in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
+- A donut of up to five rows keeps them as returned. With more, the server keeps the five largest of the rows not named `Other`, in row order, and adds up all the rest in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
 - A scatter's axis takes its column's name as its title. It reaches zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
 - A result that does not fit its display, a negative value under `shares` or `donut` and a setting that names no such column fail the read with a message that starts `display:`.
@@ -150,6 +150,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list or a flow report makes it part of its own query.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
+- A page's answer lists under `reads` which variables each variable and each widget reads, directly or through others.
 
 | A variable is | When | Then |
 | --- | --- | --- |
@@ -165,7 +166,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
-- The figures read of a big number or a live Markdown block goes on past a failed variable: it gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
+- The figures read of a big number or a live Markdown block starts over without a variable that failed, so its answer still comes from one snapshot. It gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
 - The browser reads such a block again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
 - A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
