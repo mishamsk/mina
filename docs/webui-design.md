@@ -304,7 +304,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - A comparison adds one line: a direction arrow, the signed percent change and `vs a year earlier`. Direction never changes color, and a zero baseline reads `Unavailable vs a year earlier`.
 - A sum that left records out for lack of a USD amount says so with `N unconverted`: in a caption for the value, on the comparison line for its baseline. When no matched record has one, the value reads `no value`.
 - When the filter matches nothing the value reads `$0`, or `0` for a count, in muted ink above `Nothing matched`.
-- A bar chart draws grouped or stacked bars, upright or sideways, or each bar as shares of 100%, over a text or year axis in the query's order. A sideways chart grows with its rows.
+- A bar chart draws grouped or stacked bars, upright or sideways, or each bar as shares of 100%, over the query's first column, in its order. A sideways chart grows with its rows.
 - Every bar carries its value: above an upright bar and after a sideways one. A stack carries its total at its end and each segment's value where it has room, and a bar of shares labels each segment with its share.
 - An upright chart's value labels turn upright together when one would not fit level. They are left out only when bars are too close to hold them, and the tooltip then carries the values.
 - A series may be drawn lighter, as an estimate or a restatement of the series before it. It shares that series' color.
