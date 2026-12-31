@@ -67,6 +67,7 @@ Extended theme namespace (theme-owned, used by domain components): `--color-mone
 - Pending: `--muted-foreground` text plus the pending indicator; cancelled: strikethrough + `--muted-foreground`.
 - Status chips (posted, pending, reconciliation when relevant): mint bright for settled/positive states, yellow bright for in-flight states, ink text always.
 - Chart series fill with the accents' ink forms, the one place an ink form is a large fill: `--chart-1` to `--chart-5` in order, then `--muted-foreground` as a sixth, neutral slot.
+- A donut's `Other` always takes the neutral slot.
 - `--chart-1-bright` to `--chart-5-bright` are the bright forms of the same accents (sky, mint, magenta, coral, yellow). A lighter series fills with the bright form of the series before it and takes no slot of its own.
 - A big number's change is an arrow and a sign in ink, never an accent: a rise in spending is neither good nor bad by itself.
 
@@ -147,6 +148,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Chart value labels are ink, and white inside ink-form fills. They stand upright down to 13px from bar to bar.
 - A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
 - Lines over bars: 4px ink, dashed `8 4` then `2 8` with flat ends, and 4px dots outlined in ink and filled yellow-bright then white, as on the flow report's trend.
+- Donut: 176px across with a 60% hole, 2px card-colored gaps between slices and the total in 20px mono Bold; beside its legend from 28rem of card width and above it below.
 - Scatter marks: squares, diamonds and triangles by series, a 65% fill under a 1.5px outline of the same color, 9px across or 7 to 22px by size.
 - Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding.
 - Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.

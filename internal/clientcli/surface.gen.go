@@ -3477,9 +3477,9 @@ func Operations() []Operation {
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.",
 							Required:    true,
-							Enum:        []string{"table", "trend", "bar", "combo", "scatter"},
+							Enum:        []string{"table", "trend", "bar", "combo", "scatter", "donut"},
 						},
 						{
 							Name:        "formats",

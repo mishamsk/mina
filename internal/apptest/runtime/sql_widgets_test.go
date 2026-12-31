@@ -251,6 +251,30 @@ func TestSQLScatter(t *testing.T) {
 	}
 }
 
+func TestSQLDonut(t *testing.T) {
+	c := apptest.New(t)
+	const five = "SELECT 'Rent' AS name, 30 AS spent UNION ALL SELECT 'Food', 25 UNION ALL SELECT 'Other', 20 UNION ALL SELECT 'Fun', 15 UNION ALL SELECT 'Gifts', NULL"
+	for _, tc := range []struct{ name, query, want string }{
+		{"five rows", five, `"chart":{"shares":[["33.33333333"],["27.77777778"],["22.22222222"],["16.66666667"],[null]],"total":"90.00000000"}`},
+		{"five rows as returned", five, `"rows":[["Rent","30"],["Food","25"],["Other","20"],["Fun","15"],["Gifts",null]]`},
+		{"rest folded", five + " UNION ALL SELECT 'Pets', 5 UNION ALL SELECT 'Trips', 5 UNION ALL SELECT 'Books', 100", `"rows":[["Rent","30"],["Food","25"],["Fun","15"],["Pets","5"],["Books","100"],["Other","25"]]`},
+		{"rest folded exactly", "SELECT 'Slice ' || i AS name, CAST(0.1 * i AS DECIMAL(18,8)) AS spent FROM range(1, 9) t(i)", `["Slice 8","0.80000000"],["Other","0.60000000"]]`},
+		{"nothing spent", "SELECT 'Food' AS name, 0 AS spent", `"chart":{"shares":[[null]],"total":"0.00000000"}`},
+		{"negative", five + " UNION ALL SELECT 'Refund', -1", `display: donut takes no negative amount; \"spent\" has one`},
+		{"two amounts", "SELECT 'Food' AS name, 1 AS spent, 2 AS planned", "display: donut needs a text name and then one numeric amount"},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayDonut})
+		status := 200
+		if strings.HasPrefix(tc.want, "display:") {
+			status = 400
+		}
+		requireClientResponse(t, tc.name, err, r.StatusCode(), status, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) {
+			t.Fatalf("%s: %s", tc.name, r.Body)
+		}
+	}
+}
+
 func TestSQLAuthentication(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	c := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))

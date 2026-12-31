@@ -1754,6 +1754,7 @@ func (e SQLWidgetColumnType) Valid() bool {
 const (
 	SQLDisplayBar     SQLWidgetDisplay = "bar"
 	SQLDisplayCombo   SQLWidgetDisplay = "combo"
+	SQLDisplayDonut   SQLWidgetDisplay = "donut"
 	SQLDisplayScatter SQLWidgetDisplay = "scatter"
 	SQLDisplayTable   SQLWidgetDisplay = "table"
 	SQLDisplayTrend   SQLWidgetDisplay = "trend"
@@ -1765,6 +1766,8 @@ func (e SQLWidgetDisplay) Valid() bool {
 	case SQLDisplayBar:
 		return true
 	case SQLDisplayCombo:
+		return true
+	case SQLDisplayDonut:
 		return true
 	case SQLDisplayScatter:
 		return true
@@ -5726,8 +5729,11 @@ type SQLWidgetChartOrientation string
 
 // SQLWidgetChartFigures What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
 type SQLWidgetChartFigures struct {
-	// Shares The percent of its row for each series of each row of a bar of shares. Null for a missing value and for a row that sums to zero.
+	// Shares The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing value and for a sum of zero.
 	Shares *[][]*string `json:"shares,omitempty"`
+
+	// Total The sum of a donut. Absent when no row holds an amount.
+	Total *string `json:"total,omitempty"`
 
 	// Totals The sum of each row of a stack. Null when the row holds no value.
 	Totals *[]*string `json:"totals,omitempty"`
@@ -5747,7 +5753,7 @@ type SQLWidgetConfig struct {
 	// Chart How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5757,7 +5763,7 @@ type SQLWidgetConfig struct {
 	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.
+// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
 type SQLWidgetDisplay string
 
 // SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5768,7 +5774,7 @@ type SQLWidgetPreview struct {
 	// Chart How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.

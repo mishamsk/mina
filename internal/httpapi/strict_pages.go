@@ -190,7 +190,10 @@ func chartFigures(chart *pages.ChartFigures) *openapi.SQLWidgetChartFigures {
 	if chart == nil {
 		return nil
 	}
-	figures := &openapi.SQLWidgetChartFigures{Totals: new(decimalStrings(chart.Totals))}
+	figures := &openapi.SQLWidgetChartFigures{Total: nullableDecimalString(chart.Total)}
+	if chart.Totals != nil {
+		figures.Totals = new(decimalStrings(chart.Totals))
+	}
 	if chart.Shares != nil {
 		shares := make([][]*string, len(chart.Shares))
 		for index, row := range chart.Shares {

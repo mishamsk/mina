@@ -415,5 +415,5 @@ Needs Task 1. Add `scatter` with its named columns: one mark for each row over t
 
 Needs Task 1. Add `donut`: the server keeps the five largest slices and folds the rest into `Other`, last and neutral, with the total and each share; the browser draws the ring with the compact total in its middle and a legend of every amount and share.
 
-- [ ] App-tests cover five rows or fewer left as they are, more folded exactly, and a negative amount refused.
-- [ ] Commit as `feat(pages): donut display for SQL widgets`.
+- [x] App-tests cover five rows or fewer left as they are, more folded exactly, and a negative amount refused.
+- [x] Commit as `feat(pages): donut display for SQL widgets`.

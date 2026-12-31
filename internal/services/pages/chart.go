@@ -15,9 +15,10 @@ const (
 	displayBar     = "bar"
 	displayCombo   = "combo"
 	displayScatter = "scatter"
+	displayDonut   = "donut"
 )
 
-var displays = []string{displayTable, displayTrend, displayBar, displayCombo, displayScatter}
+var displays = []string{displayTable, displayTrend, displayBar, displayCombo, displayScatter, displayDonut}
 
 // displaySettings names the settings each display takes. A display without any takes no chart.
 var displaySettings = map[string][]string{
@@ -54,12 +55,20 @@ type ScatterColumns struct {
 
 const maxLines = 2
 
+// A donut shows its largest slices and folds the rest into one named foldedSlice.
+const (
+	maxSlices   = 5
+	foldedSlice = "Other"
+)
+
 // ChartFigures is what a display adds to its rows so that the browser never sums or divides. A figure is nil when its
 // row holds no value, and a share also when its row sums to zero.
 type ChartFigures struct {
 	// Totals holds the sum of each row of a stack.
 	Totals []*values.Decimal
-	// Shares holds the percent of its row for each series of each row.
+	// Total is the sum of a donut.
+	Total *values.Decimal
+	// Shares holds for each row the percent each series has of the row, or a donut's slice of the total.
 	Shares [][]*values.Decimal
 }
 
@@ -174,6 +183,8 @@ func (r *SQLResult) arrange(config SQLConfig) error {
 		r.Chart, err = r.stackFigures(settings)
 	case displayScatter:
 		return r.checkScatter(settings.ScatterColumns)
+	case displayDonut:
+		r.Chart, err = r.donutFigures()
 	}
 	return err
 }
@@ -269,6 +280,83 @@ func (r *SQLResult) stackFigures(settings ChartSettings) (*ChartFigures, error) 
 		}
 	}
 	return figures, nil
+}
+
+// donutFigures folds the rows past the largest slices and works out the total and the share of each slice.
+func (r *SQLResult) donutFigures() (*ChartFigures, error) {
+	if len(r.Columns) != 2 || r.Columns[0].Type != "text" || !isNumeric(r.Columns[1]) {
+		return nil, displayError("donut needs a text name and then one numeric amount")
+	}
+	amounts := make([]*values.Decimal, len(r.Rows))
+	for index, row := range r.Rows {
+		amount, err := cellDecimal(row[1])
+		if err != nil {
+			return nil, displayError("%s is out of range", r.Columns[1].Name)
+		}
+		if amount != nil && amount.Sign() < 0 {
+			return nil, displayError("donut takes no negative amount; %q has one", r.Columns[1].Name)
+		}
+		amounts[index] = amount
+	}
+	total, err := sum(amounts)
+	if err != nil {
+		return nil, displayError("the total is out of range")
+	}
+	if len(r.Rows) > maxSlices {
+		if amounts, err = r.foldSlices(amounts); err != nil {
+			return nil, err
+		}
+	}
+	percents, err := shares(amounts, total)
+	if err != nil {
+		return nil, err
+	}
+	figures := &ChartFigures{Total: total, Shares: make([][]*values.Decimal, len(percents))}
+	for index, percent := range percents {
+		figures.Shares[index] = []*values.Decimal{percent}
+	}
+	return figures, nil
+}
+
+// foldSlices keeps the largest slices in row order and adds up the others in one last row, together with a row that the
+// query already named so. It returns the amounts of the rows it leaves.
+func (r *SQLResult) foldSlices(amounts []*values.Decimal) ([]*values.Decimal, error) {
+	var kept []int
+	for index, row := range r.Rows {
+		if row[0] != foldedSlice {
+			kept = append(kept, index)
+		}
+	}
+	orZero := func(amount *values.Decimal) values.Decimal {
+		if amount == nil {
+			return values.Decimal{}
+		}
+		return *amount
+	}
+	slices.SortStableFunc(kept, func(a, b int) int { return orZero(amounts[b]).Cmp(orZero(amounts[a])) })
+	kept = kept[:min(maxSlices, len(kept))]
+	var rows [][]any
+	var left, folded []*values.Decimal
+	for index, row := range r.Rows {
+		if slices.Contains(kept, index) {
+			rows, left = append(rows, row), append(left, amounts[index])
+		} else {
+			folded = append(folded, amounts[index])
+		}
+	}
+	rest, err := sum(folded)
+	if err != nil {
+		return nil, displayError("the total is out of range")
+	}
+	other := []any{foldedSlice, nil}
+	if rest != nil {
+		other[1] = *rest
+		if r.Columns[1].Type == "integer" {
+			other[1], _, _ = rest.LibraryDecimal().Int64(0)
+		}
+	}
+	r.Rows = append(rows, other)
+	return append(left, rest), nil
 }
 
 func displayError(message string, args ...any) error {

@@ -135,13 +135,15 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 | --- | --- | --- |
 | `bar` | the axis first, text or integer, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, with `stack`; `light`: series drawn lighter |
 | `combo` | as `bar`, with at least one series left as bars | `lines`: the one or two series drawn as lines; `light` |
+| `donut` | a text name, then one numeric amount without negative values | none |
 | `scatter` | one mark for each row that has both `x` and `y`, in the columns its settings name | `x` and `y`, numeric; optional `size`, numeric, `series` and `name` |
 
 - A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one or a line.
 - The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded half-even to 8 decimals. A row that sums to zero has no shares.
+- A donut of up to five rows keeps them as returned. With more, the server keeps the five largest in row order and adds up the rest, with any row the query names `Other`, in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
 - A scatter's axis takes its column's name as its title. It starts at zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
-- A result that does not fit its display, a negative value under `shares` and a setting that names no such column fail the read with a message that starts `display:`.
+- A result that does not fit its display, a negative value under `shares` or `donut` and a setting that names no such column fail the read with a message that starts `display:`.
 
 ## Dependency Order
 

@@ -2233,9 +2233,9 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
  */
-export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter';
+export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter' | 'donut';
 
 /**
  * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
@@ -2280,7 +2280,11 @@ export type SqlWidgetChartFigures = {
      */
     totals?: Array<string | null>;
     /**
-     * The percent of its row for each series of each row of a bar of shares. Null for a missing value and for a row that sums to zero.
+     * The sum of a donut. Absent when no row holds an amount.
+     */
+    total?: string;
+    /**
+     * The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing value and for a sum of zero.
      */
     shares?: Array<Array<string | null>>;
 };
