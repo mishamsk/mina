@@ -33,7 +33,6 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
       trailing={
         <span
           role="status"
-          // It takes only the room the title leaves, so it never wraps under it.
           className={cn(
             "min-w-0 flex-1 basis-0 truncate text-right text-xs",
             !(loading && result) && "invisible",

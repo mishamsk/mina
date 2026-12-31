@@ -119,6 +119,7 @@ export const addressOwner = (definition: PageDefinition): AddressOwner => {
  */
 export const widgetPlacement: { readonly [TKind in WidgetKind]?: string } = {
   controls: "compact-shell:hidden paper:hidden",
-  divider: "paper:mb-0 paper:break-after-page",
+  // It takes back the margin of the row above, or a full sheet would leave it a blank one of its own.
+  divider: "paper:-mt-2.5 paper:mb-0 paper:break-after-page",
   period_control: "paper:hidden",
 };

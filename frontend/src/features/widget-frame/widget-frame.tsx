@@ -201,7 +201,8 @@ export const WidgetFrame = ({
       {inline ? null : headingElement || addButton ? (
         <div
           className={cn(
-            "paper:*:not-first:hidden flex flex-wrap justify-between gap-3",
+            // A status beside the title takes only the room the title leaves, so it never wraps under it.
+            "paper:*:not-first:hidden flex flex-wrap justify-between gap-3 has-[>[role=status]]:flex-nowrap",
             variant === "table" ? "items-end" : "items-center",
             !grouped && "text-[var(--frame-foreground)]",
           )}
