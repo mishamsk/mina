@@ -18,11 +18,7 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type {
-  PageRead,
-  ResolvedScope,
-  WidgetProps,
-} from "@/models/page-definition";
+import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import {
   filterReadsNames,
   namedFilterVariable,
@@ -190,7 +186,11 @@ const TransactionsPreview = ({
 }: WidgetProps<TransactionsPreviewWidgetConfig> & {
   readonly resolved?: ResolvedScope;
 }) => {
-  const { filter, limit } = config;
+  const { limit } = config;
+  // A list that names a filter variable reads that variable's expression.
+  const filter =
+    useFilterVariable(pageRead, namedFilterVariable(config.filter))
+      ?.expression ?? config.filter;
   const {
     ready,
     transactions,
@@ -291,28 +291,11 @@ const TransactionsPreview = ({
   );
 };
 
-/** A list that names a filter variable holds that variable's expression where its own would be. */
-const useWrittenFilter = (
-  config: TransactionsWidgetConfig,
-  pageRead: PageRead,
-): TransactionsWidgetConfig => {
-  const expression = useFilterVariable(
-    pageRead,
-    namedFilterVariable(config.filter),
-  )?.expression;
-  return useMemo(
-    () =>
-      expression === undefined ? config : { ...config, filter: expression },
-    [config, expression],
-  );
-};
-
 /** A bound widget without its entity never renders unscoped rows. */
 export const TransactionsWidget = ({
-  config: written,
+  config,
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
-  const config = useWrittenFilter(written, props.pageRead);
   const resolved = useBoundScope(props.scope);
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (props.scope && !resolved) return null;

@@ -1,4 +1,6 @@
-import type { PageValueVariable } from "@/api";
+import { useShallow } from "zustand/react/shallow";
+
+import type { PageValueVariable, PageVariable } from "@/api";
 import type { PageRead } from "@/models/page-definition";
 import {
   getPagesSnapshot,
@@ -13,7 +15,7 @@ const usePageVariables = (pageRead: PageRead) =>
   usePageRecordView(pageRead).record?.definition.variables;
 
 const useSessionInputs = (pageRead: PageRead) =>
-  useWidgetsStore((state) => state.inputs[pageReadKey(pageRead)]);
+  useWidgetsStore(useShallow((state) => state.inputs[pageReadKey(pageRead)]));
 
 /** Session inputs as a read takes them, in one order whatever was set first. */
 const requestInputs = (inputs: ReturnType<typeof useSessionInputs> = {}) =>
@@ -39,16 +41,44 @@ export const getPageNames = (pageRead: PageRead): PageNames => ({
       .variables,
 });
 
+const nameInFilter = ({ id }: PageVariable) => String.raw`\$\(${id}\b`;
+
+/** SQL reads a filter or another query as a table. */
+const nameInQuery = ({ id, kind }: PageVariable) =>
+  kind === "filter" || kind === "query"
+    ? String.raw`\b${id}\b`
+    : String.raw`\$${id}\b`;
+
+/** The session inputs a filter's expression reads, itself or through the queries and filters it names. */
+export const inputsRead = (
+  { inputs, variables = [] }: PageNames,
+  expression: string,
+): readonly string[] => {
+  const read = new Set<string>();
+  const follow = (text: string, name: typeof nameInFilter) => {
+    for (const variable of variables) {
+      const { id, kind } = variable;
+      if (read.has(id) || !new RegExp(name(variable)).test(text)) continue;
+      read.add(id);
+      if (kind === "filter") follow(variable.expression, nameInFilter);
+      if (kind === "query") follow(variable.sql, nameInQuery);
+    }
+  };
+  follow(expression, nameInFilter);
+  return inputs.filter((input) => read.has(input.split("=", 1)[0] ?? ""));
+};
+
 /** The page's filter variable with an ID, undefined for any other ID. */
-export const useFilterVariable = (
-  pageRead: PageRead,
+export const filterVariable = (
+  { variables }: Pick<PageNames, "variables">,
   id: string | undefined,
 ) => {
-  const named = usePageVariables(pageRead)?.find(
-    (variable) => variable.id === id,
-  );
+  const named = variables?.find((variable) => variable.id === id);
   return named?.kind === "filter" ? named : undefined;
 };
+
+export const useFilterVariable = (pageRead: PageRead, id: string | undefined) =>
+  filterVariable({ variables: usePageVariables(pageRead) }, id);
 
 /**
  * One spelling for equal numbers, so `02.40` is `2.4`. Anything else stays as written.

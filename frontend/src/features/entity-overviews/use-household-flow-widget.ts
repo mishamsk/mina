@@ -13,6 +13,7 @@ import {
 } from "@/api";
 import {
   getPageNames,
+  inputsRead,
   type PageNames,
   usePageNames,
 } from "@/features/page-names";
@@ -309,7 +310,8 @@ export const useHouseholdFlowWidget = (
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
-  const inputs = read.page && JSON.stringify(read.page.inputs);
+  const inputs =
+    query.filter && JSON.stringify(inputsRead(page, `$(${query.filter})`));
   const select = (request: HouseholdFlowReportQuery) => {
     if (
       view.errorMessage &&

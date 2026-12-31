@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useCallback, useContext } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -8,12 +8,11 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
-import { usePageNames, useVariableFailure } from "@/features/page-names";
+import { useVariableFailure } from "@/features/page-names";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import { filterReadsNames } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
 import {
@@ -35,7 +34,10 @@ import {
 } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import { useTransactionListUrl } from "./use-transaction-list-url";
+import {
+  useFilterNamesChange,
+  useTransactionListUrl,
+} from "./use-transaction-list-url";
 
 /** In Edit mode a browser that does not fill takes a screen's height too, so its rows scroll and its dock stays by them. */
 const editHeightClassName =
@@ -56,7 +58,7 @@ export const TransactionsBrowserWidget = ({
   readonly resolved?: ResolvedScope;
 }) => {
   const controls = useWidgetControls(pageRead, widgetId, resolved);
-  const list = useTransactionListUrl(config, controls);
+  const list = useTransactionListUrl(pageRead, config, controls);
   const { filters, operations, position } = list;
   const bound = useBoundEntity(resolved, filters);
   const ready = list.ready && bound.ready;
@@ -78,16 +80,7 @@ export const TransactionsBrowserWidget = ({
     browser.errorMessage ?? browser.refreshErrorMessage,
   );
   const actions = operations(browser);
-  const { inputs } = usePageNames(pageRead);
-  const selection = JSON.stringify(
-    filterReadsNames(filters.filterText) ? inputs : [],
-  );
-  const previousSelection = useRef(selection);
-  useEffect(() => {
-    if (previousSelection.current === selection) return;
-    previousSelection.current = selection;
-    actions.resetPage();
-  });
+  useFilterNamesChange(list, actions);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     bound.destination,

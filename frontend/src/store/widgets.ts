@@ -132,7 +132,7 @@ export interface HouseholdFlowWidgetSession {
   readonly displayed?: {
     readonly dataset: HouseholdFlowDataset;
     readonly request: HouseholdFlowReportQuery;
-    /** The page's session inputs it was read with, when its filter reads the page. */
+    /** The session inputs its filter read. */
     readonly inputs?: string;
   };
 }

@@ -1,9 +1,24 @@
-import { useCallback, useEffect, useMemo } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 
+import {
+  filterVariable,
+  inputsRead,
+  type PageNames,
+  usePageNames,
+} from "@/features/page-names";
 import type { WidgetControls } from "@/features/widget-url";
+import type { PageRead } from "@/models/page-definition";
 import {
   addTransactionFilterMembership,
   emptyTransactionFilters,
+  namedFilterVariable,
+  normalizeTransactionFilters,
   type TransactionFilters,
 } from "@/models/transaction-filters";
 import type {
@@ -17,6 +32,7 @@ import {
   readTransactionFiltersFromSearchParams,
   readTransactionPageFromSearchParams,
   type TransactionListConfig,
+  transactionListKey,
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 
@@ -25,8 +41,20 @@ const filterParams = (filters: TransactionFilters) =>
     resetPage: false,
   }).toString();
 
-/** The same bare list keys and operations drive both address and session controls. */
+/** What a filter says: the expression of the page's filter it names, or its own. */
+const filterExpression = (
+  names: Pick<PageNames, "variables">,
+  filterText: string | undefined,
+) =>
+  filterVariable(names, namedFilterVariable(filterText))?.expression ??
+  filterText;
+
+/**
+ * The same bare list keys and operations drive both address and session controls. A configured filter that names one of
+ * the page's filters stays that name in them, so the list follows the variable until someone edits the filter.
+ */
 export const useTransactionListUrl = (
+  pageRead: PageRead,
   config: TransactionListConfig,
   {
     params,
@@ -36,11 +64,13 @@ export const useTransactionListUrl = (
     defaultsPending,
   }: WidgetControls,
 ) => {
-  const names: readonly string[] = listParamNames[config.form];
+  const keys: readonly string[] = listParamNames[config.form];
+  const names = usePageNames(pageRead);
+  const { variables } = names;
   const owned = useCallback(
     (source: URLSearchParams) =>
-      new URLSearchParams([...source].filter(([key]) => names.includes(key))),
-    [names],
+      new URLSearchParams([...source].filter(([key]) => keys.includes(key))),
+    [keys],
   );
   const list = useMemo(() => owned(params), [owned, params]);
   const prefilled = useMemo(
@@ -57,19 +87,31 @@ export const useTransactionListUrl = (
       return;
     setParamsInPlace(prefilled);
   }, [currentParams, params, prefilled, setParamsInPlace]);
-  const filters = useMemo(
-    () => readTransactionFiltersFromSearchParams(list),
-    [list],
+  const readFilters = useCallback(
+    (source: URLSearchParams): TransactionFilters => {
+      const written = readTransactionFiltersFromSearchParams(source);
+      const filterText = filterExpression({ variables }, written.filterText);
+      return filterText === written.filterText
+        ? written
+        : normalizeTransactionFilters({
+            classes: written.classes,
+            filterText,
+            search: written.search,
+          });
+    },
+    [variables],
   );
+  const filters = useMemo(() => readFilters(list), [list, readFilters]);
   const configured = useMemo(
-    () =>
-      readTransactionFiltersFromSearchParams(
-        prefillTransactionListUrl(new URLSearchParams(), config),
-      ),
+    () => prefillTransactionListUrl(new URLSearchParams(), config),
     [config],
   );
   // A bare address stands for the configured list until prefill writes it.
-  const intended = list.size === 0 ? configured : filters;
+  const intendedList = list.size === 0 ? configured : list;
+  const intended = useMemo(
+    () => readFilters(intendedList),
+    [intendedList, readFilters],
+  );
   const position = readTransactionPageFromSearchParams(list);
   const { sort, sortDirection, pageSize } = position;
   const operations = (editor?: {
@@ -92,8 +134,11 @@ export const useTransactionListUrl = (
       if (!paging || editor?.historical) next.delete("anchor_date");
       editor?.clearTransactionSelection();
       const target = currentParams();
-      for (const key of names) target.delete(key);
+      for (const key of keys) target.delete(key);
       for (const [key, value] of owned(next)) target.append(key, value);
+      // The same list again is no step of its own in the history.
+      if (transactionListKey(target) === transactionListKey(currentParams()))
+        return;
       // Commit the requested page before another click reads the footer.
       setParams(target, {
         flushSync: paging,
@@ -101,15 +146,18 @@ export const useTransactionListUrl = (
       });
     };
     const current = () => owned(currentParams());
-    const currentFilters = () =>
-      readTransactionFiltersFromSearchParams(current());
+    const currentFilters = () => readFilters(current());
     const canChange = () => ready && (!editor || editor.canChangeList());
-    const updateFilters = (next: TransactionFilters) =>
-      write(
-        writeTransactionFiltersToSearchParams(current(), next, {
-          resetPage: false,
-        }),
-      );
+    const updateFilters = (next: TransactionFilters) => {
+      const params = writeTransactionFiltersToSearchParams(current(), next, {
+        resetPage: false,
+      });
+      // A filter that still says the same stays as it was written, a name included.
+      const written = current().get("filter");
+      if (written !== null && next.filterText === currentFilters().filterText)
+        params.set("filter", written);
+      write(params);
+    };
     const onChange = (next: TransactionFilters) => {
       if (canChange()) updateFilters(next);
     };
@@ -131,6 +179,8 @@ export const useTransactionListUrl = (
         if (canChange() && readTransactionPageFromSearchParams(next).page !== 1)
           write(next, "resetPage");
       },
+      /** Applies the filter again once what it names has changed. */
+      reapplyFilter: () => onChange(currentFilters()),
       /** Drops every list parameter, so the table starts again from its configuration. */
       reset: () => {
         if (canChange()) write(new URLSearchParams(), "reset");
@@ -169,17 +219,40 @@ export const useTransactionListUrl = (
       },
     };
   };
+  /** What the filter as written asks for under the names: its expression and the inputs that one reads. */
+  const asks = (under: PageNames) => {
+    const expression = filterExpression(under, list.get("filter") ?? undefined);
+    return JSON.stringify([expression, inputsRead(under, expression ?? "")]);
+  };
   return {
+    asks,
+    names,
     operations,
     filters,
     intended,
-    differs: filterParams(intended) !== filterParams(configured),
+    differs:
+      filterParams(readTransactionFiltersFromSearchParams(intendedList)) !==
+      filterParams(readTransactionFiltersFromSearchParams(configured)),
     position,
     bare: list.size === 0,
     ready,
   };
 };
 
-export type TransactionListActions = ReturnType<
-  ReturnType<typeof useTransactionListUrl>["operations"]
->;
+type TransactionList = ReturnType<typeof useTransactionListUrl>;
+export type TransactionListActions = ReturnType<TransactionList["operations"]>;
+
+/** A change of an input or a variable is a change of the filter that reads it, and goes the way of an edited one. */
+export const useFilterNamesChange = (
+  { asks, names }: TransactionList,
+  actions: TransactionListActions,
+) => {
+  const seen = useRef(names);
+  useLayoutEffect(() => {
+    if (asks(seen.current) !== asks(names)) {
+      if (!actions.canChange()) return;
+      actions.reapplyFilter();
+    }
+    seen.current = names;
+  });
+};
