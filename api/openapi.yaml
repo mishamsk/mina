@@ -8787,7 +8787,7 @@ components:
     WidgetMeasureBaseline:
       type: object
       description: The same window a year earlier. Only with `compare`.
-      required: [from, to, matched, value]
+      required: [from, to, matched, unconverted, value]
       properties:
         from:
           type: string
@@ -8798,6 +8798,10 @@ components:
         matched:
           type: integer
           format: int64
+        unconverted:
+          type: integer
+          format: int64
+          description: As in the measure.
         value:
           type: string
           nullable: true

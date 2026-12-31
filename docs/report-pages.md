@@ -124,7 +124,7 @@ A big number may take its value from a measure over one filter instead of a text
 | `from`, `to` | the first and last initiated date: a date, or the name of a date value, a date figure or `today` |
 | `compare` | optional `previous_year` |
 
-- The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `baseline` and the `change_percent`.
+- The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `change_percent` and the `baseline`, which counts its own `unconverted`.
 - `matched` counts what the filter picks whatever its role, so transfers alone give the net measures zero with matches. A `count` is its `matched` and always has a null `value`; a null sum means that records count and none has a stored USD amount.
 - Its `state` is `missing` when a date of the window is missing, and `failed` when the filter or a date failed.
 
@@ -168,7 +168,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
 - The figures read of a big number or a live Markdown block starts over without a variable that failed, so its answer still comes from one snapshot. It gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
-- The browser reads such a block again when a session input it reads changes, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
+- The browser reads such a block again when a session input it reads changes, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible. The app itself never edits a page, so a page edited elsewhere shows when it is opened again or reloaded.
 - A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
 - A list widget may write the names in its own `filter`, or name a filter over transactions, `$(name)` alone. The browser then sends that variable's expression: only the server reads names. Such a list reads again when a session input that its filter reads changes.
 - A household flow report request may name a page too, with `filter` holding the bare id of a filter variable. [Household flow reporting](household-flow-reporting.md#selections) says what the filter narrows. A flow report that names one reads again when a session input that the filter reads changes.

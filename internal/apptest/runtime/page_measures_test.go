@@ -25,7 +25,7 @@ func readMeasure(t *testing.T, client *apptest.Client, variables, config string)
 	}
 	read := fmt.Sprintf("%s of %d %s, %d unconverted", amountText(measure.Value), *measure.Matched, measure.Counts, *measure.Unconverted)
 	if baseline := measure.Baseline; baseline != nil {
-		read += fmt.Sprintf("; %s to %s: %s of %d, %s%%", baseline.From, baseline.To, amountText(baseline.Value), baseline.Matched, amountText(measure.ChangePercent))
+		read += fmt.Sprintf("; %s to %s: %s of %d, %d unconverted, %s%%", baseline.From, baseline.To, amountText(baseline.Value), baseline.Matched, baseline.Unconverted, amountText(measure.ChangePercent))
 	}
 	return read
 }
@@ -106,6 +106,7 @@ func TestMeasuresCompareWithAYearEarlier(t *testing.T) {
 	for date, amount := range map[string]string{"2023-02-28": "5", "2024-02-29": "7", "2025-06-30": "40", "2026-06-01": "20", "2026-06-30": "30"} {
 		createOverviewTransaction(t, client, date, balanceRecord(f.checking.AccountId, "USD", negate(amount)), record(f.supermarket.AccountId, f.groceries.CategoryId, "USD", amount))
 	}
+	createOverviewTransaction(t, client, "2025-06-20", balanceRecord(f.cashEUR.AccountId, "EUR", "-25"), record(f.supermarket.AccountId, f.groceries.CategoryId, "EUR", "25"))
 	variables := pickedBy("transactions", "category:$(food)") + `,{"id":"food","kind":"value","label":"Food","type":"text","value":"Food:Groceries"},
 		{"id":"start","kind":"value","label":"Start","type":"date","value":"2026-06-01"},` +
 		queryVariable("dates", `"columns":{"cut":"date","gone":"date"}`, "SELECT DATE '2026-06-30' AS cut, CAST(NULL AS DATE) AS gone") + "," +
@@ -113,10 +114,10 @@ func TestMeasuresCompareWithAYearEarlier(t *testing.T) {
 		`,{"id":"later","kind":"filter","label":"Later","expression":"initiated>$(broken.day)"}`
 	const compare = `,"compare":"previous_year"`
 	for _, tc := range []struct{ name, config, want string }{
-		{"named window", measureOf("net_spend", "$(start)", "$(dates.cut)") + compare, "50.00000000 of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: 40.00000000 of 1, 25.00000000%"},
-		{"count", measureOf("count", "$(start)", "$(dates.cut)") + compare, "null of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: null of 1, 100.00000000%"},
-		{"leap day", measureOf("net_spend", "2024-02-29", "2024-02-29") + compare, "7.00000000 of 1 transactions, 0 unconverted; 2023-02-28 to 2023-02-28: 5.00000000 of 1, 40.00000000%"},
-		{"zero baseline", measureOf("net_spend", "2025-06-01", "2025-06-30") + compare, "40.00000000 of 1 transactions, 0 unconverted; 2024-06-01 to 2024-06-30: 0.00000000 of 0, null%"},
+		{"named window", measureOf("net_spend", "$(start)", "$(dates.cut)") + compare, "50.00000000 of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: 40.00000000 of 2, 1 unconverted, 25.00000000%"},
+		{"count", measureOf("count", "$(start)", "$(dates.cut)") + compare, "null of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: null of 2, 0 unconverted, 0.00000000%"},
+		{"leap day", measureOf("net_spend", "2024-02-29", "2024-02-29") + compare, "7.00000000 of 1 transactions, 0 unconverted; 2023-02-28 to 2023-02-28: 5.00000000 of 1, 0 unconverted, 40.00000000%"},
+		{"zero baseline", measureOf("net_spend", "2025-06-01", "2025-06-30") + compare, "40.00000000 of 2 transactions, 1 unconverted; 2024-06-01 to 2024-06-30: 0.00000000 of 0, 0 unconverted, null%"},
 		{"missing date", measureOf("net_spend", "$(start)", "$(dates.gone)"), "missing"},
 		{"failed date", measureOf("net_spend", "$(broken.day)", "$(today)"), "failed"},
 		{"failed filter", strings.Replace(measureOf("count", "$(start)", "$(today)"), "picks", "later", 1), "failed"},

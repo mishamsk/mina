@@ -6660,6 +6660,9 @@ type WidgetMeasureBaseline struct {
 	Matched int64              `json:"matched"`
 	To      openapi_types.Date `json:"to"`
 
+	// Unconverted As in the measure.
+	Unconverted int64 `json:"unconverted"`
+
 	// Value As in the measure.
 	Value *string `json:"value"`
 }

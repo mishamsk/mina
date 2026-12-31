@@ -68,6 +68,29 @@ export const measureHasValue = (measure: WidgetMeasure): boolean =>
   measure.state === "value" &&
   (measure.measure === "count" || measure.value !== null);
 
+/** Says of its children how many records had no USD amount, and what they are left out of. */
+const LeftOut = ({
+  children,
+  count,
+  from,
+  of = "",
+}: {
+  readonly children: ReactNode;
+  readonly count: number;
+  readonly from: string;
+  readonly of?: string;
+}) => {
+  const [records, have, are] =
+    count === 1 ? ["record", "has", "is"] : ["records", "have", "are"];
+  return (
+    <Explained
+      text={`${numberText(String(count))} ${records}${of} ${have} no USD amount and ${are} left out of ${from}.`}
+    >
+      {children}
+    </Explained>
+  );
+};
+
 const changeClass =
   "paper:text-xs font-mono text-[13px]/[1.4] tabular-nums [&>span]:max-w-full";
 
@@ -78,6 +101,20 @@ const Change = ({
   readonly baseline: WidgetMeasureBaseline;
   readonly measure: WidgetMeasure;
 }) => {
+  const leftOut = baseline.unconverted ? (
+    <>
+      {" "}
+      <LeftOut
+        count={baseline.unconverted}
+        from="the comparison"
+        of=" of a year earlier"
+      >
+        <span className="text-muted-foreground">
+          ({baseline.unconverted} unconverted)
+        </span>
+      </LeftOut>
+    </>
+  ) : null;
   if (measure.change_percent === null) {
     const unavailable = "Unavailable vs a year earlier";
     const counting = measure.measure === "count";
@@ -95,6 +132,7 @@ const Change = ({
         >
           {unavailable}
         </Explained>
+        {leftOut}
       </p>
     );
   }
@@ -113,6 +151,7 @@ const Change = ({
         <span className="font-semibold">{percent}</span>
         <span className="text-muted-foreground">vs a year earlier</span>
       </Explained>
+      {leftOut}
     </p>
   );
 };
@@ -132,11 +171,9 @@ export const measureLines = (measure: WidgetMeasure): ReactNode[] => {
     ),
     unconverted ? (
       <p key="unconverted" className="flex text-xs/normal">
-        <Explained
-          text={`${numberText(String(unconverted))} ${unconverted === 1 ? "record has no USD amount and is" : "records have no USD amount and are"} left out of this sum.`}
-        >
+        <LeftOut count={unconverted} from="this sum">
           <UnconvertedDisclosure count={unconverted} />
-        </Explained>
+        </LeftOut>
       </p>
     ) : null,
   ].filter((line) => line !== null);

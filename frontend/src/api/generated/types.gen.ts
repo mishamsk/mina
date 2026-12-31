@@ -2137,6 +2137,10 @@ export type WidgetMeasureBaseline = {
     /**
      * As in the measure.
      */
+    unconverted: number;
+    /**
+     * As in the measure.
+     */
     value: string | null;
 };
 

@@ -145,7 +145,8 @@ func widgetMeasure(measure pages.MeasureFigures) openapi.WidgetMeasure {
 	}
 	if baseline := measure.Baseline; baseline != nil {
 		written.Baseline = &openapi.WidgetMeasureBaseline{
-			From: openAPIDate(baseline.From), To: openAPIDate(baseline.To), Matched: baseline.Matched, Value: nullableDecimalString(baseline.Value),
+			From: openAPIDate(baseline.From), To: openAPIDate(baseline.To),
+			Matched: baseline.Matched, Unconverted: baseline.Unconverted, Value: nullableDecimalString(baseline.Value),
 		}
 	}
 	return written

@@ -302,7 +302,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - A big number sits left in its card, or centered when its page asks. Centered, the value always sits above its details.
 - A measure's value is a compact amount, or a whole number for a count. Its tooltip and accessible name give the window's dates and the exact figure, an amount as `≈ 1,234.56 USD`.
 - A comparison adds one line: a direction arrow, the signed percent change and `vs a year earlier`. Direction never changes color, and a zero baseline reads `Unavailable vs a year earlier`.
-- A sum that left records out for lack of a USD amount says so in a caption, `N unconverted`. When no matched record has one, the value reads `no value`.
+- A sum that left records out for lack of a USD amount says so with `N unconverted`: in a caption for the value, on the comparison line for its baseline. When no matched record has one, the value reads `no value`.
 - When the filter matches nothing the value reads `$0`, or `0` for a count, in muted ink above `Nothing matched`.
 - A bar chart draws grouped or stacked bars, upright or sideways, or each bar as shares of 100%, over a text or year axis in the query's order. A sideways chart grows with its rows.
 - Every bar carries its value: above an upright bar and after a sideways one. A stack carries its total at its end and each segment's value where it has room, and a bar of shares labels each segment with its share.
