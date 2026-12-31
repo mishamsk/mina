@@ -1,4 +1,4 @@
-import type { FigureFormat, SqlWidgetColumn } from "@/api";
+import type { FigureFormat, SqlWidgetColumn, SqlWidgetConfig } from "@/api";
 import { formatDecimalAmount } from "@/features/ledger";
 import { currencyDisplayMarker } from "@/utils/currency";
 import {
@@ -23,6 +23,24 @@ const smallNumbers = new Intl.NumberFormat(undefined, {
 
 export const isNumeric = (type: FigureType): boolean =>
   type === "integer" || type === "decimal";
+
+const dateFormats: readonly FigureFormat[] = ["date", "month", "month_name"];
+
+/** The formats of a result's columns. One that does not take its column's type, left from another query, is absent. */
+export const fittingFormats = (
+  formats: SqlWidgetConfig["formats"] = {},
+  columns: readonly SqlWidgetColumn[],
+): Readonly<Record<string, FigureFormat>> =>
+  Object.fromEntries(
+    columns.flatMap(({ name, type }) => {
+      const format = formats[name];
+      if (!format) return [];
+      const fits = dateFormats.includes(format)
+        ? type === "date"
+        : isNumeric(type);
+      return fits ? [[name, format]] : [];
+    }),
+  );
 
 /** A grouped number with every digit; Intl takes a decimal string without losing any. */
 export const numberText = (value: string): string =>
@@ -89,9 +107,27 @@ const signedPercent = (value: number): string => {
   return signed(rounded, `${tenths.format(Math.abs(rounded) / 10)}%`, true);
 };
 
+const instantWithEra = new Intl.DateTimeFormat(undefined, {
+  era: "short",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  second: "numeric",
+});
+
+const localInstant = (value: string): string => {
+  const date = new Date(value);
+  return date.getFullYear() <= 0
+    ? instantWithEra.format(date)
+    : date.toLocaleString();
+};
+
 /**
  * One figure as its author's format writes it. Without one, or with one that does not take the type, an integer reads as
- * plain digits, a decimal as a grouped number, a date as a civil date and anything else as written.
+ * plain digits, a decimal as a grouped number, a date as a civil date, a point in time in the browser's time zone and
+ * anything else as written.
  */
 export const formatFigure = (
   value: string,
@@ -104,6 +140,7 @@ export const formatFigure = (
       ? formatCivilMonth(value)
       : formatLocalCivilDate(value);
   }
+  if (type === "instant") return localInstant(value);
   if (!isNumeric(type)) return value;
   switch (format) {
     case "usd":

@@ -148,6 +148,7 @@ const scatterModel = (
 // The last x label stands centered on the end of its axis, so half of one such as "$112.5k" needs room beside it.
 const margin = { bottom: 0, left: 0, right: 26, top: 26 };
 const axisTitle = "fill-muted-foreground font-medium";
+const itemId = "data-recharts-item-id";
 
 const ScatterPlot = ({
   model: { series, sized, x, y },
@@ -215,8 +216,14 @@ const ScatterPlot = ({
           data={marks}
           isAnimationActive={false}
           name={name}
-          shape={({ cx, cy, size }) => (
-            <ChartMark cx={cx} cy={cy} index={index} size={size} />
+          shape={({ cx, cy, index: place, size, [itemId]: id }) => (
+            <ChartMark
+              cx={cx}
+              cy={cy}
+              index={index}
+              item={{ [itemId]: id, "data-recharts-item-index": place }}
+              size={size}
+            />
           )}
         />
       ))}

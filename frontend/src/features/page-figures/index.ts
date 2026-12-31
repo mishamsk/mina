@@ -1,5 +1,6 @@
 export { FiguresFrame } from "./figures-frame";
 export {
+  fittingFormats,
   formatFigure,
   isNumeric,
   numberText,

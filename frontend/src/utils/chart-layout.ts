@@ -45,7 +45,7 @@ interface TickOptions {
 
 /**
  * Round axis values around `low` and `high`, as many as leave each label its room. `format` gives an empty text for a
- * value that it cannot write without rounding, and no such value is a tick.
+ * value that it cannot write without rounding. No such value is a tick, and no two ticks read alike.
  */
 export const axisTicks = (
   low: number,
@@ -74,7 +74,7 @@ export const axisTicks = (
         Number(((first + index) * step).toPrecision(10)),
       );
       const labels = ticks.map(format);
-      if (labels.includes("")) continue;
+      if (labels.includes("") || new Set(labels).size < labels.length) continue;
       const fits =
         ticks.length === 2 ||
         longestTextWidth(labels) + 10 <= width / (ticks.length - 1);

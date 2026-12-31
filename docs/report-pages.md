@@ -102,7 +102,7 @@ A format says how one figure reads. `formats` on a SQL widget maps a column's na
 | `month_name` | date | `Sep` |
 
 - In a chart an amount reads compact on the axis, value labels and legend and exact in the tooltip, whichever `usd` format its column has. A bar series without a format reads the same way without the symbol.
-- A save refuses an unknown format. A format on a column the query does not return fails the read with a message that starts `formats:`.
+- A save refuses an unknown format. A format that does not take its column's type counts as absent, and one on a column the query does not return fails the read with a message that starts `formats:`.
 
 ## Live Text
 

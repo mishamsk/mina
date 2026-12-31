@@ -7,22 +7,6 @@ import { useRovingRows } from "@/hooks/use-roving-rows";
 
 type ColumnType = SqlWidgetResult["columns"][number]["type"];
 
-const instantWithEra = new Intl.DateTimeFormat(undefined, {
-  era: "short",
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "numeric",
-  second: "numeric",
-});
-const reportInstant = (value: string) => {
-  const date = new Date(value);
-  return date.getFullYear() <= 0
-    ? instantWithEra.format(date)
-    : date.toLocaleString();
-};
-
 const alignment = (type: ColumnType) =>
   isNumeric(type) ? "text-right" : "text-left";
 
@@ -36,7 +20,6 @@ const Cell = ({
   readonly value: string | null;
 }) => {
   if (value === null) return "—";
-  if (type === "instant") return reportInstant(value);
   if (!isNumeric(type)) return formatFigure(value, type, format);
   if (format === "usd") {
     return (

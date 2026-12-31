@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { SqlWidgetConfig, SqlWidgetResult } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fittingFormats } from "@/features/page-figures";
 import { usePageBlock } from "@/features/page-reads";
 import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,10 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
     reload,
     snapshot: result,
   } = usePageBlock("sql", pageRead, widgetId);
+  const shown = {
+    ...config,
+    formats: fittingFormats(config.formats, result?.columns ?? []),
+  };
   return (
     <WidgetFrame
       ref={focusTarget}
@@ -77,19 +82,19 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
           {result ? (
             <>
               {result.display === "table" ? (
-                <ReportTable result={result} formats={config.formats} />
+                <ReportTable result={result} formats={shown.formats} />
               ) : result.rows.length === 0 ? (
                 <p>No rows returned.</p>
               ) : !drawsMarks(config, result) ? (
                 <p>No values to draw.</p>
               ) : result.display === "trend" ? (
-                <Trend result={result} formats={config.formats} />
+                <Trend result={result} formats={shown.formats} />
               ) : result.display === "scatter" ? (
-                <Scatter config={config} result={result} />
+                <Scatter config={shown} result={result} />
               ) : result.display === "donut" ? (
-                <Donut config={config} result={result} />
+                <Donut config={shown} result={result} />
               ) : (
-                <Bars result={result} config={config} />
+                <Bars result={result} config={shown} />
               )}
             </>
           ) : result === null && !loading ? (

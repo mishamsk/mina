@@ -143,21 +143,27 @@ const markCorners = [
   "0,-0.87 1,0.87 -1,0.87",
 ] as const;
 
-/** One mark of a scatter's series, by its position. Recharts gives a size as the area of the square as wide. */
+/**
+ * One mark of a scatter's series, by its position. Recharts gives a size as the area of the square as wide, and finds the
+ * mark under a finger by the `item` attributes of what it touches.
+ */
 export const ChartMark = ({
   cx = 0,
   cy = 0,
   index,
+  item,
   size = 81,
 }: {
   readonly cx?: number;
   readonly cy?: number;
   readonly index: number;
+  readonly item?: Readonly<Record<`data-${string}`, number | string>>;
   readonly size?: number;
 }) => {
   const { ink } = seriesSlot(index);
   return (
     <polygon
+      {...item}
       fill={ink}
       fillOpacity={0.65}
       points={markCorners[index % markCorners.length]}

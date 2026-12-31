@@ -17,11 +17,13 @@ import {
   numberText,
   seriesFormat,
 } from "@/features/page-figures";
-import { axisTicks, chartTextWidth } from "@/utils/chart-layout";
+import { axisTicks, chartTextWidth, clipChartText } from "@/utils/chart-layout";
 
 import { endHoverOnArrowKey, useChartFocus } from "./use-chart-focus";
 
 const strokes = [undefined, "6 3", "2 3"];
+// The room of a label under the axis; the tooltip has the full one.
+const longestTick = 120;
 export const Trend = ({
   formats = {},
   result: { columns, rows },
@@ -46,7 +48,10 @@ export const Trend = ({
   const axis = columns[0] ?? { name: "", type: "text" };
   const points = rows.map((row, index) => ({
     index,
-    period: row[0] ? formatFigure(row[0], axis.type, formats[axis.name]) : "",
+    period:
+      row[0] == null
+        ? "—"
+        : formatFigure(row[0], axis.type, formats[axis.name]),
     ...Object.fromEntries(
       series.map(({ key }, i) => [
         key,
@@ -68,7 +73,13 @@ export const Trend = ({
     formatTick,
     { zero: false },
   );
-  const lastTickOverhang = chartTextWidth(points.at(-1)?.period ?? "") / 2;
+  // The axis has room for one line, and Recharts breaks a label at any space but this one.
+  const nameTick = (index: number) =>
+    clipChartText(points[index]?.period ?? "", longestTick).replaceAll(
+      " ",
+      "\u00a0",
+    );
+  const lastTickOverhang = chartTextWidth(nameTick(points.length - 1)) / 2;
   return (
     <>
       <ChartLegend
@@ -96,7 +107,7 @@ export const Trend = ({
             dataKey="index"
             tickLine={false}
             axisLine={false}
-            tickFormatter={(i) => points[Number(i)]?.period ?? ""}
+            tickFormatter={(i) => nameTick(Number(i))}
             minTickGap={12}
             tickMargin={6}
           />
