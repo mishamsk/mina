@@ -1985,7 +1985,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/overview/flow",
 			Summary:     "Get a household or selected flow report.",
-			Description: "Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, the report also matches only the transactions a filter variable of that page picks, among active ones through today.",
+			Description: "Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, a filter variable of that page narrows the report further.",
 			CLI:         CLIOperation{Area: "overview", Name: "flow"},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -3477,7 +3477,7 @@ func Operations() []Operation {
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.",
 							Required:    true,
 							Enum:        []string{"table", "trend", "bar", "combo", "scatter", "donut"},
 						},

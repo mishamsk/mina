@@ -2054,7 +2054,7 @@ export type InputWidgetConfig = {
 export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'amount';
 
 /**
- * Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
+ * Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
  */
 export type LiveText = string;
 
@@ -2094,7 +2094,7 @@ export type WidgetFigure = {
 };
 
 /**
- * The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+ * The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, counts and baseline are absent.
  */
 export type WidgetMeasure = {
     measure: PageMeasure;
@@ -2233,7 +2233,7 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
  */
 export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter' | 'donut';
 
@@ -4779,6 +4779,10 @@ export type GetHouseholdFlowReportErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
     /**
      * The route does not support the requested method.
      */
@@ -8572,6 +8576,10 @@ export type ListTransactionsErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
 };
 
 export type ListTransactionsError = ListTransactionsErrors[keyof ListTransactionsErrors];

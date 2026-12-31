@@ -715,7 +715,7 @@ paths:
       tags:
         - overview
       summary: Get a household or selected flow report.
-      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, the report also matches only the transactions a filter variable of that page picks, among active ones through today.
+      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, a filter variable of that page narrows the report further.
       parameters:
         - name: page_id
           in: query
@@ -824,6 +824,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowDataset"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/background-operations:
@@ -3793,6 +3795,8 @@ paths:
                 $ref: "#/components/schemas/TransactionListResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: createTransaction
       tags:
@@ -8694,7 +8698,7 @@ components:
     LiveText:
       type: string
       minLength: 1
-      description: "Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it."
+      description: "Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it."
     WidgetFigures:
       type: object
       required: [today, today_ends_at, figures, failures]
@@ -8741,7 +8745,7 @@ components:
           description: The ID of the variable in `failures` that failed it. Only in state `failed`.
     WidgetMeasure:
       type: object
-      description: The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+      description: The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, counts and baseline are absent.
       required: [measure, counts, state, value, change_percent]
       properties:
         measure:
@@ -8903,7 +8907,7 @@ components:
         Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest in row order and adds up the rest in a last row named Other.
+      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
       enum: [table, trend, bar, combo, scatter, donut]
       x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo, SQLDisplayScatter, SQLDisplayDonut]
     SQLWidgetPreview:
