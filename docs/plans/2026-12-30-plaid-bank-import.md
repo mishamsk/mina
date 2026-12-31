@@ -332,8 +332,8 @@ Makes true: `docs/import-semantics.md#match-links` and `#recurring-transactions`
 - README: under the Docker deployment, how the keys and the schedule are set, that `provider-plaid.json` lives in the config directory and is backed up with it and not with the database, what losing it or restoring an older copy means, the connection budget, and that a restored database needs its mappings and first days checked before the next load. Link to `docs/plaid.md` for the rest.
 - `PROJECT_STATE.md`, in its existing form: replace the statement about imported-record storage, and the sentence that nothing connects a bank or imports bank data yet, with what bank import delivers through REST, the CLI, MCP, and Status.
 
-- [ ] `just prose-fmt` leaves no change.
-- [ ] Commit as `docs(plaid): add operating notes for bank import`.
+- [x] `just prose-fmt` leaves no change.
+- [x] Commit as `docs(plaid): add operating notes for bank import`.
 
 ### Task 11: Recorded Sandbox answers replay in the tests
 

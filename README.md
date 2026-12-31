@@ -115,7 +115,7 @@ Run `mina client --help`, `mina mcp --help`, or inspect the OpenAPI document for
 - Losing the encryption key makes the database and its encrypted backups unrecoverable. Keep a separate password-manager copy away from the data and backup files, and test restores with the key before relying on them. A wrong or missing key fails without changing the database.
 - Encryption protects copied files at rest; authentication limits application access. Neither protects a compromised running process, disclosed credentials, or observable plain-HTTP traffic, and Mina makes no compliance-certification claim.
 - Only `mina auth` may change `auth.toml`; never edit it by hand. API-key secrets are returned once when created and must be handled like passwords.
-- Keep local config, authentication state, credential files, and backups private. Mina database backups do not include config or authentication state, so back those up separately and keep independent database copies outside the Mina host.
+- Keep local config, authentication state, credential files, and backups private. Mina database backups do not include config, authentication state, or bank connections, so back those up separately and keep independent database copies outside the Mina host.
 
 The [authentication guide](docs/authentication.md) covers native setup, browser-session behavior, user and API-key lifecycle, and recovery details.
 
@@ -162,9 +162,32 @@ Inside the deployment directory:
 - `.env` contains deployment identity and credentials, including the env-only database key and automation API key. Keep it mode `0600`, out of version control, and outside ordinary deployment backups.
 - `config/config.toml` contains operational settings.
 - `config/auth.toml` contains CLI-owned authentication state.
+- `config/provider-plaid.json` appears with the first [bank connection](#connect-banks-with-plaid) and contains its access token.
 - `backups/` receives database backups.
 
 Compose also creates project-scoped `mina-data` and `mina-cache` volumes. `mina-data` holds the portable accounting database; `mina-cache` is rebuildable provider data. The template keeps 14 database backups and schedules one daily at `03:00` UTC. Backups of an encrypted database use the same key and remain encrypted.
+
+### Connect Banks with Plaid
+
+With your own [Plaid](https://plaid.com) keys Mina imports transactions from United States banks. Without them it contacts no bank.
+
+Add the keys to the private `.env`, then run `docker compose up -d`:
+
+```dotenv
+MINA_PLAID_CLIENT_ID=<client id>
+MINA_PLAID_SECRET=<secret of the chosen environment>
+MINA_PLAID_ENVIRONMENT=production
+MINA_PLAID_LOAD_SCHEDULE_UTC=0 11 * * *
+```
+
+- The environment is `sandbox`, Plaid's made-up test banks, unless set. The schedule is a five-field UTC cron expression; without one Mina loads only when asked. A `compose.yaml` that does not name these variables under `environment` needs them added.
+- Connecting banks, mapping their accounts, and settling match links run through REST, MCP, and `mina client providers` and `mina client match-links`. Status starts a load and shows its result.
+- Connections, their access tokens, and the mapping of bank accounts to Mina accounts live in `config/provider-plaid.json`. The database and its backups do not hold them, so back the file up with the config directory and keep it private.
+- If the file is lost, every bank must be connected and mapped again; imported transactions stay. An older copy brings back the connections, mappings, and first days of its day. A bank connected after that copy stays connected at Plaid without Mina knowing it.
+- Plaid's Trial plan allows ten Production connections for life, and disconnecting does not return one. Repairing a connection uses none, so repair rather than connect again.
+- After restoring a database, or an older copy of the file, check the Mina account and the first day of every bank account before the next load, a scheduled one included. Mina cannot tell which side is outdated.
+
+[Plaid](docs/plaid.md) and [import semantics](docs/import-semantics.md) own the details.
 
 ### Operate and Update
 
