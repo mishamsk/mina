@@ -11,6 +11,11 @@ import {
   fetchHouseholdFlowReport,
   householdFlowSelectionQuery,
 } from "@/api";
+import {
+  getPageNames,
+  type PageNames,
+  usePageNames,
+} from "@/features/page-names";
 import { periodWindow, usePeriodWindow } from "@/features/period-control";
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import {
@@ -35,11 +40,21 @@ import { localYearMonth } from "@/utils/date";
 
 import { rankedUniverseChanged } from "./flow-report-refetch";
 
-/** One flow read: the household or selection report without an entity, otherwise that Category or Tag's overview. */
+/**
+ * One flow read: the household or selection report without an entity, otherwise that Category or Tag's overview. The
+ * page is there for a report that names one of its filters.
+ */
 interface FlowRead {
-  readonly entity?: ResolvedScope;
+  readonly entity: ResolvedScope | undefined;
   readonly query: HouseholdFlowReportQuery;
+  readonly page: PageNames | undefined;
 }
+
+const flowRead = (
+  entity: ResolvedScope | undefined,
+  query: HouseholdFlowReportQuery,
+  page: PageNames,
+): FlowRead => ({ entity, query, page: query.filter ? page : undefined });
 
 const queryEntries = (query: HouseholdFlowReportQuery) =>
   Object.entries(query)
@@ -61,9 +76,9 @@ const entityKey = (entity: ResolvedScope | undefined) =>
       ]
     : null;
 
-/** Normalized snapshot key of a read: its entity, then its query's defined fields sorted by name. */
-export const flowReadKey = ({ entity, query }: FlowRead): string =>
-  JSON.stringify([entityKey(entity), ...queryEntries(query)]);
+/** Normalized snapshot key of a read: its entity, the page it reads names of, then its query's defined fields sorted by name. */
+const flowReadKey = ({ entity, page, query }: FlowRead): string =>
+  JSON.stringify([entityKey(entity), page ?? null, ...queryEntries(query)]);
 
 const sameEntity = (
   left: ResolvedScope | undefined,
@@ -107,6 +122,7 @@ const overviewRequest = (
 /** Fetches one read; an overview naming no Category or Tag the server knows is not found. */
 const fetchFlowRead = async ({
   entity,
+  page,
   query,
 }: FlowRead): Promise<{
   readonly data?: HouseholdFlowSnapshot;
@@ -114,7 +130,10 @@ const fetchFlowRead = async ({
   readonly notFound?: boolean;
 }> => {
   if (!entity) {
-    const result = await fetchHouseholdFlowReport(query);
+    const result = await fetchHouseholdFlowReport({
+      ...query,
+      page_id: page?.id,
+    });
     return { ...result, data: result.data && { dataset: result.data } };
   }
   const request = overviewRequest(entity);
@@ -251,7 +270,11 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
       householdFlowRequestKey(session.request)
     )
       setHouseholdFlowWidgetSession(widgetKey, { ...session, request: query });
-    const read = { entity: session.entity, query };
+    const read = flowRead(
+      session.entity,
+      query,
+      getPageNames(session.pageRead),
+    );
     reads.set(flowReadKey(read), read);
   }
   clearHouseholdFlowWidgetSessions(retired);
@@ -280,12 +303,16 @@ export const useHouseholdFlowWidget = (
       ? stored
       : undefined;
   const query = requestFor(config, session, window);
-  const read = { entity, query };
+  const page = usePageNames(pageRead);
+  const read = flowRead(entity, query, page);
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
   const select = (request: HouseholdFlowReportQuery) => {
-    if (view.errorMessage && flowReadKey({ entity, query: request }) === key) {
+    if (
+      view.errorMessage &&
+      flowReadKey(flowRead(entity, request, page)) === key
+    ) {
       void view.retry();
       return;
     }

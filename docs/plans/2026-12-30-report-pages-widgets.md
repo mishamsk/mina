@@ -350,11 +350,11 @@ Let a `transactions` widget's `filter` be `$(id)` alone or an expression that re
 
 Add `filter` to the flow-report widget and `page_id`, `filter` and `input` to the household flow report. A filter over transactions narrows the transactions the report matches, beside the report's own selections.
 
-- [ ] On an invented ledger a report with a filter equals the same report over only the transactions the filter picks: top line, breakdown, trend, unconverted counts and excluded-activity counts.
-- [ ] The report stays on active transactions through today whatever lifecycles the filter admits.
-- [ ] A save refuses an unknown id, a variable that is not a filter, a filter on a report that follows its page's entity, and, until Task 10, a filter over records.
-- [ ] The details popover names the filter by its variable's label.
-- [ ] Commit as `feat(reports): flow reports narrowed by a page filter`.
+- [x] On an invented ledger a report with a filter equals the same report over only the transactions the filter picks: top line, breakdown, trend, unconverted counts and excluded-activity counts.
+- [x] The report stays on active transactions through today whatever lifecycles the filter admits.
+- [x] A save refuses an unknown id, a variable that is not a filter, a filter on a report that follows its page's entity, and, until Task 10, a filter over records.
+- [x] The details popover names the filter by its variable's label.
+- [x] Commit as `feat(reports): flow reports narrowed by a page filter`.
 
 ### Task 9: The report on demo data
 

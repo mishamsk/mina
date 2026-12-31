@@ -4281,13 +4281,16 @@ type FlowReportWidgetConfig struct {
 	ExcludeTagPath      *FlowPaths              `json:"exclude_tag_path,omitempty"`
 
 	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on a report following a Category group.
-	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
-	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
-	IncludeCategoryId     *FlowLeafIDs                      `json:"include_category_id,omitempty"`
-	IncludeCategoryPath   *FlowPaths                        `json:"include_category_path,omitempty"`
-	IncludeTagId          *FlowLeafIDs                      `json:"include_tag_id,omitempty"`
-	IncludeTagPath        *FlowPaths                        `json:"include_tag_path,omitempty"`
-	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
+	ExcludedContributorId *[]string `json:"excluded_contributor_id,omitempty"`
+
+	// Filter The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
+	Filter              *string                           `json:"filter,omitempty"`
+	Grain               *HouseholdFlowGrain               `json:"grain,omitempty"`
+	IncludeCategoryId   *FlowLeafIDs                      `json:"include_category_id,omitempty"`
+	IncludeCategoryPath *FlowPaths                        `json:"include_category_path,omitempty"`
+	IncludeTagId        *FlowLeafIDs                      `json:"include_tag_id,omitempty"`
+	IncludeTagPath      *FlowPaths                        `json:"include_tag_path,omitempty"`
+	InflationAdjustment *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
 	InflationBasePeriod *string `json:"inflation_base_period,omitempty"`
@@ -4300,7 +4303,7 @@ type FlowReportWidgetConfig struct {
 	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
 }
 
-// FlowSelection Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+// FlowSelection Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
 type FlowSelection struct {
 	CategoriesAvailable bool `json:"categories_available"`
 
@@ -4308,6 +4311,7 @@ type FlowSelection struct {
 	EconomicIntent    *CategoryEconomicIntent `json:"economic_intent,omitempty"`
 	ExcludeCategories []FlowSelector          `json:"exclude_categories"`
 	ExcludeTags       []FlowSelector          `json:"exclude_tags"`
+	Filter            *string                 `json:"filter,omitempty"`
 	IncludeCategories []FlowSelector          `json:"include_categories"`
 	IncludeTags       []FlowSelector          `json:"include_tags"`
 }
@@ -4449,7 +4453,7 @@ type HouseholdFlowConfiguration struct {
 	NamedSeriesCount    int     `json:"named_series_count"`
 	PeriodCount         int     `json:"period_count"`
 
-	// Scope Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+	// Scope Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
 	Scope *FlowSelection     `json:"scope,omitempty"`
 	Trend HouseholdFlowTrend `json:"trend"`
 }
@@ -7122,6 +7126,14 @@ type GetMemberParams struct {
 
 // GetHouseholdFlowReportParams defines parameters for GetHouseholdFlowReport.
 type GetHouseholdFlowReportParams struct {
+	// PageId The page that declares `filter`.
+	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+
+	// Filter The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input               *PageInput              `form:"input,omitempty" json:"input,omitempty"`
 	EconomicIntent      *CategoryEconomicIntent `form:"economic_intent,omitempty" json:"economic_intent,omitempty"`
 	IncludeCategoryId   *[]int64                `form:"include_category_id,omitempty" json:"include_category_id,omitempty"`
 	ExcludeCategoryId   *[]int64                `form:"exclude_category_id,omitempty" json:"exclude_category_id,omitempty"`
@@ -15993,6 +16005,42 @@ func NewGetHouseholdFlowReportRequest(server string, params *GetHouseholdFlowRep
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.PageId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_id", *params.PageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.EconomicIntent != nil {
 

@@ -11,7 +11,7 @@
 - A filter variable is parsed after every variable is decoded, with a resolver over the page's names, so declaration order does not matter, and again by each read that reaches it, so the filter parser alone applies the rules for literals to whatever a name holds by then. Where a filter term reads a value or list as entity paths or names, or as transaction or record IDs, what it holds is a saved reference placed at `variables[i].value` or `variables[i].values[j]`. It keeps the filters it comes from, because one value can be missing under `not` in one filter and not in another, and only widgets that need a filter show its notice. Whether a term under `not` then matches everything is a fact about all its references together, so `problems` decides it after checking them.
 - `dependencies` is the one order of variables: saves and previews run it over all of them, which checks every query variable and refuses a cycle, and a read runs it over what its block needs.
 - `resolve` is the one path that works a block's names out. It fills in what each query returned before the next one runs, so later queries and filters read it. A figure left nil is missing. A failed variable ends a SQL read with its field. A figures read is partial: it starts over in a new snapshot without that variable, because a failed statement spoils its transaction, and marks all that needs it with the ID of the one that failed. A filter that cannot be compiled fails itself, not the query that reads it.
-- A list widget's `filter` is an expression or one filter variable. `ParsePageFilter` works out what a list request's expression reads, for the `transactions` service, which owns the port and never imports this package.
+- A list widget's `filter` is an expression or one filter variable. `ParsePageFilter` works out what a list request's expression reads, for the `transactions` service, and `PageFilter` works out the filter variable a flow report names, entity IDs included, for `dataaggregates`. Each service owns its port and never imports this package.
 - Live text is parsed here and in the browser by the same braces. The service checks each figure's name and format on save and never formats a value.
 - A big number's measure runs after its names are worked out, in the same snapshot. The store adds up; this package moves the window for a comparison and works out the change.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
@@ -53,7 +53,7 @@
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
-- Reports following a period control omit its three window fields. Only unbound reports take selectors. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
+- Reports following a period control omit its three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable over transactions. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 

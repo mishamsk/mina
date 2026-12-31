@@ -184,12 +184,15 @@ func decodePeriodConfig(config object, at surroundings) (widgetConfig, error) {
 	return decodeFlowReportConfig(config, at)
 }
 
-// flowReportConfig is a stored flow report request for the household or, when inherited, the page scope's entity.
+// flowReportConfig is a stored flow report request for the household, narrowed by a filter variable when it names one,
+// or, when inherited, for the page scope's entity.
 type flowReportConfig struct {
-	emptyConfig
 	anchor *values.CivilDate
 	refs   []reference
+	filter string
 }
+
+func (c flowReportConfig) variables() map[string]bool { return map[string]bool{c.filter: true} }
 
 func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error) {
 	keys := slices.Concat(periodFields, []string{"breakdown", "named_series_count",
@@ -197,8 +200,8 @@ func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error
 	var input dataaggregates.ReportConfigurationInput
 	decoded := flowReportConfig{}
 	if at.scope == nil {
-		keys = append(keys, "economic_intent", "include_category_id", "include_category_path", "exclude_category_id", "exclude_category_path", "include_tag_id", "include_tag_path", "exclude_tag_id", "exclude_tag_path")
-		if err := decoded.decodeSelection(config, &input.Selection); err != nil {
+		keys = append(keys, "economic_intent", "include_category_id", "include_category_path", "exclude_category_id", "exclude_category_path", "include_tag_id", "include_tag_path", "exclude_tag_id", "exclude_tag_path", "filter")
+		if err := decoded.decodeSelection(config, at.names, &input.Selection); err != nil {
 			return nil, err
 		}
 	}
@@ -302,7 +305,17 @@ func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error
 	return decoded, nil
 }
 
-func (c *flowReportConfig) decodeSelection(config object, input *dataaggregates.SelectionInput) error {
+func (c *flowReportConfig) decodeSelection(config object, names SQLNames, input *dataaggregates.SelectionInput) error {
+	filter, err := filterVariable(config, names, false)
+	if err != nil {
+		return err
+	}
+	if filter != nil {
+		if names[*filter].Filter.Records {
+			return invalid(config.field("filter"), "must be a filter over transactions")
+		}
+		c.filter, input.Filter = *filter, *filter
+	}
 	intent, err := config.text("economic_intent", false)
 	if err != nil {
 		return err

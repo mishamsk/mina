@@ -117,10 +117,14 @@ func filterVariable(config object, names SQLNames, required bool) (*string, erro
 	if err != nil || id == nil {
 		return nil, err
 	}
-	if names[*id].Filter == nil {
-		return nil, invalid(config.field("filter"), "must be the ID of a filter variable of the page")
+	return id, checkFilterVariable(config.field("filter"), *id, names)
+}
+
+func checkFilterVariable(field string, id string, names SQLNames) error {
+	if names[id].Filter == nil {
+		return invalid(field, "must be the ID of a filter variable of the page")
 	}
-	return id, nil
+	return nil
 }
 
 func decodeMeasureDate(config object, key string, names SQLNames) (measureDate, error) {

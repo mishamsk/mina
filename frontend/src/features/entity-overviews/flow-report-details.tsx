@@ -35,12 +35,12 @@ const inflationCaption = ({
   return `${base_period} dollars · ${index} · CPI ${first} through ${last}`;
 };
 
-const SelectorList = ({
+const TermList = ({
   label,
-  selectors,
+  terms,
 }: {
   readonly label: string;
-  readonly selectors: readonly FlowSelector[];
+  readonly terms: readonly { readonly key: string; readonly text: string }[];
 }) => {
   const headingId = useId();
   return (
@@ -52,12 +52,9 @@ const SelectorList = ({
         {label}
       </h3>
       <ul aria-labelledby={headingId}>
-        {selectors.map(({ id, fqn }) => (
-          <li
-            key={id === undefined ? `path:${fqn}` : `id:${id}`}
-            className="wrap-anywhere"
-          >
-            {id === undefined ? entireGroupLabel(fqn) : fqn}
+        {terms.map(({ key, text }) => (
+          <li key={key} className="wrap-anywhere">
+            {text}
           </li>
         ))}
       </ul>
@@ -65,10 +62,17 @@ const SelectorList = ({
   );
 };
 
+const selectorTerm = ({ id, fqn }: FlowSelector) =>
+  id === undefined
+    ? { key: `path:${fqn}`, text: entireGroupLabel(fqn) }
+    : { key: `id:${id}`, text: fqn };
+
 const ScopeDetails = ({
+  filterLabel,
   metric,
   scope,
 }: {
+  readonly filterLabel: string | undefined;
   readonly metric: string;
   readonly scope: FlowSelection;
 }) => {
@@ -91,18 +95,33 @@ const ScopeDetails = ({
           : null}
       </p>
       {lists.map(([label, selectors]) => (
-        <SelectorList key={label} label={label} selectors={selectors} />
+        <TermList
+          key={label}
+          label={label}
+          terms={selectors.map(selectorTerm)}
+        />
       ))}
+      {filterLabel ? (
+        <TermList
+          label="Filter"
+          terms={[{ key: "filter", text: filterLabel }]}
+        />
+      ) : null}
     </div>
   );
 };
 
-/** Marks a report that is adjusted for inflation or narrowed by selectors or an explicit intent, and reveals how on hover or activation. */
+/**
+ * Marks a report that is adjusted for inflation or narrowed by selectors, an explicit intent or a filter of its page, and
+ * reveals how on hover or activation.
+ */
 export const FlowReportDetails = ({
+  filterLabel,
   inflation,
   metric,
   scope,
 }: {
+  readonly filterLabel: string | undefined;
   readonly inflation: HouseholdFlowInflationDisclosure | undefined;
   readonly metric: string;
   readonly scope: FlowSelection | undefined;
@@ -176,7 +195,13 @@ export const FlowReportDetails = ({
         {inflation ? (
           <p className="text-xs">{inflationCaption(inflation)}</p>
         ) : null}
-        {scope ? <ScopeDetails metric={metric} scope={scope} /> : null}
+        {scope ? (
+          <ScopeDetails
+            filterLabel={filterLabel}
+            metric={metric}
+            scope={scope}
+          />
+        ) : null}
       </PopoverContent>
     </Popover>
   );

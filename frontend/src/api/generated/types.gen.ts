@@ -1046,10 +1046,11 @@ export type FlowSelector = {
 };
 
 /**
- * Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+ * Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
  */
 export type FlowSelection = {
     economic_intent?: CategoryEconomicIntent;
+    filter?: string;
     categories_available: boolean;
     include_categories: Array<FlowSelector>;
     exclude_categories: Array<FlowSelector>;
@@ -2259,6 +2260,10 @@ export type FlowReportWidgetConfig = {
     exclude_tag_id?: FlowLeafIds;
     include_tag_path?: FlowPaths;
     exclude_tag_path?: FlowPaths;
+    /**
+     * The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
+     */
+    filter?: string;
     breakdown?: HouseholdFlowBreakdownDimension;
     grain?: HouseholdFlowGrain;
     /**
@@ -4650,6 +4655,18 @@ export type GetHouseholdFlowReportData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * The page that declares `filter`.
+         */
+        page_id?: string;
+        /**
+         * The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+         */
+        filter?: string;
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
         economic_intent?: CategoryEconomicIntent;
         include_category_id?: Array<number>;
         exclude_category_id?: Array<number>;

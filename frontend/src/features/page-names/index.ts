@@ -1,5 +1,6 @@
 export {
   failureText,
+  getPageNames,
   type PageNames,
   useFilterVariable,
   usePageNames,

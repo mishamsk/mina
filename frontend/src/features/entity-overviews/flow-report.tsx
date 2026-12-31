@@ -596,6 +596,7 @@ const InflationAdjustmentControl = ({
 
 const FlowChart = ({
   dataset,
+  filterLabel,
   historyRange,
   onRetryReadiness,
   onSelectionChange,
@@ -603,6 +604,7 @@ const FlowChart = ({
   selection,
 }: {
   readonly dataset: HouseholdFlowDataset;
+  readonly filterLabel: string | undefined;
   readonly historyRange?: AccountingHistoryRange;
   readonly onRetryReadiness: () => void;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
@@ -653,6 +655,7 @@ const FlowChart = ({
               activity
             </h2>
             <FlowReportDetails
+              filterLabel={filterLabel}
               inflation={dataset.inflation}
               metric={metricLabel(dataset)}
               scope={dataset.configuration.scope}
@@ -911,6 +914,7 @@ export const FlowReportVisualization = ({
   categoriesUnavailable,
   dataset,
   displayedRequest,
+  filterLabel,
   following,
   load,
   pending,
@@ -920,6 +924,8 @@ export const FlowReportVisualization = ({
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly displayedRequest: HouseholdFlowReportQuery;
+  /** The household's name for the page filter that narrows the report. */
+  readonly filterLabel: string | undefined;
   readonly following: boolean;
   readonly load: (
     previous: HouseholdFlowSelection,
@@ -1001,6 +1007,7 @@ export const FlowReportVisualization = ({
         />
         <FlowChart
           dataset={dataset}
+          filterLabel={filterLabel}
           historyRange={following ? undefined : historyRange}
           onRetryReadiness={onRetryReadiness}
           onSelectionChange={requestReport}

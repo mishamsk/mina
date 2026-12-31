@@ -19,6 +19,10 @@ var measureTerms = map[pages.Measure]struct{ counts, adds string }{
 	pages.MeasureCount:     {counts: "FALSE", adds: "NULL"},
 }
 
+func (s sqlSnapshot) ResolveFilter(ctx context.Context, id string, names pages.SQLNames) error {
+	return s.store.resolveFilter(ctx, s.conn, id, names)
+}
+
 func (s sqlSnapshot) Measure(ctx context.Context, query pages.MeasureQuery) (pages.MeasureTotals, error) {
 	used := map[string]bool{pages.RecordsTable: true, query.Filter: true}
 	if _, err := s.store.addNames(ctx, s.conn, query.Names, used); err != nil {

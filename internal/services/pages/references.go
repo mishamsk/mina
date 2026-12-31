@@ -201,7 +201,7 @@ func (p decodedPage) references() []reference {
 	for index, declared := range p.variables {
 		if filter := declared.name.Filter; filter != nil {
 			from := place{array: inVariables, index: index, field: "expression"}
-			result = append(result, filterReferences(from, filter.Expression, filter.picks(), p.variables)...)
+			result = append(result, filterReferences(from, filter.Expression, picks(*filter), p.variables)...)
 		}
 	}
 	for index, config := range p.configs {
@@ -215,7 +215,7 @@ func (p decodedPage) references() []reference {
 		}
 		if list, ok := config.(transactionFilterConfig); ok {
 			from := place{array: inWidgets, index: index, field: "config.filter"}
-			result = append(result, filterReferences(from, list.expression, SQLFilter{}.picks(), p.variables)...)
+			result = append(result, filterReferences(from, list.expression, picks(transactions.PageFilter{}), p.variables)...)
 		}
 	}
 	return result

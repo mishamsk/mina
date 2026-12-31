@@ -284,6 +284,11 @@ type TransactionLister interface {
 	List(context.Context, transactions.ListOptions) (transactions.ListResult, error)
 }
 
+// PageFilterReader works out a filter variable of a page, by its ID, with the entities it names.
+type PageFilterReader interface {
+	PageFilter(ctx context.Context, page transactions.PageRead, id string) (transactions.PageFilter, error)
+}
+
 // InflationIndexReader resolves the household's chosen index without its dense months.
 type InflationIndexReader interface {
 	Resolve(context.Context) (inflation.Index, error)
@@ -311,13 +316,14 @@ type Service struct {
 	categories   CategoryReader
 	tags         TagReader
 	transactions TransactionLister
+	pages        PageFilterReader
 	snapshot     Snapshot
 	clock        Clock
 }
 
 // NewService creates the aggregate dataset service; flow reports read through snapshot, history ranges through repo.
-func NewService(repo Repository, snapshot Snapshot, refs ReferenceCoordinator, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, clock Clock) *Service {
-	return &Service{refs: refs, repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, clock: clock}
+func NewService(repo Repository, snapshot Snapshot, refs ReferenceCoordinator, categoryReader CategoryReader, tagReader TagReader, transactionLister TransactionLister, pageFilters PageFilterReader, clock Clock) *Service {
+	return &Service{refs: refs, repo: repo, snapshot: snapshot, categories: categoryReader, tags: tagReader, transactions: transactionLister, pages: pageFilters, clock: clock}
 }
 
 // Category returns an active Category leaf report.
@@ -353,12 +359,18 @@ func (s *Service) AccountingHistoryRange(ctx context.Context) (AccountingHistory
 }
 
 func (s *Service) report(ctx context.Context, scope Scope, input ReportConfigurationInput) (Report, error) {
+	// Working out a page's names may run its queries, so it does not hold the reference lease.
+	pageFilter, err := s.pageFilter(ctx, input.Selection)
+	if err != nil {
+		return Report{}, err
+	}
 	var result Report
 	read := func(ctx context.Context) error {
 		resolved, err := s.resolveSelection(ctx, scope, input.Selection)
 		if err != nil {
 			return err
 		}
+		resolved.filter.Page = pageFilter
 		query, dataset, err := s.flowReport(ctx, resolved, input)
 		if err != nil {
 			return err
@@ -369,7 +381,6 @@ func (s *Service) report(ctx context.Context, scope Scope, input ReportConfigura
 		}
 		return err
 	}
-	var err error
 	if scope.EntityKind == EntityKindHousehold && input.Selection.empty() {
 		err = read(ctx)
 	} else {

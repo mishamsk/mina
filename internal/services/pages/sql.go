@@ -26,6 +26,8 @@ type SQLSnapshot interface {
 	Run(context.Context, string, SQLNames) (SQLResult, error)
 	// Measure adds up or counts what a filter picks in a window.
 	Measure(context.Context, MeasureQuery) (MeasureTotals, error)
+	// ResolveFilter gives the terms of a filter variable the IDs of the entities they name.
+	ResolveFilter(ctx context.Context, id string, names SQLNames) error
 }
 
 // QueryError contains only safe, author-facing feedback from the runner.

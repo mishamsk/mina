@@ -28,9 +28,8 @@ func (s *PageStore) addNames(ctx context.Context, conn sqlQueryer, names pages.S
 		case name.Row != nil:
 			table = figureTable(name.Row, args)
 		case name.Filter != nil:
-			table, err = s.filterTable(ctx, conn, *name.Filter, args)
-			if issue := (*services.Error)(nil); errors.As(err, &issue) {
-				err = pages.VariableError{ID: id, Message: issue.Message}
+			if err = s.resolveFilter(ctx, conn, id, names); err == nil {
+				table = filterTable(s.db, *name.Filter, args)
 			}
 		case declared:
 			held = append(held, sql.Named(id, reportArg(name.Value)))
@@ -64,22 +63,28 @@ func figureTable(row []pages.SQLFigure, args *filterArgs) string {
 	return "SELECT " + strings.Join(columns, ", ")
 }
 
-// filterTable selects what a filter picks among stored rows in any lifecycle: transaction_id, or record_id and
-// transaction_id over records.
-func (s *PageStore) filterTable(ctx context.Context, conn sqlQueryer, filter pages.SQLFilter, args *filterArgs) (string, error) {
-	if err := transactions.ResolveFilterEntities(filter.Expression, activeFilterEntity(ctx, conn, s.db)); err != nil {
-		return "", err
+// resolveFilter finds the entities a filter variable names on the connection that runs the filter.
+func (s *PageStore) resolveFilter(ctx context.Context, conn sqlQueryer, id string, names pages.SQLNames) error {
+	err := transactions.ResolveFilterEntities(names[id].Filter.Expression, activeFilterEntity(ctx, conn, s.db))
+	if issue := (*services.Error)(nil); errors.As(err, &issue) {
+		return pages.VariableError{ID: id, Message: issue.Message}
 	}
-	condition := filterCompiler{db: s.db, records: filter.Records, args: args}.condition(filter.Expression)
+	return err
+}
+
+// filterTable selects what a resolved filter picks among stored rows in any lifecycle: transaction_id, or record_id and
+// transaction_id over records.
+func filterTable(db *AppDB, filter transactions.PageFilter, args *filterArgs) string {
+	condition := filterCompiler{db: db, records: filter.Records, args: args}.condition(filter.Expression)
 	if !filter.Records {
-		return `SELECT tx.transaction_id FROM ` + s.db.accountingName("transaction") + ` tx WHERE tx.tombstoned_at IS NULL AND ` + condition, nil
+		return `SELECT tx.transaction_id FROM ` + db.accountingName("transaction") + ` tx WHERE tx.tombstoned_at IS NULL AND ` + condition
 	}
 	return `SELECT jr.record_id, jr.transaction_id
-FROM ` + s.db.accountingName("journal_record") + ` jr
-JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
-JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
-WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL AND ` + condition, nil
+FROM ` + db.accountingName("journal_record") + ` jr
+JOIN ` + db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
+JOIN ` + db.accountingName("account") + ` a ON a.account_id = jr.account_id
+LEFT JOIN ` + db.accountingName("category") + ` c ON c.category_id = jr.category_id
+WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL AND ` + condition
 }
 
 // The records of net spend and of net income, by role.

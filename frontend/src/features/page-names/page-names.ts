@@ -1,5 +1,5 @@
 import type { PageRead } from "@/models/page-definition";
-import { usePageRecordView } from "@/store";
+import { getPagesSnapshot, pageReadKey, usePageRecordView } from "@/store";
 
 const usePageVariables = (pageRead: PageRead) =>
   usePageRecordView(pageRead).record?.definition.variables;
@@ -11,6 +11,14 @@ export const usePageNames = (pageRead: PageRead) => ({
 });
 
 export type PageNames = ReturnType<typeof usePageNames>;
+
+/** The same for a refresh, which runs outside the widgets it reads for. */
+export const getPageNames = (pageRead: PageRead): PageNames => ({
+  id: pageRead.page_id,
+  variables:
+    getPagesSnapshot().records[pageReadKey(pageRead)]?.record?.definition
+      .variables,
+});
 
 /** The page's filter variable with an ID, undefined for any other ID. */
 export const useFilterVariable = (

@@ -715,8 +715,17 @@ paths:
       tags:
         - overview
       summary: Get a household or selected flow report.
-      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded.
+      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, the report also matches only the transactions a filter variable of that page picks, among active ones through today.
       parameters:
+        - name: page_id
+          in: query
+          description: The page that declares `filter`.
+          schema: {type: string, minLength: 1}
+        - name: filter
+          in: query
+          description: The ID of a filter variable of the page, over transactions. It narrows the transactions the report matches beside the other selectors.
+          schema: {type: string, minLength: 1}
+        - $ref: "#/components/parameters/PageInput"
         - name: economic_intent
           in: query
           style: form
@@ -6766,11 +6775,12 @@ components:
     FlowSelection:
       type: object
       additionalProperties: false
-      description: Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+      description: Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
       required: [include_categories, exclude_categories, include_tags, exclude_tags, categories_available]
       properties:
         economic_intent:
           $ref: "#/components/schemas/CategoryEconomicIntent"
+        filter: {type: string}
         categories_available: {type: boolean}
         include_categories:
           type: array
@@ -8936,6 +8946,10 @@ components:
           $ref: "#/components/schemas/FlowPaths"
         exclude_tag_path:
           $ref: "#/components/schemas/FlowPaths"
+        filter:
+          type: string
+          minLength: 1
+          description: The ID of a filter variable of the page, over transactions, that narrows the transactions the report matches beside its other selectors.
         breakdown:
           $ref: "#/components/schemas/HouseholdFlowBreakdownDimension"
         grain:

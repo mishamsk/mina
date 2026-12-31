@@ -140,7 +140,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 ## Dependency Order
 
-- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list makes it part of its own query.
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list or a flow report makes it part of its own query.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 
 | A variable is | When | Then |
@@ -162,5 +162,6 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - The browser reads such a block again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
 - A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
 - A list widget may write the names in its own `filter`, or name a filter over transactions, `$(name)` alone. The browser then sends that variable's expression: only the server reads names. Such a list reads again when the page's variables change.
+- A household flow report request may name a page too, with `filter` holding the bare id of a filter variable over transactions. [Household flow reporting](household-flow-reporting.md#selections) says what the filter narrows. A flow report that names one reads again when the page's variables change.
 - The browser sends no inputs.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

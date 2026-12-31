@@ -467,6 +467,13 @@ type PageRead struct {
 	Inputs []string
 }
 
+// PageFilter is a filter a page declares, over transactions or, with Records, over records. Its terms hold what the names
+// they read held when it was parsed.
+type PageFilter struct {
+	Records    bool
+	Expression FilterExpression
+}
+
 // PageFilters works out filters that read the names of a page.
 type PageFilters interface {
 	// ParsePageFilter parses text with what each $(name) in it holds in this read.

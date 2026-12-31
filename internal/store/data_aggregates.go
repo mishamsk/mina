@@ -249,11 +249,11 @@ func (s *DataAggregateStore) flowMatchedTransactions(query dataaggregates.Query)
 	where := `WHERE tx.tombstoned_at IS NULL
 	  AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.db.accountingName("transaction_lifecycle_status") + `)
 	  AND tx.initiated_date <= ?`
-	args := []any{civilDateArg(query.Today)}
+	args := &filterArgs{values: []any{civilDateArg(query.Today)}}
 	recordTable := s.db.accountingName("journal_record")
 	if ids := query.Filter.CategoryIDs; ids != nil {
 		where += " AND EXISTS (SELECT 1 FROM " + recordTable + " jr WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL AND " + flowCategoryPredicate(ids) + ")"
-		args = append(args, int64Args(ids)...)
+		args.values = append(args.values, int64Args(ids)...)
 	}
 	for _, rule := range []struct {
 		ids      []int64
@@ -263,9 +263,12 @@ func (s *DataAggregateStore) flowMatchedTransactions(query dataaggregates.Query)
 			continue
 		}
 		where += " AND " + rule.modifier + "EXISTS (SELECT 1 FROM " + recordTable + " jr WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL AND list_has_any(jr.tag_ids, [" + placeholders(len(rule.ids)) + "]))"
-		args = append(args, int64Args(rule.ids)...)
+		args.values = append(args.values, int64Args(rule.ids)...)
 	}
-	return "SELECT tx.transaction_id, tx.initiated_date FROM " + transactionTable + " tx " + where, args
+	if filter := query.Filter.Page; filter != nil {
+		where += " AND " + filterCompiler{db: s.db, args: args}.condition(filter.Expression)
+	}
+	return "SELECT tx.transaction_id, tx.initiated_date FROM " + transactionTable + " tx " + where, args.values
 }
 
 func flowCategoryPredicate(ids []int64) string {

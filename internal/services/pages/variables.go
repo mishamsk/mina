@@ -107,7 +107,7 @@ type SQLName struct {
 	List   bool
 	Type   ValueType
 	Value  any
-	Filter *SQLFilter
+	Filter *transactions.PageFilter
 	Row    []SQLFigure
 }
 
@@ -121,16 +121,9 @@ type SQLFigure struct {
 // Table reports a name that page SQL reads as a table.
 func (n SQLName) Table() bool { return n.Filter != nil || n.Row != nil }
 
-// SQLFilter is a parsed filter over transactions or, with Records, over records. Its terms hold what the names they read
-// held when it was parsed.
-type SQLFilter struct {
-	Records    bool
-	Expression transactions.FilterExpression
-}
-
-// picks names one row the filter picks.
-func (f SQLFilter) picks() string {
-	if f.Records {
+// picks names one row a filter picks.
+func picks(filter transactions.PageFilter) string {
+	if filter.Records {
 		return "record"
 	}
 	return "transaction"
@@ -257,7 +250,7 @@ func (names SQLNames) parseFilter(text string, now time.Time) (transactions.Filt
 // parseVariable is a filter variable with what the names its expression reads hold now.
 func (names SQLNames) parseVariable(declared variable, now time.Time) (SQLName, error) {
 	expression, err := names.parseFilter(declared.text, now)
-	return SQLName{Filter: &SQLFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
+	return SQLName{Filter: &transactions.PageFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
 }
 
 // CheckVariables decodes the variables array of an unsaved page as a save does.
@@ -412,7 +405,7 @@ func decodeFilterVariable(fields object) (variable, error) {
 	if over != nil && *over != overTransactions && *over != overRecords {
 		return variable{}, invalid(fields.field("over"), "must be "+overTransactions+" or "+overRecords)
 	}
-	return variable{name: SQLName{Filter: &SQLFilter{Records: over != nil && *over == overRecords}}, text: *expression}, nil
+	return variable{name: SQLName{Filter: &transactions.PageFilter{Records: over != nil && *over == overRecords}}, text: *expression}, nil
 }
 
 func decodeQueryVariable(fields object) (variable, error) {
