@@ -199,12 +199,13 @@ interface BarLayout {
     name: string,
     index: number,
   ) => ReactElement | null;
-  /** Draws the value label past the end of a bar or a stack, centered on `across`. */
+  /** Draws a value label from `end` on, centered on `across`. An upright chart's may hang down from there. */
   readonly drawValue: (
     across: number,
     end: number,
     text: string,
     className?: string,
+    hanging?: boolean,
   ) => ReactElement | null;
   /** The length a bar needs to hold a value label inside its foot. */
   readonly footNeeds: (text: string) => number;
@@ -315,15 +316,21 @@ const uprightLayout = (
           <NameLines lines={linesOf(name)} x={across} />
         </text>
       ) : null,
-    drawValue: (across, end, text, className = valueLabel) =>
+    drawValue: (across, end, text, className = valueLabel, hanging = false) =>
       mode === "none" ? null : mode === "level" ? (
-        <text className={className} textAnchor="middle" x={across} y={end - 6}>
+        <text
+          className={className}
+          textAnchor="middle"
+          x={across}
+          y={hanging ? end + 15 : end - 6}
+        >
           {text}
         </text>
       ) : (
         <text
           className={className}
-          transform={`translate(${across + 4} ${end - 6}) rotate(-90)`}
+          textAnchor={hanging ? "end" : "start"}
+          transform={`translate(${across + 4} ${hanging ? end + 6 : end - 6}) rotate(-90)`}
         >
           {text}
         </text>
@@ -501,15 +508,23 @@ const BarPlot = ({
               const across = sideways ? y + height / 2 : x + width / 2;
               if (!stacked) {
                 if (mark.drawn === null) return null;
-                const inFoot =
-                  lines.length > 0 &&
-                  mark.drawn > 0 &&
-                  Math.abs(height) >= layout.footNeeds(mark.label);
+                // Beside lines a label stands in its bar's foot, or past the end of a bar too short to hold it. There is
+                // room above zero only for a chart that reaches above it.
+                if (lines.length) {
+                  const inFoot =
+                    Math.abs(height) >= layout.footNeeds(mark.label);
+                  return layout.drawValue(
+                    across,
+                    layout.place(inFoot ? 0 : mark.drawn),
+                    mark.label,
+                    inFoot && !light ? valueLabelOnInk : valueLabel,
+                    mark.drawn < 0 || model.high === 0,
+                  );
+                }
                 return layout.drawValue(
                   across,
-                  layout.place(inFoot ? 0 : Math.max(0, mark.drawn)),
+                  layout.place(Math.max(0, mark.drawn)),
                   mark.label,
-                  inFoot && !light ? valueLabelOnInk : valueLabel,
                 );
               }
               return (

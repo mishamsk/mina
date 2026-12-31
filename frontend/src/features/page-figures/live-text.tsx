@@ -2,9 +2,10 @@ import { createContext, useContext } from "react";
 
 import type { WidgetFigure, WidgetMeasure } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { currencyDisplayMarker } from "@/utils/currency";
 
 import { FigureMarker } from "./figure-marker";
-import { formatFigure } from "./format";
+import { formatFigure, isNumeric } from "./format";
 
 /** A figure quoted in live text, with what stands between its braces, which is how the server names it. */
 const quoted = /\{\{([\s\S]*?)\}\}/g;
@@ -43,14 +44,19 @@ const LiveFigure = ({
   }
   const words = formatFigure(figure.value, figure.type, figure.format);
   // A text reads and wraps like the words around it, digits or not.
-  return figure.type === "text" ? (
-    words
-  ) : (
+  if (figure.type === "text") return words;
+  // Only an exact amount ends in its marker, which every amount de-emphasizes.
+  const marker =
+    figure.format === "usd" && isNumeric(figure.type)
+      ? ` ${currencyDisplayMarker("USD")}`
+      : "";
+  return (
     <span
       className="live-figure"
       style={large ? fittingSize(words) : undefined}
     >
-      {words}
+      {words.slice(0, words.length - marker.length)}
+      {marker && <span className="text-muted-foreground">{marker}</span>}
     </span>
   );
 };

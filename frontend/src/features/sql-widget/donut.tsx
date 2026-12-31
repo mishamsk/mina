@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Pie, PieChart } from "recharts";
 
 import type { SqlWidgetConfig, SqlWidgetResult } from "@/api";
@@ -9,6 +8,7 @@ import {
   type SeriesSlot,
   seriesSlot,
 } from "@/components/chart-parts";
+import { Tooltip } from "@/components/tooltip";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { formatFigure, seriesFormat } from "@/features/page-figures";
 import { clipChartText } from "@/utils/chart-layout";
@@ -25,23 +25,6 @@ interface Slice {
 
 const size = 176;
 
-/** A slice's exact amount under its column's whole name, which the ring may have to cut, and its share. */
-const SliceTip = ({
-  column,
-  slice: { exact, name, share },
-}: {
-  readonly column: string;
-  readonly slice: Slice;
-}) => (
-  <ChartTip
-    title={name}
-    rows={[
-      { name: column, value: exact },
-      { name: "Share", value: share },
-    ]}
-  />
-);
-
 /** A donut display: a ring around its total, beside a legend with every amount and share. */
 export const Donut = ({
   config: { formats },
@@ -50,7 +33,6 @@ export const Donut = ({
   readonly config: SqlWidgetConfig;
   readonly result: SqlWidgetResult;
 }) => {
-  const [pointed, setPointed] = useState<number>();
   const title = columns[1]?.name ?? "";
   const format = seriesFormat(formats?.[title]);
   const slices = rows.map(([name, amount], index): Slice => {
@@ -79,8 +61,15 @@ export const Donut = ({
             isAnimationActive={false}
             content={({ active, payload }) => {
               const slice = payload[0]?.payload as Slice | undefined;
+              // The column's name stands here whole, where the ring may have to cut it.
               return active && slice ? (
-                <SliceTip column={title} slice={slice} />
+                <ChartTip
+                  title={slice.name}
+                  rows={[
+                    { name: title, value: slice.exact },
+                    { name: "Share", value: slice.share },
+                  ]}
+                />
               ) : null;
             }}
           />
@@ -107,41 +96,22 @@ export const Donut = ({
         </PieChart>
       </ChartContainer>
       <ul className="w-full min-w-0 divide-y divide-[var(--hairline)]">
-        {slices.map((slice, index) => (
-          <li
-            key={index}
-            className="relative grid grid-cols-[12px_minmax(0,1fr)_auto_3.2em] items-center gap-2 py-1.25 leading-[1.4]"
-            onBlur={() => {
-              setPointed(undefined);
-            }}
-            onFocus={() => {
-              setPointed(index);
-            }}
-            onKeyDown={({ key }) => {
-              if (key === "Escape") setPointed(undefined);
-            }}
-            onMouseEnter={() => {
-              setPointed(index);
-            }}
-            onMouseLeave={() => {
-              setPointed(undefined);
-            }}
-            tabIndex={0}
-          >
-            <BarSwatch slot={slice.slot} />
-            <span className="wrap-anywhere">{slice.name}</span>
-            <span className="text-right font-semibold tabular-nums">
-              {slice.amount}
-            </span>
-            <span className="text-muted-foreground text-right tabular-nums">
-              {slice.share}
-            </span>
-            {pointed === index && (
-              <div className="paper:hidden pointer-events-none absolute right-0 bottom-full z-10">
-                <SliceTip column={title} slice={slice} />
-              </div>
-            )}
-          </li>
+        {slices.map(({ amount, exact, name, share, slot }, index) => (
+          <Tooltip key={index} asChild label={`${name} · ${exact} · ${share}`}>
+            <li
+              className="grid grid-cols-[12px_minmax(0,1fr)_auto_3.2em] items-center gap-2 py-1.25 leading-[1.4]"
+              tabIndex={0}
+            >
+              <BarSwatch slot={slot} />
+              <span className="wrap-anywhere">{name}</span>
+              <span className="text-right font-semibold tabular-nums">
+                {amount}
+              </span>
+              <span className="text-muted-foreground text-right tabular-nums">
+                {share}
+              </span>
+            </li>
+          </Tooltip>
         ))}
       </ul>
     </div>

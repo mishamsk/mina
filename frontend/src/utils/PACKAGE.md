@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Treat date-only values as local civil dates; do not parse them as UTC instants or they can display on the wrong calendar day. Their formatters read and write in UTC only, which keeps the day.
+- Treat date-only values as local civil dates; do not parse them as UTC instants or they can display on the wrong calendar day. A formatter reads and writes a date in one zone, UTC or the local one, which keeps the day.
 - Preserve `C::` custom-currency codes as their display marker. For other currencies, use the locale's narrow symbol when available and fall back to the normalized code.
 - `isInAppPath` is the one test for whether a stored link opens in place through the router: a `/` path that the browser resolves to the same host, so `//host`, `/\host` and their tab- or newline-split forms, which the pages service rejects, stay ordinary links.
 

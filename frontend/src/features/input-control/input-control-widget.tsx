@@ -76,7 +76,13 @@ export const InputControlWidget = ({
   if (!input || !variable) return null;
   const labelId = `${fieldId}-label`;
   const reasonId = `${fieldId}-reason`;
-  const offered = choices?.map((choice) => inputText(variable, choice));
+  // Another control of the same variable may hold a value that is not among these choices.
+  const offered = choices && [
+    ...new Set([
+      ...choices.map((choice) => inputText(variable, choice)),
+      input.value,
+    ]),
+  ];
   const reading = (value: string) => formatFigure(value, variable.type);
 
   const reset = () => {
@@ -132,7 +138,7 @@ export const InputControlWidget = ({
                   ? { type: "date", max: "9999-12-31" }
                   : { type: "text", inputMode: "decimal" })}
               />
-            ) : offered.length > buttonLimit ? (
+            ) : (choices?.length ?? 0) > buttonLimit ? (
               <Select value={input.value} onValueChange={input.set}>
                 <SelectTrigger
                   id={fieldId}

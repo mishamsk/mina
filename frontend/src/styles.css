@@ -294,6 +294,11 @@
   outline: none;
 }
 
+/* Badges and small chips grow to the least size of type on paper. */
+.paper :is([class*="text-[10px]"], [class*="text-[11px]"]) {
+  font-size: 12px;
+}
+
 @page {
   size: letter landscape;
   margin: 0.4in;
@@ -532,6 +537,11 @@
 
   .paper .markdown-text h4 {
     font-size: 13.5px;
+  }
+
+  /* Smaller than the title above them, which is 14px, and 13px on paper. */
+  .markdown-text.markdown-text--lower :is(h4, h5, h6) {
+    font-size: max(0.93em, 12px);
   }
 
   .markdown-text table {

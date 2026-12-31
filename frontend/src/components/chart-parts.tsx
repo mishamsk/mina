@@ -60,8 +60,10 @@ export const BarShape = ({
   readonly x?: number;
   readonly y?: number;
 }) => {
-  // Recharts gives a negative bar a negative length. The outline lies inside the bar, which keeps its width.
-  const inset = light ? 1 : 0;
+  // Recharts gives a negative bar a negative length. The outline lies inside the bar, which keeps its width, and is left
+  // out where it would leave no bright fill to see.
+  const outlined = light && Math.min(Math.abs(width), Math.abs(height)) >= 6;
+  const inset = outlined ? 1 : 0;
   const rectangle = {
     height: Math.max(0, Math.abs(height) - 2 * inset),
     width: Math.max(0, Math.abs(width) - 2 * inset),
@@ -69,10 +71,14 @@ export const BarShape = ({
     y: Math.min(y, y + height) + inset,
   };
   if (!width || !height) return <g />;
-  return light ? (
+  return outlined ? (
     <rect {...rectangle} fill={slot.bright} stroke={slot.ink} strokeWidth={2} />
   ) : (
-    <rect {...rectangle} fill={slot.ink} shapeRendering="crispEdges" />
+    <rect
+      {...rectangle}
+      fill={light ? slot.bright : slot.ink}
+      shapeRendering="crispEdges"
+    />
   );
 };
 
@@ -246,6 +252,7 @@ export const HoverBand = ({
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.cursorRectangle}>
       <rect
+        className="paper:hidden"
         x={sideways ? left : left + (index * width) / count}
         y={sideways ? top + (index * height) / count : top}
         width={sideways ? width : width / count}
