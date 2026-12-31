@@ -49,6 +49,8 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
 - A decimal is refused outside exactly that cast.
+- A product of two `DECIMAL(18,8)` values, such as an amount, a cast decimal or `cpi.index_value`, fails once it reaches 100. Widen one of them and cast the product back: `CAST(net_spend * CAST(CAST($rate AS DECIMAL(18,8)) AS DECIMAL(38,8)) AS DECIMAL(18,8))`.
+- The same holds for a record's spending in the prices of another month, with `base` a second join of `cpi`: `CAST(net_spend * CAST(base.index_value AS DECIMAL(38,8)) / cpi.index_value AS DECIMAL(18,8))`.
 - Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
 - A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
