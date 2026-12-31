@@ -8,7 +8,7 @@ import {
 
 import {
   filterVariable,
-  inputsRead,
+  namesRead,
   type PageNames,
   usePageNames,
 } from "@/features/page-names";
@@ -17,6 +17,7 @@ import type { PageRead } from "@/models/page-definition";
 import {
   addTransactionFilterMembership,
   emptyTransactionFilters,
+  filterVariables,
   namedFilterVariable,
   normalizeTransactionFilters,
   type TransactionFilters,
@@ -43,10 +44,10 @@ const filterParams = (filters: TransactionFilters) =>
 
 /** What a filter says: the expression of the page's filter it names, or its own. */
 const filterExpression = (
-  names: Pick<PageNames, "variables">,
+  variables: PageNames["variables"],
   filterText: string | undefined,
 ) =>
-  filterVariable(names, namedFilterVariable(filterText))?.expression ??
+  filterVariable(variables, namedFilterVariable(filterText))?.expression ??
   filterText;
 
 /**
@@ -90,7 +91,7 @@ export const useTransactionListUrl = (
   const readFilters = useCallback(
     (source: URLSearchParams): TransactionFilters => {
       const written = readTransactionFiltersFromSearchParams(source);
-      const filterText = filterExpression({ variables }, written.filterText);
+      const filterText = filterExpression(variables, written.filterText);
       return filterText === written.filterText
         ? written
         : normalizeTransactionFilters({
@@ -219,10 +220,16 @@ export const useTransactionListUrl = (
       },
     };
   };
-  /** What the filter as written asks for under the names: its expression and the inputs that one reads. */
+  /** What the filter as written asks for under the names: its expression and all that one reads. */
   const asks = (under: PageNames) => {
-    const expression = filterExpression(under, list.get("filter") ?? undefined);
-    return JSON.stringify([expression, inputsRead(under, expression ?? "")]);
+    const expression = filterExpression(
+      under.variables,
+      list.get("filter") ?? undefined,
+    );
+    return JSON.stringify([
+      expression,
+      namesRead(under, filterVariables(expression)),
+    ]);
   };
   return {
     asks,

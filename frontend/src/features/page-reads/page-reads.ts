@@ -12,6 +12,7 @@ import {
   getPageNames,
   usePageNames,
   useVariableFailure,
+  widgetNamesRead,
 } from "@/features/page-names";
 import { reportDataChangedEvent } from "@/features/report-loads";
 import type { PageRead } from "@/models/page-definition";
@@ -25,8 +26,6 @@ import {
   setWidgetResourceError,
   setWidgetResourceLoading,
   useWidgetResourceView,
-  widgetStateIds,
-  widgetStateKey,
 } from "@/store";
 
 interface BlockResults {
@@ -53,15 +52,21 @@ const active: {
   readonly [TKind in BlockKind]: Map<string, AbortController>;
 } = { figures: new Map(), sql: new Map() };
 
+/** An answer is kept for the definition it was read with: the widget's configuration and the variables it reads. */
+const blockKey = (...definition: [PageRead, string, unknown, unknown]) =>
+  JSON.stringify(definition);
+
 const loadBlock = async (kind: BlockKind, key: string) => {
-  const { page_id, view, widgetId } = widgetStateIds(key);
+  const [pageRead, widgetId] = JSON.parse(key) as Parameters<typeof blockKey>;
   active[kind].get(key)?.abort();
   const controller = new AbortController();
   active[kind].set(key, controller);
   const generation = setWidgetResourceLoading(kind, key);
   const response = await fetchBlock[kind]({
-    path: { page_id, widget_id: widgetId },
-    query: { input: getPageNames({ page_id, view }).inputs },
+    path: { page_id: pageRead.page_id, widget_id: widgetId },
+    query: {
+      input: widgetNamesRead(getPageNames(pageRead), widgetId).inputs,
+    },
     signal: controller.signal,
   });
   if (controller.signal.aborted) return;
@@ -113,9 +118,10 @@ const watchDate = (kind: BlockKind, key: string, endsAt: string) => {
 };
 
 /**
- * What the server works out for one widget that reads the page's names, read again whenever its configuration, any
- * variable of the page or a session input changes and when the server's date ends. `snapshot` is null once the stored page lost the widget,
- * and `failure` is what an error about a variable says.
+ * What the server works out for one widget that reads the page's names, read again whenever its configuration, a
+ * variable it reads or a session input of one changes and when the server's date ends. Only a changed input keeps the
+ * last answer meanwhile. `snapshot` is null once the stored page lost the widget, and `failure` is what an error about
+ * a variable says.
  */
 export const usePageBlock = <TKind extends BlockKind>(
   kind: TKind,
@@ -123,16 +129,16 @@ export const usePageBlock = <TKind extends BlockKind>(
   widgetId: string,
   config: unknown,
 ) => {
-  const key = widgetStateKey(pageRead, widgetId);
+  const read = widgetNamesRead(usePageNames(pageRead), widgetId);
+  const key = blockKey(pageRead, widgetId, config, read.variables);
   const { errorMessage, loading, snapshot } = useWidgetResourceView(kind, key);
-  const { inputs, variables } = usePageNames(pageRead);
   const failure = useVariableFailure(pageRead, errorMessage);
-  const asked = JSON.stringify([config, variables, inputs]);
+  const inputs = JSON.stringify(read.inputs);
   const endsAt = snapshot?.today_ends_at;
   useEffect(() => mountBlock(kind, key), [kind, key]);
   useEffect(() => {
     void loadBlock(kind, key);
-  }, [kind, key, asked]);
+  }, [kind, key, inputs]);
   useEffect(
     () => (endsAt ? watchDate(kind, key, endsAt) : undefined),
     [kind, key, endsAt, snapshot],

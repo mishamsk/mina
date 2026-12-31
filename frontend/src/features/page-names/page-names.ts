@@ -1,6 +1,11 @@
 import { useShallow } from "zustand/react/shallow";
 
-import type { PageValueVariable, PageVariable } from "@/api";
+import type {
+  PageReads,
+  PageRecord,
+  PageValueVariable,
+  PageVariable,
+} from "@/api";
 import type { PageRead } from "@/models/page-definition";
 import {
   getPagesSnapshot,
@@ -11,8 +16,11 @@ import {
   useWidgetsStore,
 } from "@/store";
 
+const usePageRecord = (pageRead: PageRead) =>
+  usePageRecordView(pageRead).record;
+
 const usePageVariables = (pageRead: PageRead) =>
-  usePageRecordView(pageRead).record?.definition.variables;
+  usePageRecord(pageRead)?.definition.variables;
 
 const useSessionInputs = (pageRead: PageRead) =>
   useWidgetsStore(useShallow((state) => state.inputs[pageReadKey(pageRead)]));
@@ -23,54 +31,74 @@ const requestInputs = (inputs: ReturnType<typeof useSessionInputs> = {}) =>
     .sort()
     .map((id) => `${id}=${inputs[id]}`);
 
-/** What a request needs to read a page's names. A change of any variable or session input makes it another request. */
-export const usePageNames = (pageRead: PageRead) => ({
-  id: pageRead.page_id,
-  inputs: requestInputs(useSessionInputs(pageRead)),
-  variables: usePageVariables(pageRead),
+/** Variables of a page and the session inputs that replace their values, as `id=value`. */
+export interface NamesRead {
+  readonly id: string;
+  readonly inputs: string[];
+  readonly variables: readonly PageVariable[];
+}
+
+/** All names of a page, with what the server says reads them. */
+export interface PageNames extends NamesRead {
+  readonly reads: PageReads | undefined;
+}
+
+/** One list for every page without variables, because hooks compare it by identity. */
+const noVariables: readonly PageVariable[] = [];
+
+const pageNames = (
+  { page_id }: PageRead,
+  record: PageRecord | undefined,
+  inputs: ReturnType<typeof useSessionInputs>,
+): PageNames => ({
+  id: page_id,
+  inputs: requestInputs(inputs),
+  reads: record?.reads,
+  variables: record?.definition.variables ?? noVariables,
 });
 
-export type PageNames = ReturnType<typeof usePageNames>;
+export const usePageNames = (pageRead: PageRead): PageNames =>
+  pageNames(pageRead, usePageRecord(pageRead), useSessionInputs(pageRead));
 
 /** The same for a refresh, which runs outside the widgets it reads for. */
-export const getPageNames = (pageRead: PageRead): PageNames => ({
-  id: pageRead.page_id,
-  inputs: requestInputs(getWidgetsSnapshot().inputs[pageReadKey(pageRead)]),
-  variables:
-    getPagesSnapshot().records[pageReadKey(pageRead)]?.record?.definition
-      .variables,
+export const getPageNames = (pageRead: PageRead): PageNames =>
+  pageNames(
+    pageRead,
+    getPagesSnapshot().records[pageReadKey(pageRead)]?.record,
+    getWidgetsSnapshot().inputs[pageReadKey(pageRead)],
+  );
+
+const only = (
+  { id, inputs, variables }: PageNames,
+  read: ReadonlySet<string>,
+): NamesRead => ({
+  id,
+  inputs: inputs.filter((input) => read.has(input.split("=", 1)[0] ?? "")),
+  variables: variables.filter((variable) => read.has(variable.id)),
 });
 
-const nameInFilter = ({ id }: PageVariable) => String.raw`\$\(${id}\b`;
+/**
+ * What the variables with these IDs stand for: they and all that they read, with the session inputs among them. Only a
+ * change of it can change what a filter that names them picks, so it is also the key of a request and of its answer.
+ */
+export const namesRead = (
+  names: PageNames,
+  ids: readonly string[],
+): NamesRead =>
+  only(
+    names,
+    new Set(ids.flatMap((id) => [id, ...(names.reads?.variables[id] ?? [])])),
+  );
 
-/** SQL reads a filter or another query as a table. */
-const nameInQuery = ({ id, kind }: PageVariable) =>
-  kind === "filter" || kind === "query"
-    ? String.raw`\b${id}\b`
-    : String.raw`\$${id}\b`;
-
-/** The session inputs a filter's expression reads, itself or through the queries and filters it names. */
-export const inputsRead = (
-  { inputs, variables = [] }: PageNames,
-  expression: string,
-): readonly string[] => {
-  const read = new Set<string>();
-  const follow = (text: string, name: typeof nameInFilter) => {
-    for (const variable of variables) {
-      const { id, kind } = variable;
-      if (read.has(id) || !new RegExp(name(variable)).test(text)) continue;
-      read.add(id);
-      if (kind === "filter") follow(variable.expression, nameInFilter);
-      if (kind === "query") follow(variable.sql, nameInQuery);
-    }
-  };
-  follow(expression, nameInFilter);
-  return inputs.filter((input) => read.has(input.split("=", 1)[0] ?? ""));
-};
+/** The same for what one widget reads. */
+export const widgetNamesRead = (
+  names: PageNames,
+  widgetId: string,
+): NamesRead => only(names, new Set(names.reads?.widgets[widgetId]));
 
 /** The page's filter variable with an ID, undefined for any other ID. */
 export const filterVariable = (
-  { variables }: Pick<PageNames, "variables">,
+  variables: readonly PageVariable[] | undefined,
   id: string | undefined,
 ) => {
   const named = variables?.find((variable) => variable.id === id);
@@ -78,7 +106,7 @@ export const filterVariable = (
 };
 
 export const useFilterVariable = (pageRead: PageRead, id: string | undefined) =>
-  filterVariable({ variables: usePageVariables(pageRead) }, id);
+  filterVariable(usePageVariables(pageRead), id);
 
 /**
  * One spelling for equal numbers, so `02.40` is `2.4`. Anything else stays as written.

@@ -13,7 +13,8 @@ import {
 } from "@/api";
 import {
   getPageNames,
-  inputsRead,
+  type NamesRead,
+  namesRead,
   type PageNames,
   usePageNames,
 } from "@/features/page-names";
@@ -43,19 +44,18 @@ import { rankedUniverseChanged } from "./flow-report-refetch";
 
 /**
  * One flow read: the household or selection report without an entity, otherwise that Category or Tag's overview. The
- * page is there for a report that names one of its filters.
+ * page is there for a report that names one of its filters, with what that filter reads.
  */
 interface FlowRead {
   readonly entity: ResolvedScope | undefined;
   readonly query: HouseholdFlowReportQuery;
-  readonly page: PageNames | undefined;
+  readonly page: NamesRead | undefined;
 }
 
-const flowRead = (
-  entity: ResolvedScope | undefined,
-  query: HouseholdFlowReportQuery,
-  page: PageNames,
-): FlowRead => ({ entity, query, page: query.filter ? page : undefined });
+const filterNamesRead = (
+  names: PageNames,
+  { filter }: HouseholdFlowReportQuery,
+) => (filter ? namesRead(names, [filter]) : undefined);
 
 const queryEntries = (query: HouseholdFlowReportQuery) =>
   Object.entries(query)
@@ -86,6 +86,12 @@ const sameEntity = (
   right: ResolvedScope | undefined,
 ): boolean =>
   JSON.stringify(entityKey(left)) === JSON.stringify(entityKey(right));
+
+/** What a report is defined by: its configuration and the variables its filter reads. */
+const definitionKey = (
+  config: HouseholdFlowReportQuery,
+  variables: NamesRead["variables"] | undefined,
+): string => JSON.stringify([queryEntries(config), variables ?? null]);
 
 /** The widget's request: its whole configuration overlaid by what its controls changed. */
 export const householdFlowWidgetQuery = (
@@ -272,11 +278,11 @@ export const refreshHouseholdFlowWidgets = async (): Promise<void> => {
       householdFlowRequestKey(session.request)
     )
       setHouseholdFlowWidgetSession(widgetKey, { ...session, request: query });
-    const read = flowRead(
-      session.entity,
+    const read = {
+      entity: session.entity,
       query,
-      getPageNames(session.pageRead),
-    );
+      page: filterNamesRead(getPageNames(session.pageRead), query),
+    };
     reads.set(flowReadKey(read), read);
   }
   clearHouseholdFlowWidgetSessions(retired);
@@ -297,25 +303,26 @@ export const useHouseholdFlowWidget = (
   const binding = usePeriodWindow(pageRead);
   const { period, window, waiting } = binding;
   const stored = useHouseholdFlowWidgetSession(widgetKey);
+  const page = filterNamesRead(usePageNames(pageRead), config);
   const session =
     stored &&
     stored.period === period &&
     sameEntity(stored.entity, entity) &&
-    householdFlowRequestKey(stored.config) === householdFlowRequestKey(config)
+    definitionKey(stored.config, stored.variables) ===
+      definitionKey(config, page?.variables)
       ? stored
       : undefined;
   const query = requestFor(config, session, window);
-  const page = usePageNames(pageRead);
-  const read = flowRead(entity, query, page);
+  const read = { entity, page, query };
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
-  const inputs =
-    query.filter && JSON.stringify(inputsRead(page, `$(${query.filter})`));
+  const variables = page?.variables;
+  const inputs = page && JSON.stringify(page.inputs);
   const select = (request: HouseholdFlowReportQuery) => {
     if (
       view.errorMessage &&
-      flowReadKey(flowRead(entity, request, page)) === key
+      flowReadKey({ entity, page, query: request }) === key
     ) {
       void view.retry();
       return;
@@ -323,6 +330,7 @@ export const useHouseholdFlowWidget = (
     setHouseholdFlowWidgetSession(widgetKey, {
       pageRead,
       config,
+      variables,
       entity,
       period,
       request,
@@ -338,6 +346,7 @@ export const useHouseholdFlowWidget = (
     const current = {
       pageRead,
       config,
+      variables,
       entity,
       period,
       request: query,
@@ -382,6 +391,7 @@ export const useHouseholdFlowWidget = (
     period,
     query,
     session,
+    variables,
     view.snapshot,
     view.loading,
     view.errorMessage,

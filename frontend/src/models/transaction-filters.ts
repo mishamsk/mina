@@ -604,13 +604,18 @@ const namePattern = /^\$\(([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\)$/;
 export const namedFilterVariable = (filter: string | undefined) =>
   filter && namePattern.exec(filter)?.[1];
 
-/** Whether any term takes its value from a name of the page. Only a read that names the page can answer such a filter. */
+/** The page variables that terms take their values from. Only a read that names the page can answer such a filter. */
+export const filterVariables = (
+  source: string | undefined,
+): readonly string[] =>
+  (tokenizeFilterExpression(source ?? "") ?? []).flatMap((token) => {
+    if (token.kind !== "word") return [];
+    const { rawValue = "" } = splitFilterTerm(token.text) ?? {};
+    return namePattern.exec(rawValue)?.[1]?.split(".", 1) ?? [];
+  });
+
 export const filterReadsNames = (source: string | undefined): boolean =>
-  (tokenizeFilterExpression(source ?? "") ?? []).some(
-    (token) =>
-      token.kind === "word" &&
-      namePattern.test(splitFilterTerm(token.text)?.rawValue ?? ""),
-  );
+  filterVariables(source).length > 0;
 
 const isEntityLiteral = (field: string, operator: string, rawValue: string) =>
   operator === ":" && idLiteralFields.has(field) && rawValue.startsWith("#");
