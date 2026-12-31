@@ -132,7 +132,7 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 
 - Format: locale-grouped number with explicit sign for signed contexts, e.g. `−1,234.56`, followed by a de-emphasized currency marker: the conventional currency symbol when the currency has one (e.g. `−1,234.56 $`, `−1,234.56 €`), otherwise the ISO code. Crypto currencies always use their code. Contexts locked to one known currency (an account register header, a single-currency form) may drop the marker.
 - Compact amounts put the symbol first, with one decimal and `k` or `M` and whole dollars under 1,000: `$12.3k`, `$1.2M`, `$412`, and `+$1.1k` or `−$800` in signed contexts.
-- Compact amounts appear in big numbers, on a chart's axis, value labels and amount legend, and in live text whose author asks for them. Tables and tooltips keep exact amounts.
+- Compact amounts appear in big numbers, on a chart's axis, value labels and amount legend, and in live text whose author asks for them. Tooltips keep exact amounts, and so do tables unless a column's author asks for compact ones.
 - A bar's value label drops the symbol, and the decimal from 10k up (`9.8k`, `36k`); the axis carries the unit.
 - Fiat renders with 2 decimals; crypto (`C::` prefix) renders up to 8 decimals with trailing zeros trimmed.
 - Never sum mixed currencies natively. Aggregations across currencies display the USD equivalent, visibly marked as approximate: `≈ 1,234.56 USD`. Records with no `amount_usd` are surfaced as "unconverted" in any aggregate that needs them.
@@ -308,10 +308,10 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - Every bar carries its value: above an upright bar and after a sideways one. A stack carries its total at its end and each segment's value where it has room, and a bar of shares labels each segment with its share.
 - An upright chart's value labels turn upright together when one would not fit level. They are left out only when bars are too close to hold them, and the tooltip then carries the values.
 - A series may be drawn lighter, as an estimate or a restatement of the series before it. It shares that series' color.
-- A single bar of shares replaces its legend with one entry per segment, showing the compact amount and the share.
+- A single sideways bar of shares replaces its legend with one entry per segment, showing the compact amount and the share.
 - A combined chart draws up to two line series over its bars on one scale, such as a forecast or a target against actual. Bar values sit inside the foot of each bar, and line values are in the tooltip.
 - A trend's value axis starts at a round value below its lowest point, so the lines' shape reads. Bars always start at zero.
-- A donut draws at most six slices, `Other` last, with the compact total in its middle and a legend listing every slice's amount and share.
+- A donut draws at most six slices, `Other` last when it folds rows into it, with the compact total in its middle and a legend listing every slice's amount and share.
 - A scatter draws one mark per row over two numeric axes, each with its title. A size column scales each mark, and a series column gives each series its own color and shape.
 - Bar, combined, scatter and trend charts with more than one series name them in a legend above the plot. An axis name that does not fit wraps onto a second line, and short names such as months thin out.
 - A group card is a titled card holding the widgets that name it, in the page's order. Its title sits where every widget's title sits.

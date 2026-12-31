@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- Full validation checks SQL configuration only, and a page read parses SQL only to tell which SQL widgets read a variable with a missing reference. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup. One read holds it once for all its queries, and each query has its own two-second cancellation timer.
+- Full validation checks SQL configuration only, and a page read parses SQL only to tell which widgets need a variable with a missing reference. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup. One read holds it once for all its queries, and each query has its own two-second cancellation timer.
 - [Report pages](../../../docs/report-pages.md) owns variables and names in SQL. One clock reading per block read supplies `today`, relative filter dates and the date fields of the answer.
 - A filter variable is parsed after every variable is decoded, with a resolver over the page's names, so declaration order does not matter, and again by each read that reaches it, so the filter parser alone applies the rules for literals to whatever a name holds by then. Where a filter term reads a value or list as entity paths or names, or as transaction or record IDs, what it holds is a saved reference placed at `variables[i].value` or `variables[i].values[j]`. It keeps the filters it comes from, because one value can be missing under `not` in one filter and not in another, and only widgets that need a filter show its notice. Whether a term under `not` then matches everything is a fact about all its references together, so `problems` decides it after checking them.
 - `dependencies` is the one order of variables: saves and previews run it over all of them, which checks every query variable and refuses a cycle, and a read runs it over what its block needs.
@@ -15,7 +15,7 @@
 - Live text is parsed here and in the browser by the same braces. The service checks each figure's name and format on save and never formats a value.
 - A big number's measure runs after its names are worked out, in the same snapshot. The store adds up; this package moves the window for a comparison and works out the change.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
-- The browser alone renders a figure. The service checks a format's name on save and its type on a read, once the query's columns are known.
+- The browser alone renders a figure. The service checks a format's name on save, and its type then for live text and on a read for a SQL widget, once the query's columns are known.
 - `arrange` is the one step between a query's rows and its display. It checks the shape and works out every total and share, so the browser computes none.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.

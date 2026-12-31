@@ -32,7 +32,7 @@ A page declares named variables once, and its filter variables and SQL read them
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
 | in a transaction list's `filter`, a filter over transactions | `$(name)` alone | `"filter": "$(trips)"` |
 | in a widget setting that takes only a page object | the bare id | `"filter": "home"` |
-| in a widget setting that takes a date | `$(name)` or `$(query.figure)` | `"to": "$(dates.cutoff)"` |
+| in the window of a [measure](#measures) | `$(name)` or `$(query.figure)` | `"to": "$(dates.cutoff)"` |
 
 - A query's list reads like any other list, `$(name)` in a filter and `$name` in SQL.
 - A text means different things in the two: on `account`, `category`, `tag` or `recurring_definition` in a filter it is a path that also matches everything under it, on `member` an exact name, and in SQL only the text.
@@ -125,7 +125,7 @@ A big number may take its value from a measure over one filter instead of a text
 | `compare` | optional `previous_year` |
 
 - The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `baseline` and the `change_percent`.
-- `matched` counts what the filter picks whatever its role, so transfers alone sum to zero with matches. A null `value` means that records count and none has a stored USD amount.
+- `matched` counts what the filter picks whatever its role, so transfers alone sum to zero with matches. A `count` is its `matched` and always has a null `value`; a null sum means that records count and none has a stored USD amount.
 - Its `state` is `missing` when a date of the window is missing, and `failed` when the filter or a date failed.
 
 ## Chart Displays
@@ -140,10 +140,10 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 | `scatter` | one mark for each row that has both `x` and `y`, in the columns its settings name | `x` and `y`, numeric; optional `size`, numeric, `series` and `name` |
 
 - A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one or a line.
-- The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded half-even to 8 decimals. A row that sums to zero has no shares.
+- The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
 - A donut of up to five rows keeps them as returned. With more, the server keeps the five largest in row order and adds up the rest, with any row the query names `Other`, in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
-- A scatter's axis takes its column's name as its title. It starts at zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
+- A scatter's axis takes its column's name as its title. It reaches zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
 - A result that does not fit its display, a negative value under `shares` or `donut` and a setting that names no such column fail the read with a message that starts `display:`.
 
 ## Dependency Order
@@ -161,7 +161,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 ## Reading a Block
 
-- A read is one block, a SQL widget or a widget with live text, with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
+- A read is one block, a SQL widget, a big number or a live Markdown block, with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.

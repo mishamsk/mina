@@ -137,7 +137,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Category, Tag, and Member drill-downs keep the dark route `PageHeader` as their only identity landmark, with no raised white identity card duplicating it; their content surfaces follow the owning design documents and standard data-surface treatments.
 - Markdown block: a white card with ink outline and pixel shadow holding 14px sans prose with oblique emphasis; headings sans SemiBold, sized by rank and never uppercased because the text is the household's own; inline code and code blocks in mono on `--band`; links underlined with the standard focus ring; table cells and quotes ruled with `--hairline`.
 - Divider: a 2px `--frame-muted` rule on the ground.
-- Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem; captions 12px sans muted, with live amounts, numbers, percents and dates in ink.
+- Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem, and smaller still where an exact amount needs it; captions 12px sans muted, with live amounts, numbers, percents and dates in ink.
 - Big number change line: 13px mono with a 16px pixel arrow, the percent SemiBold in ink and `vs a year earlier` muted.
 - Big number layout: from 28rem of card width the details sit right of the value behind a 1px `--hairline`. Inside a group card it is a flat `--band` tile.
 - A centered big number centers its label, value and lines, with no divider, and sits in the middle of a taller tile.
@@ -150,7 +150,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Lines over bars: 4px ink, dashed `8 4` then `2 8` with flat ends, and 4px dots outlined in ink and filled yellow-bright then white, as on the flow report's trend.
 - Donut: 176px across with a 60% hole, 2px card-colored gaps between slices and the total in 20px mono Bold; beside its legend from 28rem of card width and above it below.
 - Scatter marks: squares, diamonds and triangles by series, a 65% fill under a 1.5px outline of the same color, 9px across or 7 to 22px by size.
-- Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding.
+- Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding, except the padding of a big number's tile.
 - Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.
 - Input control: a white card with 12px padding like the period control. Label 12px mono SemiBold; fields are the standard 36px mono inputs; choices are xs outline buttons in their own case that fill ink while pressed.
 - An invalid input field takes a `--destructive` outline and a 12px destructive reason beneath it.
