@@ -50,7 +50,7 @@ type MeasureWindow struct {
 
 // MeasureFigures is a big number's measure as one read found it. Counts is what its filter picks, transactions or
 // records. The window is set in state value only, Baseline is the same window a year earlier when the widget compares,
-// and ChangePercent is nil when there is nothing to compare or to compare with.
+// and ChangePercent is nil when there is nothing to compare or to compare with, or the percent is out of range.
 type MeasureFigures struct {
 	Measure       Measure
 	Counts        string
@@ -183,14 +183,14 @@ func (m measure) work(ctx context.Context, snapshot SQLSnapshot, read resolved) 
 		return figures, err
 	}
 	current, baseline := m.compared(*figures.Window), m.compared(*figures.Baseline)
-	if current != nil && baseline != nil && !baseline.IsZero() {
-		var change values.Decimal
-		if change, err = current.Sub(*baseline); err == nil {
-			change, err = change.PercentOf(baseline.Abs())
-			figures.ChangePercent = &change
+	if current != nil && baseline != nil {
+		if difference, err := current.Sub(*baseline); err == nil {
+			if change, err := difference.PercentOf(baseline.Abs()); err == nil {
+				figures.ChangePercent = &change
+			}
 		}
 	}
-	return figures, err
+	return figures, nil
 }
 
 // in is the date an end holds, nil when the figure it reads is missing.

@@ -2122,7 +2122,7 @@ export type WidgetMeasure = {
     unconverted?: number;
     baseline?: WidgetMeasureBaseline;
     /**
-     * The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side and when the baseline is zero.
+     * The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side, when the baseline is zero and when the percent does not fit DECIMAL(18,8).
      */
     change_percent: string | null;
 };

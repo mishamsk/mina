@@ -103,7 +103,7 @@ func TestMeasuresFollowWhatTheFilterPicks(t *testing.T) {
 func TestMeasuresCompareWithAYearEarlier(t *testing.T) {
 	client := newSharedClient(t)
 	f := newSemanticFixture(t, client)
-	for date, amount := range map[string]string{"2023-02-28": "5", "2024-02-29": "7", "2025-06-30": "40", "2026-06-01": "20", "2026-06-30": "30"} {
+	for date, amount := range map[string]string{"2022-02-28": "0.00000001", "2023-02-28": "5", "2024-02-29": "7", "2025-06-30": "40", "2026-06-01": "20", "2026-06-30": "30"} {
 		createOverviewTransaction(t, client, date, balanceRecord(f.checking.AccountId, "USD", negate(amount)), record(f.supermarket.AccountId, f.groceries.CategoryId, "USD", amount))
 	}
 	createOverviewTransaction(t, client, "2025-06-20", balanceRecord(f.cashEUR.AccountId, "EUR", "-25"), record(f.supermarket.AccountId, f.groceries.CategoryId, "EUR", "25"))
@@ -118,6 +118,7 @@ func TestMeasuresCompareWithAYearEarlier(t *testing.T) {
 		{"count", measureOf("count", "$(start)", "$(dates.cut)") + compare, "null of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: null of 2, 0 unconverted, 0.00000000%"},
 		{"leap day", measureOf("net_spend", "2024-02-29", "2024-02-29") + compare, "7.00000000 of 1 transactions, 0 unconverted; 2023-02-28 to 2023-02-28: 5.00000000 of 1, 0 unconverted, 40.00000000%"},
 		{"zero baseline", measureOf("net_spend", "2025-06-01", "2025-06-30") + compare, "40.00000000 of 2 transactions, 1 unconverted; 2024-06-01 to 2024-06-30: 0.00000000 of 0, 0 unconverted, null%"},
+		{"change out of range", measureOf("net_spend", "2023-02-28", "2023-02-28") + compare, "5.00000000 of 1 transactions, 0 unconverted; 2022-02-28 to 2022-02-28: 0.00000001 of 1, 0 unconverted, null%"},
 		{"beside a value", measureOf("net_spend", "$(start)", "$(dates.cut)") + `,"value":"1"`, "50.00000000 of 2 transactions, 0 unconverted"},
 		{"missing date", measureOf("net_spend", "$(start)", "$(dates.gone)"), "missing"},
 		{"failed date", measureOf("net_spend", "$(broken.day)", "$(today)"), "failed"},

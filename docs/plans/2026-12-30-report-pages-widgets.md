@@ -123,7 +123,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `value` | the sum as a decimal string; null for `count`, and when records count but none has a stored USD amount |
 | `unconverted` | how many records the sum left out |
 | `baseline` | with `compare`: `from`, `to`, `matched`, `unconverted` and `value` of the window a year earlier |
-| `change_percent` | the signed percent against the baseline; null when either side is null or the baseline is zero |
+| `change_percent` | the signed percent against the baseline; null when either side is null, the baseline is zero or the percent is out of range |
 
 ### Marker states
 

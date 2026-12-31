@@ -6627,7 +6627,7 @@ type WidgetMeasure struct {
 	// Baseline The same window a year earlier. Only with `compare`.
 	Baseline *WidgetMeasureBaseline `json:"baseline,omitempty"`
 
-	// ChangePercent The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side and when the baseline is zero.
+	// ChangePercent The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side, when the baseline is zero and when the percent does not fit DECIMAL(18,8).
 	ChangePercent *string `json:"change_percent"`
 
 	// Counts What its filter picks.
