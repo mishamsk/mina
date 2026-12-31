@@ -119,7 +119,8 @@ var (
 )
 
 // reportColumns names a query's columns and lists them as a SELECT of the types a result carries: averages and long
-// decimals rounded to 8 places, and whatever has no type of its own as DuckDB's text.
+// decimals rounded to 8 places, and whatever has no type of its own as DuckDB's text. A number that its type cannot hold,
+// such as the infinity of a division by zero, is NULL.
 func reportColumns(ctx context.Context, conn sqlQueryer, query string, args []any) ([]pages.SQLColumn, string, error) {
 	rows, err := conn.QueryContext(ctx, "SELECT column_name, column_type FROM (DESCRIBE "+query+")", args...)
 	if err != nil {
@@ -147,7 +148,7 @@ func reportColumns(ctx context.Context, conn sqlQueryer, query string, args []an
 			kind, target = "instant", typ
 		}
 		columns = append(columns, pages.SQLColumn{Name: name, Type: kind})
-		selected = append(selected, fmt.Sprintf("CAST(#%d AS %s)", len(columns), target))
+		selected = append(selected, fmt.Sprintf("TRY_CAST(#%d AS %s)", len(columns), target))
 	}
 	return columns, strings.Join(selected, ", "), rows.Err()
 }

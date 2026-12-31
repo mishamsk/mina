@@ -59,7 +59,7 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 ## Functions and Results
 
 - Any DuckDB function works, `median(x)` and `quantile_cont(x, q)` among them, except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. `FROM` takes no file, web address or other database either.
-- Results show at most 8 decimals, rounded. A number that does not fit `DECIMAL(18,8)`, or 64 bits when whole, fails the query.
+- Results show at most 8 decimals, rounded. A result that cannot be shown, as a division by zero or a number beyond `DECIMAL(18,8)`, or 64 bits when whole, reads as no value.
 - A timestamp without a zone, as `date_trunc` returns, shows as a date when no row has a time of day. A type without its own display, such as a list, shows as text.
 
 ## Filter Tables
