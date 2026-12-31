@@ -464,7 +464,7 @@
           "Other travel": "usd",
           "Tokyo": "usd"
         },
-        "query": "WITH spent AS ( SELECT CASE WHEN list_contains(r.tags, 'Trips:Vacation:Lisbon' || d.year) THEN 'Lisbon' WHEN list_contains(r.tags, 'Trips:Vacation:Tokyo' || d.year) THEN 'Tokyo' WHEN lower(r.memo) LIKE '%beach house%' THEN 'Beach house' ELSE 'Other' END AS trip, r.net_spend FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.year_start AND d.cutoff ) SELECT 'Travel' AS \"Area\", coalesce(sum(CASE WHEN trip = 'Lisbon' THEN net_spend END), 0) AS \"Lisbon\", coalesce(sum(CASE WHEN trip = 'Tokyo' THEN net_spend END), 0) AS \"Tokyo\", coalesce(sum(CASE WHEN trip = 'Beach house' THEN net_spend END), 0) AS \"Beach house\", coalesce(sum(CASE WHEN trip = 'Other' THEN net_spend END), 0) AS \"Other travel\" FROM spent"
+        "query": "WITH spent AS ( SELECT CASE WHEN array_to_string(r.tags, ' ') LIKE '%Trips:Vacation:Lisbon%' THEN 'Lisbon' WHEN array_to_string(r.tags, ' ') LIKE '%Trips:Vacation:Tokyo%' THEN 'Tokyo' WHEN lower(r.memo) LIKE '%beach house%' THEN 'Beach house' ELSE 'Other' END AS trip, r.net_spend FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.year_start AND d.cutoff ) SELECT 'Travel' AS \"Area\", coalesce(sum(CASE WHEN trip = 'Lisbon' THEN net_spend END), 0) AS \"Lisbon\", coalesce(sum(CASE WHEN trip = 'Tokyo' THEN net_spend END), 0) AS \"Tokyo\", coalesce(sum(CASE WHEN trip = 'Beach house' THEN net_spend END), 0) AS \"Beach house\", coalesce(sum(CASE WHEN trip = 'Other' THEN net_spend END), 0) AS \"Other travel\" FROM spent"
       },
       "group": "travel_places",
       "id": "travel_shares",
