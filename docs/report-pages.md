@@ -82,7 +82,7 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 
 ## Dependency Order
 
-- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter is never run alone: it is part of each query that reads it.
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries that need it share its table.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 
 | A variable is | When | Then |

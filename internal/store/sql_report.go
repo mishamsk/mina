@@ -111,6 +111,7 @@ func reportError(q string, err error) error {
 var (
 	integerType = regexp.MustCompile(`^U?(TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT)$`)
 	decimalType = regexp.MustCompile(`^(DECIMAL\(\d+,\d+\)|DOUBLE|FLOAT)$`)
+	dateType    = regexp.MustCompile(`^(DATE|TIMESTAMP(_S|_MS|_NS)?)$`)
 )
 
 // reportColumns names a query's columns and lists them as a SELECT of the types a result carries: averages and long
@@ -136,7 +137,7 @@ func reportColumns(ctx context.Context, conn sqlQueryer, query string, args []an
 			kind, target = "integer", "BIGINT"
 		case decimalType.MatchString(typ):
 			kind, target = "decimal", "DECIMAL(18,8)"
-		case typ == "DATE", typ == "TIMESTAMP":
+		case dateType.MatchString(typ):
 			kind, target = "date", typ
 		case typ == "TIMESTAMP WITH TIME ZONE":
 			kind, target = "instant", typ
@@ -200,7 +201,7 @@ func convertColumn(result *pages.SQLResult, index int) error {
 			case "date":
 				row[index] = values.CivilDateFromTime(v)
 			case "text":
-				row[index] = v.Format("2006-01-02 15:04:05.999999")
+				row[index] = v.Format("2006-01-02 15:04:05.999999999")
 			default:
 				row[index] = v
 			}

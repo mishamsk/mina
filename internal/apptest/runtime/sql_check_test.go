@@ -110,6 +110,7 @@ func TestPageSQLShowsEveryResultType(t *testing.T) {
 	for _, tc := range []struct{ query, types, want string }{
 		{"SELECT 2 / 3, avg(x), quantile_cont(x, 1.0 / 3), sum(x) * 0.123456789, sum(x) FROM range(1, 5) t(x)", "decimal decimal decimal decimal integer", "0.66666667 2.50000000 2.00000000 1.23456789 10"},
 		{"SELECT date_trunc('month', DATE '2026-05-31'), DATE '2026-05-31' + INTERVAL 1 DAY, DATE '2026-05-31' + INTERVAL 90 MINUTE", "date date text", "2026-05-01 2026-06-01 2026-05-31 01:30:00"},
+		{"SELECT '2026-05-31'::TIMESTAMP_S, '2026-05-31'::TIMESTAMP_MS, '2026-05-31 01:30:00'::TIMESTAMP_NS", "date date text", "2026-05-31 2026-05-31 2026-05-31 01:30:00"},
 		{"SELECT ['Rent', 'Power'], '{\"b\": 1}'::JSON, INTERVAL 1 MONTH, 7::UTINYINT", "text text text integer", `[Rent, Power] {"b": 1} 1 month 7`},
 	} {
 		response := previewSQL(t, client, tc.query)
