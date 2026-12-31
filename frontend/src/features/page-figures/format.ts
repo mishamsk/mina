@@ -36,6 +36,10 @@ const exactAmount = (value: string, positiveSign = false): string =>
 const signed = (rounded: number, text: string, plus = false): string =>
   rounded < 0 ? `−${text}` : plus && rounded > 0 ? `+${text}` : text;
 
+/** The nearest whole number, with a half going away from zero on either side of it. */
+const nearest = (value: number): number =>
+  Math.sign(value) * Math.round(Math.abs(value));
+
 const units = [
   { size: 1, suffix: "" },
   { size: 1000, suffix: "k" },
@@ -70,23 +74,16 @@ const compact = (absolute: number, tight = false): string => {
 
 /** `$18.4k`, `$1.2M`, `$412`, `−$800`. A value that rounds to zero takes no sign. */
 const compactAmount = (value: number, plus = false): string =>
-  signed(Math.round(value), `$${compact(Math.abs(value))}`, plus);
+  signed(nearest(value), `$${compact(Math.abs(value))}`, plus);
 
 const percent = (value: number): string => {
-  const rounded = Math.round(Math.abs(value));
-  return signed(
-    value < 0 ? -rounded : rounded,
-    `${wholeNumbers.format(rounded)}%`,
-  );
+  const rounded = nearest(value);
+  return signed(rounded, `${wholeNumbers.format(Math.abs(rounded))}%`);
 };
 
 const signedPercent = (value: number): string => {
-  const rounded = Math.round(Math.abs(value) * 10);
-  return signed(
-    value < 0 ? -rounded : rounded,
-    `${tenths.format(rounded / 10)}%`,
-    true,
-  );
+  const rounded = nearest(value * 10);
+  return signed(rounded, `${tenths.format(Math.abs(rounded) / 10)}%`, true);
 };
 
 /**
@@ -169,7 +166,7 @@ export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
         compact: (value) => compactAmount(value, plus),
         exact: (value) => exactAmount(value, plus),
         label: (value) =>
-          signed(Math.round(value), compact(Math.abs(value), true)),
+          signed(nearest(value), compact(Math.abs(value), true)),
       };
     }
     case "pct":

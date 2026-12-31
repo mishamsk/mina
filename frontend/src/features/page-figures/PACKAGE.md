@@ -8,9 +8,9 @@
 
 - [Report pages](../../../../docs/report-pages.md#formats) owns the formats. The server returns exact figures as text and checks a format against its type, so a format that does not take the type is ignored here: a kept snapshot may meet a newer configuration.
 - A compact figure is rounded before its unit is picked. Exact amounts come from the ledger feature and dates from `utils/date`, so a page and the rest of Mina word them alike.
-- A figure without a format reads grouped in a table or chart and an integer reads as plain digits in text, where it may be a year.
-- The server names a figure by what stands between its braces, and the browser finds it by that text. A figure the answer lacks is loading while a read runs and `unavailable` otherwise, so an edited page never shows a stale or empty figure.
-- `FiguresFrame` reads the figures of one widget and draws its error, its card and one line for each failed variable. The text shows before its figures do.
+- Without a format a decimal reads grouped. An integer reads as plain digits in live text, on a scatter and as a bar's name, where it may be a year, and grouped in a table and as a chart's series.
+- The server names a figure by what stands between its braces, and the browser finds it by that text. A figure the last answer lacks is loading while a read runs and `unavailable` otherwise, also when the first read failed. One it holds stays through a refresh and after a failed one.
+- `FiguresFrame` reads the figures of one widget and draws its error, its card and one line for each failed variable. The text shows before its figures do, except a big number's value. Its unbroken figures get smaller by arithmetic until they fit the card.
 - The server works out a measure, its baseline and its change. This feature words them and decides between a value and a marker: a count has no `value`, and a null `value` of any other measure reads `no value`.
 
 ## Boundaries

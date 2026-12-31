@@ -163,7 +163,7 @@ export const InputControlWidget = ({
                     size="xs"
                     variant="outline"
                     aria-pressed={choice === input.value}
-                    className="aria-pressed:bg-primary aria-pressed:text-primary-foreground normal-case"
+                    className="aria-pressed:bg-primary aria-pressed:text-primary-foreground h-auto min-h-6 max-w-full shrink text-left wrap-anywhere whitespace-normal normal-case"
                     onClick={() => input.set(choice)}
                   >
                     {reading(choice)}

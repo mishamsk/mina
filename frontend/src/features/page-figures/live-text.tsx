@@ -16,11 +16,16 @@ export const FiguresContext = createContext<{
   readonly measure?: WidgetMeasure;
 }>({ figures: new Map(), loading: true });
 
+/** The size of a mono text, 0.6em a character, that fits its card's width and is no larger than the text around it. */
+const fittingSize = (text: string) => ({
+  fontSize: `min(1em, ${(100 / (0.6 * text.length)).toFixed(2)}cqi)`,
+});
+
 const LiveFigure = ({
-  largeMarker,
+  large,
   text,
 }: {
-  readonly largeMarker: boolean;
+  readonly large: boolean;
   readonly text: string;
 }) => {
   const { figures, loading } = useContext(FiguresContext);
@@ -31,7 +36,7 @@ const LiveFigure = ({
   if (figure?.state !== "value" || figure.value === undefined) {
     return (
       <FigureMarker
-        large={largeMarker}
+        large={large}
         state={figure?.state === "missing" ? "missing" : "failed"}
       />
     );
@@ -41,27 +46,28 @@ const LiveFigure = ({
   return figure.type === "text" ? (
     words
   ) : (
-    <span className="live-figure">{words}</span>
+    <span
+      className="live-figure"
+      style={large ? fittingSize(words) : undefined}
+    >
+      {words}
+    </span>
   );
 };
 
-/** Text with each figure it quotes in its place. A value is only ever drawn as text. */
+/** Text with each figure it quotes in its place, drawn only ever as text. A big number's value is `large`. */
 export const LiveText = ({
-  largeMarker = false,
+  large = false,
   text,
 }: {
-  readonly largeMarker?: boolean;
+  readonly large?: boolean;
   readonly text: string;
 }) =>
   // Splitting by a pattern with one group puts what it caught at every odd place.
   text
     .split(quoted)
     .map((part, index) =>
-      index % 2 ? (
-        <LiveFigure key={index} largeMarker={largeMarker} text={part} />
-      ) : (
-        part
-      ),
+      index % 2 ? <LiveFigure key={index} large={large} text={part} /> : part,
     );
 
 /** Whether some figure of the text has not been read yet. */

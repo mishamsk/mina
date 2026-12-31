@@ -5,6 +5,7 @@ import type { WidgetMeasure, WidgetMeasureBaseline } from "@/api";
 import { Tooltip } from "@/components/tooltip";
 import { UnconvertedDisclosure } from "@/components/unconverted-disclosure";
 import { formatDecimalAmount } from "@/features/ledger";
+import { cn } from "@/lib/utils";
 import { formatCivilDateRange } from "@/utils/date";
 
 import { formatFigure, numberText } from "./format";
@@ -49,7 +50,12 @@ export const MeasureValue = ({
   readonly measure: WidgetMeasure;
 }) => (
   <Explained text={windowText(measure, measure)}>
-    <span className={measure.matched ? undefined : "text-muted-foreground"}>
+    <span
+      className={cn(
+        "whitespace-nowrap",
+        !measure.matched && "text-muted-foreground",
+      )}
+    >
       {measure.measure === "count"
         ? numberText(String(measure.matched))
         : formatFigure(measure.value ?? "", "decimal", "usd_compact")}

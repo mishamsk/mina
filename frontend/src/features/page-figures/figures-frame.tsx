@@ -71,10 +71,10 @@ export const FiguresFrame = ({
   const read = useMemo(
     () => ({
       figures,
-      loading: loading || snapshot === undefined,
+      loading: loading || (snapshot === undefined && !errorMessage),
       measure: snapshot?.measure,
     }),
-    [figures, loading, snapshot],
+    [errorMessage, figures, loading, snapshot],
   );
   return (
     <WidgetFrame

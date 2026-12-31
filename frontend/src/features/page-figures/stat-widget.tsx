@@ -25,8 +25,8 @@ const Value = ({
   ) : (
     <p
       className={cn(
-        "font-mono text-4xl/[1.1] font-bold tracking-[-0.01em] whitespace-nowrap tabular-nums @max-[15rem]:text-[28px]/[1.1]",
-        "[&_.live-figure]:[font-size:inherit] [&_.live-figure]:[font-weight:inherit]",
+        "font-mono text-4xl/[1.1] font-bold tracking-[-0.01em] wrap-break-word tabular-nums @max-[15rem]:text-[28px]/[1.1]",
+        "[&_.live-figure]:[font-weight:inherit]",
         grouped ? "paper:text-[26px]/[1.1]" : "paper:text-[30px]/[1.1]",
       )}
     >
@@ -42,20 +42,17 @@ const TextValue = ({
   readonly text: string;
 }) => (
   <Value grouped={grouped} pending={useFiguresPending(text)}>
-    <LiveText largeMarker text={text} />
+    <LiveText large text={text} />
   </Value>
 );
 
 const LineSkeleton = () => <Skeleton className="h-[18px] w-52 max-w-full" />;
 
-const Caption = ({ text }: { readonly text: string }) =>
-  useFiguresPending(text) ? (
-    <LineSkeleton />
-  ) : (
-    <p className="text-muted-foreground [&_.live-figure]:text-foreground text-xs/normal wrap-anywhere">
-      <LiveText text={text} />
-    </p>
-  );
+const Caption = ({ text }: { readonly text: string }) => (
+  <p className="text-muted-foreground [&_.live-figure]:text-foreground text-xs/normal wrap-anywhere">
+    <LiveText text={text} />
+  </p>
+);
 
 /** The value and its details, which with room sit beside it behind a rule unless they are centered. */
 const Body = ({
@@ -75,7 +72,15 @@ const Body = ({
         : "paper:@md:gap-x-5 @md:flex-row @md:items-center @md:gap-7",
     )}
   >
-    {value}
+    {/* Beside details a text may take two thirds of the row, and an unbroken figure the width it needs. */}
+    <div
+      className={cn(
+        "max-w-full",
+        !centered && lines.length && "@md:max-w-2/3 @md:min-w-min @md:shrink-0",
+      )}
+    >
+      {value}
+    </div>
     {lines.length ? (
       <div
         className={cn(
