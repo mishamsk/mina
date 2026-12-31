@@ -23,7 +23,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
     loading,
     reload,
     snapshot: result,
-  } = usePageBlock("sql", pageRead, widgetId, config);
+  } = usePageBlock("sql", pageRead, widgetId);
   return (
     <WidgetFrame
       ref={focusTarget}

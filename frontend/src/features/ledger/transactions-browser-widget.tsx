@@ -35,7 +35,7 @@ import {
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
 import {
-  useFilterNamesChange,
+  useFilterInputsChange,
   useTransactionListUrl,
 } from "./use-transaction-list-url";
 
@@ -80,7 +80,7 @@ export const TransactionsBrowserWidget = ({
     browser.errorMessage ?? browser.refreshErrorMessage,
   );
   const actions = operations(browser);
-  useFilterNamesChange(list, actions);
+  useFilterInputsChange(list, actions);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     bound.destination,

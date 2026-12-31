@@ -195,5 +195,6 @@ export {
   useWidgetResourceView,
   useWidgetsStore,
   widgetResourceNeedsLoad,
+  widgetStateIds,
   widgetStateKey,
 } from "./widgets";

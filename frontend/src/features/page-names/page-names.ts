@@ -90,11 +90,9 @@ export const namesRead = (
     new Set(ids.flatMap((id) => [id, ...(names.reads?.variables[id] ?? [])])),
   );
 
-/** The same for what one widget reads. */
-export const widgetNamesRead = (
-  names: PageNames,
-  widgetId: string,
-): NamesRead => only(names, new Set(names.reads?.widgets[widgetId]));
+/** The session inputs that one widget reads. */
+export const widgetInputs = (names: PageNames, widgetId: string): string[] =>
+  only(names, new Set(names.reads?.widgets[widgetId])).inputs;
 
 /** The page's filter variable with an ID, undefined for any other ID. */
 export const filterVariable = (

@@ -44,11 +44,10 @@ const FailureLine = ({
 export const FiguresFrame = ({
   children,
   className,
-  config,
   padding,
   pageRead,
   widgetId,
-}: Omit<WidgetProps<unknown>, "scope"> & {
+}: Pick<WidgetProps<unknown>, "pageRead" | "widgetId"> & {
   readonly children: ReactNode;
   readonly className?: string;
   readonly padding: string;
@@ -58,7 +57,6 @@ export const FiguresFrame = ({
     "figures",
     pageRead,
     widgetId,
-    config,
   );
   const figures = useMemo(
     () => new Map(snapshot?.figures.map((figure) => [figure.text, figure])),

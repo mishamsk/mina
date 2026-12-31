@@ -87,12 +87,6 @@ const sameEntity = (
 ): boolean =>
   JSON.stringify(entityKey(left)) === JSON.stringify(entityKey(right));
 
-/** What a report is defined by: its configuration and the variables its filter reads. */
-const definitionKey = (
-  config: HouseholdFlowReportQuery,
-  variables: NamesRead["variables"] | undefined,
-): string => JSON.stringify([queryEntries(config), variables ?? null]);
-
 /** The widget's request: its whole configuration overlaid by what its controls changed. */
 export const householdFlowWidgetQuery = (
   config: HouseholdFlowReportQuery,
@@ -308,8 +302,7 @@ export const useHouseholdFlowWidget = (
     stored &&
     stored.period === period &&
     sameEntity(stored.entity, entity) &&
-    definitionKey(stored.config, stored.variables) ===
-      definitionKey(config, page?.variables)
+    householdFlowRequestKey(stored.config) === householdFlowRequestKey(config)
       ? stored
       : undefined;
   const query = requestFor(config, session, window);
@@ -317,7 +310,6 @@ export const useHouseholdFlowWidget = (
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
-  const variables = page?.variables;
   const inputs = page && JSON.stringify(page.inputs);
   const select = (request: HouseholdFlowReportQuery) => {
     if (
@@ -330,7 +322,6 @@ export const useHouseholdFlowWidget = (
     setHouseholdFlowWidgetSession(widgetKey, {
       pageRead,
       config,
-      variables,
       entity,
       period,
       request,
@@ -346,7 +337,6 @@ export const useHouseholdFlowWidget = (
     const current = {
       pageRead,
       config,
-      variables,
       entity,
       period,
       request: query,
@@ -391,7 +381,6 @@ export const useHouseholdFlowWidget = (
     period,
     query,
     session,
-    variables,
     view.snapshot,
     view.loading,
     view.errorMessage,

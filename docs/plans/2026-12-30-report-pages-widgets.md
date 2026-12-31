@@ -103,7 +103,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 - The figures read serves a big number and a live Markdown block. Any other widget answers 404.
 - It answers 200 even when a variable failed: each figure carries its own state, and the rest of the block still reads.
 - On every other read a failed variable is the 400 the SQL read gives today, starting `variables[i].<field>:`.
-- A block that reads names reads again when the page's variables or session inputs change. Figures also read again when the server's date ends, as SQL reports do.
+- A block that reads names reads again when a session input it reads changes. Figures also read again when the server's date ends, as SQL reports do.
 
 | Figures answer | Holds |
 | --- | --- |

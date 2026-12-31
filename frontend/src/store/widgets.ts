@@ -20,7 +20,6 @@ import type {
   HouseholdFlowReportQuery,
   Member,
   PageDefinition,
-  PageVariable,
   PageWidget,
   PeriodControlWidgetConfig,
   RecurringDefinition,
@@ -122,12 +121,10 @@ export interface WidgetResource<TSnapshot> {
   readonly snapshot: TSnapshot | undefined;
 }
 
-/** Flow report session state for one page widget: its definition, its entity and the person's control changes. */
+/** Flow report session state for one page widget: its configuration, its entity and the person's control changes. */
 export interface HouseholdFlowWidgetSession {
   readonly pageRead: PageRead;
-  /** The configuration and the variables its filter reads. A report defined another way starts a new session. */
   readonly config: HouseholdFlowReportQuery;
-  readonly variables?: readonly PageVariable[];
   readonly period?: string;
   readonly entity?: ResolvedScope;
   /** The last request, including a pending or failed selection, and the result on screen with its own request. */
@@ -217,6 +214,9 @@ export const widgetStateKey = (
   { page_id, view }: PageRead,
   widgetId: string,
 ): string => JSON.stringify({ page_id, view, widgetId });
+
+export const widgetStateIds = (key: string) =>
+  JSON.parse(key) as PageRead & { widgetId: string };
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
 

@@ -42,14 +42,6 @@ const filterParams = (filters: TransactionFilters) =>
     resetPage: false,
   }).toString();
 
-/** What a filter says: the expression of the page's filter it names, or its own. */
-const filterExpression = (
-  variables: PageNames["variables"],
-  filterText: string | undefined,
-) =>
-  filterVariable(variables, namedFilterVariable(filterText))?.expression ??
-  filterText;
-
 /**
  * The same bare list keys and operations drive both address and session controls. A configured filter that names one of
  * the page's filters stays that name in them, so the list follows the variable until someone edits the filter.
@@ -91,14 +83,17 @@ export const useTransactionListUrl = (
   const readFilters = useCallback(
     (source: URLSearchParams): TransactionFilters => {
       const written = readTransactionFiltersFromSearchParams(source);
-      const filterText = filterExpression(variables, written.filterText);
-      return filterText === written.filterText
-        ? written
-        : normalizeTransactionFilters({
+      const named = filterVariable(
+        variables,
+        namedFilterVariable(written.filterText),
+      );
+      return named
+        ? normalizeTransactionFilters({
             classes: written.classes,
-            filterText,
+            filterText: named.expression,
             search: written.search,
-          });
+          })
+        : written;
     },
     [variables],
   );
@@ -180,7 +175,7 @@ export const useTransactionListUrl = (
         if (canChange() && readTransactionPageFromSearchParams(next).page !== 1)
           write(next, "resetPage");
       },
-      /** Applies the filter again once what it names has changed. */
+      /** Applies the filter again once an input it reads has changed. */
       reapplyFilter: () => onChange(currentFilters()),
       /** Drops every list parameter, so the table starts again from its configuration. */
       reset: () => {
@@ -220,19 +215,13 @@ export const useTransactionListUrl = (
       },
     };
   };
-  /** What the filter as written asks for under the names: its expression and all that one reads. */
-  const asks = (under: PageNames) => {
-    const expression = filterExpression(
-      under.variables,
-      list.get("filter") ?? undefined,
+  /** The session inputs that the filter reads, as they are under the names. */
+  const inputsRead = (under: PageNames) =>
+    JSON.stringify(
+      namesRead(under, filterVariables(filters.filterText)).inputs,
     );
-    return JSON.stringify([
-      expression,
-      namesRead(under, filterVariables(expression)),
-    ]);
-  };
   return {
-    asks,
+    inputsRead,
     names,
     operations,
     filters,
@@ -249,14 +238,14 @@ export const useTransactionListUrl = (
 type TransactionList = ReturnType<typeof useTransactionListUrl>;
 export type TransactionListActions = ReturnType<TransactionList["operations"]>;
 
-/** A change of an input or a variable is a change of the filter that reads it, and goes the way of an edited one. */
-export const useFilterNamesChange = (
-  { asks, names }: TransactionList,
+/** A changed session input is a change of the filter that reads it, and goes the way of an edited one. */
+export const useFilterInputsChange = (
+  { inputsRead, names }: TransactionList,
   actions: TransactionListActions,
 ) => {
   const seen = useRef(names);
   useLayoutEffect(() => {
-    if (asks(seen.current) !== asks(names)) {
+    if (inputsRead(seen.current) !== inputsRead(names)) {
       if (!actions.canChange()) return;
       actions.reapplyFilter();
     }

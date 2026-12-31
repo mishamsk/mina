@@ -10,5 +10,5 @@ export {
   usePageInput,
   usePageNames,
   useVariableFailure,
-  widgetNamesRead,
+  widgetInputs,
 } from "./page-names";

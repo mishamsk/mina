@@ -22,7 +22,7 @@ import {
 } from "./transaction-browser-toolbar";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
 import {
-  useFilterNamesChange,
+  useFilterInputsChange,
   useTransactionListUrl,
 } from "./use-transaction-list-url";
 
@@ -52,7 +52,7 @@ export const BrowseTransactionsWidget = ({
   const filterBar = useContext(NamesControlsContext);
   const { filters, position } = list;
   const actions = list.operations();
-  useFilterNamesChange(list, actions);
+  useFilterInputsChange(list, actions);
   const binding = usePeriodWindow(pageRead);
   const { period, window, waiting } = binding;
   const range = window && initiatedRange(window);
