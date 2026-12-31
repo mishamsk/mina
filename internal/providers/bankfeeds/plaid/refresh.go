@@ -51,6 +51,7 @@ func newClient(opts Options) *client.Client {
 }
 
 // Refresh asks Plaid about each connection in turn. A failure stays with its connection and does not stop the others.
+// Once ctx is done it stops, and the connections it has no answer for keep what they had.
 func (p *Provider) Refresh(ctx context.Context) {
 	for _, stored := range p.connections {
 		p.mu.Lock()
@@ -58,6 +59,9 @@ func (p *Provider) Refresh(ctx context.Context) {
 		p.mu.Unlock()
 
 		p.observe(ctx, stored.AccessToken, &seen)
+		if ctx.Err() != nil {
+			return
+		}
 
 		p.mu.Lock()
 		p.observed[stored.Handle] = seen
