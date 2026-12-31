@@ -369,13 +369,13 @@ The page, `custom_household_spending`, titled `Household spending`, is the mocku
 
 Each pair of charts sits in a group card because a page puts every run of adjacent narrow and wide widgets into one wrapping row.
 
-- [ ] The page uses a filter over records with tag, category and memo terms; a list used as an exclusion; record ids picked through a list query; a filter over transactions feeding a list query feeding a filter over records, summed with `amount`; `median` and `cpi`; big numbers fed by measures and by text; and live sentences.
-- [ ] The committed page holds no date. Only its `dates` query reads `$today`; no other variable, query, filter, window or sentence reads `today`, and every title, label and comparison derives from the cutoff in `dates`. The page uses only what page SQL admits; a function it lacks is a question for the PR owner.
-- [ ] Run without a date and pinned to an early January date, the page reads sensibly and prints four sheets.
-- [ ] The print acceptance in [Print](#print) passes, and the report's screenshots and four printed sheets are captured from a pinned run.
-- [ ] `docs/report-pages.md` links to the example page and `PROJECT_STATE.md` is current.
-- [ ] This task changes no application code: run `just pre-commit` and the recipe itself.
-- [ ] Commit as `chore(demo): household spending report page on demo data`.
+- [x] The page uses a filter over records with tag, category and memo terms; a list used as an exclusion; record ids picked through a list query; a filter over transactions feeding a list query feeding a filter over records, summed with `amount`; `median` and `cpi`; big numbers fed by measures and by text; and live sentences.
+- [x] The committed page holds no date. Only its `dates` query reads `$today`; no other variable, query, filter, window or sentence reads `today`, and every title, label and comparison derives from the cutoff in `dates`. The page uses only what page SQL admits; a function it lacks is a question for the PR owner.
+- [x] Run without a date and pinned to an early January date, the page reads sensibly and prints four sheets.
+- [x] The print acceptance in [Print](#print) passes, and the report's screenshots and four printed sheets are captured from a pinned run.
+- [x] `docs/report-pages.md` links to the example page and `PROJECT_STATE.md` is current.
+- [x] This task changes no application code: run `just pre-commit` and the recipe itself.
+- [x] Commit as `chore(demo): household spending report page on demo data`.
 
 ### Task 10: Flow reports over a record filter
 

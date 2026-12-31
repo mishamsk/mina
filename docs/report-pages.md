@@ -2,6 +2,8 @@
 
 A page declares named variables once, and its filter variables and SQL read them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
 
+[`scripts/report-demo/page.json`](../scripts/report-demo/page.json) is a whole report written this way: a household's year on four printed sheets, with every date worked out from `today`. `just report-demo` serves it on demo data.
+
 ## Variables
 
 - A page definition may hold `variables`, an array. Every variable has an `id`, a `kind` and a `label` for people.
