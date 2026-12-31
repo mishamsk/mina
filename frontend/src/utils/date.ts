@@ -61,6 +61,7 @@ const fullDate = civilFormat({
   year: "numeric",
 });
 const monthYear = civilFormat({ month: "short", year: "numeric" });
+const monthName = civilFormat({ month: "short" });
 
 /** `Oct 31` in the current year and `Oct 31, 2025` in any other. */
 export const formatLocalCivilDate = (value: string): string => {
@@ -83,6 +84,10 @@ export const formatCivilDateRange = (from: string, to: string): string =>
 /** `Sep 2026`. */
 export const formatCivilMonth = (value: string): string =>
   monthYear.format(new Date(value.slice(0, 10)));
+
+/** `Sep`. */
+export const formatCivilMonthName = (value: string): string =>
+  monthName.format(new Date(value.slice(0, 10)));
 
 export const formatLocalCivilDateParts = (
   value: string,

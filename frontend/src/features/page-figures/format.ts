@@ -1,7 +1,11 @@
 import type { FigureFormat, SqlWidgetColumn } from "@/api";
 import { formatDecimalAmount } from "@/features/ledger";
 import { currencyDisplayMarker } from "@/utils/currency";
-import { formatCivilMonth, formatLocalCivilDate } from "@/utils/date";
+import {
+  formatCivilMonth,
+  formatCivilMonthName,
+  formatLocalCivilDate,
+} from "@/utils/date";
 
 type FigureType = SqlWidgetColumn["type"];
 
@@ -95,6 +99,7 @@ export const formatFigure = (
   format?: FigureFormat,
 ): string => {
   if (type === "date") {
+    if (format === "month_name") return formatCivilMonthName(value);
     return format === "month"
       ? formatCivilMonth(value)
       : formatLocalCivilDate(value);

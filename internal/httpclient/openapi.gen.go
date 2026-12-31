@@ -602,6 +602,7 @@ func (e ExchangeRateLoadingStatusResponseState) Valid() bool {
 const (
 	FormatDate             FigureFormat = "date"
 	FormatMonth            FigureFormat = "month"
+	FormatMonthName        FigureFormat = "month_name"
 	FormatNumber           FigureFormat = "number"
 	FormatPct              FigureFormat = "pct"
 	FormatPctSigned        FigureFormat = "pct_signed"
@@ -616,6 +617,8 @@ func (e FigureFormat) Valid() bool {
 	case FormatDate:
 		return true
 	case FormatMonth:
+		return true
+	case FormatMonthName:
 		return true
 	case FormatNumber:
 		return true
@@ -4254,7 +4257,7 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
-// FigureFormat How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+// FigureFormat How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
 type FigureFormat string
 
 // FlowLeafIDs defines model for FlowLeafIDs.
@@ -6563,7 +6566,7 @@ type WidgetFailure struct {
 
 // WidgetFigure defines model for WidgetFigure.
 type WidgetFigure struct {
-	// Format How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+	// Format How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
 	Format *FigureFormat `json:"format,omitempty"`
 
 	// State `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.

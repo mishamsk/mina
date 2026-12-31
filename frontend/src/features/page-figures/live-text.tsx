@@ -28,15 +28,20 @@ const LiveFigure = ({
   if (!figure && loading) {
     return <Skeleton inline className="h-[1em] w-[4.2em] align-[-0.12em]" />;
   }
-  return figure?.state === "value" && figure.value !== undefined ? (
-    <span className="live-figure">
-      {formatFigure(figure.value, figure.type, figure.format)}
-    </span>
+  if (figure?.state !== "value" || figure.value === undefined) {
+    return (
+      <FigureMarker
+        large={largeMarker}
+        state={figure?.state === "missing" ? "missing" : "failed"}
+      />
+    );
+  }
+  const words = formatFigure(figure.value, figure.type, figure.format);
+  // A text reads and wraps like the words around it, digits or not.
+  return figure.type === "text" ? (
+    words
   ) : (
-    <FigureMarker
-      large={largeMarker}
-      state={figure?.state === "missing" ? "missing" : "failed"}
-    />
+    <span className="live-figure">{words}</span>
   );
 };
 

@@ -580,7 +580,7 @@
         "formats": {
           "A year earlier, in today's dollars": "usd",
           "Latest six months": "usd",
-          "Month": "month"
+          "Month": "month_name"
         },
         "query": "WITH months AS ( SELECT c.month, sum(r.net_spend * (p.index_value / c.index_value)) AS spent, sum(CASE WHEN r.category = 'Food:Groceries' THEN r.net_spend * (p.index_value / c.index_value) END) AS groceries, sum(CASE WHEN r.category = 'Housing:Utilities' THEN r.net_spend * (p.index_value / c.index_value) END) AS utilities FROM records r JOIN cpi c ON c.month = CAST(date_trunc('month', r.date) AS DATE), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff GROUP BY c.month ), usual AS ( SELECT year(month) AS year, avg(spent) AS spent FROM months GROUP BY 1 ), seasons AS ( SELECT month(m.month) AS season, median(CAST(m.spent / u.spent AS DECIMAL(18,8))) AS factor FROM months m JOIN usual u ON u.year = year(m.month), dates d WHERE u.year < d.year GROUP BY 1 ), adjusted AS ( SELECT m.month, date_diff('month', m.month, d.last_month) AS ago, m.spent / s.factor AS spent, m.groceries / s.factor AS groceries, m.utilities / s.factor AS utilities FROM months m JOIN seasons s ON s.season = month(m.month), dates d ) SELECT now.month AS \"Month\", CAST(now.spent AS DECIMAL(18,2)) AS \"Latest six months\", CAST(last.spent AS DECIMAL(18,2)) AS \"A year earlier, in today's dollars\" FROM adjusted now JOIN adjusted last ON last.ago = now.ago + 12 WHERE now.ago BETWEEN 0 AND 5 ORDER BY now.month"
       },

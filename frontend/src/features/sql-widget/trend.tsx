@@ -17,7 +17,7 @@ import {
   numberText,
   seriesFormat,
 } from "@/features/page-figures";
-import { chartTextWidth } from "@/utils/chart-layout";
+import { axisTicks, chartTextWidth } from "@/utils/chart-layout";
 
 import { endHoverOnArrowKey, useChartFocus } from "./use-chart-focus";
 
@@ -55,6 +55,20 @@ export const Trend = ({
       ]),
     ),
   }));
+  const first = series[0];
+  const formatTick =
+    first && formats[first.name]
+      ? first.format.axis
+      : (value: number) => numberText(String(value));
+  const values = rows.flatMap((row) =>
+    row.slice(1).flatMap((value) => (value === null ? [] : [Number(value)])),
+  );
+  const ticks = axisTicks(
+    Math.min(...values),
+    Math.max(...values),
+    formatTick,
+    { zero: false },
+  );
   const lastTickOverhang = chartTextWidth(points.at(-1)?.period ?? "") / 2;
   return (
     <>
@@ -85,17 +99,16 @@ export const Trend = ({
             axisLine={false}
             tickFormatter={(i) => points[Number(i)]?.period ?? ""}
             minTickGap={12}
+            tickMargin={6}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
             interval={0}
             width="auto"
-            tickFormatter={
-              formats[series[0]?.name ?? ""]
-                ? series[0]?.format.axis
-                : (value: number) => numberText(String(value))
-            }
+            domain={[ticks[0] ?? 0, ticks.at(-1) ?? 1]}
+            tickFormatter={formatTick}
+            ticks={ticks}
           />
           <ChartTooltip
             isAnimationActive={false}

@@ -33,14 +33,13 @@ import {
   seriesFormat,
 } from "@/features/page-figures";
 import {
+  axisTicks,
   barGap,
   barWidth,
   chartTextWidth,
   clipChartText,
-  fittingTicks,
   labelMode,
   longestTextWidth,
-  niceTicks,
 } from "@/utils/chart-layout";
 
 import { ShareStrip } from "./share-strip";
@@ -239,7 +238,9 @@ const longestShareTick = chartTextWidth("100%") + 10;
 /** The bars of an upright chart and how their value labels stand, which its width decides. */
 const uprightBars = (model: BarModel, width: number) => {
   const { categories, series, shares, stacked } = model;
-  const ticks = shares ? shareTicks : niceTicks(model.low, model.high);
+  const ticks = shares
+    ? shareTicks
+    : axisTicks(model.low, model.high, model.formatTick);
   const tickRoom = longestTextWidth(ticks.map(model.formatTick)) + 12;
   const right = 8;
   const band = (width - tickRoom - right) / categories.length;
@@ -362,7 +363,7 @@ const sidewaysLayout = (model: BarModel, width: number): BarLayout => {
     ? shareTicks.filter(
         (tick) => plot >= 4 * longestShareTick || tick % 50 === 0,
       )
-    : fittingTicks(model.low, model.high, plot, model.formatTick);
+    : axisTicks(model.low, model.high, model.formatTick, { width: plot });
   const [first = 0, last = 1] = [ticks[0], ticks.at(-1)];
   return {
     bar: sidewaysBar(model),

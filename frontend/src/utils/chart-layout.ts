@@ -14,49 +14,49 @@ export const clipChartText = (text: string, width: number): string => {
 };
 
 interface TickOptions {
+  /** About how many steps the axis takes. */
   readonly steps?: number;
   /** Whether the axis stands on whole numbers alone. */
   readonly whole?: boolean;
-  /** Whether the axis reaches zero. Marks that show a value by their place alone may do without. */
+  /** The length of an axis whose labels stand side by side along it. */
+  readonly width?: number;
+  /** Whether the axis reaches zero, as bars need. Without it the axis starts below its lowest value. */
   readonly zero?: boolean;
 }
 
-/** Round axis values from at or under `low` to at or over `high`, in about `steps` steps. */
-export const niceTicks = (
+/** Round axis values around `low` and `high`, as many as leave each label its room and unlike the others. */
+export const axisTicks = (
   low: number,
   high: number,
-  { steps = 4, whole = false, zero = true }: TickOptions = {},
-): number[] => {
-  const bottom = zero ? Math.min(0, low) : low;
-  const top = zero ? Math.max(0, high) : high;
-  if (top === bottom) return [bottom, bottom + 1];
-  const raw = Math.max((top - bottom) / steps, whole ? 1 : 0);
-  const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step =
-    ([1, 2, 2.5, 5, 10].find(
-      (multiple) =>
-        multiple * magnitude >= raw * (1 - 1e-9) &&
-        !(whole && multiple * magnitude === 2.5),
-    ) ?? 10) * magnitude;
-  const first = Math.floor(bottom / step + 1e-9);
-  const last = Math.ceil(top / step - 1e-9);
-  return Array.from({ length: last - first + 1 }, (_, index) =>
-    Number(((first + index) * step).toPrecision(10)),
-  );
-};
-
-/** Round axis values in as many steps as leave each label its room along `width`. */
-export const fittingTicks = (
-  low: number,
-  high: number,
-  width: number,
   format: (value: number) => string,
-  { steps = 4, ...options }: TickOptions = {},
+  { steps = 4, whole = false, width = Infinity, zero = true }: TickOptions = {},
 ): number[] => {
-  for (let count = steps; ; count -= 1) {
-    const ticks = niceTicks(low, high, { ...options, steps: count });
-    const longest = longestTextWidth(ticks.map(format));
-    if (count === 1 || longest + 10 <= width / (ticks.length - 1)) return ticks;
+  // Without zero, a value that never changes stands in the middle of its axis.
+  const around = !zero && low === high ? Math.abs(low) / 5 : 0;
+  const bottom = zero ? Math.min(0, low) : low - around;
+  const top = zero ? Math.max(0, high) : high + around;
+  if (!(top > bottom)) return [0, 1];
+  const least = ((top - bottom) / steps) * (1 - 1e-9);
+  // A quarter step reads as such only from zero: 249.75k would be written 249.8k.
+  const multiples = zero && !whole ? [1, 2, 2.5, 5] : [1, 2, 5];
+  for (let size = 10 ** Math.floor(Math.log10(least)); ; size *= 10) {
+    for (const multiple of multiples) {
+      const step = multiple * size;
+      if (step < least || (whole && step < 1)) continue;
+      const first =
+        zero || bottom === 0
+          ? Math.floor(bottom / step + 1e-9)
+          : Math.ceil(bottom / step - 1e-9) - 1;
+      const last = Math.ceil(top / step - 1e-9);
+      const ticks = Array.from({ length: last - first + 1 }, (_, index) =>
+        Number(((first + index) * step).toPrecision(10)),
+      );
+      const labels = ticks.map(format);
+      const fits =
+        ticks.length === 2 ||
+        longestTextWidth(labels) + 10 <= width / (ticks.length - 1);
+      if (fits && new Set(labels).size === labels.length) return ticks;
+    }
   }
 };
 

@@ -85,7 +85,7 @@ Rules:
 - Scale: page title 20–24 mono bold uppercase; section heading 16 mono bold uppercase; table header 12 mono uppercase; data cells 13–14 mono regular; secondary/meta 12; prose 14 sans.
 - Chart text (legend, axis ticks, axis titles, value labels) is 12px mono, value labels SemiBold.
 - A big number's value is 36px mono Bold, the largest type on a data surface.
-- A live figure in prose is mono Medium at 0.93em, and never under 12px.
+- A live amount, number, percent or date in prose is mono Medium at 0.93em, and never under 12px. A live figure whose value is text takes the face, weight, size and color of the words around it.
 - Emphasis within data comes from weight (mono SemiBold) and chips, not from color or italics.
 - Amounts always mono, tabular numerals, right-aligned (per webui-design rules).
 - Uppercase is reserved for headings, table headers, nav, buttons, and chip micro-labels whose text Mina supplies. Text from a stored page definition, household navigation or an entity keeps its own case wherever it is drawn.
@@ -137,7 +137,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Category, Tag, and Member drill-downs keep the dark route `PageHeader` as their only identity landmark, with no raised white identity card duplicating it; their content surfaces follow the owning design documents and standard data-surface treatments.
 - Markdown block: a white card with ink outline and pixel shadow holding 14px sans prose with oblique emphasis; headings sans SemiBold, sized by rank and never uppercased because the text is the household's own; inline code and code blocks in mono on `--band`; links underlined with the standard focus ring; table cells and quotes ruled with `--hairline`.
 - Divider: a 2px `--frame-muted` rule on the ground.
-- Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem; captions 12px sans muted with live figures in ink.
+- Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem; captions 12px sans muted, with live amounts, numbers, percents and dates in ink.
 - Big number change line: 13px mono with a 16px pixel arrow, the percent SemiBold in ink and `vs a year earlier` muted.
 - Big number layout: from 28rem of card width the details sit right of the value behind a 1px `--hairline`. Inside a group card it is a flat `--band` tile.
 - A centered big number centers its label, value and lines, with no divider, and sits in the middle of a taller tile.

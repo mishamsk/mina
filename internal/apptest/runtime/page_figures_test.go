@@ -125,7 +125,7 @@ func TestLiveTextIsRejectedByField(t *testing.T) {
 		{"{{sums.net}}", "names {{sums.net}}, and sums has no figure net"},
 		{"{{n | money}}", "figure {{n}}: integer " + numbers + `"money"`},
 		{"{{sums.total | month}}", "figure {{sums.total}}: decimal " + numbers + `"month"`},
-		{"{{day | usd}}", `figure {{day}}: date takes the format date or month, not "usd"`},
+		{"{{day | usd}}", `figure {{day}}: date takes the format date, month or month_name, not "usd"`},
 		{"{{word | number}}", "figure {{word}}: text takes no format"},
 		{"{{n}} and {{n", "every {{ starts a figure, written {{name}} or {{name | format}}"},
 		{"{{ }}", "every {{ starts a figure"},

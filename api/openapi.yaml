@@ -8889,9 +8889,9 @@ components:
         $ref: "#/components/schemas/FigureFormat"
     FigureFormat:
       type: string
-      description: "How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31 and `month` Sep 2026; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip."
-      enum: [usd, usd_compact, usd_compact_signed, pct, pct_signed, number, date, month]
-      x-enum-varnames: [FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber, FormatDate, FormatMonth]
+      description: "How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip."
+      enum: [usd, usd_compact, usd_compact_signed, pct, pct_signed, number, date, month, month_name]
+      x-enum-varnames: [FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber, FormatDate, FormatMonth, FormatMonthName]
     SQLWidgetQuery:
       type: string
       description: >-

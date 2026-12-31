@@ -19,11 +19,12 @@ const (
 	FormatNumber           Format = "number"
 	FormatDate             Format = "date"
 	FormatMonth            Format = "month"
+	FormatMonthName        Format = "month_name"
 )
 
 var (
 	numberFormats = []Format{FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber}
-	dateFormats   = []Format{FormatDate, FormatMonth}
+	dateFormats   = []Format{FormatDate, FormatMonth, FormatMonthName}
 	formats       = slices.Concat(numberFormats, dateFormats)
 )
 

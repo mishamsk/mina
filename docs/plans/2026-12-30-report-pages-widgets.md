@@ -72,6 +72,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `number` | integer, decimal | a grouped number, `1,204` |
 | `date` | date | Mina's civil date, `Oct 31` |
 | `month` | date | `Sep 2026` |
+| `month_name` | date | `Sep` |
 
 - Without a format a text reads as written, an integer as plain digits, a decimal as the SQL table shows it, and a date as `date`.
 - `formats` on a SQL widget is an object from a column's name to a format. It holds for that column's table cells and for its axis, labels, legend and tooltip in a chart.
@@ -177,10 +178,11 @@ The design text names chart sizes as the one real risk. A throwaway page outside
 - Wording lands with the task that makes it true, not in one early commit, so a display that is dropped takes its sentences along.
 - The tasks most likely to be dropped come last, in reverse drop order, though three of them need nothing from the groundwork: cutting from the end is free, and the report needs none of them.
 - A figure in text is `{{name | format}}`, the design's own spelling, beside `$name` in SQL and `$(name)` in a filter.
-- Eight formats, not five: a signed compact amount, a month and a grouped number are what the report's own sentences need.
+- Nine formats, not five: a signed compact amount, a month, a month's name and a grouped number are what the report's own sentences and its six-month trend need.
 - A measure always takes a filter and both window dates. A sum over everything is a filter that says so.
 - `matched` is what the filter picks inside the window, whatever the roles, so a filter that picks only transfers gives `$0` in ink, not `Nothing matched`.
 - The server works out a stack's totals, a bar's shares and a donut's fold: the frontend rule is that the browser never computes a metric or a total.
+- A trend's value axis starts at a round value below its lowest point, because its lines are read by their shape. Bars are read by their length and always start at zero.
 - Bar, combined and donut read columns by position, as `trend` does. Scatter names its columns, because position cannot tell a size from a series.
 - One new read for figures, and no preview of a big number or a live block: an agent saves the page and reads the widget.
 - A list that names a filter variable is the browser writing that variable's expression where the widget's `filter` goes, from the definition it already holds. The server only resolves the values an expression reads, for the page the request names.
@@ -269,7 +271,7 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 - [ ] `just report-demo 18094` serves the demo household with five more years of history up to today, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
 - [ ] That page passes the print acceptance in [Print](#print).
 - [ ] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered or was dropped by the PR owner, and the documents say what [Documents](#documents) lists.
-- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend.
+- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend, whose value axis starts below its lowest point.
 - [ ] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks the two beyond the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
 - [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
 - [ ] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.

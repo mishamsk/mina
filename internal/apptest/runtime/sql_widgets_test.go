@@ -116,7 +116,8 @@ func TestSQLFormats(t *testing.T) {
 		{"1", httpclient.FormatPct, 200, `[["1"]]`},
 		{"1.5", httpclient.FormatNumber, 200, `[["1.50000000"]]`},
 		{"DATE '2026-05-01'", httpclient.FormatDate, 200, "2026-05-01"},
-		{"DATE '2026-05-01'", httpclient.FormatUSD, 400, "formats: column \\\"figure\\\": date takes the format date or month"},
+		{"DATE '2026-05-01'", httpclient.FormatMonthName, 200, "2026-05-01"},
+		{"DATE '2026-05-01'", httpclient.FormatUSD, 400, "formats: column \\\"figure\\\": date takes the format date, month or month_name"},
 		{"1", httpclient.FormatMonth, 400, "integer takes the format usd"},
 		{"'Food'", httpclient.FormatNumber, 400, "text takes no format"},
 	} {

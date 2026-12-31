@@ -23,10 +23,9 @@ import {
 } from "@/components/ui/chart";
 import { formatFigure, seriesFormat } from "@/features/page-figures";
 import {
+  axisTicks,
   clipChartText,
-  fittingTicks,
   longestTextWidth,
-  niceTicks,
 } from "@/utils/chart-layout";
 
 type Row = SqlWidgetResult["rows"][number];
@@ -98,7 +97,7 @@ const axisOf = (
     title: name,
     whole,
     // Values close together and far from zero, such as years, would crowd at one end of an axis from zero.
-    zero: low <= 0 || high === low || high - low > high / 4,
+    zero: low <= 0 || high - low > high / 4,
   };
 };
 
@@ -153,12 +152,13 @@ const ScatterPlot = ({
   readonly model: ScatterModel;
 }) => {
   const { height, width } = useChartSize();
-  const yTicks = niceTicks(y.low, y.high, y);
+  const yTicks = axisTicks(y.low, y.high, y.formatTick, y);
   const yRoom = longestTextWidth(yTicks.map(y.formatTick)) + 12;
   const plot = width - yRoom - margin.right;
-  const xTicks = fittingTicks(x.low, x.high, plot, x.formatTick, {
+  const xTicks = axisTicks(x.low, x.high, x.formatTick, {
     ...x,
     steps: 5,
+    width: plot,
   });
   const axis = (ticks: readonly number[], { formatTick }: Axis) =>
     ({
