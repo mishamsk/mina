@@ -234,7 +234,7 @@ const GroupRows = ({
     const shares = split && row[0] && !isFull(row[0]) ? split : undefined;
     return (
       <div
-        key={row[0]?.id}
+        key={row.map(({ id }) => id).join(" ")}
         className={cn(
           "paper:gap-3.5 paper:not-first:mt-2 paper:not-first:pt-2 gap-4 not-first:mt-4 not-first:border-t not-first:border-[var(--hairline)] not-first:pt-4",
           shares
@@ -302,7 +302,7 @@ const WidgetRows = ({
     }
     return (
       <div
-        key={first?.id}
+        key={row.map((widget) => widget.id).join(" ")}
         className={cn(
           "paper:flex-row paper:flex-wrap paper:gap-3.5 flex flex-col gap-6 xl:flex-row xl:flex-wrap",
           paperRowClassName,

@@ -67,18 +67,10 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 	}
 	return openapi.PageRecord{
 		Definition: definition,
-		Version:    pageVersion(record.Version),
 		Source:     openapi.PageSource(record.Source),
 		Notices:    notices,
 		Reads:      openapi.PageReads(record.Reads),
 	}, nil
-}
-
-func pageVersion(version pages.Version) *openapi.PageVersion {
-	if version == "" {
-		return nil
-	}
-	return new(openapi.PageVersion(version))
 }
 
 func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQLWidgetRequestObject) (openapi.PreviewSQLWidgetResponseObject, error) {
@@ -117,7 +109,7 @@ func (s *strictServer) GetWidgetFigures(ctx context.Context, r openapi.GetWidget
 		return nil, err
 	}
 	response := openapi.WidgetFigures{
-		Version: pageVersion(read.Version), Today: openAPIDate(read.Today), TodayEndsAt: read.TodayEndsAt.UTC(),
+		Today: openAPIDate(read.Today), TodayEndsAt: read.TodayEndsAt.UTC(),
 		Figures: make([]openapi.WidgetFigure, len(read.Figures)), Failures: make([]openapi.WidgetFailure, len(read.Failures)),
 	}
 	for index, figure := range read.Figures {
@@ -248,7 +240,7 @@ func sqlResponse(result pages.SQLResult) openapi.SQLWidgetResult {
 	}
 	return openapi.SQLWidgetResult{
 		Display: result.Display, Columns: cols, Rows: rows,
-		Chart:   chartFigures(result.Chart),
-		Version: pageVersion(result.Version), Today: openAPIDate(result.Today), TodayEndsAt: result.TodayEndsAt.UTC(),
+		Chart: chartFigures(result.Chart),
+		Today: openAPIDate(result.Today), TodayEndsAt: result.TodayEndsAt.UTC(),
 	}
 }

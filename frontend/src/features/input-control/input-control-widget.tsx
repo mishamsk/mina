@@ -10,11 +10,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatFigure } from "@/features/page-figures";
-import { usePageInput } from "@/features/page-names";
+import { inputText, usePageInput } from "@/features/page-names";
 import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
-import { inputText } from "@/models/page-input";
 import { formatFullCivilDate } from "@/utils/date";
 
 /** How many choices are buttons before they become a select. */

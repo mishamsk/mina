@@ -1,15 +1,7 @@
-import {
-  type ComponentProps,
-  type ReactNode,
-  type Ref,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { type ComponentProps, type ReactNode, type Ref, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import type { PageScope } from "@/api";
-import { Toast } from "@/components/toast";
 import { PageHeader, pageHeaderProps } from "@/features/app-shell";
 import { ScopeTitle } from "@/features/ledger";
 import type { PageResource } from "@/features/page-definitions";
@@ -67,31 +59,6 @@ export const PageFrame = ({
         </PageCommandsContext>
       </ControlsTargetsContext>
     </section>
-  );
-};
-
-/** The heading is where focus rests while no control holds it, unless an entry is about to open. */
-export const focusHeading = (heading: HTMLElement | null) => {
-  if (
-    document.activeElement === document.body &&
-    !new URLSearchParams(window.location.search).get("entry")
-  )
-    heading?.focus({ preventScroll: true });
-};
-
-/** Says that the stored page changed while it was open. Focus whose control the change took away rests on the title. */
-const UpdateNotice = ({ updates }: { readonly updates: number }) => {
-  const [told, setTold] = useState(updates);
-  const updated = updates !== told;
-  useLayoutEffect(() => {
-    if (updated) focusHeading(document.getElementById(titleId));
-  }, [updated, updates]);
-  return (
-    <Toast
-      key={updates}
-      message={updated ? "This page was updated." : undefined}
-      onDismiss={() => setTold(updates)}
-    />
   );
 };
 
@@ -192,7 +159,6 @@ export const StoredPage = ({
         shellScope={shellScope}
         skeleton={skeleton}
       />
-      {ready ? <UpdateNotice updates={ready.updates} /> : null}
     </PageFrame>
   );
 };

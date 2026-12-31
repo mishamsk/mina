@@ -5213,9 +5213,6 @@ type PageRecord struct {
 
 	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 	Source PageSource `json:"source"`
-
-	// Version Tells the stored definition this answer was worked out from apart from any other. A page's answer and the reads of its widgets name the same one until the page changes. Absent where nothing is stored, as for a built-in default or a preview.
-	Version *PageVersion `json:"version,omitempty"`
 }
 
 // PageRoleTarget The page read a role performs, `GET /api/pages/{page_id}` with `view` when present.
@@ -5333,9 +5330,6 @@ type PageVariableLabel = string
 
 // PageVariables Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
 type PageVariables = json.RawMessage
-
-// PageVersion Tells the stored definition this answer was worked out from apart from any other. A page's answer and the reads of its widgets name the same one until the page changes. Absent where nothing is stored, as for a built-in default or a preview.
-type PageVersion = string
 
 // PageViewMode `default` reads Mina's built-in definition.
 type PageViewMode string
@@ -5827,9 +5821,6 @@ type SQLWidgetResult struct {
 
 	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
 	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
-
-	// Version Tells the stored definition this answer was worked out from apart from any other. A page's answer and the reads of its widgets name the same one until the page changes. Absent where nothing is stored, as for a built-in default or a preview.
-	Version *PageVersion `json:"version,omitempty"`
 }
 
 // SetHiddenByPathRequest defines model for SetHiddenByPathRequest.
@@ -6626,9 +6617,6 @@ type WidgetFigures struct {
 
 	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
 	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
-
-	// Version Tells the stored definition this answer was worked out from apart from any other. A page's answer and the reads of its widgets name the same one until the page changes. Absent where nothing is stored, as for a built-in default or a preview.
-	Version *PageVersion `json:"version,omitempty"`
 }
 
 // WidgetMeasure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.

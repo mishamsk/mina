@@ -37,7 +37,6 @@ const (
 // widget needs that failed by itself. Measure is the big number's own when it has one.
 type Figures struct {
 	Day
-	Version  Version
 	Figures  []Figure
 	Measure  *MeasureFigures
 	Failures []Failure
@@ -179,9 +178,7 @@ func (s *Service) WidgetFigures(ctx context.Context, pageID, widgetID string, in
 	if page != nil {
 		for index, config := range page.configs {
 			if text, ok := config.(textConfig); ok && page.Widgets[index].ID == widgetID {
-				result, err := s.readFigures(ctx, now, text, page.variables, inputs)
-				result.Version = page.version
-				return result, err
+				return s.readFigures(ctx, now, text, page.variables, inputs)
 			}
 		}
 	}

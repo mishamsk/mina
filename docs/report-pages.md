@@ -151,7 +151,6 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list or a flow report makes it part of its own query.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 - A page's answer lists under `reads` which variables each variable and each widget reads, directly or through others.
-- A stored page's answer carries its `version`, equal for equal definitions, and each SQL and figures read carries the version it was worked out from.
 
 | A variable is | When | Then |
 | --- | --- | --- |
@@ -169,7 +168,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
 - The figures read of a big number or a live Markdown block starts over without a variable that failed, so its answer still comes from one snapshot. It gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
-- The browser reads such a block again when the page's version changes, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
+- The browser reads such a block again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
 - A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
 - A list widget may write the names in its own `filter`, or name a filter over transactions, `$(name)` alone. The browser then sends that variable's expression: only the server reads names. Such a list reads again when the page's variables change.
 - A household flow report request may name a page too, with `filter` holding the bare id of a filter variable. [Household flow reporting](household-flow-reporting.md#selections) says what the filter narrows. A flow report that names one reads again when the page's variables change.

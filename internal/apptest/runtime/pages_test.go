@@ -496,37 +496,3 @@ func TestSavedSelectionFollowsIDsAndReusedPaths(t *testing.T) {
 		t.Fatalf("unused exclusion = %+v", notices)
 	}
 }
-
-func TestPageAndItsWidgetReadsNameOneVersion(t *testing.T) {
-	client := newSharedClient(t)
-	definition := func(label string) string {
-		return `{"id":"custom_version","title":"Version","widgets":[
-			{"id":"one","kind":"stat","config":{"label":"` + label + `","value":"{{today}}"}},
-			{"id":"rows","kind":"sql","config":{"query":"SELECT 1 AS n","display":"table"}}]}`
-	}
-	version := func(label string) httpclient.PageVersion {
-		t.Helper()
-		saved := putPage(t, client, "custom_version", definition(label)).Version
-		if saved == nil {
-			t.Fatal("a stored page has no version")
-		}
-		figures, err := client.REST().GetWidgetFiguresWithResponse(t.Context(), "custom_version", "one", nil)
-		requireClientResponse(t, "read figures", err, figures.StatusCode(), http.StatusOK, figures.Body)
-		rows, err := client.REST().GetSQLWidgetDataWithResponse(t.Context(), "custom_version", "rows", nil)
-		requireClientResponse(t, "read rows", err, rows.StatusCode(), http.StatusOK, rows.Body)
-		for name, read := range map[string]*httpclient.PageVersion{
-			"page": getPage(t, client, "custom_version", nil).Version, "figures": figures.JSON200.Version, "rows": rows.JSON200.Version,
-		} {
-			if read == nil || *read != *saved {
-				t.Errorf("%s version = %v, want %s", name, read, *saved)
-			}
-		}
-		return *saved
-	}
-	if spending := version("Spending"); version("Income") == spending || version("Spending") != spending {
-		t.Error("a version must follow the stored definition")
-	}
-	if builtin := getPage(t, client, "accounts", nil).Version; builtin != nil {
-		t.Errorf("built-in version = %s, want none", *builtin)
-	}
-}
