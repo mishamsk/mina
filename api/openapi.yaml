@@ -403,6 +403,72 @@ paths:
           $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/providers/{provider_id}/mapping:
+    put:
+      operationId: setProviderMapping
+      tags:
+        - providers
+      summary: Choose what a bank account feeds.
+      description: Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderMappingRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The bank account as it is mapped now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderMappingResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/providers/{provider_id}/suggested-first-day:
+    get:
+      operationId: getProviderSuggestedFirstDay
+      tags:
+        - providers
+      summary: Suggest the first bank day to import for a Mina account.
+      description: The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. Nothing applies it.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+        - name: account_id
+          in: query
+          required: true
+          description: Mina account that a bank account would feed.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The suggested day and what it rests on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSuggestedFirstDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /api/household-config:
     get:
       operationId: listHouseholdConfig
@@ -10280,7 +10346,9 @@ components:
       required:
         - state
         - account_id
+        - account_name
         - first_day
+        - waiting_reason
       properties:
         state:
           $ref: "#/components/schemas/ProviderBankAccountMappingState"
@@ -10289,11 +10357,118 @@ components:
           format: int64
           nullable: true
           description: Mina account the bank account feeds; null unless it is mapped.
+        account_name:
+          type: string
+          nullable: true
+          description: The Mina account's FQN, or the one it had when it was mapped if the mapping waits; null unless the bank account is mapped.
         first_day:
           type: string
           format: date
           nullable: true
           description: First bank day to import; null unless the bank account is mapped.
+        waiting_reason:
+          allOf:
+            - $ref: "#/components/schemas/ProviderMappingWaitingReason"
+          nullable: true
+          description: Why nothing loads until a person sets the mapping again; null while the mapping holds.
+    ProviderMappingWaitingReason:
+      type: string
+      description: "`account_gone`: the Mina account is not active any more. `other_account`: the account id now belongs to an account created at another time."
+      enum:
+        - account_gone
+        - other_account
+      x-enum-varnames:
+        - ProviderMappingWaitingReasonAccountGone
+        - ProviderMappingWaitingReasonOtherAccount
+    ProviderSuggestedAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - account_id
+        - account_name
+      properties:
+        account_id:
+          type: integer
+          format: int64
+        account_name:
+          type: string
+          description: The Mina account's FQN.
+    ProviderMappingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - connection_handle
+        - bank_account_handle
+        - state
+      properties:
+        connection_handle:
+          type: string
+        bank_account_handle:
+          type: string
+        state:
+          $ref: "#/components/schemas/ProviderBankAccountMappingState"
+        account_id:
+          type: integer
+          format: int64
+          description: Active owned or party Mina account; required for `mapped` and refused otherwise.
+        first_day:
+          type: string
+          format: date
+          description: First bank day to import; required for `mapped` and refused otherwise.
+    ProviderUnlinkedBankAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - connection_handle
+        - bank_account_handle
+        - bank_name
+        - name
+      properties:
+        connection_handle:
+          type: string
+        bank_account_handle:
+          type: string
+        bank_name:
+          type: string
+        name:
+          type: string
+          description: The bank's name for the account.
+    ProviderMappingResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - bank_account
+        - unlinked
+      properties:
+        bank_account:
+          $ref: "#/components/schemas/ProviderBankAccount"
+        unlinked:
+          allOf:
+            - $ref: "#/components/schemas/ProviderUnlinkedBankAccount"
+          nullable: true
+          description: The bank account that fed the same Mina account before and is undecided now; null when there was none.
+    ProviderFirstDayBasis:
+      type: string
+      enum:
+        - newest_bank_line
+        - newest_posted_record
+        - no_posted_records
+      x-enum-varnames:
+        - ProviderFirstDayBasisNewestBankLine
+        - ProviderFirstDayBasisNewestPostedRecord
+        - ProviderFirstDayBasisNoPostedRecords
+    ProviderSuggestedFirstDay:
+      type: object
+      additionalProperties: false
+      required:
+        - first_day
+        - basis
+      properties:
+        first_day:
+          type: string
+          format: date
+        basis:
+          $ref: "#/components/schemas/ProviderFirstDayBasis"
     ProviderBankAccountBalance:
       type: object
       additionalProperties: false
@@ -10315,13 +10490,18 @@ components:
       type: object
       additionalProperties: false
       required:
+        - handle
         - name
         - last_digits
         - type
         - subtype
         - mapping
+        - suggested_account
         - balance
       properties:
+        handle:
+          type: string
+          description: Mina's stable name for the bank account.
         name:
           type: string
           description: The bank's name for the account.
@@ -10336,6 +10516,11 @@ components:
           nullable: true
         mapping:
           $ref: "#/components/schemas/ProviderBankAccountMapping"
+        suggested_account:
+          allOf:
+            - $ref: "#/components/schemas/ProviderSuggestedAccount"
+          nullable: true
+          description: For an undecided bank account, the Mina account that the same account of another sign-in at this bank feeds; null when there is none.
         balance:
           allOf:
             - $ref: "#/components/schemas/ProviderBankAccountBalance"

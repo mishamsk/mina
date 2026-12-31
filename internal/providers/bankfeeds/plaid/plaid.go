@@ -119,7 +119,8 @@ func (p *Provider) Status() bankfeeds.Status {
 			status.SignIns = append(status.SignIns, started.view)
 		}
 	}
-	for _, stored := range p.running() {
+	running := p.running()
+	for _, stored := range running {
 		seen := p.observed[stored.Handle]
 		view := bankfeeds.Connection{
 			Handle: stored.Handle, BankName: stored.InstitutionName,
@@ -131,8 +132,11 @@ func (p *Provider) Status() bankfeeds.Status {
 		}
 		for _, account := range stored.BankAccounts {
 			listed := bankfeeds.BankAccount{
-				Name: account.Name, LastDigits: account.LastDigits, Type: account.Type, Subtype: account.Subtype,
+				Handle: account.Handle, Name: account.Name, LastDigits: account.LastDigits, Type: account.Type, Subtype: account.Subtype,
 				Mapping: account.Mapping.view(),
+			}
+			if listed.Mapping.State == bankfeeds.MappingUndecided {
+				listed.Suggested = suggestion(running, stored.InstitutionID, account)
 			}
 			if balance, read := seen.balances[account.AccountID]; read {
 				listed.Balance = &balance

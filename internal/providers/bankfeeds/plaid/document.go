@@ -77,10 +77,23 @@ func (d *civilDay) UnmarshalText(text []byte) (err error) {
 	return err
 }
 
+func mappingOf(choice bankfeeds.Mapping) mapping {
+	stored := mapping{DoNotImport: choice.State == bankfeeds.MappingDoNotImport}
+	if choice.Account != nil {
+		stored.Account = &mappedAccount{
+			ID: choice.Account.ID, CreatedAt: choice.Account.CreatedAt, Name: choice.Account.Name, FirstDay: civilDay{choice.Account.FirstDay},
+		}
+	}
+	return stored
+}
+
 func (m mapping) view() bankfeeds.Mapping {
 	switch {
 	case m.Account != nil:
-		return bankfeeds.Mapping{State: bankfeeds.MappingMapped, AccountID: &m.Account.ID, FirstDay: &m.Account.FirstDay.CivilDate}
+		return bankfeeds.Mapping{State: bankfeeds.MappingMapped, Account: &bankfeeds.MappedAccount{
+			MinaAccount: bankfeeds.MinaAccount{ID: m.Account.ID, CreatedAt: m.Account.CreatedAt, Name: m.Account.Name},
+			FirstDay:    m.Account.FirstDay.CivilDate,
+		}}
 	case m.DoNotImport:
 		return bankfeeds.Mapping{State: bankfeeds.MappingDoNotImport}
 	default:

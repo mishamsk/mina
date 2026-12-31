@@ -41,7 +41,7 @@ var apiAuditDenylist = []auditDenylistRule{
 }
 
 // apiAuditMetadataOnly lists operations whose request and response JSON are never recorded.
-var apiAuditMetadataOnly = []string{"previewSQLWidget", "refreshProvider", "startProviderSignIn", "checkProviderSignIn", "decideProviderSignIn", "disconnectProvider"}
+var apiAuditMetadataOnly = []string{"previewSQLWidget", "refreshProvider", "startProviderSignIn", "checkProviderSignIn", "decideProviderSignIn", "disconnectProvider", "setProviderMapping"}
 
 // apiAuditAcceptedOnlyPayloads lists operations whose request and response JSON are recorded only for 2xx responses.
 var apiAuditAcceptedOnlyPayloads = []string{"replaceHouseholdConfig", "putPage", "deletePage", "replaceNavigation", "replaceDefaultPage", "replacePageRoles", "deleteNavigation", "deleteDefaultPage", "deletePageRoles"}

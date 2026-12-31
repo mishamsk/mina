@@ -44,9 +44,11 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 - Each bank account is mapped to one Mina account with a first day, marked do not import, or undecided. Nothing is imported for an account until it is mapped.
 - A bank account maps only to an active `owned` or `party` account. One bank account feeds one Mina account, and a Mina account is fed by one bank account at a time.
-- The mapping stores the Mina account's id and creation time, plus its name for display. When that account is missing or its creation time differs, the mapping waits for confirmation and nothing loads for that bank account. A copy of the same database passes this check.
+- The mapping stores the Mina account's id and creation time, plus its name for display. When that account is missing or its creation time differs, the mapping waits for confirmation and nothing loads for that bank account.
 - The first day is required. The suggested day is the day after the account's newest posted bank line; with none, the day after its newest posted record; for an account without posted records, two years before today.
 - A new line whose bank day is before the first day is not imported. A known line is followed whatever its day.
+- A mapping can be set to undecided or do not import at any time. What the bank account imported stays, and its Mina account is free for another bank account of any connection.
+- Mapping a bank account to a Mina account that another bank account feeds unlinks that other one: it becomes undecided, and the answer names it.
 - Moving a mapping to another Mina account affects only lines imported afterwards. Earlier lines stay where they are and are still followed there.
 - After any change to a mapping or a first day, the next load reads that connection [from the start](#reading-position).
 - When another connection of the same bank is in provider configuration, the mapping of a new connection's account is suggested from the account there with the same name, type, and last digits. A suggestion is never applied without a person.
@@ -194,7 +196,7 @@ Every capability is a REST operation with its own CLI and MCP decision; resource
 
 - Provider status and connections: whether the provider is configured and why not, its host settings, sign-ins in progress, and for each connection its bank, health, consent expiry, and bank accounts with mapping, first day, last load, last error, the period the bank returned, and the bank's balance.
 - Start a sign-in to connect or repair; check a sign-in; accept or decline one that looks like an existing connection.
-- Set a bank account's mapping; refresh; disconnect.
+- Set a bank account's mapping; read the suggested first day for a Mina account; refresh; disconnect.
 - Loading: status, start with an optional read from the start, and run detail, through the shared operations API.
 - Match links: list by state, kind, or account; find links; link two records by hand; approve; reject; split apart.
 - The temporary sign-in address is the one sensitive value an operation returns, to the client that asked. Credentials and provider ids are never returned.

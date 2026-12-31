@@ -2628,6 +2628,38 @@ func Operations() []Operation {
 			Invoke: invokeGetProvider,
 		},
 		{
+			ID:          "getProviderSuggestedFirstDay",
+			Method:      "GET",
+			Path:        "/api/providers/{provider_id}/suggested-first-day",
+			Summary:     "Suggest the first bank day to import for a Mina account.",
+			Description: "Read the first bank day to suggest when a bank account is mapped to a Mina account, and what it rests on. It is the day after the newest posted bank line or record there, so lines already in the books are not imported twice.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "suggest_first_day",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Mina account that a bank account would feed.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"account_id\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Mina account that a bank account would feed.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetProviderSuggestedFirstDay,
+		},
+		{
 			ID:          "getRecurringCatchUpRun",
 			Method:      "GET",
 			Path:        "/api/background-operations/recurring-catch-up/runs/{operation_run_id}",
@@ -5393,6 +5425,70 @@ func Operations() []Operation {
 			Invoke: invokeSetCategoryHiddenByPath,
 		},
 		{
+			ID:          "setProviderMapping",
+			Method:      "PUT",
+			Path:        "/api/providers/{provider_id}/mapping",
+			Summary:     "Choose what a bank account feeds.",
+			Description: "Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and first_day, the first bank day to import; do_not_import and undecided take neither. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "set_mapping",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Active owned or party Mina account; required for `mapped` and refused otherwise.\",\"format\":\"int64\",\"type\":\"integer\"},\"bank_account_handle\":{\"type\":\"string\"},\"connection_handle\":{\"type\":\"string\"},\"first_day\":{\"description\":\"First bank day to import; required for `mapped` and refused otherwise.\",\"format\":\"date\",\"type\":\"string\"},\"state\":{\"enum\":[\"undecided\",\"do_not_import\",\"mapped\"],\"type\":\"string\"}},\"required\":[\"bank_account_handle\",\"connection_handle\",\"state\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "account_id",
+							Type:        "integer",
+							Description: "Active owned or party Mina account; required for `mapped` and refused otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "bank_account_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "first_day",
+							Type:        "string",
+							Description: "First bank day to import; required for `mapped` and refused otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "state",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+							Enum:        []string{"undecided", "do_not_import", "mapped"},
+						},
+					},
+					RequiredProperties: []string{"bank_account_handle", "connection_handle", "state"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeSetProviderMapping,
+		},
+		{
 			ID:          "setTagHiddenByPath",
 			Method:      "POST",
 			Path:        "/api/tags/set-hidden",
@@ -8136,6 +8232,57 @@ func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponse
 		}
 	}
 	response, err := client.GetProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetProviderSuggestedFirstDay(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, []string{"account_id"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	params := &httpclient.GetProviderSuggestedFirstDayParams{}
+	queryValues0, querySupplied0 := input.Query["account_id"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "account_id",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = queryValue0
+	}
+	response, err := client.GetProviderSuggestedFirstDayWithResponse(ctx, pathValue0, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -13180,6 +13327,29 @@ func invokeSetCategoryHiddenByPath(ctx context.Context, client httpclient.Client
 		return InvocationResult{}, err
 	}
 	response, err := client.SetCategoryHiddenByPathWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeSetProviderMapping(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SetProviderMappingWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

@@ -28,6 +28,11 @@ type Provider interface {
 	DecideSignIn(ctx context.Context, handle string, accept bool) (SignIn, error)
 	// Disconnect ends a connection at the source and then removes it from provider configuration.
 	Disconnect(ctx context.Context, connectionHandle string) error
+	// SetMapping stores what a person chose for a bank account. When another bank account fed the same Mina account, that one
+	// becomes undecided and is returned. Demo answers too.
+	SetMapping(connectionHandle string, bankAccountHandle string, mapping Mapping) (*UnlinkedAccount, error)
+	// Feeds returns the mapped bank accounts of every connection for a load. They hold ids of the source, so no client sees them.
+	Feeds() []Feed
 }
 
 // State says whether a provider can be used, and why not.
@@ -164,11 +169,15 @@ type Connection struct {
 
 // BankAccount is one account the bank shares through a connection.
 type BankAccount struct {
+	// Handle is Mina's own name for the bank account.
+	Handle     string
 	Name       string
 	LastDigits string
 	Type       string
 	Subtype    string
 	Mapping    Mapping
+	// Suggested is the Mina account that the same bank account of another sign-in feeds, while this one is undecided.
+	Suggested *MinaAccount
 	// Balance is nil until a refresh reads it, and when the bank gives no figure.
 	Balance *Balance
 }
@@ -185,11 +194,56 @@ const (
 	MappingMapped MappingState = "mapped"
 )
 
-// Mapping is the stored choice for a bank account. AccountID and FirstDay are set only when it is mapped.
+// Mapping is the stored choice for a bank account. Account is set only when it is mapped.
 type Mapping struct {
-	State     MappingState
-	AccountID *int64
-	FirstDay  *values.CivilDate
+	State   MappingState
+	Account *MappedAccount
+}
+
+// MinaAccount is an account as provider configuration remembers it: the id and the creation time tell which one it is, and the
+// name is for display.
+type MinaAccount struct {
+	ID        int64
+	CreatedAt time.Time
+	Name      string
+}
+
+// MappedAccount is the Mina account a bank account feeds, from the bank day on which new lines are imported.
+type MappedAccount struct {
+	MinaAccount
+	FirstDay values.CivilDate
+	// Waiting says why nothing loads until a person confirms the mapping. The service sets it, because only it can read accounts.
+	Waiting WaitingReason
+}
+
+// WaitingReason says why a mapping waits for confirmation; it is empty while the mapping holds.
+type WaitingReason string
+
+const (
+	// WaitingAccountGone means that the mapped account is not an active account any more.
+	WaitingAccountGone WaitingReason = "account_gone"
+	// WaitingOtherAccount means that the mapped id now belongs to an account created at another time.
+	WaitingOtherAccount WaitingReason = "other_account"
+)
+
+// UnlinkedAccount is a bank account that lost its Mina account to another one.
+type UnlinkedAccount struct {
+	ConnectionHandle  string
+	BankAccountHandle string
+	BankName          string
+	Name              string
+}
+
+// Feed is what a load needs to know of one connection's mapping.
+type Feed struct {
+	ConnectionHandle string
+	Accounts         []FeedAccount
+}
+
+// FeedAccount is one mapped bank account under the source's own id.
+type FeedAccount struct {
+	SourceID string
+	Account  MappedAccount
 }
 
 // Balance is the bank's figure in Mina's sign convention: what is owed is negative.

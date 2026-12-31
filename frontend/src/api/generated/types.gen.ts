@@ -3093,9 +3093,69 @@ export type ProviderBankAccountMapping = {
      */
     account_id: number | null;
     /**
+     * The Mina account's FQN, or the one it had when it was mapped if the mapping waits; null unless the bank account is mapped.
+     */
+    account_name: string | null;
+    /**
      * First bank day to import; null unless the bank account is mapped.
      */
     first_day: string | null;
+    /**
+     * Why nothing loads until a person sets the mapping again; null while the mapping holds.
+     */
+    waiting_reason: ProviderMappingWaitingReason | null;
+};
+
+/**
+ * `account_gone`: the Mina account is not active any more. `other_account`: the account id now belongs to an account created at another time.
+ */
+export type ProviderMappingWaitingReason = 'account_gone' | 'other_account';
+
+export type ProviderSuggestedAccount = {
+    account_id: number;
+    /**
+     * The Mina account's FQN.
+     */
+    account_name: string;
+};
+
+export type ProviderMappingRequest = {
+    connection_handle: string;
+    bank_account_handle: string;
+    state: ProviderBankAccountMappingState;
+    /**
+     * Active owned or party Mina account; required for `mapped` and refused otherwise.
+     */
+    account_id?: number;
+    /**
+     * First bank day to import; required for `mapped` and refused otherwise.
+     */
+    first_day?: string;
+};
+
+export type ProviderUnlinkedBankAccount = {
+    connection_handle: string;
+    bank_account_handle: string;
+    bank_name: string;
+    /**
+     * The bank's name for the account.
+     */
+    name: string;
+};
+
+export type ProviderMappingResponse = {
+    bank_account: ProviderBankAccount;
+    /**
+     * The bank account that fed the same Mina account before and is undecided now; null when there was none.
+     */
+    unlinked: ProviderUnlinkedBankAccount | null;
+};
+
+export type ProviderFirstDayBasis = 'newest_bank_line' | 'newest_posted_record' | 'no_posted_records';
+
+export type ProviderSuggestedFirstDay = {
+    first_day: string;
+    basis: ProviderFirstDayBasis;
 };
 
 export type ProviderBankAccountBalance = {
@@ -3112,6 +3172,10 @@ export type ProviderBankAccountBalance = {
 
 export type ProviderBankAccount = {
     /**
+     * Mina's stable name for the bank account.
+     */
+    handle: string;
+    /**
      * The bank's name for the account.
      */
     name: string;
@@ -3122,6 +3186,10 @@ export type ProviderBankAccount = {
     type: string;
     subtype: string | null;
     mapping: ProviderBankAccountMapping;
+    /**
+     * For an undecided bank account, the Mina account that the same account of another sign-in at this bank feeds; null when there is none.
+     */
+    suggested_account: ProviderSuggestedAccount | null;
     /**
      * Null until this process has read it, and when the bank gives no figure in an official currency.
      */
@@ -4427,6 +4495,103 @@ export type DisconnectProviderResponses = {
 };
 
 export type DisconnectProviderResponse = DisconnectProviderResponses[keyof DisconnectProviderResponses];
+
+export type SetProviderMappingData = {
+    body: ProviderMappingRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/mapping';
+};
+
+export type SetProviderMappingErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type SetProviderMappingError = SetProviderMappingErrors[keyof SetProviderMappingErrors];
+
+export type SetProviderMappingResponses = {
+    /**
+     * The bank account as it is mapped now.
+     */
+    200: ProviderMappingResponse;
+};
+
+export type SetProviderMappingResponse = SetProviderMappingResponses[keyof SetProviderMappingResponses];
+
+export type GetProviderSuggestedFirstDayData = {
+    body?: never;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query: {
+        /**
+         * Mina account that a bank account would feed.
+         */
+        account_id: number;
+    };
+    url: '/api/providers/{provider_id}/suggested-first-day';
+};
+
+export type GetProviderSuggestedFirstDayErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetProviderSuggestedFirstDayError = GetProviderSuggestedFirstDayErrors[keyof GetProviderSuggestedFirstDayErrors];
+
+export type GetProviderSuggestedFirstDayResponses = {
+    /**
+     * The suggested day and what it rests on.
+     */
+    200: ProviderSuggestedFirstDay;
+};
+
+export type GetProviderSuggestedFirstDayResponse = GetProviderSuggestedFirstDayResponses[keyof GetProviderSuggestedFirstDayResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;

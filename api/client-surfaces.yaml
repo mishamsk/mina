@@ -97,6 +97,20 @@ operations:
       name: disconnect
       description: End one bank connection at the provider and remove it with its mappings from Mina. Imported transactions stay. It does not return a connection to the provider's plan, and connecting the bank again uses another one, so ask the person first.
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: true}
+  setProviderMapping:
+    cli: {state: exposed, name: set-mapping}
+    mcp:
+      state: exposed
+      name: set_mapping
+      description: 'Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and first_day, the first bank day to import; do_not_import and undecided take neither. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.'
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  getProviderSuggestedFirstDay:
+    cli: {state: exposed, name: suggest-first-day}
+    mcp:
+      state: exposed
+      name: suggest_first_day
+      description: Read the first bank day to suggest when a bank account is mapped to a Mina account, and what it rests on. It is the day after the newest posted bank line or record there, so lines already in the books are not imported twice.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:

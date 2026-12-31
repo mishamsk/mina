@@ -7,8 +7,12 @@ import (
 	"github.com/mishamsk/mina/internal/services/bankfeeds"
 )
 
-func (s *strictServer) GetProvider(_ context.Context, request openapi.GetProviderRequestObject) (openapi.GetProviderResponseObject, error) {
-	return openapi.GetProvider200JSONResponse(providerResponse(request.ProviderId, s.deps.BankFeeds.Get())), nil
+func (s *strictServer) GetProvider(ctx context.Context, request openapi.GetProviderRequestObject) (openapi.GetProviderResponseObject, error) {
+	view, err := s.deps.BankFeeds.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.GetProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
 }
 
 func (s *strictServer) RefreshProvider(ctx context.Context, request openapi.RefreshProviderRequestObject) (openapi.RefreshProviderResponseObject, error) {
@@ -49,6 +53,35 @@ func (s *strictServer) DisconnectProvider(ctx context.Context, request openapi.D
 		return nil, err
 	}
 	return openapi.DisconnectProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
+}
+
+func (s *strictServer) SetProviderMapping(ctx context.Context, request openapi.SetProviderMappingRequestObject) (openapi.SetProviderMappingResponseObject, error) {
+	input := bankfeeds.MappingInput{
+		ConnectionHandle: request.Body.ConnectionHandle, BankAccountHandle: request.Body.BankAccountHandle,
+		State: bankfeeds.MappingState(request.Body.State), AccountID: request.Body.AccountId, FirstDay: nullableCivilDateFromOpenAPI(request.Body.FirstDay),
+	}
+	result, err := s.deps.BankFeeds.SetMapping(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	response := openapi.SetProviderMapping200JSONResponse{BankAccount: providerBankAccountResponse(result.BankAccount)}
+	if result.Unlinked != nil {
+		response.Unlinked = &openapi.ProviderUnlinkedBankAccount{
+			ConnectionHandle: result.Unlinked.ConnectionHandle, BankAccountHandle: result.Unlinked.BankAccountHandle,
+			BankName: result.Unlinked.BankName, Name: result.Unlinked.Name,
+		}
+	}
+	return response, nil
+}
+
+func (s *strictServer) GetProviderSuggestedFirstDay(ctx context.Context, request openapi.GetProviderSuggestedFirstDayRequestObject) (openapi.GetProviderSuggestedFirstDayResponseObject, error) {
+	suggested, err := s.deps.BankFeeds.SuggestFirstDay(ctx, request.Params.AccountId)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.GetProviderSuggestedFirstDay200JSONResponse{
+		FirstDay: openAPIDate(suggested.FirstDay), Basis: openapi.ProviderFirstDayBasis(suggested.Basis),
+	}, nil
 }
 
 func providerResponse(providerID openapi.ProviderId, view bankfeeds.View) openapi.ProviderResponse {
@@ -119,15 +152,23 @@ func providerConnectionResponse(connection bankfeeds.Connection) openapi.Provide
 
 func providerBankAccountResponse(account bankfeeds.BankAccount) openapi.ProviderBankAccount {
 	response := openapi.ProviderBankAccount{
+		Handle:     account.Handle,
 		Name:       account.Name,
 		LastDigits: nullableText(account.LastDigits),
 		Type:       account.Type,
 		Subtype:    nullableText(account.Subtype),
-		Mapping: openapi.ProviderBankAccountMapping{
-			State:     openapi.ProviderBankAccountMappingState(account.Mapping.State),
-			AccountId: account.Mapping.AccountID,
-			FirstDay:  nullableOpenAPIDate(account.Mapping.FirstDay),
-		},
+		Mapping:    openapi.ProviderBankAccountMapping{State: openapi.ProviderBankAccountMappingState(account.Mapping.State)},
+	}
+	if mapped := account.Mapping.Account; mapped != nil {
+		response.Mapping.AccountId, response.Mapping.AccountName = &mapped.ID, &mapped.Name
+		response.Mapping.FirstDay = nullableOpenAPIDate(&mapped.FirstDay)
+		if mapped.Waiting != "" {
+			reason := openapi.ProviderMappingWaitingReason(mapped.Waiting)
+			response.Mapping.WaitingReason = &reason
+		}
+	}
+	if account.Suggested != nil {
+		response.SuggestedAccount = &openapi.ProviderSuggestedAccount{AccountId: account.Suggested.ID, AccountName: account.Suggested.Name}
 	}
 	if account.Balance != nil {
 		response.Balance = &openapi.ProviderBankAccountBalance{

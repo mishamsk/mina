@@ -119,16 +119,20 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 
 	response, err := client.REST().GetProviderWithResponse(context.Background(), httpclient.ProviderIdPlaid)
 	requireClientResponse(t, "read Plaid", err, response.StatusCode(), http.StatusOK, response.Body)
+	accountGone := httpclient.ProviderMappingWaitingReasonAccountGone
 	want := []httpclient.ProviderConnection{
 		{
 			Handle: "first", BankName: "Bank of first", Health: httpclient.ProviderConnectionHealthNotChecked,
 			BankAccounts: []httpclient.ProviderBankAccount{
 				{
-					Name: "Everyday Checking", LastDigits: apptest.StringPtr("0101"), Type: "depository", Subtype: apptest.StringPtr("checking"),
-					Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: apptest.Int64Ptr(41), FirstDay: apptest.DatePtr("2026-06-01")},
+					Handle: "first-checking-handle", Name: "Everyday Checking", LastDigits: apptest.StringPtr("0101"), Type: "depository", Subtype: apptest.StringPtr("checking"),
+					Mapping: httpclient.ProviderBankAccountMapping{
+						State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: apptest.Int64Ptr(41), AccountName: apptest.StringPtr("checking:First"),
+						FirstDay: apptest.DatePtr("2026-06-01"), WaitingReason: &accountGone,
+					},
 				},
 				{
-					Name: "Travel Card", LastDigits: apptest.StringPtr("0202"), Type: "credit", Subtype: apptest.StringPtr("credit card"),
+					Handle: "first-card-handle", Name: "Travel Card", LastDigits: apptest.StringPtr("0202"), Type: "credit", Subtype: apptest.StringPtr("credit card"),
 					Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateDoNotImport},
 				},
 			},
@@ -136,7 +140,7 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 		{
 			Handle: "second", BankName: "Bank of second", Health: httpclient.ProviderConnectionHealthNotChecked,
 			BankAccounts: []httpclient.ProviderBankAccount{
-				{Name: "Something Else", Type: "other", Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateUndecided}},
+				{Handle: "second-other-handle", Name: "Something Else", Type: "other", Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateUndecided}},
 			},
 		},
 	}
@@ -145,7 +149,7 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 	}
 	for _, private := range []string{
 		apptest.PlaidTestClientID, apptest.PlaidTestSecret,
-		"access-token", "first-item", "second-item", "first-institution", "second-institution", "first-checking", "first-card", "second-other",
+		"access-token", "first-item", "second-item", "first-institution", "second-institution", "\"first-checking\"", "\"first-card\"", "\"second-other\"",
 	} {
 		if bytes.Contains(response.Body, []byte(private)) {
 			t.Fatalf("Plaid answer holds %q: %s", private, response.Body)

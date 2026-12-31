@@ -211,11 +211,11 @@ Makes true: `docs/import-semantics.md#mapping`.
   - `docs/import-semantics.md#operations`: name the read of the suggested first day.
   - `docs/PLAID-TESTING.md`, Provider configuration group: the last scenario becomes "a mapping whose Mina account is gone".
 
-- [ ] App-tests: each rule of the section that refuses a mapping, and each that accepts one; a mapped bank account unlinked, and another one mapped to the Mina account it fed; a mapping to a Mina account that is still fed, which unlinks the other bank account and names it; a mapping whose Mina account is gone, waiting with its reason until the bank account is mapped again; the suggested first day for an account with posted records and for one without; a suggestion from another connection of the same bank, not applied until asked.
-- [ ] App-tests: a second client on the same database and config directory reads the same mappings; a one-shot session sets a mapping and the file holds it.
-- [ ] The audit-log test of Task 2 gains a mapping change and a refused one, and finds no handle, Plaid id, or mapping in the log.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(plaid): map bank accounts to Mina accounts`.
+- [x] App-tests: each rule of the section that refuses a mapping, and each that accepts one; a mapped bank account unlinked, and another one mapped to the Mina account it fed; a mapping to a Mina account that is still fed, which unlinks the other bank account and names it; a mapping whose Mina account is gone, waiting with its reason until the bank account is mapped again; the suggested first day for an account with posted records and for one without; a suggestion from another connection of the same bank, not applied until asked.
+- [x] App-tests: a second client on the same database and config directory reads the same mappings; a one-shot session sets a mapping and the file holds it.
+- [x] The audit-log test of Task 2 gains a mapping change and a refused one, and finds no handle, Plaid id, or mapping in the log.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(plaid): map bank accounts to Mina accounts`.
 
 ### Task 4: The loading operation reads each connection and reports, on demand and on a schedule
 

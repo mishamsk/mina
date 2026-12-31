@@ -1612,6 +1612,27 @@ func (e ProviderConnectionRepairReason) Valid() bool {
 	}
 }
 
+// Defines values for ProviderFirstDayBasis.
+const (
+	ProviderFirstDayBasisNewestBankLine     ProviderFirstDayBasis = "newest_bank_line"
+	ProviderFirstDayBasisNewestPostedRecord ProviderFirstDayBasis = "newest_posted_record"
+	ProviderFirstDayBasisNoPostedRecords    ProviderFirstDayBasis = "no_posted_records"
+)
+
+// Valid indicates whether the value is a known member of the ProviderFirstDayBasis enum.
+func (e ProviderFirstDayBasis) Valid() bool {
+	switch e {
+	case ProviderFirstDayBasisNewestBankLine:
+		return true
+	case ProviderFirstDayBasisNewestPostedRecord:
+		return true
+	case ProviderFirstDayBasisNoPostedRecords:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderId.
 const (
 	ProviderIdPlaid ProviderId = "plaid"
@@ -1621,6 +1642,24 @@ const (
 func (e ProviderId) Valid() bool {
 	switch e {
 	case ProviderIdPlaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderMappingWaitingReason.
+const (
+	ProviderMappingWaitingReasonAccountGone  ProviderMappingWaitingReason = "account_gone"
+	ProviderMappingWaitingReasonOtherAccount ProviderMappingWaitingReason = "other_account"
+)
+
+// Valid indicates whether the value is a known member of the ProviderMappingWaitingReason enum.
+func (e ProviderMappingWaitingReason) Valid() bool {
+	switch e {
+	case ProviderMappingWaitingReasonAccountGone:
+		return true
+	case ProviderMappingWaitingReasonOtherAccount:
 		return true
 	default:
 		return false
@@ -5606,13 +5645,19 @@ type PeriodControlWidgetConfig struct {
 // ProviderBankAccount defines model for ProviderBankAccount.
 type ProviderBankAccount struct {
 	// Balance Null until this process has read it, and when the bank gives no figure in an official currency.
-	Balance    *ProviderBankAccountBalance `json:"balance"`
-	LastDigits *string                     `json:"last_digits"`
-	Mapping    ProviderBankAccountMapping  `json:"mapping"`
+	Balance *ProviderBankAccountBalance `json:"balance"`
+
+	// Handle Mina's stable name for the bank account.
+	Handle     string                     `json:"handle"`
+	LastDigits *string                    `json:"last_digits"`
+	Mapping    ProviderBankAccountMapping `json:"mapping"`
 
 	// Name The bank's name for the account.
 	Name    string  `json:"name"`
 	Subtype *string `json:"subtype"`
+
+	// SuggestedAccount For an undecided bank account, the Mina account that the same account of another sign-in at this bank feeds; null when there is none.
+	SuggestedAccount *ProviderSuggestedAccount `json:"suggested_account"`
 
 	// Type Account type as the provider reports it, such as `depository` or `credit`.
 	Type string `json:"type"`
@@ -5633,9 +5678,15 @@ type ProviderBankAccountMapping struct {
 	// AccountId Mina account the bank account feeds; null unless it is mapped.
 	AccountId *int64 `json:"account_id"`
 
+	// AccountName The Mina account's FQN, or the one it had when it was mapped if the mapping waits; null unless the bank account is mapped.
+	AccountName *string `json:"account_name"`
+
 	// FirstDay First bank day to import; null unless the bank account is mapped.
 	FirstDay *openapi_types.Date             `json:"first_day"`
 	State    ProviderBankAccountMappingState `json:"state"`
+
+	// WaitingReason Why nothing loads until a person sets the mapping again; null while the mapping holds.
+	WaitingReason *ProviderMappingWaitingReason `json:"waiting_reason"`
 }
 
 // ProviderBankAccountMappingState defines model for ProviderBankAccountMappingState.
@@ -5686,6 +5737,9 @@ type ProviderDisconnectRequest struct {
 	ConnectionHandle string `json:"connection_handle"`
 }
 
+// ProviderFirstDayBasis defines model for ProviderFirstDayBasis.
+type ProviderFirstDayBasis string
+
 // ProviderId defines model for ProviderId.
 type ProviderId string
 
@@ -5696,6 +5750,29 @@ type ProviderKey struct {
 	// Name Environment variable of the Mina process that holds the key.
 	Name string `json:"name"`
 }
+
+// ProviderMappingRequest defines model for ProviderMappingRequest.
+type ProviderMappingRequest struct {
+	// AccountId Active owned or party Mina account; required for `mapped` and refused otherwise.
+	AccountId         *int64 `json:"account_id,omitempty"`
+	BankAccountHandle string `json:"bank_account_handle"`
+	ConnectionHandle  string `json:"connection_handle"`
+
+	// FirstDay First bank day to import; required for `mapped` and refused otherwise.
+	FirstDay *openapi_types.Date             `json:"first_day,omitempty"`
+	State    ProviderBankAccountMappingState `json:"state"`
+}
+
+// ProviderMappingResponse defines model for ProviderMappingResponse.
+type ProviderMappingResponse struct {
+	BankAccount ProviderBankAccount `json:"bank_account"`
+
+	// Unlinked The bank account that fed the same Mina account before and is undecided now; null when there was none.
+	Unlinked *ProviderUnlinkedBankAccount `json:"unlinked"`
+}
+
+// ProviderMappingWaitingReason `account_gone`: the Mina account is not active any more. `other_account`: the account id now belongs to an account created at another time.
+type ProviderMappingWaitingReason string
 
 // ProviderResponse defines model for ProviderResponse.
 type ProviderResponse struct {
@@ -5769,6 +5846,30 @@ type ProviderStartedSignIn struct {
 
 // ProviderState `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
 type ProviderState string
+
+// ProviderSuggestedAccount defines model for ProviderSuggestedAccount.
+type ProviderSuggestedAccount struct {
+	AccountId int64 `json:"account_id"`
+
+	// AccountName The Mina account's FQN.
+	AccountName string `json:"account_name"`
+}
+
+// ProviderSuggestedFirstDay defines model for ProviderSuggestedFirstDay.
+type ProviderSuggestedFirstDay struct {
+	Basis    ProviderFirstDayBasis `json:"basis"`
+	FirstDay openapi_types.Date    `json:"first_day"`
+}
+
+// ProviderUnlinkedBankAccount defines model for ProviderUnlinkedBankAccount.
+type ProviderUnlinkedBankAccount struct {
+	BankAccountHandle string `json:"bank_account_handle"`
+	BankName          string `json:"bank_name"`
+	ConnectionHandle  string `json:"connection_handle"`
+
+	// Name The bank's name for the account.
+	Name string `json:"name"`
+}
 
 // ReadToday The server's date this read used as `today`.
 type ReadToday = openapi_types.Date
@@ -7649,6 +7750,12 @@ type GetWidgetFiguresParams struct {
 	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 }
 
+// GetProviderSuggestedFirstDayParams defines parameters for GetProviderSuggestedFirstDay.
+type GetProviderSuggestedFirstDayParams struct {
+	// AccountId Mina account that a bank account would feed.
+	AccountId int64 `form:"account_id" json:"account_id"`
+}
+
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
 type SearchJournalRecordsParams struct {
 	// AccountId Account identifier to target or filter by.
@@ -8077,6 +8184,9 @@ type PutPageJSONRequestBody = PageDefinition
 
 // DisconnectProviderJSONRequestBody defines body for DisconnectProvider for application/json ContentType.
 type DisconnectProviderJSONRequestBody = ProviderDisconnectRequest
+
+// SetProviderMappingJSONRequestBody defines body for SetProviderMapping for application/json ContentType.
+type SetProviderMappingJSONRequestBody = ProviderMappingRequest
 
 // CheckProviderSignInJSONRequestBody defines body for CheckProviderSignIn for application/json ContentType.
 type CheckProviderSignInJSONRequestBody = ProviderSignInCheckRequest
@@ -9883,6 +9993,11 @@ type ClientInterface interface {
 
 	DisconnectProvider(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetProviderMappingWithBody request with any body
+	SetProviderMappingWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetProviderMapping(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RefreshProvider request
 	RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -9898,6 +10013,9 @@ type ClientInterface interface {
 	DecideProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProviderSuggestedFirstDay request
+	GetProviderSuggestedFirstDay(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11343,6 +11461,30 @@ func (c *Client) DisconnectProvider(ctx context.Context, providerId ProviderID, 
 	return c.Client.Do(req)
 }
 
+func (c *Client) SetProviderMappingWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderMappingRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetProviderMapping(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderMappingRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRefreshProviderRequest(c.Server, providerId)
 	if err != nil {
@@ -11405,6 +11547,18 @@ func (c *Client) DecideProviderSignInWithBody(ctx context.Context, providerId Pr
 
 func (c *Client) DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDecideProviderSignInRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProviderSuggestedFirstDay(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProviderSuggestedFirstDayRequest(c.Server, providerId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17412,6 +17566,53 @@ func NewDisconnectProviderRequestWithBody(server string, providerId ProviderID, 
 	return req, nil
 }
 
+// NewSetProviderMappingRequest calls the generic SetProviderMapping builder with application/json body
+func NewSetProviderMappingRequest(server string, providerId ProviderID, body SetProviderMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProviderMappingRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewSetProviderMappingRequestWithBody generates requests for SetProviderMapping with any type of body
+func NewSetProviderMappingRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/mapping", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRefreshProviderRequest generates requests for RefreshProvider
 func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Request, error) {
 	var err error
@@ -17570,6 +17771,63 @@ func NewDecideProviderSignInRequestWithBody(server string, providerId ProviderID
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProviderSuggestedFirstDayRequest generates requests for GetProviderSuggestedFirstDay
+func NewGetProviderSuggestedFirstDayRequest(server string, providerId ProviderID, params *GetProviderSuggestedFirstDayParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/suggested-first-day", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "account_id", params.AccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -21482,6 +21740,11 @@ type ClientWithResponsesInterface interface {
 
 	DisconnectProviderWithResponse(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error)
 
+	// SetProviderMappingWithBodyWithResponse request with any body
+	SetProviderMappingWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error)
+
+	SetProviderMappingWithResponse(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error)
+
 	// RefreshProviderWithResponse request
 	RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error)
 
@@ -21497,6 +21760,9 @@ type ClientWithResponsesInterface interface {
 	DecideProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
 
 	DecideProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
+
+	// GetProviderSuggestedFirstDayWithResponse request
+	GetProviderSuggestedFirstDayWithResponse(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*GetProviderSuggestedFirstDayResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -24433,6 +24699,42 @@ func (r DisconnectProviderResponse) ContentType() string {
 	return ""
 }
 
+type SetProviderMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderMappingResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProviderMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProviderMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProviderMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RefreshProviderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24572,6 +24874,40 @@ func (r DecideProviderSignInResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DecideProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProviderSuggestedFirstDayResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSuggestedFirstDay
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProviderSuggestedFirstDayResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProviderSuggestedFirstDayResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProviderSuggestedFirstDayResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27501,6 +27837,23 @@ func (c *ClientWithResponses) DisconnectProviderWithResponse(ctx context.Context
 	return ParseDisconnectProviderResponse(rsp)
 }
 
+// SetProviderMappingWithBodyWithResponse request with arbitrary body returning *SetProviderMappingResponse
+func (c *ClientWithResponses) SetProviderMappingWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error) {
+	rsp, err := c.SetProviderMappingWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderMappingResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetProviderMappingWithResponse(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error) {
+	rsp, err := c.SetProviderMapping(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderMappingResponse(rsp)
+}
+
 // RefreshProviderWithResponse request returning *RefreshProviderResponse
 func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error) {
 	rsp, err := c.RefreshProvider(ctx, providerId, reqEditors...)
@@ -27551,6 +27904,15 @@ func (c *ClientWithResponses) DecideProviderSignInWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseDecideProviderSignInResponse(rsp)
+}
+
+// GetProviderSuggestedFirstDayWithResponse request returning *GetProviderSuggestedFirstDayResponse
+func (c *ClientWithResponses) GetProviderSuggestedFirstDayWithResponse(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*GetProviderSuggestedFirstDayResponse, error) {
+	rsp, err := c.GetProviderSuggestedFirstDay(ctx, providerId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProviderSuggestedFirstDayResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -32275,6 +32637,74 @@ func ParseDisconnectProviderResponse(rsp *http.Response) (*DisconnectProviderRes
 	return response, nil
 }
 
+// ParseSetProviderMappingResponse parses an HTTP response from a SetProviderMappingWithResponse call
+func ParseSetProviderMappingResponse(rsp *http.Response) (*SetProviderMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProviderMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderMappingResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRefreshProviderResponse parses an HTTP response from a RefreshProviderWithResponse call
 func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -32548,6 +32978,60 @@ func ParseDecideProviderSignInResponse(rsp *http.Response) (*DecideProviderSignI
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProviderSuggestedFirstDayResponse parses an HTTP response from a GetProviderSuggestedFirstDayWithResponse call
+func ParseGetProviderSuggestedFirstDayResponse(rsp *http.Response) (*GetProviderSuggestedFirstDayResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProviderSuggestedFirstDayResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSuggestedFirstDay
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	}
 

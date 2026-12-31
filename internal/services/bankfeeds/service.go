@@ -2,15 +2,29 @@ package bankfeeds
 
 import (
 	"context"
+	"time"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/settings"
 )
 
-// ReadingPositions stores how far each connection's changes were read.
-type ReadingPositions interface {
-	// Delete forgets the position of a connection, if it has one.
-	Delete(ctx context.Context, providerID string, connectionHandle string) error
+// Repository is what the use cases need of the accounting database.
+type Repository interface {
+	// DeleteReadingPosition forgets how far a connection's changes were read, if that is stored.
+	DeleteReadingPosition(ctx context.Context, providerID string, connectionHandle string) error
+	// NewestPostedDays reads the newest bank day of a posted bank line and the newest posted day of any record on an account.
+	NewestPostedDays(ctx context.Context, accountID int64) (PostedDays, error)
+}
+
+// Accounts reads Mina's accounts.
+type Accounts interface {
+	Get(ctx context.Context, id int64, includeTombstoned bool) (accounts.Account, error)
+}
+
+// Clock supplies the day a suggestion counts from.
+type Clock interface {
+	Now() time.Time
 }
 
 // View is a provider's status together with the host settings that concern it.
@@ -23,28 +37,42 @@ type View struct {
 type Options struct {
 	Provider Provider
 	// Settings are the host settings that concern the provider.
-	Settings  []settings.Field
-	Positions ReadingPositions
+	Settings   []settings.Field
+	Repository Repository
+	Accounts   Accounts
+	Clock      Clock
 	// OneShot is a session that ends with its request, before a person could complete a sign-in.
 	OneShot bool
 }
 
 // Service owns the use cases over one provider.
 type Service struct {
-	provider  Provider
-	settings  []settings.Field
-	positions ReadingPositions
-	oneShot   bool
+	provider Provider
+	settings []settings.Field
+	repo     Repository
+	accounts Accounts
+	clock    Clock
+	oneShot  bool
 }
 
 // NewService creates the service over one provider.
 func NewService(opts Options) *Service {
-	return &Service{provider: opts.Provider, settings: opts.Settings, positions: opts.Positions, oneShot: opts.OneShot}
+	return &Service{
+		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, clock: opts.Clock, oneShot: opts.OneShot,
+	}
 }
 
-// Get returns the provider's current status.
-func (s *Service) Get() View {
-	return View{Status: s.provider.Status(), Settings: s.settings}
+// Get returns the provider's current status, with each mapping measured against Mina's accounts as they are now.
+func (s *Service) Get(ctx context.Context) (View, error) {
+	status := s.provider.Status()
+	for _, connection := range status.Connections {
+		for index := range connection.BankAccounts {
+			if err := s.resolveAccounts(ctx, &connection.BankAccounts[index]); err != nil {
+				return View{}, err
+			}
+		}
+	}
+	return View{Status: status, Settings: s.settings}, nil
 }
 
 // Refresh asks the provider's source about every connection and returns the status that results.
@@ -54,7 +82,7 @@ func (s *Service) Refresh(ctx context.Context) (View, error) {
 		return View{}, err
 	}
 	s.provider.Refresh(ctx)
-	return s.Get(), nil
+	return s.Get(ctx)
 }
 
 // StartSignIn prepares a sign-in to connect a bank. Its address is returned here and nowhere else.
@@ -89,10 +117,10 @@ func (s *Service) Disconnect(ctx context.Context, connectionHandle string) (View
 	if err := s.provider.Disconnect(ctx, connectionHandle); err != nil {
 		return View{}, err
 	}
-	if err := s.positions.Delete(ctx, s.provider.ID(), connectionHandle); err != nil {
+	if err := s.repo.DeleteReadingPosition(ctx, s.provider.ID(), connectionHandle); err != nil {
 		return View{}, err
 	}
-	return s.Get(), nil
+	return s.Get(ctx)
 }
 
 func (s *Service) requireSignIns() error {
@@ -106,11 +134,17 @@ func (s *Service) requireSignIns() error {
 }
 
 func (s *Service) requireReady(operation string) error {
-	switch status := s.provider.Status(); status.State {
-	case StateReady:
-		return nil
-	case StateDemo:
+	if s.provider.Status().State == StateDemo {
 		return services.Conflict(operation + " is unavailable in demo")
+	}
+	return s.requireConfiguration(operation)
+}
+
+// requireConfiguration lets demo through, which has connections of its own.
+func (s *Service) requireConfiguration(operation string) error {
+	switch status := s.provider.Status(); status.State {
+	case StateReady, StateDemo:
+		return nil
 	default:
 		return services.Conflict(operation + " is unavailable: " + status.Reason)
 	}

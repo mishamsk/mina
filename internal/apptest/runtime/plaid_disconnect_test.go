@@ -67,17 +67,21 @@ func TestPlaidOperationsLeaveNothingPrivateInTheAuditLog(t *testing.T) {
 	finishPlaidSignIn(plaid, bank)
 	connected := checkPlaidSignIn(t, client, started.SignIn.Handle)
 	accounts := storedPlaidConnections(t, client)[0].BankAccounts
+	mapped := client.Scenario().AccountWithCurrency("checking:Everyday", "USD")
+	setPlaidMapping(t, client, mapTo(*connected.ConnectionHandle, accounts[0].Handle, mapped.AccountId, "2019-03-07"))
+	refused, err := client.REST().SetProviderMappingWithResponse(context.Background(), httpclient.ProviderIdPlaid, mapTo(*connected.ConnectionHandle, "refused-handle", mapped.AccountId, "2019-03-07"))
+	requireClientResponse(t, "map an unknown bank account", err, refused.StatusCode(), http.StatusNotFound, refused.Body)
 	disconnectPlaid(t, client, *connected.ConnectionHandle, http.StatusOK)
 
 	entries := listAPIAuditEntries(t, client, nil)
-	if len(entries.Entries) != 3 {
-		t.Fatalf("audit entries = %+v, want the start, the check, and the disconnect", entries.Entries)
+	if len(entries.Entries) != 6 {
+		t.Fatalf("audit entries = %+v, want the start, the check, the new account, both mappings, and the disconnect", entries.Entries)
 	}
 	response, err := client.REST().ListAPIAuditEntriesWithResponse(context.Background(), nil)
 	requireClientResponse(t, "read the audit log", err, response.StatusCode(), http.StatusOK, response.Body)
 	private := []string{
 		plaidLinkToken, plaidAddress, plaidPublicToken, bank.AccessToken, bank.ItemID, bank.InstitutionID,
-		started.SignIn.Handle, *connected.ConnectionHandle,
+		started.SignIn.Handle, *connected.ConnectionHandle, "refused-handle", "2019-03-07",
 	}
 	for _, account := range accounts {
 		private = append(private, account.Handle, account.AccountID)

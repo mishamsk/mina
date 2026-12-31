@@ -9,6 +9,8 @@
 - Provider configuration is read once, at construction, and only with both keys present. After that memory is the source and each save writes all of it, so a file edited under a running Mina is overwritten.
 - One connection without its handle, access token, or Item id, or one bank account without its handle, makes the whole document unreadable, so a file is never taken for a shorter one.
 - A stored mapping without `account` and `do_not_import` is undecided.
+- One Mina account is fed once among the running environment's connections; a mapping that takes it over clears the other one in the same save.
+- A suggestion compares the bank, the account's name, its type, and its last digits, because Plaid gives the same account a new id on every new connection.
 - Connections of the other environment are left out of status and of every request; each save keeps them.
 - Sign-ins are checked and decided one at a time, so a public token is exchanged once. The exchange outlives the request that asked for it, because a lost answer is a connection only Plaid knows.
 - A sign-in that failed after its exchange was sent stays over and repeats its error, because trying again could make a second connection.
