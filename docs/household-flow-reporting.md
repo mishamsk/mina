@@ -35,7 +35,7 @@ Owning documents:
 ## Accounting Meaning
 
 - Reportable flow is expense, refund, income, and clawback activity only. Transfer movement, adjustments, and exchanges do not contribute to metrics, ranks, stacks, totals, or trends.
-- Net spend, net income and net flow sum each record's [contribution](accounting-semantics.md#contributions).
+- Net spend is spend less refunds. Net income is income less clawbacks. Both sum each record's [contribution](accounting-semantics.md#contributions).
 - Net flow is the signed checkbook-accounting change in Mina's tracked household position: income and refunds are positive; spend and clawbacks are negative. It is not exact household net worth.
 - Expense and income Category leaves follow their declared intent. A Category group is pure only when every active descendant, including hidden and zero-activity descendants, has the same intent. Tags alone and Household are mixed.
 - Pure scopes use one conventional positive `net` stack. Mixed scopes use positive `inflow` and negative `outflow` stacks.
