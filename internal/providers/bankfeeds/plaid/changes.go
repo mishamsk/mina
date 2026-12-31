@@ -29,6 +29,7 @@ func (p *Provider) ReadChanges(ctx context.Context, connectionHandle string, pos
 	for {
 		pages, err := p.readPages(ctx, stored.AccessToken, position)
 		if err == nil {
+			_ = p.observe(ctx, stored.Handle, func(seen *observation) error { seen.lastError = nil; return nil })
 			return changesOf(pages, position == "", values.LocalCivilDateFromTime(p.clock.Now()))
 		}
 		answer := plaidAnswer(err)

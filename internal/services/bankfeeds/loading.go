@@ -129,11 +129,19 @@ func (s *Service) loadConnection(ctx context.Context, feed Feed, readFromStart b
 		return result, nil, nil
 	}
 	mapping := feed.digest()
-	position, err := s.startingPoint(ctx, feed, readFromStart, &result)
+	stored, err := s.repo.ReadingPosition(ctx, s.provider.ID(), feed.ConnectionHandle)
 	if err != nil {
 		return ConnectionLoad{}, nil, err
 	}
-	changes, err := s.provider.ReadChanges(ctx, feed.ConnectionHandle, position)
+	switch {
+	case readFromStart:
+		result.FromStart = FromStartAsked
+	case stored == nil:
+		result.FromStart = FromStartNoPosition
+	case stored.MappingDigest != mapping:
+		result.FromStart = FromStartMappingChanged
+	}
+	changes, err := s.readChanges(ctx, feed.ConnectionHandle, stored, result.FromStart)
 	if err != nil {
 		return result.skippedBy(ctx, err)
 	}
@@ -167,23 +175,29 @@ func (s *Service) feed(connectionHandle string) (Feed, bool) {
 	return feeds[index], true
 }
 
-// startingPoint returns the position to continue from, or none and the reason for a read from the start.
-func (s *Service) startingPoint(ctx context.Context, feed Feed, readFromStart bool, result *ConnectionLoad) (string, error) {
-	stored, err := s.repo.ReadingPosition(ctx, s.provider.ID(), feed.ConnectionHandle)
-	switch {
-	case err != nil:
-		return "", err
-	case readFromStart:
-		result.FromStart = FromStartAsked
-	case stored == nil:
-		result.FromStart = FromStartNoPosition
-	case stored.MappingDigest != feed.digest():
-		result.FromStart = FromStartMappingChanged
-	default:
-		return stored.Position, nil
+// readChanges reads what changed since the stored position. A read from the start adds the bank's history, in which the changes
+// have the last word, because the history alone cannot tell what the bank took back.
+func (s *Service) readChanges(ctx context.Context, connectionHandle string, stored *ReadingPosition, fromStart FromStartReason) (Changes, error) {
+	var since Changes
+	if stored != nil {
+		var err error
+		since, err = s.provider.ReadChanges(ctx, connectionHandle, stored.Position)
+		switch {
+		case fromStart == FromStartAsked && errors.Is(err, SourceError{Kind: ErrorPositionNotAccepted}):
+			// Only a person's request replaces a position that the source refuses.
+			stored = nil
+		case err != nil || fromStart == "":
+			return since, err
+		}
 	}
+	history, err := s.provider.ReadChanges(ctx, connectionHandle, "")
+	if err != nil || stored == nil {
+		return history, err
+	}
+	history.Lines, history.Removed = JoinPages([]Page{{Lines: history.Lines}, {Lines: since.Lines, Removed: since.Removed}})
+	history.Position = since.Position
 
-	return "", nil
+	return history, nil
 }
 
 // skippedBy turns a failure of one connection into its result. Only a load that is over itself fails.

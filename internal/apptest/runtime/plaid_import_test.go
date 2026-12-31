@@ -206,7 +206,7 @@ func TestPlaidNamesLinesThatCannotBeBooked(t *testing.T) {
 
 	euros := household.Scenario().AccountWithCurrency("checking:Euros", "EUR")
 	setPlaidMapping(t, household.Client, mapTo("bank", bankChecking+"-handle", euros.AccountId, "2026-06-01"))
-	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: lines}), 1, 0, 0)
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: lines}, apptest.PlaidPage{}), 1, 0, 0)
 	household.requireBooks(
 		"2026-08-02: checking:Everyday -12.5 posted 2026-08-02 #bakery | system:suspense 12.5",
 		"2026-08-03: checking:Euros -9 EUR posted 2026-08-03 #abroad | system:suspense 9 EUR",
@@ -249,59 +249,6 @@ func TestPlaidReconcilesWholeTransactions(t *testing.T) {
 	)
 }
 
-func TestPlaidKeepsNoPositionBeforeTheHistoryIsComplete(t *testing.T) {
-	household := newPlaidHousehold(t)
-	recent := apptest.PlaidLine{ID: "recent", AccountID: bankChecking, Amount: "10", Date: "2026-08-01", Name: "Grocer"}
-	older := apptest.PlaidLine{ID: "older", AccountID: bankChecking, Amount: "20", Date: "2026-06-02", Name: "Grocer"}
-
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{recent}, Status: "INITIAL_UPDATE_COMPLETE"}), 1, 0, 0)
-	household.position = ""
-	complete := household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{recent, older}})
-	household.requireCounts(complete, 1, 0, 0)
-	if complete.FromStartReason == nil || *complete.FromStartReason != httpclient.ConnectionLoadFromStartReasonNoPosition {
-		t.Fatalf("load after a partial history = %+v, want it from the start for want of a position", complete)
-	}
-	household.requireCounts(household.load(apptest.PlaidPage{}), 0, 0, 0)
-
-	requirePlaidPositions(t, household.plaid, household.bank, "", "", "position-2")
-	household.requireBooks(
-		"2026-06-02: checking:Everyday -20 posted 2026-06-02 #older | system:suspense 20",
-		"2026-08-01: checking:Everyday -10 posted 2026-08-01 #recent | system:suspense 10",
-	)
-}
-
-func TestPlaidKeepsAPositionThatIsNotAccepted(t *testing.T) {
-	household := newPlaidHousehold(t)
-	line := apptest.PlaidLine{ID: "bakery", AccountID: bankChecking, Amount: "12.50", Date: "2026-08-02", Name: "Corner Bakery"}
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{line}})
-	household.plaid.AnswerChanges(household.bank, "position-1", apptest.PlaidError(http.StatusBadRequest, "INVALID_REQUEST", "INVALID_FIELD"))
-
-	for range 2 {
-		requireSkipped(t, household.LoadPlaid(), "bank", httpclient.ConnectionLoadSkipReasonPositionNotAccepted)
-	}
-	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line}}), 0, 0, 0)
-	household.requireCounts(household.load(apptest.PlaidPage{}), 0, 0, 0)
-
-	requirePlaidPositions(t, household.plaid, household.bank, "", "position-1", "position-1", "", "position-2")
-}
-
-func TestPlaidDiscardsAReadWhenAMappingChangesMeanwhile(t *testing.T) {
-	household := newPlaidHousehold(t)
-	page := apptest.PlaidPage{Added: []apptest.PlaidLine{{ID: "bakery", AccountID: bankChecking, Amount: "12.50", Date: "2026-08-02", Name: "Corner Bakery"}}, Next: "read"}
-	answer, hold := apptest.PlaidChanges(page).Held()
-	household.plaid.AnswerChanges(household.bank, "", answer, apptest.PlaidChanges(page))
-
-	run := household.StartPlaidLoad(false)
-	hold.WaitUntilReached(t)
-	setPlaidMapping(t, household.Client, mapTo("bank", bankChecking+"-handle", household.checking.AccountId, "2026-08-01"))
-	hold.Release()
-
-	requireSkipped(t, household.AwaitPlaidLoad(run), "bank", httpclient.ConnectionLoadSkipReasonMappingChanged)
-	household.requireBooks()
-	household.requireCounts(connectionLoad(t, household.LoadPlaid(), "bank"), 1, 0, 0)
-	requirePlaidPositions(t, household.plaid, household.bank, "", "")
-}
-
 func TestPlaidDisconnectKeepsTransactionsAndForgetsThePosition(t *testing.T) {
 	database := filepath.Join(t.TempDir(), "mina.duckdb")
 	household := newPlaidHousehold(t, apptest.WithDatabasePath(database))
@@ -321,7 +268,5 @@ func TestPlaidDisconnectKeepsTransactionsAndForgetsThePosition(t *testing.T) {
 	household.position = ""
 	load := household.load(page)
 	household.requireCounts(load, 0, 0, 0)
-	if load.FromStartReason == nil || *load.FromStartReason != httpclient.ConnectionLoadFromStartReasonNoPosition {
-		t.Fatalf("load = %+v, want it from the start for want of a position", load)
-	}
+	requireFromStart(t, load, httpclient.ConnectionLoadFromStartReasonNoPosition)
 }

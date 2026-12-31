@@ -157,9 +157,8 @@ func TestPlaidLoadReadsEveryPageOfAConnection(t *testing.T) {
 		t.Fatalf("period = %+v, want it from the earliest line to the day of the read", connection.Period)
 	}
 
-	if run := client.LoadPlaidFromStart(); *run.Connections[0].FromStartReason != httpclient.ConnectionLoadFromStartReasonAsked {
-		t.Fatalf("a load asked to read from the start says %q", *run.Connections[0].FromStartReason)
-	}
+	plaid.AnswerChanges(bank, "read", apptest.PlaidChanges(apptest.PlaidPage{Next: "read"}))
+	requireFromStart(t, client.LoadPlaidFromStart().Connections[0], httpclient.ConnectionLoadFromStartReasonAsked)
 }
 
 func TestPlaidLoadReadsAgainWhenDataChangesWhileItReads(t *testing.T) {

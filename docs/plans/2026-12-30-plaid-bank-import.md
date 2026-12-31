@@ -273,9 +273,9 @@ Makes true: the rest of `docs/import-semantics.md#reading-position`.
   - `docs/import-semantics.md#reading-position`: "A restart and a restored database each continue from the position that database holds", without the copy of a database.
   - `docs/PLAID-TESTING.md`, Reading position group: remove "a copy of the database that loads without moving the original's position" and "that mismatch from each side, a restored database and a restored provider configuration, with two valid accounts and different first days".
 
-- [ ] App-tests for the rest of the **Reading position** group as edited: a restart that continues from the stored position and applies a deletion made meanwhile; a restored older database, as a reopened earlier copy, which loads what changed since its own position; a mapping that differs from the one the position was read under; a history that arrives in two parts across a restart; a pending bill line the bank no longer lists; a first day moved earlier; an account mapped after earlier loads.
-- [ ] `just pre-commit` and `just test` pass.
-- [ ] Commit as `feat(plaid): read from the start after a restore and after mapping changes`.
+- [x] App-tests for the rest of the **Reading position** group as edited: a restart that continues from the stored position and applies a deletion made meanwhile; a restored older database, as a reopened earlier copy, which loads what changed since its own position; a mapping that differs from the one the position was read under; a history that arrives in two parts across a restart; a pending bill line the bank no longer lists; a first day moved earlier; an account mapped after earlier loads.
+- [x] `just pre-commit` and `just test` pass.
+- [x] Commit as `feat(plaid): read from the start after a restore and after mapping changes`.
 
 ### Task 7: A connection is repaired, and a bank connected again gets its suggestions
 

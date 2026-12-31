@@ -15,7 +15,7 @@
 - Sign-ins are checked and decided one at a time, so a public token is exchanged once. The exchange outlives the request that asked for it, because a lost answer is a connection only Plaid knows.
 - A sign-in that failed after its exchange was sent stays over and repeats its error, because trying again could make a second connection.
 - Removal at Plaid comes before removal from the file, so a connection that Plaid bills never disappears from Mina.
-- A refresh takes one connection and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place.
+- A refresh takes one connection and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place, and a read of changes that works clears the last error.
 - A page of changes has a time limit of its own, because 500 lines can take longer than a refresh call may.
 - A refresh or a read that its caller cuts short records nothing about its connection; a call that reaches its own time limit records a failure.
 - Plaid documents no error for a cursor it no longer accepts. `INVALID_FIELD` on a read of changes is taken as that; no other call sends a field that can grow old.

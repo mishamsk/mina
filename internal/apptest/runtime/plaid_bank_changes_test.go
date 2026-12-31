@@ -134,7 +134,7 @@ func TestPlaidDeletesWhatTheBankTakesBack(t *testing.T) {
 	household.requireCounts(household.load(removed), 0, 0, 0)
 
 	line.Amount = "60"
-	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, other}}), 0, 2, 0)
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, other}}, apptest.PlaidPage{}), 0, 2, 0)
 	household.requireBooks(
 		"2026-08-02: checking:Everyday -60 posted 2026-08-03 reconciled #groceries | expense:Grocer 60 [Food] reconciled",
 		"2026-08-04: card:Travel -4 posted 2026-08-04 #bakery | system:suspense 4",
@@ -142,8 +142,7 @@ func TestPlaidDeletesWhatTheBankTakesBack(t *testing.T) {
 	if details := household.details("groceries"); details.BankDeletedAt != nil {
 		t.Fatalf("details = %+v, want the bank-deleted mark cleared", details)
 	}
-	household.Close()
-	newSharedClient(t, apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"))
+	household.restart(database)
 }
 
 func TestPlaidLeavesALineThatAPersonDeletedOrCancelled(t *testing.T) {
@@ -161,7 +160,7 @@ func TestPlaidLeavesALineThatAPersonDeletedOrCancelled(t *testing.T) {
 	line.Amount, held.Amount = "60", "90"
 	household.requireCounts(household.load(apptest.PlaidPage{Modified: []apptest.PlaidLine{line, held}}), 0, 0, 0)
 	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"groceries", "held"}}), 0, 0, 0)
-	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, held}}), 0, 0, 0)
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, held}}, apptest.PlaidPage{}), 0, 0, 0)
 	household.requireBooks(cancelled)
 }
 

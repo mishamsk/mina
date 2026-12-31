@@ -18,6 +18,7 @@
 - A connection that its source cannot read is skipped and reported; only the end of the load itself or a failure of Mina's own ends the run.
 - A connection's read is applied by one batch inside the database transaction that runtime supplies, and the batch stores the reading position with the lines it covers. The service writes to the journal only through the transaction service's bank-line methods.
 - A known line is followed whatever the mapping says by then; only a new line needs a mapped account and its first day.
+- A read from the start asks for the changes since the stored position before it asks for the history. What the bank changes between the two calls is settled by the next load, because the position kept is the one the changes ended at.
 - The mapping digest covers a mapping that waits for confirmation too, although no new line has a place under it.
 - Last loads and the period the bank returned live in the service's memory and join the provider's status on each read.
 - Disconnect deletes the connection's reading position after the provider has let the connection go; a position that stays behind is never used.

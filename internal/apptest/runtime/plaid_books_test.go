@@ -62,11 +62,34 @@ func (h *plaidHousehold) load(page apptest.PlaidPage) httpclient.ConnectionLoad 
 	return connectionLoad(h.t, h.LoadPlaid(), "bank")
 }
 
-// loadHistory reads what the bank lists when it is asked from the start.
-func (h *plaidHousehold) loadHistory(page apptest.PlaidPage) httpclient.ConnectionLoad {
+// loadHistory asks for a read from the start. The bank lists history and reports since from the stored position on.
+func (h *plaidHousehold) loadHistory(history apptest.PlaidPage, since apptest.PlaidPage) httpclient.ConnectionLoad {
 	h.t.Helper()
-	h.answer("", page)
+	h.answerHistory(history, since)
 	return connectionLoad(h.t, h.LoadPlaidFromStart(), "bank")
+}
+
+func (h *plaidHousehold) answerHistory(history apptest.PlaidPage, since apptest.PlaidPage) {
+	stored := h.position
+	h.answer("", history)
+	h.answer(stored, since)
+}
+
+// restart continues with a new process on the same database and provider configuration.
+func (h *plaidHousehold) restart(database string) {
+	h.t.Helper()
+	h.Close()
+	h.Client = newSharedClient(h.t,
+		apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithConfigDirectory(h.ConfigDirectory()),
+		apptest.WithPlaidKeys(), apptest.WithFakePlaid(h.plaid),
+	)
+}
+
+func requireFromStart(t *testing.T, load httpclient.ConnectionLoad, want httpclient.ConnectionLoadFromStartReason) {
+	t.Helper()
+	if load.FromStartReason == nil || *load.FromStartReason != want {
+		t.Fatalf("load = %+v, want it from the start because of %q", load, want)
+	}
 }
 
 func (h *plaidHousehold) answer(position string, page apptest.PlaidPage) {
