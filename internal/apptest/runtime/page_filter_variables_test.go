@@ -175,6 +175,7 @@ func TestPageFilterVariableTestsEachRecord(t *testing.T) {
 		{`record:#{shop.goods}`, "shop.goods"},
 		{`transaction:#{dinner}`, "dinner.paid dinner.meal dinner.lent"},
 		{`initiated<=2026-06-01`, "shop.paid shop.food shop.goods"},
+		{`initiated>=-30d`, "void.paid void.food box.paid box.food pay.in pay.salary"},
 		{`lifecycle:cancelled`, "void.paid void.food"},
 		{`lifecycle:expected`, "box.paid box.food"},
 		{`recurring_definition:"Monthly:Box"`, "box.paid box.food"},
@@ -213,7 +214,8 @@ func TestPageFilterVariableReadsNames(t *testing.T) {
 		{"transaction:$(one)", "shop.paid shop.food shop.goods", "shop"},
 		{"initiated<$(cut)", "shop.paid shop.food shop.goods dinner.paid dinner.meal dinner.lent", "shop dinner"},
 		{"initiated<=$(today)", strings.Join(slices.Sorted(maps.Keys(l.records)), " "), strings.Join(slices.Sorted(maps.Keys(l.transactions)), " ")},
-		{"pending<$(cut) or posted<$(cut) and account:$(nothing)", "", ""},
+		{"posted>=$(cut)", "market.paid", "market"},
+		{"pending<=$(today)", "pay.in void.paid", "pay void"},
 		{"amount=$(size)", "dinner.meal", "dinner"},
 		{"amount_usd=$(whole)", "dinner.meal", "dinner"},
 	} {
