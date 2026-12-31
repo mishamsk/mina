@@ -566,6 +566,15 @@ report-demo port="18083" date="": build
     port={{ quote(port) }}
     pinned_date={{ quote(date) }}
     anchor_date="${pinned_date:-$(date +%F)}"
+    port_in_use() {
+        (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1
+    }
+    for needed in "$port" "$((port + 1))"; do
+        if port_in_use "$needed"; then
+            echo "Port $needed is in use: give this recipe another port." >&2
+            exit 1
+        fi
+    done
     root="$(mktemp -d "${TMPDIR:-/tmp}/mina-report-demo.XXXXXX")"
     trap 'rm -rf "$root"' EXIT
     printf '[inflation.bls]\nbase_url = "http://127.0.0.1:%s"\n' "$((port + 1))" > "$root/config.toml"
@@ -580,9 +589,15 @@ report-demo port="18083" date="": build
     interrupted=false
     trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM
     status=0
-    mise exec -- node scripts/report-demo/seed.mjs "http://127.0.0.1:$port" "$((port + 1))" "$anchor_date" ${pinned_date:+pin} || status="$?"
-    if [ "$status" -ne 0 ]; then
-        kill -TERM "$pid" 2>/dev/null || true
+    until port_in_use "$port" || ! kill -0 "$pid" 2>/dev/null; do
+        sleep 0.25
+    done
+    # Only the server started here is seeded: without it, whoever answers on the port is another one.
+    if kill -0 "$pid" 2>/dev/null; then
+        mise exec -- node scripts/report-demo/seed.mjs "http://127.0.0.1:$port" "$((port + 1))" "$anchor_date" ${pinned_date:+pin} || status="$?"
+        if [ "$status" -ne 0 ]; then
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
     fi
     wait "$pid" || [ "$status" -ne 0 ] || status="$?"
     if [ "$interrupted" = true ]; then

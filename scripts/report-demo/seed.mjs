@@ -37,17 +37,6 @@ async function api(method, path, body) {
 
 const query = async (sql) => (await api("POST", "/pages/sql/preview", { display: "table", query: sql })).rows;
 
-async function waitForServer() {
-  for (let attempt = 0; attempt < 120; attempt++) {
-    try {
-      return await api("GET", "/health");
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-  throw new Error(`no answer from ${server}`);
-}
-
 // ---------------------------------------------------------------- accounts, categories and tags
 
 const newAccounts = [
@@ -375,7 +364,6 @@ async function storePage() {
   await api("PUT", `/pages/${pageID}`, page);
 }
 
-await waitForServer();
 const entries = history(await demoRecorded());
 await record(entries);
 await loadCPI();
