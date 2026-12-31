@@ -15,7 +15,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 
 ## Fields
 
-- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `transaction`, `record`.
+- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `transaction`, `record`, `bank_line`.
 - Text field: `memo`, with `:` to search and `=` to match exactly.
 - Comparison fields: `amount`, `amount_usd`, `initiated`, `pending`, `posted`.
 - Field names are lowercase and case-sensitive.
@@ -32,18 +32,19 @@ This document owns the transaction filter language: grammar, fields, matching se
 - `lifecycle` takes a `LifecycleStatus` enum value: `active`, `expected`, `cancelled`.
 - `settlement` takes a `SettlementSummary` enum value: `pending`, `posted`, `mixed`, `not_applicable`.
 - `shape` takes a `TransactionShapeType` enum value: `spend`, `refund`, `income`, `clawback`, `adjustment`, `exchange`, `transfer`.
+- `bank_line` takes `unreconciled` or `reconciled` and matches a [bank line](import-semantics.md#terms) with that reconciliation status; a record that is not a bank line matches neither. The [review list](import-semantics.md#review) is `bank_line:unreconciled and lifecycle:active`.
 - `amount` and `amount_usd` take nonnegative decimals within DECIMAL(18,8) precision. Equality also accepts an inclusive atomic interval `lower..upper`, with two nonnegative bounds and lower no greater than upper; equal endpoints match exactly. Intervals are unsupported for other operators and fields.
 - Date and timestamp values accept an absolute civil date (`YYYY-MM-DD`), an RFC3339 timestamp, or a signed relative offset such as `-30d` or `+1w`. Units are `s`, `m`, `h`, `d`, `w`, `mo`, `y`; `mo` means calendar months so `m` can mean minutes. Relative offsets resolve against one server instant per read, which [Reference zone](#reference-zone) names, never wall time by another path. Calendar-month and calendar-year offsets preserve the clock's time and use calendar normalization rather than clamping: overflow from a nonexistent target date rolls forward (`2024-01-31 +1mo` becomes `2024-03-02`, and `2024-02-29 +1y` becomes `2025-03-01`).
 
 ### Field cardinality
 
-- `account`, `category`, `tag`, `member`, `currency`, `role`, `shape`, `memo`, and `record` are multi-valued per transaction.
+- `account`, `category`, `tag`, `member`, `currency`, `role`, `shape`, `memo`, `record`, and `bank_line` are multi-valued per transaction.
 - `class`, `lifecycle`, `settlement`, `recurring_definition`, and `transaction` are single-valued per transaction; contradictory conjoined terms still parse and simply match nothing.
 - Browser presentation and editing behavior for these cardinalities is owned by the [web UI design](webui-design.md#tables-and-filtering).
 
 ## Matching semantics
 
-- Every leaf term is a transaction-level predicate unless a page's filter variable picks [records](#over-records). For record-derived fields — account, category, tag, member, currency, role, memo, record, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
+- Every leaf term is a transaction-level predicate unless a page's filter variable picks [records](#over-records). For record-derived fields — account, category, tag, member, currency, role, memo, record, bank_line, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
 - A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do. A page's filter variable never picks a projected transaction.
 - Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. When a filter runs, a well-formed ID that does not exist matches nothing; [Errors](#errors) says when a page refuses one.
 - `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test. Only a filter over records asks for both on one record.
@@ -59,7 +60,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 
 | Reads | Fields |
 | --- | --- |
-| the record itself | `account`, `category`, `tag` (any tag it carries), `member`, `currency`, `role`, `memo`, `pending`, `posted`, `record` |
+| the record itself | `account`, `category`, `tag` (any tag it carries), `member`, `currency`, `role`, `memo`, `pending`, `posted`, `record`, `bank_line` |
 | its whole transaction | `transaction`, `initiated`, `lifecycle`, `recurring_definition`, `class`, `shape`, `settlement` |
 | the record's own absolute size | `amount`, whose currency suffix tests the record's currency, and `amount_usd`, which fails without a stored USD amount |
 
