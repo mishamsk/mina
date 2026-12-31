@@ -37,9 +37,9 @@ import {
   barGap,
   barWidth,
   chartTextWidth,
-  clipChartText,
   labelMode,
   longestTextWidth,
+  wrapChartText,
 } from "@/utils/chart-layout";
 
 import { ShareStrip } from "./share-strip";
@@ -224,10 +224,24 @@ interface BarLayout {
     height: number,
     text: string,
   ) => boolean;
-  readonly sideways: boolean;
   readonly ticks: readonly number[];
   readonly tickRoom: number;
 }
+
+const nameLineHeight = 14;
+
+const NameLines = ({
+  lines,
+  x,
+}: {
+  readonly lines: readonly string[];
+  readonly x: number;
+}) =>
+  lines.map((line, row) => (
+    <tspan key={row} x={x} dy={row && nameLineHeight}>
+      {line}
+    </tspan>
+  ));
 
 const valueLabel = "fill-foreground font-semibold";
 const valueLabelOnInk = "fill-white font-semibold";
@@ -281,10 +295,9 @@ const uprightLayout = (
     1,
     Math.ceil((short ? longestName + 6 : Math.min(longestName + 6, 40)) / band),
   );
-  const nameWidth = band * every - 4;
-  const wraps = (name: string) =>
-    chartTextWidth(name) > nameWidth && name.includes(" ");
-  const nameRoom = !short && names.some(wraps) ? 40 : 26;
+  const linesOf = (name: string) =>
+    short ? [name] : wrapChartText(name, band * every - 4);
+  const nameRoom = names.some((name) => linesOf(name).length > 1) ? 40 : 26;
   // Lines cross the bars' ends, so a chart with lines labels its bars inside their foot.
   const top = model.lines.length
     ? 12
@@ -292,25 +305,16 @@ const uprightLayout = (
   const [first = 0, last = 1] = [ticks[0], ticks.at(-1)];
   return {
     bar,
-    drawName: (across, name, index) => {
-      if (index % every !== 0) return null;
-      const cut = wraps(name) ? name.indexOf(" ") : name.length;
-      return (
+    drawName: (across, name, index) =>
+      index % every === 0 ? (
         <text
           className={tickLabel}
           textAnchor="middle"
           y={height - nameRoom + 18}
         >
-          {[name.slice(0, cut), name.slice(cut + 1)]
-            .filter(Boolean)
-            .map((line, row) => (
-              <tspan key={row} x={across} dy={row * 14}>
-                {short ? line : clipChartText(line, nameWidth)}
-              </tspan>
-            ))}
+          <NameLines lines={linesOf(name)} x={across} />
         </text>
-      );
-    },
+      ) : null,
     drawValue: (across, end, text, className = valueLabel) =>
       mode === "none" ? null : mode === "level" ? (
         <text className={className} textAnchor="middle" x={across} y={end - 6}>
@@ -331,7 +335,6 @@ const uprightLayout = (
       top + ((last - value) / (last - first)) * (height - top - nameRoom),
     segmentFits: (_, height, text) =>
       height >= 16 && chartTextWidth(text) <= bar - 4,
-    sideways: false,
     tickRoom,
     ticks,
   };
@@ -339,12 +342,11 @@ const uprightLayout = (
 
 const sidewaysBar = (model: BarModel) =>
   model.stacked || model.series.length === 1 ? 18 : 14;
-const sidewaysGap = 2;
 
 /** Sideways rows keep one height, so the chart grows with them. */
 const sidewaysHeight = (model: BarModel) => {
   const bars = model.stacked ? 1 : model.series.length;
-  const row = bars * sidewaysBar(model) + (bars - 1) * sidewaysGap + 14;
+  const row = bars * sidewaysBar(model) + (bars - 1) * barGap + 14;
   return 4 + model.categories.length * row + 26;
 };
 
@@ -367,16 +369,18 @@ const sidewaysLayout = (model: BarModel, width: number): BarLayout => {
   const [first = 0, last = 1] = [ticks[0], ticks.at(-1)];
   return {
     bar: sidewaysBar(model),
-    drawName: (across, name) => (
-      <text
-        className="fill-foreground"
-        textAnchor="end"
-        x={nameRoom - 8}
-        y={across + 4}
-      >
-        {clipChartText(name, nameRoom - 12)}
-      </text>
-    ),
+    drawName: (across, name) => {
+      const lines = wrapChartText(name, nameRoom - 12);
+      return (
+        <text
+          className="fill-foreground"
+          textAnchor="end"
+          y={across + 4 - ((lines.length - 1) * nameLineHeight) / 2}
+        >
+          <NameLines lines={lines} x={nameRoom - 8} />
+        </text>
+      );
+    },
     drawValue: (across, end, text) => (
       <text className={valueLabel} x={end + 6} y={across + 4}>
         {text}
@@ -387,7 +391,6 @@ const sidewaysLayout = (model: BarModel, width: number): BarLayout => {
     nameRoom,
     place: (value) => nameRoom + ((value - first) / (last - first)) * plot,
     segmentFits: (width, _, text) => chartTextWidth(text) <= width - 8,
-    sideways: true,
     tickRoom: 26,
     ticks,
   };
@@ -447,7 +450,7 @@ const BarPlot = ({
       key={timeline}
       ref={chartRef}
       accessibilityLayer
-      barGap={sideways ? sidewaysGap : barGap}
+      barGap={barGap}
       data={categories.map(({ line, marks }, index) => ({
         index,
         ...Object.fromEntries(
@@ -566,9 +569,10 @@ export const Bars = ({
   if (sideways && model.shares && categories.length === 1) {
     return (
       <ShareStrip
-        entries={series.map(
-          ({ column, format, key, name, slot, light }, i) => ({
-            amount: format.compact(Number(result.rows[0]?.[column] ?? 0)),
+        entries={series.map(({ column, format, key, name, slot, light }, i) => {
+          const amount = result.rows[0]?.[column];
+          return {
+            amount: amount == null ? "—" : format.compact(Number(amount)),
             exact: categories[0]?.tip[i]?.value ?? "",
             key,
             light,
@@ -576,8 +580,8 @@ export const Bars = ({
             percent: categories[0]?.marks[i]?.drawn ?? 0,
             share: categories[0]?.marks[i]?.label ?? "",
             slot,
-          }),
-        )}
+          };
+        })}
       />
     );
   }

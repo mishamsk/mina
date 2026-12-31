@@ -11,9 +11,9 @@ import {
 import type { SqlWidgetConfig, SqlWidgetResult } from "@/api";
 import {
   ChartLegend,
+  ChartMark,
   ChartTip,
   type ChartTipRow,
-  markStyle,
   MarkSwatch,
 } from "@/components/chart-parts";
 import {
@@ -97,7 +97,9 @@ const axisOf = (
     title: name,
     whole,
     // Values close together and far from zero, such as years, would crowd at one end of an axis from zero.
-    zero: low <= 0 || high - low > high / 4,
+    zero:
+      low * high <= 0 ||
+      high - low > Math.max(Math.abs(low), Math.abs(high)) / 4,
   };
 };
 
@@ -206,19 +208,17 @@ const ScatterPlot = ({
           ) : null;
         }}
       />
-      {series.map(([name, marks], index) => {
-        const { type, ...style } = markStyle(index);
-        return (
-          <Marks
-            key={name}
-            data={marks}
-            isAnimationActive={false}
-            name={name}
-            shape={type}
-            {...style}
-          />
-        );
-      })}
+      {series.map(([name, marks], index) => (
+        <Marks
+          key={name}
+          data={marks}
+          isAnimationActive={false}
+          name={name}
+          shape={({ cx, cy, size }) => (
+            <ChartMark cx={cx} cy={cy} index={index} size={size} />
+          )}
+        />
+      ))}
     </ScatterChart>
   );
 };
@@ -235,7 +235,7 @@ export const Scatter = ({
   const walked = useRef(0);
   // Recharts moves its keyboard cursor over category axes only, so here a key points at a mark instead.
   const point = (holder: Element, type: "mouseover" | "mouseout", step = 0) => {
-    const marks = holder.querySelectorAll(".recharts-symbols");
+    const marks = holder.querySelectorAll(".recharts-scatter-symbol");
     walked.current = Math.min(
       marks.length - 1,
       Math.max(0, walked.current + step),

@@ -25,8 +25,21 @@ interface Slice {
 
 const size = 176;
 
-const SliceTip = ({ exact, name, share }: Slice) => (
-  <ChartTip title={name} rows={[{ name: share, value: exact }]} />
+/** A slice's exact amount under its column's whole name, which the ring may have to cut, and its share. */
+const SliceTip = ({
+  column,
+  slice: { exact, name, share },
+}: {
+  readonly column: string;
+  readonly slice: Slice;
+}) => (
+  <ChartTip
+    title={name}
+    rows={[
+      { name: column, value: exact },
+      { name: "Share", value: share },
+    ]}
+  />
 );
 
 /** A donut display: a ring around its total, beside a legend with every amount and share. */
@@ -66,7 +79,9 @@ export const Donut = ({
             isAnimationActive={false}
             content={({ active, payload }) => {
               const slice = payload[0]?.payload as Slice | undefined;
-              return active && slice ? <SliceTip {...slice} /> : null;
+              return active && slice ? (
+                <SliceTip column={title} slice={slice} />
+              ) : null;
             }}
           />
           <Pie
@@ -102,6 +117,9 @@ export const Donut = ({
             onFocus={() => {
               setPointed(index);
             }}
+            onKeyDown={({ key }) => {
+              if (key === "Escape") setPointed(undefined);
+            }}
             onMouseEnter={() => {
               setPointed(index);
             }}
@@ -119,8 +137,8 @@ export const Donut = ({
               {slice.share}
             </span>
             {pointed === index && (
-              <div className="pointer-events-none absolute right-0 bottom-full z-10">
-                <SliceTip {...slice} />
+              <div className="paper:hidden pointer-events-none absolute right-0 bottom-full z-10">
+                <SliceTip column={title} slice={slice} />
               </div>
             )}
           </li>

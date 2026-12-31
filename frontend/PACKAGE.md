@@ -14,7 +14,7 @@
 - Global focus rings apply to native controls, editable content, keyboard-tab stops, and interactive ARIA roles; programmatic focus on passive headings and surfaces stays unstyled.
 - Frontend lint rejects handwritten `fetch`, `XMLHttpRequest`, and `sendBeacon` throughout `src`.
 - Outside `src/api`, frontend code imports generated REST runtime operations through configured API entry points; handwritten modules inside `src/api` import them through `generated-access`.
-- Global styles keep Markdown headings at or below widget heading size and suppress list markers for read-only task boxes.
+- Global styles keep Markdown headings at or below the widget heading size of a page on screen, not of a group's inner titles or of paper, and suppress list markers for read-only task boxes.
 - The `wide-tree` variant measures the nearest container inside `editable-tree` and the viewport elsewhere. The scroller and loading card supply the same breakpoint for [narrow lists](../docs/webui-design.md#stored-list-and-detail-pages).
 - Global styles define the `paper` variant and complementary compact/roomy shell variants, of which paper takes the roomy one, fix compact Popover and Select surfaces above the app toolbar, keep transaction action columns bounded, coordinate direct controls with fit-driven and permanent overflow states, and compose phone transaction rows into two visual tiers without changing table semantics.
 

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DefaultZIndexes, Symbols, ZIndexLayer } from "recharts";
+import { DefaultZIndexes, ZIndexLayer } from "recharts";
 
 /** One series color: the ink form it fills with and the bright form of a lighter series beside it. */
 export interface SeriesSlot {
@@ -130,18 +130,37 @@ export const OverlayLineSwatch = ({ index }: { readonly index: number }) => {
   );
 };
 
-const markShapes = ["square", "diamond", "triangle"] as const;
+/** The corners of a square, a diamond and an even triangle around their center, in halves of the width they share. */
+const markCorners = [
+  "-1,-1 1,-1 1,1 -1,1",
+  "0,-1 1,0 0,1 -1,0",
+  "0,-0.87 1,0.87 -1,0.87",
+] as const;
 
-/** How the marks of a scatter's series are drawn, by its position, for a Recharts symbol. */
-export const markStyle = (index: number) => {
+/** One mark of a scatter's series, by its position. Recharts gives a size as the area of the square as wide. */
+export const ChartMark = ({
+  cx = 0,
+  cy = 0,
+  index,
+  size = 81,
+}: {
+  readonly cx?: number;
+  readonly cy?: number;
+  readonly index: number;
+  readonly size?: number;
+}) => {
   const { ink } = seriesSlot(index);
-  return {
-    fill: ink,
-    fillOpacity: 0.65,
-    stroke: ink,
-    strokeWidth: 1.5,
-    type: markShapes[index % markShapes.length] ?? "square",
-  } as const;
+  return (
+    <polygon
+      fill={ink}
+      fillOpacity={0.65}
+      points={markCorners[index % markCorners.length]}
+      stroke={ink}
+      strokeWidth={1.5}
+      transform={`translate(${cx} ${cy}) scale(${Math.sqrt(size) / 2})`}
+      vectorEffect="non-scaling-stroke"
+    />
+  );
 };
 
 export const MarkSwatch = ({ index }: { readonly index: number }) => (
@@ -151,7 +170,7 @@ export const MarkSwatch = ({ index }: { readonly index: number }) => (
     height="14"
     className="shrink-0 overflow-visible"
   >
-    <Symbols {...markStyle(index)} cx={7} cy={7} size={81} />
+    <ChartMark cx={7} cy={7} index={index} />
   </svg>
 );
 

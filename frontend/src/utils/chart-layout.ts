@@ -7,10 +7,29 @@ export const chartTextWidth = (text: string): number =>
 export const longestTextWidth = (texts: readonly string[]): number =>
   Math.max(0, ...texts.map(chartTextWidth));
 
-/** Cuts a text to the characters a width holds, three at least. */
+/** The characters a width holds, three at least. */
+const charactersIn = (width: number): number =>
+  Math.max(3, Math.floor(width / characterWidth));
+
+/** Cuts a text to the characters a width holds. */
 export const clipChartText = (text: string, width: number): string => {
-  const characters = Math.max(3, Math.floor(width / characterWidth));
+  const characters = charactersIn(width);
   return text.length > characters ? `${text.slice(0, characters - 1)}…` : text;
+};
+
+/** The one or two lines of a text over a width: it breaks at the last space that fits, else at its first, then clips. */
+export const wrapChartText = (
+  text: string,
+  width: number,
+): readonly string[] => {
+  const characters = charactersIn(width);
+  const fitting = text.lastIndexOf(" ", characters);
+  const space = fitting > 0 ? fitting : text.indexOf(" ");
+  const lines =
+    text.length > characters && space > 0
+      ? [text.slice(0, space), text.slice(space + 1)]
+      : [text];
+  return lines.map((line) => clipChartText(line, width));
 };
 
 interface TickOptions {
@@ -52,10 +71,13 @@ export const axisTicks = (
         Number(((first + index) * step).toPrecision(10)),
       );
       const labels = ticks.map(format);
+      if (new Set(labels).size < labels.length) continue;
       const fits =
         ticks.length === 2 ||
         longestTextWidth(labels) + 10 <= width / (ticks.length - 1);
-      if (fits && new Set(labels).size === labels.length) return ticks;
+      if (fits) return ticks;
+      // An axis across zero has no fewer than these three values. Without room for them it keeps its ends.
+      if (first === -1 && last === 1) return ticks.filter((tick) => tick);
     }
   }
 };
