@@ -27,13 +27,17 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
-    {
-      name: "webkit",
-      use: {
-        ...devices["Desktop Safari"],
-        trace: { mode: "retain-on-failure", screenshots: false },
-      },
-    },
+    ...(process.env.CI
+      ? [
+          {
+            name: "webkit",
+            use: {
+              ...devices["Desktop Safari"],
+              trace: { mode: "retain-on-failure" as const, screenshots: false },
+            },
+          },
+        ]
+      : []),
   ],
   use: {
     trace: "retain-on-failure",
