@@ -10,6 +10,7 @@
 - The widget has no heading of its own: only its `title` heads and names it, and its "Refreshing report…" status, a trailing item, shows only beside that heading. The table and chart carry no label of their own.
 - Only ordinal keys enter chart styles. Trend tooltips move with the active period without animation. Labels stay plain text. Cells and tooltips keep every digit unless a column's format is a compact amount or a percent, and only chart positions use approximate numbers. [Page figures](../page-figures/PACKAGE.md) words every figure.
 - A bar chart lays itself out by arithmetic from its container's size, because the room for its labels decides its margins and its margins the bars. Recharts receives explicit ticks, margins, axis sizes and bar widths, so its own sizing never disagrees with the label fit.
+- A combined chart is a bar chart with lines, whose labels move inside the foot of each bar because the lines cross its end.
 - Totals and shares come from the server. The browser sums only positions, and a kept snapshot without them draws plain bars.
 
 ## Boundaries

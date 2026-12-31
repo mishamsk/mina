@@ -194,6 +194,36 @@ func TestSQLBars(t *testing.T) {
 	})
 }
 
+func TestSQLCombo(t *testing.T) {
+	c := apptest.New(t)
+	const months = "SELECT 'Jan' AS month, 10 AS spent, 12 AS forecast, 11 AS target, 9 AS restated"
+	yes := true
+	for _, tc := range []struct {
+		query string
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target", "forecast"}, Light: &[]string{"restated"}}, ""},
+		{months, httpclient.SQLWidgetChart{}, "chart.lines: combo needs one to 2 series to draw as lines"},
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"spent", "forecast", "target"}}, "chart.lines: combo needs one to 2 series"},
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target"}, Light: &[]string{"target"}}, "chart.light[0]: repeats a series"},
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target"}, Stack: &yes}, "chart.stack: is not supported by the display combo"},
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"plan"}}, "display: lines names no series"},
+		{months, httpclient.SQLWidgetChart{Lines: &[]string{"spent"}, Light: &[]string{"forecast"}}, "display: light names the first series"},
+		{"SELECT 'Jan' AS month, 12 AS forecast", httpclient.SQLWidgetChart{Lines: &[]string{"forecast"}}, "display: combo needs a series left to draw as bars"},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayCombo, Chart: &tc.chart})
+		status := 200
+		if tc.want != "" {
+			status = 400
+		}
+		requireClientResponse(t, tc.want, err, r.StatusCode(), status, r.Body)
+		if tc.want != "" && !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+}
+
 func TestSQLAuthentication(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	c := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))

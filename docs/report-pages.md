@@ -134,8 +134,9 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 | `display` | Result | `chart` |
 | --- | --- | --- |
 | `bar` | the axis first, text or integer, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, with `stack`; `light`: series drawn lighter |
+| `combo` | as `bar`, with at least one series left as bars | `lines`: the one or two series drawn as lines; `light` |
 
-- A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one.
+- A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one or a line.
 - The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded half-even to 8 decimals. A row that sums to zero has no shares.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
 - A result that does not fit its display, a negative value under `shares` and a setting that names no series fail the read with a message that starts `display:`.

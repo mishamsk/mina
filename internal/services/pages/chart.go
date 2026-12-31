@@ -12,9 +12,10 @@ const (
 	displayTable = "table"
 	displayTrend = "trend"
 	displayBar   = "bar"
+	displayCombo = "combo"
 )
 
-var displays = []string{displayTable, displayTrend, displayBar}
+var displays = []string{displayTable, displayTrend, displayBar, displayCombo}
 
 const (
 	orientationUpright  = "upright"
@@ -30,7 +31,11 @@ type ChartSettings struct {
 	Shares bool
 	// Light names the series that restate the series before them.
 	Light []string
+	// Lines names the series of a combined display drawn as lines over its bars.
+	Lines []string
 }
+
+const maxLines = 2
 
 // ChartFigures is what a display adds to its rows so that the browser never sums or divides. A figure is nil when its
 // row holds no value, and a share also when its row sums to zero.
@@ -46,7 +51,7 @@ func decodeChart(config object) (*ChartSettings, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	if err := chart.only("orientation", "stack", "shares", "light"); err != nil {
+	if err := chart.only("orientation", "stack", "shares", "light", "lines"); err != nil {
 		return nil, err
 	}
 	decoded := &ChartSettings{}
@@ -70,16 +75,40 @@ func decodeChart(config object) (*ChartSettings, error) {
 	if decoded.Light, _, err = chart.texts("light"); err != nil {
 		return nil, err
 	}
+	if decoded.Lines, _, err = chart.texts("lines"); err != nil {
+		return nil, err
+	}
 	return decoded, nil
 }
 
 // validate checks the settings of one display. Whether the names it holds are columns is known only once the query ran.
 func (c *ChartSettings) validate(chart object, display string) error {
+	var lines []string
+	if c != nil {
+		lines = c.Lines
+	}
+	if display == displayCombo && (len(lines) == 0 || len(lines) > maxLines) {
+		return invalid(chart.field("lines"), fmt.Sprintf("combo needs one to %d series to draw as lines", maxLines))
+	}
 	if c == nil {
 		return nil
 	}
-	if display != displayBar {
+	if display != displayBar && display != displayCombo {
 		return invalid(chart.path, "is not supported by the display "+display)
+	}
+	for _, setting := range []struct {
+		field   string
+		written bool
+		display string
+	}{
+		{"orientation", c.Orientation != "", displayBar},
+		{"stack", c.Stack, displayBar},
+		{"shares", c.Shares, displayBar},
+		{"lines", c.Lines != nil, displayCombo},
+	} {
+		if setting.written && setting.display != display {
+			return invalid(chart.field(setting.field), "is not supported by the display "+display)
+		}
 	}
 	if c.Orientation != "" && c.Orientation != orientationUpright && c.Orientation != orientationSideways {
 		return invalid(chart.field("orientation"), "must be upright or sideways")
@@ -87,9 +116,16 @@ func (c *ChartSettings) validate(chart object, display string) error {
 	if c.Shares && !c.Stack {
 		return invalid(chart.field("shares"), "needs stack")
 	}
-	for index, name := range c.Light {
-		if slices.Contains(c.Light[:index], name) {
-			return invalid(fmt.Sprintf("%s[%d]", chart.field("light"), index), "repeats a series")
+	named := map[string]bool{}
+	for _, group := range []struct {
+		field string
+		names []string
+	}{{"lines", c.Lines}, {"light", c.Light}} {
+		for index, name := range group.names {
+			if named[name] {
+				return invalid(fmt.Sprintf("%s[%d]", chart.field(group.field), index), "repeats a series")
+			}
+			named[name] = true
 		}
 	}
 	return nil
@@ -108,7 +144,7 @@ func (r *SQLResult) arrange(config SQLConfig) error {
 	switch config.Display {
 	case displayTrend:
 		return r.checkTrend()
-	case displayBar:
+	case displayBar, displayCombo:
 		if err := r.checkBars(settings); err != nil {
 			return err
 		}
@@ -117,7 +153,8 @@ func (r *SQLResult) arrange(config SQLConfig) error {
 	return err
 }
 
-// checkBars checks the axis, the series and the lighter series of a bar display. The database keeps column names unique.
+// checkBars checks the axis, the series, the lines and the lighter bars of a display with bars. The database keeps
+// column names unique.
 func (r *SQLResult) checkBars(settings ChartSettings) error {
 	if len(r.Columns) < 2 || r.Columns[0].Type != "text" && r.Columns[0].Type != "integer" {
 		return displayError("%s needs a text or integer axis first and at least one numeric series", r.Display)
@@ -127,11 +164,25 @@ func (r *SQLResult) checkBars(settings ChartSettings) error {
 			return displayError("%s column %d must be integer or decimal", r.Display, index+1)
 		}
 	}
+	var bars []string
+	for _, column := range r.Columns[1:] {
+		bars = append(bars, column.Name)
+	}
+	for _, name := range settings.Lines {
+		index := slices.Index(bars, name)
+		if index < 0 {
+			return displayError("lines names no series %q", name)
+		}
+		bars = slices.Delete(bars, index, index+1)
+	}
+	if len(bars) == 0 {
+		return displayError("%s needs a series left to draw as bars", r.Display)
+	}
 	for _, name := range settings.Light {
-		switch slices.IndexFunc(r.Columns, func(column SQLColumn) bool { return column.Name == name }) {
-		case -1, 0:
+		switch slices.Index(bars, name) {
+		case -1:
 			return displayError("light names no series %q", name)
-		case 1:
+		case 0:
 			return displayError("light names the first series %q, which has none before it", name)
 		}
 	}

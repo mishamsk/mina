@@ -8846,7 +8846,7 @@ components:
     SQLWidgetChart:
       type: object
       additionalProperties: false
-      description: 'How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.'
+      description: 'How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.'
       properties:
         orientation:
           type: string
@@ -8861,7 +8861,11 @@ components:
           description: Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
         light:
           type: array
-          description: Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+          description: Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
+          items: {type: string}
+        lines:
+          type: array
+          description: One or two series drawn as lines, such as a forecast or a target.
           items: {type: string}
     SQLWidgetFormats:
       type: object
@@ -8884,9 +8888,9 @@ components:
         Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
-      enum: [table, trend, bar]
-      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar]
+      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
+      enum: [table, trend, bar, combo]
+      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo]
     SQLWidgetPreview:
       type: object
       additionalProperties: false

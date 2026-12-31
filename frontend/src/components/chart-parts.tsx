@@ -95,6 +95,41 @@ export const LineSwatch = ({
   </svg>
 );
 
+const overlayLines = [
+  { dash: "8 4", dot: "var(--color-class-adjustment-bright)" },
+  { dash: "2 8", dot: "var(--card)" },
+] as const;
+
+/** How the first and the second line over bars are drawn, for a Recharts `Line`. */
+export const overlayLine = (index: number) => {
+  const { dash, dot } = overlayLines[index % 2 ? 1 : 0];
+  const ring = { fill: dot, stroke: "var(--border-ink)", strokeWidth: 2 };
+  return {
+    activeDot: { ...ring, r: 6 },
+    dot: { ...ring, r: 4, strokeDasharray: "none" },
+    isAnimationActive: false,
+    stroke: "var(--border-ink)",
+    strokeDasharray: dash,
+    strokeWidth: 4,
+    type: "linear",
+  } as const;
+};
+
+export const OverlayLineSwatch = ({ index }: { readonly index: number }) => {
+  const { dot, stroke, strokeDasharray, strokeWidth } = overlayLine(index);
+  return (
+    <svg aria-hidden="true" width="28" height="12" className="shrink-0">
+      <line
+        x2="28"
+        y1="6"
+        y2="6"
+        {...{ stroke, strokeDasharray, strokeWidth }}
+      />
+      <circle cx="14" cy="6" {...dot} />
+    </svg>
+  );
+};
+
 /** The names of a chart's series above its plot. */
 export const ChartLegend = ({
   entries,

@@ -1753,6 +1753,7 @@ func (e SQLWidgetColumnType) Valid() bool {
 // Defines values for SQLWidgetDisplay.
 const (
 	SQLDisplayBar   SQLWidgetDisplay = "bar"
+	SQLDisplayCombo SQLWidgetDisplay = "combo"
 	SQLDisplayTable SQLWidgetDisplay = "table"
 	SQLDisplayTrend SQLWidgetDisplay = "trend"
 )
@@ -1761,6 +1762,8 @@ const (
 func (e SQLWidgetDisplay) Valid() bool {
 	switch e {
 	case SQLDisplayBar:
+		return true
+	case SQLDisplayCombo:
 		return true
 	case SQLDisplayTable:
 		return true
@@ -5682,10 +5685,13 @@ type SQLPageWidget struct {
 // SQLPageWidgetKind defines model for SQLPageWidget.Kind.
 type SQLPageWidgetKind string
 
-// SQLWidgetChart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+// SQLWidgetChart How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.
 type SQLWidgetChart struct {
-	// Light Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+	// Light Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
 	Light *[]string `json:"light,omitempty"`
+
+	// Lines One or two series drawn as lines, such as a forecast or a target.
+	Lines *[]string `json:"lines,omitempty"`
 
 	// Orientation Upright when omitted.
 	Orientation *SQLWidgetChartOrientation `json:"orientation,omitempty"`
@@ -5720,10 +5726,10 @@ type SQLWidgetColumnType string
 
 // SQLWidgetConfig defines model for SQLWidgetConfig.
 type SQLWidgetConfig struct {
-	// Chart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+	// Chart How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5733,7 +5739,7 @@ type SQLWidgetConfig struct {
 	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
+// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
 type SQLWidgetDisplay string
 
 // SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
@@ -5741,10 +5747,10 @@ type SQLWidgetFormats map[string]FigureFormat
 
 // SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
 type SQLWidgetPreview struct {
-	// Chart How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+	// Chart How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
+	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
 	Display SQLWidgetDisplay `json:"display"`
 
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.

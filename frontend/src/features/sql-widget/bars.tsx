@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   ComposedChart,
   LabelList,
+  Line,
   XAxis,
   YAxis,
 } from "recharts";
@@ -16,6 +17,8 @@ import {
   ChartTip,
   type ChartTipRow,
   HoverBand,
+  overlayLine,
+  OverlayLineSwatch,
   type SeriesSlot,
   seriesSlot,
 } from "@/components/chart-parts";
@@ -42,11 +45,16 @@ import {
 import { ShareStrip } from "./share-strip";
 import { endHoverOnArrowKey, useChartFocus } from "./use-chart-focus";
 
-interface BarSeries {
+interface Series {
+  /** Its place among the columns the query returns. */
+  readonly column: number;
   readonly format: SeriesFormat;
   readonly key: string;
-  readonly light: boolean;
   readonly name: string;
+}
+
+interface BarSeries extends Series {
+  readonly light: boolean;
   readonly slot: SeriesSlot;
 }
 
@@ -58,6 +66,8 @@ interface Mark {
 }
 
 interface Category {
+  /** The place of each line over the bars. */
+  readonly line: readonly (number | null)[];
   readonly marks: readonly Mark[];
   readonly name: string;
   readonly tip: readonly ChartTipRow[];
@@ -69,6 +79,7 @@ interface BarModel {
   readonly categories: readonly Category[];
   readonly formatTick: (value: number) => string;
   readonly high: number;
+  readonly lines: readonly Series[];
   readonly low: number;
   readonly series: readonly BarSeries[];
   readonly shares: boolean;
@@ -78,42 +89,55 @@ interface BarModel {
 const sum = (values: readonly number[]) =>
   values.reduce((total, value) => total + value, 0);
 
-const barSeries = (
+/** The numeric columns in their order, those drawn as lines apart from the bars. */
+const chartSeries = (
   { chart, formats }: SqlWidgetConfig,
   { columns }: SqlWidgetResult,
-): BarSeries[] => {
+): { readonly lines: Series[]; readonly series: BarSeries[] } => {
+  const lines: Series[] = [];
+  const series: BarSeries[] = [];
   let slots = 0;
-  return columns.slice(1).map(({ name }, index) => {
-    const light = index > 0 && (chart?.light?.includes(name) ?? false);
-    if (!light) slots += 1;
-    return {
+  columns.forEach(({ name }, column) => {
+    if (column === 0) return;
+    const one = {
+      column,
       format: seriesFormat(formats?.[name]),
-      key: `s${index}`,
-      light,
+      key: `s${column}`,
       name,
-      slot: seriesSlot(slots - 1),
     };
+    if (chart?.lines?.includes(name)) {
+      lines.push(one);
+      return;
+    }
+    const light = series.length > 0 && (chart?.light?.includes(name) ?? false);
+    if (!light) slots += 1;
+    series.push({ ...one, light, slot: seriesSlot(slots - 1) });
   });
+  return { lines, series };
 };
 
 const barModel = (
   config: SqlWidgetConfig,
   result: SqlWidgetResult,
 ): BarModel => {
-  const series = barSeries(config, result);
+  const { lines, series } = chartSeries(config, result);
+  const inOrder = [...series, ...lines].sort((a, b) => a.column - b.column);
   const { format } = series[0] ?? { format: seriesFormat() };
   const axis = result.columns[0] ?? { name: "", type: "text" };
   const { shares, totals } = result.chart ?? {};
   const stacked = totals !== undefined;
   const categories = result.rows.map((row, index): Category => {
     const total = totals?.[index] ?? null;
-    const cells = series.map((one, column) => ({
+    const cell = <T extends Series>(one: T) => ({
       ...one,
-      share: shares?.[index]?.[column] ?? null,
-      value: row[column + 1] ?? null,
-    }));
+      share: shares?.[index]?.[one.column - 1] ?? null,
+      value: row[one.column] ?? null,
+    });
     return {
-      marks: cells.map(({ format, share, value }) => {
+      line: lines.map(({ column }) =>
+        row[column] == null ? null : Number(row[column]),
+      ),
+      marks: series.map(cell).map(({ format, share, value }) => {
         const drawn = shares ? share : value;
         if (drawn === null) return { drawn: stacked ? 0 : null, label: "" };
         return {
@@ -128,7 +152,7 @@ const barModel = (
           ? "—"
           : formatFigure(row[0], axis.type, config.formats?.[axis.name]),
       tip: [
-        ...cells.map(({ format, name, share, value }) => ({
+        ...inOrder.map(cell).map(({ format, name, share, value }) => ({
           name,
           value:
             value === null
@@ -144,8 +168,10 @@ const barModel = (
       total: total === null || shares ? "" : format.label(Number(total)),
     };
   });
-  const ends = categories.flatMap(({ marks }) => {
-    const drawn = marks.map((mark) => mark.drawn ?? 0);
+  const ends = categories.flatMap(({ line, marks }) => {
+    const drawn = [...marks.map((mark) => mark.drawn), ...line].map(
+      (value) => value ?? 0,
+    );
     return stacked
       ? [
           sum(drawn.filter((value) => value < 0)),
@@ -157,6 +183,7 @@ const barModel = (
     categories,
     formatTick: shares ? (value) => `${value}%` : format.axis,
     high: shares ? 100 : Math.max(0, ...ends),
+    lines,
     low: Math.min(0, ...ends),
     series,
     shares: shares !== undefined,
@@ -177,7 +204,10 @@ interface BarLayout {
     across: number,
     end: number,
     text: string,
+    className?: string,
   ) => ReactElement | null;
+  /** The length a bar needs to hold a value label inside its foot. */
+  readonly footNeeds: (text: string) => number;
   readonly margin: {
     readonly bottom: number;
     readonly left: number;
@@ -200,6 +230,7 @@ interface BarLayout {
 }
 
 const valueLabel = "fill-foreground font-semibold";
+const valueLabelOnInk = "fill-white font-semibold";
 const tickLabel = "fill-muted-foreground";
 const shareTicks = [0, 25, 50, 75, 100];
 
@@ -220,7 +251,12 @@ const uprightBars = (model: BarModel, width: number) => {
     ? "none"
     : stacked
       ? labelMode(longest, band - 8, band)
-      : labelMode(longest, bar + 1, bar + barGap);
+      : labelMode(
+          longest,
+          bar + 1,
+          // The next bar is in the same group or starts the next one, whichever is closer.
+          Math.min(bar + barGap, band - (series.length - 1) * (bar + barGap)),
+        );
   return { band, bar, longest, mode, right, tickRoom, ticks } as const;
 };
 
@@ -246,7 +282,10 @@ const uprightLayout = (
   const wraps = (name: string) =>
     chartTextWidth(name) > nameWidth && name.includes(" ");
   const nameRoom = !short && names.some(wraps) ? 40 : 26;
-  const top = { level: 24, none: 10, upright: longest + 14 }[mode];
+  // Lines cross the bars' ends, so a chart with lines labels its bars inside their foot.
+  const top = model.lines.length
+    ? 12
+    : { level: 24, none: 10, upright: longest + 14 }[mode];
   const [first = 0, last = 1] = [ticks[0], ticks.at(-1)];
   return {
     bar,
@@ -269,19 +308,20 @@ const uprightLayout = (
         </text>
       );
     },
-    drawValue: (across, end, text) =>
+    drawValue: (across, end, text, className = valueLabel) =>
       mode === "none" ? null : mode === "level" ? (
-        <text className={valueLabel} textAnchor="middle" x={across} y={end - 6}>
+        <text className={className} textAnchor="middle" x={across} y={end - 6}>
           {text}
         </text>
       ) : (
         <text
-          className={valueLabel}
+          className={className}
           transform={`translate(${across + 4} ${end - 6}) rotate(-90)`}
         >
           {text}
         </text>
       ),
+    footNeeds: (text) => (mode === "level" ? 20 : chartTextWidth(text) + 8),
     margin: { bottom: 0, left: 0, right, top },
     nameRoom,
     place: (value) =>
@@ -342,6 +382,7 @@ const sidewaysLayout = (model: BarModel, width: number): BarLayout => {
         {text}
       </text>
     ),
+    footNeeds: () => Infinity,
     margin: { bottom: 0, left: 0, right, top: 4 },
     nameRoom,
     place: (value) => nameRoom + ((value - first) / (last - first)) * plot,
@@ -360,7 +401,7 @@ const BarPlot = ({
   readonly sideways: boolean;
 }) => {
   const { height, width } = useChartSize();
-  const { categories, formatTick, series, shares, stacked } = model;
+  const { categories, formatTick, lines, series, shares, stacked } = model;
   const timeline = categories.map(({ name }) => name).join(",");
   const chartRef = useChartFocus();
   const layout = (sideways ? sidewaysLayout : uprightLayout)(
@@ -407,11 +448,12 @@ const BarPlot = ({
       ref={chartRef}
       accessibilityLayer
       barGap={sideways ? sidewaysGap : barGap}
-      data={categories.map(({ marks }, index) => ({
+      data={categories.map(({ line, marks }, index) => ({
         index,
         ...Object.fromEntries(
-          series.map(({ key }, column) => [key, marks[column]?.drawn ?? null]),
+          series.map(({ key }, bar) => [key, marks[bar]?.drawn ?? null]),
         ),
+        ...Object.fromEntries(lines.map(({ key }, over) => [key, line[over]])),
       }))}
       layout={sideways ? "vertical" : "horizontal"}
       margin={layout.margin}
@@ -436,32 +478,36 @@ const BarPlot = ({
           ) : null;
         }}
       />
-      {series.map(({ key, light, name, slot }, column) => (
+      {series.map(({ key, light, name, slot }, bar) => (
         <Bar
           key={key}
           barSize={layout.bar}
           dataKey={key}
           isAnimationActive={false}
           name={name}
-          shape={(bar) => <BarShape {...bar} light={light} slot={slot} />}
+          shape={(shape) => <BarShape {...shape} light={light} slot={slot} />}
           stackId={stacked ? "stack" : undefined}
         >
           <LabelList
             dataKey="index"
             content={({ value, viewBox }) => {
               const category = categories[Number(value)];
-              const mark = category?.marks[column];
+              const mark = category?.marks[bar];
               if (!mark || !viewBox || !("width" in viewBox)) return null;
               const { height = 0, width = 0, x = 0, y = 0 } = viewBox;
               const across = sideways ? y + height / 2 : x + width / 2;
               if (!stacked) {
-                return mark.drawn === null
-                  ? null
-                  : layout.drawValue(
-                      across,
-                      layout.place(Math.max(0, mark.drawn)),
-                      mark.label,
-                    );
+                if (mark.drawn === null) return null;
+                const inFoot =
+                  lines.length > 0 &&
+                  mark.drawn > 0 &&
+                  Math.abs(height) >= layout.footNeeds(mark.label);
+                return layout.drawValue(
+                  across,
+                  layout.place(inFoot ? 0 : Math.max(0, mark.drawn)),
+                  mark.label,
+                  inFoot && !light ? valueLabelOnInk : valueLabel,
+                );
               }
               return (
                 <>
@@ -472,9 +518,7 @@ const BarPlot = ({
                       mark.label,
                     ) && (
                       <text
-                        className={
-                          light ? valueLabel : "fill-white font-semibold"
-                        }
+                        className={light ? valueLabel : valueLabelOnInk}
                         textAnchor="middle"
                         x={x + width / 2}
                         y={y + height / 2 + 4}
@@ -482,7 +526,7 @@ const BarPlot = ({
                         {mark.label}
                       </text>
                     )}
-                  {column === series.length - 1 &&
+                  {bar === series.length - 1 &&
                     !shares &&
                     layout.drawValue(
                       across,
@@ -501,11 +545,14 @@ const BarPlot = ({
           />
         </Bar>
       ))}
+      {lines.map(({ key, name }, index) => (
+        <Line key={key} dataKey={key} name={name} {...overlayLine(index)} />
+      ))}
     </ComposedChart>
   );
 };
 
-/** A bar display: grouped, stacked or shares, upright or sideways. */
+/** A bar display, grouped, stacked or shares, upright or sideways, or a combined one with lines over its bars. */
 export const Bars = ({
   config,
   result,
@@ -514,33 +561,42 @@ export const Bars = ({
   readonly result: SqlWidgetResult;
 }) => {
   const model = barModel(config, result);
-  const { categories, series } = model;
+  const { categories, lines, series } = model;
   const sideways = config.chart?.orientation === "sideways";
   if (sideways && model.shares && categories.length === 1) {
     return (
       <ShareStrip
-        entries={series.map(({ format, key, name, slot, light }, column) => ({
-          amount: format.compact(Number(result.rows[0]?.[column + 1] ?? 0)),
-          exact: categories[0]?.tip[column]?.value ?? "",
-          key,
-          light,
-          name,
-          percent: categories[0]?.marks[column]?.drawn ?? 0,
-          share: categories[0]?.marks[column]?.label ?? "",
-          slot,
-        }))}
+        entries={series.map(
+          ({ column, format, key, name, slot, light }, i) => ({
+            amount: format.compact(Number(result.rows[0]?.[column] ?? 0)),
+            exact: categories[0]?.tip[i]?.value ?? "",
+            key,
+            light,
+            name,
+            percent: categories[0]?.marks[i]?.drawn ?? 0,
+            share: categories[0]?.marks[i]?.label ?? "",
+            slot,
+          }),
+        )}
       />
     );
   }
   return (
     <>
-      {series.length > 1 && (
+      {series.length + lines.length > 1 && (
         <ChartLegend
-          entries={series.map(({ key, light, name, slot }) => ({
-            key,
-            name,
-            swatch: <BarSwatch light={light} slot={slot} />,
-          }))}
+          entries={[
+            ...series.map(({ key, light, name, slot }) => ({
+              key,
+              name,
+              swatch: <BarSwatch light={light} slot={slot} />,
+            })),
+            ...lines.map(({ key, name }, index) => ({
+              key,
+              name,
+              swatch: <OverlayLineSwatch index={index} />,
+            })),
+          ]}
         />
       )}
       <ChartContainer

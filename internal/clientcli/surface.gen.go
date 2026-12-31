@@ -3471,15 +3471,15 @@ func Operations() []Operation {
 						{
 							Name:        "chart",
 							Type:        "object",
-							Description: "How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}`.",
+							Description: "How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}` or `{\"lines\":[\"Forecast\"]}`.",
 							Required:    false,
 						},
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.",
 							Required:    true,
-							Enum:        []string{"table", "trend", "bar"},
+							Enum:        []string{"table", "trend", "bar", "combo"},
 						},
 						{
 							Name:        "formats",

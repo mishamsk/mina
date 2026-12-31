@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- `chart-parts` owns series colors by position, legends, swatches, bar shapes, the report tooltip and the hover band for every chart, so no feature keeps a palette. `HoverBand` needs the number of categories and one equal band for each.
+- `chart-parts` owns series colors by position, legends, swatches, bar shapes, the lines drawn over bars, the report tooltip and the hover band for every chart, so no feature keeps a palette. `HoverBand` needs the number of categories and one equal band for each.
 - Row keyboard and pointer handlers share the interactive-target guard with link activation so nested controls retain their own behavior.
 
 - `fixedPageClassName` and `fillScrollerClassName` in `reference-table-frame` let go of height and scrolling on paper, and no table control prints.

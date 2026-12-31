@@ -19,7 +19,12 @@ import type {
   HouseholdFlowSelection,
 } from "@/api";
 import { householdFlowSelectionFromDataset } from "@/api";
-import { BarSwatch, HoverBand, seriesSlot } from "@/components/chart-parts";
+import {
+  BarSwatch,
+  HoverBand,
+  overlayLine,
+  seriesSlot,
+} from "@/components/chart-parts";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -860,25 +865,10 @@ const FlowChart = ({
           <Line
             dataKey="overlay_trend"
             name={trendLabel}
-            stroke="var(--color-overlay_trend)"
-            strokeWidth={4}
-            strokeDasharray="8 4"
+            {...overlayLine(0)}
+            // One solid line: square ends close the gaps of its dashes.
             strokeLinecap="square"
-            dot={{
-              fill: "var(--color-class-adjustment-bright)",
-              r: 4,
-              stroke: "var(--border-ink)",
-              strokeWidth: 2,
-            }}
-            activeDot={{
-              fill: "var(--color-class-adjustment-bright)",
-              r: 6,
-              stroke: "var(--border-ink)",
-              strokeWidth: 2,
-            }}
             zIndex={600}
-            isAnimationActive={false}
-            type="linear"
           />
         </ComposedChart>
       </ChartContainer>

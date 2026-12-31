@@ -400,9 +400,9 @@ Needs Task 5. Add the `input` kind, its session value for one page, and the page
 
 Needs Task 2. Add `combo` with `lines`: bars with one or two lines on one scale, bar values inside the foot of each bar, line values in the tooltip, and legend entries that draw the dash and dot. The flow report's overlay-line style moves into the shared chart module.
 
-- [ ] App-tests cover the refusals: a line that is not a series, more than two, and no bar left.
-- [ ] The flow report's trend line looks as before.
-- [ ] Commit as `feat(pages): combined display for SQL widgets`.
+- [x] App-tests cover the refusals: a line that is not a series, more than two, and no bar left.
+- [x] The flow report's trend line looks as before.
+- [x] Commit as `feat(pages): combined display for SQL widgets`.
 
 ### Task 13: Scatter display
 

@@ -269,7 +269,7 @@ Every screen uses these rules. Labels, tooltips and accessible names use entity 
 
 ## Screen Specifications
 
-A SQL widget shows a saved query as a read-only table, trend or bar chart. Tables keep all returned columns in order and stack labeled values on narrow screens. Trends use the first column as the period and each remaining column as a series, with gaps for missing values. The tooltip gives exact amounts and moves immediately with the active period or bar. The result refreshes when the page's variables change and when the server's date does. A failed query or variable shows its error and Retry inside the widget.
+A SQL widget shows a saved query as a read-only table, trend, bar or combined chart. Tables keep all returned columns in order and stack labeled values on narrow screens. Trends use the first column as the period and each remaining column as a series, with gaps for missing values. The tooltip gives exact amounts and moves immediately with the active period or bar. The result refreshes when the page's variables change and when the server's date does. A failed query or variable shows its error and Retry inside the widget.
 
 Each screen below defines its purpose, layout, behavior, and primary data sources.
 
@@ -309,7 +309,8 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - An upright chart's value labels turn upright together when one would not fit level. They are left out only when bars are too close to hold them, and the tooltip then carries the values.
 - A series may be drawn lighter, as an estimate or a restatement of the series before it. It shares that series' color.
 - A single bar of shares replaces its legend with one entry per segment, showing the compact amount and the share.
-- Bar and trend charts with more than one series name them in a legend above the plot. An axis name that does not fit wraps onto a second line, and short names such as months thin out.
+- A combined chart draws up to two line series over its bars on one scale, such as a forecast or a target against actual. Bar values sit inside the foot of each bar, and line values are in the tooltip.
+- Bar, combined and trend charts with more than one series name them in a legend above the plot. An axis name that does not fit wraps onto a second line, and short names such as months thin out.
 - A group card is a titled card holding the widgets that name it, in the page's order. Its title sits where every widget's title sits.
 - The widgets inside draw without cards of their own, each under its own smaller title when it has one.
 - Inside a group, narrow and wide widgets share a row when the card is wide enough and stack when it is not; other widgets take a full row. A group never holds a group.

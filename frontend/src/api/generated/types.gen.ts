@@ -2170,7 +2170,7 @@ export type SqlWidgetConfig = {
 };
 
 /**
- * How a `bar` display draws; no other display takes it. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`.
+ * How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.
  */
 export type SqlWidgetChart = {
     /**
@@ -2186,9 +2186,13 @@ export type SqlWidgetChart = {
      */
     shares?: boolean;
     /**
-     * Series drawn lighter, each as an estimate or a restatement of the series before it, whose color it shares. Never the first series.
+     * Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
      */
     light?: Array<string>;
+    /**
+     * One or two series drawn as lines, such as a forecast or a target.
+     */
+    lines?: Array<string>;
 };
 
 /**
@@ -2209,9 +2213,9 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series.
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
  */
-export type SqlWidgetDisplay = 'table' | 'trend' | 'bar';
+export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo';
 
 /**
  * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.

@@ -176,6 +176,9 @@ func chartSettings(chart *openapi.SQLWidgetChart) *pages.ChartSettings {
 	if chart.Light != nil {
 		settings.Light = *chart.Light
 	}
+	if chart.Lines != nil {
+		settings.Lines = *chart.Lines
+	}
 	return settings
 }
 
