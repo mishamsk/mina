@@ -671,6 +671,13 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 
 		transactionGate: opts.transactionGate,
 	}
+	if opts.processDB != nil && opts.config.DatabasePath == "" {
+		t.Cleanup(func() {
+			if _, err := opts.processDB.db.ExecContext(ctx, `DROP SCHEMA IF EXISTS "memory"."`+opts.config.AccountingSchema+`" CASCADE`); err != nil {
+				t.Errorf("drop test accounting schema: %v", err)
+			}
+		})
+	}
 	t.Cleanup(client.Close)
 
 	return client, nil
