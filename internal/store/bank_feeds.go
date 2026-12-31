@@ -79,6 +79,51 @@ WHERE jr.account_id = ?
 	return bankfeeds.PostedDays{BankLine: civilDateFromNullTime(bankLine), Record: civilDateFromNullTime(record)}, nil
 }
 
+// NoteListed clears the left-out mark of bank lines.
+func (s *BankFeedStore) NoteListed(ctx context.Context, providerID string, listed []string) error {
+	if len(listed) == 0 {
+		return nil
+	}
+	if _, err := s.db.query().ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` AS details
+SET left_out_at = NULL, updated_at = CURRENT_TIMESTAMP
+FROM `+s.db.accountingName("journal_record")+` AS jr
+WHERE jr.record_id = details.record_id AND details.left_out_at IS NOT NULL
+  AND jr.external_system = ? AND jr.external_id IN (`+placeholders(len(listed))+`)`, bankLineIDArgs(providerID, listed)...); err != nil {
+		return fmt.Errorf("note listed bank lines: %w", err)
+	}
+
+	return nil
+}
+
+// NoteLeftOut marks the bank lines in the books that a complete history of their accounts did not list.
+func (s *BankFeedStore) NoteLeftOut(ctx context.Context, providerID string, accountIDs []int64, period bankfeeds.Period, listed []string) error {
+	if len(accountIDs) == 0 {
+		return nil
+	}
+	args := append([]any{civilDateArg(period.From), civilDateArg(period.Through)}, int64Args(accountIDs)...)
+	args = append(args, bankLineIDArgs(providerID, listed)...)
+	if _, err := s.db.query().ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` AS details
+SET left_out_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+FROM `+s.db.accountingName("journal_record")+` AS jr
+WHERE jr.record_id = details.record_id AND jr.tombstoned_at IS NULL AND details.bank_date BETWEEN ? AND ?
+  AND jr.account_id IN (`+placeholders(len(accountIDs))+`)
+  AND jr.external_system = ? AND jr.external_id NOT IN (`+placeholders(len(listed))+`)`, args...); err != nil {
+		return fmt.Errorf("note left-out bank lines: %w", err)
+	}
+
+	return nil
+}
+
+func bankLineIDArgs(providerID string, ids []string) []any {
+	args := make([]any, 0, 1+len(ids))
+	args = append(args, providerID)
+	for _, id := range ids {
+		args = append(args, id)
+	}
+
+	return args
+}
+
 func civilDateFromNullTime(value sql.NullTime) *values.CivilDate {
 	if !value.Valid {
 		return nil

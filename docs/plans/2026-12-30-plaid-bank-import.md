@@ -321,11 +321,11 @@ Makes true: `docs/import-semantics.md#match-links` and `#recurring-transactions`
   - `docs/import-semantics.md#proposals`: one sentence on an entry that carries an outside id of its own.
   - `docs/PLAID-TESTING.md`, Match links group: remove "two such look-alikes, both proposed and neither exact, then one approved, split apart, and the other approved, through a reload".
 
-- [ ] App-tests for the **Match links** group as edited: every scenario it lists. Each runs on a test-owned database file that is closed and reopened with full validation at its end.
-- [ ] App-tests left by earlier tasks, validated the same way: an amount changed on an approved transfer; the deletion of an entry merged with its bank line and of one half of an approved transfer; from **Connecting again as new**, the leftover pending line and the first day moved back, which also prove what a complete history left out.
-- [ ] An app-test for an entry with an outside id of its own: no link is proposed, and a link by hand is refused with the reason.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(matchlinks): propose, approve, reject and split apart match links`.
+- [x] App-tests for the **Match links** group as edited: every scenario it lists. Each runs on a test-owned database file that is closed and reopened with full validation at its end.
+- [x] App-tests left by earlier tasks, validated the same way: an amount changed on an approved transfer; the deletion of an entry merged with its bank line and of one half of an approved transfer; from **Connecting again as new**, the leftover pending line and the first day moved back, which also prove what a complete history left out.
+- [x] An app-test for an entry with an outside id of its own: no link is proposed, and a link by hand is refused with the reason.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(matchlinks): propose, approve, reject and split apart match links`.
 
 ### Task 10: Operating notes and project state
 

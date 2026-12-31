@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -12,10 +13,10 @@ import (
 // The methods in this file have no REST operation. Their caller runs them inside one database transaction and holds the shared
 // reference lease around it.
 
-const (
-	suspenseFQN = "system:suspense"
-	exchangeFQN = "system:exchange"
-)
+// SuspenseFQN names the account that takes the other side of a bank line until someone says where the money went.
+const SuspenseFQN = "system:suspense"
+
+const exchangeFQN = "system:exchange"
 
 // BankFacts is what the bank says about one line.
 type BankFacts struct {
@@ -121,7 +122,7 @@ func (s *Service) BankLines(ctx context.Context, provider string, ids []string) 
 
 // AddBankLine books a new line against system:suspense.
 func (s *Service) AddBankLine(ctx context.Context, line NewBankLine) error {
-	suspense, err := s.accounts.ActiveReferenceByFQN(ctx, suspenseFQN, accounts.ReferenceOptions{})
+	suspense, err := s.accounts.ActiveReferenceByFQN(ctx, SuspenseFQN, accounts.ReferenceOptions{})
 	if err != nil {
 		return err
 	}
@@ -199,7 +200,7 @@ func (s *Service) followAmount(ctx context.Context, current []JournalRecord, ban
 // balanceWithSuspense sets the system:suspense record of a currency so that the currency balances. It creates the record when it
 // is missing and drops it when nothing is left for it.
 func (s *Service) balanceWithSuspense(ctx context.Context, records []UpdateJournalRecordInput, currency string) ([]UpdateJournalRecordInput, error) {
-	suspense, err := s.accounts.ActiveReferenceByFQN(ctx, suspenseFQN, accounts.ReferenceOptions{})
+	suspense, err := s.accounts.ActiveReferenceByFQN(ctx, SuspenseFQN, accounts.ReferenceOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -207,23 +208,21 @@ func (s *Service) balanceWithSuspense(ctx context.Context, records []UpdateJourn
 		AccountID: suspense.ID, Currency: currency, ReconciliationStatus: ReconciliationStatusUnreconciled, Source: SourceManual,
 	}}
 	kept := make([]UpdateJournalRecordInput, 0, len(records)+1)
-	var sum values.Decimal
 	for _, record := range records {
 		if record.Currency == currency && record.AccountID == suspense.ID && placeholder.RecordID == nil && record.RecordID != nil {
 			placeholder = record
 			continue
 		}
 		kept = append(kept, record)
-		if record.Currency == currency {
-			if sum, err = sum.Add(record.Amount); err != nil {
-				return nil, err
-			}
-		}
 	}
-	if sum.IsZero() {
+	difference, err := differenceIn(kept, currency)
+	if err != nil {
+		return nil, err
+	}
+	if difference.IsZero() {
 		return kept, nil
 	}
-	placeholder.Amount = sum.Neg()
+	placeholder.Amount = difference.Neg()
 
 	return append(kept, placeholder), nil
 }
@@ -257,18 +256,90 @@ func (s *Service) MoveBankLine(ctx context.Context, line BankLine, id string) er
 	return s.repo.SetBankLineID(ctx, line.RecordID, id)
 }
 
-// DeleteBankLine deletes the transaction of a line in the books because the bank took the line back.
+// DeleteBankLine deletes the transaction of a line in the books because the bank took the line back. A transaction that holds
+// another bank line stays, without this one.
 func (s *Service) DeleteBankLine(ctx context.Context, line BankLine) error {
-	if err := s.repo.Tombstone(ctx, line.TransactionID); err != nil {
+	current, err := s.Get(ctx, line.TransactionID, false)
+	if err != nil {
 		return err
 	}
+	if !slices.ContainsFunc(current.Records, func(record JournalRecord) bool { return record.Import != nil && record.ID != line.RecordID }) {
+		if err := s.repo.Tombstone(ctx, line.TransactionID); err != nil {
+			return err
+		}
+		return s.repo.MarkBankDeleted(ctx, line.RecordID)
+	}
+	if err := s.repo.TombstoneRecord(ctx, line.RecordID); err != nil {
+		return err
+	}
+	if err := s.repo.MarkBankDeleted(ctx, line.RecordID); err != nil {
+		return err
+	}
+	if current, err = s.Get(ctx, line.TransactionID, false); err != nil {
+		return err
+	}
+	remaining := make([]UpdateJournalRecordInput, 0, len(current.Records))
+	currencies := map[string]bool{}
+	for index, record := range retainedRecords(current.Records) {
+		// An exchange with one side left is none, and suspense takes the place of its markers.
+		if current.Records[index].AccountFQN == exchangeFQN {
+			continue
+		}
+		if current.Records[index].Import != nil {
+			record.ReconciliationStatus = ReconciliationStatusUnreconciled
+		}
+		remaining = append(remaining, record)
+		currencies[record.Currency] = true
+	}
+	for _, currency := range slices.Sorted(maps.Keys(currencies)) {
+		if remaining, err = s.balanceWithSuspense(ctx, remaining, currency); err != nil {
+			return err
+		}
+	}
+	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: remaining})
 
-	return s.repo.MarkBankDeleted(ctx, line.RecordID)
+	return err
 }
 
-// RestoreBankLine brings back the transaction that DeleteBankLine deleted, as it was.
+// RestoreBankLine brings back what DeleteBankLine deleted. A transaction that went on without the line is balanced again.
 func (s *Service) RestoreBankLine(ctx context.Context, line BankLine) error {
-	return s.repo.RestoreBankDeleted(ctx, line.TransactionID, line.RecordID)
+	if err := s.repo.RestoreBankDeleted(ctx, line.TransactionID, line.RecordID); err != nil {
+		return err
+	}
+	current, err := s.Get(ctx, line.TransactionID, false)
+	if err != nil {
+		return err
+	}
+	restored := journalRecordsByID(current.Records)[line.RecordID]
+	records := retainedRecords(current.Records)
+	if difference, err := differenceIn(records, restored.Currency); err != nil || difference.IsZero() {
+		return err
+	}
+	for index, record := range current.Records {
+		if record.ID == line.RecordID {
+			records[index].ReconciliationStatus = ReconciliationStatusUnreconciled
+		}
+	}
+	if records, err = s.balanceWithSuspense(ctx, records, restored.Currency); err != nil {
+		return err
+	}
+	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: records})
+
+	return err
+}
+
+func differenceIn(records []UpdateJournalRecordInput, currency string) (values.Decimal, error) {
+	var sum values.Decimal
+	var err error
+	for _, record := range records {
+		if record.Currency == currency {
+			if sum, err = sum.Add(record.Amount); err != nil {
+				return values.Decimal{}, err
+			}
+		}
+	}
+
+	return sum, nil
 }
 
 // withWholeBankLines adds to the selected records every record of a transaction whose bank line is selected.

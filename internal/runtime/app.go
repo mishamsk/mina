@@ -43,6 +43,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/inflation"
 	"github.com/mishamsk/mina/internal/services/inflationloading"
 	"github.com/mishamsk/mina/internal/services/keyrotation"
+	"github.com/mishamsk/mina/internal/services/matchlinks"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -370,6 +371,7 @@ func newAppServices(
 	}
 	services.Settings = settingsService
 	// Appconfig keys a provider's settings group by the provider's id.
+	services.MatchLinks = matchlinks.NewService(matchLinkBooks(appDB, services), matchLinkBatches(appDB, cfg, opts, services), opts.clock())
 	services.BankFeeds = bankfeeds.NewService(bankfeeds.Options{
 		Provider:   plaidProvider(cfg, opts),
 		Settings:   settingsService.GroupFields(plaid.Configuration.ProviderID),
@@ -377,6 +379,7 @@ func newAppServices(
 		Accounts:   services.Accounts,
 		Atomically: bankFeedBatches(appDB, cfg, opts, services),
 		Recurring:  services.Recurring,
+		MatchLinks: services.MatchLinks,
 		Clock:      opts.clock(),
 		OneShot:    opts.ExecutionProfile == ExecutionProfileOneShot,
 	})
@@ -722,25 +725,54 @@ func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, main
 	})
 }
 
-// bankFeedBatches runs each batch over services bound to one database transaction. References cannot change meanwhile.
 func bankFeedBatches(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) bankfeeds.Atomically {
 	return func(ctx context.Context, batch func(context.Context, bankfeeds.Books) error) error {
-		return mainServices.Leases.references.WithSharedLease(ctx, func(ctx context.Context) error {
-			if err := appDB.WithTx(ctx, nil, func(txAppDB *store.AppDB) error {
-				txServices, err := newAccountingServices(txAppDB, cfg, opts, mainServices.Leases)
-				if err != nil {
-					return err
-				}
-				return batch(ctx, bankfeeds.Books{
-					Transactions: txServices.Transactions, Accounts: txServices.Accounts, Repository: store.NewBankFeedStore(txAppDB),
-				})
-			}); err != nil {
-				return err
-			}
-			invalidateCurrencyCaches(mainServices)
-			return nil
+		return runBankLineBatch(ctx, appDB, cfg, opts, mainServices, func(ctx context.Context, txAppDB *store.AppDB, txServices appServices) error {
+			return batch(ctx, bankfeeds.Books{
+				Transactions: txServices.Transactions, Accounts: txServices.Accounts, Repository: store.NewBankFeedStore(txAppDB),
+			})
 		})
 	}
+}
+
+func matchLinkBatches(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) matchlinks.Atomically {
+	return func(ctx context.Context, batch func(context.Context, matchlinks.Books) error) error {
+		return runBankLineBatch(ctx, appDB, cfg, opts, mainServices, func(ctx context.Context, txAppDB *store.AppDB, txServices appServices) error {
+			return batch(ctx, matchLinkBooks(txAppDB, txServices))
+		})
+	}
+}
+
+func matchLinkBooks(appDB *store.AppDB, services appServices) matchlinks.Books {
+	return matchlinks.Books{Repository: store.NewMatchLinkStore(appDB), Transactions: services.Transactions, Recurring: services.Recurring}
+}
+
+// runBankLineBatch runs a batch over services bound to one database transaction. References cannot change meanwhile. The
+// recurring-state lease lets an approval confirm an expected transaction, and it keeps batches from meeting on one bank line.
+func runBankLineBatch(
+	ctx context.Context,
+	appDB *store.AppDB,
+	cfg appconfig.Config,
+	opts Options,
+	mainServices appServices,
+	batch func(context.Context, *store.AppDB, appServices) error,
+) error {
+	return lease.Combine(ctx, []lease.Func{
+		mainServices.Leases.references.WithSharedLease,
+		mainServices.Leases.recurringState.WithExclusiveLease,
+	}, func(ctx context.Context) error {
+		if err := appDB.WithTx(ctx, nil, func(txAppDB *store.AppDB) error {
+			txServices, err := newAccountingServices(txAppDB, cfg, opts, mainServices.Leases)
+			if err != nil {
+				return err
+			}
+			return batch(ctx, txAppDB, txServices)
+		}); err != nil {
+			return err
+		}
+		invalidateCurrencyCaches(mainServices)
+		return nil
+	})
 }
 
 func invalidateReferenceCaches(services appServices) {

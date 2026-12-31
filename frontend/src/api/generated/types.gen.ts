@@ -3257,6 +3257,138 @@ export type ProviderMappingResponse = {
 
 export type ProviderFirstDayBasis = 'newest_bank_line' | 'newest_posted_record' | 'no_posted_records';
 
+/**
+ * `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+ */
+export type MatchLinkKind = 'expected_bill' | 'typed_entry' | 'transfer' | 'possible_duplicate';
+
+export type MatchLinkState = 'proposed' | 'approved' | 'rejected';
+
+/**
+ * What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+ */
+export type MatchLinkBasis = 'equal_amount' | 'close_amount' | 'bank_deleted' | 'left_out' | 'by_hand';
+
+/**
+ * What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+ */
+export type MatchLinkDiscards = {
+    /**
+     * Accounts other than the bank line's and `system:suspense`.
+     */
+    account_ids: Array<number>;
+    /**
+     * Categories.
+     */
+    category_ids: Array<number>;
+    /**
+     * Tags.
+     */
+    tag_ids: Array<number>;
+    /**
+     * Members.
+     */
+    member_ids: Array<number>;
+    /**
+     * Memos.
+     */
+    memos: Array<string>;
+};
+
+export type MatchLink = {
+    match_link_id: number;
+    kind: MatchLinkKind;
+    state: MatchLinkState;
+    basis: MatchLinkBasis;
+    /**
+     * The amounts are equal and neither record has another candidate of the kind, as of the last find.
+     */
+    is_exact: boolean;
+    /**
+     * The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
+     */
+    record_id: number;
+    /**
+     * The entry, the incoming line of a transfer, or the earlier line of a possible duplicate.
+     */
+    other_record_id: number;
+    /**
+     * The record that the approval deleted in favor of another; null unless approved.
+     */
+    absorbed_record_id: number | null;
+    /**
+     * The transaction of `record_id`, also when it is deleted.
+     */
+    transaction: Transaction;
+    /**
+     * The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
+     */
+    other_transaction: Transaction;
+    discards: MatchLinkDiscards;
+    /**
+     * Changes when either transaction changes. An approval names it.
+     */
+    revision: string;
+    created_at: string;
+    /**
+     * When the link was last proposed or decided.
+     */
+    updated_at: string;
+};
+
+export type MatchLinkListResponse = {
+    match_links: Array<MatchLink>;
+    /**
+     * Count of matching links before limit and offset are applied.
+     */
+    total_count: number;
+};
+
+export type CreateMatchLinkRequest = {
+    /**
+     * One of the two journal records; at least one of them is a bank line.
+     */
+    record_id: number;
+    /**
+     * The other journal record.
+     */
+    other_record_id: number;
+};
+
+export type MatchLinkFindResult = {
+    /**
+     * How many links are new.
+     */
+    proposed: number;
+};
+
+export type ApproveMatchLinksRequest = {
+    approvals: Array<MatchLinkApproval>;
+};
+
+export type MatchLinkApproval = {
+    match_link_id: number;
+    /**
+     * The revision that the link had when it was decided on.
+     */
+    revision: string;
+};
+
+/**
+ * `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+ */
+export type MatchLinkSkipReason = 'not_proposed' | 'changed' | 'no_longer_matches' | 'needs_own_request' | 'not_exact' | 'pending' | 'not_plain_import';
+
+export type SkippedMatchLink = {
+    match_link_id: number;
+    reason: MatchLinkSkipReason;
+};
+
+export type MatchLinkApprovalResult = {
+    merged: Array<MatchLink>;
+    skipped: Array<SkippedMatchLink>;
+};
+
 export type ProviderSuggestedFirstDay = {
     first_day: string;
     basis: ProviderFirstDayBasis;
@@ -4074,6 +4206,11 @@ export type SqlWidgetFormatsWritable = {
 };
 
 /**
+ * Numeric identifier of the match link.
+ */
+export type MatchLinkId = number;
+
+/**
  * Bank-feed provider.
  */
 export type ProviderId2 = ProviderId;
@@ -4810,6 +4947,271 @@ export type GetProviderSuggestedFirstDayResponses = {
 };
 
 export type GetProviderSuggestedFirstDayResponse = GetProviderSuggestedFirstDayResponses[keyof GetProviderSuggestedFirstDayResponses];
+
+export type ListMatchLinksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only links in this state.
+         */
+        state?: MatchLinkState;
+        /**
+         * Only links of this kind.
+         */
+        kind?: MatchLinkKind;
+        /**
+         * Only links with a record on this account.
+         */
+        account_id?: number;
+        /**
+         * Maximum links to return.
+         */
+        limit?: number;
+        /**
+         * Zero-based number of matching links to skip.
+         */
+        offset?: number;
+    };
+    url: '/api/match-links';
+};
+
+export type ListMatchLinksErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListMatchLinksError = ListMatchLinksErrors[keyof ListMatchLinksErrors];
+
+export type ListMatchLinksResponses = {
+    /**
+     * One page of match links.
+     */
+    200: MatchLinkListResponse;
+};
+
+export type ListMatchLinksResponse = ListMatchLinksResponses[keyof ListMatchLinksResponses];
+
+export type CreateMatchLinkData = {
+    body: CreateMatchLinkRequest;
+    path?: never;
+    query?: never;
+    url: '/api/match-links';
+};
+
+export type CreateMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type CreateMatchLinkError = CreateMatchLinkErrors[keyof CreateMatchLinkErrors];
+
+export type CreateMatchLinkResponses = {
+    /**
+     * The proposed match link.
+     */
+    201: MatchLink;
+};
+
+export type CreateMatchLinkResponse = CreateMatchLinkResponses[keyof CreateMatchLinkResponses];
+
+export type FindMatchLinksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/match-links/find';
+};
+
+export type FindMatchLinksErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type FindMatchLinksError = FindMatchLinksErrors[keyof FindMatchLinksErrors];
+
+export type FindMatchLinksResponses = {
+    /**
+     * How many links are new.
+     */
+    200: MatchLinkFindResult;
+};
+
+export type FindMatchLinksResponse = FindMatchLinksResponses[keyof FindMatchLinksResponses];
+
+export type ApproveMatchLinksData = {
+    body: ApproveMatchLinksRequest;
+    path?: never;
+    query?: never;
+    url: '/api/match-links/approve';
+};
+
+export type ApproveMatchLinksErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type ApproveMatchLinksError = ApproveMatchLinksErrors[keyof ApproveMatchLinksErrors];
+
+export type ApproveMatchLinksResponses = {
+    /**
+     * What was merged and what was skipped.
+     */
+    200: MatchLinkApprovalResult;
+};
+
+export type ApproveMatchLinksResponse = ApproveMatchLinksResponses[keyof ApproveMatchLinksResponses];
+
+export type RejectMatchLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the match link.
+         */
+        match_link_id: number;
+    };
+    query?: never;
+    url: '/api/match-links/{match_link_id}/reject';
+};
+
+export type RejectMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type RejectMatchLinkError = RejectMatchLinkErrors[keyof RejectMatchLinkErrors];
+
+export type RejectMatchLinkResponses = {
+    /**
+     * The rejected match link.
+     */
+    200: MatchLink;
+};
+
+export type RejectMatchLinkResponse = RejectMatchLinkResponses[keyof RejectMatchLinkResponses];
+
+export type SplitMatchLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the match link.
+         */
+        match_link_id: number;
+    };
+    query?: never;
+    url: '/api/match-links/{match_link_id}/split';
+};
+
+export type SplitMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type SplitMatchLinkError = SplitMatchLinkErrors[keyof SplitMatchLinkErrors];
+
+export type SplitMatchLinkResponses = {
+    /**
+     * The match link, rejected now.
+     */
+    200: MatchLink;
+};
+
+export type SplitMatchLinkResponse = SplitMatchLinkResponses[keyof SplitMatchLinkResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;

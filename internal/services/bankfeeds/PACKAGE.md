@@ -15,10 +15,12 @@
 - Status, sign-ins, and mappings name things by handle. Only `Feeds` holds the source's account ids, and it goes to loads alone.
 - Whether a mapping waits is decided on each read against the accounts as they are, and stored nowhere. A waiting mapping keeps its place: setting it again confirms it.
 - A load needs no caller but the operation's run: it reports its detail again after each connection, so a run that is still going or that failed shows what it had done.
+- A load proposes match links after its last connection, so what several banks say about one transfer meets in one run.
 - A connection that its source cannot read is skipped and reported; only the end of the load itself or a failure of Mina's own ends the run.
 - A connection's read is applied by one batch inside the database transaction that runtime supplies, and the batch stores the reading position with the lines it covers. The service writes to the journal only through the transaction service's bank-line methods.
 - A known line is followed whatever the mapping says by then; only a new line needs a mapped account and its first day.
 - A read from the start asks for the changes since the stored position before it asks for the history. What the bank changes between the two calls is settled by the next load, because the position kept is the one the changes ended at.
+- Only a complete history can say that a line was left out, and any read that lists the line takes that back; possible duplicates rest on it.
 - The mapping digest covers a mapping that waits for confirmation too, although no new line has a place under it.
 - Last loads and the period the bank returned live in the service's memory and join the provider's status on each read.
 - A balance is compared on each status read. A refresh alone never lifts the mark of a skipped load, because the bank's figure is then newer than Mina's lines.
@@ -28,4 +30,4 @@
 ## Boundaries
 
 - Owns: provider-neutral status, sign-in, connection, mapping, balance, and comparison types and the use cases over them.
-- Does not own: anything specific to one source (concrete providers), the stored document (`providerconfig`), REST DTOs, or provider selection (runtime).
+- Does not own: which records are one event (`matchlinks`), anything specific to one source (concrete providers), the stored document (`providerconfig`), REST DTOs, or provider selection (runtime).

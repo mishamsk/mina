@@ -475,6 +475,195 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/match-links:
+    get:
+      operationId: listMatchLinks
+      tags:
+        - match-links
+      summary: List match links, newest first.
+      description: A match link joins two journal records that may be one event. Each comes with both transactions, and a proposed one with what approving it would discard. Only an approval changes the books.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          description: Only links in this state.
+          schema:
+            $ref: "#/components/schemas/MatchLinkState"
+        - name: kind
+          in: query
+          required: false
+          description: Only links of this kind.
+          schema:
+            $ref: "#/components/schemas/MatchLinkKind"
+        - name: account_id
+          in: query
+          required: false
+          description: Only links with a record on this account.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          description: Maximum links to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          required: false
+          description: Zero-based number of matching links to skip.
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: One page of match links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLinkListResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    post:
+      operationId: createMatchLink
+      tags:
+        - match-links
+      summary: Propose a match link between two chosen records.
+      description: The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart, and the amounts may differ except for a transfer. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMatchLinkRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "201":
+          description: The proposed match link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLink"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/match-links/find:
+    post:
+      operationId: findMatchLinks
+      tags:
+        - match-links
+      summary: Propose match links for the books as they are now.
+      description: Brings recurring transactions up to today first, so that every due bill can be proposed. Every load ends with the same step. Proposals whose records no longer qualify are withdrawn. No provider is asked.
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: How many links are new.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLinkFindResult"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/match-links/approve:
+    post:
+      operationId: approveMatchLinks
+      tags:
+        - match-links
+      summary: Approve one or several proposed match links.
+      description: Merges the records of each link in one database transaction. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveMatchLinksRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: What was merged and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLinkApprovalResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/match-links/{match_link_id}/reject:
+    post:
+      operationId: rejectMatchLink
+      tags:
+        - match-links
+      summary: Reject a proposed match link.
+      description: The pair is remembered and never proposed again by itself.
+      parameters:
+        - $ref: "#/components/parameters/MatchLinkID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The rejected match link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLink"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/match-links/{match_link_id}/split:
+    post:
+      operationId: splitMatchLink
+      tags:
+        - match-links
+      summary: Split an approved match link apart.
+      description: The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. It is a conflict when the merged entry was deleted or cancelled, or when a record took part in a later approval.
+      parameters:
+        - $ref: "#/components/parameters/MatchLinkID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The match link, rejected now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLink"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/household-config:
     get:
       operationId: listHouseholdConfig
@@ -5143,6 +5332,15 @@ components:
       name: mina_session
       description: Long-lived signed browser session created by the login endpoint.
   parameters:
+    MatchLinkID:
+      name: match_link_id
+      in: path
+      required: true
+      description: Numeric identifier of the match link.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
     ProviderID:
       name: provider_id
       in: path
@@ -10753,6 +10951,263 @@ components:
         - ProviderFirstDayBasisNewestBankLine
         - ProviderFirstDayBasisNewestPostedRecord
         - ProviderFirstDayBasisNoPostedRecords
+    MatchLinkKind:
+      type: string
+      description: "`expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists."
+      enum:
+        - expected_bill
+        - typed_entry
+        - transfer
+        - possible_duplicate
+      x-enum-varnames:
+        - MatchLinkKindExpectedBill
+        - MatchLinkKindTypedEntry
+        - MatchLinkKindTransfer
+        - MatchLinkKindPossibleDuplicate
+    MatchLinkState:
+      type: string
+      enum:
+        - proposed
+        - approved
+        - rejected
+      x-enum-varnames:
+        - MatchLinkStateProposed
+        - MatchLinkStateApproved
+        - MatchLinkStateRejected
+    MatchLinkBasis:
+      type: string
+      description: "What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair."
+      enum:
+        - equal_amount
+        - close_amount
+        - bank_deleted
+        - left_out
+        - by_hand
+      x-enum-varnames:
+        - MatchLinkBasisEqualAmount
+        - MatchLinkBasisCloseAmount
+        - MatchLinkBasisBankDeleted
+        - MatchLinkBasisLeftOut
+        - MatchLinkBasisByHand
+    MatchLinkDiscards:
+      type: object
+      additionalProperties: false
+      description: What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+      required:
+        - account_ids
+        - category_ids
+        - tag_ids
+        - member_ids
+        - memos
+      properties:
+        account_ids:
+          type: array
+          description: Accounts other than the bank line's and `system:suspense`.
+          items:
+            type: integer
+            format: int64
+        category_ids:
+          type: array
+          description: Categories.
+          items:
+            type: integer
+            format: int64
+        tag_ids:
+          type: array
+          description: Tags.
+          items:
+            type: integer
+            format: int64
+        member_ids:
+          type: array
+          description: Members.
+          items:
+            type: integer
+            format: int64
+        memos:
+          type: array
+          description: Memos.
+          items:
+            type: string
+    MatchLink:
+      type: object
+      additionalProperties: false
+      required:
+        - match_link_id
+        - kind
+        - state
+        - basis
+        - is_exact
+        - record_id
+        - other_record_id
+        - absorbed_record_id
+        - transaction
+        - other_transaction
+        - discards
+        - revision
+        - created_at
+        - updated_at
+      properties:
+        match_link_id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/MatchLinkKind"
+        state:
+          $ref: "#/components/schemas/MatchLinkState"
+        basis:
+          $ref: "#/components/schemas/MatchLinkBasis"
+        is_exact:
+          type: boolean
+          description: The amounts are equal and neither record has another candidate of the kind, as of the last find.
+        record_id:
+          type: integer
+          format: int64
+          description: The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
+        other_record_id:
+          type: integer
+          format: int64
+          description: The entry, the incoming line of a transfer, or the earlier line of a possible duplicate.
+        absorbed_record_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: The record that the approval deleted in favor of another; null unless approved.
+        transaction:
+          allOf:
+            - $ref: "#/components/schemas/Transaction"
+          description: The transaction of `record_id`, also when it is deleted.
+        other_transaction:
+          allOf:
+            - $ref: "#/components/schemas/Transaction"
+          description: The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
+        discards:
+          $ref: "#/components/schemas/MatchLinkDiscards"
+        revision:
+          type: string
+          description: Changes when either transaction changes. An approval names it.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: When the link was last proposed or decided.
+    MatchLinkListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - match_links
+        - total_count
+      properties:
+        match_links:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchLink"
+        total_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Count of matching links before limit and offset are applied.
+    CreateMatchLinkRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - record_id
+        - other_record_id
+      properties:
+        record_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: One of the two journal records; at least one of them is a bank line.
+        other_record_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The other journal record.
+    MatchLinkFindResult:
+      type: object
+      additionalProperties: false
+      required:
+        - proposed
+      properties:
+        proposed:
+          type: integer
+          minimum: 0
+          description: How many links are new.
+    ApproveMatchLinksRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - approvals
+      properties:
+        approvals:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/MatchLinkApproval"
+    MatchLinkApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - match_link_id
+        - revision
+      properties:
+        match_link_id:
+          type: integer
+          format: int64
+          minimum: 1
+        revision:
+          type: string
+          description: The revision that the link had when it was decided on.
+    MatchLinkSkipReason:
+      type: string
+      description: "`not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded."
+      enum:
+        - not_proposed
+        - changed
+        - no_longer_matches
+        - needs_own_request
+        - not_exact
+        - pending
+        - not_plain_import
+      x-enum-varnames:
+        - MatchLinkSkippedNotProposed
+        - MatchLinkSkippedChanged
+        - MatchLinkSkippedNoLongerMatches
+        - MatchLinkSkippedNeedsOwnRequest
+        - MatchLinkSkippedNotExact
+        - MatchLinkSkippedPending
+        - MatchLinkSkippedNotPlainImport
+    SkippedMatchLink:
+      type: object
+      additionalProperties: false
+      required:
+        - match_link_id
+        - reason
+      properties:
+        match_link_id:
+          type: integer
+          format: int64
+        reason:
+          $ref: "#/components/schemas/MatchLinkSkipReason"
+    MatchLinkApprovalResult:
+      type: object
+      additionalProperties: false
+      required:
+        - merged
+        - skipped
+      properties:
+        merged:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchLink"
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkippedMatchLink"
     ProviderSuggestedFirstDay:
       type: object
       additionalProperties: false

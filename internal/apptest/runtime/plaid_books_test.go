@@ -26,6 +26,8 @@ type plaidHousehold struct {
 	// position is the one the bank gave last; empty until a load ran.
 	position string
 	loads    int
+	// database is the file that the match-link tests open again at their end.
+	database string
 }
 
 const (

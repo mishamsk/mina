@@ -354,6 +354,11 @@ func (s *TransactionStore) TransactionsByIDs(ctx context.Context, transactionIDs
 	return activeTransactionsByIDs(ctx, s.db.query(), s.db, transactionIDs)
 }
 
+// TransactionsIncludingDeleted returns transactions in ID input order, a tombstoned one with its deletion-time records.
+func (s *TransactionStore) TransactionsIncludingDeleted(ctx context.Context, transactionIDs []int64) ([]transactions.Transaction, error) {
+	return transactionsByIDs(ctx, s.db.query(), s.db, transactionIDs, true)
+}
+
 // List returns transactions with nested journal records in deterministic date order.
 func (s *TransactionStore) List(ctx context.Context, opts transactions.ListOptions) (transactions.ListResult, error) {
 	predicate := s.transactionListPredicate(opts)
@@ -1726,7 +1731,7 @@ func recordsByTransactionIDs(ctx context.Context, queryer rowsQuerier, db *AppDB
 
 	tombstonePredicate := " AND jr.tombstoned_at IS NULL"
 	if includeTombstoned {
-		tombstonePredicate = " AND jr.tombstoned_at = tx.tombstoned_at"
+		tombstonePredicate = " AND jr.tombstoned_at IS NOT DISTINCT FROM tx.tombstoned_at"
 	}
 	rows, err := queryer.QueryContext(
 		ctx,
@@ -1809,7 +1814,7 @@ WHERE tx.transaction_id = ?`+tombstonePredicate,
 		return transactions.Transaction{}, fmt.Errorf("get transaction: %w", err)
 	}
 
-	records, err := recordsByTransactionIDs(ctx, queryer, db, []int64{id}, includeTombstoned && transaction.TombstonedAt != nil)
+	records, err := recordsByTransactionIDs(ctx, queryer, db, []int64{id}, includeTombstoned)
 	if err != nil {
 		return transactions.Transaction{}, err
 	}
@@ -1818,13 +1823,21 @@ WHERE tx.transaction_id = ?`+tombstonePredicate,
 }
 
 func activeTransactionsByIDs(ctx context.Context, queryer transactionQueryer, db *AppDB, transactionIDs []int64) ([]transactions.Transaction, error) {
+	return transactionsByIDs(ctx, queryer, db, transactionIDs, false)
+}
+
+func transactionsByIDs(ctx context.Context, queryer transactionQueryer, db *AppDB, transactionIDs []int64, includeTombstoned bool) ([]transactions.Transaction, error) {
 	if len(transactionIDs) == 0 {
 		return []transactions.Transaction{}, nil
+	}
+	tombstonePredicate := " AND tx.tombstoned_at IS NULL"
+	if includeTombstoned {
+		tombstonePredicate = ""
 	}
 	rows, err := queryer.QueryContext(ctx,
 		`SELECT `+transactionSelectColumns("tx")+`
 FROM `+db.accountingName("transaction")+` tx`+transactionDefinitionJoin(db, "tx")+`
-WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`) AND tx.tombstoned_at IS NULL`,
+WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`)`+tombstonePredicate,
 		int64Args(transactionIDs)...,
 	)
 	if err != nil {
@@ -1847,7 +1860,7 @@ WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`) AND tx.tombst
 		return nil, fmt.Errorf("close transactions by IDs: %w", err)
 	}
 
-	records, err := recordsByTransactionIDs(ctx, queryer, db, transactionIDs, false)
+	records, err := recordsByTransactionIDs(ctx, queryer, db, transactionIDs, includeTombstoned)
 	if err != nil {
 		return nil, err
 	}

@@ -21,6 +21,10 @@ type Repository interface {
 	DeleteReadingPosition(ctx context.Context, providerID string, connectionHandle string) error
 	// NewestPostedDays reads the newest bank day of a posted bank line and the newest posted day of any record on an account.
 	NewestPostedDays(ctx context.Context, accountID int64) (PostedDays, error)
+	// NoteListed records that a read listed bank lines, which are named by the source's ids.
+	NoteListed(ctx context.Context, providerID string, listed []string) error
+	// NoteLeftOut records that the bank's complete history came without the other bank lines that the accounts have in its period.
+	NoteLeftOut(ctx context.Context, providerID string, accountIDs []int64, period Period, listed []string) error
 }
 
 // Accounts reads Mina's accounts.
@@ -54,6 +58,11 @@ type Recurring interface {
 	CatchUp(ctx context.Context, today values.CivilDate) error
 }
 
+// MatchLinks proposes match links for what a load brought and returns how many are new.
+type MatchLinks interface {
+	Propose(ctx context.Context) (int, error)
+}
+
 // Clock supplies today and the time of loads.
 type Clock interface {
 	Now() time.Time
@@ -74,6 +83,7 @@ type Options struct {
 	Accounts   Accounts
 	Atomically Atomically
 	Recurring  Recurring
+	MatchLinks MatchLinks
 	Clock      Clock
 	// OneShot is a session that ends with its request, before a person could complete a sign-in.
 	OneShot bool
@@ -87,6 +97,7 @@ type Service struct {
 	accounts   Accounts
 	atomically Atomically
 	recurring  Recurring
+	matchLinks MatchLinks
 	clock      Clock
 	oneShot    bool
 
@@ -99,7 +110,7 @@ type Service struct {
 func NewService(opts Options) *Service {
 	return &Service{
 		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, atomically: opts.Atomically,
-		recurring: opts.Recurring, clock: opts.Clock, oneShot: opts.OneShot, loads: map[string]loaded{},
+		recurring: opts.Recurring, matchLinks: opts.MatchLinks, clock: opts.Clock, oneShot: opts.OneShot, loads: map[string]loaded{},
 	}
 }
 

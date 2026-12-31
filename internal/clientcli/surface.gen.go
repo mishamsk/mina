@@ -21,6 +21,34 @@ import (
 func Operations() []Operation {
 	return []Operation{
 		{
+			ID:          "approveMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/approve",
+			Summary:     "Approve one or several proposed match links.",
+			Description: "Merges the records of each link in one database transaction. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.",
+			CLI:         CLIOperation{Area: "match-links", Name: "approve"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "approvals",
+							Type:        "array",
+							Description: "",
+							Required:    true,
+							Array:       true,
+							ItemType:    "object",
+						},
+					},
+					RequiredProperties: []string{"approvals"},
+					Simple:             false,
+				},
+			},
+			Invoke: invokeApproveMatchLinks,
+		},
+		{
 			ID:          "bulkCategorizeJournalRecords",
 			Method:      "POST",
 			Path:        "/api/records/bulk/category",
@@ -871,6 +899,38 @@ func Operations() []Operation {
 			Invoke: invokeCreateIncomeTransaction,
 		},
 		{
+			ID:          "createMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links",
+			Summary:     "Propose a match link between two chosen records.",
+			Description: "The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart, and the amounts may differ except for a transfer. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.",
+			CLI:         CLIOperation{Area: "match-links", Name: "link"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "other_record_id",
+							Type:        "integer",
+							Description: "The other journal record.",
+							Required:    true,
+						},
+						{
+							Name:        "record_id",
+							Type:        "integer",
+							Description: "One of the two journal records; at least one of them is a bank line.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"other_record_id", "record_id"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCreateMatchLink,
+		},
+		{
 			ID:          "createMember",
 			Method:      "POST",
 			Path:        "/api/members",
@@ -1702,6 +1762,16 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDismissExpectedTransaction,
+		},
+		{
+			ID:          "findMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/find",
+			Summary:     "Propose match links for the books as they are now.",
+			Description: "Brings recurring transactions up to today first, so that every due bill can be proposed. Every load ends with the same step. Proposals whose records no longer qualify are withdrawn. No provider is asked.",
+			CLI:         CLIOperation{Area: "match-links", Name: "find"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeFindMatchLinks,
 		},
 		{
 			ID:          "getAccount",
@@ -3312,6 +3382,51 @@ func Operations() []Operation {
 			Invoke:      invokeListInflationAreas,
 		},
 		{
+			ID:          "listMatchLinks",
+			Method:      "GET",
+			Path:        "/api/match-links",
+			Summary:     "List match links, newest first.",
+			Description: "A match link joins two journal records that may be one event. Each comes with both transactions, and a proposed one with what approving it would discard. Only an approval changes the books.",
+			CLI:         CLIOperation{Area: "match-links", Name: "list"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "state",
+						Type:        "string",
+						Description: "Only links in this state.",
+						Required:    false,
+						Enum:        []string{"proposed", "approved", "rejected"},
+					},
+					{
+						Name:        "kind",
+						Type:        "string",
+						Description: "Only links of this kind.",
+						Required:    false,
+						Enum:        []string{"expected_bill", "typed_entry", "transfer", "possible_duplicate"},
+					},
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Only links with a record on this account.",
+						Required:    false,
+					},
+					{
+						Name:        "limit",
+						Type:        "integer",
+						Description: "Maximum links to return.",
+						Required:    false,
+					},
+					{
+						Name:        "offset",
+						Type:        "integer",
+						Description: "Zero-based number of matching links to skip.",
+						Required:    false,
+					},
+				},
+			},
+			Invoke: invokeListMatchLinks,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -3809,6 +3924,25 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeRefreshProvider,
+		},
+		{
+			ID:          "rejectMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/reject",
+			Summary:     "Reject a proposed match link.",
+			Description: "The pair is remembered and never proposed again by itself.",
+			CLI:         CLIOperation{Area: "match-links", Name: "reject"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeRejectMatchLink,
 		},
 		{
 			ID:          "replaceDefaultPage",
@@ -5096,6 +5230,25 @@ func Operations() []Operation {
 			Invoke: invokeSetTagHiddenByPath,
 		},
 		{
+			ID:          "splitMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/split",
+			Summary:     "Split an approved match link apart.",
+			Description: "The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. It is a conflict when the merged entry was deleted or cancelled, or when a record took part in a later approval.",
+			CLI:         CLIOperation{Area: "match-links", Name: "split"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeSplitMatchLink,
+		},
+		{
 			ID:          "startAuditLogCompactionRun",
 			Method:      "POST",
 			Path:        "/api/background-operations/audit-log-compaction/runs",
@@ -5610,6 +5763,20 @@ func normalizeInvocationResult(body []byte, response *http.Response) (Invocation
 	}, nil
 }
 
+func invokeApproveMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ApproveMatchLinksWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeBulkCategorizeJournalRecords(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -5898,6 +6065,20 @@ func invokeCreateIncomeTransaction(ctx context.Context, client httpclient.Client
 		return InvocationResult{}, err
 	}
 	response, err := client.CreateIncomeTransactionWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeCreateMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.CreateMatchLinkWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -6458,6 +6639,20 @@ func invokeDismissExpectedTransaction(ctx context.Context, client httpclient.Cli
 		}
 	}
 	response, err := client.DismissExpectedTransactionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeFindMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.FindMatchLinksWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -9929,6 +10124,121 @@ func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithR
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"account_id", "kind", "limit", "offset", "state"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.ListMatchLinksParams{}
+	queryValues0, querySupplied0 := input.Query["state"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 httpclient.MatchLinkState
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.State = &queryValue0
+	}
+	queryValues1, querySupplied1 := input.Query["kind"]
+	if querySupplied1 {
+		if len(queryValues1) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+			}
+		}
+		var queryValue1 httpclient.MatchLinkKind
+		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Value:    queryValues1[0],
+				Err:      err,
+			}
+		}
+		params.Kind = &queryValue1
+	}
+	queryValues2, querySupplied2 := input.Query["account_id"]
+	if querySupplied2 {
+		if len(queryValues2) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues2)),
+			}
+		}
+		var queryValue2 int64
+		if err := parseInvocationValue(queryValues2[0], false, &queryValue2); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues2[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = &queryValue2
+	}
+	queryValues3, querySupplied3 := input.Query["limit"]
+	if querySupplied3 {
+		if len(queryValues3) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
+			}
+		}
+		var queryValue3 int
+		if err := parseInvocationValue(queryValues3[0], false, &queryValue3); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Value:    queryValues3[0],
+				Err:      err,
+			}
+		}
+		params.Limit = &queryValue3
+	}
+	queryValues4, querySupplied4 := input.Query["offset"]
+	if querySupplied4 {
+		if len(queryValues4) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
+			}
+		}
+		var queryValue4 int
+		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Value:    queryValues4[0],
+				Err:      err,
+			}
+		}
+		params.Offset = &queryValue4
+	}
+	response, err := client.ListMatchLinksWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeListMembers(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"include_hidden", "include_tombstoned", "limit", "offset", "q", "sort", "sort_dir"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -10851,6 +11161,29 @@ func invokeRefreshProvider(ctx context.Context, client httpclient.ClientWithResp
 		}
 	}
 	response, err := client.RefreshProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeRejectMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.RejectMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -13128,6 +13461,29 @@ func invokeSetTagHiddenByPath(ctx context.Context, client httpclient.ClientWithR
 		return InvocationResult{}, err
 	}
 	response, err := client.SetTagHiddenByPathWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeSplitMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SplitMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}

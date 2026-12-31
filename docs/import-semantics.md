@@ -16,7 +16,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - **Connection:** one sign-in at one bank through a provider. Clients name it by a handle Mina mints and saves with it; the handle stays through repairs, and a bank connected again as new gets a new one. Provider ids of connections and accounts never leave Mina.
 - **Bank account:** an account the bank shares through a connection. Clients name it by a handle Mina mints and saves with it.
 - **Bank line:** a journal record that carries the provider's id of a bank transaction in `external_system` and `external_id` and has an import-detail row, whatever its `source`. A record with an outside id and no import details is not a bank line.
-- **Import details:** what the bank last said about a bank line, written only by the import: description, merchant, the bank's category, pending or posted, the bank's times, its last amount and currency, and the bank-deleted mark. They never hold provider account ids, connection ids, or raw answers.
+- **Import details:** what the bank last said about a bank line, written only by the import: description, merchant, the bank's category, pending or posted, the bank's times, its last amount and currency, the bank-deleted mark, and when a complete history last left the line out. They never hold provider account ids, connection ids, or raw answers.
 - **Plain import:** an active transaction with exactly two active records, one bank line and one `system:suspense` record.
 - **Load:** one run of a provider's loading operation.
 - **Reading position:** the provider's opaque marker of how far one connection's changes were read.
@@ -134,22 +134,25 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - **Typed entry:** an active bank line and a balance record of an `ACTIVE` transaction that is not a bank line, with the bank day within five days of that transaction's initiated date. A confirmed recurring transaction is a typed entry.
 - For both, the amounts have the same sign and are equal or close; close means the difference is at most 25% of the larger amount.
 - **Transfer:** the bank lines of two plain imports on two different Mina accounts, with equal opposite amounts and bank days within three days. The bank's own category of a line never proposes a transfer.
-- **Possible duplicate:** an earlier bank line and an active one with the same bank amount and currency and bank days within five days. The earlier line is a bank-deleted line that carried work, or a line in the books that a read of the bank's complete history did not list inside the period it returned. Two lines the bank lists side by side are never proposed.
-- Carried work is, anywhere on the line's transaction, a category, a tag, a memo, a member, a counterparty other than `system:suspense`, an approved match link, or a refund or reimbursement link.
+- **Possible duplicate:** an earlier bank line and an active one with the same bank amount and currency and bank days within five days. The earlier line was imported first and is a bank-deleted line that carried work, or a line in the books whose import details say that a complete history left it out. Two lines the bank lists side by side are never proposed.
+- **Left out:** a read of the bank's complete history marks each line in the books that it does not list, on the Mina accounts it feeds and with a bank day inside the period it returned. Any read that lists the line clears the mark.
+- Carried work is, anywhere on the line's transaction, a category, a tag, a memo, a member, a counterparty other than `system:suspense`, or an approved match link.
 - A record that an approved link absorbed, and a bank line a person deleted or cancelled, are never proposed.
+- An entry that carries an outside id of its own is never proposed, and a link to it by hand is refused, because the bank line's id would replace it.
+- A bank line whose transaction holds another bank line is proposed neither with an entry nor as the later line of a possible duplicate, because an approval deletes that transaction.
 - A link is exact when the amounts are equal and each record is the other's only candidate of that kind over everything waiting.
-- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows.
-- A rejected pair is never proposed again. A proposed link whose records no longer qualify is removed by the next matcher run.
+- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows; the halves of a transfer still need equal opposite amounts.
+- A rejected pair is proposed again only by hand, also when its expected bill is confirmed and so becomes a typed entry. A proposed link whose records no longer qualify is removed by the next matcher run.
 - The windows and the close-amount bound are starting values pinned by tests.
 
 ### Approval
 
-- Approval happens in one database transaction. It checks both transactions' revisions, checks the pair again against everything current, and removes every other proposed link on either record.
+- Approval happens in one database transaction. It checks that both transactions are as they were when the link was read, checks the pair again against everything current, and removes every other proposed link on either record.
 - A link shows what approving would discard: anything on the absorbed import beyond a plain import.
 - **Expected bill:** the expected transaction is confirmed as the [recurring rules](recurring-transactions-semantics.md#expected-transactions-and-future-projections) say for a bank line. The linked record takes the bank line's id, import details, and settlement; the bank line's own transaction is tombstoned.
 - **Typed entry:** the entry's record takes the bank line's id, import details, and settlement, the entry's transaction takes the bank's initiated date, and the bank line's own transaction is tombstoned. Category, tags, memo, member, counterparty, source, and recurring reference stay.
-- For both, the [amount rule](#bank-changes) applies to the surviving transaction with the bank's amount. The surviving transaction is reconciled unless that left a suspense difference.
-- **Transfer:** the outgoing line's transaction survives. Its suspense record becomes the incoming bank line, taking the other account and that line's id, import details, source, and settlement; the incoming line's own transaction is tombstoned. Both lines stay separate bank records.
+- For both, the [amount rule](#bank-changes) applies to the surviving transaction with the bank's amount. The surviving transaction is reconciled, unless it still holds a suspense record or, as an exchange, could not take the bank's amount; then its bank record is `UNRECONCILED`.
+- **Transfer:** the outgoing line's transaction survives. Its suspense record becomes the incoming bank line, taking the other account and that line's id, import details, source, and settlement; the incoming line's own transaction is tombstoned. Both lines stay separate bank records, and approval reconciles neither.
 - **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. The retired id and its import details move to the current line's own record, which is tombstoned. A later message about the retired id cannot touch the live record.
 - A request naming one link approves any kind. A request naming several approves only exact expected-bill and typed-entry links whose bank line is posted and a plain import; it skips the others. Every answer lists what merged and what was skipped, with the reason.
 - After approval the bank id lives on the surviving record, so later bank changes and deletions apply there.

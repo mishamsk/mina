@@ -92,12 +92,35 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 			return err
 		}
 	}
+	if err := s.noteListed(ctx, books.Repository, changes, destinations); err != nil {
+		return err
+	}
 	// Without the whole history a later read would never bring what is missing.
 	if changes.History != HistoryComplete {
 		return nil
 	}
 
 	return books.Repository.SaveReadingPosition(ctx, s.provider.ID(), feed.ConnectionHandle, ReadingPosition{Position: changes.Position, MappingDigest: feed.digest()})
+}
+
+// noteListed keeps which bank lines the bank still lists. Only a complete history can tell that it left one out.
+func (s *Service) noteListed(ctx context.Context, repo Repository, changes Changes, destinations map[string]destination) error {
+	listed := make([]string, 0, len(changes.Lines))
+	for _, line := range changes.Lines {
+		listed = append(listed, line.ID)
+	}
+	if err := repo.NoteListed(ctx, s.provider.ID(), listed); err != nil {
+		return err
+	}
+	if changes.Period == nil || changes.History != HistoryComplete || len(listed) == 0 {
+		return nil
+	}
+	var fed []int64
+	for _, to := range destinations {
+		fed = append(fed, to.account.ID)
+	}
+
+	return repo.NoteLeftOut(ctx, s.provider.ID(), fed, *changes.Period, listed)
 }
 
 // destinationsOf keys the mapped accounts by the source's id. A mapping that waits for confirmation has no destination.

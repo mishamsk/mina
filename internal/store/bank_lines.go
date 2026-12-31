@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
 
@@ -82,20 +83,34 @@ func nullableTextArg(value string) any {
 }
 
 // BankLines reads the bank lines that carry one of the ids, deleted and cancelled ones included.
-func (s *TransactionStore) BankLines(ctx context.Context, provider string, ids []string) (lines []transactions.BankLine, err error) {
+func (s *TransactionStore) BankLines(ctx context.Context, provider string, ids []string) ([]transactions.BankLine, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	args := []any{provider}
-	for _, id := range ids {
-		args = append(args, id)
+	return s.bankLines(ctx, `jr.external_system = ? AND jr.external_id IN (`+placeholders(len(ids))+`)`, bankLineIDArgs(provider, ids))
+}
+
+// BankLinesByRecord reads the bank lines that the records are, deleted and cancelled ones included.
+func (s *TransactionStore) BankLinesByRecord(ctx context.Context, recordIDs []int64) (map[int64]transactions.BankLine, error) {
+	lines, err := s.bankLines(ctx, `jr.record_id IN (`+placeholders(len(recordIDs))+`)`, int64Args(recordIDs))
+	if err != nil {
+		return nil, err
 	}
+	byRecord := make(map[int64]transactions.BankLine, len(lines))
+	for _, line := range lines {
+		byRecord[line.RecordID] = line
+	}
+
+	return byRecord, nil
+}
+
+func (s *TransactionStore) bankLines(ctx context.Context, condition string, args []any) (lines []transactions.BankLine, err error) {
 	rows, err := s.db.query().QueryContext(ctx, `SELECT jr.external_id, jr.transaction_id, jr.tombstoned_at IS NULL, CAST(tx.lifecycle_status AS VARCHAR),
 	`+importDetailsColumns+`
 FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
 JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
-WHERE jr.external_system = ? AND jr.external_id IN (`+placeholders(len(ids))+`)`, args...)
+WHERE `+condition, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list bank lines: %w", err)
 	}
@@ -170,16 +185,73 @@ func (s *TransactionStore) updateBankLine(ctx context.Context, recordID int64, t
 	})
 }
 
-// RestoreBankDeleted undoes the deletion of a transaction and of the records deleted with it.
+// MoveBankLines moves the ids and the import details of bank lines between records.
+func (s *TransactionStore) MoveBankLines(ctx context.Context, toByFrom map[int64]int64) error {
+	from := slices.Sorted(maps.Keys(toByFrom))
+	moves := make([]string, 0, len(from))
+	var moved []any
+	for _, recordID := range from {
+		moves = append(moves, "(CAST(? AS INTEGER), CAST(? AS INTEGER))")
+		moved = append(moved, recordID, toByFrom[recordID])
+	}
+	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
+		// A record on either side of a move takes what is moved to it, which is nothing when it only gives a line away.
+		if _, err := tx.ExecContext(ctx, `WITH moves(from_id, to_id) AS (VALUES `+strings.Join(moves, ", ")+`)
+UPDATE `+s.db.accountingName("journal_record")+` AS target
+SET external_system = taken.external_system, external_id = taken.external_id, updated_at = CURRENT_TIMESTAMP
+FROM (
+	SELECT touched.record_id, giver.external_system, giver.external_id
+	FROM (SELECT from_id AS record_id FROM moves UNION SELECT to_id FROM moves) AS touched
+	LEFT JOIN moves ON moves.to_id = touched.record_id
+	LEFT JOIN `+s.db.accountingName("journal_record")+` AS giver ON giver.record_id = moves.from_id
+) AS taken
+WHERE target.record_id = taken.record_id`, moved...); err != nil {
+			return fmt.Errorf("move bank line ids: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` AS details
+SET record_id = moves.to_id, updated_at = CURRENT_TIMESTAMP
+FROM (VALUES `+strings.Join(moves, ", ")+`) AS moves(from_id, to_id)
+WHERE details.record_id = moves.from_id`, moved...); err != nil {
+			return fmt.Errorf("move import details: %w", err)
+		}
+		return touchTransactionsByRecordIDs(ctx, tx, s.db, append(from, slices.Collect(maps.Values(toByFrom))...))
+	})
+}
+
+// SetRecordSource changes where a record says it came from.
+func (s *TransactionStore) SetRecordSource(ctx context.Context, recordID int64, source transactions.Source) error {
+	return s.updateBankLine(ctx, recordID, "journal_record", "source = CAST(? AS "+s.db.accountingName("source")+")", enumValue(source))
+}
+
+// TombstoneRecord deletes one record of a transaction that stays.
+func (s *TransactionStore) TombstoneRecord(ctx context.Context, recordID int64) error {
+	return s.updateBankLine(ctx, recordID, "journal_record", "tombstoned_at = CURRENT_TIMESTAMP")
+}
+
+// ReactivateRecord brings back a deleted transaction with one of its records.
+func (s *TransactionStore) ReactivateRecord(ctx context.Context, transactionID int64, recordID int64) error {
+	if err := s.updateBankLine(ctx, recordID, "journal_record", "tombstoned_at = NULL"); err != nil {
+		return err
+	}
+	if _, err := s.db.query().ExecContext(ctx, `UPDATE `+s.db.accountingName("transaction")+` SET tombstoned_at = NULL WHERE transaction_id = ?`, transactionID); err != nil {
+		return fmt.Errorf("reactivate the transaction of a bank line: %w", err)
+	}
+
+	return nil
+}
+
+// RestoreBankDeleted undoes the deletion of a bank line, and of its transaction when that was deleted too.
 func (s *TransactionStore) RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error {
 	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
-		var deletedAt time.Time
+		var deletedAt sql.NullTime
 		if err := tx.QueryRowContext(ctx, `SELECT tombstoned_at FROM `+s.db.accountingName("transaction")+` WHERE transaction_id = ?`, transactionID).Scan(&deletedAt); err != nil {
 			return fmt.Errorf("read when a bank line was deleted: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+`
 SET tombstoned_at = NULL, updated_at = CURRENT_TIMESTAMP
-WHERE transaction_id = ? AND tombstoned_at = ?`, transactionID, timestampArg(deletedAt)); err != nil {
+WHERE transaction_id = ? AND (record_id = ? OR tombstoned_at = ? AND record_id NOT IN (
+	SELECT record_id FROM `+s.db.accountingName("import_details")+` WHERE bank_deleted_at IS NOT NULL
+))`, transactionID, recordID, nullableTimestampArg(nullableTimeFromSQL(deletedAt))); err != nil {
 			return fmt.Errorf("restore the records of a bank line: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("transaction")+` SET tombstoned_at = NULL WHERE transaction_id = ?`, transactionID); err != nil {

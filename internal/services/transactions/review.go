@@ -25,7 +25,7 @@ func plainImport(transaction Transaction) (bank *JournalRecord, suspense *Journa
 		switch record := &transaction.Records[index]; {
 		case record.Import != nil:
 			bank = record
-		case record.AccountFQN == suspenseFQN:
+		case record.AccountFQN == SuspenseFQN:
 			suspense = record
 		}
 	}

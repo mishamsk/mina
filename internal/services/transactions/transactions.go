@@ -437,8 +437,21 @@ type Repository interface {
 	SetImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
 	SetBankLineID(ctx context.Context, recordID int64, id string) error
 	MarkBankDeleted(ctx context.Context, recordID int64) error
-	// RestoreBankDeleted reactivates a transaction with the records deleted together with it, and clears the mark of its bank line.
+	// RestoreBankDeleted reactivates a bank line and clears its mark. A transaction that was deleted returns with the records
+	// deleted together with it, but for other lines that the bank deleted.
 	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
+	// BankLinesByRecord reads the bank lines that records are, whatever their state, keyed by record.
+	BankLinesByRecord(ctx context.Context, recordIDs []int64) (map[int64]BankLine, error)
+	// MoveBankLines gives each bank line, id and import details, to another record, all at once. A record that gives one away and
+	// gets none is no bank line any more.
+	MoveBankLines(ctx context.Context, toByFrom map[int64]int64) error
+	SetRecordSource(ctx context.Context, recordID int64, source Source) error
+	// TombstoneRecord deletes one record of a transaction that stays.
+	TombstoneRecord(ctx context.Context, recordID int64) error
+	// ReactivateRecord brings back a deleted transaction with one of its records.
+	ReactivateRecord(ctx context.Context, transactionID int64, recordID int64) error
+	// TransactionsIncludingDeleted reads transactions in the order of the ids, a deleted one with the records deleted together with it.
+	TransactionsIncludingDeleted(ctx context.Context, transactionIDs []int64) ([]Transaction, error)
 	// LatestReconciledAlike returns, for each transaction that has one, the active transaction with the latest initiated date that
 	// holds a reconciled bank line of the same merchant, or of the same description when its own bank line has no merchant.
 	LatestReconciledAlike(ctx context.Context, transactionIDs []int64) (map[int64]int64, error)
@@ -1559,7 +1572,7 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 		if err != nil {
 			return err
 		}
-		isSuspense := source.FQN == suspenseFQN
+		isSuspense := source.FQN == SuspenseFQN
 		if source.AccountType == accounts.AccountTypeSystem && !isSuspense || replacement.AccountType == accounts.AccountTypeSystem {
 			return services.InvalidRequest("source and replacement accounts must be non-system accounts, except system:suspense as the source")
 		}

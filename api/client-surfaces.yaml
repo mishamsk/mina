@@ -111,6 +111,48 @@ operations:
       name: suggest_first_day
       description: Read the first bank day to suggest when a bank account is mapped to a Mina account, and what it rests on. It is the day after the newest posted bank line or record there, so lines already in the books are not imported twice.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  listMatchLinks:
+    cli: {state: exposed, name: list}
+    mcp:
+      state: exposed
+      name: list
+      description: List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions, what approving would discard, and the revision that an approval names. Keep results bounded with limit (1-500) and offset.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  createMatchLink:
+    cli: {state: exposed, name: link}
+    mcp:
+      state: exposed
+      name: link
+      description: Propose a match link between two journal records by their exact IDs when the finder missed it, for example because the days lie too far apart. At least one record must be a bank line, and the records decide the kind. It changes nothing in the books until the link is approved.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  findMatchLinks:
+    cli: {state: exposed, name: find}
+    mcp:
+      state: exposed
+      name: find
+      description: Bring recurring transactions up to today and propose match links between imported bank lines and expected bills, typed entries, the other half of a transfer, or an earlier line that the bank replaced. Every load does the same at its end. It changes no amounts and approves nothing.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  approveMatchLinks:
+    cli: {state: exposed, name: approve}
+    mcp:
+      state: exposed
+      name: approve
+      description: Merge the two records of proposed match links, naming each link with the revision that the list gave. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  rejectMatchLink:
+    cli: {state: exposed, name: reject}
+    mcp:
+      state: exposed
+      name: reject
+      description: Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  splitMatchLink:
+    cli: {state: exposed, name: split}
+    mcp:
+      state: exposed
+      name: split
+      description: Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:

@@ -95,8 +95,8 @@ func (s *Service) RequireLoading() error {
 	return s.requireReady("loading")
 }
 
-// Load brings recurring transactions up to today and then reads each connection. A connection that cannot be read is skipped and
-// the others go on. Report gets the detail again after each connection.
+// Load brings recurring transactions up to today, then reads each connection, and then proposes match links. A connection that cannot
+// be read is skipped and the others go on. Report gets the detail again after each step.
 func (s *Service) Load(ctx context.Context, readFromStart bool, report func(LoadDetail)) error {
 	if err := s.RequireLoading(); err != nil {
 		return err
@@ -114,6 +114,12 @@ func (s *Service) Load(ctx context.Context, readFromStart bool, report func(Load
 		detail.Connections = append(detail.Connections, connection)
 		report(detail)
 	}
+	proposed, err := s.matchLinks.Propose(ctx)
+	if err != nil {
+		return err
+	}
+	detail.ProposedLinks = proposed
+	report(detail)
 
 	return nil
 }

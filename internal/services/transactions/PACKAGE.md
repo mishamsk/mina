@@ -7,6 +7,7 @@
 ## Implicit Contracts
 
 - The bank-line methods have no REST operation: they run inside their caller's database transaction and shared reference lease, and change a transaction through the same create and replace path as an edit.
+- Merging and separating bank lines follows its caller's judgment: these methods move the bank's id and import details between records and never ask whether two records are one event.
 - Import details alone make a record a bank line; an outside id on any other record means nothing to the import.
 - Category suggestions are computed for the page a list returns and set only when it asks; the transaction they are based on is the newest reconciled one alike, and a split there gives none rather than an older answer.
 - A bank change is measured against the import details, not against the record, so an edited value stays until the bank changes that fact again.
@@ -35,5 +36,5 @@
 
 ## Boundaries
 
-- Owns: import details and how a bank change lands on a transaction, transaction validation, lifecycle and settlement normalization, reference-error translation, semantic classification and display derivation, record-search validation, bulk record rules, and transaction-owned account-search facts.
-- Does not own: dictionary state or caches, exchange-rate lookup, persistence implementation, scheduling, or transport mapping.
+- Owns: import details, how a bank change lands on a transaction, how a bank line moves to another record and back, transaction validation, lifecycle and settlement normalization, reference-error translation, semantic classification and display derivation, record-search validation, bulk record rules, and transaction-owned account-search facts.
+- Does not own: which records are one event (`matchlinks`), dictionary state or caches, exchange-rate lookup, persistence implementation, scheduling, or transport mapping.

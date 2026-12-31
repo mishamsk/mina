@@ -1072,6 +1072,111 @@ func (e MarkdownPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for MatchLinkBasis.
+const (
+	MatchLinkBasisBankDeleted MatchLinkBasis = "bank_deleted"
+	MatchLinkBasisByHand      MatchLinkBasis = "by_hand"
+	MatchLinkBasisCloseAmount MatchLinkBasis = "close_amount"
+	MatchLinkBasisEqualAmount MatchLinkBasis = "equal_amount"
+	MatchLinkBasisLeftOut     MatchLinkBasis = "left_out"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkBasis enum.
+func (e MatchLinkBasis) Valid() bool {
+	switch e {
+	case MatchLinkBasisBankDeleted:
+		return true
+	case MatchLinkBasisByHand:
+		return true
+	case MatchLinkBasisCloseAmount:
+		return true
+	case MatchLinkBasisEqualAmount:
+		return true
+	case MatchLinkBasisLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkKind.
+const (
+	MatchLinkKindExpectedBill      MatchLinkKind = "expected_bill"
+	MatchLinkKindPossibleDuplicate MatchLinkKind = "possible_duplicate"
+	MatchLinkKindTransfer          MatchLinkKind = "transfer"
+	MatchLinkKindTypedEntry        MatchLinkKind = "typed_entry"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkKind enum.
+func (e MatchLinkKind) Valid() bool {
+	switch e {
+	case MatchLinkKindExpectedBill:
+		return true
+	case MatchLinkKindPossibleDuplicate:
+		return true
+	case MatchLinkKindTransfer:
+		return true
+	case MatchLinkKindTypedEntry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkSkipReason.
+const (
+	MatchLinkSkippedChanged         MatchLinkSkipReason = "changed"
+	MatchLinkSkippedNeedsOwnRequest MatchLinkSkipReason = "needs_own_request"
+	MatchLinkSkippedNoLongerMatches MatchLinkSkipReason = "no_longer_matches"
+	MatchLinkSkippedNotExact        MatchLinkSkipReason = "not_exact"
+	MatchLinkSkippedNotPlainImport  MatchLinkSkipReason = "not_plain_import"
+	MatchLinkSkippedNotProposed     MatchLinkSkipReason = "not_proposed"
+	MatchLinkSkippedPending         MatchLinkSkipReason = "pending"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkSkipReason enum.
+func (e MatchLinkSkipReason) Valid() bool {
+	switch e {
+	case MatchLinkSkippedChanged:
+		return true
+	case MatchLinkSkippedNeedsOwnRequest:
+		return true
+	case MatchLinkSkippedNoLongerMatches:
+		return true
+	case MatchLinkSkippedNotExact:
+		return true
+	case MatchLinkSkippedNotPlainImport:
+		return true
+	case MatchLinkSkippedNotProposed:
+		return true
+	case MatchLinkSkippedPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkState.
+const (
+	MatchLinkStateApproved MatchLinkState = "approved"
+	MatchLinkStateProposed MatchLinkState = "proposed"
+	MatchLinkStateRejected MatchLinkState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkState enum.
+func (e MatchLinkState) Valid() bool {
+	switch e {
+	case MatchLinkStateApproved:
+		return true
+	case MatchLinkStateProposed:
+		return true
+	case MatchLinkStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberListPageWidgetKind.
 const (
 	MemberListPageWidgetKindMemberList MemberListPageWidgetKind = "member_list"
@@ -3627,6 +3732,11 @@ type AddressInput struct {
 	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
 }
 
+// ApproveMatchLinksRequest defines model for ApproveMatchLinksRequest.
+type ApproveMatchLinksRequest struct {
+	Approvals []MatchLinkApproval `json:"approvals"`
+}
+
 // AuditLogCompactionRun defines model for AuditLogCompactionRun.
 type AuditLogCompactionRun struct {
 	CompletedAt    *time.Time                       `json:"completed_at,omitempty"`
@@ -4247,6 +4357,15 @@ type CreateJournalRecordRequest struct {
 
 	// TagIds Tag identifiers to assign to the journal records.
 	TagIds *[]int64 `json:"tag_ids,omitempty"`
+}
+
+// CreateMatchLinkRequest defines model for CreateMatchLinkRequest.
+type CreateMatchLinkRequest struct {
+	// OtherRecordId The other journal record.
+	OtherRecordId int64 `json:"other_record_id"`
+
+	// RecordId One of the two journal records; at least one of them is a bank line.
+	RecordId int64 `json:"record_id"`
 }
 
 // CreateMemberRequest defines model for CreateMemberRequest.
@@ -5311,6 +5430,103 @@ type MarkdownWidgetConfig struct {
 	// Text Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
 	Text string `json:"text"`
 }
+
+// MatchLink defines model for MatchLink.
+type MatchLink struct {
+	// AbsorbedRecordId The record that the approval deleted in favor of another; null unless approved.
+	AbsorbedRecordId *int64 `json:"absorbed_record_id"`
+
+	// Basis What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+	Basis     MatchLinkBasis `json:"basis"`
+	CreatedAt time.Time      `json:"created_at"`
+
+	// Discards What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+	Discards MatchLinkDiscards `json:"discards"`
+
+	// IsExact The amounts are equal and neither record has another candidate of the kind, as of the last find.
+	IsExact bool `json:"is_exact"`
+
+	// Kind `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+	Kind        MatchLinkKind `json:"kind"`
+	MatchLinkId int64         `json:"match_link_id"`
+
+	// OtherRecordId The entry, the incoming line of a transfer, or the earlier line of a possible duplicate.
+	OtherRecordId int64 `json:"other_record_id"`
+
+	// OtherTransaction The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
+	OtherTransaction Transaction `json:"other_transaction"`
+
+	// RecordId The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
+	RecordId int64 `json:"record_id"`
+
+	// Revision Changes when either transaction changes. An approval names it.
+	Revision string         `json:"revision"`
+	State    MatchLinkState `json:"state"`
+
+	// Transaction The transaction of `record_id`, also when it is deleted.
+	Transaction Transaction `json:"transaction"`
+
+	// UpdatedAt When the link was last proposed or decided.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// MatchLinkApproval defines model for MatchLinkApproval.
+type MatchLinkApproval struct {
+	MatchLinkId int64 `json:"match_link_id"`
+
+	// Revision The revision that the link had when it was decided on.
+	Revision string `json:"revision"`
+}
+
+// MatchLinkApprovalResult defines model for MatchLinkApprovalResult.
+type MatchLinkApprovalResult struct {
+	Merged  []MatchLink        `json:"merged"`
+	Skipped []SkippedMatchLink `json:"skipped"`
+}
+
+// MatchLinkBasis What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+type MatchLinkBasis string
+
+// MatchLinkDiscards What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+type MatchLinkDiscards struct {
+	// AccountIds Accounts other than the bank line's and `system:suspense`.
+	AccountIds []int64 `json:"account_ids"`
+
+	// CategoryIds Categories.
+	CategoryIds []int64 `json:"category_ids"`
+
+	// MemberIds Members.
+	MemberIds []int64 `json:"member_ids"`
+
+	// Memos Memos.
+	Memos []string `json:"memos"`
+
+	// TagIds Tags.
+	TagIds []int64 `json:"tag_ids"`
+}
+
+// MatchLinkFindResult defines model for MatchLinkFindResult.
+type MatchLinkFindResult struct {
+	// Proposed How many links are new.
+	Proposed int `json:"proposed"`
+}
+
+// MatchLinkKind `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+type MatchLinkKind string
+
+// MatchLinkListResponse defines model for MatchLinkListResponse.
+type MatchLinkListResponse struct {
+	MatchLinks []MatchLink `json:"match_links"`
+
+	// TotalCount Count of matching links before limit and offset are applied.
+	TotalCount int64 `json:"total_count"`
+}
+
+// MatchLinkSkipReason `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+type MatchLinkSkipReason string
+
+// MatchLinkState defines model for MatchLinkState.
+type MatchLinkState string
 
 // Member defines model for Member.
 type Member struct {
@@ -6715,6 +6931,14 @@ type ShellRevision struct {
 	Revision int64 `json:"revision"`
 }
 
+// SkippedMatchLink defines model for SkippedMatchLink.
+type SkippedMatchLink struct {
+	MatchLinkId int64 `json:"match_link_id"`
+
+	// Reason `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+	Reason MatchLinkSkipReason `json:"reason"`
+}
+
 // Source defines model for Source.
 type Source string
 
@@ -7499,6 +7723,9 @@ type HouseholdFlowNamedSeriesCount = int
 // HouseholdFlowPeriodCount defines model for HouseholdFlowPeriodCount.
 type HouseholdFlowPeriodCount = int
 
+// MatchLinkID defines model for MatchLinkID.
+type MatchLinkID = int64
+
 // PageID defines model for PageID.
 type PageID = string
 
@@ -7988,6 +8215,24 @@ type GetInflationIndexParams struct {
 
 	// To Last month of the series to list, `YYYY-MM`; not before `from`.
 	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ListMatchLinksParams defines parameters for ListMatchLinks.
+type ListMatchLinksParams struct {
+	// State Only links in this state.
+	State *MatchLinkState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Kind Only links of this kind.
+	Kind *MatchLinkKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// AccountId Only links with a record on this account.
+	AccountId *int64 `form:"account_id,omitempty" json:"account_id,omitempty"`
+
+	// Limit Maximum links to return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Zero-based number of matching links to skip.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListMembersParams defines parameters for ListMembers.
@@ -8528,6 +8773,12 @@ type UpdateExchangeRateJSONRequestBody = UpdateExchangeRateRequest
 
 // ReplaceHouseholdConfigJSONRequestBody defines body for ReplaceHouseholdConfig for application/json ContentType.
 type ReplaceHouseholdConfigJSONRequestBody = HouseholdConfigReplaceRequest
+
+// CreateMatchLinkJSONRequestBody defines body for CreateMatchLink for application/json ContentType.
+type CreateMatchLinkJSONRequestBody = CreateMatchLinkRequest
+
+// ApproveMatchLinksJSONRequestBody defines body for ApproveMatchLinks for application/json ContentType.
+type ApproveMatchLinksJSONRequestBody = ApproveMatchLinksRequest
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = CreateMemberRequest
@@ -10306,6 +10557,28 @@ type ClientInterface interface {
 	// GetInflationIndex request
 	GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMatchLinks request
+	ListMatchLinks(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMatchLinkWithBody request with any body
+	CreateMatchLinkWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateMatchLink(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveMatchLinksWithBody request with any body
+	ApproveMatchLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ApproveMatchLinks(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindMatchLinks request
+	FindMatchLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectMatchLink request
+	RejectMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SplitMatchLink request
+	SplitMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -11601,6 +11874,102 @@ func (c *Client) ListInflationAreas(ctx context.Context, reqEditors ...RequestEd
 
 func (c *Client) GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInflationIndexRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListMatchLinks(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMatchLinksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateMatchLinkWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMatchLinkRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateMatchLink(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMatchLinkRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveMatchLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveMatchLinksRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveMatchLinks(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveMatchLinksRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FindMatchLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindMatchLinksRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RejectMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectMatchLinkRequest(c.Server, matchLinkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SplitMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSplitMatchLinkRequest(c.Server, matchLinkId)
 	if err != nil {
 		return nil, err
 	}
@@ -16936,6 +17305,283 @@ func NewGetInflationIndexRequest(server string, params *GetInflationIndexParams)
 	return req, nil
 }
 
+// NewListMatchLinksRequest generates requests for ListMatchLinks
+func NewListMatchLinksRequest(server string, params *ListMatchLinksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AccountId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "account_id", *params.AccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMatchLinkRequest calls the generic CreateMatchLink builder with application/json body
+func NewCreateMatchLinkRequest(server string, body CreateMatchLinkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMatchLinkRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMatchLinkRequestWithBody generates requests for CreateMatchLink with any type of body
+func NewCreateMatchLinkRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApproveMatchLinksRequest calls the generic ApproveMatchLinks builder with application/json body
+func NewApproveMatchLinksRequest(server string, body ApproveMatchLinksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveMatchLinksRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApproveMatchLinksRequestWithBody generates requests for ApproveMatchLinks with any type of body
+func NewApproveMatchLinksRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/approve")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFindMatchLinksRequest generates requests for FindMatchLinks
+func NewFindMatchLinksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/find")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRejectMatchLinkRequest generates requests for RejectMatchLink
+func NewRejectMatchLinkRequest(server string, matchLinkId MatchLinkID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "match_link_id", matchLinkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/%s/reject", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSplitMatchLinkRequest generates requests for SplitMatchLink
+func NewSplitMatchLinkRequest(server string, matchLinkId MatchLinkID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "match_link_id", matchLinkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/%s/split", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMembersRequest generates requests for ListMembers
 func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -22252,6 +22898,28 @@ type ClientWithResponsesInterface interface {
 	// GetInflationIndexWithResponse request
 	GetInflationIndexWithResponse(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*GetInflationIndexResponse, error)
 
+	// ListMatchLinksWithResponse request
+	ListMatchLinksWithResponse(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*ListMatchLinksResponse, error)
+
+	// CreateMatchLinkWithBodyWithResponse request with any body
+	CreateMatchLinkWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error)
+
+	CreateMatchLinkWithResponse(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error)
+
+	// ApproveMatchLinksWithBodyWithResponse request with any body
+	ApproveMatchLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error)
+
+	ApproveMatchLinksWithResponse(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error)
+
+	// FindMatchLinksWithResponse request
+	FindMatchLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*FindMatchLinksResponse, error)
+
+	// RejectMatchLinkWithResponse request
+	RejectMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*RejectMatchLinkResponse, error)
+
+	// SplitMatchLinkWithResponse request
+	SplitMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*SplitMatchLinkResponse, error)
+
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
 
@@ -24794,6 +25462,213 @@ func (r GetInflationIndexResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInflationIndexResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkListResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMatchLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkApprovalResult
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FindMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkFindResult
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r FindMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectMatchLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SplitMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r SplitMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SplitMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SplitMatchLinkResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28348,6 +29223,76 @@ func (c *ClientWithResponses) GetInflationIndexWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetInflationIndexResponse(rsp)
+}
+
+// ListMatchLinksWithResponse request returning *ListMatchLinksResponse
+func (c *ClientWithResponses) ListMatchLinksWithResponse(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*ListMatchLinksResponse, error) {
+	rsp, err := c.ListMatchLinks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMatchLinksResponse(rsp)
+}
+
+// CreateMatchLinkWithBodyWithResponse request with arbitrary body returning *CreateMatchLinkResponse
+func (c *ClientWithResponses) CreateMatchLinkWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error) {
+	rsp, err := c.CreateMatchLinkWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMatchLinkResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateMatchLinkWithResponse(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error) {
+	rsp, err := c.CreateMatchLink(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMatchLinkResponse(rsp)
+}
+
+// ApproveMatchLinksWithBodyWithResponse request with arbitrary body returning *ApproveMatchLinksResponse
+func (c *ClientWithResponses) ApproveMatchLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error) {
+	rsp, err := c.ApproveMatchLinksWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveMatchLinksResponse(rsp)
+}
+
+func (c *ClientWithResponses) ApproveMatchLinksWithResponse(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error) {
+	rsp, err := c.ApproveMatchLinks(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveMatchLinksResponse(rsp)
+}
+
+// FindMatchLinksWithResponse request returning *FindMatchLinksResponse
+func (c *ClientWithResponses) FindMatchLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*FindMatchLinksResponse, error) {
+	rsp, err := c.FindMatchLinks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindMatchLinksResponse(rsp)
+}
+
+// RejectMatchLinkWithResponse request returning *RejectMatchLinkResponse
+func (c *ClientWithResponses) RejectMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*RejectMatchLinkResponse, error) {
+	rsp, err := c.RejectMatchLink(ctx, matchLinkId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectMatchLinkResponse(rsp)
+}
+
+// SplitMatchLinkWithResponse request returning *SplitMatchLinkResponse
+func (c *ClientWithResponses) SplitMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*SplitMatchLinkResponse, error) {
+	rsp, err := c.SplitMatchLink(ctx, matchLinkId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSplitMatchLinkResponse(rsp)
 }
 
 // ListMembersWithResponse request returning *ListMembersResponse
@@ -32597,6 +33542,351 @@ func ParseGetInflationIndexResponse(rsp *http.Response) (*GetInflationIndexRespo
 			return nil, err
 		}
 		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMatchLinksResponse parses an HTTP response from a ListMatchLinksWithResponse call
+func ParseListMatchLinksResponse(rsp *http.Response) (*ListMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMatchLinkResponse parses an HTTP response from a CreateMatchLinkWithResponse call
+func ParseCreateMatchLinkResponse(rsp *http.Response) (*CreateMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveMatchLinksResponse parses an HTTP response from a ApproveMatchLinksWithResponse call
+func ParseApproveMatchLinksResponse(rsp *http.Response) (*ApproveMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkApprovalResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFindMatchLinksResponse parses an HTTP response from a FindMatchLinksWithResponse call
+func ParseFindMatchLinksResponse(rsp *http.Response) (*FindMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkFindResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectMatchLinkResponse parses an HTTP response from a RejectMatchLinkWithResponse call
+func ParseRejectMatchLinkResponse(rsp *http.Response) (*RejectMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSplitMatchLinkResponse parses an HTTP response from a SplitMatchLinkWithResponse call
+func ParseSplitMatchLinkResponse(rsp *http.Response) (*SplitMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SplitMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
