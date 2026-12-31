@@ -8087,6 +8087,7 @@ components:
         - $ref: "#/components/schemas/ControlsPageWidget"
         - $ref: "#/components/schemas/PeriodControlPageWidget"
         - $ref: "#/components/schemas/StatPageWidget"
+        - $ref: "#/components/schemas/InputPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict."
       oneOf:
@@ -8201,7 +8202,7 @@ components:
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -8643,6 +8644,48 @@ components:
           enum: [left, center]
           x-enum-varnames: [StatLeft, StatCenter]
           description: Left when omitted. Centered, the value always sits above its details.
+    InputPageWidget:
+      type: object
+      additionalProperties: false
+      description: A date field, a number field or a choice that sets one page value for the session. Every block that reads the variable follows it. The label is the variable's own.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - input
+          x-enum-varnames: [InputPageWidgetKindInput]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/InputWidgetConfig"
+    InputWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: 'Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.'
+      required: [variable]
+      properties:
+        variable:
+          type: string
+          description: The ID of the `value` variable it sets. A text variable needs `choices`.
+        choices:
+          type: array
+          minItems: 1
+          description: Offers these values instead of a field, written as the variable's `value` is and holding that value. Up to four are buttons and more are a select.
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+                format: int64
     PageMeasure:
       type: string
       enum: [net_spend, net_income, net_flow, count, amount]

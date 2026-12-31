@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- A block reads by page and widget ID, so it always runs the stored definition. Mount, Retry and changes to the widget's configuration or any variable of the page start a new read. So does the end of the server's date the result was read on, by a timer and when a sleeping tab becomes visible.
+- A block reads by page and widget ID, so it always runs the stored definition. Mount, Retry and changes to the widget's configuration, any variable of the page or a session input start a new read, which sends the session inputs. So does the end of the server's date the result was read on, by a timer and when a sleeping tab becomes visible.
 - Successful writes, completed exchange-rate loads, successful inflation loads and successful recurring catch-up runs refresh mounted blocks, abort pending reads of unmounted ones and discard their snapshots. Session teardown aborts reads and invalidates every snapshot.
 - Superseded reads cannot replace a snapshot and failed refreshes leave it visible, also on a return visit before the next refresh. A missing widget clears the old result and waits for remount.
 

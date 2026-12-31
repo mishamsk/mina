@@ -148,6 +148,8 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
 - Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding.
 - Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.
+- Input control: a white card with 12px padding like the period control. Label 12px mono SemiBold; fields are the standard 36px mono inputs; choices are xs outline buttons in their own case that fill ink while pressed.
+- An invalid input field takes a `--destructive` outline and a 12px destructive reason beneath it.
 - Paper: a white ground with no grid and 0.4in margins; cards keep the 2px ink outline and take `--shadow-chip`; widget titles turn ink; colors print as on screen; no type falls below 12px.
 - Loading: dither blocks in the shape and size of what is coming: a 40px block for a big number's value, an inline chip for a live figure, bar-shaped blocks for a chart.
 - `AmountText`: IBM Plex Mono, tabular; color per domain color rules; in transaction lines wrapped as an amount chip (white fill, ink text for all classes).

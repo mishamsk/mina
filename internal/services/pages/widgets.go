@@ -101,6 +101,7 @@ var widgetKinds = map[string]*widgetKind{
 	},
 	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
 	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
+	"input":          {decode: decodeInputConfig, takes: headingFields},
 	"divider":        {decode: decodeEmptyConfig},
 	groupKind:        {decode: decodeGroupConfig, takes: headingFields},
 	"flow_report": {

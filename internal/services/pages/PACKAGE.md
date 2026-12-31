@@ -48,7 +48,7 @@
 | `controls`, `period_control` | Heading and `area` | None |
 | `divider` | None | None |
 | `flow_report` | Heading and `reads` | None or follow the page's Category or Tag |
-| `balances`, `group`, `month_pulse` | Heading | None |
+| `balances`, `group`, `input`, `month_pulse` | Heading | None |
 | `markdown`, `sql`, `stat` | Heading and `group` | None |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.

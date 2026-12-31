@@ -390,11 +390,11 @@ Needs Task 8. A filter over records narrows the records the report sums, and its
 
 Needs Task 5. Add the `input` kind, its session value for one page, and the page's session inputs on every read of that page: SQL, figures, lists and flow reports.
 
-- [ ] A date or a number applies on Enter or on leaving the field and Escape restores it; an entry that cannot apply stays with its reason and changes nothing; up to four choices are toggle buttons and more are a select; Reset shows only while the value differs from the page's own.
-- [ ] Every block that reads the variable follows the control, the value lasts for the session as a period window does, and a reload returns to the page's own.
-- [ ] A save refuses a variable that is not a `value`, a text variable without `choices`, and `choices` of the wrong type or without the page's own value.
-- [ ] It prints as its label and value. One frontend e2e test changes an input and sees a big number follow, then Reset restore it.
-- [ ] Commit as `feat(pages): input control`.
+- [x] A date or a number applies on Enter or on leaving the field and Escape restores it; an entry that cannot apply stays with its reason and changes nothing; up to four choices are toggle buttons and more are a select; Reset shows only while the value differs from the page's own.
+- [x] Every block that reads the variable follows the control, the value lasts for the session as a period window does, and a reload returns to the page's own.
+- [x] A save refuses a variable that is not a `value`, a text variable without `choices`, and `choices` of the wrong type or without the page's own value.
+- [x] It prints as its label and value. One frontend e2e test changes an input and sees a big number follow, then Reset restore it.
+- [x] Commit as `feat(pages): input control`.
 
 ### Task 12: Combined display
 

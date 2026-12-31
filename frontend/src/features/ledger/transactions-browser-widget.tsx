@@ -1,4 +1,4 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -8,11 +8,12 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
-import { useVariableFailure } from "@/features/page-names";
+import { usePageNames, useVariableFailure } from "@/features/page-names";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
+import { filterReadsNames } from "@/models/transaction-filters";
 import { openTransactionEntryLaunch, openTransactionEntryPanel } from "@/store";
 
 import {
@@ -77,6 +78,16 @@ export const TransactionsBrowserWidget = ({
     browser.errorMessage ?? browser.refreshErrorMessage,
   );
   const actions = operations(browser);
+  const { inputs } = usePageNames(pageRead);
+  const selection = JSON.stringify(
+    filterReadsNames(filters.filterText) ? inputs : [],
+  );
+  const previousSelection = useRef(selection);
+  useEffect(() => {
+    if (previousSelection.current === selection) return;
+    previousSelection.current = selection;
+    actions.resetPage();
+  });
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     bound.destination,

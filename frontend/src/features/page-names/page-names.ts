@@ -1,12 +1,30 @@
+import type { PageValueVariable } from "@/api";
 import type { PageRead } from "@/models/page-definition";
-import { getPagesSnapshot, pageReadKey, usePageRecordView } from "@/store";
+import {
+  getPagesSnapshot,
+  getWidgetsSnapshot,
+  pageReadKey,
+  setPageInput,
+  usePageRecordView,
+  useWidgetsStore,
+} from "@/store";
 
 const usePageVariables = (pageRead: PageRead) =>
   usePageRecordView(pageRead).record?.definition.variables;
 
-/** What a request needs to read a page's names. A change of any variable makes it another request. */
+const useSessionInputs = (pageRead: PageRead) =>
+  useWidgetsStore((state) => state.inputs[pageReadKey(pageRead)]);
+
+/** Session inputs as a read takes them, in one order whatever was set first. */
+const requestInputs = (inputs: ReturnType<typeof useSessionInputs> = {}) =>
+  Object.keys(inputs)
+    .sort()
+    .map((id) => `${id}=${inputs[id]}`);
+
+/** What a request needs to read a page's names. A change of any variable or session input makes it another request. */
 export const usePageNames = (pageRead: PageRead) => ({
   id: pageRead.page_id,
+  inputs: requestInputs(useSessionInputs(pageRead)),
   variables: usePageVariables(pageRead),
 });
 
@@ -15,6 +33,7 @@ export type PageNames = ReturnType<typeof usePageNames>;
 /** The same for a refresh, which runs outside the widgets it reads for. */
 export const getPageNames = (pageRead: PageRead): PageNames => ({
   id: pageRead.page_id,
+  inputs: requestInputs(getWidgetsSnapshot().inputs[pageReadKey(pageRead)]),
   variables:
     getPagesSnapshot().records[pageReadKey(pageRead)]?.record?.definition
       .variables,
@@ -29,6 +48,46 @@ export const useFilterVariable = (
     (variable) => variable.id === id,
   );
   return named?.kind === "filter" ? named : undefined;
+};
+
+/**
+ * One spelling for equal numbers, so `02.40` is `2.4`. Anything else stays as written.
+ */
+const plainNumber = (text: string): string => {
+  const match = /^(-?)0*(\d+?)(?:\.(\d*?)0*)?$/.exec(text);
+  if (!match) return text;
+  const [, sign, whole, fraction] = match;
+  const digits = fraction ? `${whole}.${fraction}` : whole;
+  return digits === "0" ? "0" : `${sign}${digits}`;
+};
+
+/** How a request writes a value of the variable, the same for equal values. */
+export const inputText = (
+  { type }: PageValueVariable,
+  value: string | number,
+): string =>
+  type === "integer" || type === "decimal"
+    ? plainNumber(String(value))
+    : String(value);
+
+/**
+ * The page's value variable with an ID, its own value and the one it holds for the session. Setting its own value, or
+ * none, ends the session's.
+ */
+export const usePageInput = (pageRead: PageRead, id: string) => {
+  const session = useSessionInputs(pageRead)?.[id];
+  const variable = usePageVariables(pageRead)?.find(
+    (declared) => declared.id === id,
+  );
+  if (variable?.kind !== "value") return undefined;
+  const own = inputText(variable, variable.value);
+  return {
+    own,
+    set: (value?: string) =>
+      setPageInput(pageRead, id, value === own ? undefined : value),
+    value: session ?? own,
+    variable,
+  };
 };
 
 /** What a block says about a variable it lacks, by the household's name for it. */

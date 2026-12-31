@@ -133,6 +133,7 @@ const fetchFlowRead = async ({
     const result = await fetchHouseholdFlowReport({
       ...query,
       page_id: page?.id,
+      input: page?.inputs,
     });
     return { ...result, data: result.data && { dataset: result.data } };
   }
@@ -308,6 +309,7 @@ export const useHouseholdFlowWidget = (
   const key = flowReadKey(read);
   const view = useFlowRead(read, !waiting);
   const displayed = session?.displayed;
+  const inputs = read.page && JSON.stringify(read.page.inputs);
   const select = (request: HouseholdFlowReportQuery) => {
     if (
       view.errorMessage &&
@@ -348,7 +350,8 @@ export const useHouseholdFlowWidget = (
       if (
         displayed &&
         dataset.configuration.excluded_contributor_ids.length &&
-        rankedUniverseChanged(displayed.dataset, dataset)
+        (displayed.inputs !== inputs ||
+          rankedUniverseChanged(displayed.dataset, dataset))
       ) {
         setHouseholdFlowWidgetSession(widgetKey, {
           ...current,
@@ -357,7 +360,7 @@ export const useHouseholdFlowWidget = (
       } else {
         setHouseholdFlowWidgetSession(widgetKey, {
           ...current,
-          displayed: { dataset, request: query },
+          displayed: { dataset, request: query, inputs },
         });
       }
     } else if (
@@ -372,6 +375,7 @@ export const useHouseholdFlowWidget = (
     config,
     displayed,
     entity,
+    inputs,
     key,
     period,
     query,

@@ -465,6 +465,58 @@ test("live text quotes page figures and names a failed one", async ({
   await deletePage(page, id);
 });
 
+test("a big number follows an input control until Reset", async ({ page }) => {
+  const id = "custom_e2e_input";
+  await putPage(page, {
+    id,
+    title: "Projection",
+    variables: [
+      {
+        id: "rate",
+        kind: "value",
+        label: "Growth, %",
+        type: "decimal",
+        value: "2.4",
+      },
+      {
+        id: "next",
+        kind: "query",
+        label: "Next year",
+        columns: { spent: "decimal" },
+        sql: "SELECT CAST(1000 + 10 * CAST($rate AS DECIMAL(18, 8)) AS DECIMAL(18, 2)) AS spent",
+      },
+    ],
+    widgets: [
+      {
+        id: "growth",
+        kind: "input",
+        width: "narrow",
+        config: { variable: "rate" },
+      },
+      {
+        id: "spent",
+        kind: "stat",
+        width: "wide",
+        config: { label: "Next year", value: "{{next.spent | usd}}" },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("1,024.00 $");
+  const field = main.getByLabel("Growth, %");
+  await field.fill("three");
+  await field.press("Enter");
+  await expect(field).toHaveAccessibleDescription("Enter a number.");
+  await field.fill("3");
+  await field.press("Enter");
+  await expect(main).toContainText("1,030.00 $");
+  await main.getByRole("button", { name: "Reset" }).click();
+  await expect(main).toContainText("1,024.00 $");
+  await expect(field).toHaveValue("2.4");
+  await deletePage(page, id);
+});
+
 test("a transaction list follows a filter variable of its page", async ({
   page,
 }) => {

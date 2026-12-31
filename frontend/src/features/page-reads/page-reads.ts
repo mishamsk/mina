@@ -8,7 +8,11 @@ import {
   type SqlWidgetResult,
   type WidgetFigures,
 } from "@/api";
-import { usePageNames, useVariableFailure } from "@/features/page-names";
+import {
+  getPageNames,
+  usePageNames,
+  useVariableFailure,
+} from "@/features/page-names";
 import { reportDataChangedEvent } from "@/features/report-loads";
 import type { PageRead } from "@/models/page-definition";
 import {
@@ -34,6 +38,7 @@ type BlockKind = keyof BlockResults;
 const fetchBlock: {
   readonly [TKind in BlockKind]: (options: {
     readonly path: { readonly page_id: string; readonly widget_id: string };
+    readonly query: { readonly input: string[] };
     readonly signal: AbortSignal;
   }) => Promise<{
     readonly data?: BlockResults[TKind];
@@ -49,13 +54,14 @@ const active: {
 } = { figures: new Map(), sql: new Map() };
 
 const loadBlock = async (kind: BlockKind, key: string) => {
-  const { page_id, widgetId } = widgetStateIds(key);
+  const { page_id, view, widgetId } = widgetStateIds(key);
   active[kind].get(key)?.abort();
   const controller = new AbortController();
   active[kind].set(key, controller);
   const generation = setWidgetResourceLoading(kind, key);
   const response = await fetchBlock[kind]({
     path: { page_id, widget_id: widgetId },
+    query: { input: getPageNames({ page_id, view }).inputs },
     signal: controller.signal,
   });
   if (controller.signal.aborted) return;
@@ -107,8 +113,8 @@ const watchDate = (kind: BlockKind, key: string, endsAt: string) => {
 };
 
 /**
- * What the server works out for one widget that reads the page's names, read again whenever its configuration or any
- * variable of the page changes and when the server's date ends. `snapshot` is null once the stored page lost the widget,
+ * What the server works out for one widget that reads the page's names, read again whenever its configuration, any
+ * variable of the page or a session input changes and when the server's date ends. `snapshot` is null once the stored page lost the widget,
  * and `failure` is what an error about a variable says.
  */
 export const usePageBlock = <TKind extends BlockKind>(
@@ -119,9 +125,9 @@ export const usePageBlock = <TKind extends BlockKind>(
 ) => {
   const key = widgetStateKey(pageRead, widgetId);
   const { errorMessage, loading, snapshot } = useWidgetResourceView(kind, key);
-  const { variables } = usePageNames(pageRead);
+  const { inputs, variables } = usePageNames(pageRead);
   const failure = useVariableFailure(pageRead, errorMessage);
-  const asked = JSON.stringify([config, variables]);
+  const asked = JSON.stringify([config, variables, inputs]);
   const endsAt = snapshot?.today_ends_at;
   useEffect(() => mountBlock(kind, key), [kind, key]);
   useEffect(() => {

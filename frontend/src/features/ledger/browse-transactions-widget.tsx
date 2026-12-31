@@ -2,11 +2,15 @@ import { useContext, useLayoutEffect, useState } from "react";
 
 import type { TransactionsBrowseWidgetConfig } from "@/api";
 import { WidgetToolbar } from "@/features/app-shell";
+import { usePageNames } from "@/features/page-names";
 import { usePeriodWindow } from "@/features/period-control";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls } from "@/features/widget-url";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import type { InitiatedRange } from "@/models/transaction-filters";
+import {
+  filterReadsNames,
+  type InitiatedRange,
+} from "@/models/transaction-filters";
 
 import {
   TransactionsCaption,
@@ -52,7 +56,13 @@ export const BrowseTransactionsWidget = ({
   const binding = usePeriodWindow(pageRead);
   const { period, window, waiting } = binding;
   const range = window && initiatedRange(window);
-  const selection = window && JSON.stringify(window);
+  const { inputs } = usePageNames(pageRead);
+  const selection = waiting
+    ? undefined
+    : JSON.stringify([
+        window,
+        filterReadsNames(filters.filterText) ? inputs : [],
+      ]);
   const [previous, setPrevious] = useState({ period, selection });
   // Rewiring starts a session. Only a change between resolved selections resets paging.
   const resetting =

@@ -19,6 +19,7 @@ import type {
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
   Member,
+  PageDefinition,
   PageWidget,
   PeriodControlWidgetConfig,
   RecurringDefinition,
@@ -32,7 +33,7 @@ import type {
 import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import { localYearMonth } from "@/utils/date";
 
-import { usePagesStore } from "./page-definitions";
+import { pageReadKey, usePagesStore } from "./page-definitions";
 import { createSelectors } from "./selectors";
 
 export interface BalanceRow {
@@ -131,6 +132,8 @@ export interface HouseholdFlowWidgetSession {
   readonly displayed?: {
     readonly dataset: HouseholdFlowDataset;
     readonly request: HouseholdFlowReportQuery;
+    /** The page's session inputs it was read with, when its filter reads the page. */
+    readonly inputs?: string;
   };
 }
 
@@ -157,6 +160,8 @@ interface WidgetsState {
     readonly refreshedAt: number;
   };
   readonly periods: Readonly<Record<string, PeriodControlWidgetConfig>>;
+  /** What input controls set for the session: the text of a value by variable ID, for each page read. */
+  readonly inputs: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
     Record<string, HouseholdFlowWidgetSession>
@@ -167,6 +172,7 @@ interface WidgetsState {
 const initialWidgetsState: WidgetsState = {
   transactionWrites: { sending: 0, refreshedAt: 0 },
   periods: {},
+  inputs: {},
   controlSessions: {},
   householdFlowSessions: {},
   resources: {
@@ -229,6 +235,33 @@ export const setPeriodWindow = (
   );
 };
 
+/** Sets one page value for the session. Without a value the page's own returns. */
+export const setPageInput = (
+  pageRead: PageRead,
+  variable: string,
+  value: string | undefined,
+) => {
+  const key = pageReadKey(pageRead);
+  widgetsStore.setState(
+    (state) => {
+      const values = { ...state.inputs[key] };
+      if (value === undefined) delete values[variable];
+      else values[variable] = value;
+      return { inputs: { ...state.inputs, [key]: values } };
+    },
+    false,
+    "WidgetsStore/setPageInput",
+  );
+};
+
+const inputSource = (definition: PageDefinition | undefined, id: string) =>
+  JSON.stringify([
+    definition?.variables?.find((variable) => variable.id === id),
+    definition?.widgets.filter(
+      (widget) => widget.kind === "input" && widget.config.variable === id,
+    ),
+  ]);
+
 const reportSource = (widget: PageWidget) =>
   JSON.stringify([
     widget.kind,
@@ -237,7 +270,8 @@ const reportSource = (widget: PageWidget) =>
   ]);
 
 // A definition may change while its widgets are unmounted. A report follows its own config and binding,
-// while a control resets for any change to its entry. Changing a control alone preserves report sessions.
+// while a control resets for any change to its entry, and an input also for a change to its variable. Changing a control
+// alone preserves report sessions.
 usePagesStore.subscribe(({ records }, previous) => {
   for (const [readKey, view] of Object.entries(records)) {
     const before = previous.records[readKey];
@@ -246,7 +280,14 @@ usePagesStore.subscribe(({ records }, previous) => {
     const entries = new Map(
       view.record?.definition.widgets.map((widget) => [widget.id, widget]),
     );
-    const { periods, householdFlowSessions } = getWidgetsSnapshot();
+    const { inputs, periods, householdFlowSessions } = getWidgetsSnapshot();
+    for (const id of Object.keys(inputs[readKey] ?? {})) {
+      if (
+        inputSource(before.record?.definition, id) !==
+        inputSource(view.record?.definition, id)
+      )
+        setPageInput(before.pageRead, id, undefined);
+    }
     const retired: string[] = [];
     for (const widget of before.record?.definition.widgets ?? []) {
       const key = widgetStateKey(before.pageRead, widget.id);

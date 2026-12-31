@@ -1676,7 +1676,7 @@ export type PageFilterVariable = {
     over?: 'transactions' | 'records';
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget | InputPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -1732,7 +1732,7 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `controls` and `period_control` have none, so they draw no heading.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
  */
 export type PageWidgetTitle = string;
 
@@ -2020,6 +2020,32 @@ export type StatWidgetConfig = {
      * Left when omitted. Centered, the value always sits above its details.
      */
     align?: 'left' | 'center';
+};
+
+/**
+ * A date field, a number field or a choice that sets one page value for the session. Every block that reads the variable follows it. The label is the variable's own.
+ */
+export type InputPageWidget = {
+    id: PageWidgetId;
+    kind: 'input';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: InputWidgetConfig;
+};
+
+/**
+ * Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.
+ */
+export type InputWidgetConfig = {
+    /**
+     * The ID of the `value` variable it sets. A text variable needs `choices`.
+     */
+    variable: string;
+    /**
+     * Offers these values instead of a field, written as the variable's `value` is and holding that value. Up to four are buttons and more are a select.
+     */
+    choices?: Array<string | number>;
 };
 
 /**

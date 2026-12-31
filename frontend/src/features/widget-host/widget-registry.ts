@@ -10,6 +10,7 @@ import {
 } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
+import { InputControlWidget } from "@/features/input-control";
 import {
   DividerWidget,
   GroupWidget,
@@ -74,6 +75,7 @@ export const widgetRegistry: WidgetRegistry = {
   divider: { render: DividerWidget },
   flow_report: { render: FlowReportWidget },
   group: { render: GroupWidget },
+  input: { render: InputControlWidget },
   markdown: { render: MarkdownWidget },
   month_pulse: { render: MonthPulseWidget },
   member_list: { render: MemberListWidget, address: list(referenceParamNames) },
