@@ -1562,7 +1562,7 @@ export type ConnectionLoad = {
      */
     added: number;
     /**
-     * Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+     * Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one and a deleted line that the bank lists again.
      */
     changed: number;
     /**
@@ -1600,9 +1600,9 @@ export type ConnectionLoadLeftOutLine = {
      */
     currency: string | null;
     /**
-     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
      */
-    reason: 'no_currency' | 'account_currency';
+    reason: 'no_currency' | 'account_currency' | 'no_amount';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -3528,9 +3528,54 @@ export type JournalRecord = {
     source: Source;
     external_id?: string | null;
     external_system?: string | null;
+    import_details?: ImportDetails;
     created_at: string;
     updated_at: string;
     tombstoned_at?: string | null;
+};
+
+/**
+ * What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+ */
+export type ImportDetails = {
+    /**
+     * The bank's own text for the line.
+     */
+    description: string | null;
+    merchant_name: string | null;
+    /**
+     * The provider's category for the line; never a Mina category.
+     */
+    bank_category: string | null;
+    /**
+     * Whether the line is still pending at the bank.
+     */
+    status: SettlementStatus;
+    /**
+     * Day the line was authorized; null when the bank does not say.
+     */
+    authorized_date: string | null;
+    /**
+     * Exact time of authorization, when the bank gives one.
+     */
+    authorized_at: string | null;
+    /**
+     * The bank's day for the line.
+     */
+    bank_date: string;
+    /**
+     * Exact time behind `bank_date`, when the bank gives one.
+     */
+    bank_date_at: string | null;
+    /**
+     * The bank's amount in the journal's sign convention. The record's own amount can differ after an edit.
+     */
+    amount: string;
+    currency: string;
+    /**
+     * When the bank took the line back; null while it lists it.
+     */
+    bank_deleted_at: string | null;
 };
 
 export type JournalRecordSearchResponse = {

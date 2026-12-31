@@ -8,11 +8,15 @@ import (
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/settings"
+	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Repository is what the use cases need of the accounting database.
 type Repository interface {
+	// ReadingPosition returns how far a connection's changes were read, or nil.
+	ReadingPosition(ctx context.Context, providerID string, connectionHandle string) (*ReadingPosition, error)
+	SaveReadingPosition(ctx context.Context, providerID string, connectionHandle string, position ReadingPosition) error
 	// DeleteReadingPosition forgets how far a connection's changes were read, if that is stored.
 	DeleteReadingPosition(ctx context.Context, providerID string, connectionHandle string) error
 	// NewestPostedDays reads the newest bank day of a posted bank line and the newest posted day of any record on an account.
@@ -23,6 +27,26 @@ type Repository interface {
 type Accounts interface {
 	Get(ctx context.Context, id int64, includeTombstoned bool) (accounts.Account, error)
 }
+
+// BankLines writes bank lines through the transaction service. Every method but BankLines changes the books.
+type BankLines interface {
+	BankLines(ctx context.Context, provider string, ids []string) ([]transactions.BankLine, error)
+	AddBankLine(ctx context.Context, line transactions.NewBankLine) error
+	FollowBankLine(ctx context.Context, line transactions.BankLine, facts transactions.BankFacts) error
+	MoveBankLine(ctx context.Context, line transactions.BankLine, id string) error
+	DeleteBankLine(ctx context.Context, line transactions.BankLine) error
+	RestoreBankLine(ctx context.Context, line transactions.BankLine) error
+}
+
+// Books is what one batch works with, all of it inside the batch's database transaction.
+type Books struct {
+	Transactions BankLines
+	Accounts     Accounts
+	Repository   Repository
+}
+
+// Atomically runs a batch in one database transaction that nothing else in the process can see half done.
+type Atomically func(ctx context.Context, batch func(ctx context.Context, books Books) error) error
 
 // Recurring materializes due recurring transactions.
 type Recurring interface {
@@ -47,6 +71,7 @@ type Options struct {
 	Settings   []settings.Field
 	Repository Repository
 	Accounts   Accounts
+	Atomically Atomically
 	Recurring  Recurring
 	Clock      Clock
 	// OneShot is a session that ends with its request, before a person could complete a sign-in.
@@ -55,13 +80,14 @@ type Options struct {
 
 // Service owns the use cases over one provider.
 type Service struct {
-	provider  Provider
-	settings  []settings.Field
-	repo      Repository
-	accounts  Accounts
-	recurring Recurring
-	clock     Clock
-	oneShot   bool
+	provider   Provider
+	settings   []settings.Field
+	repo       Repository
+	accounts   Accounts
+	atomically Atomically
+	recurring  Recurring
+	clock      Clock
+	oneShot    bool
 
 	// mu guards loads, which is keyed by the connection's handle.
 	mu    sync.Mutex
@@ -71,8 +97,8 @@ type Service struct {
 // NewService creates the service over one provider.
 func NewService(opts Options) *Service {
 	return &Service{
-		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, recurring: opts.Recurring,
-		clock: opts.Clock, oneShot: opts.OneShot, loads: map[string]loaded{},
+		provider: opts.Provider, settings: opts.Settings, repo: opts.Repository, accounts: opts.Accounts, atomically: opts.Atomically,
+		recurring: opts.Recurring, clock: opts.Clock, oneShot: opts.OneShot, loads: map[string]loaded{},
 	}
 }
 
@@ -83,7 +109,7 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 	for index := range status.Connections {
 		connection := &status.Connections[index]
 		for position := range connection.BankAccounts {
-			if err := s.resolveAccounts(ctx, &connection.BankAccounts[position]); err != nil {
+			if err := resolveAccounts(ctx, s.accounts, &connection.BankAccounts[position]); err != nil {
 				return View{}, err
 			}
 		}

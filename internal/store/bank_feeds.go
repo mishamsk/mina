@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/mishamsk/mina/internal/services/bankfeeds"
@@ -19,6 +20,34 @@ var _ bankfeeds.Repository = (*BankFeedStore)(nil)
 // NewBankFeedStore binds bank-feed persistence to an accounting database.
 func NewBankFeedStore(db *AppDB) *BankFeedStore {
 	return &BankFeedStore{db: db}
+}
+
+// ReadingPosition reads the position of a connection, or nil when it has none.
+func (s *BankFeedStore) ReadingPosition(ctx context.Context, providerID string, connectionHandle string) (*bankfeeds.ReadingPosition, error) {
+	var position bankfeeds.ReadingPosition
+	err := s.db.query().QueryRowContext(ctx, `SELECT position, mapping_digest FROM `+s.db.accountingName("reading_position")+`
+WHERE provider = ? AND connection_handle = ?`, providerID, connectionHandle).Scan(&position.Position, &position.MappingDigest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read reading position: %w", err)
+	}
+
+	return &position, nil
+}
+
+// SaveReadingPosition stores the position of a connection in place of the one it had.
+func (s *BankFeedStore) SaveReadingPosition(ctx context.Context, providerID string, connectionHandle string, position bankfeeds.ReadingPosition) error {
+	if _, err := s.db.query().ExecContext(ctx, `INSERT INTO `+s.db.accountingName("reading_position")+` (provider, connection_handle, position, mapping_digest)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (provider, connection_handle) DO UPDATE SET
+	position = excluded.position, mapping_digest = excluded.mapping_digest, updated_at = excluded.updated_at`,
+		providerID, connectionHandle, position.Position, position.MappingDigest); err != nil {
+		return fmt.Errorf("save reading position: %w", err)
+	}
+
+	return nil
 }
 
 // DeleteReadingPosition removes the position of a connection, if it has one.

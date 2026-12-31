@@ -1,0 +1,193 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/duckdb/duckdb-go/v2"
+
+	"github.com/mishamsk/mina/internal/services/transactions"
+	"github.com/mishamsk/mina/internal/services/values"
+)
+
+// importDetailsColumns reads a joined import_details row under the alias details into scannedImportDetails.
+const importDetailsColumns = `details.record_id, details.description, details.merchant_name, details.bank_category, CAST(details.status AS VARCHAR),
+	details.authorized_date, details.authorized_at, details.bank_date, details.bank_date_at, details.amount, details.currency, details.bank_deleted_at`
+
+// scannedImportDetails is a joined import_details row; every value is null for a record that is not a bank line.
+type scannedImportDetails struct {
+	recordID       sql.NullInt64
+	description    sql.NullString
+	merchant       sql.NullString
+	category       sql.NullString
+	status         sql.NullString
+	authorizedDate sql.NullTime
+	authorizedAt   sql.NullTime
+	bankDate       sql.NullTime
+	bankDateAt     sql.NullTime
+	amount         sql.Null[duckdb.Decimal]
+	currency       sql.NullString
+	bankDeletedAt  sql.NullTime
+}
+
+func (d *scannedImportDetails) destinations() []any {
+	return []any{
+		&d.recordID, &d.description, &d.merchant, &d.category, &d.status, &d.authorizedDate, &d.authorizedAt, &d.bankDate, &d.bankDateAt,
+		&d.amount, &d.currency, &d.bankDeletedAt,
+	}
+}
+
+func (d *scannedImportDetails) importDetails() (transactions.ImportDetails, error) {
+	amount, err := decimalFromDuckDB(d.amount.V)
+	if err != nil {
+		return transactions.ImportDetails{}, fmt.Errorf("scan import details amount: %w", err)
+	}
+	return transactions.ImportDetails{
+		BankFacts: transactions.BankFacts{
+			Description: d.description.String, Merchant: d.merchant.String, Category: d.category.String,
+			Status:        transactions.SettlementStatus(strings.ToLower(d.status.String)),
+			AuthorizedDay: civilDateFromNullTime(d.authorizedDate), AuthorizedAt: nullableTimeFromSQL(d.authorizedAt),
+			Day: values.CivilDateFromTime(d.bankDate.Time), At: nullableTimeFromSQL(d.bankDateAt),
+			Amount: amount, Currency: d.currency.String,
+		},
+		BankDeletedAt: nullableTimeFromSQL(d.bankDeletedAt),
+	}, nil
+}
+
+// importDetailsAssignments pairs with bankFactArgs.
+const importDetailsAssignments = `description = ?, merchant_name = ?, bank_category = ?, status = CAST(? AS %s), authorized_date = ?, authorized_at = ?,
+	bank_date = ?, bank_date_at = ?, amount = ?, currency = ?`
+
+func bankFactArgs(facts transactions.BankFacts) []any {
+	var authorizedDay any
+	if facts.AuthorizedDay != nil {
+		authorizedDay = civilDateArg(*facts.AuthorizedDay)
+	}
+	return []any{
+		nullableTextArg(facts.Description), nullableTextArg(facts.Merchant), nullableTextArg(facts.Category), enumValue(facts.Status),
+		authorizedDay, nullableTimestampArg(facts.AuthorizedAt), civilDateArg(facts.Day), nullableTimestampArg(facts.At),
+		facts.Amount.LibraryDecimal(), facts.Currency,
+	}
+}
+
+func nullableTextArg(value string) any {
+	if value == "" {
+		return nil
+	}
+
+	return value
+}
+
+// BankLines reads the bank lines that carry one of the ids, deleted and cancelled ones included.
+func (s *TransactionStore) BankLines(ctx context.Context, provider string, ids []string) (lines []transactions.BankLine, err error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args := []any{provider}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := s.db.query().QueryContext(ctx, `SELECT jr.external_id, jr.transaction_id, jr.tombstoned_at IS NULL, CAST(tx.lifecycle_status AS VARCHAR),
+	`+importDetailsColumns+`
+FROM `+s.db.accountingName("import_details")+` details
+JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
+JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
+WHERE jr.external_system = ? AND jr.external_id IN (`+placeholders(len(ids))+`)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list bank lines: %w", err)
+	}
+	defer func() {
+		if closeErr := rows.Close(); err == nil && closeErr != nil {
+			lines, err = nil, fmt.Errorf("close bank line rows: %w", closeErr)
+		}
+	}()
+	for rows.Next() {
+		var line transactions.BankLine
+		var active bool
+		var lifecycle string
+		var details scannedImportDetails
+		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle}, details.destinations()...)...); err != nil {
+			return nil, fmt.Errorf("scan bank line: %w", err)
+		}
+		if line.Details, err = details.importDetails(); err != nil {
+			return nil, err
+		}
+		line.RecordID = details.recordID.Int64
+		switch {
+		case line.Details.BankDeletedAt != nil:
+			line.State = transactions.BankLineBankDeleted
+		case active && lifecycle == enumValue(transactions.LifecycleStatusActive):
+			line.State = transactions.BankLineInBooks
+		default:
+			line.State = transactions.BankLineClosed
+		}
+		lines = append(lines, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate bank lines: %w", err)
+	}
+
+	return lines, nil
+}
+
+// AddImportDetails stores what the bank says about a new bank line.
+func (s *TransactionStore) AddImportDetails(ctx context.Context, recordID int64, facts transactions.BankFacts) error {
+	if _, err := s.db.query().ExecContext(ctx, `INSERT INTO `+s.db.accountingName("import_details")+` (
+	record_id, description, merchant_name, bank_category, status, authorized_date, authorized_at, bank_date, bank_date_at, amount, currency
+) VALUES (?, ?, ?, ?, CAST(? AS `+s.db.accountingName("bank_line_status")+`), ?, ?, ?, ?, ?, ?)`, append([]any{recordID}, bankFactArgs(facts)...)...); err != nil {
+		return fmt.Errorf("insert import details: %w", err)
+	}
+
+	return nil
+}
+
+// SetImportDetails replaces what the bank says about a bank line. Its transaction counts as changed, because a read of it shows these.
+func (s *TransactionStore) SetImportDetails(ctx context.Context, recordID int64, facts transactions.BankFacts) error {
+	return s.updateBankLine(ctx, recordID, "import_details",
+		fmt.Sprintf(importDetailsAssignments, s.db.accountingName("bank_line_status")), bankFactArgs(facts)...)
+}
+
+// SetBankLineID changes the provider's id on a bank line.
+func (s *TransactionStore) SetBankLineID(ctx context.Context, recordID int64, id string) error {
+	return s.updateBankLine(ctx, recordID, "journal_record", "external_id = ?", id)
+}
+
+// MarkBankDeleted notes that the bank took the line back.
+func (s *TransactionStore) MarkBankDeleted(ctx context.Context, recordID int64) error {
+	return s.updateBankLine(ctx, recordID, "import_details", "bank_deleted_at = CURRENT_TIMESTAMP")
+}
+
+func (s *TransactionStore) updateBankLine(ctx context.Context, recordID int64, table string, assignments string, args ...any) error {
+	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName(table)+` SET `+assignments+`, updated_at = CURRENT_TIMESTAMP WHERE record_id = ?`,
+			append(args, recordID)...); err != nil {
+			return fmt.Errorf("update the %s of a bank line: %w", table, err)
+		}
+		return touchTransactionsByRecordIDs(ctx, tx, s.db, []int64{recordID})
+	})
+}
+
+// RestoreBankDeleted undoes the deletion of a transaction and of the records deleted with it.
+func (s *TransactionStore) RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error {
+	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
+		var deletedAt time.Time
+		if err := tx.QueryRowContext(ctx, `SELECT tombstoned_at FROM `+s.db.accountingName("transaction")+` WHERE transaction_id = ?`, transactionID).Scan(&deletedAt); err != nil {
+			return fmt.Errorf("read when a bank line was deleted: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+`
+SET tombstoned_at = NULL, updated_at = CURRENT_TIMESTAMP
+WHERE transaction_id = ? AND tombstoned_at = ?`, transactionID, timestampArg(deletedAt)); err != nil {
+			return fmt.Errorf("restore the records of a bank line: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("transaction")+` SET tombstoned_at = NULL WHERE transaction_id = ?`, transactionID); err != nil {
+			return fmt.Errorf("restore the transaction of a bank line: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` SET bank_deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE record_id = ?`, recordID); err != nil {
+			return fmt.Errorf("clear the bank-deleted mark: %w", err)
+		}
+		return touchTransactionsByIDs(ctx, tx, s.db, []int64{transactionID})
+	})
+}

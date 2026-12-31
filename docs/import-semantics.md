@@ -86,8 +86,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - The amount uses the journal sign convention: money entering the account is positive.
 - The initiated date is the day the bank says the line was authorized, else the bank's day for the line.
 - A pending line sets the bank record's pending time; a posted line sets its posted time and keeps a pending time it had. A pending time later than the posted time is dropped. Exact bank times are kept; a bank day without a time is stored as a manual settlement on that civil date is.
-- Every provider id belongs to exactly one record, counting tombstoned ones. The import sets it; only a named replacement or an approved match link moves it. Generic transaction writes cannot change it on an existing record.
-- An unknown id that is already on a record without import details is a collision: the line is named in the run and left out.
+- Every provider id belongs to exactly one bank line, counting tombstoned ones. The import sets it; only a named replacement or an approved match link moves it. Generic transaction writes cannot change it on an existing record.
 - Categorizing replaces or splits the suspense side through ordinary transaction editing. To divide a bank line, split the other side.
 
 ## Bank Changes
@@ -108,7 +107,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - A removal of a line in the books tombstones its transaction and sets the bank-deleted mark, whatever work the transaction carries. The mark is set only then.
 - When the transaction holds another bank line, as an approved transfer does, only the removed record is tombstoned; the suspense rule of [bank changes](#bank-changes) rebalances the transaction and the remaining line returns to `UNRECONCILED`.
 - A bank line a person deleted or cancelled has no mark. Removals, changes, and relistings leave it as it is.
-- A line with the mark that the bank lists again comes back: the record is restored, the mark is cleared, and bank changes apply. Refund and reimbursement links that the deletion tombstoned return only where still valid.
+- A line with the mark that the bank lists again comes back: the record is restored, the mark is cleared, and bank changes apply.
 - An approved match link makes one record of two, so a merged entry is deleted with its bank line.
 
 ## Replacements the Bank Names

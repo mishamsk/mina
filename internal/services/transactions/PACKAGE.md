@@ -6,6 +6,10 @@
 
 ## Implicit Contracts
 
+- The bank-line methods have no REST operation: they run inside their caller's database transaction and shared reference lease, and change a transaction through the same create and replace path as an edit.
+- Import details alone make a record a bank line; an outside id on any other record means nothing to the import.
+- A bank change is measured against the import details, not against the record, so an edited value stays until the bank changes that fact again.
+- Reconciling a bank line, in bulk or through a replacement, reconciles every active record of its transaction. A bank change never reconciles and reopens only the bank record.
 - Recurring-definition filters share entity reference resolution and compare direct provenance; ID literals also match cancelled definitions; lifecycle predicates remain independent and projections use the same predicate.
 - Create, replace, and reference-sensitive bulk operations hold a shared reference lease across validation and persistence; concurrent material bulk changes to one transaction surface as retryable conflicts. Cancellation, restoration, deletion, settlement, reconciliation, and backfill are fact-only mutations and do not take that lease.
 - Complete replacement validates one desired transaction aggregate while reconciling journal records by explicit identity: retained IDs must be unique active members of that transaction, and omitted IDs are removals rather than positional matches.
@@ -30,5 +34,5 @@
 
 ## Boundaries
 
-- Owns: transaction validation, lifecycle and settlement normalization, reference-error translation, semantic classification and display derivation, record-search validation, bulk record rules, and transaction-owned account-search facts.
+- Owns: import details and how a bank change lands on a transaction, transaction validation, lifecycle and settlement normalization, reference-error translation, semantic classification and display derivation, record-search validation, bulk record rules, and transaction-owned account-search facts.
 - Does not own: dictionary state or caches, exchange-rate lookup, persistence implementation, scheduling, or transport mapping.

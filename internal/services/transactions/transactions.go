@@ -136,6 +136,8 @@ type JournalRecord struct {
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	TombstonedAt                *time.Time
+	// Import is set on a bank line and only there.
+	Import *ImportDetails
 }
 
 // CreateInput contains fields for creating a transaction.
@@ -415,6 +417,15 @@ type Repository interface {
 	BulkSetSettlement(context.Context, []int64, []*time.Time, []*time.Time) (int, error)
 	BulkSetReconciliation(context.Context, []int64, ReconciliationStatus) (int, error)
 	BackfillMissingAmountUSD(context.Context) error
+	// BankLines returns the bank lines that carry one of a provider's ids, whatever their state.
+	BankLines(ctx context.Context, provider string, ids []string) ([]BankLine, error)
+	// AddImportDetails makes a record a bank line, and SetImportDetails stores what the bank says about it now.
+	AddImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
+	SetImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
+	SetBankLineID(ctx context.Context, recordID int64, id string) error
+	MarkBankDeleted(ctx context.Context, recordID int64) error
+	// RestoreBankDeleted reactivates a transaction with the records deleted together with it, and clears the mark of its bank line.
+	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
 }
 
 // AccountReferenceValidator resolves active account references for transaction validation.
@@ -690,41 +701,8 @@ func (s *Service) Replace(ctx context.Context, id int64, input UpdateInput) (Tra
 		if current.LifecycleStatus != LifecycleStatusActive {
 			return services.InvalidRequest("only active transactions can be replaced")
 		}
-		currentByID := journalRecordsByID(current.Records)
-		desired, recordIDs, err := desiredReplacement(currentByID, input)
-		if err != nil {
-			return err
-		}
-		if err := validateTransactionInput(desired, true); err != nil {
-			return err
-		}
-		if err := s.inferReplacementMissingAmountUSD(ctx, &desired, currentByID, recordIDs); err != nil {
-			return err
-		}
-		persistInput, err := s.preparePersistInput(ctx, desired, LifecycleStatusActive, s.clock.Now().UTC())
-		if err != nil {
-			return err
-		}
-		persistInput.ExpectedUpdatedAt = &current.UpdatedAt
-		for index := range persistInput.Records {
-			persistInput.Records[index].RecordID = recordIDs[index]
-		}
-		replaced, err := s.repo.Replace(ctx, id, persistInput)
-		if errors.Is(err, services.ErrInvalidReference) {
-			return services.InvalidRequest("transaction references missing or inactive resource")
-		}
-		if errors.Is(err, services.ErrNotFound) {
-			return services.NotFound("transaction not found")
-		}
-		if errors.Is(err, services.ErrPreconditionFailed) {
-			return services.PreconditionFailed("transaction changed since it was read")
-		}
-		if errors.Is(err, ErrImportedRecordRemoval) {
-			return services.Conflict("imported journal records must be retained by complete replacement")
-		}
-		if errors.Is(err, ErrLinkedRecordRemoval) {
-			return services.Conflict("linked journal records cannot be removed by complete replacement")
-		}
+		input.Records = reconciledWithBankLine(journalRecordsByID(current.Records), input.Records)
+		replaced, err := s.replaceCurrent(ctx, current, input)
 		if err != nil {
 			return err
 		}
@@ -743,6 +721,50 @@ func (s *Service) Replace(ctx context.Context, id int64, input UpdateInput) (Tra
 	}
 
 	return transaction, nil
+}
+
+// replaceCurrent validates and persists the complete desired state of a transaction that was just read.
+func (s *Service) replaceCurrent(ctx context.Context, current Transaction, input UpdateInput) (Transaction, error) {
+	currentByID := journalRecordsByID(current.Records)
+	desired, recordIDs, err := desiredReplacement(currentByID, input)
+	if err != nil {
+		return Transaction{}, err
+	}
+	if err := validateTransactionInput(desired, true); err != nil {
+		return Transaction{}, err
+	}
+	if err := s.inferReplacementMissingAmountUSD(ctx, &desired, currentByID, recordIDs); err != nil {
+		return Transaction{}, err
+	}
+	persistInput, err := s.preparePersistInput(ctx, desired, LifecycleStatusActive, s.clock.Now().UTC())
+	if err != nil {
+		return Transaction{}, err
+	}
+	persistInput.ExpectedUpdatedAt = &current.UpdatedAt
+	for index := range persistInput.Records {
+		persistInput.Records[index].RecordID = recordIDs[index]
+	}
+	replaced, err := s.repo.Replace(ctx, current.ID, persistInput)
+	if errors.Is(err, services.ErrInvalidReference) {
+		return Transaction{}, services.InvalidRequest("transaction references missing or inactive resource")
+	}
+	if errors.Is(err, services.ErrNotFound) {
+		return Transaction{}, services.NotFound("transaction not found")
+	}
+	if errors.Is(err, services.ErrPreconditionFailed) {
+		return Transaction{}, services.PreconditionFailed("transaction changed since it was read")
+	}
+	if errors.Is(err, ErrImportedRecordRemoval) {
+		return Transaction{}, services.Conflict("imported journal records must be retained by complete replacement")
+	}
+	if errors.Is(err, ErrLinkedRecordRemoval) {
+		return Transaction{}, services.Conflict("linked journal records cannot be removed by complete replacement")
+	}
+	if err != nil {
+		return Transaction{}, err
+	}
+
+	return replaced, nil
 }
 
 func validateUpdateRecordShapes(records []UpdateJournalRecordInput) error {
@@ -1698,10 +1720,15 @@ func (s *Service) BulkSetReconciliation(ctx context.Context, recordIDs []int64, 
 	if err := validateReconciliationStatus(0, status); err != nil {
 		return BulkRecordOperationResponse{}, services.InvalidRequest("reconciliation_status must be reconciled or unreconciled")
 	}
-	if err := s.validateSelectedActiveRecords(ctx, recordIDs); err != nil {
+	affected, err := s.selectedActiveRecords(ctx, recordIDs)
+	if err != nil {
 		return BulkRecordOperationResponse{}, err
 	}
-	updated, err := s.repo.BulkSetReconciliation(ctx, recordIDs, status)
+	changed := recordIDs
+	if status == ReconciliationStatusReconciled {
+		changed = withWholeBankLines(recordIDs, affected)
+	}
+	updated, err := s.repo.BulkSetReconciliation(ctx, changed, status)
 	if errors.Is(err, ErrExpectedRecurringMutation) {
 		return BulkRecordOperationResponse{}, expectedRecurringMutationError()
 	}
@@ -2087,19 +2114,20 @@ func (s *Service) normalizedBulkReassignmentSettlement(recordIDs []int64, affect
 	return pendingDates, postedDates, nil
 }
 
-func (s *Service) validateSelectedActiveRecords(ctx context.Context, recordIDs []int64) error {
+// selectedActiveRecords returns the transactions of the selected records, once every one of them may change.
+func (s *Service) selectedActiveRecords(ctx context.Context, recordIDs []int64) ([]Transaction, error) {
 	affected, err := s.repo.TransactionsByRecordIDs(ctx, recordIDs)
 	if errors.Is(err, services.ErrInvalidReference) {
-		return services.InvalidRequest("records missing or inactive resource")
+		return nil, services.InvalidRequest("records missing or inactive resource")
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	selected := idSet(recordIDs)
 	found := map[int64]struct{}{}
 	for _, transaction := range affected {
 		if transaction.LifecycleStatus != LifecycleStatusActive {
-			return services.InvalidRequest("records can only change on active transactions")
+			return nil, services.InvalidRequest("records can only change on active transactions")
 		}
 		for _, record := range transaction.Records {
 			if _, ok := selected[record.ID]; !ok {
@@ -2109,9 +2137,9 @@ func (s *Service) validateSelectedActiveRecords(ctx context.Context, recordIDs [
 		}
 	}
 	if len(found) != len(selected) {
-		return services.InvalidRequest("records missing or inactive resource")
+		return nil, services.InvalidRequest("records missing or inactive resource")
 	}
-	return nil
+	return affected, nil
 }
 
 func (s *Service) semanticDictionaries(ctx context.Context, records []JournalRecordInput) (semanticDictionaries, error) {

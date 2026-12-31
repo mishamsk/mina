@@ -2,8 +2,10 @@ package bankfeeds
 
 import (
 	"context"
+	"slices"
 	"time"
 
+	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -299,11 +301,10 @@ const (
 	HistoryComplete History = "complete"
 )
 
-// Changes is what one read of a connection returned.
+// Changes is what one read of a connection returned, with the last word on each line.
 type Changes struct {
-	// Added and Changed are in the order the source reports them.
-	Added   []Line
-	Changed []Line
+	// Lines are the new and changed lines in the order the source reports them.
+	Lines []Line
 	// Removed lists the ids of lines the bank took back.
 	Removed []string
 	// Position is where the next read continues.
@@ -321,18 +322,37 @@ type Line struct {
 	Replaces string
 	// SourceID is the source's id of the bank account.
 	SourceID string
-	// Amount is in Mina's sign convention: money that enters the account is positive.
-	Amount values.Decimal
-	// Currency is empty when the source gives no official code.
-	Currency string
-	// Day is the bank's day for the line, and At its exact time when the bank gives one.
-	Day values.CivilDate
-	At  *time.Time
-	// AuthorizedDay and AuthorizedAt tell when the purchase was made, when the bank says so.
-	AuthorizedDay *values.CivilDate
-	AuthorizedAt  *time.Time
-	Description   string
-	Merchant      string
-	Category      string
-	Pending       bool
+	// BankFacts has an empty currency when the source gives no official code.
+	transactions.BankFacts
+}
+
+// Page is one part of what a source reports about lines.
+type Page struct {
+	Lines   []Line
+	Removed []string
+}
+
+// JoinPages keeps the last thing the pages say about each line. Within a page a removal comes last.
+func JoinPages(pages []Page) ([]Line, []string) {
+	var lines []Line
+	var removed []string
+	told := map[string]bool{}
+	for _, page := range slices.Backward(pages) {
+		for _, id := range slices.Backward(page.Removed) {
+			if !told[id] {
+				removed = append(removed, id)
+			}
+			told[id] = true
+		}
+		for _, line := range slices.Backward(page.Lines) {
+			if !told[line.ID] {
+				lines = append(lines, line)
+			}
+			told[line.ID] = true
+		}
+	}
+	slices.Reverse(lines)
+	slices.Reverse(removed)
+
+	return lines, removed
 }

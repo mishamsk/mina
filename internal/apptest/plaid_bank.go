@@ -166,6 +166,45 @@ func (l PlaidLine) body() map[string]any {
 	return body
 }
 
+// PlaidAddedLines returns the lines that a /transactions/sync answer lists as added, whichever source gave it.
+func PlaidAddedLines(t testing.TB, answer []byte) []PlaidLine {
+	t.Helper()
+	var page struct {
+		Added []struct {
+			ID                  string      `json:"transaction_id"`
+			AccountID           string      `json:"account_id"`
+			Amount              json.Number `json:"amount"`
+			Currency            string      `json:"iso_currency_code"`
+			Unofficial          string      `json:"unofficial_currency_code"`
+			Date                string      `json:"date"`
+			Datetime            string      `json:"datetime"`
+			AuthorizedDate      string      `json:"authorized_date"`
+			AuthorizedDatetime  string      `json:"authorized_datetime"`
+			Name                string      `json:"name"`
+			OriginalDescription string      `json:"original_description"`
+			Merchant            string      `json:"merchant_name"`
+			Category            struct {
+				Detailed string `json:"detailed"`
+			} `json:"personal_finance_category"`
+			Pending  bool   `json:"pending"`
+			Replaces string `json:"pending_transaction_id"`
+		} `json:"added"`
+	}
+	if err := json.Unmarshal(answer, &page); err != nil {
+		t.Fatalf("decode the lines of a Plaid answer: %v", err)
+	}
+	lines := make([]PlaidLine, 0, len(page.Added))
+	for _, added := range page.Added {
+		lines = append(lines, PlaidLine{
+			ID: added.ID, AccountID: added.AccountID, Amount: added.Amount.String(), Currency: added.Currency, Unofficial: added.Unofficial,
+			Date: added.Date, Datetime: added.Datetime, AuthorizedDate: added.AuthorizedDate, AuthorizedDatetime: added.AuthorizedDatetime,
+			Name: added.Name, OriginalDescription: added.OriginalDescription, Merchant: added.Merchant, Category: added.Category.Detailed,
+			Pending: added.Pending, Replaces: added.Replaces,
+		})
+	}
+	return lines
+}
+
 // PlaidPage is one page of changes. The zero value is a last page without any, from a bank whose history is complete.
 type PlaidPage struct {
 	Added    []PlaidLine
@@ -305,6 +344,8 @@ type FakePlaid struct {
 	mu       sync.Mutex
 	answers  map[plaidCall][]PlaidAnswer
 	requests []PlaidRequest
+	// changes are the answers to reads of changes, as they were sent.
+	changes [][]byte
 }
 
 // NewFakePlaid returns a scripted bank with no answers.
@@ -391,6 +432,13 @@ func (f *FakePlaid) Requests() []PlaidRequest {
 	return append([]PlaidRequest(nil), f.requests...)
 }
 
+// ChangeAnswers returns every successful answer to a read of changes so far, as it was sent.
+func (f *FakePlaid) ChangeAnswers() [][]byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][]byte(nil), f.changes...)
+}
+
 // RoundTrip records the request and gives the scripted answer.
 func (f *FakePlaid) RoundTrip(request *http.Request) (*http.Response, error) {
 	sent, err := io.ReadAll(request.Body)
@@ -430,6 +478,11 @@ func (f *FakePlaid) RoundTrip(request *http.Request) (*http.Response, error) {
 	encoded, err := json.Marshal(answer.body)
 	if err != nil {
 		return nil, err
+	}
+	if request.URL.Path == "/transactions/sync" && answer.status == http.StatusOK {
+		f.mu.Lock()
+		f.changes = append(f.changes, encoded)
+		f.mu.Unlock()
 	}
 	return &http.Response{
 		StatusCode: answer.status,

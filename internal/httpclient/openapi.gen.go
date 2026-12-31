@@ -412,6 +412,7 @@ func (e ConnectionLoadFromStartReason) Valid() bool {
 // Defines values for ConnectionLoadLeftOutLineReason.
 const (
 	ConnectionLoadLeftOutLineReasonAccountCurrency ConnectionLoadLeftOutLineReason = "account_currency"
+	ConnectionLoadLeftOutLineReasonNoAmount        ConnectionLoadLeftOutLineReason = "no_amount"
 	ConnectionLoadLeftOutLineReasonNoCurrency      ConnectionLoadLeftOutLineReason = "no_currency"
 )
 
@@ -419,6 +420,8 @@ const (
 func (e ConnectionLoadLeftOutLineReason) Valid() bool {
 	switch e {
 	case ConnectionLoadLeftOutLineReasonAccountCurrency:
+		return true
+	case ConnectionLoadLeftOutLineReasonNoAmount:
 		return true
 	case ConnectionLoadLeftOutLineReasonNoCurrency:
 		return true
@@ -3966,7 +3969,7 @@ type ConnectionLoad struct {
 	Added    int    `json:"added"`
 	BankName string `json:"bank_name"`
 
-	// Changed Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+	// Changed Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one and a deleted line that the bank lists again.
 	Changed int `json:"changed"`
 
 	// ConnectionHandle Mina's stable name for the connection.
@@ -4000,11 +4003,11 @@ type ConnectionLoadLeftOutLine struct {
 	Day         openapi_types.Date `json:"day"`
 	Description string             `json:"description"`
 
-	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
 	Reason ConnectionLoadLeftOutLineReason `json:"reason"`
 }
 
-// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
 type ConnectionLoadLeftOutLineReason string
 
 // ConnectionLoadSkipReason `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again.
@@ -4984,6 +4987,38 @@ type HouseholdFlowTopLine struct {
 // HouseholdFlowTrend defines model for HouseholdFlowTrend.
 type HouseholdFlowTrend string
 
+// ImportDetails What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+type ImportDetails struct {
+	// Amount The bank's amount in the journal's sign convention. The record's own amount can differ after an edit.
+	Amount string `json:"amount"`
+
+	// AuthorizedAt Exact time of authorization, when the bank gives one.
+	AuthorizedAt *time.Time `json:"authorized_at"`
+
+	// AuthorizedDate Day the line was authorized; null when the bank does not say.
+	AuthorizedDate *openapi_types.Date `json:"authorized_date"`
+
+	// BankCategory The provider's category for the line; never a Mina category.
+	BankCategory *string `json:"bank_category"`
+
+	// BankDate The bank's day for the line.
+	BankDate openapi_types.Date `json:"bank_date"`
+
+	// BankDateAt Exact time behind `bank_date`, when the bank gives one.
+	BankDateAt *time.Time `json:"bank_date_at"`
+
+	// BankDeletedAt When the bank took the line back; null while it lists it.
+	BankDeletedAt *time.Time `json:"bank_deleted_at"`
+	Currency      string     `json:"currency"`
+
+	// Description The bank's own text for the line.
+	Description  *string `json:"description"`
+	MerchantName *string `json:"merchant_name"`
+
+	// Status Whether the line is still pending at the bank.
+	Status SettlementStatus `json:"status"`
+}
+
 // InflationArea defines model for InflationArea.
 type InflationArea struct {
 	// Code BLS area code used as the `area` of an `InflationIndexChoice`.
@@ -5154,6 +5189,9 @@ type JournalRecord struct {
 	Currency       string  `json:"currency"`
 	ExternalId     *string `json:"external_id,omitempty"`
 	ExternalSystem *string `json:"external_system,omitempty"`
+
+	// ImportDetails What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+	ImportDetails *ImportDetails `json:"import_details,omitempty"`
 
 	// InitiatedDate Human-facing transaction date in YYYY-MM-DD format.
 	InitiatedDate openapi_types.Date `json:"initiated_date"`

@@ -190,6 +190,7 @@ const fromStartReasons: Record<ConnectionLoadFromStartReason, string> = {
 
 const leftOutReasons: Record<ConnectionLoadLeftOutLine["reason"], string> = {
   account_currency: "the Mina account does not take this currency",
+  no_amount: "the line moves no money",
   no_currency: "the bank gives no currency code",
 };
 

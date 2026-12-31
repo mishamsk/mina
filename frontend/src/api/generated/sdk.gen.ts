@@ -2140,6 +2140,8 @@ export const bulkSetJournalRecordSettlement = <ThrowOnError extends boolean = fa
 
 /**
  * Set reconciliation on selected active journal records.
+ *
+ * Reconciling a bank line, which is a record with `import_details`, reconciles every record of its transaction. The updated count includes them.
  */
 export const bulkSetJournalRecordReconciliation = <ThrowOnError extends boolean = false>(options: Options<BulkSetJournalRecordReconciliationData, ThrowOnError>): RequestResult<BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordReconciliationErrors, ThrowOnError> => (options.client ?? client).post<BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordReconciliationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -2186,7 +2188,7 @@ export const getTransaction = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Replace a transaction and its journal records.
  *
- * Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency.
+ * Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency. Reconciling a bank line, which is a record with `import_details`, reconciles every record of the transaction.
  */
 export const replaceTransaction = <ThrowOnError extends boolean = false>(options: Options<ReplaceTransactionData, ThrowOnError>): RequestResult<ReplaceTransactionResponses, ReplaceTransactionErrors, ThrowOnError> => (options.client ?? client).put<ReplaceTransactionResponses, ReplaceTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

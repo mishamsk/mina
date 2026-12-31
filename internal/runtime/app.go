@@ -375,6 +375,7 @@ func newAppServices(
 		Settings:   settingsService.GroupFields(plaid.Configuration.ProviderID),
 		Repository: store.NewBankFeedStore(appDB),
 		Accounts:   services.Accounts,
+		Atomically: bankFeedBatches(appDB, cfg, opts, services),
 		Recurring:  services.Recurring,
 		Clock:      opts.clock(),
 		OneShot:    opts.ExecutionProfile == ExecutionProfileOneShot,
@@ -721,11 +722,36 @@ func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, main
 	})
 }
 
+// bankFeedBatches runs each batch over services bound to one database transaction. References cannot change meanwhile.
+func bankFeedBatches(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) bankfeeds.Atomically {
+	return func(ctx context.Context, batch func(context.Context, bankfeeds.Books) error) error {
+		return mainServices.Leases.references.WithSharedLease(ctx, func(ctx context.Context) error {
+			if err := appDB.WithTx(ctx, nil, func(txAppDB *store.AppDB) error {
+				txServices, err := newAccountingServices(txAppDB, cfg, opts, mainServices.Leases)
+				if err != nil {
+					return err
+				}
+				return batch(ctx, bankfeeds.Books{
+					Transactions: txServices.Transactions, Accounts: txServices.Accounts, Repository: store.NewBankFeedStore(txAppDB),
+				})
+			}); err != nil {
+				return err
+			}
+			invalidateCurrencyCaches(mainServices)
+			return nil
+		})
+	}
+}
+
 func invalidateReferenceCaches(services appServices) {
 	services.Accounts.InvalidateReferenceCache()
 	services.Categories.InvalidateReferenceCache()
 	services.Tags.InvalidateReferenceCache()
 	services.Members.InvalidateReferenceCache()
+	invalidateCurrencyCaches(services)
+}
+
+func invalidateCurrencyCaches(services appServices) {
 	services.ExchangeRateLoading.InvalidateCurrencyCache()
 	services.StartupExchangeRateLoading.InvalidateCurrencyCache()
 }

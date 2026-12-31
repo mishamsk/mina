@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	sdk "github.com/plaid/plaid-go/v52"
 
 	"github.com/mishamsk/mina/internal/services/bankfeeds"
+	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -77,26 +79,28 @@ func changesOf(pages []*sdk.TransactionsSyncResponse, fromStart bool, today valu
 	default:
 		changes.History = bankfeeds.HistoryPartial
 	}
+	read := make([]bankfeeds.Page, 0, len(pages))
 	for _, page := range pages {
-		for _, added := range page.GetAdded() {
-			line, err := lineOf(added)
+		var reported bankfeeds.Page
+		for _, transaction := range slices.Concat(page.GetAdded(), page.GetModified()) {
+			line, err := lineOf(transaction)
 			if err != nil {
 				return bankfeeds.Changes{}, err
 			}
-			changes.Added = append(changes.Added, line)
-			if fromStart && (changes.Period == nil || line.Day.Time().Before(changes.Period.From.Time())) {
-				changes.Period = &bankfeeds.Period{From: line.Day, Through: today}
-			}
-		}
-		for _, modified := range page.GetModified() {
-			line, err := lineOf(modified)
-			if err != nil {
-				return bankfeeds.Changes{}, err
-			}
-			changes.Changed = append(changes.Changed, line)
+			reported.Lines = append(reported.Lines, line)
 		}
 		for _, removed := range page.GetRemoved() {
-			changes.Removed = append(changes.Removed, removed.GetTransactionID())
+			reported.Removed = append(reported.Removed, removed.GetTransactionID())
+		}
+		read = append(read, reported)
+	}
+	changes.Lines, changes.Removed = bankfeeds.JoinPages(read)
+	if fromStart && len(changes.Lines) > 0 {
+		changes.Period = &bankfeeds.Period{From: changes.Lines[0].Day, Through: today}
+		for _, line := range changes.Lines {
+			if line.Day.Time().Before(changes.Period.From.Time()) {
+				changes.Period.From = line.Day
+			}
 		}
 	}
 
@@ -110,11 +114,16 @@ func lineOf(transaction *sdk.Transaction) (bankfeeds.Line, error) {
 	}
 	line := bankfeeds.Line{
 		ID: transaction.GetTransactionID(), Replaces: text(transaction.GetPendingTransactionID()), SourceID: transaction.GetAccountID(),
-		// Plaid counts money that leaves the account as positive.
-		Amount: amount.Neg(), Currency: text(transaction.GetIsoCurrencyCode()),
-		Day: values.CivilDateFromTime(transaction.GetDate()), At: transaction.GetDatetime(), AuthorizedAt: transaction.GetAuthorizedDatetime(),
-		Description: cmp.Or(text(transaction.GetOriginalDescription()), transaction.GetName()), Merchant: text(transaction.GetMerchantName()),
-		Pending: transaction.GetPending(),
+		BankFacts: transactions.BankFacts{
+			// Plaid counts money that leaves the account as positive.
+			Amount: amount.Neg(), Currency: text(transaction.GetIsoCurrencyCode()),
+			Day: values.CivilDateFromTime(transaction.GetDate()), At: transaction.GetDatetime(), AuthorizedAt: transaction.GetAuthorizedDatetime(),
+			Description: cmp.Or(text(transaction.GetOriginalDescription()), transaction.GetName()), Merchant: text(transaction.GetMerchantName()),
+			Status: transactions.SettlementStatusPosted,
+		},
+	}
+	if transaction.GetPending() {
+		line.Status = transactions.SettlementStatusPending
 	}
 	if authorized := transaction.GetAuthorizedDate(); authorized != nil {
 		day := values.CivilDateFromTime(*authorized)

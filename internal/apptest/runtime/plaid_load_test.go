@@ -216,17 +216,25 @@ func TestPlaidLoadSkipsAConnectionInTroubleAndLoadsTheOthers(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			failing, working := apptest.PreparedPlaidConnection("failing"), apptest.PreparedPlaidConnection("working")
+			failing := apptest.PreparedPlaidConnection("failing")
+			working := apptest.PreparedPlaidConnection("working", apptest.PlaidBankAccount{AccountID: "working-checking", Name: "Checking", Type: "depository", Mapping: map[string]any{}})
 			plaid := apptest.NewFakePlaid(t)
 			plaid.AnswerHealthy(failing, working)
-			plaid.AnswerChanges(working, "", apptest.PlaidChanges(apptest.PlaidPage{Next: "read"}))
+			plaid.AnswerChanges(working, "", apptest.PlaidChanges(apptest.PlaidPage{
+				Added: []apptest.PlaidLine{{ID: "bakery", AccountID: "working-checking", Amount: "12.50", Date: "2026-08-02", Name: "Bakery"}}, Next: "read",
+			}))
 			test.script(plaid, failing)
 			client := newPlaidClient(t, plaid, failing, working)
+			checking := client.Scenario().AccountWithCurrency("checking:Everyday", "USD")
+			setPlaidMapping(t, client, mapTo("working", "working-checking-handle", checking.AccountId, "2026-06-01"))
 
 			run := client.LoadPlaid()
 
 			requireSkipped(t, run, "failing", test.want)
 			requireLoaded(t, run, "working")
+			if books := booksOf(t, client); !slices.Equal(books, []string{"2026-08-02: checking:Everyday -12.5 posted 2026-08-02 #bakery | system:suspense 12.5"}) {
+				t.Fatalf("books = %q, want the other connection's line", books)
+			}
 			response, err := client.REST().GetProviderWithResponse(context.Background(), httpclient.ProviderIdPlaid)
 			requireClientResponse(t, "read Plaid", err, response.StatusCode(), http.StatusOK, response.Body)
 			connection := response.JSON200.Connections[0]

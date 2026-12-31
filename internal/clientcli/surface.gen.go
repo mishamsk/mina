@@ -173,7 +173,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/records/bulk/reconciliation",
 			Summary:     "Set reconciliation on selected active journal records.",
-			Description: "",
+			Description: "Reconciling a bank line, which is a record with `import_details`, reconciles every record of its transaction. The updated count includes them.",
 			CLI:         CLIOperation{Area: "records", Name: "bulk-set-reconciliation"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -4007,7 +4007,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/transactions/{transaction_id}",
 			Summary:     "Replace a transaction and its journal records.",
-			Description: "Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency.",
+			Description: "Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency. Reconciling a bank line, which is a record with `import_details`, reconciles every record of the transaction.",
 			CLI:         CLIOperation{Area: "transactions", Name: "replace"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{

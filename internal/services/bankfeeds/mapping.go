@@ -128,16 +128,16 @@ func (s *Service) mappableAccount(ctx context.Context, accountID int64) (account
 }
 
 // resolveAccounts says whether a mapping waits, shows the account's current name, and drops a suggestion that no longer holds.
-func (s *Service) resolveAccounts(ctx context.Context, listed *BankAccount) error {
+func resolveAccounts(ctx context.Context, books Accounts, listed *BankAccount) error {
 	if mapped := listed.Mapping.Account; mapped != nil {
-		waiting, err := s.resolveAccount(ctx, &mapped.MinaAccount)
+		waiting, _, err := resolveAccount(ctx, books, &mapped.MinaAccount)
 		if err != nil {
 			return err
 		}
 		mapped.Waiting = waiting
 	}
 	if listed.Suggested != nil {
-		waiting, err := s.resolveAccount(ctx, listed.Suggested)
+		waiting, _, err := resolveAccount(ctx, books, listed.Suggested)
 		if err != nil {
 			return err
 		}
@@ -149,18 +149,19 @@ func (s *Service) resolveAccounts(ctx context.Context, listed *BankAccount) erro
 	return nil
 }
 
-func (s *Service) resolveAccount(ctx context.Context, remembered *MinaAccount) (WaitingReason, error) {
-	account, err := s.accounts.Get(ctx, remembered.ID, false)
+// resolveAccount returns the account that provider configuration remembers, or why it is not there.
+func resolveAccount(ctx context.Context, books Accounts, remembered *MinaAccount) (WaitingReason, accounts.Account, error) {
+	account, err := books.Get(ctx, remembered.ID, false)
 	var failure *services.Error
 	switch {
 	case errors.As(err, &failure) && failure.Code == services.ErrorCodeNotFound:
-		return WaitingAccountGone, nil
+		return WaitingAccountGone, accounts.Account{}, nil
 	case err != nil:
-		return "", err
+		return "", accounts.Account{}, err
 	case !account.CreatedAt.Equal(remembered.CreatedAt):
-		return WaitingOtherAccount, nil
+		return WaitingOtherAccount, accounts.Account{}, nil
 	}
 	remembered.Name = account.FQN
 
-	return "", nil
+	return "", account, nil
 }

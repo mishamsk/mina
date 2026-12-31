@@ -3,6 +3,7 @@ package bankfeeds
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
@@ -26,9 +27,10 @@ type ConnectionLoad struct {
 	// FromStart says why the read began at the start of the bank's history; it is empty when it continued from a position.
 	FromStart FromStartReason
 	Added     int
-	Changed   int
-	Deleted   int
-	LeftOut   []LeftOutLine
+	// Changed counts known lines that took a bank change, a new id or the way back after the bank had deleted them.
+	Changed int
+	Deleted int
+	LeftOut []LeftOutLine
 }
 
 // SkipReason says why a load applied nothing of a connection. A failure at the source has the name of its ErrorKind.
@@ -73,6 +75,8 @@ const (
 	LeftOutNoCurrency LeftOutReason = "no_currency"
 	// LeftOutAccountCurrency means that the Mina account does not take the line's currency.
 	LeftOutAccountCurrency LeftOutReason = "account_currency"
+	// LeftOutNoAmount means that the line moves no money, as a fee the bank waived does.
+	LeftOutNoAmount LeftOutReason = "no_amount"
 )
 
 // loaded is what this process remembers of a connection's loads.
@@ -119,19 +123,67 @@ func (s *Service) loadConnection(ctx context.Context, feed Feed, readFromStart b
 	if err := s.provider.Refresh(ctx, feed.ConnectionHandle); err != nil {
 		return result.skippedBy(ctx, err)
 	}
-	result.FromStart = FromStartNoPosition
-	if readFromStart {
-		result.FromStart = FromStartAsked
+	feed, isConnected := s.feed(feed.ConnectionHandle)
+	if !isConnected {
+		result.Skipped = SkippedDisconnected
+		return result, nil, nil
 	}
-	changes, err := s.provider.ReadChanges(ctx, feed.ConnectionHandle, "")
+	mapping := feed.digest()
+	position, err := s.startingPoint(ctx, feed, readFromStart, &result)
+	if err != nil {
+		return ConnectionLoad{}, nil, err
+	}
+	changes, err := s.provider.ReadChanges(ctx, feed.ConnectionHandle, position)
 	if err != nil {
 		return result.skippedBy(ctx, err)
 	}
-	if changes.History == HistoryNotReady {
+	current, isConnected := s.feed(feed.ConnectionHandle)
+	switch {
+	case changes.History == HistoryNotReady:
 		result.Skipped = SkippedHistoryNotReady
+	case !isConnected:
+		result.Skipped = SkippedDisconnected
+	case current.digest() != mapping:
+		result.Skipped = SkippedMappingChanged
+	default:
+		err = s.atomically(ctx, func(ctx context.Context, books Books) error {
+			return s.apply(ctx, books, feed, changes, &result)
+		})
+	}
+	if err != nil {
+		return ConnectionLoad{}, nil, err
 	}
 
 	return result, changes.Period, nil
+}
+
+func (s *Service) feed(connectionHandle string) (Feed, bool) {
+	feeds := s.provider.Feeds()
+	index := slices.IndexFunc(feeds, func(feed Feed) bool { return feed.ConnectionHandle == connectionHandle })
+	if index < 0 {
+		return Feed{}, false
+	}
+
+	return feeds[index], true
+}
+
+// startingPoint returns the position to continue from, or none and the reason for a read from the start.
+func (s *Service) startingPoint(ctx context.Context, feed Feed, readFromStart bool, result *ConnectionLoad) (string, error) {
+	stored, err := s.repo.ReadingPosition(ctx, s.provider.ID(), feed.ConnectionHandle)
+	switch {
+	case err != nil:
+		return "", err
+	case readFromStart:
+		result.FromStart = FromStartAsked
+	case stored == nil:
+		result.FromStart = FromStartNoPosition
+	case stored.MappingDigest != feed.digest():
+		result.FromStart = FromStartMappingChanged
+	default:
+		return stored.Position, nil
+	}
+
+	return "", nil
 }
 
 // skippedBy turns a failure of one connection into its result. Only a load that is over itself fails.

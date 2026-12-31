@@ -744,9 +744,30 @@ func journalRecordAPIResponse(record transactions.JournalRecord) openapi.Journal
 		Source:                  openapi.Source(record.Source),
 		ExternalId:              record.ExternalID,
 		ExternalSystem:          record.ExternalSystem,
+		ImportDetails:           importDetailsAPIResponse(record.Import),
 		CreatedAt:               record.CreatedAt.UTC(),
 		UpdatedAt:               record.UpdatedAt.UTC(),
 		TombstonedAt:            nullableTimestampTime(record.TombstonedAt),
+	}
+}
+
+func importDetailsAPIResponse(details *transactions.ImportDetails) *openapi.ImportDetails {
+	if details == nil {
+		return nil
+	}
+
+	return &openapi.ImportDetails{
+		Description:    nullableText(details.Description),
+		MerchantName:   nullableText(details.Merchant),
+		BankCategory:   nullableText(details.Category),
+		Status:         openapi.SettlementStatus(details.Status),
+		AuthorizedDate: nullableOpenAPIDate(details.AuthorizedDay),
+		AuthorizedAt:   nullableOpenAPITimestamp(details.AuthorizedAt),
+		BankDate:       openAPIDate(details.Day),
+		BankDateAt:     nullableOpenAPITimestamp(details.At),
+		Amount:         details.Amount.String(),
+		Currency:       details.Currency,
+		BankDeletedAt:  nullableOpenAPITimestamp(details.BankDeletedAt),
 	}
 }
 

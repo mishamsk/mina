@@ -203,7 +203,11 @@ func (c *Client) requirePlaidLoad(runID int64) *httpclient.PlaidTransactionLoadi
 	c.t.Helper()
 	run := c.AwaitPlaidLoad(runID)
 	if run.Outcome != httpclient.BackgroundOperationRunOutcomeSucceeded {
-		c.t.Fatalf("Plaid load = %q, error %v; want it to succeed", run.Outcome, run.Error)
+		reason := "none"
+		if run.Error != nil {
+			reason = *run.Error
+		}
+		c.t.Fatalf("Plaid load = %q, error %q; want it to succeed", run.Outcome, reason)
 	}
 
 	return run

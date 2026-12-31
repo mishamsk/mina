@@ -4880,6 +4880,7 @@ paths:
       tags:
         - records
       summary: Set reconciliation on selected active journal records.
+      description: Reconciling a bank line, which is a record with `import_details`, reconciles every record of its transaction. The updated count includes them.
       requestBody:
         required: true
         content:
@@ -4940,7 +4941,7 @@ paths:
       tags:
         - transactions
       summary: Replace a transaction and its journal records.
-      description: Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency.
+      description: Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency. Reconciling a bank line, which is a record with `import_details`, reconciles every record of the transaction.
       parameters:
         - name: If-Match
           in: header
@@ -8240,7 +8241,7 @@ components:
         changed:
           type: integer
           minimum: 0
-          description: Bank lines in the books that took new facts from the bank, a posted line that replaced its pending one included.
+          description: Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one and a deleted line that the bank lists again.
         deleted:
           type: integer
           minimum: 0
@@ -8307,13 +8308,15 @@ components:
           description: Null when the bank gives no official currency code.
         reason:
           type: string
-          description: "`no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency."
+          description: "`no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money."
           enum:
             - no_currency
             - account_currency
+            - no_amount
           x-enum-varnames:
             - ConnectionLoadLeftOutLineReasonNoCurrency
             - ConnectionLoadLeftOutLineReasonAccountCurrency
+            - ConnectionLoadLeftOutLineReasonNoAmount
     BackgroundOperationRunListResponse:
       type: object
       additionalProperties: false
@@ -11223,6 +11226,8 @@ components:
         external_system:
           type: string
           nullable: true
+        import_details:
+          $ref: "#/components/schemas/ImportDetails"
         created_at:
           type: string
           format: date-time
@@ -11233,6 +11238,67 @@ components:
           type: string
           format: date-time
           nullable: true
+    ImportDetails:
+      type: object
+      description: What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+      additionalProperties: false
+      required:
+        - description
+        - merchant_name
+        - bank_category
+        - status
+        - authorized_date
+        - authorized_at
+        - bank_date
+        - bank_date_at
+        - amount
+        - currency
+        - bank_deleted_at
+      properties:
+        description:
+          type: string
+          nullable: true
+          description: The bank's own text for the line.
+        merchant_name:
+          type: string
+          nullable: true
+        bank_category:
+          type: string
+          nullable: true
+          description: The provider's category for the line; never a Mina category.
+        status:
+          description: Whether the line is still pending at the bank.
+          allOf:
+            - $ref: "#/components/schemas/SettlementStatus"
+        authorized_date:
+          type: string
+          format: date
+          nullable: true
+          description: Day the line was authorized; null when the bank does not say.
+        authorized_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Exact time of authorization, when the bank gives one.
+        bank_date:
+          type: string
+          format: date
+          description: The bank's day for the line.
+        bank_date_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Exact time behind `bank_date`, when the bank gives one.
+        amount:
+          type: string
+          description: The bank's amount in the journal's sign convention. The record's own amount can differ after an edit.
+        currency:
+          type: string
+        bank_deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the bank took the line back; null while it lists it.
     JournalRecordSearchResponse:
       type: object
       additionalProperties: false

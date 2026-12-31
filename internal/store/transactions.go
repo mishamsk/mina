@@ -795,7 +795,8 @@ func (s *TransactionStore) SearchRecords(ctx context.Context, opts transactions.
 	fromQuery := `FROM ` + s.db.accountingName("journal_record") + ` jr
 JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
 JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id`
+LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
+LEFT JOIN ` + s.db.accountingName("import_details") + ` details ON details.record_id = jr.record_id`
 	whereQuery := `WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL`
 	args := []any{}
 	if opts.LifecycleStatus == nil {
@@ -893,7 +894,8 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 
 	query := `SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
 	` + runningBalanceSelect + `, jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
-	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent
+	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent,
+	` + importDetailsColumns + `
 ` + fromQuery + "\n" + runningBalanceJoin + "\n" + whereQuery
 	sortColumns, ok := recordSortColumns[opts.SortKey]
 	if !ok {
@@ -1608,7 +1610,8 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 	var accountDisplayLabelOverride sql.NullString
 	var accountFQN sql.NullString
 	var economicIntent sql.NullString
-	if err := scanner.Scan(
+	var details scannedImportDetails
+	if err := scanner.Scan(append([]any{
 		&record.ID,
 		&record.TransactionID,
 		&record.AccountID,
@@ -1635,7 +1638,7 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 		&accountDisplayLabelOverride,
 		&accountFQN,
 		&economicIntent,
-	); err != nil {
+	}, details.destinations()...)...); err != nil {
 		return transactions.JournalRecord{}, err
 	}
 	parsedAmount, err := decimalFromDuckDB(amount)
@@ -1696,6 +1699,13 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 	if economicIntent.Valid {
 		record.EconomicIntent = categories.CategoryEconomicIntent(strings.ToLower(economicIntent.String))
 	}
+	if details.recordID.Valid {
+		imported, err := details.importDetails()
+		if err != nil {
+			return transactions.JournalRecord{}, err
+		}
+		record.Import = &imported
+	}
 
 	return record, nil
 }
@@ -1718,11 +1728,13 @@ func recordsByTransactionIDs(ctx context.Context, queryer rowsQuerier, db *AppDB
 		`SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
 	CAST(NULL AS DECIMAL(18,8)) AS running_balance,
 	jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
-	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent
+	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent,
+	`+importDetailsColumns+`
 FROM `+db.accountingName("journal_record")+` jr
 JOIN `+db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 JOIN `+db.accountingName("account")+` a ON a.account_id = jr.account_id
 LEFT JOIN `+db.accountingName("category")+` c ON c.category_id = jr.category_id
+LEFT JOIN `+db.accountingName("import_details")+` details ON details.record_id = jr.record_id
 WHERE jr.transaction_id IN (`+placeholders(len(transactionIDs))+`)`+tombstonePredicate+`
 ORDER BY jr.transaction_id ASC, jr.record_id ASC`,
 		int64Args(transactionIDs)...,
