@@ -2,7 +2,7 @@
 
 ## Goal
 
-A Mina page can be a household spending report: big numbers fed by a sum over one filter or by text, sentences that quote the page's figures, bar and other chart displays on the SQL widget, group cards, an input control, flow reports and transaction lists that take a page filter, and a print layout. This is pull request 2 of three and builds on the [groundwork](2026-12-30-report-pages-groundwork.md), which owns variables, filters and page SQL.
+A Mina page can be a household spending report: big numbers fed by a sum over one filter or by text, sentences that quote the page's figures, bar and other chart displays on the SQL widget, group cards, an input control, flow reports and transaction lists that take a page filter, and a print layout. This is pull request 2 of three and builds on the [groundwork](completed/2026-12-30-report-pages-groundwork.md), which owns variables, filters and page SQL.
 
 - It ends with the approved four-sheet report as one printable page on demo data, every element in its form.
 - Every new block is authored through REST, CLI and MCP. The browser gets no page editor.
@@ -268,12 +268,12 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 
 ## Success Criteria
 
-- [ ] `just report-demo 18094` serves the demo household with five more years of history up to today, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
-- [ ] That page passes the print acceptance in [Print](#print).
-- [ ] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered or was dropped by the PR owner, and the documents say what [Documents](#documents) lists.
-- [ ] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend, whose value axis starts below its lowest point.
-- [ ] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks the two beyond the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
-- [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
+- [x] `just report-demo 18094` serves the demo household with five more years of history up to today, and `/pages/custom_household_spending` shows the four sheets as one page, every element in its form.
+- [x] That page passes the print acceptance in [Print](#print).
+- [x] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered or was dropped by the PR owner, and the documents say what [Documents](#documents) lists.
+- [x] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend, whose value axis starts below its lowest point.
+- [x] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks those beyond or amending the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
+- [x] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
 - [ ] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.
 - [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
