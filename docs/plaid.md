@@ -43,7 +43,7 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 
 - Every load and every refresh calls `/item/get` for each connection: an Item error such as `ITEM_LOGIN_REQUIRED` means needs repair, and `consent_expiration_time` is the consent expiry. A consent that expires within 30 days is reported as expiring.
 - Repair is Hosted Link in [update mode](https://plaid.com/docs/link/update-mode/): a link token made with the connection's access token, no products, and account selection enabled. It keeps the Item and its token, and nothing is exchanged afterwards.
-- After a finished repair Mina reads `/accounts/get` again. Plaid's account ids can change, and the person may have shared more accounts or fewer; an account that is no longer shared keeps its mapping and its imported lines.
+- A repair is finished once Mina has read the account list again with `/accounts/get` and saved it. Plaid's account ids can change, and the person may have shared more accounts or fewer; an account that is no longer shared keeps its mapping and its imported lines.
 - A bank account that comes back under a new id is a new undecided account with a suggested mapping.
 - Disconnect calls `/item/remove`. The connection leaves provider configuration only when Plaid confirms or answers that the Item does not exist.
 - Connecting again as new is needed only when the Item no longer exists at Plaid or provider configuration was lost. It is an ordinary connect.

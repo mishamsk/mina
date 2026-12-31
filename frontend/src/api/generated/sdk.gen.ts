@@ -130,9 +130,9 @@ export const refreshProvider = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Start a sign-in to connect a bank.
+ * Start a sign-in to connect a bank or to repair a connection.
  *
- * Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in uses one connection of the provider's plan. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
+ * Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in that connects a bank uses one connection of the provider's plan; a repair uses none. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
  */
 export const startProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<StartProviderSignInData, ThrowOnError>): RequestResult<StartProviderSignInResponses, StartProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<StartProviderSignInResponses, StartProviderSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -141,13 +141,17 @@ export const startProviderSignIn = <ThrowOnError extends boolean = false>(option
             type: 'apiKey'
         }],
     url: '/api/providers/{provider_id}/sign-ins',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
  * Check a sign-in once.
  *
- * Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
+ * Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A finished repair makes no connection; it is repaired once its bank accounts are read again and saved. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
  */
 export const checkProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<CheckProviderSignInData, ThrowOnError>): RequestResult<CheckProviderSignInResponses, CheckProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<CheckProviderSignInResponses, CheckProviderSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

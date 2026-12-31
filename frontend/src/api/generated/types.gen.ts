@@ -3344,9 +3344,9 @@ export type ProviderConnectionPeriod = {
 };
 
 /**
- * `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+ * `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
  */
-export type ProviderSignInState = 'pending' | 'looks_like_existing' | 'connected' | 'declined' | 'exited' | 'expired';
+export type ProviderSignInState = 'pending' | 'looks_like_existing' | 'connected' | 'repaired' | 'declined' | 'exited' | 'expired';
 
 /**
  * A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
@@ -3369,7 +3369,7 @@ export type ProviderSignIn = {
      */
     expires_at: string;
     /**
-     * The connection the sign-in made; null until it is connected.
+     * The connection the sign-in repairs or made; null until a new one is connected.
      */
     connection_handle: string | null;
     /**
@@ -3384,6 +3384,13 @@ export type ProviderStartedSignIn = {
      * The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
      */
     address: string;
+};
+
+export type ProviderSignInStartRequest = {
+    /**
+     * The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.
+     */
+    connection_handle?: string;
 };
 
 export type ProviderSignInCheckRequest = {
@@ -4451,7 +4458,7 @@ export type RefreshProviderResponses = {
 export type RefreshProviderResponse = RefreshProviderResponses[keyof RefreshProviderResponses];
 
 export type StartProviderSignInData = {
-    body?: never;
+    body?: ProviderSignInStartRequest;
     path: {
         /**
          * Bank-feed provider.

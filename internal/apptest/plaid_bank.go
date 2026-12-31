@@ -87,7 +87,11 @@ func plaidItem(consentExpiresAt string, itemError map[string]any) PlaidAnswer {
 // PlaidAccount is one account of a scripted /accounts/get answer.
 type PlaidAccount struct {
 	AccountID string
-	Type      string
+	// Name and LastDigits are made up when empty, for tests that look at balances only.
+	Name       string
+	LastDigits string
+	Type       string
+	Subtype    string
 	// Current is the JSON number of balances.current; empty is null.
 	Current string
 	// Currency is the official code; Unofficial replaces it for a balance without one.
@@ -112,8 +116,9 @@ func PlaidAccounts(accounts ...PlaidAccount) PlaidAnswer {
 			balances["unofficial_currency_code"] = account.Unofficial
 		}
 		listed = append(listed, map[string]any{
-			"account_id": account.AccountID, "name": "Answered account", "official_name": nil, "mask": "9999",
-			"type": account.Type, "subtype": nil, "balances": balances,
+			"account_id": account.AccountID, "name": cmp.Or(account.Name, "Answered account"), "official_name": nil,
+			"mask": cmp.Or(account.LastDigits, "9999"),
+			"type": account.Type, "subtype": orNull(account.Subtype), "balances": balances,
 		})
 	}
 	return PlaidAnswer{status: http.StatusOK, body: map[string]any{"accounts": listed, "request_id": PlaidTestRequestID}}
@@ -142,19 +147,21 @@ type PlaidLine struct {
 	Replaces string
 }
 
-func (l PlaidLine) body() map[string]any {
-	optional := func(value string) any {
-		if value == "" {
-			return nil
-		}
-		return value
+// orNull is how Plaid leaves out a text.
+func orNull(value string) any {
+	if value == "" {
+		return nil
 	}
+	return value
+}
+
+func (l PlaidLine) body() map[string]any {
 	body := map[string]any{
-		"transaction_id": l.ID, "account_id": l.AccountID, "amount": json.Number(l.Amount), "date": l.Date, "datetime": optional(l.Datetime),
-		"authorized_date": optional(l.AuthorizedDate), "authorized_datetime": optional(l.AuthorizedDatetime),
+		"transaction_id": l.ID, "account_id": l.AccountID, "amount": json.Number(l.Amount), "date": l.Date, "datetime": orNull(l.Datetime),
+		"authorized_date": orNull(l.AuthorizedDate), "authorized_datetime": orNull(l.AuthorizedDatetime),
 		"iso_currency_code": cmp.Or(l.Currency, "USD"), "unofficial_currency_code": nil,
-		"name": l.Name, "original_description": optional(l.OriginalDescription), "merchant_name": optional(l.Merchant),
-		"personal_finance_category": nil, "pending": l.Pending, "pending_transaction_id": optional(l.Replaces),
+		"name": l.Name, "original_description": orNull(l.OriginalDescription), "merchant_name": orNull(l.Merchant),
+		"personal_finance_category": nil, "pending": l.Pending, "pending_transaction_id": orNull(l.Replaces),
 		"payment_channel": "in store", "payment_meta": map[string]any{}, "location": map[string]any{}, "counterparties": []any{},
 	}
 	if l.Unofficial != "" {
@@ -248,7 +255,9 @@ func PlaidLinkToken(linkToken string, address string, expiration string) PlaidAn
 type PlaidLinkSession struct {
 	// FinishedAt is empty while the person is still there.
 	FinishedAt string
-	// Result is nil when the person has not signed in, or left without doing so.
+	// Left says that the person finished without signing in.
+	Left bool
+	// Result is what a sign-in that connects a bank carries.
 	Result *PlaidLinkResult
 }
 
@@ -284,7 +293,10 @@ func PlaidLinkSessions(sessions ...PlaidLinkSession) PlaidAnswer {
 		}
 		visit := map[string]any{
 			"link_session_id": "made-up-link-session", "started_at": "2026-08-14T12:01:00Z", "finished_at": nil,
-			"events": []any{}, "results": results,
+			"events": []any{}, "results": results, "exit": nil,
+		}
+		if session.Left {
+			visit["exit"] = map[string]any{"error": nil, "metadata": map[string]any{"status": "requires_credentials"}}
 		}
 		if session.FinishedAt != "" {
 			visit["finished_at"] = session.FinishedAt
@@ -392,6 +404,11 @@ func (f *FakePlaid) AnswerRemove(connection PlaidConnection, answer PlaidAnswer)
 // AnswerLinkStart scripts /link/token/create for a sign-in that connects a bank.
 func (f *FakePlaid) AnswerLinkStart(answer PlaidAnswer) {
 	f.answer(plaidCall{path: "/link/token/create"}, answer)
+}
+
+// AnswerRepairStart scripts /link/token/create for a sign-in that repairs a prepared connection.
+func (f *FakePlaid) AnswerRepairStart(connection PlaidConnection, answer PlaidAnswer) {
+	f.answer(plaidCall{path: "/link/token/create", token: connection.AccessToken}, answer)
 }
 
 // AnswerLinkCheck scripts /link/token/get for the sign-in of linkToken.

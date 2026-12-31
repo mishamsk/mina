@@ -137,12 +137,13 @@ func (s *Service) Refresh(ctx context.Context) (View, error) {
 	return s.Get(ctx)
 }
 
-// StartSignIn prepares a sign-in to connect a bank. Its address is returned here and nowhere else.
-func (s *Service) StartSignIn(ctx context.Context) (StartedSignIn, error) {
+// StartSignIn prepares a sign-in that repairs a connection, or connects a bank when connectionHandle is empty. Its address is
+// returned here and nowhere else.
+func (s *Service) StartSignIn(ctx context.Context, connectionHandle string) (StartedSignIn, error) {
 	if err := s.requireSignIns(); err != nil {
 		return StartedSignIn{}, err
 	}
-	return s.provider.StartSignIn(ctx)
+	return s.provider.StartSignIn(ctx, connectionHandle)
 }
 
 // CheckSignIn asks the provider's source once what became of a sign-in.

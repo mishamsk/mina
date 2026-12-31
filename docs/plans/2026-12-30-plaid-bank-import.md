@@ -285,10 +285,10 @@ Makes true: `docs/plaid.md#health-and-repair`, and the repair lines of `docs/imp
 - A check answers repaired only once the account list was read and saved.
 - Document edit, `docs/plaid.md#health-and-repair`: a repair is finished once the account list was read and saved.
 
-- [ ] App-tests for the **Repair** group.
-- [ ] App-tests from **Connecting again as new**: the suggested mapping, applied while the old connection's account still feeds the Mina account, which unlinks that one; the suggested first day after the account's newest posted bank line.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(plaid): repair a bank connection`.
+- [x] App-tests for the **Repair** group.
+- [x] App-tests from **Connecting again as new**: the suggested mapping, applied while the old connection's account still feeds the Mina account, which unlinks that one; the suggested first day after the account's newest posted bank line.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(plaid): repair a bank connection`.
 
 ### Task 8: The review list, category suggestions, and the bank's balance
 

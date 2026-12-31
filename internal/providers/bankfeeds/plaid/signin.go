@@ -20,10 +20,12 @@ const (
 	signInLifetimeSeconds = 30 * 60
 )
 
-// signIn is one sign-in of this process. It is never stored.
+// signIn is one sign-in of this process. It is never stored. One that names a connection before it is over repairs it.
 type signIn struct {
 	view      bankfeeds.SignIn
 	linkToken string
+	// finished tells that the person has completed the sign-in at Plaid.
+	finished bool
 	// result is what the person's sign-in carried, kept while it waits to be accepted or declined.
 	result signInResult
 	// failure ended the sign-in after Plaid may have made a connection. Every later check repeats it.
@@ -51,25 +53,37 @@ func (s signIn) inProgress(now time.Time) bool {
 }
 
 // StartSignIn asks Plaid for a hosted sign-in page. A Mina that could not keep the result refuses before that.
-func (p *Provider) StartSignIn(ctx context.Context) (bankfeeds.StartedSignIn, error) {
+func (p *Provider) StartSignIn(ctx context.Context, connectionHandle string) (bankfeeds.StartedSignIn, error) {
+	lifetime := sdk.HostedLinkURLLifetimeSeconds(signInLifetimeSeconds)
+	request := &sdk.LinkTokenCreateRequest{
+		ClientName: "Mina", Language: "en", CountryCodes: []sdk.CountryCode{sdk.CountryCodeUs},
+		User:       &sdk.LinkTokenCreateRequestUser{ClientUserID: clientUserID},
+		HostedLink: &sdk.LinkTokenCreateHostedLink{URLLifetimeSeconds: &lifetime},
+	}
+	if connectionHandle == "" {
+		days := historyDays
+		request.Products, request.Transactions = []sdk.Products{sdk.ProductsTransactions}, &sdk.LinkTokenTransactions{DaysRequested: &days}
+	} else {
+		repaired, err := p.connection(connectionHandle)
+		if err != nil {
+			return bankfeeds.StartedSignIn{}, err
+		}
+		chooseAccounts := true
+		request.AccessToken, request.Update = &repaired.AccessToken, &sdk.LinkTokenCreateRequestUpdate{AccountSelectionEnabled: &chooseAccounts}
+	}
 	if err := p.requireWritable(); err != nil {
 		return bankfeeds.StartedSignIn{}, err
 	}
-	days, lifetime := historyDays, sdk.HostedLinkURLLifetimeSeconds(signInLifetimeSeconds)
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	response, err := p.client.Link.CreateToken(ctx, &sdk.LinkTokenCreateRequest{
-		ClientName: "Mina", Language: "en", CountryCodes: []sdk.CountryCode{sdk.CountryCodeUs},
-		User:         &sdk.LinkTokenCreateRequestUser{ClientUserID: clientUserID},
-		Products:     []sdk.Products{sdk.ProductsTransactions},
-		Transactions: &sdk.LinkTokenTransactions{DaysRequested: &days},
-		HostedLink:   &sdk.LinkTokenCreateHostedLink{URLLifetimeSeconds: &lifetime},
-	})
+	response, err := p.client.Link.CreateToken(ctx, request)
 	if err != nil {
 		return bankfeeds.StartedSignIn{}, refused(plaidAnswer(err))
 	}
 	started := signIn{
-		view:      bankfeeds.SignIn{Handle: rand.Text(), State: bankfeeds.SignInPending, ExpiresAt: response.GetExpiration()},
+		view: bankfeeds.SignIn{
+			Handle: rand.Text(), State: bankfeeds.SignInPending, ExpiresAt: response.GetExpiration(), ConnectionHandle: connectionHandle,
+		},
 		linkToken: response.GetLinkToken(),
 	}
 	p.mu.Lock()
@@ -79,7 +93,7 @@ func (p *Provider) StartSignIn(ctx context.Context) (bankfeeds.StartedSignIn, er
 	return bankfeeds.StartedSignIn{SignIn: started.view, Address: text(response.GetHostedLinkURL())}, nil
 }
 
-// CheckSignIn asks Plaid once about a pending sign-in and makes the connection of a finished one.
+// CheckSignIn asks Plaid once about a pending sign-in, and makes or repairs the connection of a finished one.
 func (p *Provider) CheckSignIn(ctx context.Context, handle string) (bankfeeds.SignIn, error) {
 	p.completing.Lock()
 	defer p.completing.Unlock()
@@ -88,14 +102,18 @@ func (p *Provider) CheckSignIn(ctx context.Context, handle string) (bankfeeds.Si
 		return checked.view, err
 	}
 
-	if err := p.readSignIn(ctx, &checked); err != nil {
-		return bankfeeds.SignIn{}, err
+	if !checked.finished {
+		if err := p.readSignIn(ctx, &checked); err != nil {
+			return bankfeeds.SignIn{}, err
+		}
 	}
 	switch {
 	case checked.view.State != bankfeeds.SignInPending:
 		return p.keepSignIn(checked), nil
-	case checked.result.publicToken == "":
+	case !checked.finished:
 		return checked.view, nil
+	case checked.view.ConnectionHandle != "":
+		return p.repair(ctx, checked)
 	}
 	checked.view.Matches = p.existingMatches(checked.result)
 	if len(checked.view.Matches) > 0 {
@@ -127,7 +145,7 @@ func (p *Provider) DecideSignIn(ctx context.Context, handle string, accept bool)
 	return decided.view, nil
 }
 
-// readSignIn asks Plaid once and leaves in read either its result, or the state that ended it, or neither while it goes on.
+// readSignIn asks Plaid once and leaves in read either that it is finished, or the state that ended it, or neither while it goes on.
 func (p *Provider) readSignIn(ctx context.Context, read *signIn) error {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -140,8 +158,13 @@ func (p *Provider) readSignIn(ctx context.Context, read *signIn) error {
 	}
 	left := len(response.GetLinkSessions()) > 0
 	for _, session := range response.GetLinkSessions() {
-		if added := session.GetResults().GetItemAddResults(); len(added) > 0 {
+		added := session.GetResults().GetItemAddResults()
+		if len(added) > 0 {
 			read.result = resultOf(added[0])
+		}
+		// Plaid documents no result of a repair, only that every other end of a session carries an exit.
+		if len(added) > 0 || read.view.ConnectionHandle != "" && session.GetFinishedAt() != nil && session.GetExit() == nil {
+			read.finished = true
 			return nil
 		}
 		left = left && session.GetFinishedAt() != nil
@@ -169,11 +192,11 @@ func resultOf(added *sdk.LinkSessionItemAddResult) signInResult {
 	return result
 }
 
-func text(value *string) string {
+func text[T ~string](value *T) string {
 	if value == nil {
 		return ""
 	}
-	return *value
+	return string(*value)
 }
 
 // existingMatches lists the saved accounts of the same bank that share their name and last digits with one in result.
@@ -231,6 +254,49 @@ func (p *Provider) connect(ctx context.Context, finished signIn) (bankfeeds.Sign
 	return finished.view, nil
 }
 
+// repair reads the bank accounts of a repaired connection and saves them. Until both worked, the next check tries them again.
+func (p *Provider) repair(ctx context.Context, finished signIn) (bankfeeds.SignIn, error) {
+	repaired, err := p.connection(finished.view.ConnectionHandle)
+	if err != nil {
+		return bankfeeds.SignIn{}, err
+	}
+	p.keepSignIn(finished)
+	listed, err := p.readAccounts(ctx, repaired.AccessToken)
+	if err != nil {
+		return bankfeeds.SignIn{}, refused(plaidAnswer(err))
+	}
+	if err := p.save(func(connections []connection) []connection {
+		for index, stored := range connections {
+			if stored.Handle == repaired.Handle {
+				connections[index].BankAccounts = withListedAccounts(stored.BankAccounts, listed)
+			}
+		}
+		return connections
+	}); err != nil {
+		return bankfeeds.SignIn{}, services.Conflict("the bank accounts of the repaired connection are not saved, because provider configuration cannot be written: " + err.Error())
+	}
+	finished.view.State = bankfeeds.SignInRepaired
+	p.keepSignIn(finished)
+	p.refreshBank(ctx, repaired.InstitutionID)
+
+	return finished.view, nil
+}
+
+// withListedAccounts adds each account that is not stored yet, undecided. Every stored one stays, even when Plaid lists it no longer.
+func withListedAccounts(stored []bankAccount, listed []*sdk.AccountBase) []bankAccount {
+	accounts := slices.Clone(stored)
+	for _, account := range listed {
+		if slices.ContainsFunc(stored, func(known bankAccount) bool { return known.AccountID == account.GetAccountID() }) {
+			continue
+		}
+		accounts = append(accounts, bankAccount{
+			Handle: rand.Text(), AccountID: account.GetAccountID(), Name: account.GetName(), LastDigits: text(account.GetMask()),
+			Type: string(account.GetType()), Subtype: text(account.GetSubtype()),
+		})
+	}
+	return accounts
+}
+
 func (p *Provider) exchange(ctx context.Context, publicToken string) (*sdk.ItemPublicTokenExchangeResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -249,7 +315,7 @@ func (p *Provider) refreshBank(ctx context.Context, institutionID string) {
 
 func (p *Provider) requireWritable() error {
 	if err := p.configuration.CheckWritable(); err != nil {
-		return services.Conflict("a bank cannot be connected, because provider configuration cannot be written: " + err.Error())
+		return services.Conflict("a sign-in could not be saved, because provider configuration cannot be written: " + err.Error())
 	}
 	return nil
 }

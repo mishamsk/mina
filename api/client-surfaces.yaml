@@ -74,14 +74,14 @@ operations:
     mcp:
       state: exposed
       name: start_sign_in
-      description: Start connecting a bank through a provider such as plaid. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first. It needs the running Mina server.
+      description: Start connecting a bank through a provider such as plaid, or name connection_handle to repair a connection that needs repair or whose consent expires soon. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in that connects a bank uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first and repair instead of connecting again; a repair uses none. It needs the running Mina server.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
   checkProviderSignIn:
     cli: {state: exposed, name: check-sign-in}
     mcp:
       state: exposed
       name: check_sign_in
-      description: Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, exited, or expired. Mina never checks by itself. The bank accounts of a new connection start undecided and nothing is imported from them.
+      description: Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, repaired, exited, or expired. Mina never checks by itself. The bank accounts of a new connection, and those newly shared in a repair, start undecided and nothing is imported from them.
       annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
   decideProviderSignIn:
     cli: {state: exposed, name: decide-sign-in}

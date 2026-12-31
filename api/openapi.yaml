@@ -272,10 +272,16 @@ paths:
       operationId: startProviderSignIn
       tags:
         - providers
-      summary: Start a sign-in to connect a bank.
-      description: Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in uses one connection of the provider's plan. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
+      summary: Start a sign-in to connect a bank or to repair a connection.
+      description: Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in that connects a bank uses one connection of the provider's plan; a repair uses none. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
       parameters:
         - $ref: "#/components/parameters/ProviderID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSignInStartRequest"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
@@ -301,7 +307,7 @@ paths:
       tags:
         - providers
       summary: Check a sign-in once.
-      description: Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
+      description: Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A finished repair makes no connection; it is repaired once its bank accounts are read again and saved. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
       parameters:
         - $ref: "#/components/parameters/ProviderID"
       requestBody:
@@ -10888,11 +10894,12 @@ components:
           format: date
     ProviderSignInState:
       type: string
-      description: "`pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection."
+      description: "`pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection."
       enum:
         - pending
         - looks_like_existing
         - connected
+        - repaired
         - declined
         - exited
         - expired
@@ -10900,6 +10907,7 @@ components:
         - ProviderSignInStatePending
         - ProviderSignInStateLooksLikeExisting
         - ProviderSignInStateConnected
+        - ProviderSignInStateRepaired
         - ProviderSignInStateDeclined
         - ProviderSignInStateExited
         - ProviderSignInStateExpired
@@ -10944,7 +10952,7 @@ components:
         connection_handle:
           type: string
           nullable: true
-          description: The connection the sign-in made; null until it is connected.
+          description: The connection the sign-in repairs or made; null until a new one is connected.
         matches:
           type: array
           description: Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
@@ -10962,6 +10970,14 @@ components:
         address:
           type: string
           description: The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+    ProviderSignInStartRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        connection_handle:
+          type: string
+          minLength: 1
+          description: The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.
     ProviderSignInCheckRequest:
       type: object
       additionalProperties: false

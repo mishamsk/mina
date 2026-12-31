@@ -56,7 +56,7 @@ func TestPlaidConnectsABank(t *testing.T) {
 		"not opened": nil,
 		"open":       {{}},
 		"left once and opened again": {
-			{FinishedAt: "2026-08-14T12:05:00Z"}, {},
+			{FinishedAt: "2026-08-14T12:05:00Z", Left: true}, {},
 		},
 	} {
 		plaid.AnswerLinkCheck(plaidLinkToken, apptest.PlaidLinkSessions(sessions...))
@@ -191,7 +191,7 @@ func TestPlaidEndsASignInWithoutAConnection(t *testing.T) {
 		want   httpclient.ProviderSignInState
 	}{
 		"abandoned": {
-			answer: apptest.PlaidLinkSessions(apptest.PlaidLinkSession{FinishedAt: "2026-08-14T12:05:00Z"}),
+			answer: apptest.PlaidLinkSessions(apptest.PlaidLinkSession{FinishedAt: "2026-08-14T12:05:00Z", Left: true}),
 			now:    "2026-08-14T12:06:00Z", want: httpclient.ProviderSignInStateExited,
 		},
 		"expired": {
@@ -252,7 +252,7 @@ func TestPlaidFindsThatItCannotSaveBeforeConnecting(t *testing.T) {
 		// No answer is scripted, so any Plaid request fails the test.
 		client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithoutConfigFileLocation(), apptest.WithFakePlaid(apptest.NewFakePlaid(t)))
 
-		response, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid)
+		response, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInStartRequest{})
 		requireClientResponse(t, "start a sign-in", err, response.StatusCode(), http.StatusConflict, response.Body)
 		if !strings.Contains(response.JSON409.Error.Message, "config-file location") {
 			t.Fatalf("refusal = %s, want it to say that there is no config-file location", response.Body)
@@ -316,7 +316,7 @@ func TestPlaidReportsItsConnectionLimit(t *testing.T) {
 	plaid.AnswerLinkStart(limit)
 	plaid.AnswerExchange(plaidPublicToken, limit)
 
-	start, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid)
+	start, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInStartRequest{})
 	requireClientResponse(t, "start a sign-in", err, start.StatusCode(), http.StatusConflict, start.Body)
 	check, err := client.REST().CheckProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInCheckRequest{Handle: started.SignIn.Handle})
 	requireClientResponse(t, "check a sign-in", err, check.StatusCode(), http.StatusConflict, check.Body)
@@ -345,7 +345,7 @@ func TestPlaidSignInIsRefusedWhereItCannotWork(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client := newSharedClient(t, test.options...)
 
-			start, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid)
+			start, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInStartRequest{})
 			requireClientResponse(t, "start a sign-in", err, start.StatusCode(), http.StatusConflict, start.Body)
 			check, err := client.REST().CheckProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInCheckRequest{Handle: "any"})
 			requireClientResponse(t, "check a sign-in", err, check.StatusCode(), http.StatusConflict, check.Body)
@@ -362,7 +362,7 @@ func TestPlaidSignInIsRefusedWhereItCannotWork(t *testing.T) {
 func startPlaidSignIn(t *testing.T, client *apptest.Client, plaid *apptest.FakePlaid) httpclient.ProviderStartedSignIn {
 	t.Helper()
 	plaid.AnswerLinkStart(apptest.PlaidLinkToken(plaidLinkToken, plaidAddress, plaidExpiration))
-	response, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid)
+	response, err := client.REST().StartProviderSignInWithResponse(context.Background(), httpclient.ProviderIdPlaid, httpclient.ProviderSignInStartRequest{})
 	requireClientResponse(t, "start a sign-in", err, response.StatusCode(), http.StatusOK, response.Body)
 	return *response.JSON200
 }
@@ -377,11 +377,19 @@ func finishPlaidSignIn(plaid *apptest.FakePlaid, bank apptest.PlaidConnection) {
 	}))
 	plaid.AnswerExchange(plaidPublicToken, apptest.PlaidAccessToken(bank.AccessToken, bank.ItemID))
 	plaid.AnswerItem(bank, apptest.PlaidItem(""))
-	accounts := make([]apptest.PlaidAccount, 0, len(bank.BankAccounts))
-	for _, account := range bank.BankAccounts {
-		accounts = append(accounts, apptest.PlaidAccount{AccountID: account.AccountID, Type: account.Type, Current: "10", Currency: "USD"})
+	plaid.AnswerAccounts(bank, sharedPlaidAccounts(bank.BankAccounts...))
+}
+
+// sharedPlaidAccounts answers /accounts/get with the bank accounts that a person shares.
+func sharedPlaidAccounts(shared ...apptest.PlaidBankAccount) apptest.PlaidAnswer {
+	accounts := make([]apptest.PlaidAccount, 0, len(shared))
+	for _, account := range shared {
+		accounts = append(accounts, apptest.PlaidAccount{
+			AccountID: account.AccountID, Name: account.Name, LastDigits: account.LastDigits, Type: account.Type, Subtype: account.Subtype,
+			Current: "10", Currency: "USD",
+		})
 	}
-	plaid.AnswerAccounts(bank, apptest.PlaidAccounts(accounts...))
+	return apptest.PlaidAccounts(accounts...)
 }
 
 func checkPlaidSignIn(t *testing.T, client *apptest.Client, handle string) httpclient.ProviderSignIn {

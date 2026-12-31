@@ -318,7 +318,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins/check",
 			Summary:     "Check a sign-in once.",
-			Description: "Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.",
+			Description: "Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A finished repair makes no connection; it is repaired once its bank accounts are read again and saved. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.",
 			CLI:         CLIOperation{Area: "providers", Name: "check-sign-in"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5202,8 +5202,8 @@ func Operations() []Operation {
 			ID:          "startProviderSignIn",
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins",
-			Summary:     "Start a sign-in to connect a bank.",
-			Description: "Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in uses one connection of the provider's plan. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.",
+			Summary:     "Start a sign-in to connect a bank or to repair a connection.",
+			Description: "Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in that connects a bank uses one connection of the provider's plan; a repair uses none. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.",
 			CLI:         CLIOperation{Area: "providers", Name: "start-sign-in"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5214,6 +5214,20 @@ func Operations() []Operation {
 						Required:    true,
 						Enum:        []string{"plaid"},
 					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.",
+							Required:    false,
+						},
+					},
+					Simple: true,
 				},
 			},
 			Invoke: invokeStartProviderSignIn,
@@ -13162,7 +13176,7 @@ func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclien
 }
 
 func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 httpclient.ProviderID
@@ -13174,7 +13188,7 @@ func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWith
 			Err:      err,
 		}
 	}
-	response, err := client.StartProviderSignInWithResponse(ctx, pathValue0)
+	response, err := client.StartProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

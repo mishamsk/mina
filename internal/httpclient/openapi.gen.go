@@ -1809,6 +1809,7 @@ const (
 	ProviderSignInStateExpired           ProviderSignInState = "expired"
 	ProviderSignInStateLooksLikeExisting ProviderSignInState = "looks_like_existing"
 	ProviderSignInStatePending           ProviderSignInState = "pending"
+	ProviderSignInStateRepaired          ProviderSignInState = "repaired"
 )
 
 // Valid indicates whether the value is a known member of the ProviderSignInState enum.
@@ -1825,6 +1826,8 @@ func (e ProviderSignInState) Valid() bool {
 	case ProviderSignInStateLooksLikeExisting:
 		return true
 	case ProviderSignInStatePending:
+		return true
+	case ProviderSignInStateRepaired:
 		return true
 	default:
 		return false
@@ -6088,7 +6091,7 @@ type ProviderResponse struct {
 
 // ProviderSignIn defines model for ProviderSignIn.
 type ProviderSignIn struct {
-	// ConnectionHandle The connection the sign-in made; null until it is connected.
+	// ConnectionHandle The connection the sign-in repairs or made; null until a new one is connected.
 	ConnectionHandle *string `json:"connection_handle"`
 
 	// ExpiresAt When the sign-in page stops working.
@@ -6100,7 +6103,7 @@ type ProviderSignIn struct {
 	// Matches Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
 	Matches []ProviderSignInMatch `json:"matches"`
 
-	// State `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+	// State `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
 	State ProviderSignInState `json:"state"`
 }
 
@@ -6124,7 +6127,13 @@ type ProviderSignInMatch struct {
 	LastDigits       *string `json:"last_digits"`
 }
 
-// ProviderSignInState `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+// ProviderSignInStartRequest defines model for ProviderSignInStartRequest.
+type ProviderSignInStartRequest struct {
+	// ConnectionHandle The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.
+	ConnectionHandle *string `json:"connection_handle,omitempty"`
+}
+
+// ProviderSignInState `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
 type ProviderSignInState string
 
 // ProviderStartedSignIn defines model for ProviderStartedSignIn.
@@ -8481,6 +8490,9 @@ type DisconnectProviderJSONRequestBody = ProviderDisconnectRequest
 // SetProviderMappingJSONRequestBody defines body for SetProviderMapping for application/json ContentType.
 type SetProviderMappingJSONRequestBody = ProviderMappingRequest
 
+// StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONRequestBody = ProviderSignInStartRequest
+
 // CheckProviderSignInJSONRequestBody defines body for CheckProviderSignIn for application/json ContentType.
 type CheckProviderSignInJSONRequestBody = ProviderSignInCheckRequest
 
@@ -10305,8 +10317,10 @@ type ClientInterface interface {
 	// RefreshProvider request
 	RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartProviderSignIn request
-	StartProviderSignIn(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// StartProviderSignInWithBody request with any body
+	StartProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	StartProviderSignIn(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CheckProviderSignInWithBody request with any body
 	CheckProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11849,8 +11863,20 @@ func (c *Client) RefreshProvider(ctx context.Context, providerId ProviderID, req
 	return c.Client.Do(req)
 }
 
-func (c *Client) StartProviderSignIn(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartProviderSignInRequest(c.Server, providerId)
+func (c *Client) StartProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartProviderSignIn(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequest(c.Server, providerId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18100,8 +18126,19 @@ func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Requ
 	return req, nil
 }
 
-// NewStartProviderSignInRequest generates requests for StartProviderSignIn
-func NewStartProviderSignInRequest(server string, providerId ProviderID) (*http.Request, error) {
+// NewStartProviderSignInRequest calls the generic StartProviderSignIn builder with application/json body
+func NewStartProviderSignInRequest(server string, providerId ProviderID, body StartProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewStartProviderSignInRequestWithBody generates requests for StartProviderSignIn with any type of body
+func NewStartProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18126,10 +18163,12 @@ func NewStartProviderSignInRequest(server string, providerId ProviderID) (*http.
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22212,8 +22251,10 @@ type ClientWithResponsesInterface interface {
 	// RefreshProviderWithResponse request
 	RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error)
 
-	// StartProviderSignInWithResponse request
-	StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+	// StartProviderSignInWithBodyWithResponse request with any body
+	StartProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
 
 	// CheckProviderSignInWithBodyWithResponse request with any body
 	CheckProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error)
@@ -28464,9 +28505,17 @@ func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, p
 	return ParseRefreshProviderResponse(rsp)
 }
 
-// StartProviderSignInWithResponse request returning *StartProviderSignInResponse
-func (c *ClientWithResponses) StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
-	rsp, err := c.StartProviderSignIn(ctx, providerId, reqEditors...)
+// StartProviderSignInWithBodyWithResponse request with arbitrary body returning *StartProviderSignInResponse
+func (c *ClientWithResponses) StartProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignIn(ctx, providerId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

@@ -350,7 +350,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins/check",
 			Summary:     "Check a sign-in once.",
-			Description: "Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, exited, or expired. Mina never checks by itself. The bank accounts of a new connection start undecided and nothing is imported from them.",
+			Description: "Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, repaired, exited, or expired. Mina never checks by itself. The bank accounts of a new connection, and those newly shared in a repair, start undecided and nothing is imported from them.",
 			MCP: MCPOperation{
 				Group: "providers", Name: "check_sign_in",
 				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,
@@ -5650,12 +5650,12 @@ func Operations() []Operation {
 			ID:          "startProviderSignIn",
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins",
-			Summary:     "Start a sign-in to connect a bank.",
-			Description: "Start connecting a bank through a provider such as plaid. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first. It needs the running Mina server.",
+			Summary:     "Start a sign-in to connect a bank or to repair a connection.",
+			Description: "Start connecting a bank through a provider such as plaid, or name connection_handle to repair a connection that needs repair or whose consent expires soon. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in that connects a bank uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first and repair instead of connecting again; a repair uses none. It needs the running Mina server.",
 			MCP: MCPOperation{
 				Group: "providers", Name: "start_sign_in",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"provider_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"connection_handle\":{\"description\":\"The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.\",\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"provider_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5666,6 +5666,20 @@ func Operations() []Operation {
 						Required:    true,
 						Enum:        []string{"plaid"},
 					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.",
+							Required:    false,
+						},
+					},
+					Simple: true,
 				},
 			},
 			Invoke: invokeStartProviderSignIn,
@@ -13547,7 +13561,7 @@ func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclien
 }
 
 func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 httpclient.ProviderID
@@ -13559,7 +13573,7 @@ func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWith
 			Err:      err,
 		}
 	}
-	response, err := client.StartProviderSignInWithResponse(ctx, pathValue0)
+	response, err := client.StartProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

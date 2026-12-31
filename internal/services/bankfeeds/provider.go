@@ -24,9 +24,11 @@ type Provider interface {
 	// ReadChanges reads what the bank changed on a connection since position, or its whole history when position is empty.
 	// It keeps nothing of what it reads. A failure is kept for Status to report and returned as a SourceError.
 	ReadChanges(ctx context.Context, connectionHandle string, position string) (Changes, error)
-	// StartSignIn prepares a sign-in to connect a bank and returns the address where the person completes it.
-	StartSignIn(ctx context.Context) (StartedSignIn, error)
-	// CheckSignIn asks the source once what became of a sign-in, and saves the connection of a finished one.
+	// StartSignIn prepares a sign-in and returns the address where the person completes it. It repairs the connection with that
+	// handle, or connects a bank when the handle is empty.
+	StartSignIn(ctx context.Context, connectionHandle string) (StartedSignIn, error)
+	// CheckSignIn asks the source once what became of a sign-in, and saves the connection of a finished one. A finished repair
+	// makes no connection; its bank accounts are read again and saved.
 	// A sign-in that is over answers the same again without asking.
 	CheckSignIn(ctx context.Context, handle string) (SignIn, error)
 	// DecideSignIn accepts or declines a sign-in that looks like an existing connection. Only accepting makes a connection.
@@ -83,6 +85,8 @@ const (
 	SignInLooksLikeExisting SignInState = "looks_like_existing"
 	// SignInConnected means that the sign-in made a connection.
 	SignInConnected SignInState = "connected"
+	// SignInRepaired means that the sign-in repaired a connection and that its bank accounts are read and saved.
+	SignInRepaired SignInState = "repaired"
 	// SignInDeclined means that a person said no to a result that looks like an existing connection.
 	SignInDeclined SignInState = "declined"
 	// SignInExited means that the person left the sign-in without finishing it.
@@ -91,13 +95,13 @@ const (
 	SignInExpired SignInState = "expired"
 )
 
-// SignIn is one attempt to connect a bank.
+// SignIn is one attempt to connect a bank or to repair a connection.
 type SignIn struct {
 	// Handle is Mina's own name for the sign-in.
 	Handle    string
 	State     SignInState
 	ExpiresAt time.Time
-	// ConnectionHandle names the connection that the sign-in made; empty until it is connected.
+	// ConnectionHandle names the connection that the sign-in repairs or made; empty until a new one is connected.
 	ConnectionHandle string
 	// Matches lists the bank accounts that make the result look like an existing connection, while it waits for an answer.
 	Matches []SignInMatch

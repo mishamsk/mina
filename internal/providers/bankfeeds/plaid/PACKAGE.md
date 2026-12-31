@@ -12,6 +12,7 @@
 - One Mina account is fed once among the running environment's connections; a mapping that takes it over clears the other one in the same save.
 - A suggestion compares the bank, the account's name, its type, and its last digits, because Plaid gives the same account a new id on every new connection.
 - Connections of the other environment are left out of status and of every request; each save keeps them.
+- A sign-in that names a connection before it is over repairs that one. Plaid documents no result for a finished repair, so a visit that finished without an exit is taken as one; its health is read again in any case.
 - Sign-ins are checked and decided one at a time, so a public token is exchanged once. The exchange outlives the request that asked for it, because a lost answer is a connection only Plaid knows.
 - A sign-in that failed after its exchange was sent stays over and repeats its error, because trying again could make a second connection.
 - Removal at Plaid comes before removal from the file, so a connection that Plaid bills never disappears from Mina.

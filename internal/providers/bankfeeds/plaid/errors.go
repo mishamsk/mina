@@ -58,6 +58,9 @@ func refused(answer *sdk.PlaidError) error {
 	if answer.GetErrorCode() == "TRIAL_CONNECTION_LIMIT" {
 		return services.Conflict("the connection limit of the Plaid plan is reached; disconnecting a bank does not return a connection, so Plaid's dashboard is the place to change the plan")
 	}
+	if itemGone(answer) {
+		return services.Conflict("Plaid no longer has this connection; disconnect it and connect the bank again")
+	}
 	switch errorKind(answer) {
 	case bankfeeds.ErrorNotConfigured:
 		return services.Conflict("Plaid rejected the keys of this Mina for the running environment")

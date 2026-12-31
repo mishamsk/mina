@@ -23,8 +23,12 @@ func (s *strictServer) RefreshProvider(ctx context.Context, request openapi.Refr
 	return openapi.RefreshProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
 }
 
-func (s *strictServer) StartProviderSignIn(ctx context.Context, _ openapi.StartProviderSignInRequestObject) (openapi.StartProviderSignInResponseObject, error) {
-	started, err := s.deps.BankFeeds.StartSignIn(ctx)
+func (s *strictServer) StartProviderSignIn(ctx context.Context, request openapi.StartProviderSignInRequestObject) (openapi.StartProviderSignInResponseObject, error) {
+	var repaired string
+	if request.Body != nil && request.Body.ConnectionHandle != nil {
+		repaired = *request.Body.ConnectionHandle
+	}
+	started, err := s.deps.BankFeeds.StartSignIn(ctx, repaired)
 	if err != nil {
 		return nil, err
 	}
