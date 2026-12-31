@@ -8,6 +8,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/httpapi/openapi"
 	"github.com/mishamsk/mina/internal/services/pages"
+	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -150,6 +151,15 @@ func pageInputs(given *openapi.PageInput) []string {
 		return nil
 	}
 	return *given
+}
+
+// pageRead is the page another read takes names from, empty for none.
+func pageRead(id *string, inputs *openapi.PageInput) transactions.PageRead {
+	page := transactions.PageRead{Inputs: pageInputs(inputs)}
+	if id != nil {
+		page.ID = *id
+	}
+	return page
 }
 
 func chartSettings(chart *openapi.SQLWidgetChart) *pages.ChartSettings {

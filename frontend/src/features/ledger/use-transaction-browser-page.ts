@@ -34,6 +34,7 @@ import {
   updateJournalRecordsSettlement,
   updateJournalRecordsTagsOperation,
 } from "@/api";
+import { usePageNames } from "@/features/page-names";
 import {
   confirmNextDefinition,
   deferDefinition,
@@ -42,7 +43,7 @@ import {
   useConfirmingDefinitionIds,
 } from "@/features/recurring";
 import type { WidgetControls } from "@/features/widget-url";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import type { TransactionFilters } from "@/models/transaction-filters";
 import {
   getTransactionEditModeSnapshot,
@@ -167,6 +168,7 @@ interface UseTransactionBrowserPageOptions {
   readonly detailKey: string;
   readonly ready: boolean;
   readonly filters: TransactionFilters;
+  readonly pageRead: PageRead;
   readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
   readonly scope?: ResolvedScope;
   readonly setSearchParams: SetURLSearchParams;
@@ -177,6 +179,7 @@ export const useTransactionBrowserPage = ({
   detailKey,
   ready,
   filters,
+  pageRead,
   position,
   scope,
   setSearchParams,
@@ -212,6 +215,7 @@ export const useTransactionBrowserPage = ({
     filters,
     scope,
     position,
+    usePageNames(pageRead),
     undefined,
     anchorDate,
   );

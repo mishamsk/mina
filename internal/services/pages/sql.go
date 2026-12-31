@@ -155,8 +155,8 @@ func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult
 
 // read runs one block's SQL with what the names it reads hold.
 func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variables []variable, inputs []string) (SQLResult, error) {
-	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
-	if err := names.apply(inputs); err != nil {
+	names, err := readNames(variables, now, inputs)
+	if err != nil {
 		return SQLResult{}, err
 	}
 	needs, err := s.needs(ctx, "query", c, variables, names)

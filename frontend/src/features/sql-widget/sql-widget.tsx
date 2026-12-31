@@ -3,7 +3,6 @@ import { useRef } from "react";
 import type { SqlWidgetConfig } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { failureText } from "@/features/page-figures";
 import { usePageBlock } from "@/features/page-reads";
 import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
@@ -18,7 +17,7 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
   const focusTarget = useRef<HTMLElement>(null);
   const {
     errorMessage: error,
-    failedLabel,
+    failure,
     loading,
     reload,
     snapshot: result,
@@ -45,11 +44,10 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
       {error && (
         <ErrorState
           message={
-            failedLabel
-              ? failureText(failedLabel)
-              : result
-                ? "Couldn’t refresh this report. Showing the last result."
-                : "Couldn’t load this report. Check the saved query and try again."
+            failure ??
+            (result
+              ? "Couldn’t refresh this report. Showing the last result."
+              : "Couldn’t load this report. Check the saved query and try again.")
           }
           details={error}
           onRetry={() => {

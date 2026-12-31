@@ -174,6 +174,12 @@ func sqlNames(variables []variable, today values.CivilDate) SQLNames {
 	return names
 }
 
+// readNames gives one read at now the page's names, its session inputs in place of the values they replace.
+func readNames(variables []variable, now time.Time, inputs []string) (SQLNames, error) {
+	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
+	return names, names.apply(inputs)
+}
+
 // apply replaces the values of value variables for one read with its session inputs, each written id=value.
 func (names SQLNames) apply(inputs []string) error {
 	for _, input := range inputs {
@@ -233,10 +239,10 @@ func referenceName(text string) string {
 	return ""
 }
 
-// parseFilter parses a filter variable with what the names it reads hold now, so one parser applies the rules of the
-// filter language to literals, saved values, session inputs and query results alike.
-func (names SQLNames) parseFilter(declared variable, now time.Time) (SQLName, error) {
-	expression, err := transactions.ParseFilter(declared.text, now, func(name string) (transactions.FilterParameter, error) {
+// parseFilter parses a filter with what the names it reads hold now, so one parser applies the rules of the filter
+// language to literals, saved values, session inputs and query results alike.
+func (names SQLNames) parseFilter(text string, now time.Time) (transactions.FilterExpression, error) {
+	return transactions.ParseFilter(text, now, func(name string) (transactions.FilterParameter, error) {
 		read, err := names.lookup(name, spellReference)
 		if err == nil && read.Filter != nil {
 			err = fmt.Errorf("names %s, another filter", spellReference(name))
@@ -246,6 +252,11 @@ func (names SQLNames) parseFilter(declared variable, now time.Time) (SQLName, er
 		}
 		return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type), Value: read.Value}, err
 	})
+}
+
+// parseVariable is a filter variable with what the names its expression reads hold now.
+func (names SQLNames) parseVariable(declared variable, now time.Time) (SQLName, error) {
+	expression, err := names.parseFilter(declared.text, now)
 	return SQLName{Filter: &SQLFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
 }
 
@@ -295,7 +306,7 @@ func decodeVariables(root object, now time.Time) ([]variable, error) {
 		if declared.kind != variableFilter {
 			continue
 		}
-		if variables[index].name, err = names.parseFilter(declared, now); err != nil {
+		if variables[index].name, err = names.parseVariable(declared, now); err != nil {
 			return nil, invalid(variableField(index, declared.textField()), err.Error())
 		}
 	}

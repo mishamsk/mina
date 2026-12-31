@@ -73,12 +73,20 @@ export const BrowseTransactionsWidget = ({
   const {
     caption,
     destination,
+    failure,
     lookups,
     notice,
     ready,
     resource,
     transactions,
-  } = useReadOnlyTransactions(resolved, filters, position, enabled, range);
+  } = useReadOnlyTransactions(
+    pageRead,
+    resolved,
+    filters,
+    position,
+    enabled,
+    range,
+  );
   const describedFilters = useDescribedFilters(
     list.intended,
     Boolean(transactions) && !resource.matching,
@@ -140,6 +148,7 @@ export const BrowseTransactionsWidget = ({
             (!enabled || !ready || !lookups || resource.loading)
           }
           filterError={waiting ? undefined : resource.filterError}
+          failure={failure}
           errorMessage={!transactions ? errorMessage : undefined}
           refreshErrorMessage={transactions ? errorMessage : undefined}
           onRetryRefresh={waiting ? binding.retry : resource.retry}

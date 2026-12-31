@@ -8,6 +8,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
+import { useVariableFailure } from "@/features/page-names";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
@@ -66,10 +67,15 @@ export const TransactionsBrowserWidget = ({
     detailKey,
     ready,
     filters,
+    pageRead,
     position,
     scope: resolved,
     setSearchParams,
   });
+  const failure = useVariableFailure(
+    pageRead,
+    browser.errorMessage ?? browser.refreshErrorMessage,
+  );
   const actions = operations(browser);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
@@ -266,6 +272,7 @@ export const TransactionsBrowserWidget = ({
         ready={ready}
         amountDisplayMode={browser.amountDisplayMode}
         dateJumpAnchor={browser.dateJumpAnchor}
+        failure={failure}
         errorMessage={browser.errorMessage}
         filterError={browser.filterError}
         loading={browser.loading}

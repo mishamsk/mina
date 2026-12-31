@@ -379,9 +379,18 @@ func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
+// transactionFilterConfig is a list whose filter is an expression, or the ID of a filter variable.
 type transactionFilterConfig struct {
 	emptyConfig
 	expression transactions.FilterExpression
+	variable   string
+}
+
+func (c transactionFilterConfig) variables() map[string]bool {
+	if c.variable != "" {
+		return map[string]bool{c.variable: true}
+	}
+	return filterVariables(c.expression)
 }
 
 func decodeTransactionsPreviewConfig(config object, at surroundings) (widgetConfig, error) {
@@ -402,23 +411,34 @@ func decodeTransactionsPreviewConfig(config object, at surroundings) (widgetConf
 	if style != nil && *style != "compact" && *style != "table" {
 		return nil, invalid(config.field("style"), "must be compact or table")
 	}
-	return decodeTransactionFilter(config, at.now)
+	return decodeTransactionFilter(config, at)
 }
 
-func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error) {
+// decodeTransactionFilter reads a list's filter: a filter variable over transactions written $(id) alone, or an
+// expression that may read the page's names.
+func decodeTransactionFilter(config object, at surroundings) (widgetConfig, error) {
 	filter, err := config.text("filter", false)
 	if err != nil || filter == nil {
 		return transactionFilterConfig{}, err
 	}
-	expression, err := transactions.ParseFilter(*filter, now, nil)
-	if err != nil {
-		return nil, invalid(config.field("filter"), err.Error())
+	id := referenceName(*filter)
+	if id == "" {
+		expression, err := at.names.parseFilter(*filter, at.now)
+		if err != nil {
+			return nil, invalid(config.field("filter"), err.Error())
+		}
+		return transactionFilterConfig{expression: expression}, nil
 	}
-	return transactionFilterConfig{expression: expression}, nil
-}
-
-func (c transactionFilterConfig) references() []reference {
-	return filterReferences(place{field: "filter"}, c.expression, SQLFilter{}.picks(), nil)
+	held, err := at.names.lookup(id, spellReference)
+	switch {
+	case err != nil:
+		return nil, invalid(config.field("filter"), err.Error())
+	case held.Filter == nil:
+		return nil, invalid(config.field("filter"), fmt.Sprintf("names %s, which is not a filter", *filter))
+	case held.Filter.Records:
+		return nil, invalid(config.field("filter"), fmt.Sprintf("names %s, a filter over records; a list takes one over transactions", *filter))
+	}
+	return transactionFilterConfig{variable: id}, nil
 }
 
 func decodeAccountListConfig(config object, _ surroundings) (widgetConfig, error) {
@@ -513,5 +533,5 @@ func decodePagedTransactionsConfig(config object, at surroundings) (widgetConfig
 	if direction != nil && *direction != string(services.SortDirectionAsc) && *direction != string(services.SortDirectionDesc) {
 		return nil, invalid(config.field("sort_dir"), "must be asc or desc")
 	}
-	return decodeTransactionFilter(config, at.now)
+	return decodeTransactionFilter(config, at)
 }

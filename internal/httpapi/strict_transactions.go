@@ -33,6 +33,7 @@ func (s *strictServer) ListTransactions(ctx context.Context, request openapi.Lis
 		AnchorDate:         nullableCivilDateFromOpenAPI(request.Params.AnchorDate),
 		OffsetSpecified:    request.Params.Offset != nil,
 		FilterText:         request.Params.Filter,
+		Page:               pageRead(request.Params.PageId, request.Params.Input),
 		TransactionClasses: transactionAPIClassSlice(request.Params.TransactionClass),
 		Search:             request.Params.Search,
 	})

@@ -519,6 +519,7 @@ func newAccountingServices(
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
 	catalog := pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock())
+	transactionService.SetPageFilters(catalog)
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),

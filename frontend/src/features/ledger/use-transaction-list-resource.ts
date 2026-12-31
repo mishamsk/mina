@@ -5,8 +5,10 @@ import {
   apiErrorMessage,
   fetchTransactionPage,
 } from "@/api";
+import type { PageNames } from "@/features/page-names";
 import type { ResolvedScope } from "@/models/page-definition";
 import {
+  filterReadsNames,
   type InitiatedRange,
   type TransactionFilters,
   transactionFilterScopeTerm,
@@ -36,6 +38,7 @@ export const transactionListRequest = (
   { classes, search, filterText, expression }: TransactionFilters,
   scope: ResolvedScope | undefined,
   position: Position | { limit: number },
+  page: PageNames | undefined,
   range?: InitiatedRange,
   anchorDate?: string,
 ) => {
@@ -61,6 +64,7 @@ export const transactionListRequest = (
     offset: preview
       ? 0
       : transactionOffsetFromPage(position.page, position.pageSize),
+    page: filterReadsNames(filterText) ? page : undefined,
     sort: preview ? defaultTransactionSort : position.sort,
     sortDirection: preview
       ? defaultTransactionSortDirection

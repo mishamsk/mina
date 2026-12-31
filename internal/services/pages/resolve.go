@@ -94,7 +94,7 @@ func (s *Service) workOut(ctx context.Context, snapshot SQLSnapshot, now time.Ti
 	switch {
 	case err != nil:
 	case declared.kind == variableFilter:
-		if name, err = names.parseFilter(declared, now); err != nil {
+		if name, err = names.parseVariable(declared, now); err != nil {
 			err = invalid(field, err.Error())
 		}
 	case declared.kind == variableQuery:

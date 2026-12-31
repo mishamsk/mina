@@ -1,4 +1,4 @@
-export { failureText, FiguresFrame } from "./figures-frame";
+export { FiguresFrame } from "./figures-frame";
 export {
   formatFigure,
   isNumeric,

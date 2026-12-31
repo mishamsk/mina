@@ -8,6 +8,7 @@ import {
   type SqlWidgetResult,
   type WidgetFigures,
 } from "@/api";
+import { usePageNames, useVariableFailure } from "@/features/page-names";
 import { reportDataChangedEvent } from "@/features/report-loads";
 import type { PageRead } from "@/models/page-definition";
 import {
@@ -19,7 +20,6 @@ import {
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
-  usePageRecordView,
   useWidgetResourceView,
   widgetStateIds,
   widgetStateKey,
@@ -109,7 +109,7 @@ const watchDate = (kind: BlockKind, key: string, endsAt: string) => {
 /**
  * What the server works out for one widget that reads the page's names, read again whenever its configuration or any
  * variable of the page changes and when the server's date ends. `snapshot` is null once the stored page lost the widget,
- * and `failedLabel` names the variable an error is about.
+ * and `failure` is what an error about a variable says.
  */
 export const usePageBlock = <TKind extends BlockKind>(
   kind: TKind,
@@ -119,7 +119,8 @@ export const usePageBlock = <TKind extends BlockKind>(
 ) => {
   const key = widgetStateKey(pageRead, widgetId);
   const { errorMessage, loading, snapshot } = useWidgetResourceView(kind, key);
-  const variables = usePageRecordView(pageRead).record?.definition.variables;
+  const { variables } = usePageNames(pageRead);
+  const failure = useVariableFailure(pageRead, errorMessage);
   const asked = JSON.stringify([config, variables]);
   const endsAt = snapshot?.today_ends_at;
   useEffect(() => mountBlock(kind, key), [kind, key]);
@@ -130,10 +131,9 @@ export const usePageBlock = <TKind extends BlockKind>(
     () => (endsAt ? watchDate(kind, key, endsAt) : undefined),
     [kind, key, endsAt, snapshot],
   );
-  const failed = errorMessage?.match(/"variables\[(\d+)\]\./)?.[1];
   return {
     errorMessage,
-    failedLabel: failed ? variables?.[Number(failed)]?.label : undefined,
+    failure,
     loading,
     reload: () => void loadBlock(kind, key),
     snapshot,

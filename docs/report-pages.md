@@ -28,6 +28,7 @@ A page declares named variables once, and its filter variables and SQL read them
 | in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
 | in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
+| in a transaction list's `filter`, a filter over transactions | `$(name)` alone | `"filter": "$(trips)"` |
 | in a widget setting that takes only a page object | the bare id | `"filter": "home"` |
 | in a widget setting that takes a date | `$(name)` or `$(query.figure)` | `"to": "$(dates.cutoff)"` |
 
@@ -139,7 +140,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 ## Dependency Order
 
-- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table.
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list makes it part of its own query.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 
 | A variable is | When | Then |
@@ -159,5 +160,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 - The figures read of a big number or a live Markdown block goes on past a failed variable: it gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
 - The browser reads such a block again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
-- The browser sends no inputs and does not understand `$(name)` itself: only the server reads variables. No transaction list takes a filter variable.
+- A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
+- A list widget may write the names in its own `filter`, or name a filter over transactions, `$(name)` alone. The browser then sends that variable's expression: only the server reads names. Such a list reads again when the page's variables change.
+- The browser sends no inputs.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

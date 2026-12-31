@@ -12,7 +12,6 @@
 - The server names a figure by what stands between its braces, and the browser finds it by that text. A figure the answer lacks is loading while a read runs and `unavailable` otherwise, so an edited page never shows a stale or empty figure.
 - `FiguresFrame` reads the figures of one widget and draws its error, its card and one line for each failed variable. The text shows before its figures do.
 - The server works out a measure, its baseline and its change. This feature words them and decides between a value and a marker: a count has no `value`, and a null `value` of any other measure reads `no value`.
-- Every place that names a failed variable takes its words from `failureText`.
 
 ## Boundaries
 

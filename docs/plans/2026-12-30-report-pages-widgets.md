@@ -339,12 +339,12 @@ Add the [measure fields](#measure-fields) to the big number and `measure` to the
 
 Let a `transactions` widget's `filter` be `$(id)` alone or an expression that reads the page's names, in all three forms. Add `page_id` and `input` to the transactions list, resolved through the pages service. Teach the matcher for projected transactions to read a term's named value, and the browser's filter parser to accept `$(name)` as a value.
 
-- [ ] A list that names a filter variable shows the same rows, caption and defaults as one with that expression written in its place, bound to an entity or following a period control included.
-- [ ] Through the list with a page: a value, a list matching at and under each path, a figure and `today` each narrow the rows; an empty list matches nothing and its negation everything; a stored and a projected transaction answer alike.
-- [ ] A save refuses a filter over records, an unknown name and a wrong type in a widget's `filter`, by field. A reference without `page_id` is refused as today.
-- [ ] A term that reads a name shows as written in the Advanced state, and a preview whose expression reads names draws no View all or chip links.
-- [ ] One frontend e2e test covers a list that names a filter variable.
-- [ ] Commit as `feat(transactions): lists name a page filter and read page values`.
+- [x] A list that names a filter variable shows the same rows, caption and defaults as one with that expression written in its place, bound to an entity or following a period control included.
+- [x] Through the list with a page: a value, a list matching at and under each path, a figure and `today` each narrow the rows; an empty list matches nothing and its negation everything; a stored and a projected transaction answer alike.
+- [x] A save refuses a filter over records, an unknown name and a wrong type in a widget's `filter`, by field. A reference without `page_id` is refused as today.
+- [x] A term that reads a name shows as written in the Advanced state, and a preview whose expression reads names draws no View all or chip links.
+- [x] One frontend e2e test covers a list that names a filter variable.
+- [x] Commit as `feat(transactions): lists name a page filter and read page values`.
 
 ### Task 8: Flow reports take a filter over transactions
 

@@ -3384,6 +3384,20 @@ func Operations() []Operation {
 						Required:    false,
 					},
 					{
+						Name:        "page_id",
+						Type:        "string",
+						Description: "The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.",
+						Required:    false,
+					},
+					{
+						Name:        "input",
+						Type:        "array",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+					{
 						Name:        "transaction_class",
 						Type:        "array",
 						Description: "Filter by one or more server-derived transaction classes.",
@@ -9914,7 +9928,7 @@ func invokeListTransactionTemplates(ctx context.Context, client httpclient.Clien
 }
 
 func invokeListTransactions(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "limit", "offset", "search", "sort", "sort_dir", "transaction_class"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "transaction_class"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.ListTransactionsParams{}
@@ -10038,18 +10052,60 @@ func invokeListTransactions(ctx context.Context, client httpclient.ClientWithRes
 		}
 		params.Filter = &queryValue5
 	}
-	queryValues6, querySupplied6 := input.Query["transaction_class"]
+	queryValues6, querySupplied6 := input.Query["page_id"]
 	if querySupplied6 {
-		if len(queryValues6) == 0 {
+		if len(queryValues6) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "page_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues6)),
+			}
+		}
+		var queryValue6 string
+		if err := parseInvocationValue(queryValues6[0], true, &queryValue6); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "page_id",
+				Value:    queryValues6[0],
+				Err:      err,
+			}
+		}
+		params.PageId = &queryValue6
+	}
+	queryValues7, querySupplied7 := input.Query["input"]
+	if querySupplied7 {
+		if len(queryValues7) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "input",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue7 := make([]string, len(queryValues7))
+		for valueIndex, raw := range queryValues7 {
+			if err := parseInvocationValue(raw, true, &queryValue7[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "input",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.Input = &queryValue7
+	}
+	queryValues8, querySupplied8 := input.Query["transaction_class"]
+	if querySupplied8 {
+		if len(queryValues8) == 0 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "transaction_class",
 				Err:      errors.New("value is required"),
 			}
 		}
-		queryValue6 := make([]httpclient.TransactionClass, len(queryValues6))
-		for valueIndex, raw := range queryValues6 {
-			if err := parseInvocationValue(raw, true, &queryValue6[valueIndex]); err != nil {
+		queryValue8 := make([]httpclient.TransactionClass, len(queryValues8))
+		for valueIndex, raw := range queryValues8 {
+			if err := parseInvocationValue(raw, true, &queryValue8[valueIndex]); err != nil {
 				return InvocationResult{}, &InvocationInputError{
 					Location: "query",
 					Name:     "transaction_class",
@@ -10058,27 +10114,27 @@ func invokeListTransactions(ctx context.Context, client httpclient.ClientWithRes
 				}
 			}
 		}
-		params.TransactionClass = &queryValue6
+		params.TransactionClass = &queryValue8
 	}
-	queryValues7, querySupplied7 := input.Query["search"]
-	if querySupplied7 {
-		if len(queryValues7) != 1 {
+	queryValues9, querySupplied9 := input.Query["search"]
+	if querySupplied9 {
+		if len(queryValues9) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "search",
-				Err:      fmt.Errorf("got %d values, want 1", len(queryValues7)),
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues9)),
 			}
 		}
-		var queryValue7 string
-		if err := parseInvocationValue(queryValues7[0], true, &queryValue7); err != nil {
+		var queryValue9 string
+		if err := parseInvocationValue(queryValues9[0], true, &queryValue9); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
 				Name:     "search",
-				Value:    queryValues7[0],
+				Value:    queryValues9[0],
 				Err:      err,
 			}
 		}
-		params.Search = &queryValue7
+		params.Search = &queryValue9
 	}
 	response, err := client.ListTransactionsWithResponse(ctx, params)
 	if err != nil {

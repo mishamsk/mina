@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/error-state";
 import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFilterVariable } from "@/features/page-names";
 import {
   isMissingScope,
   MissingScopeNotice,
@@ -17,8 +18,16 @@ import {
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
-import { normalizeTransactionFilters } from "@/models/transaction-filters";
+import type {
+  PageRead,
+  ResolvedScope,
+  WidgetProps,
+} from "@/models/page-definition";
+import {
+  filterReadsNames,
+  namedFilterVariable,
+  normalizeTransactionFilters,
+} from "@/models/transaction-filters";
 
 import { AmountText } from "./amount-text";
 import { BrowseTransactionsWidget } from "./browse-transactions-widget";
@@ -175,6 +184,7 @@ const RecentActivityLine = ({
 
 const TransactionsPreview = ({
   config,
+  pageRead,
   resolved,
   widgetId,
 }: WidgetProps<TransactionsPreviewWidgetConfig> & {
@@ -186,10 +196,12 @@ const TransactionsPreview = ({
     transactions,
     lookups,
     caption,
+    failure,
     notice,
     resource: preview,
     destination: filters,
   } = useReadOnlyTransactions(
+    pageRead,
     resolved,
     normalizeTransactionFilters({ filterText: filter }),
     { limit },
@@ -204,7 +216,7 @@ const TransactionsPreview = ({
       data-widget-restore-target={!transactions?.length ? "" : undefined}
       tabIndex={-1}
       trailing={
-        ready ? (
+        ready && !filterReadsNames(filter) ? (
           <Link
             to={previewDestination(filters)}
             className="font-heading text-sm font-semibold text-[var(--frame-foreground)] uppercase underline-offset-4 hover:underline"
@@ -219,7 +231,7 @@ const TransactionsPreview = ({
       {preview.filterError ? <p role="alert">{preview.filterError}</p> : null}
       {preview.errorMessage ? (
         <ErrorState
-          message="Recent activity could not be loaded."
+          message={failure ?? "Recent activity could not be loaded."}
           details={preview.errorMessage}
           onRetry={preview.retry}
         />
@@ -279,11 +291,28 @@ const TransactionsPreview = ({
   );
 };
 
+/** A list that names a filter variable holds that variable's expression where its own would be. */
+const useWrittenFilter = (
+  config: TransactionsWidgetConfig,
+  pageRead: PageRead,
+): TransactionsWidgetConfig => {
+  const expression = useFilterVariable(
+    pageRead,
+    namedFilterVariable(config.filter),
+  )?.expression;
+  return useMemo(
+    () =>
+      expression === undefined ? config : { ...config, filter: expression },
+    [config, expression],
+  );
+};
+
 /** A bound widget without its entity never renders unscoped rows. */
 export const TransactionsWidget = ({
-  config,
+  config: written,
   ...props
 }: WidgetProps<TransactionsWidgetConfig>) => {
+  const config = useWrittenFilter(written, props.pageRead);
   const resolved = useBoundScope(props.scope);
   if (isMissingScope(resolved)) return <MissingScopeNotice scope={resolved} />;
   if (props.scope && !resolved) return null;

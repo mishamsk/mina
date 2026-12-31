@@ -465,6 +465,54 @@ test("live text quotes page figures and names a failed one", async ({
   await deletePage(page, id);
 });
 
+test("a transaction list follows a filter variable of its page", async ({
+  page,
+}) => {
+  const id = "custom_e2e_named_filter";
+  const listOf = (config: object) => ({
+    id,
+    title: "Meals",
+    variables: [
+      {
+        id: "food",
+        kind: "value",
+        label: "Food",
+        type: "text",
+        value: "Food",
+      },
+      {
+        id: "meals",
+        kind: "filter",
+        label: "Meals",
+        expression: "category:$(food) and initiated<=$(today)",
+      },
+    ],
+    widgets: [
+      {
+        id: "list",
+        kind: "transactions",
+        config: { form: "preview", limit: 3, style: "table", ...config },
+      },
+    ],
+  });
+  await putPage(page, listOf({ filter: 'category:"Food:*"' }));
+  await page.goto("/pages/" + id);
+  const list = page.getByRole("region", { name: "Recent activity" });
+  const rows = list.getByRole("row");
+  await expect(rows).toHaveCount(4);
+  await expect(list.getByRole("link", { name: "View all" })).toBeVisible();
+  const written = await rows.allTextContents();
+
+  await putPage(page, listOf({ filter: "$(meals)" }));
+  await page.reload();
+  await expect(list).toContainText(
+    "Newest 3 matching category:$(food) and initiated<=$(today)",
+  );
+  await expect(rows).toHaveText(written);
+  await expect(list.getByRole("link", { name: "View all" })).toBeHidden();
+  await deletePage(page, id);
+});
+
 test("a saved report reads its page's variables and follows a change to one", async ({
   page,
 }) => {

@@ -4,15 +4,12 @@ import { type ReactNode, useMemo, useRef } from "react";
 import type { WidgetFailure } from "@/api";
 import { ErrorDetails, ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
+import { failureText } from "@/features/page-names";
 import { usePageBlock } from "@/features/page-reads";
 import { WidgetCard, WidgetFrame } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
 
 import { FiguresContext } from "./live-text";
-
-/** Names the variable a figure, a chart or a list lacks, by the household's name for it. */
-export const failureText = (label: string): string =>
-  `“${label}” could not be worked out.`;
 
 const FailureLine = ({
   failure,

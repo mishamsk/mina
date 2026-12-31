@@ -97,6 +97,7 @@ const useNamedTransactions = (
           { classes: [], filterText: terms.join(" or ") },
           undefined,
           { limit: terms.length },
+          undefined,
         )
       : undefined,
     terms.length > 0,

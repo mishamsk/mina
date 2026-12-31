@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
-	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Figure is one page figure quoted in live text. Text is what stands between its braces, Format is empty when none is
@@ -187,8 +186,8 @@ func (s *Service) WidgetFigures(ctx context.Context, pageID, widgetID string, in
 }
 
 func (s *Service) readFigures(ctx context.Context, now time.Time, c textConfig, variables []variable, inputs []string) (Figures, error) {
-	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
-	if err := names.apply(inputs); err != nil {
+	names, err := readNames(variables, now, inputs)
+	if err != nil {
 		return Figures{}, err
 	}
 	needs, err := s.needs(ctx, "", c, variables, names)

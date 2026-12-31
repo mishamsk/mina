@@ -3749,6 +3749,14 @@ paths:
           required: false
           schema:
             type: string
+        - name: page_id
+          in: query
+          required: false
+          description: "The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names."
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/PageInput"
         - name: transaction_class
           description: "Filter by one or more server-derived transaction classes."
           in: query
@@ -8983,7 +8991,7 @@ components:
           description: Number of rows.
         filter:
           type: string
-          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+          description: Fixed transaction filter expression in the transaction filter DSL, whose terms may read the page's names as `$(name)`, or `$(id)` alone for a filter variable over transactions. Entities it names must resolve when saved.
         style:
           type: string
           enum:
@@ -9342,7 +9350,7 @@ components:
             - browse
           x-enum-varnames: [TransactionsBrowseWidgetConfigFormBrowse]
         filter:
-          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          description: "Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions."
           type: string
         transaction_class:
           description: "Default transaction classes."
@@ -9380,7 +9388,7 @@ components:
             - full
           x-enum-varnames: [TransactionsFullWidgetConfigFormFull]
         filter:
-          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          description: "Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions."
           type: string
         transaction_class:
           description: "Default transaction classes."

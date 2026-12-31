@@ -88,7 +88,7 @@ These rules hold over transactions.
 
 ## Named values
 
-- In a page's filter variable, `$(name)` reads one of the page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A filter names no other filter. Everywhere else a name is an invalid request.
+- `$(name)` reads one of a page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A page's filter variables, a widget's own `filter` and a list request that names a page may read names. Everywhere else a name is an invalid request. A filter names no other filter.
 - A name is the whole value, unquoted: no interval, currency suffix, offset or other text around it. `category:"$(housing)"` is a category with that name.
 
 | Position | Takes |
@@ -101,6 +101,7 @@ These rules hold over transactions.
 
 - A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name, which must exist.
 - A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: a negative or out-of-range amount, an ID below 1, an invalid FQN and a missing member fail the filter.
+- A name reads alike for stored and projected transactions.
 - A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion
@@ -126,5 +127,5 @@ These rules hold over transactions.
 
 ## Reference zone
 
-- Relative offsets use the transactions service clock, or in a page's filter variable the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
+- Relative offsets use the transactions service clock, or in a filter that reads a page's names the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
 - RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC. `initiated` compares literal civil dates directly and uses the UTC civil date of an RFC3339 timestamp. Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day.
