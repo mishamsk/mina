@@ -176,7 +176,7 @@ func (s *DataAggregateStore) adjustComponents(ctx context.Context, tables aggreg
 		baseMonth = civilDateArg(*adjustment.BaseMonth)
 	}
 	uncovered := `CREATE TEMP TABLE ` + tables.uncoveredMonths + ` AS
-WITH ` + inflationIndexCTE(s.db, "?", "?") + `
+WITH ` + inflationIndexCTE(s.db) + `
 SELECT CAST(report_month.month_start AS DATE) AS month_start
 FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL 1 MONTH) report_month(month_start)
 LEFT JOIN inflation_index ON inflation_index.month = CAST(report_month.month_start AS DATE)
@@ -198,7 +198,7 @@ WHERE inflation_index.month IS NULL OR NOT EXISTS (SELECT 1 FROM inflation_index
 	) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8))`
 	}
 	statement := `CREATE TEMP TABLE ` + tables.economicComponents + ` AS
-WITH ` + inflationIndexCTE(s.db, "?", "?") + `,
+WITH ` + inflationIndexCTE(s.db) + `,
 base AS (
 	SELECT CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS base_scaled FROM inflation_index WHERE month = CAST(? AS DATE)
 ), record_index AS (

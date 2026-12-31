@@ -56,7 +56,7 @@ ON CONFLICT (source, series, month) DO UPDATE SET index_value = excluded.index_v
 // Coverage reads the latest unbroken run of published months and the series retrieval time.
 func (s *InflationIndexStore) Coverage(ctx context.Context, source string, series string) (inflation.Coverage, bool, error) {
 	var first, last, retrieved sql.NullTime
-	err := s.db.query().QueryRowContext(ctx, `WITH `+inflationIndexCTE(s.db, "?", "?")+`
+	err := s.db.query().QueryRowContext(ctx, `WITH `+inflationIndexCTE(s.db)+`
 SELECT coverage.first_month, coverage.last_month, (
 	SELECT MAX(loaded_at) FROM `+s.db.accountingName("inflation_index_observation")+` WHERE source = ? AND series = ?
 )
@@ -76,7 +76,7 @@ FROM inflation_coverage AS coverage`, source, series, source, series).Scan(&firs
 
 // DenseIndex reads the published, interpolated, and carried months of one series inside an optional range.
 func (s *InflationIndexStore) DenseIndex(ctx context.Context, source string, series string, months inflation.MonthRange) ([]inflation.IndexMonth, error) {
-	query := `WITH ` + inflationIndexCTE(s.db, "?", "?") + `
+	query := `WITH ` + inflationIndexCTE(s.db) + `
 SELECT month, index_value, kind FROM inflation_index WHERE 1 = 1`
 	args := []any{source, series}
 	if months.From != nil {
@@ -110,14 +110,14 @@ SELECT month, index_value, kind FROM inflation_index WHERE 1 = 1`
 }
 
 // inflationIndexCTE is the one dense-index definition shared by index reads, flow reports and page SQL.
-// It reads the series through two placeholders and defines inflation_coverage(first_month, last_month)
+// It binds two parameters, source then series, and defines inflation_coverage(first_month, last_month)
 // and inflation_index(month, index_value, kind).
-func inflationIndexCTE(db *AppDB, source, series string) string {
+func inflationIndexCTE(db *AppDB) string {
 	maxUnpublished := fmt.Sprint(inflation.MaxEstimateMonths)
 	return `inflation_published AS (
 	SELECT month, index_value, CAST(index_value * 100000000::HUGEINT AS HUGEINT) AS scaled
 	FROM ` + db.accountingName("inflation_index_observation") + `
-	WHERE source = ` + source + ` AND series = ` + series + `
+	WHERE source = ? AND series = ?
 ),
 inflation_gap AS (
 	SELECT month, date_diff('month', LAG(month) OVER (ORDER BY month), month) AS gap_months

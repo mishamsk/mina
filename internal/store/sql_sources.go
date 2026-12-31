@@ -122,6 +122,7 @@ func (s *PageStore) cpiTable(ctx context.Context, conn sqlQueryer, args *filterA
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", inflation.SectionName, err)
 	}
-	return "WITH " + inflationIndexCTE(s.db, args.bind(choice.Source), args.bind(inflation.SeriesID(choice.Area))) + `
+	args.values = append(args.values, choice.Source, inflation.SeriesID(choice.Area))
+	return "WITH " + inflationIndexCTE(s.db) + `
 SELECT month, CAST(index_value AS ` + valueTypes[pages.ValueDecimal] + `) AS index_value, kind FROM inflation_index`, nil
 }
