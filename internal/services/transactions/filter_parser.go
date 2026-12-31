@@ -248,33 +248,6 @@ func (p *filterParser) parseTermLeaf(token filterToken) (FilterExpression, error
 			return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
 		}
 		return p.parseComparisonTermLeaf(token.offset, field, FilterCompareOp(operator), value)
-	case field == FilterFieldMemo:
-		if operator != ":" && operator != "=" {
-			return nil, filterErrorf(token.offset, "field memo only supports : to search and = to match exactly")
-		}
-		parameter, err := p.parseParameter(valueOffset, field, rawValue)
-		if err != nil {
-			return nil, err
-		}
-		term := &FilterMemoTerm{Exact: operator == "=", Parameter: parameter}
-		if parameter.Missing() {
-			return term, nil
-		}
-		if parameter != nil {
-			term.Text = parameter.Value.(string)
-		} else {
-			if filterValueStartsEntityIDLiteral(rawValue) {
-				return nil, filterErrorf(valueOffset, "memo text starting with # must be quoted")
-			}
-			var escapeOffset int
-			if term.Text, escapeOffset, err = decodeFilterValue(rawValue); err != nil {
-				return nil, filterErrorf(valueOffset+escapeOffset, "%s", err.Error())
-			}
-		}
-		if term.Text == "" {
-			return nil, filterErrorf(valueOffset, "memo text must not be empty")
-		}
-		return term, nil
 	default:
 		return nil, filterErrorf(token.offset, "has unknown field %q", fieldText)
 	}
@@ -323,6 +296,9 @@ func namedMembershipTerm(offset int, field FilterField, parameter *FilterParamet
 			}
 		}
 		return &FilterMemberTerm{Names: names, Parameter: parameter}, nil
+	case FilterFieldMemo:
+		pattern, _ := parameter.Value.(string)
+		return &FilterMemoTerm{Pattern: pattern, Parameter: parameter}, nil
 	case FilterFieldTransaction, FilterFieldRecord:
 		for _, id := range parameter.IDs() {
 			if id <= 0 {
@@ -489,6 +465,8 @@ func (p *filterParser) parseMembershipTermLeaf(offset int, field FilterField, va
 				"currency value must use ISO 4217 or the C:: crypto prefix")
 		}
 		return &FilterCurrencyTerm{Currency: currency}, nil
+	case FilterFieldMemo:
+		return &FilterMemoTerm{Pattern: value}, nil
 	default:
 		if !validFilterEnumValue(field, value) {
 			return nil, filterErrorf(offset, "field %s has unknown value %q", field, value)

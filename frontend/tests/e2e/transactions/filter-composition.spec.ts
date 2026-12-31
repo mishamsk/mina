@@ -174,7 +174,7 @@ test("memo and ID terms read by name in the Advanced filter", async ({
   ]);
   await deleteTransaction(page, gone);
   const spend = picked.records.find(({ category_id }) => category_id !== null)!;
-  const source = `memo:"${memo}" and (transaction:#${picked.transaction_id} or record:#${spend.record_id} or transaction:#${gone.transaction_id} or record:#99999999)`;
+  const source = `memo:"${memo}%" and (transaction:#${picked.transaction_id} or record:#${spend.record_id} or transaction:#${gone.transaction_id} or record:#99999999)`;
   await page.goto(`/transactions?filter=${encodeURIComponent(source)}`);
 
   const advanced = page.getByTestId("transaction-filter-advanced");
@@ -182,7 +182,7 @@ test("memo and ID terms read by name in the Advanced filter", async ({
   await expect(row).toBeVisible();
   const title = `2026-05-31 ${picked.display_title}`;
   await expect(advanced.locator("code")).toHaveText(
-    `memo:"${memo}" and (transaction:"${title}" or record:"${title} · merchant:PowellsBooks · 75.00 $" or transaction:Missing transaction or record:Missing record)`,
+    `memo:"${memo}%" and (transaction:"${title}" or record:"${title} · merchant:PowellsBooks · 75.00 $" or transaction:Missing transaction or record:Missing record)`,
   );
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("filter") === source,

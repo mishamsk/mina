@@ -15,14 +15,13 @@ func TestTransactionFilterMemoAndIDTerms(t *testing.T) {
 	const everything = "spend refund income clawback transfer exchange adjustment mixed"
 	for _, tc := range []struct{ expression, want string }{
 		{`memo:"monthly DUES"`, "spend"},
-		{`memo:due`, "spend"},
-		{`memo="Monthly dues"`, "spend"},
-		{`memo="monthly dues"`, ""},
-		{`memo=Monthly`, ""},
-		{`memo:"%"`, ""},
-		{`memo:"M_nthly"`, ""},
-		{`memo:"*"`, ""},
-		{`memo:dues and category:"Health:Gym"`, "spend"},
+		{`memo:monthly`, ""},
+		{`memo:"%nthly d%"`, "spend"},
+		{`memo:Monthly% and category:"Health:Gym"`, "spend"},
+		{`memo:"%monthly"`, ""},
+		{`memo:"m_nthly dues"`, "spend"},
+		{`memo:"monthly.dues"`, ""},
+		{`memo:"%"`, "spend"},
 		{`transaction:#9223372036854775807`, ""},
 		{`record:#9223372036854775807`, ""},
 	} {
@@ -35,7 +34,7 @@ func TestTransactionFilterMemoAndIDTerms(t *testing.T) {
 	// Only the stored occurrence has these IDs.
 	f.require(t, fmt.Sprintf("transaction:#%d", refund.TransactionId), "refund", "")
 	f.require(t, fmt.Sprintf("record:#%d", refund.Records[1].RecordId), "refund", "")
-	f.require(t, fmt.Sprintf("not transaction:#%d or memo:dues", refund.TransactionId), strings.ReplaceAll(everything, "refund", ""), everything)
+	f.require(t, fmt.Sprintf("not transaction:#%d or memo:%%dues", refund.TransactionId), strings.ReplaceAll(everything, "refund", ""), everything)
 }
 
 func TestPageKeepsLedgerIDsInAFilter(t *testing.T) {

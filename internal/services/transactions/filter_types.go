@@ -144,11 +144,9 @@ type FilterCurrencyTerm struct {
 	Currency string
 }
 
-// FilterMemoTerm matches active records whose memo contains Text ignoring case,
-// or equals it when Exact.
+// FilterMemoTerm matches active records whose whole memo fits an ILIKE pattern.
 type FilterMemoTerm struct {
-	Text      string
-	Exact     bool
+	Pattern   string
 	Parameter *FilterParameter
 }
 
@@ -251,6 +249,7 @@ var membershipFilterFields = map[FilterField]bool{
 	FilterFieldTag:                 true,
 	FilterFieldMember:              true,
 	FilterFieldCurrency:            true,
+	FilterFieldMemo:                true,
 	FilterFieldRole:                true,
 	FilterFieldClass:               true,
 	FilterFieldLifecycle:           true,

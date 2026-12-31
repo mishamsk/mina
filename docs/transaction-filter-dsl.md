@@ -11,12 +11,11 @@ This document owns the transaction filter language: grammar, fields, matching se
 - Comparison terms use `field OP value`, where `OP` is one of `=`, `>`, `>=`, `<`, or `<=`.
 - Values containing whitespace, parentheses, quotes, or colons beyond the membership separator must be double quoted with `"…"`, except [named values](#named-values); inside quotes, `\"`, `\\`, and `\*` represent a quote, backslash, and literal asterisk respectively. The asterisk escape distinguishes an exact entity FQN equal to `*` or ending in `:*` from an all-entity or hierarchy scope.
 - An empty expression is invalid; `filter` must contain at least one term.
-- Valid examples include `amount > 5`, `amount=19..20`, `member : "Avery Blake"`, `memo:"summit dinner"`, `not transaction:#42`, and `(tag:A or tag:B) and not lifecycle:cancelled`.
+- Valid examples include `amount > 5`, `amount=19..20`, `member : "Avery Blake"`, `memo:"%dinner%"`, `not transaction:#42`, and `(tag:A or tag:B) and not lifecycle:cancelled`.
 
 ## Fields
 
-- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `transaction`, `record`, `bank_line`.
-- Text field: `memo`, with `:` to search and `=` to match exactly.
+- Membership fields: `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, `bank_line`.
 - Comparison fields: `amount`, `amount_usd`, `initiated`, `pending`, `posted`.
 - Field names are lowercase and case-sensitive.
 
@@ -25,7 +24,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 - `account`, `category`, `tag`, and `recurring_definition` take exact FQN or prefix-scoped values (for example `account:"checking:Chase"` and `category:"Food:*"`) as defined in Hierarchy scoping; `member` takes an exact household-member name. All five entity-valued fields also take an unquoted `#<entity-id>` literal, which matches that stable positive signed 64-bit ID from 1 through 9223372036854775807 exactly; quote a human-readable value beginning with `#` to keep it in name/FQN form.
 - `recurring_definition` matches direct definition provenance, independently of lifecycle selection, including expected, active, and cancelled transactions and future projections. IDs also match provenance from cancelled definitions; FQNs and hierarchy scopes use active definitions, as for other entities. Negation includes transactions without recurring provenance.
 - `transaction` and `record` take only the unquoted `#<id>` literal, the stable ID of one transaction or journal record.
-- `memo:"text"` matches a memo that contains the text, ignoring case. `memo="text"` matches the whole memo exactly, case included. The text is literal, with no patterns, and must not be empty. Quote text that starts with `#`.
+- `memo` takes a pattern for the whole memo, ignoring case, as DuckDB's `ILIKE` does: `%` is any text and `_` any one character. `memo:"%lisbon%"` matches a memo that contains the word and `memo:"lisbon"` one that is only that.
 - `currency` takes ISO 4217 codes or quoted crypto codes prefixed with `C::`, for example `currency:"C::BTC"`. Fiat values normalize to uppercase and must be exactly three letters; the `C::` prefix keeps the remainder of the value verbatim.
 - `role` takes a `RecordRole` enum value: `expense`, `refund`, `income`, `clawback`, `exchange`, `adjustment`, `balance`.
 - `class` takes a `TransactionClass` enum value: `spend`, `income`, `refund`, `clawback`, `transfer`, `currency_exchange`, `adjustment`, `mixed`.
@@ -54,7 +53,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 ### Over records
 
 - A page's filter variable with `over` set to `records` picks records, each judged by itself. `and` means the same record: `account:Checking and category:Groceries` matches nothing unless one record carries both.
-- A value a record lacks fails the plain term, so `not memo:"gift"` and `not category:Groceries` keep a record without one.
+- A value a record lacks fails the plain term, so `not memo:"%gift%"` and `not category:Groceries` keep a record without one.
 - Hierarchy scopes, entity-ID literals, exact names and `not` work as over transactions.
 - A filter variable without `over`, the Transactions list and every filter written in a widget pick transactions.
 
@@ -96,12 +95,12 @@ These rules hold over transactions.
 | --- | --- |
 | after `:` on `account`, `category`, `tag`, `recurring_definition`, `member` | a text or a text list |
 | after `:` on `transaction`, `record` | an integer or an integer list |
-| after `:` or `=` on `memo` | a text |
+| after `:` on `memo` | a text, read as a pattern |
 | after a comparison on `initiated`, `pending`, `posted` | a date |
 | after a comparison on `amount`, `amount_usd` | a decimal or an integer |
 
 - A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name, which must exist.
-- A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: an empty memo text, a negative or out-of-range amount, an ID below 1, an invalid FQN and a missing member fail the filter.
+- A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: a negative or out-of-range amount, an ID below 1, an invalid FQN and a missing member fail the filter.
 - A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion

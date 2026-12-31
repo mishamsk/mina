@@ -51,11 +51,7 @@ func (c filterCompiler) condition(expression transactions.FilterExpression) stri
 	case *transactions.FilterMemberTerm:
 		return c.record("list_contains(" + c.cast(node.MemberIDs, "BIGINT[]") + ", jr.member_id)")
 	case *transactions.FilterMemoTerm:
-		text := c.operand(node.Parameter, node.Text, "VARCHAR")
-		if node.Exact {
-			return c.record("jr.memo = " + text)
-		}
-		return c.record("contains(lower(jr.memo), lower(" + text + "))")
+		return c.record("jr.memo ILIKE " + c.operand(node.Parameter, node.Pattern, "VARCHAR"))
 	case *transactions.FilterCurrencyTerm:
 		return c.record("jr.currency = " + c.cast(node.Currency, "VARCHAR"))
 	case *transactions.FilterEnumTerm:

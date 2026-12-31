@@ -100,7 +100,7 @@ const ledgerVariables = `
 	{"id":"spots","kind":"list","label":"Spots","type":"text","values":["Household","Food:Restaurants"]},
 	{"id":"nothing","kind":"list","label":"Nothing","type":"text","values":[]},
 	{"id":"people","kind":"list","label":"People","type":"text","values":["Avery","Blake"]},
-	{"id":"word","kind":"value","label":"Word","type":"text","value":"SHOP"},
+	{"id":"word","kind":"value","label":"Word","type":"text","value":"%SHOP"},
 	{"id":"picked","kind":"list","label":"Picked","type":"integer","values":[{shop.food},{pay.salary}]},
 	{"id":"trades","kind":"list","label":"Trades","type":"integer","values":[{dinner},{box}]},
 	{"id":"one","kind":"value","label":"One","type":"integer","value":{shop}},
@@ -168,8 +168,8 @@ func TestPageFilterVariableTestsEachRecord(t *testing.T) {
 		{`currency:EUR`, "market.paid market.food"},
 		{`role:expense`, "shop.food shop.goods dinner.meal market.food void.food box.food"},
 		{`role:balance and not account:"banks:*"`, "dinner.lent market.paid"},
-		{`memo:"gift"`, "shop.goods"},
-		{`memo="Weekly shop"`, "shop.food"},
+		{`memo:"%gift%"`, "shop.goods"},
+		{`memo:"weekly shop"`, "shop.food"},
 		{`pending>=2026-01-01 and posted<1970-01-01`, ""},
 		{`posted>=1970-01-01 and transaction:#{dinner}`, "dinner.paid dinner.lent"},
 		{`record:#{shop.goods}`, "shop.goods"},
@@ -191,7 +191,7 @@ func TestPageFilterVariableTestsEachRecord(t *testing.T) {
 		// and means the same record.
 		{`account:"banks:Chase:checking:Joint" and category:"Food:Groceries"`, ""},
 		{`account:"merchants:Supermarket" and category:"Food:Groceries"`, "shop.food void.food box.food"},
-		{`not memo:"gift" and transaction:#{shop}`, "shop.paid shop.food"},
+		{`not memo:"%gift%" and transaction:#{shop}`, "shop.paid shop.food"},
 	} {
 		l.require(t, "records", tc.expression, tc.want)
 	}
@@ -208,7 +208,6 @@ func TestPageFilterVariableReadsNames(t *testing.T) {
 		{"member:$(people)", "shop.food dinner.meal", "shop dinner"},
 		{"account:$(nothing) or tag:$(nothing) or member:$(nothing) or recurring_definition:$(nothing) or record:$(none) or transaction:$(none)", "", ""},
 		{"memo:$(word)", "shop.food", "shop"},
-		{"memo=$(word)", "", ""},
 		{"record:$(picked)", "shop.food pay.salary", "shop pay"},
 		{"transaction:$(trades)", "dinner.paid dinner.meal dinner.lent box.paid box.food", "dinner box"},
 		{"transaction:$(one)", "shop.paid shop.food shop.goods", "shop"},
@@ -229,8 +228,6 @@ func TestPageFilterVariableHoldsNamedValuesToTheRulesForLiterals(t *testing.T) {
 	const amounts = "needs nonnegative decimals with at most 10 integer digits and 8 fractional digits"
 	const gone = "transaction filters reference missing or inactive resource"
 	for _, tc := range []struct{ term, typ, saved, input, want string }{
-		{"memo:%s", "text", `"shop"`, "", "filter memo text must not be empty"},
-		{"memo=%s", "text", `"shop"`, "", "filter memo text must not be empty"},
 		{"amount>%s", "decimal", `"10"`, "-10", "filter field amount " + amounts},
 		{"amount>%s", "integer", `10`, "-10", "filter field amount " + amounts},
 		{"amount_usd<%s", "integer", `10`, "10000000000", "filter field amount_usd " + amounts},

@@ -1,6 +1,7 @@
 package transactions
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -42,15 +43,9 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 			return filterEntityMatchesRecord(record, node, referenceFQN)
 		})
 	case *FilterMemoTerm:
+		memo := ilike(node.Pattern)
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
-			switch {
-			case record.Memo == nil:
-				return false
-			case node.Exact:
-				return *record.Memo == node.Text
-			default:
-				return strings.Contains(strings.ToLower(*record.Memo), strings.ToLower(node.Text))
-			}
+			return record.Memo != nil && memo.MatchString(*record.Memo)
 		})
 	case *FilterMemberTerm:
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
@@ -170,4 +165,9 @@ func filterComparisonMatches(comparison int, operator FilterCompareOp) bool {
 	default:
 		return false
 	}
+}
+
+// ilike is an ILIKE pattern as a regular expression: % is any text, _ any one character, and the whole value must match.
+func ilike(pattern string) *regexp.Regexp {
+	return regexp.MustCompile("(?is)^" + strings.NewReplacer("%", ".*", "_", ".").Replace(regexp.QuoteMeta(pattern)) + "$")
 }
