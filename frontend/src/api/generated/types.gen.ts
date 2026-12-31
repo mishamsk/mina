@@ -1604,7 +1604,7 @@ export type PageVariables = Array<PageVariable>;
 export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable | PageQueryVariable;
 
 /**
- * Unique among the page's variables. Not `today`, `records`, `cpi` or the name of an accounting table that SQL reads.
+ * Unique among the page's variables. Not `today`, `records` or `cpi`.
  */
 export type PageVariableId = string;
 
@@ -1614,7 +1614,7 @@ export type PageVariableId = string;
 export type PageVariableLabel = string;
 
 /**
- * One value, read in SQL as `$id`. SQL reads a decimal only as `CAST($id AS DECIMAL(18,8))`. Example: `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}`.
+ * One value, read in SQL as `$id`. Example: `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}`.
  */
 export type PageValueVariable = {
     id: PageVariableId;
@@ -1639,7 +1639,7 @@ export type PageListVariable = {
 };
 
 /**
- * One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column without NULL, read like a list variable. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, CAST(date_trunc('year', $today) AS DATE) AS year_start"}`.
+ * One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column, read like a list variable without its NULLs. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, date_trunc('year', $today) AS year_start"}`.
  */
 export type PageQueryVariable = {
     id: PageVariableId;
@@ -1964,7 +1964,7 @@ export type SqlWidgetConfig = {
 };
 
 /**
- * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists and the server's date as `$id` and `$today`; positional parameters are refused. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A WITH name cannot be records, cpi or the ID of a page variable. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, date_diff, greatest, least, string_agg, list_contains, generate_series, range and unnest. median(x) and quantile_cont(x, q) are exact to 8 decimals and take no OVER, FILTER, DISTINCT or ORDER BY; q runs from 0 to 1 with at most 8 decimals. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A page name hides an accounting table of the same name, which mina.account still reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
  */
 export type SqlWidgetQuery = string;
 

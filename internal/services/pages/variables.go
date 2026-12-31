@@ -15,17 +15,11 @@ import (
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
-// SQLTables are the accounting tables page SQL reads by bare name.
-var SQLTables = strings.Fields("account category tag member transaction journal_record record_link budget credit_limit_history exchange_rate inflation_index_observation transaction_template transaction_template_record recurring_definition recurring_definition_record")
-
 // The tables Mina adds to page SQL: records with their contributions, and the household's price index.
 const (
 	RecordsTable = "records"
 	CPITable     = "cpi"
 )
-
-// ReservedTables are Mina's own page SQL tables, which no CTE may replace.
-var ReservedTables = []string{RecordsTable, CPITable}
 
 const (
 	variableValue  = "value"
@@ -41,7 +35,7 @@ const (
 	TodayName = "today"
 )
 
-var reservedVariableIDs = slices.Concat([]string{TodayName}, ReservedTables, SQLTables)
+var reservedVariableIDs = []string{TodayName, RecordsTable, CPITable}
 
 // ValueType is the declared type of a value or of a list's elements.
 type ValueType string
@@ -180,7 +174,6 @@ func sqlNames(variables []variable, today values.CivilDate) SQLNames {
 
 // apply replaces the values of value variables for one read with its session inputs, each written id=value.
 func (names SQLNames) apply(inputs []string) error {
-	given := map[string]bool{}
 	for _, input := range inputs {
 		id, text, ok := strings.Cut(input, "=")
 		name, declared := names[id]
@@ -191,14 +184,12 @@ func (names SQLNames) apply(inputs []string) error {
 			return invalid("input", fmt.Sprintf("%q is not a variable of the page", id))
 		case name.List || name.Table():
 			return invalid("input", fmt.Sprintf("%q is not a value variable", id))
-		case given[id]:
-			return invalid("input", fmt.Sprintf("%q is given more than once", id))
 		}
 		value, err := name.Type.parse(text)
 		if err != nil {
 			return invalid("input", fmt.Sprintf("%q %s", id, name.Type.expected()))
 		}
-		given[id], name.Value = true, value
+		name.Value = value
 		names[id] = name
 	}
 	return nil
@@ -261,9 +252,6 @@ func decodeVariables(root object, now time.Time) ([]variable, error) {
 	items, err := root.array("variables")
 	if err != nil {
 		return nil, err
-	}
-	if len(items) == 0 {
-		return nil, invalid("variables", "must hold at least one variable")
 	}
 	variables := make([]variable, 0, len(items))
 	for index, item := range items {
@@ -442,15 +430,15 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 		if len(result.Columns) != 1 {
 			return n, mismatch
 		}
-		elements := make([]any, len(result.Rows))
-		for index, row := range result.Rows {
+		var elements []any
+		for _, row := range result.Rows {
 			if row[0] == nil {
-				return n, QueryError("returned NULL in its list; leave NULL out in the query")
+				continue
 			}
 			if result.Columns[0].Type != string(n.Type) {
 				return n, mismatch
 			}
-			elements[index] = row[0]
+			elements = append(elements, row[0])
 		}
 		n.Value = n.Type.list(elements)
 		return n, nil
@@ -471,7 +459,8 @@ func (n SQLName) filled(result SQLResult) (SQLName, error) {
 	for _, row := range result.Rows {
 		for index, column := range result.Columns {
 			figure := &n.Row[slices.IndexFunc(n.Row, func(figure SQLFigure) bool { return figure.Name == column.Name })]
-			if row[index] != nil && column.Type != string(figure.Type) {
+			whole := column.Type == string(ValueInteger) && figure.Type == ValueDecimal
+			if row[index] != nil && column.Type != string(figure.Type) && !whole {
 				return n, mismatch
 			}
 			figure.Value = row[index]

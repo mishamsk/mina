@@ -145,14 +145,14 @@ operations:
       state: exposed
       name: preview-sql
       description: |-
-        Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets and leaves out records and cpi, which only page SQL has.
+        Inspect the schema with mina db schema. It leaves out records and cpi, which only page SQL has.
         Preview the widget with mina client pages preview-sql --json @config.json. Its variables take the page's variables array and its inputs replace values for this read.
         Run mina client pages get <page_id> and edit the returned definition object.
         Save that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.
     mcp:
       state: exposed
       name: preview_sql
-      description: Preview body after checking schema_get (includes unsupported tables and leaves out page SQL's own records and cpi tables). To sum spending or income, use coalesce(sum(net_spend), 0) or coalesce(sum(net_income), 0) from records, with date <= $today to leave out later dates. Pass the page's variables array as body.variables when the query reads them, and replace a value for one read with body.inputs such as ["as_of=2026-06-30"]. Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.
+      description: Preview body after checking schema_get (leaves out page SQL's own records and cpi tables). To sum spending or income, use coalesce(sum(net_spend), 0) or coalesce(sum(net_income), 0) from records, with date <= $today to leave out later dates. Pass the page's variables array as body.variables when the query reads them, and replace a value for one read with body.inputs such as ["as_of=2026-06-30"]. Edit the latest pages_get structuredContent.body.definition and save it whole with pages_put. Select needed columns and filter or aggregate rows.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   getSQLWidgetData:
     cli: {state: exposed, name: sql-data}

@@ -82,7 +82,7 @@ func TestPageSQLReadsValuesAndLists(t *testing.T) {
 	for _, tc := range []struct{ query, want string }{
 		{"SELECT $as_of, $as_of + 1, year($as_of), CAST($as_of - to_months(1) AS DATE)", "2024-02-29 2024-03-01 2024 2024-01-29"},
 		{"SELECT $big, $big + 1, $big - 9007199254740992", "9007199254740993 9007199254740994 1"},
-		{"SELECT CAST($rate AS DECIMAL(18,8)) * 100, $rate::DECIMAL(18,8) + 0.00000001, round(12.5 * CAST($rate AS DECIMAL(18,8)), 2)", "3.00000000 0.03000001 0.38000000"},
+		{"SELECT $rate, $rate * 100, $rate + 0.00000001, CAST(98765 AS DECIMAL(18,8)) * $rate, $rate AS rate ORDER BY rate", "0.03000000 3.00000000 0.03000001 2962.95000000 0.03000000"},
 		{"SELECT $note, upper($note), $note || '!'", "it's <b> IT'S <B> it's <b>!"},
 		{"SELECT list_contains($paths, 'Home:Rent'), list_contains($paths, 'Home'), list_contains($picks, 2), list_contains($picks, $big), NOT list_contains($picks, 3)", "true false true true true"},
 		{"SELECT count(*), max(length(p)) FROM unnest($paths) AS t(p)", "2 10"},
@@ -90,10 +90,13 @@ func TestPageSQLReadsValuesAndLists(t *testing.T) {
 		{"SELECT r.i FROM range(4) AS r(i) JOIN unnest($picks) AS t(pick) ON r.i = t.pick", "2"},
 		{"SELECT i FROM range(4) AS r(i) WHERE i IN (SELECT pick FROM unnest($picks) AS t(pick))", "2"},
 		{"SELECT list_contains($no_paths, 'Home'), NOT list_contains($no_paths, 'Home'), list_contains($no_picks, 1), NOT list_contains($no_picks, 1)", "false true false true"},
-		{"SELECT count(*), max(lower(CAST(p AS VARCHAR))) FROM unnest($no_paths) AS t(p)", "0 NULL"},
+		{"SELECT 'Home:Rent' IN $paths, $paths[1], len($picks)", "true Home:Rent 2"},
+		{"SELECT count(*), max(lower(p)) FROM unnest($no_paths) AS t(p)", "0 NULL"},
 		{"SELECT count(*), sum(i) FROM unnest($no_picks) AS t(i)", "0 NULL"},
 		{"SELECT r.i, t.pick FROM range(1) AS r(i) LEFT JOIN unnest($no_picks) AS t(pick) ON r.i = t.pick", "0 NULL"},
 		{"SELECT i FROM range(4) AS r(i) ORDER BY i LIMIT $big - 9007199254740991 OFFSET 1", "1 / 2"},
+		{"SELECT '$rate' || $note -- $missing", "$rateit's <b>"},
+		{"WITH as_of AS (SELECT $as_of AS n) SELECT n FROM As_of", "2024-02-29"},
 		{"SELECT i FROM range(3) AS r(i) WHERE CASE WHEN $as_of < $today THEN i = 1 END AND $note <> '' AND list_contains($paths, 'Home:Power')", "1"},
 	} {
 		response := previewVariables(t, client, pageVariables, tc.query)
@@ -104,7 +107,7 @@ func TestPageSQLReadsValuesAndLists(t *testing.T) {
 	}
 }
 
-func TestPageSQLRefusesOtherUsesOfNames(t *testing.T) {
+func TestPageSQLRefusesOtherNames(t *testing.T) {
 	client := newSharedClient(t)
 	put := func(query string) *httpclient.PutPageResponse {
 		response, err := client.REST().PutPageWithBodyWithResponse(t.Context(), "custom_report", "application/json", strings.NewReader(reportPage(pageVariables, query)))
@@ -112,27 +115,10 @@ func TestPageSQLRefusesOtherUsesOfNames(t *testing.T) {
 		return response
 	}
 	for _, tc := range []struct{ query, want string }{
-		{"SELECT $missing", "$missing is not a variable of the page"},
-		{"SELECT $Today", "$Today is not a variable of the page"},
-		{"SELECT 1 FROM range(1) WHERE false AND $missing = 1", "$missing is not a variable of the page"},
-		{"WITH unused AS (SELECT $missing) SELECT 1", "$missing is not a variable of the page"},
-		{"SELECT ?", "positional parameter"},
-		{"SELECT $1", "positional parameter"},
+		{"SELECT $Today", `\"$Today\" is not a value or list of the page`},
+		{"WITH unused AS (SELECT $missing) SELECT 1", `\"$missing\" is not a value or list of the page`},
+		{"SELECT $1", `\"$1\" is not a value or list of the page`},
 		{"SELECT $today, ?", "expected one SELECT statement"},
-		{"SELECT * FROM as_of", "as_of is not a table; read it as $as_of"},
-		{"SELECT * FROM Paths", "paths is not a table; read it as $paths"},
-		{"SELECT * FROM today", "today is not a table; read it as $today"},
-		{"SELECT $rate", "write it as CAST($rate AS DECIMAL(18,8))"},
-		{"SELECT 100 * $rate", "write it as CAST($rate AS DECIMAL(18,8))"},
-		{"SELECT CAST($rate AS DECIMAL(10,2))", "write it as CAST($rate AS DECIMAL(18,8))"},
-		{"SELECT CAST($rate AS DOUBLE)", "write it as CAST($rate AS DECIMAL(18,8))"},
-		{"SELECT CAST($rate * 100 AS DECIMAL(18,8))", "write it as CAST($rate AS DECIMAL(18,8))"},
-		{"SELECT count(*) FROM unnest($note)", "$note is one value; unnest and list_contains read a list"},
-		{"SELECT 1 WHERE LIST_CONTAINS($big, 2)", "$big is one value; unnest and list_contains read a list"},
-		{"SELECT $as_of.day", "a $ name has no fields or elements"},
-		{"SELECT $picks[1]", "a $ name has no fields or elements"},
-		{"WITH as_of AS (SELECT 1 AS n) SELECT n FROM as_of", "CTE as_of has the name of a page variable; rename the CTE"},
-		{"WITH unused AS (WITH Paths AS (SELECT 1) SELECT 1) SELECT 1", "CTE paths has the name of a page variable; rename the CTE"},
 	} {
 		message := func(field string) string { return `"message":` + strings.TrimSuffix(jsonText(field), `"`) }
 		preview := previewVariables(t, client, pageVariables, tc.query)
@@ -142,13 +128,11 @@ func TestPageSQLRefusesOtherUsesOfNames(t *testing.T) {
 		requireRequestError(t, "save "+tc.query, saved.StatusCode(), saved.Body, http.StatusBadRequest, "invalid_request", message("widgets[0].config.query: "))
 		requireRequestError(t, "save "+tc.query, saved.StatusCode(), saved.Body, http.StatusBadRequest, "invalid_request", tc.want)
 	}
-	requireSQLRows(t, client, "WITH as_of AS (SELECT 1 AS n), today AS (SELECT 2 AS n) SELECT a.n, t.n FROM as_of a, today t", "1 2")
-	requireSQLRefusal(t, client, "SELECT $as_of", "$as_of is not a variable of the page")
 }
 
 func TestPageVariablesRoundTripAndTakeInputs(t *testing.T) {
 	client := newSharedClient(t)
-	const query = "SELECT $as_of, $big, CAST($rate AS DECIMAL(18,8)), $note, list_contains($paths, 'Home:Rent')"
+	const query = "SELECT $as_of, $big, $rate, $note, list_contains($paths, 'Home:Rent')"
 	saved := reportPage(pageVariables, query)
 	putPage(t, client, "custom_report", saved)
 	requireDefinition(t, "variables", getPage(t, client, "custom_report", nil).Definition, saved)
@@ -159,6 +143,7 @@ func TestPageVariablesRoundTripAndTakeInputs(t *testing.T) {
 	}{
 		{nil, "2024-02-29 9007199254740993 0.03000000 it's <b> true"},
 		{[]string{"as_of=2025-01-31", "big=-7", "rate=1.5", "note=a=b, c"}, "2025-01-31 -7 1.50000000 a=b, c true"},
+		{[]string{"big=1", "big=2"}, "2024-02-29 2 0.03000000 it's <b> true"},
 		{[]string{"note="}, "2024-02-29 9007199254740993 0.03000000  true"},
 		{nil, "2024-02-29 9007199254740993 0.03000000 it's <b> true"},
 	} {
@@ -178,7 +163,6 @@ func TestPageVariablesRoundTripAndTakeInputs(t *testing.T) {
 		{[]string{"missing=1"}, `input: \"missing\" is not a variable of the page`},
 		{[]string{"today=2024-01-01"}, `input: \"today\" is not a variable of the page`},
 		{[]string{"paths=Home"}, `input: \"paths\" is not a value variable`},
-		{[]string{"big=1", "big=2"}, `input: \"big\" is given more than once`},
 		{[]string{"as_of=2024-02-30"}, `input: \"as_of\" must be a YYYY-MM-DD date`},
 		{[]string{"big=1.5"}, `input: \"big\" must be an integer within 64 bits`},
 		{[]string{"rate=1.123456789"}, `input: \"rate\" must be a decimal string within DECIMAL(18,8)`},
@@ -201,7 +185,6 @@ func TestPageVariablesAreRejectedByField(t *testing.T) {
 		return `[{"id":"` + id + `","kind":"value","label":"A","type":"text","value":"x"}]`
 	}
 	for _, tc := range []struct{ variables, want string }{
-		{`[]`, "variables: "},
 		{`{}`, "variables: "},
 		{`null`, "variables: "},
 		{`[null]`, "variables[0]: "},
@@ -211,7 +194,6 @@ func TestPageVariablesAreRejectedByField(t *testing.T) {
 		{named("today"), `variables[0].id: \"today\" is reserved in page SQL`},
 		{named("records"), `variables[0].id: \"records\" is reserved in page SQL`},
 		{named("cpi"), `variables[0].id: \"cpi\" is reserved in page SQL`},
-		{named("journal_record"), `variables[0].id: \"journal_record\" is reserved in page SQL`},
 		{strings.TrimSuffix(named("a"), "]") + "," + strings.TrimPrefix(named("a"), "["), "variables[1].id: must be unique within the page"},
 		{`[{"id":"a","kind":"value","label":" ","type":"text","value":"x"}]`, "variables[0].label: must be nonblank plain text"},
 		{`[{"id":"a","kind":"value","type":"text","value":"x"}]`, "variables[0].label: is required"},

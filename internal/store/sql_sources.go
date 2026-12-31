@@ -15,60 +15,51 @@ import (
 	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
-// ownArg starts every name Mina itself binds into page SQL. database/sql wants a letter first and DuckDB ignores ASCII
-// case, so only a letter outside ASCII stays clear of every page variable ID.
-const ownArg = "ø"
-
-// reportSources renders the WITH entries that give page SQL its tables, every accounting table and those reserved tables,
-// filters and rows of figures the query uses, with the arguments the whole statement binds.
-func (s *PageStore) reportSources(ctx context.Context, conn sqlQueryer, names pages.SQLNames, used map[string]bool) (string, []any, error) {
-	args := &filterArgs{named: true}
-	sources := make([]string, 0, len(pages.SQLTables)+len(used))
-	for _, name := range pages.SQLTables {
-		sources = append(sources, fmt.Sprintf(`"%s" AS (SELECT * FROM %s)`, name, s.db.accountingName(name)))
-	}
-	if used[pages.RecordsTable] {
-		sources = append(sources, pages.RecordsTable+` AS (`+recordsTable(s.db)+`)`)
-	}
-	if used[pages.CPITable] {
-		choice, err := s.cpiChoice(ctx, conn)
-		if err != nil {
-			return "", nil, err
-		}
-		sources = append(sources, pages.CPITable+` AS (WITH `+inflationIndexCTE(s.db, args.bind(choice.Source), args.bind(inflation.SeriesID(choice.Area)))+`
-SELECT month, index_value, kind FROM inflation_index)`)
-	}
-	for _, id := range slices.Sorted(maps.Keys(names)) {
-		name := names[id]
+// addNames gives the connection the tables a query uses beyond the accounting schema, each once per read, and returns
+// what its $ names hold.
+func (s *PageStore) addNames(ctx context.Context, conn sqlQueryer, names pages.SQLNames, used map[string]bool) ([]any, error) {
+	var held []any
+	for _, id := range slices.Sorted(maps.Keys(used)) {
+		name, declared := names[id]
+		args := &filterArgs{}
+		var table string
+		var err error
 		switch {
-		case !used[id]:
 		case name.Row != nil:
-			sources = append(sources, `"`+id+`" AS (`+figureTable(name.Row, args)+`)`)
-		case name.Filter == nil:
-			args.values = append(args.values, sql.Named(id, reportArg(name.Value)))
-		default:
-			table, err := s.filterTable(ctx, conn, *name.Filter, args)
+			table = figureTable(name.Row, args)
+		case name.Filter != nil:
+			table, err = s.filterTable(ctx, conn, *name.Filter, args)
 			if issue := (*services.Error)(nil); errors.As(err, &issue) {
-				return "", nil, pages.VariableError{ID: id, Message: issue.Message}
+				err = pages.VariableError{ID: id, Message: issue.Message}
 			}
-			if err != nil {
-				return "", nil, err
-			}
-			sources = append(sources, `"`+id+`" AS (`+table+`)`)
+		case declared:
+			held = append(held, sql.Named(id, reportArg(name.Value)))
+		case id == pages.RecordsTable:
+			_, err = conn.ExecContext(ctx, "CREATE TEMP VIEW IF NOT EXISTS "+id+" AS "+recordsTable(s.db))
+		case id == pages.CPITable:
+			table, err = s.cpiTable(ctx, conn, args)
+		}
+		if err == nil && table != "" {
+			_, err = conn.ExecContext(ctx, "CREATE TEMP TABLE IF NOT EXISTS "+QuoteIdentifier(id)+" AS "+table, args.values...)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
-	return "WITH " + strings.Join(sources, ",\n") + " ", args.values, nil
+	return held, nil
 }
 
-var figureTypes = map[pages.ValueType]string{
-	pages.ValueDate: "DATE", pages.ValueInteger: "BIGINT", pages.ValueDecimal: "DECIMAL(18,8)", pages.ValueText: "VARCHAR",
+// valueTypes are the types page SQL reads declared values and figures as. A decimal is wide, because DuckDB lets the
+// product of two narrow ones overflow at 100.
+var valueTypes = map[pages.ValueType]string{
+	pages.ValueDate: "DATE", pages.ValueInteger: "BIGINT", pages.ValueDecimal: "DECIMAL(38,8)", pages.ValueText: "VARCHAR",
 }
 
 // figureTable is exactly one row of typed figures, NULL where one is missing.
 func figureTable(row []pages.SQLFigure, args *filterArgs) string {
 	columns := make([]string, len(row))
 	for index, figure := range row {
-		columns[index] = "CAST(" + args.bind(reportArg(figure.Value)) + " AS " + figureTypes[figure.Type] + `) AS "` + figure.Name + `"`
+		columns[index] = "CAST(" + args.bind(reportArg(figure.Value)) + " AS " + valueTypes[figure.Type] + ") AS " + QuoteIdentifier(figure.Name)
 	}
 	return "SELECT " + strings.Join(columns, ", ")
 }
@@ -121,35 +112,16 @@ SELECT
 FROM classified LEFT JOIN tag_names USING (record_id)`
 }
 
-// cpiChoice reads the household's chosen index; without one the series matches nothing and cpi is empty.
-func (s *PageStore) cpiChoice(ctx context.Context, db sqlQueryer) (inflation.Choice, error) {
-	record, err := readHouseholdConfig(ctx, s.db, db, inflation.SectionName)
+// cpiTable is the household's chosen index; without one the series matches nothing and the table is empty.
+func (s *PageStore) cpiTable(ctx context.Context, conn sqlQueryer, args *filterArgs) (string, error) {
+	record, err := readHouseholdConfig(ctx, s.db, conn, inflation.SectionName)
 	if err != nil {
-		return inflation.Choice{}, err
+		return "", err
 	}
 	choice, err := inflation.ParseChoice(record.Value)
 	if err != nil {
-		return inflation.Choice{}, fmt.Errorf("read %s: %w", inflation.SectionName, err)
+		return "", fmt.Errorf("read %s: %w", inflation.SectionName, err)
 	}
-	return choice, nil
+	return "WITH " + inflationIndexCTE(s.db, args.bind(choice.Source), args.bind(inflation.SeriesID(choice.Area))) + `
+SELECT month, CAST(index_value AS ` + valueTypes[pages.ValueDecimal] + `) AS index_value, kind FROM inflation_index`, nil
 }
-
-const quantileFraction = "quantile_cont takes a fraction from 0 to 1 with at most 8 decimals; round it with CAST(x AS DECIMAL(9,8))"
-
-// quantileMacros replace DuckDB's median and quantile_cont, which interpolate in floating point and truncate, for one
-// transaction: rolling it back drops them. Values and positions are integers scaled by 10^8, so the interpolation is
-// exact until its one half-even rounding, and a fraction that this scale would shift is an error.
-const quantileMacros = `
-CREATE TEMP MACRO _sorted(v) AS list_sort(list(CAST(CAST(v AS DECIMAL(18,8)) * 100000000::HUGEINT AS HUGEINT)) FILTER (WHERE v IS NOT NULL));
-CREATE TEMP MACRO _place(q, items) AS
-	CASE WHEN TRY_CAST(q AS DOUBLE) BETWEEN 0 AND 1 AND TRY_CAST(q AS DECIMAL(9,8)) = TRY_CAST(q AS DOUBLE) THEN CAST(CAST(q AS DECIMAL(9,8)) * 100000000 AS BIGINT) * (items - 1)
-	ELSE error('` + quantileFraction + `') END;
-CREATE TEMP MACRO _interpolate(items, place) AS
-	items[place // 100000000 + 1] * (100000000 - place % 100000000)
-	+ COALESCE(items[place // 100000000 + 2] * (place % 100000000), 0);
-CREATE TEMP MACRO _half_even(numerator) AS CAST((numerator // 100000000 + CASE
-	WHEN abs(numerator % 100000000) * 2 > 100000000
-		OR (abs(numerator % 100000000) * 2 = 100000000 AND abs(numerator // 100000000) % 2 = 1) THEN sign(numerator)
-	ELSE 0 END) * CAST(0.00000001 AS DECIMAL(9,8)) AS DECIMAL(18,8));
-CREATE TEMP MACRO quantile_cont(v, q) AS _half_even(_interpolate(_sorted(v), _place(q, len(_sorted(v)))));
-CREATE TEMP MACRO median(v) AS quantile_cont(v, 0.5);`

@@ -297,15 +297,9 @@ func TestPageSQLReadsFilterTables(t *testing.T) {
 			t.Errorf("%s = %q, want %q", tc.query, got, tc.want)
 		}
 	}
-	for _, tc := range []struct{ query, want string }{
-		{"SELECT $meals", "query: $meals is a table; read it by its name, meals"},
-		{"SELECT * FROM paths", "query: paths is not a table; read it as $paths"},
-		{"WITH meals AS (SELECT 1) SELECT * FROM meals", "query: CTE meals has the name of a page variable; rename the CTE"},
-	} {
-		response := previewVariables(t, l.client, variables, tc.query)
-		requireRequestError(t, tc.query, response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", tc.want)
-	}
-	response := previewVariables(t, l.client, variables, "SELECT 1", "meals=1")
+	response := previewVariables(t, l.client, variables, "SELECT $meals")
+	requireRequestError(t, "filter as a value", response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", `query: \"$meals\" is not a value or list of the page`)
+	response = previewVariables(t, l.client, variables, "SELECT 1", "meals=1")
 	requireRequestError(t, "filter input", response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", `input: \"meals\" is not a value variable`)
 }
 

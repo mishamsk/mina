@@ -4,19 +4,19 @@ A page declares named variables once, and its filter variables and SQL read them
 
 ## Variables
 
-- A page definition may hold `variables`, a non-empty array. Every variable has an `id`, a `kind` and a `label` for people.
-- An id matches `^[a-z][a-z0-9_]*$` and is unique on the page. `today`, `records`, `cpi` and the names of the accounting tables SQL reads are reserved.
+- A page definition may hold `variables`, an array. Every variable has an `id`, a `kind` and a `label` for people.
+- An id matches `^[a-z][a-z0-9_]*$` and is unique on the page. `today`, `records` and `cpi` are reserved.
 
 | `kind` | Fields | Example |
 | --- | --- | --- |
 | `value` | `type` (`date`, `integer`, `decimal` or `text`) and `value` | `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}` |
 | `list` | `type` (`text` or `integer`) and `values`, which may be empty | `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}` |
-| `query` | `sql`, and either `columns` (each figure's name and type) or `list` (`text` or `integer`) | `{"id":"dates","kind":"query","label":"Report dates","columns":{"year_start":"date"},"sql":"SELECT CAST(date_trunc('year', $as_of) AS DATE) AS year_start"}` |
+| `query` | `sql`, and either `columns` (each figure's name and type) or `list` (`text` or `integer`) | `{"id":"dates","kind":"query","label":"Report dates","columns":{"year_start":"date"},"sql":"SELECT date_trunc('year', $as_of) AS year_start"}` |
 | `filter` | `expression` in the [filter language](transaction-filter-dsl.md) and optional `over`: `transactions` (the default) or `records` | `{"id":"home","kind":"filter","label":"Home","over":"records","expression":"category:$(housing) and initiated<=$(as_of)"}` |
 
 - A date is `"YYYY-MM-DD"`, a decimal is a string within `DECIMAL(18,8)` and an integer is a JSON number within 64 bits.
 - `today` is built in and never declared: the server's date, fixed once for a whole read.
-- A query is one read-only `SELECT` like a widget's. With `columns` it returns at most one row of exactly those columns and types, in any order. With `list` it returns one column of that type without NULL.
+- A query is one read-only `SELECT` like a widget's. With `columns` it returns at most one row of exactly those columns and types, in any order; a whole number serves as a decimal. With `list` it returns one column of that type, whose NULLs are left out.
 - A filter may read values, lists, query results and `$(today)`, never another filter.
 
 ## One Name, Two Spellings
@@ -25,7 +25,6 @@ A page declares named variables once, and its filter variables and SQL read them
 | --- | --- | --- |
 | in a filter | `$(name)` as the whole value | `category:$(housing) and initiated<=$(today)` |
 | in SQL, a value or a list | `$name` | `date <= $as_of AND list_contains($housing, category)` |
-| in SQL, a decimal value | `CAST($name AS DECIMAL(18,8))` | `amount_usd > CAST($rate AS DECIMAL(18,8)) * 100` |
 | in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
 | in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
@@ -35,28 +34,28 @@ A page declares named variables once, and its filter variables and SQL read them
 
 ## Names in Page SQL
 
-Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserved tables](#reserved-tables). Values reach it as bound parameters, never as SQL text.
+Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and `api_audit_entry` included, with a table written `account` or `mina.account`. Mina adds the page's names and its own [reserved tables](#reserved-tables). Values reach the query as bound parameters, never as SQL text.
 
 | To read | Write | Type |
 | --- | --- | --- |
 | the server's date | `$today` | `DATE` |
-| a date, integer or text value | `$as_of` | `DATE`, `BIGINT` or `VARCHAR` |
-| a decimal value | `CAST($rate AS DECIMAL(18,8))` | `DECIMAL(18,8)` |
+| a date, integer, decimal or text value | `$as_of` | `DATE`, `BIGINT`, `DECIMAL(38,8)` or `VARCHAR` |
 | whether a list holds something | `list_contains($housing, c.fqn)` | `BOOLEAN` |
 | a list as rows | `FROM unnest($housing) AS t(path)` | `VARCHAR` or `BIGINT` |
 | a query's figures | `FROM dates` | a table of exactly one row, one typed column per figure |
 | a filter over transactions | `FROM trips` | a table of `transaction_id` |
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
-- A decimal is refused outside exactly that cast.
-- A product of two `DECIMAL(18,8)` values, such as an amount, a cast decimal or `cpi.index_value`, fails once it reaches 100. Widen one of them and cast the product back: `CAST(net_spend * CAST(CAST($rate AS DECIMAL(18,8)) AS DECIMAL(38,8)) AS DECIMAL(18,8))`.
-- The same holds for a record's spending in the prices of another month, with `base` a second join of `cpi`: `CAST(net_spend * CAST(base.index_value AS DECIMAL(38,8)) / cpi.index_value AS DECIMAL(18,8))`.
-- Names are case-sensitive in `$name`. Positional parameters, unknown names, and fields or elements of a name are refused.
-- A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
-- A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
-- `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
-- An unnested empty list has no element type, which some functions refuse: cast its column, as in `starts_with(category || ':', CAST(path AS VARCHAR) || ':')`.
+- A page name hides an accounting table of the same name, and a `WITH` name hides both. `mina.account` always reads the accounting table.
+- `$name` is case-sensitive. A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - `$today` is the page's date. `current_date` is the database's own clock.
+- DuckDB fails a product of two stored amounts or rates once it reaches 100. Widen one: `amount * CAST(rate AS DECIMAL(38,8))`. Values, figures and `cpi.index_value` are wide already, so a record's spending in the prices of another month is `net_spend * base.index_value / cpi.index_value`, with `base` a second join of `cpi`.
+
+## Functions and Results
+
+- Any DuckDB function works, `median(x)` and `quantile_cont(x, q)` among them, except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. `FROM` takes no file, web address or other database either.
+- Results show at most 8 decimals, rounded. A number that does not fit `DECIMAL(18,8)`, or 64 bits when whole, fails the query.
+- A timestamp without a zone, as `date_trunc` returns, shows as a date when no row has a time of day. A type without its own display, such as a list, shows as text.
 
 ## Filter Tables
 
@@ -81,17 +80,10 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 
 - `account`, `category` and `tags` are FQNs and `member` is a name. `tags` and `tag_ids` are lists in the same order: `list_contains(tags, 'Trips:Coast')`.
 
-## Functions
-
-- The refusal of a query names the function page SQL does not take. `string_agg`, `greatest`, `least` and `date_diff` are among those it takes.
-- `median(x)` and `quantile_cont(x, q)` are exact for amounts: they interpolate between the two neighbouring values and round half-even once to 8 decimals. NULLs are ignored and no rows give NULL. They are plain aggregates without `OVER`, `FILTER`, `DISTINCT` or `ORDER BY`.
-- The fraction `q` runs from 0 to 1 with at most 8 decimals, and any other is refused rather than shifted. For a third write `CAST(1.0 / 3 AS DECIMAL(9,8))`, which asks for 0.33333333.
-- `avg` and `/` compute in floating point: cast their result to `DECIMAL(18,8)`.
-
 ## Dependency Order
 
 - Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter is never run alone: it is part of each query that reads it.
-- A save refuses an unknown name, a name of the wrong kind, a name of the wrong type in a filter and a variable that needs itself. In SQL the wrong kind is a table read as `$name`, a value or list read as a table, or one value where `unnest` or `list_contains` needs a list. What a query returns, and most type errors in SQL, show only when it runs.
+- A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 
 | A variable is | When | Then |
 | --- | --- | --- |
@@ -105,7 +97,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 
 - A read is one SQL widget with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
-- An unknown id, a variable of another kind, a repeated id or a value of the wrong type is an invalid request that starts `input:`.
+- An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
 - The browser reads a SQL widget again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.

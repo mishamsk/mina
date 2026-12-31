@@ -2,7 +2,6 @@ package runtime_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -55,33 +54,8 @@ func requireSQLRefusal(t *testing.T, client *apptest.Client, query string, want 
 	}
 }
 
-func TestSQLCheckAdmitsEachFunction(t *testing.T) {
-	client := newSharedClient(t)
-	for _, tc := range []struct{ query, want string }{
-		{"SELECT 7 + 2, 7 - 2, 7 * 2, CAST(7 / 2 AS DECIMAL(18,8)), 7 // 2, 7 % 2, -7", "9 5 14 3.50000000 3 1 -7"},
-		{"SELECT 'a' || 'b', lower('Ab'), upper('Ab'), trim(' ab '), trim(BOTH 'x' FROM 'xabx'), length('abc')", "ab ab AB ab ab 3"},
-		{"SELECT substr('abcd', 2, 2), starts_with('abc', 'ab'), split_part('a:b:c', ':', 2)", "bc true b"},
-		{"SELECT 'ab' LIKE 'a%', 'ab' NOT LIKE 'a%', 'AB' ILIKE 'a%', 'AB' NOT ILIKE 'a%'", "true false true false"},
-		{"SELECT 'a_b' LIKE 'a!_b' ESCAPE '!', 'A_b' ILIKE 'a!_b' ESCAPE '!'", "true true"},
-		{"SELECT coalesce(NULL, 2), nullif(2, 2)", "2 NULL"},
-		{"SELECT abs(-2), round(2.345, 2), trunc(2.9)", "2 2.35000000 2.00000000"},
-		{"SELECT current_date = current_date", "true"},
-		{"SELECT CAST(date_trunc('year', DATE '2026-05-31') AS DATE), date_part('month', DATE '2026-05-31'), extract(day FROM DATE '2026-05-31')", "2026-01-01 5 31"},
-		{"SELECT year(DATE '2026-05-31'), month(DATE '2026-05-31'), day(DATE '2026-05-31'), strftime(DATE '2026-05-31', '%Y-%m')", "2026 5 31 2026-05"},
-		{"SELECT CAST(DATE '2026-01-31' + to_years(1) + to_quarters(1) + to_months(1) + to_weeks(1) + to_days(1) AS DATE)", "2027-06-07"},
-		{"SELECT CAST(DATE '2026-01-31' + to_hours(1) + to_minutes(60) + to_seconds(3600) + to_milliseconds(1000) + to_microseconds(1000000) AS DATE)", "2026-01-31"},
-		{"SELECT count(*), count(x), sum(x), CAST(avg(x) AS DECIMAL(18,8)), min(x), max(x) FROM (SELECT nullif(i, 0) AS x FROM range(3) r(i))", "3 2 3 1.50000000 1 2"},
-		{"SELECT x, row_number() OVER w, rank() OVER w, dense_rank() OVER w, lag(x) OVER w, lead(x) OVER w FROM (SELECT 1 AS x UNION ALL SELECT 1 UNION ALL SELECT 3) WINDOW w AS (ORDER BY x) ORDER BY 1, 2", "1 1 1 1 NULL 1 / 1 2 1 1 1 3 / 3 3 3 2 1 NULL"},
-		{"SELECT list_contains(tag_ids, 1) FROM journal_record", ""},
-		{"SELECT x FROM range(3) t(x) ORDER BY x", "0 / 1 / 2"},
-		{"SELECT CAST(d AS DATE) FROM generate_series(DATE '2026-01-31', DATE '2026-03-01', INTERVAL 1 MONTH) t(d) ORDER BY d", "2026-01-31 / 2026-02-28"},
-		{"SELECT count(*) FROM journal_record, unnest(tag_ids) t(tag_id)", "0"},
-	} {
-		requireSQLRows(t, client, tc.query, tc.want)
-	}
-}
-
-func TestSQLCheckAdmitsEachConstruct(t *testing.T) {
+// DuckDB writes a checked query out again before it runs, so each construct must come through unchanged.
+func TestPageSQLRunsEachConstruct(t *testing.T) {
 	client := newSharedClient(t)
 	client.Scenario().Category("Food:Groceries")
 	client.Scenario().Category("Food:Restaurants")
@@ -115,108 +89,79 @@ func TestSQLCheckAdmitsEachConstruct(t *testing.T) {
 	} {
 		requireSQLRows(t, client, tc.query, tc.want)
 	}
-	// Every accounting table is readable by its bare name.
-	for _, table := range strings.Fields(`account category tag member "transaction" journal_record record_link budget credit_limit_history exchange_rate inflation_index_observation transaction_template transaction_template_record recurring_definition recurring_definition_record`) {
-		requireSQLRows(t, client, fmt.Sprintf("SELECT count(*) >= 0 FROM %s", table), "true")
+}
+
+func TestPageSQLReadsTheWholeSchema(t *testing.T) {
+	client := newSharedClient(t)
+	client.Scenario().Category("Food:Groceries")
+	for _, tc := range []struct{ query, want string }{
+		{"SELECT json_extract_string(value, '$.currency') FROM household_config WHERE section = 'missing'", ""},
+		{"SELECT operation_id, count(*) FROM api_audit_entry WHERE regexp_matches(operation_id, '^create') GROUP BY ALL", "createCategory 1"},
+		{"SELECT mina.category.fqn, economic_intent = 'EXPENSE'::mina.category_economic_intent FROM mina.category", "Food:Groceries true"},
+		{"WITH category AS (SELECT 'Mine' AS fqn) SELECT m.fqn, c.fqn FROM mina.category m, category c", "Food:Groceries Mine"},
+		{"SELECT count(*) FROM (DESCRIBE page)", "2"},
+	} {
+		requireSQLRows(t, client, tc.query, tc.want)
 	}
 }
 
-func TestSQLCheckScopesCTEs(t *testing.T) {
+func TestPageSQLShowsEveryResultType(t *testing.T) {
+	client := newSharedClient(t)
+	for _, tc := range []struct{ query, types, want string }{
+		{"SELECT 2 / 3, avg(x), quantile_cont(x, 1.0 / 3), sum(x) * 0.123456789, sum(x) FROM range(1, 5) t(x)", "decimal decimal decimal decimal integer", "0.66666667 2.50000000 2.00000000 1.23456789 10"},
+		{"SELECT date_trunc('month', DATE '2026-05-31'), DATE '2026-05-31' + INTERVAL 1 DAY, DATE '2026-05-31' + INTERVAL 90 MINUTE", "date date text", "2026-05-01 2026-06-01 2026-05-31 01:30:00"},
+		{"SELECT ['Rent', 'Power'], '{\"b\": 1}'::JSON, INTERVAL 1 MONTH, 7::UTINYINT", "text text text integer", `[Rent, Power] {"b": 1} 1 month 7`},
+	} {
+		response := previewSQL(t, client, tc.query)
+		requireClientResponse(t, tc.query, nil, response.StatusCode(), http.StatusOK, response.Body)
+		types := make([]string, len(response.JSON200.Columns))
+		for index, column := range response.JSON200.Columns {
+			types[index] = string(column.Type)
+		}
+		if got := sqlRows(response.JSON200.Rows); got != tc.want || strings.Join(types, " ") != tc.types {
+			t.Errorf("%s = %q of types %v, want %q of %s", tc.query, got, types, tc.want, tc.types)
+		}
+	}
+}
+
+func TestPageSQLScopesCTEs(t *testing.T) {
 	client := newSharedClient(t)
 	client.Scenario().Category("Food:Groceries")
 	for _, tc := range []struct{ query, want string }{
 		{"WITH a AS (SELECT 1 AS x), b AS (SELECT x + 1 AS x FROM a) SELECT a.x, b.x FROM a, b", "1 2"},
 		{"WITH a AS (SELECT 1 AS x) SELECT (WITH a AS (SELECT 2 AS x) SELECT x FROM a), x FROM a", "2 1"},
-		{"WITH Totals AS (SELECT 3 AS x) SELECT x FROM totals", "3"},
-		{"SELECT x FROM (WITH a AS (SELECT 4 AS x) SELECT x FROM a)", "4"},
-		{"WITH a(renamed) AS (SELECT 5) SELECT renamed FROM a", "5"},
-		{"WITH a AS MATERIALIZED (SELECT 6 AS x) SELECT x FROM a", "6"},
-		// A CTE may take an accounting table's name and still read that table in its own body.
-		{"WITH category AS (SELECT 'Mine' AS fqn) SELECT fqn FROM category", "Mine"},
+		{"WITH RECURSIVE a AS (SELECT 1 AS x UNION ALL SELECT x + 1 FROM a WHERE x < 3) SELECT x FROM a", "1 / 2 / 3"},
 		{"WITH category AS (SELECT fqn || '!' AS fqn FROM category) SELECT fqn FROM category", "Food:Groceries!"},
 		{"SELECT fqn, (WITH category AS (SELECT 7 AS x) SELECT x FROM category) FROM category", "Food:Groceries 7"},
+		{"WITH Records AS (SELECT 1 AS n) SELECT n, (WITH records AS (SELECT 2 AS n) SELECT n FROM records) FROM records", "1 2"},
+		{"WITH cpi AS (SELECT count(*) AS n FROM cpi) SELECT n FROM cpi", "0"},
 	} {
 		requireSQLRows(t, client, tc.query, tc.want)
 	}
-	for _, tc := range []struct{ query, want string }{
-		{"SELECT * FROM (WITH a AS (SELECT 1) SELECT * FROM a), a", "unsupported source a"},
-		{"WITH b AS (SELECT * FROM a), a AS (SELECT 1) SELECT * FROM b", "unsupported source a"},
-		{"WITH a AS (SELECT * FROM page) SELECT 1", "unsupported source page"},
-		{"WITH a AS (SELECT version()) SELECT 1", "unsupported function version"},
-		{"WITH a AS (SELECT * FROM read_csv('file.csv')) SELECT 1", "unsupported table function read_csv"},
-		{"SELECT (WITH a AS (SELECT * FROM page) SELECT 1)", "unsupported source page"},
-		{"WITH RECURSIVE a AS (SELECT 1 AS x UNION ALL SELECT x + 1 FROM a WHERE x < 3) SELECT x FROM a", "unsupported"},
-	} {
-		requireSQLRefusal(t, client, tc.query, tc.want)
-	}
 }
 
-func TestSQLCheckRefusals(t *testing.T) {
+func TestPageSQLRefusals(t *testing.T) {
 	client := newSharedClient(t)
 	for _, tc := range []struct{ query, want string }{
-		// Statements.
 		{"DELETE FROM category", "expected one SELECT statement"},
-		{"INSERT INTO tag (fqn) VALUES ('Mine')", "expected one SELECT statement"},
-		{"CREATE TABLE mine AS SELECT 1", "expected one SELECT statement"},
 		{"ATTACH 'other.duckdb'", "expected one SELECT statement"},
-		{"SET threads = 1", "expected one SELECT statement"},
 		{"SELECT 1; SELECT 2", "expected one SELECT statement"},
-		{"SELECT 1;;", "query"},
-		{"SELECT 1; -- note", "final semicolon"},
 		{"SELECT 1 FROM", "syntax error at position"},
-		{"SELECT 1) UNION ALL (SELECT 2", "query"},
 		{"SELECT 1e400", "overflow"},
-		// Sources.
-		{"SELECT * FROM page", "unsupported source page"},
-		{"SELECT * FROM api_audit_entry", "unsupported source api_audit_entry"},
-		{"SELECT * FROM information_schema.tables", "unsupported source tables"},
-		{"SELECT * FROM main.account", "unsupported source account"},
-		{"SELECT * FROM 'file.csv'", "unsupported source"},
-		{"SELECT * FROM account AT (VERSION => 1)", "unsupported"},
-		// Functions.
-		{"SELECT version()", "unsupported function version"},
-		{"SELECT random()", "unsupported function random"},
-		{"SELECT nextval('mine')", "unsupported function nextval"},
-		{"SELECT main.lower('A')", "unsupported qualified function lower"},
-		{"SELECT regexp_matches('a', 'a')", "unsupported function regexp_matches"},
-		{"SELECT sum(getenv('HOME')::INTEGER)", "unsupported function getenv"},
-		{"SELECT * FROM read_csv('file.csv')", "unsupported table function read_csv"},
-		{"SELECT * FROM duckdb_settings()", "unsupported table function duckdb_settings"},
-		{"SELECT * FROM range(current_setting('threads')::INTEGER)", "unsupported function current_setting"},
-		{"SELECT range(3)", "unsupported function range"},
-		{"SELECT first_value(x) OVER (ORDER BY x) FROM range(3) t(x)", "unsupported"},
-		{"SELECT * FROM lower('A')", "unsupported table function lower"},
-		// Session state.
-		{"SELECT current_user", "unsupported"},
-		{"SELECT current_timestamp", "unsupported"},
-		{"SELECT current_schema", "unsupported"},
-		// Parameters.
-		{"SELECT ?", "query"},
-		{"SELECT $1", "query"},
-		{"SELECT $missing", "query"},
-		{"SELECT * FROM range($missing)", "query"},
-		{"WITH unused AS (SELECT $missing) SELECT 1", "query"},
-		{"SELECT ?, $missing", "query"},
-		// Constructs.
-		{"SELECT * FROM account USING SAMPLE 1", "unsupported SELECT modifier"},
-		{"SELECT x FROM range(3) t(x) QUALIFY row_number() OVER () = 1", "unsupported SELECT modifier"},
-		{"SELECT COLUMNS(*) FROM account", "unsupported SELECT modifier"},
-		{"SELECT [1, 2]", "unsupported"},
-		{"SELECT {'a': 1}", "unsupported"},
-		{"SELECT x -> x + 1", "unsupported"},
-		{"SELECT tag_ids[1] FROM journal_record", "unsupported"},
-		{"SELECT '{}'::JSON", "unsupported cast"},
-		{"SELECT 'a'::BLOB", "unsupported cast"},
-		{"SELECT CAST([1] AS INTEGER[])", "unsupported"},
-		{"SELECT * FROM (PIVOT account ON account_type USING count(*))", "expected one SELECT statement"},
-		{"SELECT x FROM (VALUES (1), (2)) t(x)", "unsupported SQL construct EXPRESSION_LIST"},
-		{"SELECT fqn FROM category ORDER BY ALL", "unsupported SELECT modifier"},
-		// Results.
-		{"SELECT 1.0 / 2", "column 1 has unsupported type"},
-		{"SELECT 1, tag_ids FROM journal_record", "column 2 has unsupported type"},
-		{"SELECT 9223372036854775808::HUGEINT", "column 1 is outside the supported range"},
+		{"SELECT * FROM 'file.csv'", "never files"},
+		{"SELECT * FROM (SUMMARIZE file.csv)", "never files"},
+		{"SELECT * FROM other.main.account", "never files"},
+		{"SELECT * FROM pg_settings", "never files, settings"},
+		{"WITH a AS (SELECT * FROM read_csv('file.csv')) SELECT 1", "function read_csv is not available"},
+		{"SELECT * FROM query('SELECT 1')", "function query is not available"},
+		{"SELECT * FROM histogram('file.csv', a)", "function histogram_values is not available"},
+		{"SELECT nextval('primary_key_gen_seq')", "query"},
+		{"SELECT $missing", `"$missing" is not a value or list of the page`},
+		{"SELECT ?", `"$1" is not a value or list of the page`},
+		{"SELECT 9223372036854775808::HUGEINT", "query"},
 		{"SELECT nothing FROM account", "Check column nothing"},
-		{"SELECT CAST('x' AS INTEGER)", "query"},
+		{"SELECT date_format(created_at) FROM account", "DuckDB has no function date_format"},
+		{"SELECT * FROM transactions", "Check table transactions"},
 	} {
 		requireSQLRefusal(t, client, tc.query, tc.want)
 	}

@@ -4,28 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
-// filterArgs collects the values a compiled filter binds: by position in Mina's own statements, by name in page SQL,
-// which DuckDB does not let a statement mix.
-type filterArgs struct {
-	named  bool
-	values []any
-}
+// filterArgs collects the values a compiled filter binds by position.
+type filterArgs struct{ values []any }
 
 func (a *filterArgs) bind(value any) string {
-	if !a.named {
-		a.values = append(a.values, value)
-		return "?"
-	}
-	name := fmt.Sprintf("%s%d", ownArg, len(a.values)+1)
-	a.values = append(a.values, sql.Named(name, value))
-	return "$" + name
+	a.values = append(a.values, value)
+	return "?"
 }
 
 // filterCompiler turns a resolved filter expression into a condition that is never NULL. Over transactions the
