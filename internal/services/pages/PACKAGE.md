@@ -15,12 +15,12 @@
 - Live text is parsed here and in the browser by the same braces. The service checks each figure's name and format on save and never formats a value.
 - A big number's measure runs after its names are worked out, in the same snapshot. The store adds up; this package moves the window for a comparison and works out the change.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
-- The browser alone renders a figure. The service checks a format's name on save, and its type then for live text and on a read for a SQL widget, once the query's columns are known.
-- `arrange` is the one step between a query's rows and its display. It checks the shape and works out every total and share, so the browser computes none.
+- The browser alone renders a figure, and ignores a format that does not take its type. The service checks a format's name on save, and on a read that the query returned its column.
+- `arrange` is the one step between a query's rows and its display. It checks the shape, puts a trend over dates in their order and works out every total and share, so the browser computes none.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.
-- A `group` widget holds only its columns' shares; `markdown`, `sql` and `stat` widgets name it in `group`. Every named group exists and every group is named.
+- A `group` widget holds only its columns' shares; `markdown`, `sql` and `stat` widgets name it in `group`. Every named group exists.
 - Profiles give the shell each readable page's scope, editor and URL inputs. The page scope wins over a widget reading the same URL key. The shell checks a prepared write's profile before storage.
 - A rejected stored document, including an override, is absent from both catalogs and counts as missing for shell references. Reading it directly returns a server error with the decoder diagnostic. Full validation reports the row. Default views, replacement and deletion remain available.
 - The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.

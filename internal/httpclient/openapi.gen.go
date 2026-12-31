@@ -4349,7 +4349,7 @@ type FlowSelector struct {
 	Id  *int64 `json:"id,omitempty"`
 }
 
-// GroupPageWidget One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+// GroupPageWidget One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
 type GroupPageWidget struct {
 	Config GroupWidgetConfig `json:"config"`
 
@@ -4386,7 +4386,7 @@ type GroupStateListResponse struct {
 // GroupWidgetConfig defines model for GroupWidgetConfig.
 type GroupWidgetConfig struct {
 	// Split How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
-	Split *[]int64 `json:"split,omitempty"`
+	Split *[]float64 `json:"split,omitempty"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -4734,7 +4734,7 @@ type InputPageWidgetKind string
 
 // InputWidgetConfig Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.
 type InputWidgetConfig struct {
-	// Choices Offers these values instead of a field, written as the variable's `value` is and holding that value. Up to four are buttons and more are a select.
+	// Choices Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
 	Choices *[]InputWidgetConfig_Choices_Item `json:"choices,omitempty"`
 
 	// Variable The ID of the `value` variable it sets. A text variable needs `choices`.
@@ -4819,7 +4819,7 @@ type JournalRecordSearchResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
-// LiveText Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+// LiveText Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 type LiveText = string
 
 // LoginRequest defines model for LoginRequest.
@@ -5706,12 +5706,12 @@ type SQLPageWidget struct {
 // SQLPageWidgetKind defines model for SQLPageWidget.Kind.
 type SQLPageWidgetKind string
 
-// SQLWidgetChart How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+// SQLWidgetChart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
 type SQLWidgetChart struct {
-	// Light Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
+	// Light Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
 	Light *[]string `json:"light,omitempty"`
 
-	// Lines One or two series drawn as lines, such as a forecast or a target.
+	// Lines Up to two series drawn as lines, such as a forecast or a target.
 	Lines *[]string `json:"lines,omitempty"`
 
 	// Name The column that names a mark in its tooltip.
@@ -5723,7 +5723,7 @@ type SQLWidgetChart struct {
 	// Series The column that gives a mark its color and shape and names them in the legend.
 	Series *string `json:"series,omitempty"`
 
-	// Shares Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+	// Shares Stacks a row's series into one bar of shares of 100%, without negative values. A single sideways bar of shares draws as a strip whose legend carries the amounts.
 	Shares *bool `json:"shares,omitempty"`
 
 	// Size The numeric column that scales a mark's area.
@@ -5765,34 +5765,34 @@ type SQLWidgetColumnType string
 
 // SQLWidgetConfig defines model for SQLWidgetConfig.
 type SQLWidgetConfig struct {
-	// Chart How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+	// Chart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+	// Display Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
 	Display SQLWidgetDisplay `json:"display"`
 
-	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
 	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
 	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+// SQLWidgetDisplay Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
 type SQLWidgetDisplay string
 
-// SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+// SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
 type SQLWidgetFormats map[string]FigureFormat
 
 // SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
 type SQLWidgetPreview struct {
-	// Chart How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+	// Chart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
 	Chart *SQLWidgetChart `json:"chart,omitempty"`
 
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+	// Display Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
 	Display SQLWidgetDisplay `json:"display"`
 
-	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
 	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
 	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
@@ -5922,9 +5922,9 @@ type ShellRevision struct {
 // Source defines model for Source.
 type Source string
 
-// StatPageWidget A big number, one value under its label with up to three caption lines.
+// StatPageWidget A big number, one value under its label with caption lines.
 type StatPageWidget struct {
-	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
+	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
 	Config StatWidgetConfig `json:"config"`
 
 	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
@@ -5947,7 +5947,7 @@ type StatPageWidget struct {
 // StatPageWidgetKind defines model for StatPageWidget.Kind.
 type StatPageWidgetKind string
 
-// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
+// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
 type StatWidgetConfig struct {
 	// Align Left when omitted. Centered, the value always sits above its details.
 	Align    *StatWidgetConfigAlign `json:"align,omitempty"`
@@ -5962,7 +5962,7 @@ type StatWidgetConfig struct {
 	// From The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
 	From *string `json:"from,omitempty"`
 
-	// Label Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	// Label Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 	Label LiveText `json:"label"`
 
 	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
@@ -5971,7 +5971,7 @@ type StatWidgetConfig struct {
 	// To The last initiated date of the window, written as `from` is.
 	To *string `json:"to,omitempty"`
 
-	// Value Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	// Value Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 	Value *LiveText `json:"value,omitempty"`
 }
 

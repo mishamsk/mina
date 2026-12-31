@@ -111,11 +111,10 @@ func TestWidgetFiguresNameTheFilterThatFailed(t *testing.T) {
 
 func TestLiveTextIsRejectedByField(t *testing.T) {
 	client := newSharedClient(t)
-	const variables = `{"id":"n","kind":"value","label":"N","type":"integer","value":1},{"id":"word","kind":"value","label":"Word","type":"text","value":"x"},
-		{"id":"day","kind":"value","label":"Day","type":"date","value":"2026-01-01"},{"id":"texts","kind":"list","label":"Texts","type":"text","values":[]},
+	const variables = `{"id":"n","kind":"value","label":"N","type":"integer","value":1},
+		{"id":"texts","kind":"list","label":"Texts","type":"text","values":[]},
 		{"id":"spend","kind":"filter","label":"Spend","expression":"class:spend"},
 		{"id":"sums","kind":"query","label":"Sums","columns":{"total":"decimal"},"sql":"SELECT CAST(1 AS DECIMAL(18,8)) AS total"}`
-	const numbers = "takes the format usd, usd_compact, usd_compact_signed, pct, pct_signed or number, not "
 	var rejections []rejection
 	for _, tc := range []struct{ text, want string }{
 		{"{{missing}}", "names {{missing}}, which is not a variable of the page"},
@@ -123,10 +122,7 @@ func TestLiveTextIsRejectedByField(t *testing.T) {
 		{"{{spend}}", "names {{spend}}, a list or a filter, where one value goes"},
 		{"{{sums}}", "names {{sums}}, which holds figures, so write one as {{sums.total}}"},
 		{"{{sums.net}}", "names {{sums.net}}, and sums has no figure net"},
-		{"{{n | money}}", "figure {{n}}: integer " + numbers + `"money"`},
-		{"{{sums.total | month}}", "figure {{sums.total}}: decimal " + numbers + `"month"`},
-		{"{{day | usd}}", `figure {{day}}: date takes the format date, month or month_name, not "usd"`},
-		{"{{word | number}}", "figure {{word}}: text takes no format"},
+		{"{{n | money}}", "figure {{n}}: the format must be usd, usd_compact"},
 		{"{{n}} and {{n", "every {{ starts a figure, written {{name}} or {{name | format}}"},
 		{"{{ }}", "every {{ starts a figure"},
 		{"{{n|}}", "every {{ starts a figure"},
@@ -135,11 +131,9 @@ func TestLiveTextIsRejectedByField(t *testing.T) {
 	}
 	for _, tc := range []struct{ config, want string }{
 		{`{"value":"{{n}}"}`, "widgets[0].config.label: is required"},
-		{`{"label":"N"}`, "widgets[0].config.value: give either value or measure"},
+		{`{"label":"N"}`, "widgets[0].config.value: is required"},
 		{`{"label":"{{gone}}","value":"{{n}}"}`, "widgets[0].config.label: names {{gone}}"},
-		{`{"label":"N","value":" "}`, "widgets[0].config.value: must be nonblank plain text"},
 		{`{"label":"N","value":"{{n}}","captions":["fine","{{gone}}"]}`, "widgets[0].config.captions[1]: names {{gone}}"},
-		{`{"label":"N","value":"{{n}}","captions":["1","2","3","4"]}`, "widgets[0].config.captions: must hold one to 3 lines"},
 		{`{"label":"N","value":"{{n}}","align":"right"}`, "widgets[0].config.align: must be left or center"},
 	} {
 		rejections = append(rejections, rejection{name: tc.config, body: figuresPage(variables, `{"id":"big","kind":"stat","config":`+tc.config+`}`), fragment: tc.want})

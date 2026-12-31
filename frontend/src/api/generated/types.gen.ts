@@ -1961,7 +1961,7 @@ export type MarkdownWidgetConfig = {
 };
 
 /**
- * One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+ * One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
  */
 export type GroupPageWidget = {
     id: PageWidgetId;
@@ -1980,7 +1980,7 @@ export type GroupWidgetConfig = {
 };
 
 /**
- * A big number, one value under its label with up to three caption lines.
+ * A big number, one value under its label with caption lines.
  */
 export type StatPageWidget = {
     id: PageWidgetId;
@@ -1993,7 +1993,7 @@ export type StatPageWidget = {
 };
 
 /**
- * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
+ * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
  */
 export type StatWidgetConfig = {
     label: LiveText;
@@ -2043,7 +2043,7 @@ export type InputWidgetConfig = {
      */
     variable: string;
     /**
-     * Offers these values instead of a field, written as the variable's `value` is and holding that value. Up to four are buttons and more are a select.
+     * Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
      */
     choices?: Array<string | number>;
 };
@@ -2054,7 +2054,7 @@ export type InputWidgetConfig = {
 export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'amount';
 
 /**
- * Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+ * Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
  */
 export type LiveText = string;
 
@@ -2174,7 +2174,7 @@ export type SqlWidgetConfig = {
 };
 
 /**
- * How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+ * How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
  */
 export type SqlWidgetChart = {
     /**
@@ -2186,15 +2186,15 @@ export type SqlWidgetChart = {
      */
     stack?: boolean;
     /**
-     * Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+     * Stacks a row's series into one bar of shares of 100%, without negative values. A single sideways bar of shares draws as a strip whose legend carries the amounts.
      */
     shares?: boolean;
     /**
-     * Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
+     * Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
      */
     light?: Array<string>;
     /**
-     * One or two series drawn as lines, such as a forecast or a target.
+     * Up to two series drawn as lines, such as a forecast or a target.
      */
     lines?: Array<string>;
     /**
@@ -2220,7 +2220,7 @@ export type SqlWidgetChart = {
 };
 
 /**
- * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
  */
 export type SqlWidgetFormats = {
     [key: string]: FigureFormat;
@@ -2237,7 +2237,7 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+ * Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
  */
 export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter' | 'donut';
 
@@ -3575,7 +3575,7 @@ export type PageWidgetControlsWritable = PageWidgetId;
 export type PageWidgetGroupWritable = PageWidgetId;
 
 /**
- * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{"Recorded":"usd","Bought":"month"}`.
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
  */
 export type SqlWidgetFormatsWritable = {
     [key: string]: FigureFormat;

@@ -141,7 +141,14 @@ const MeasureBody = ({
 /** One value under its label, from a text or a measure. In a group's card it is a flat tile as tall as its row. */
 export const StatWidget = (widget: WidgetProps<StatWidgetConfig>) => {
   const { grouped = false } = useContext(WidgetSwitchesContext);
-  const { align, captions = [], compare, label, value } = widget.config;
+  const {
+    align,
+    captions = [],
+    compare,
+    label,
+    measure,
+    value = "",
+  } = widget.config;
   const centered = align === "center";
   const body = {
     captions: captions.map((caption, index) => (
@@ -163,7 +170,7 @@ export const StatWidget = (widget: WidgetProps<StatWidgetConfig>) => {
       <p className="text-muted-foreground font-mono text-xs/[1.4] font-semibold wrap-anywhere [&_.live-figure]:[font-size:inherit] [&_.live-figure]:[font-weight:inherit]">
         <LiveText text={label} />
       </p>
-      {value === undefined ? (
+      {measure ? (
         <MeasureBody {...body} comparing={compare !== undefined} />
       ) : (
         <Body

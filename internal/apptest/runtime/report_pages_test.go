@@ -98,12 +98,8 @@ func TestPageGroups(t *testing.T) {
 	requireRejections(t, client, "custom_groups", []rejection{
 		{name: "unknown group", body: with(`"group":"card"`, `"group":"cards"`), fragment: "widgets[0].group: must name a group on the page"},
 		{name: "not a group", body: with(`"group":"card"`, `"group":"note"`), fragment: "widgets[0].group: must name a group on the page"},
-		{name: "empty group", body: strings.ReplaceAll(definition, `"group":"card",`, ""), fragment: "widgets[1]: is a group no widget names"},
 		{name: "group in a group", body: with(`"title":"Travel"`, `"group":"card"`), fragment: "widgets[1].group: is not supported by group"},
 		{name: "kind without a flat form", body: with(`"kind":"markdown","group":"card","config":{"text":"Mostly flights."}`, `"kind":"balances","group":"card","config":{}`), fragment: "widgets[2].group: is not supported by balances"},
-		{name: "one column", body: with(`[1,3]`, `[1]`), fragment: "widgets[1].config.split: must hold two to four columns"},
-		{name: "five columns", body: with(`[1,3]`, `[1,1,1,1,1]`), fragment: "widgets[1].config.split: must hold two to four columns"},
-		{name: "no share", body: with(`[1,3]`, `[1,0]`), fragment: "widgets[1].config.split[1]: must be a positive integer"},
-		{name: "text share", body: with(`[1,3]`, `["1",3]`), fragment: "widgets[1].config.split[0]: must be a positive integer"},
+		{name: "text share", body: with(`[1,3]`, `["1",3]`), fragment: "widgets[1].config.split[0]: must be a number"},
 	})
 }

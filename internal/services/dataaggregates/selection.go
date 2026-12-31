@@ -82,8 +82,6 @@ func (r resolvedSelection) accountsOnly() bool {
 // pageFilter works out the filter variable a selection names, nil without one.
 func (s *Service) pageFilter(ctx context.Context, input SelectionInput) (*transactions.PageFilter, error) {
 	switch {
-	case input.Filter == "" && (input.Page.ID != "" || len(input.Page.Inputs) > 0):
-		return nil, fieldError("filter", "page_id and input need filter, the page's filter variable that narrows the report")
 	case input.Filter == "":
 		return nil, nil
 	case input.Page.ID == "":

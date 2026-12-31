@@ -35,8 +35,6 @@ func TestInputControls(t *testing.T) {
 		{`"variable":"today"`, `variable: "today" is not a variable of the page`},
 		{`"variable":"trip"`, "choices: is required for a text variable"},
 		{`"variable":"year","choices":["2026"]`, "choices[0]: must be an integer within 64 bits"},
-		{`"variable":"as_of","choices":["2026-05-31"]`, "choices: must hold the variable's own value"},
-		{`"variable":"rate","choices":["2.4","2.400"]`, "choices[1]: must be unique"},
 	} {
 		rejections = append(rejections, rejection{name: tc.config, body: figuresPage(variables, input(tc.config)), fragment: "widgets[0].config." + tc.want})
 	}

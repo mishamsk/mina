@@ -115,9 +115,6 @@ func TestTransactionListReadsAPageThroughItsVariables(t *testing.T) {
 		response := listThroughPage(t, l.client, tc.page, tc.filter, tc.inputs...)
 		requireRequestError(t, tc.filter, response.StatusCode(), response.Body, http.StatusBadRequest, "invalid_request", tc.want)
 	}
-	alone, err := l.client.REST().ListTransactionsWithResponse(t.Context(), &httpclient.ListTransactionsParams{Filter: ptrTo("class:spend"), Input: &[]string{"food=Food"}})
-	requireNoTransportError(t, "input alone", err)
-	requireRequestError(t, "input alone", alone.StatusCode(), alone.Body, http.StatusBadRequest, "invalid_request", "input needs page_id")
 }
 
 func TestPageListsNameFilters(t *testing.T) {

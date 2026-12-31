@@ -33,18 +33,25 @@ export const Donut = ({
   readonly config: SqlWidgetConfig;
   readonly result: SqlWidgetResult;
 }) => {
+  const names = columns[0] ?? { name: "", type: "text" };
   const title = columns[1]?.name ?? "";
   const format = seriesFormat(formats?.[title]);
   const slices = rows.map(([name, amount], index): Slice => {
     const share = chart?.shares?.[index]?.[0];
     // The server names the slice it folds the rest into.
-    const slot = name === "Other" ? neutralSlot : seriesSlot(index);
+    const folded = name === "Other";
+    const slot = folded ? neutralSlot : seriesSlot(index);
     return {
       amount: amount == null ? "—" : format.compact(Number(amount)),
       drawn: Number(amount ?? 0),
       exact: amount == null ? "—" : format.exact(amount),
       fill: slot.ink,
-      name: name ?? "—",
+      name:
+        name == null
+          ? "—"
+          : folded
+            ? name
+            : formatFigure(name, names.type, formats?.[names.name]),
       share: share == null ? "—" : formatFigure(share, "decimal", "pct"),
       slot,
     };

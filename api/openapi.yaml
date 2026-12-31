@@ -8554,7 +8554,7 @@ components:
     GroupPageWidget:
       type: object
       additionalProperties: false
-      description: One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. At least one does, and a group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+      description: One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
       required:
         - id
         - kind
@@ -8582,13 +8582,11 @@ components:
         split:
           type: array
           description: How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
-          minItems: 2
-          maxItems: 4
-          items: {type: integer, format: int64, minimum: 1}
+          items: {type: number, format: double}
     StatPageWidget:
       type: object
       additionalProperties: false
-      description: A big number, one value under its label with up to three caption lines.
+      description: A big number, one value under its label with caption lines.
       required:
         - id
         - kind
@@ -8614,7 +8612,7 @@ components:
     StatWidgetConfig:
       type: object
       additionalProperties: false
-      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.'
+      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.'
       required: [label]
       properties:
         label:
@@ -8639,8 +8637,6 @@ components:
           description: Compares with the same window a year earlier and the same filter.
         captions:
           type: array
-          minItems: 1
-          maxItems: 3
           items:
             $ref: "#/components/schemas/LiveText"
         align:
@@ -8683,8 +8679,7 @@ components:
           description: The ID of the `value` variable it sets. A text variable needs `choices`.
         choices:
           type: array
-          minItems: 1
-          description: Offers these values instead of a field, written as the variable's `value` is and holding that value. Up to four are buttons and more are a select.
+          description: Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
           items:
             oneOf:
               - type: string
@@ -8697,8 +8692,7 @@ components:
       description: "What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles."
     LiveText:
       type: string
-      minLength: 1
-      description: "Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it."
+      description: "Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it."
     WidgetFigures:
       type: object
       required: [today, today_ends_at, figures, failures]
@@ -8854,7 +8848,7 @@ components:
     SQLWidgetChart:
       type: object
       additionalProperties: false
-      description: 'How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.'
+      description: 'How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.'
       properties:
         orientation:
           type: string
@@ -8866,14 +8860,14 @@ components:
           description: Stacks a row's series into one bar that carries its total.
         shares:
           type: boolean
-          description: Draws each bar as shares of 100%, without negative values. Needs `stack`. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+          description: Stacks a row's series into one bar of shares of 100%, without negative values. A single sideways bar of shares draws as a strip whose legend carries the amounts.
         light:
           type: array
-          description: Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares. Never the first series.
+          description: Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
           items: {type: string}
         lines:
           type: array
-          description: One or two series drawn as lines, such as a forecast or a target.
+          description: Up to two series drawn as lines, such as a forecast or a target.
           items: {type: string}
         x:
           type: string
@@ -8892,7 +8886,7 @@ components:
           description: The column that names a mark in its tooltip.
     SQLWidgetFormats:
       type: object
-      description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column''s type. Example: `{"Recorded":"usd","Bought":"month"}`.'
+      description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.'
       additionalProperties:
         $ref: "#/components/schemas/FigureFormat"
     FigureFormat:
@@ -8911,7 +8905,7 @@ components:
         Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+      description: Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
       enum: [table, trend, bar, combo, scatter, donut]
       x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo, SQLDisplayScatter, SQLDisplayDonut]
     SQLWidgetPreview:

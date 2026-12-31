@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Format is how one figure reads. The browser renders it; the service only checks that it takes the figure's type.
+// Format is how one figure reads. The browser renders it, and ignores one that does not take the figure's type.
 type Format string
 
 // The formats of the API contract. A percent format takes a value already in percent.
@@ -22,28 +22,9 @@ const (
 	FormatMonthName        Format = "month_name"
 )
 
-var (
-	numberFormats = []Format{FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber}
-	dateFormats   = []Format{FormatDate, FormatMonth, FormatMonthName}
-	formats       = slices.Concat(numberFormats, dateFormats)
-)
-
-// check says why a figure of a type cannot read as the format, or nothing when it can.
-func (f Format) check(typ ValueType) error {
-	var taken []Format
-	switch typ {
-	case ValueInteger, ValueDecimal:
-		taken = numberFormats
-	case ValueDate:
-		taken = dateFormats
-	}
-	if slices.Contains(taken, f) {
-		return nil
-	}
-	if taken == nil {
-		return fmt.Errorf("%s takes no format", typ)
-	}
-	return fmt.Errorf("%s takes the format %s, not %q", typ, alternatives(taken), f)
+var formats = []Format{
+	FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber,
+	FormatDate, FormatMonth, FormatMonthName,
 }
 
 // decodeFormats reads the optional formats of a SQL widget's columns.
@@ -66,15 +47,11 @@ func decodeFormats(config object) (map[string]Format, error) {
 	return decoded, nil
 }
 
-// checkFormats refuses a format on a column the query did not return or whose type it does not take.
+// checkFormats refuses a format on a column the query did not return.
 func checkFormats(formats map[string]Format, columns []SQLColumn) error {
 	for _, name := range slices.Sorted(maps.Keys(formats)) {
-		index := slices.IndexFunc(columns, func(column SQLColumn) bool { return column.Name == name })
-		if index < 0 {
+		if !slices.ContainsFunc(columns, func(column SQLColumn) bool { return column.Name == name }) {
 			return invalid("formats", fmt.Sprintf("the query returned no column %q", name))
-		}
-		if err := formats[name].check(ValueType(columns[index].Type)); err != nil {
-			return invalid("formats", fmt.Sprintf("column %q: %s", name, err))
 		}
 	}
 	return nil

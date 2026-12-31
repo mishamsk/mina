@@ -92,7 +92,7 @@ const sum = (values: readonly number[]) =>
 /** The numeric columns in their order, those drawn as lines apart from the bars. */
 const chartSeries = (
   { chart, formats }: SqlWidgetConfig,
-  { columns }: SqlWidgetResult,
+  { columns, display }: SqlWidgetResult,
 ): { readonly lines: Series[]; readonly series: BarSeries[] } => {
   const lines: Series[] = [];
   const series: BarSeries[] = [];
@@ -105,7 +105,7 @@ const chartSeries = (
       key: `s${column}`,
       name,
     };
-    if (chart?.lines?.includes(name)) {
+    if (display === "combo" && chart?.lines?.includes(name)) {
       lines.push(one);
       return;
     }
@@ -122,7 +122,7 @@ const barModel = (
 ): BarModel => {
   const { lines, series } = chartSeries(config, result);
   const inOrder = [...series, ...lines].sort((a, b) => a.column - b.column);
-  const { format } = series[0] ?? { format: seriesFormat() };
+  const { format } = series[0] ?? lines[0] ?? { format: seriesFormat() };
   const axis = result.columns[0] ?? { name: "", type: "text" };
   const { shares, totals } = result.chart ?? {};
   const stacked = totals !== undefined;
@@ -419,6 +419,10 @@ const BarPlot = ({
     width,
     height,
   );
+  // Only bars make Recharts center each category in its band. Lines alone need this room for it.
+  const edge = series.length
+    ? 0
+    : (width - layout.tickRoom - layout.margin.right) / categories.length / 2;
   const nameAxis = {
     axisLine: false,
     dataKey: "index",
@@ -473,6 +477,7 @@ const BarPlot = ({
       <XAxis
         {...(sideways ? valueAxis : nameAxis)}
         height={sideways ? layout.tickRoom : layout.nameRoom}
+        padding={{ left: edge, right: edge }}
       />
       <YAxis
         {...(sideways ? nameAxis : valueAxis)}
@@ -581,7 +586,8 @@ export const Bars = ({
 }) => {
   const model = barModel(config, result);
   const { categories, lines, series } = model;
-  const sideways = config.chart?.orientation === "sideways";
+  const sideways =
+    result.display === "bar" && config.chart?.orientation === "sideways";
   if (sideways && model.shares && categories.length === 1) {
     return (
       <ShareStrip

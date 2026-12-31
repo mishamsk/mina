@@ -161,7 +161,6 @@ func TestFlowReportReadsThePageItNames(t *testing.T) {
 		want   string
 	}{
 		{httpclient.GetHouseholdFlowReportParams{Filter: ptrTo("picks")}, "filter needs page_id"},
-		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow")}, "page_id and input need filter"},
 		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("place")}, "filter: must be the ID of a filter variable of the page"},
 		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("later")}, "variables[3].sql: could not execute SELECT"},
 		{httpclient.GetHouseholdFlowReportParams{PageId: ptrTo("custom_flow"), Filter: ptrTo("shopping")}, "variables[5].expression: "},

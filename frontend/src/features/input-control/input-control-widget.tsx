@@ -64,7 +64,7 @@ const useEntry = (
 
 /** Shows one page value under the variable's label and sets it for the session. */
 export const InputControlWidget = ({
-  config: { choices, variable: id },
+  config: { choices: written, variable: id },
   pageRead,
 }: WidgetProps<InputWidgetConfig>) => {
   const input = usePageInput(pageRead, id);
@@ -76,13 +76,14 @@ export const InputControlWidget = ({
   if (!input || !variable) return null;
   const labelId = `${fieldId}-label`;
   const reasonId = `${fieldId}-reason`;
-  // Another control of the same variable may hold a value that is not among these choices.
-  const offered = choices && [
+  const choices = written && [
     ...new Set([
-      ...choices.map((choice) => inputText(variable, choice)),
-      input.value,
+      ...written.map((choice) => inputText(variable, choice)),
+      input.own,
     ]),
   ];
+  // Another control of the same variable may hold a value that is not among these choices.
+  const offered = choices && [...new Set([...choices, input.value])];
   const reading = (value: string) => formatFigure(value, variable.type);
 
   const reset = () => {

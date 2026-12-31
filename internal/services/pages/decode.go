@@ -348,21 +348,11 @@ func checkPeriods(page decodedPage) error {
 	return nil
 }
 
-// checkGroups places every grouped widget in a group of the page and leaves no group empty.
+// checkGroups checks that every grouped widget names a group of the page.
 func checkGroups(page Definition) error {
-	filled := map[string]bool{}
 	for index, widget := range page.Widgets {
-		if widget.Group == nil {
-			continue
-		}
-		if !slices.ContainsFunc(page.Widgets, func(target Widget) bool { return target.ID == *widget.Group && target.Kind == groupKind }) {
+		if widget.Group != nil && !slices.ContainsFunc(page.Widgets, func(target Widget) bool { return target.ID == *widget.Group && target.Kind == groupKind }) {
 			return invalid(fmt.Sprintf("widgets[%d].group", index), "must name a group on the page")
-		}
-		filled[*widget.Group] = true
-	}
-	for index, widget := range page.Widgets {
-		if widget.Kind == groupKind && !filled[widget.ID] {
-			return invalid(fmt.Sprintf("widgets[%d]", index), "is a group no widget names")
 		}
 	}
 	return nil
@@ -774,16 +764,10 @@ func (o object) plainText(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !isPlainText(*text) {
-		return "", invalid(o.field(key), notPlainText)
+	if strings.TrimSpace(*text) == "" || strings.ContainsFunc(*text, unicode.IsControl) {
+		return "", invalid(o.field(key), "must be nonblank plain text")
 	}
 	return *text, nil
-}
-
-const notPlainText = "must be nonblank plain text"
-
-func isPlainText(text string) bool {
-	return strings.TrimSpace(text) != "" && !strings.ContainsFunc(text, unicode.IsControl)
 }
 
 // optionalObject reads an optional object property; ok reports whether it is present.

@@ -102,7 +102,7 @@ A format says how one figure reads. `formats` on a SQL widget maps a column's na
 | `month_name` | date | `Sep` |
 
 - In a chart an amount reads compact on the axis, value labels and legend and exact in the tooltip, whichever `usd` format its column has. A bar series without a format reads the same way without the symbol.
-- A save refuses an unknown format. A format on a column the query does not return, or on a type it does not take, fails the read with a message that starts `formats:`.
+- A save refuses an unknown format. A format on a column the query does not return fails the read with a message that starts `formats:`.
 
 ## Live Text
 
@@ -110,12 +110,12 @@ A big number's `label`, `value` and `captions`, and the `text` of a Markdown blo
 
 - A figure is a `value` variable, one figure of a query with columns or `today`, with an optional format after a bar. The same text may quote any number of them.
 - Without a format a text reads as written, an integer as plain digits, a decimal as a SQL table shows it and a date as `date`.
-- A save refuses an unknown name, a list, a filter and a format the figure's type does not take. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
+- A save refuses an unknown name, a list, a filter and an unknown format. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
 - A value is only ever text: it is never read as Markdown, and a figure inside code or a link address stays as written.
 
 ## Measures
 
-A big number may take its value from a measure over one filter instead of a text. [Accounting semantics](accounting-semantics.md#contributions) says what each one counts.
+A big number may take its value from a measure over one filter instead of a text, and does when it has both. [Accounting semantics](accounting-semantics.md#contributions) says what each one counts.
 
 | Field | Holds |
 | --- | --- |
@@ -130,17 +130,18 @@ A big number may take its value from a measure over one filter instead of a text
 
 ## Chart Displays
 
-A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
+A SQL widget's `display` is `table` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
 
 | `display` | Result | `chart` |
 | --- | --- | --- |
-| `bar` | the axis first, text or integer, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, with `stack`; `light`: series drawn lighter |
-| `combo` | as `bar`, with at least one series left as bars | `lines`: the one or two series drawn as lines; `light` |
-| `donut` | a text name, then one numeric amount without negative values | none |
+| `trend` | the axis first, in date order when it is a date and in row order otherwise; then numeric series | none |
+| `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter |
+| `combo` | as `bar` | `lines`: up to two series drawn as lines; `light` |
+| `donut` | a name, then a numeric amount without negative values | none |
 | `scatter` | one mark for each row that has both `x` and `y`, in the columns its settings name | `x` and `y`, numeric; optional `size`, numeric, `series` and `name` |
 
-- A name the query repeats comes back with a number after it. A `light` series follows the series it restates and is never the first one or a line.
-- The server works out what a chart adds to its rows: with `stack` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
+- A name the query repeats comes back with a number after it. A `light` series follows the series it restates.
+- The server works out what a chart adds to its rows: with `stack` or `shares` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
 - A donut of up to five rows keeps them as returned. With more, the server keeps the five largest of the rows not named `Other`, in row order, and adds up all the rest in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
 - A scatter's axis takes its column's name as its title. It reaches zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.

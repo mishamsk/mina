@@ -43,11 +43,10 @@ export const Trend = ({
       format: seriesFormat(formats[name]),
     };
   });
+  const axis = columns[0] ?? { name: "", type: "text" };
   const points = rows.map((row, index) => ({
     index,
-    period: row[0]
-      ? formatFigure(row[0], "date", formats[columns[0]?.name ?? ""])
-      : "",
+    period: row[0] ? formatFigure(row[0], axis.type, formats[axis.name]) : "",
     ...Object.fromEntries(
       series.map(({ key }, i) => [
         key,

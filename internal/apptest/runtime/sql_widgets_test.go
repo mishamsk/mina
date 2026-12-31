@@ -67,9 +67,9 @@ func TestSQLPreview(t *testing.T) {
 		{"SELECT * FROM", "table", 400, "position"},
 		{"SELECT 1 WHERE 1e999 > 0", "table", 400, "query"},
 		{"SELECT 1", "trend", 400, "display"},
-		{"SELECT current_date, 1 FROM range(2)", "trend", 400, "increasing"},
+		{"SELECT DATE '2026-03-01', 3 UNION ALL SELECT DATE '2026-01-01', 1 UNION ALL SELECT DATE '2026-03-01', 4", "trend", 200, `"rows":[["2026-01-01","1"],["2026-03-01","3"],["2026-03-01","4"]]`},
 		{"SELECT 1; INSERT INTO tag DEFAULT VALUES", "table", 400, "SELECT"},
-		{"SELECT NULL::DATE, 2", "trend", 400, "increasing"},
+		{"SELECT 'March', 3 UNION ALL SELECT 'January', 1", "trend", 200, `"rows":[["March","3"],["January","1"]]`},
 	}
 	for _, tc := range cases {
 		r, err := c.REST().PreviewSQLWidgetWithResponse(context.Background(), httpclient.SQLWidgetPreview{Query: tc.q, Display: tc.display})
@@ -110,20 +110,16 @@ func TestSQLFormats(t *testing.T) {
 	for _, tc := range []struct {
 		column string
 		format httpclient.FigureFormat
-		status int
 		want   string
 	}{
-		{"1", httpclient.FormatPct, 200, `[["1"]]`},
-		{"1.5", httpclient.FormatNumber, 200, `[["1.50000000"]]`},
-		{"DATE '2026-05-01'", httpclient.FormatDate, 200, "2026-05-01"},
-		{"DATE '2026-05-01'", httpclient.FormatMonthName, 200, "2026-05-01"},
-		{"DATE '2026-05-01'", httpclient.FormatUSD, 400, "formats: column \\\"figure\\\": date takes the format date, month or month_name"},
-		{"1", httpclient.FormatMonth, 400, "integer takes the format usd"},
-		{"'Food'", httpclient.FormatNumber, 400, "text takes no format"},
+		{"1", httpclient.FormatPct, `[["1"]]`},
+		{"1.5", httpclient.FormatNumber, `[["1.50000000"]]`},
+		{"DATE '2026-05-01'", httpclient.FormatDate, "2026-05-01"},
+		{"DATE '2026-05-01'", httpclient.FormatMonthName, "2026-05-01"},
 	} {
 		formats := httpclient.SQLWidgetFormats{"figure": tc.format}
 		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: "SELECT " + tc.column + " AS figure", Display: "table", Formats: &formats})
-		requireClientResponse(t, tc.column, err, r.StatusCode(), tc.status, r.Body)
+		requireClientResponse(t, tc.column, err, r.StatusCode(), 200, r.Body)
 		if !strings.Contains(string(r.Body), tc.want) {
 			t.Fatalf("%s as %s: %s", tc.column, tc.format, r.Body)
 		}
@@ -150,7 +146,7 @@ func TestSQLBars(t *testing.T) {
 	}{
 		{"grouped", httpclient.SQLWidgetChart{Light: &[]string{"planned"}}, ``},
 		{"stacked", httpclient.SQLWidgetChart{Stack: &yes, Orientation: &sideways}, `"chart":{"totals":["30.30000000","0.00000000","3.00000000",null]}`},
-		{"shares", httpclient.SQLWidgetChart{Stack: &yes, Shares: &yes}, `"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null]]`},
+		{"shares", httpclient.SQLWidgetChart{Shares: &yes}, `"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null]]`},
 	} {
 		r := preview(spending, tc.chart)
 		requireClientResponse(t, tc.name, nil, r.StatusCode(), 200, r.Body)
@@ -163,13 +159,10 @@ func TestSQLBars(t *testing.T) {
 		chart httpclient.SQLWidgetChart
 		want  string
 	}{
-		{"SELECT 'Food' AS name", httpclient.SQLWidgetChart{}, "display: bar needs a text or integer axis first and at least one numeric series"},
-		{"SELECT DATE '2026-01-01' AS month, 1 AS spent", httpclient.SQLWidgetChart{}, "display: bar needs a text or integer axis"},
+		{"SELECT 'Food' AS name", httpclient.SQLWidgetChart{}, "display: bar needs a numeric series after its first column"},
 		{"SELECT 'Food' AS name, 1 AS spent, 'x' AS note", httpclient.SQLWidgetChart{}, "display: bar column 3 must be integer or decimal"},
 		{spending, httpclient.SQLWidgetChart{Light: &[]string{"plan"}}, "display: light names no series"},
-		{spending, httpclient.SQLWidgetChart{Light: &[]string{"spent"}}, "display: light names the first series"},
-		{"SELECT 'Food' AS name, -1 AS spent, 2 AS planned", httpclient.SQLWidgetChart{Stack: &yes, Shares: &yes}, "display: shares take no negative value"},
-		{spending, httpclient.SQLWidgetChart{Shares: &yes}, "chart.shares: needs stack"},
+		{"SELECT 'Food' AS name, -1 AS spent, 2 AS planned", httpclient.SQLWidgetChart{Shares: &yes}, "display: shares take no negative value"},
 		{spending, httpclient.SQLWidgetChart{Orientation: &tilted}, "chart.orientation: value is not one of the allowed values"},
 	} {
 		r := preview(tc.query, tc.chart)
@@ -187,33 +180,23 @@ func TestSQLBars(t *testing.T) {
 		t.Fatal(string(data.Body))
 	}
 	requireRejections(t, c, "custom_bars", []rejection{
-		{name: "chart of a table", body: strings.Replace(definition, `"bar"`, `"table"`, 1), fragment: "widgets[0].config.chart: is not supported by the display table"},
 		{name: "unknown setting", body: strings.Replace(definition, `"stack":true`, `"height":3`, 1), fragment: "widgets[0].config.chart.height: is not a supported property"},
-		{name: "repeated series", body: strings.Replace(definition, `["restated"]`, `["restated","restated"]`, 1), fragment: "widgets[0].config.chart.light[1]: repeats a series"},
 		{name: "unknown orientation", body: strings.Replace(definition, `"stack":true`, `"orientation":"tilted"`, 1), fragment: "widgets[0].config.chart.orientation: must be upright or sideways"},
-		{name: "shares alone", body: strings.Replace(definition, `"stack":true`, `"shares":true`, 1), fragment: "widgets[0].config.chart.shares: needs stack"},
 	})
 }
 
 func TestSQLCombo(t *testing.T) {
 	c := apptest.New(t)
 	const months = "SELECT 'Jan' AS month, 10 AS spent, 12 AS forecast, 11 AS target, 9 AS restated"
-	yes := true
 	for _, tc := range []struct {
-		query string
 		chart httpclient.SQLWidgetChart
 		want  string
 	}{
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target", "forecast"}, Light: &[]string{"restated"}}, ""},
-		{months, httpclient.SQLWidgetChart{}, "chart.lines: combo needs one to 2 series to draw as lines"},
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"spent", "forecast", "target"}}, "chart.lines: combo needs one to 2 series"},
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target"}, Light: &[]string{"target"}}, "chart.light[0]: repeats a series"},
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"target"}, Stack: &yes}, "chart.stack: is not supported by the display combo"},
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"plan"}}, "display: lines names no series"},
-		{months, httpclient.SQLWidgetChart{Lines: &[]string{"spent"}, Light: &[]string{"forecast"}}, "display: light names the first series"},
-		{"SELECT 'Jan' AS month, 12 AS forecast", httpclient.SQLWidgetChart{Lines: &[]string{"forecast"}}, "display: combo needs a series left to draw as bars"},
+		{httpclient.SQLWidgetChart{Lines: &[]string{"target", "forecast"}, Light: &[]string{"restated"}}, ""},
+		{httpclient.SQLWidgetChart{Lines: &[]string{"spent", "forecast", "target"}}, "chart.lines: combo draws at most 2 series as lines"},
+		{httpclient.SQLWidgetChart{Lines: &[]string{"plan"}}, "display: lines names no series"},
 	} {
-		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayCombo, Chart: &tc.chart})
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: months, Display: httpclient.SQLDisplayCombo, Chart: &tc.chart})
 		status := 200
 		if tc.want != "" {
 			status = 400
@@ -235,7 +218,6 @@ func TestSQLScatter(t *testing.T) {
 		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("travellers"), Series: new("kind"), Name: new("trip")}, ""},
 		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost")}, ""},
 		{httpclient.SQLWidgetChart{X: new("nights")}, "chart: scatter needs the columns for x and y"},
-		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Light: &[]string{"cost"}}, "chart.light: is not supported by the display scatter"},
 		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("price")}, `display: y names no column "price"`},
 		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Name: new("place")}, `display: name names no column "place"`},
 		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("kind")}, `display: size must be integer or decimal, and "kind" is text`},
@@ -262,7 +244,7 @@ func TestSQLDonut(t *testing.T) {
 		{"rest folded exactly", "SELECT 'Slice ' || i AS name, CAST(0.1 * i AS DECIMAL(18,8)) AS spent FROM range(1, 9) t(i)", `["Slice 8","0.80000000"],["Other","0.60000000"]]`},
 		{"nothing spent", "SELECT 'Food' AS name, 0 AS spent", `"chart":{"shares":[[null]],"total":"0.00000000"}`},
 		{"negative", five + " UNION ALL SELECT 'Refund', -1", `display: donut takes no negative amount; \"spent\" has one`},
-		{"two amounts", "SELECT 'Food' AS name, 1 AS spent, 2 AS planned", "display: donut needs a text name and then one numeric amount"},
+		{"no amount", "SELECT 'Food' AS name", "display: donut needs a numeric series after its first column"},
 	} {
 		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayDonut})
 		status := 200

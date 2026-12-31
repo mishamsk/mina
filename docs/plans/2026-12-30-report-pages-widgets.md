@@ -26,19 +26,19 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 
 | `kind` | `config` | Beside `config` |
 | --- | --- | --- |
-| `stat` (new) | `label`, required; exactly one of `value` or the [measure fields](#measure-fields); `captions`, up to three lines; `align`: `left` (the default) or `center` | `title`, `show_header`, `width`, `group` |
-| `group` (new) | `split`: two to four positive integers, one for each column | `title`, `show_header`, `width` |
+| `stat` (new) | `label`, required; `value`, or the [measure fields](#measure-fields), which win over it; `captions`, a list of lines; `align`: `left` (the default) or `center` | `title`, `show_header`, `width`, `group` |
+| `group` (new) | `split`: a number for each column | `title`, `show_header`, `width` |
 | `input` (new) | `variable`: the id of a `value` variable; `choices`: values of that variable's type | `title`, `show_header`, `width` |
 | `markdown` | adds `live`: `true` makes `text` live text | adds `group` |
 | `sql` | `display` adds `bar`, `combo`, `donut` and `scatter`; adds [`chart`](#chart-displays) and `formats` | adds `group` |
 | `flow_report` | adds `filter`: the id of a filter variable, accepted where its Category and Tag selectors are | |
 | `transactions` | `filter` may be `$(id)` alone, the id of a filter variable over transactions; an expression may read the page's names | |
 
-- `group` beside `config` holds the id of a `group` widget of the same page. Only `markdown`, `sql` and `stat` take it, a group holds at least one widget, and a group never holds a group.
+- `group` beside `config` holds the id of a `group` widget of the same page. Only `markdown`, `sql` and `stat` take it, and a group never holds a group.
 - `label`, `value`, each of `captions`, and a live block's `text` are [live text](#live-text-and-formats). Titles stay plain text.
-- An input control is a date field for a date, a number field for an integer or a decimal, and a choice wherever `choices` is given. A text variable needs `choices`. `choices` holds the variable's own value.
+- An input control is a date field for a date, a number field for an integer or a decimal, and a choice wherever `choices` is given. A text variable needs `choices`. The control always offers the variable's own value too.
 - A field that only ever names a page object holds its bare id: `group`, `variable`, and `filter` on a big number or a flow report. A field that otherwise holds a literal writes a name as `$(name)`, as a filter does: `from`, `to`, and a list's `filter`.
-- A save checks every name, kind, type and format by field, such as `widgets[3].config.filter`. What a query returns is checked when it runs.
+- A save checks every name, kind and format by field, such as `widgets[3].config.filter`. What a query returns is checked when it runs.
 - A widget that names a variable shows that variable's saved-reference notice, as a SQL widget does.
 
 ### Measure fields
@@ -59,7 +59,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 ### Live text and formats
 
 - A figure is written `{{name}}`, `{{query.figure}}` or `{{today}}`, with an optional format after a bar: `{{headline.spent | usd_compact}}`. It reads a `value` variable, one figure of a row query, or `today`.
-- A save refuses an unknown name, a list, a filter, an unknown format and a format its type does not take. Live text has no escape for `{{`.
+- A save refuses an unknown name, a list, a filter and an unknown format. Live text has no escape for `{{`.
 - A value lands in text only: it is never read as Markdown, and a figure inside code or a link address stays as written.
 
 | Format | Takes | Reads |
@@ -82,14 +82,15 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 
 | `display` | Result | `chart` | The read adds under `chart` |
 | --- | --- | --- | --- |
-| `bar` | the axis first, text or integer, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, with `stack`; `light`: series drawn lighter | with `stack`, `totals`, one for each row; with `shares`, `shares`, one percent for each row and series |
-| `combo` | as `bar` | `lines`: one or two series drawn as lines; `light` | nothing |
-| `donut` | a text name, then one numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; `total`; `shares`, one percent for each row |
+| `trend` | the axis first, in date order when it is a date and in row order otherwise; then numeric series | none | nothing |
+| `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter | with `stack` or `shares`, `totals`, one for each row; with `shares`, `shares`, one percent for each row and series |
+| `combo` | as `bar` | `lines`: up to two series drawn as lines; `light` | nothing |
+| `donut` | a name, then a numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; `total`; `shares`, one percent for each row |
 | `scatter` | the columns its settings name | `x`, `y`; optional `size`, `series`, `name` | nothing |
 
 - Settings name columns by the name the query returns. The database numbers a repeated name, so names are unique.
-- A `light` series follows the series it restates and is never the first series or a line. A single sideways bar of shares draws as the strip with its amount legend; it has no setting.
-- A result that does not fit its display, a negative value under `shares` or `donut`, or a setting that names no column is refused as `trend` refuses today, with a message that starts `display:`.
+- A `light` series follows the series it restates. A single sideways bar of shares draws as the strip with its amount legend; it has no setting.
+- A result that does not fit its display, a negative value under `shares` or `donut`, or a setting that names no column is refused with a message that starts `display:`.
 
 ### Reads
 
@@ -120,7 +121,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `matched` | how many transactions or records the filter picks inside the window; this is what `count` shows |
 | `value` | the sum as a decimal string; null for `count`, and when records count but none has a stored USD amount |
 | `unconverted` | how many records the sum left out |
-| `baseline` | with `compare`: `from`, `to`, `matched` and `value` of the window a year earlier |
+| `baseline` | with `compare`: `from`, `to`, `matched`, `unconverted` and `value` of the window a year earlier |
 | `change_percent` | the signed percent against the baseline; null when either side is null or the baseline is zero |
 
 ### Marker states
@@ -394,7 +395,7 @@ Needs Task 5. Add the `input` kind, its session value for one page, and the page
 
 - [x] A date or a number applies on Enter or on leaving the field and Escape restores it; an entry that cannot apply stays with its reason and changes nothing; up to four choices are toggle buttons and more are a select; Reset shows only while the value differs from the page's own.
 - [x] Every block that reads the variable follows the control, the value lasts for the session as a period window does, and a reload returns to the page's own.
-- [x] A save refuses a variable that is not a `value`, a text variable without `choices`, and `choices` of the wrong type or without the page's own value.
+- [x] A save refuses a variable that is not a `value`, a text variable without `choices`, and `choices` of the wrong type.
 - [x] It prints as its label and value. One frontend e2e test changes an input and sees a big number follow, then Reset restore it.
 - [x] Commit as `feat(pages): input control`.
 
@@ -402,7 +403,7 @@ Needs Task 5. Add the `input` kind, its session value for one page, and the page
 
 Needs Task 2. Add `combo` with `lines`: bars with one or two lines on one scale, bar values inside the foot of each bar, line values in the tooltip, and legend entries that draw the dash and dot. The flow report's overlay-line style moves into the shared chart module.
 
-- [x] App-tests cover the refusals: a line that is not a series, more than two, and no bar left.
+- [x] App-tests cover the refusals: a line that is not a series, and more than two.
 - [x] The flow report's trend line looks as before.
 - [x] Commit as `feat(pages): combined display for SQL widgets`.
 

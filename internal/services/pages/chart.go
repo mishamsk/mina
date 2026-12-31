@@ -2,7 +2,6 @@ package pages
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
@@ -20,24 +19,17 @@ const (
 
 var displays = []string{displayTable, displayTrend, displayBar, displayCombo, displayScatter, displayDonut}
 
-// displaySettings names the settings each display takes. A display without any takes no chart.
-var displaySettings = map[string][]string{
-	displayBar:     {"orientation", "stack", "shares", "light"},
-	displayCombo:   {"lines", "light"},
-	displayScatter: {"x", "y", "size", "series", "name"},
-}
-
 const (
 	orientationUpright  = "upright"
 	orientationSideways = "sideways"
 )
 
-// ChartSettings says how a display draws. Column names are those the query returns.
+// ChartSettings says how a display draws, which reads only its own settings. Column names are those the query returns.
 type ChartSettings struct {
 	// Orientation is upright when empty.
 	Orientation string
 	Stack       bool
-	// Shares draws each bar of a stack as shares of 100%.
+	// Shares stacks the bars too and draws each as shares of 100%.
 	Shares bool
 	// Light names the series that restate the series before them.
 	Light []string
@@ -77,7 +69,7 @@ func decodeChart(config object) (*ChartSettings, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	if err := chart.only(slices.Concat(slices.Collect(maps.Values(displaySettings))...)...); err != nil {
+	if err := chart.only("orientation", "stack", "shares", "light", "lines", "x", "y", "size", "series", "name"); err != nil {
 		return nil, err
 	}
 	decoded := &ChartSettings{}
@@ -117,48 +109,16 @@ func decodeChart(config object) (*ChartSettings, error) {
 
 // validate checks the settings of one display. Whether the names it holds are columns is known only once the query ran.
 func (c *ChartSettings) validate(chart object, display string) error {
-	taken := displaySettings[display]
-	if c != nil && taken == nil {
-		return invalid(chart.path, "is not supported by the display "+display)
-	}
 	if c == nil {
 		c = &ChartSettings{}
 	}
-	for _, setting := range []struct {
-		field   string
-		written bool
-	}{
-		{"orientation", c.Orientation != ""}, {"stack", c.Stack}, {"shares", c.Shares},
-		{"light", c.Light != nil}, {"lines", c.Lines != nil},
-		{"x", c.X != ""}, {"y", c.Y != ""}, {"size", c.Size != ""}, {"series", c.Series != ""}, {"name", c.Name != ""},
-	} {
-		if setting.written && !slices.Contains(taken, setting.field) {
-			return invalid(chart.field(setting.field), "is not supported by the display "+display)
-		}
-	}
-	if display == displayCombo && (len(c.Lines) == 0 || len(c.Lines) > maxLines) {
-		return invalid(chart.field("lines"), fmt.Sprintf("combo needs one to %d series to draw as lines", maxLines))
-	}
-	if display == displayScatter && (c.X == "" || c.Y == "") {
+	switch {
+	case display == displayCombo && len(c.Lines) > maxLines:
+		return invalid(chart.field("lines"), fmt.Sprintf("combo draws at most %d series as lines", maxLines))
+	case display == displayScatter && (c.X == "" || c.Y == ""):
 		return invalid(chart.path, "scatter needs the columns for x and y")
-	}
-	if c.Orientation != "" && c.Orientation != orientationUpright && c.Orientation != orientationSideways {
+	case c.Orientation != "" && c.Orientation != orientationUpright && c.Orientation != orientationSideways:
 		return invalid(chart.field("orientation"), "must be upright or sideways")
-	}
-	if c.Shares && !c.Stack {
-		return invalid(chart.field("shares"), "needs stack")
-	}
-	named := map[string]bool{}
-	for _, group := range []struct {
-		field string
-		names []string
-	}{{"lines", c.Lines}, {"light", c.Light}} {
-		for index, name := range group.names {
-			if named[name] {
-				return invalid(fmt.Sprintf("%s[%d]", chart.field(group.field), index), "repeats a series")
-			}
-			named[name] = true
-		}
 	}
 	return nil
 }
@@ -175,18 +135,29 @@ func (r *SQLResult) arrange(config SQLConfig) error {
 	var err error
 	switch config.Display {
 	case displayTrend:
-		return r.checkTrend()
-	case displayBar, displayCombo:
-		if err := r.checkBars(settings); err != nil {
-			return err
+		if err = r.checkSeries(r.Columns); err == nil && r.Columns[0].Type == "date" {
+			slices.SortStableFunc(r.Rows, func(a, b []any) int { return dateOf(a[0]).Compare(dateOf(b[0])) })
 		}
-		r.Chart, err = r.stackFigures(settings)
+	case displayBar:
+		if err = r.checkBars(nil, settings.Light); err == nil && (settings.Stack || settings.Shares) {
+			r.Chart, err = r.stackFigures(settings.Shares)
+		}
+	case displayCombo:
+		err = r.checkBars(settings.Lines, settings.Light)
 	case displayScatter:
-		return r.checkScatter(settings.ScatterColumns)
+		err = r.checkScatter(settings.ScatterColumns)
 	case displayDonut:
-		r.Chart, err = r.donutFigures()
+		if err = r.checkSeries(r.Columns[:min(2, len(r.Columns))]); err == nil {
+			r.Chart, err = r.donutFigures()
+		}
 	}
 	return err
+}
+
+// dateOf is the date a cell holds. A NULL comes before every date.
+func dateOf(cell any) time.Time {
+	date, _ := cell.(values.CivilDate)
+	return date.Time()
 }
 
 func (r *SQLResult) checkScatter(named ScatterColumns) error {
@@ -211,49 +182,41 @@ func (r *SQLResult) checkScatter(named ScatterColumns) error {
 	return nil
 }
 
-// checkBars checks the axis, the series, the lines and the lighter bars of a display with bars. The database keeps
-// column names unique.
-func (r *SQLResult) checkBars(settings ChartSettings) error {
-	if len(r.Columns) < 2 || r.Columns[0].Type != "text" && r.Columns[0].Type != "integer" {
-		return displayError("%s needs a text or integer axis first and at least one numeric series", r.Display)
+// checkSeries checks the columns that a display draws: numeric series over the first one.
+func (r *SQLResult) checkSeries(columns []SQLColumn) error {
+	if len(columns) < 2 {
+		return displayError("%s needs a numeric series after its first column", r.Display)
 	}
-	for index, column := range r.Columns {
-		if index > 0 && !isNumeric(column) {
-			return displayError("%s column %d must be integer or decimal", r.Display, index+1)
-		}
-	}
-	var bars []string
-	for _, column := range r.Columns[1:] {
-		bars = append(bars, column.Name)
-	}
-	for _, name := range settings.Lines {
-		index := slices.Index(bars, name)
-		if index < 0 {
-			return displayError("lines names no series %q", name)
-		}
-		bars = slices.Delete(bars, index, index+1)
-	}
-	if len(bars) == 0 {
-		return displayError("%s needs a series left to draw as bars", r.Display)
-	}
-	for _, name := range settings.Light {
-		switch slices.Index(bars, name) {
-		case -1:
-			return displayError("light names no series %q", name)
-		case 0:
-			return displayError("light names the first series %q, which has none before it", name)
+	for index, column := range columns[1:] {
+		if !isNumeric(column) {
+			return displayError("%s column %d must be integer or decimal", r.Display, index+2)
 		}
 	}
 	return nil
 }
 
-// stackFigures works out the totals of a stack and the shares of a bar of shares.
-func (r *SQLResult) stackFigures(settings ChartSettings) (*ChartFigures, error) {
-	if !settings.Stack {
-		return nil, nil
+// checkBars checks the series and those named as lines or lighter bars.
+func (r *SQLResult) checkBars(lines, light []string) error {
+	if err := r.checkSeries(r.Columns); err != nil {
+		return err
 	}
+	for _, setting := range []struct {
+		field string
+		names []string
+	}{{"lines", lines}, {"light", light}} {
+		for _, name := range setting.names {
+			if !slices.ContainsFunc(r.Columns[1:], func(column SQLColumn) bool { return column.Name == name }) {
+				return displayError("%s names no series %q", setting.field, name)
+			}
+		}
+	}
+	return nil
+}
+
+// stackFigures works out the totals of a stack and, for a bar of shares, the shares.
+func (r *SQLResult) stackFigures(asShares bool) (*ChartFigures, error) {
 	figures := &ChartFigures{Totals: make([]*values.Decimal, len(r.Rows))}
-	if settings.Shares {
+	if asShares {
 		figures.Shares = make([][]*values.Decimal, len(r.Rows))
 	}
 	for index, row := range r.Rows {
@@ -261,19 +224,19 @@ func (r *SQLResult) stackFigures(settings ChartSettings) (*ChartFigures, error) 
 		for series, cell := range row[1:] {
 			amount, err := cellDecimal(cell)
 			if err != nil {
-				return nil, displayError("%s is out of range", r.Columns[series+1].Name)
+				return nil, err
 			}
-			if settings.Shares && amount != nil && amount.Sign() < 0 {
+			if asShares && amount != nil && amount.Sign() < 0 {
 				return nil, displayError("shares take no negative value; %q has one", r.Columns[series+1].Name)
 			}
 			amounts[series] = amount
 		}
 		total, err := sum(amounts)
 		if err != nil {
-			return nil, displayError("the total of row %d is out of range", index+1)
+			return nil, err
 		}
 		figures.Totals[index] = total
-		if settings.Shares {
+		if asShares {
 			if figures.Shares[index], err = shares(amounts, total); err != nil {
 				return nil, err
 			}
@@ -284,14 +247,11 @@ func (r *SQLResult) stackFigures(settings ChartSettings) (*ChartFigures, error) 
 
 // donutFigures folds the rows past the largest slices and works out the total and the share of each slice.
 func (r *SQLResult) donutFigures() (*ChartFigures, error) {
-	if len(r.Columns) != 2 || r.Columns[0].Type != "text" || !isNumeric(r.Columns[1]) {
-		return nil, displayError("donut needs a text name and then one numeric amount")
-	}
 	amounts := make([]*values.Decimal, len(r.Rows))
 	for index, row := range r.Rows {
 		amount, err := cellDecimal(row[1])
 		if err != nil {
-			return nil, displayError("%s is out of range", r.Columns[1].Name)
+			return nil, err
 		}
 		if amount != nil && amount.Sign() < 0 {
 			return nil, displayError("donut takes no negative amount; %q has one", r.Columns[1].Name)
@@ -300,7 +260,7 @@ func (r *SQLResult) donutFigures() (*ChartFigures, error) {
 	}
 	total, err := sum(amounts)
 	if err != nil {
-		return nil, displayError("the total is out of range")
+		return nil, err
 	}
 	if len(r.Rows) > maxSlices {
 		if amounts, err = r.foldSlices(amounts); err != nil {
@@ -346,9 +306,10 @@ func (r *SQLResult) foldSlices(amounts []*values.Decimal) ([]*values.Decimal, er
 	}
 	rest, err := sum(folded)
 	if err != nil {
-		return nil, displayError("the total is out of range")
+		return nil, err
 	}
-	other := []any{foldedSlice, nil}
+	other := make([]any, len(r.Columns))
+	other[0] = foldedSlice
 	if rest != nil {
 		other[1] = *rest
 		if r.Columns[1].Type == "integer" {
@@ -412,25 +373,4 @@ func shares(amounts []*values.Decimal, total *values.Decimal) ([]*values.Decimal
 		result[index] = &share
 	}
 	return result, nil
-}
-
-// checkTrend checks that the periods come first and only move forward.
-func (r *SQLResult) checkTrend() error {
-	if len(r.Columns) < 2 || r.Columns[0].Type != "date" {
-		return invalid("display", "trend needs a DATE first and at least one numeric series")
-	}
-	for i, col := range r.Columns[1:] {
-		if !isNumeric(col) {
-			return invalid("display", fmt.Sprintf("trend column %d must be integer or decimal", i+2))
-		}
-	}
-	var last time.Time
-	for index, row := range r.Rows {
-		date, ok := row[0].(values.CivilDate)
-		if !ok || index > 0 && !date.Time().After(last) {
-			return invalid("display", "trend dates must be non-null and strictly increasing")
-		}
-		last = date.Time()
-	}
-	return nil
 }

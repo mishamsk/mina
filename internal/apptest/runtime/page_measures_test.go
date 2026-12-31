@@ -118,6 +118,7 @@ func TestMeasuresCompareWithAYearEarlier(t *testing.T) {
 		{"count", measureOf("count", "$(start)", "$(dates.cut)") + compare, "null of 2 transactions, 0 unconverted; 2025-06-01 to 2025-06-30: null of 2, 0 unconverted, 0.00000000%"},
 		{"leap day", measureOf("net_spend", "2024-02-29", "2024-02-29") + compare, "7.00000000 of 1 transactions, 0 unconverted; 2023-02-28 to 2023-02-28: 5.00000000 of 1, 0 unconverted, 40.00000000%"},
 		{"zero baseline", measureOf("net_spend", "2025-06-01", "2025-06-30") + compare, "40.00000000 of 2 transactions, 1 unconverted; 2024-06-01 to 2024-06-30: 0.00000000 of 0, 0 unconverted, null%"},
+		{"beside a value", measureOf("net_spend", "$(start)", "$(dates.cut)") + `,"value":"1"`, "50.00000000 of 2 transactions, 0 unconverted"},
 		{"missing date", measureOf("net_spend", "$(start)", "$(dates.gone)"), "missing"},
 		{"failed date", measureOf("net_spend", "$(broken.day)", "$(today)"), "failed"},
 		{"failed filter", strings.Replace(measureOf("count", "$(start)", "$(today)"), "picks", "later", 1), "failed"},
@@ -134,8 +135,6 @@ func TestMeasuresAreRejectedByField(t *testing.T) {
 	variables := pickedBy("transactions", "class:spend") + `,{"id":"word","kind":"value","label":"Word","type":"text","value":"x"}`
 	var rejections []rejection
 	for _, tc := range []struct{ config, want string }{
-		{measureOf("net_spend", "2026-01-01", "$(today)") + `,"value":"1"`, "value: give either value or measure"},
-		{`"value":"1","filter":"picks"`, "filter: is not a supported property"},
 		{measureOf("spend", "2026-01-01", "$(today)"), "measure: must be net_spend, net_income, net_flow, count or amount"},
 		{measureOf("amount", "2026-01-01", "$(today)"), "measure: amount takes a filter over records"},
 		{strings.Replace(measureOf("count", "2026-01-01", "$(today)"), "picks", "word", 1), "filter: must be the ID of a filter variable of the page"},

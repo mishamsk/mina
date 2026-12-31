@@ -3471,20 +3471,20 @@ func Operations() []Operation {
 						{
 							Name:        "chart",
 							Type:        "object",
-							Description: "How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}`, `{\"lines\":[\"Forecast\"]}` or `{\"x\":\"Nights\",\"y\":\"Cost\",\"size\":\"Travellers\",\"series\":\"kind\",\"name\":\"trip\"}`.",
+							Description: "How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"shares\":true}`, `{\"lines\":[\"Forecast\"]}` or `{\"x\":\"Nights\",\"y\":\"Cost\",\"size\":\"Travellers\",\"series\":\"kind\",\"name\":\"trip\"}`.",
 							Required:    false,
 						},
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut needs a text name followed by one numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.",
+							Description: "Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.",
 							Required:    true,
 							Enum:        []string{"table", "trend", "bar", "combo", "scatter", "donut"},
 						},
 						{
 							Name:        "formats",
 							Type:        "object",
-							Description: "How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column's type. Example: `{\"Recorded\":\"usd\",\"Bought\":\"month\"}`.",
+							Description: "How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{\"Recorded\":\"usd\",\"Bought\":\"month\"}`.",
 							Required:    false,
 						},
 						{

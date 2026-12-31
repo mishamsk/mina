@@ -138,13 +138,9 @@ func decodeGroupConfig(config object, _ surroundings) (widgetConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(columns) < 2 || len(columns) > 4 {
-		return nil, invalid(config.field("split"), "must hold two to four columns")
-	}
 	for index, column := range columns {
-		number, _ := column.(json.Number)
-		if share, err := number.Int64(); err != nil || share < 1 {
-			return nil, invalid(config.field(fmt.Sprintf("split[%d]", index)), "must be a positive integer")
+		if _, ok := column.(json.Number); !ok {
+			return nil, invalid(config.field(fmt.Sprintf("split[%d]", index)), "must be a number")
 		}
 	}
 	return emptyConfig{}, nil

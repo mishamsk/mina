@@ -67,10 +67,8 @@ func (names SQLNames) figures(field string, text string) ([]Figure, error) {
 			return nil, invalid(field, fmt.Sprintf("names %s, a list or a filter, where one value goes", spellFigure(figure.name)))
 		}
 		figure.Type = held.Type
-		if figure.Format != "" {
-			if err := figure.Format.check(figure.Type); err != nil {
-				return nil, invalid(field, fmt.Sprintf("figure %s: %s", spellFigure(figure.name), err))
-			}
+		if figure.Format != "" && !slices.Contains(formats, figure.Format) {
+			return nil, invalid(field, fmt.Sprintf("figure %s: the format must be %s", spellFigure(figure.name), alternatives(formats)))
 		}
 		quoted, text = append(quoted, figure), after
 	}
@@ -109,51 +107,35 @@ func (c *textConfig) quote(names SQLNames, field string, text string) error {
 	return err
 }
 
-const maxCaptions = 3
-
-// decodeStatConfig reads a big number, whose label, value and captions are live text. A measure may give the value
-// instead.
+// decodeStatConfig reads a big number, whose label, value and captions are live text. A measure, when it has one, gives
+// the value instead.
 func decodeStatConfig(config object, at surroundings) (widgetConfig, error) {
-	_, measured := config.values["measure"]
-	if _, written := config.values["value"]; written == measured {
-		return nil, invalid(config.field("value"), "give either value or measure")
-	}
-	decoded, texts, fields := textConfig{}, []string{"label", "value"}, []string{"value"}
-	if measured {
-		texts, fields = texts[:1], measureFields
-	}
-	if err := config.only(slices.Concat([]string{"label", "captions", "align"}, fields)...); err != nil {
+	if err := config.only("label", "value", "captions", "align", "measure", "filter", "from", "to", "compare"); err != nil {
 		return nil, err
 	}
-	if measured {
+	decoded, texts := textConfig{}, []string{"label", "value"}
+	if _, measured := config.values["measure"]; measured {
 		measure, err := decodeMeasure(config, at.names)
 		if err != nil {
 			return nil, err
 		}
-		decoded.measure = &measure
+		decoded.measure, texts = &measure, texts[:1]
 	}
 	for _, key := range texts {
-		text, err := config.plainText(key)
+		text, err := config.text(key, true)
 		if err != nil {
 			return nil, err
 		}
-		if err := decoded.quote(at.names, config.field(key), text); err != nil {
+		if err := decoded.quote(at.names, config.field(key), *text); err != nil {
 			return nil, err
 		}
 	}
-	captions, written, err := config.texts("captions")
+	captions, _, err := config.texts("captions")
 	if err != nil {
 		return nil, err
 	}
-	if written && (len(captions) == 0 || len(captions) > maxCaptions) {
-		return nil, invalid(config.field("captions"), fmt.Sprintf("must hold one to %d lines", maxCaptions))
-	}
 	for index, caption := range captions {
-		field := fmt.Sprintf("%s[%d]", config.field("captions"), index)
-		if !isPlainText(caption) {
-			return nil, invalid(field, notPlainText)
-		}
-		if err := decoded.quote(at.names, field, caption); err != nil {
+		if err := decoded.quote(at.names, fmt.Sprintf("%s[%d]", config.field("captions"), index), caption); err != nil {
 			return nil, err
 		}
 	}

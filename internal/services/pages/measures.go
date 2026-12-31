@@ -74,8 +74,6 @@ type measureDate struct {
 	date values.CivilDate
 }
 
-var measureFields = []string{"measure", "filter", "from", "to", "compare"}
-
 const comparePreviousYear = "previous_year"
 
 func decodeMeasure(config object, names SQLNames) (measure, error) {
