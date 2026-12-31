@@ -4374,7 +4374,7 @@ export type PreviewSqlWidgetError = PreviewSqlWidgetErrors[keyof PreviewSqlWidge
 
 export type PreviewSqlWidgetResponses = {
     /**
-     * SQL result in query order.
+     * SQL result with its rows in display order.
      */
     200: SqlWidgetResult;
 };
@@ -4426,7 +4426,7 @@ export type GetSqlWidgetDataError = GetSqlWidgetDataErrors[keyof GetSqlWidgetDat
 
 export type GetSqlWidgetDataResponses = {
     /**
-     * SQL result in query order.
+     * SQL result with its rows in display order.
      */
     200: SqlWidgetResult;
 };

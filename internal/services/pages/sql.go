@@ -101,8 +101,8 @@ func checkQueryText(field, query string) error {
 // SQLColumn describes an ordered report column even for an empty result.
 type SQLColumn struct{ Name, Type string }
 
-// SQLResult preserves exact cells in query order. A cell is nil for NULL, or by its column's type a string, bool, int64,
-// values.Decimal, values.CivilDate or, for an instant, a time.Time.
+// SQLResult preserves exact cells, its rows in display order. A cell is nil for NULL, or by its column's type a string,
+// bool, int64, values.Decimal, values.CivilDate or, for an instant, a time.Time.
 type SQLResult struct {
 	Day
 	Display string

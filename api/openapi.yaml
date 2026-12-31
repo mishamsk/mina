@@ -496,7 +496,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "200":
-          description: SQL result in query order.
+          description: SQL result with its rows in display order.
           content:
             application/json:
               schema:
@@ -521,7 +521,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "200":
-          description: SQL result in query order.
+          description: SQL result with its rows in display order.
           content:
             application/json:
               schema:
