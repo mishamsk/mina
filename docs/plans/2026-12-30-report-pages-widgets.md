@@ -117,7 +117,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `state` | `value`; `missing` when a window date is missing; `failed` when its filter or a window date failed |
 | `from`, `to` | the window it used |
 | `matched` | how many transactions or records the filter picks inside the window; this is what `count` shows |
-| `value` | the sum as a decimal string; null when records count but none has a stored USD amount; absent for `count` |
+| `value` | the sum as a decimal string; null for `count`, and when records count but none has a stored USD amount |
 | `unconverted` | how many records the sum left out |
 | `baseline` | with `compare`: `from`, `to`, `matched` and `value` of the window a year earlier |
 | `change_percent` | the signed percent against the baseline; null when either side is null or the baseline is zero |
@@ -329,11 +329,11 @@ Turn the groundwork's SQL read into the one path that resolves a block's names, 
 
 Add the [measure fields](#measure-fields) to the big number and `measure` to the figures read, worked out in the read's snapshot from the `records` table and the filter's table. Draw the measure-fed states: a compact amount or a count, the tooltip that is also its accessible name, the change line, the unavailable baseline, `N unconverted`, `Nothing matched` and `no value`.
 
-- [ ] On one invented ledger with a refund, a clawback, a stored USD amount whose sign differs from the record's own, an unconverted record, and an expected and a cancelled transaction: net spend, net income and net flow over a filter that picks everything equal the flow report's totals for the same months.
-- [ ] Over transactions a dinner of 54 with 18 lent to a friend is 54 of net spend, and income in a picked transaction does not reduce it. Over records a shop split into 80 of groceries and 40 of household goods is 80, and a tag carried only by a balance record gives zero with one match.
-- [ ] `count` follows what the filter picks, `amount` adds stored signs and reports unconverted records, and `amount` over a filter on transactions is refused on save.
-- [ ] The comparison moves the window and not the filter, a zero baseline gives a null change, a missing window date gives a missing measure, and a filter with a failed name gives a failed one.
-- [ ] Commit as `feat(pages): measures over one filter`.
+- [x] On one invented ledger with a refund, a clawback, a stored USD amount whose sign differs from the record's own, an unconverted record, and an expected and a cancelled transaction: net spend, net income and net flow over a filter that picks everything equal the flow report's totals for the same months.
+- [x] Over transactions a dinner of 54 with 18 lent to a friend is 54 of net spend, and income in a picked transaction does not reduce it. Over records a shop split into 80 of groceries and 40 of household goods is 80, and a tag carried only by a balance record gives zero with one match.
+- [x] `count` follows what the filter picks, `amount` adds stored signs and reports unconverted records, and `amount` over a filter on transactions is refused on save.
+- [x] The comparison moves the window and not the filter, a zero baseline gives a null change, a missing window date gives a missing measure, and a filter with a failed name gives a failed one.
+- [x] Commit as `feat(pages): measures over one filter`.
 
 ### Task 7: Transaction lists read the page's names
 

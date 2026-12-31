@@ -8591,13 +8591,29 @@ components:
     StatWidgetConfig:
       type: object
       additionalProperties: false
-      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.'
-      required: [label, value]
+      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.'
+      required: [label]
       properties:
         label:
           $ref: "#/components/schemas/LiveText"
         value:
           $ref: "#/components/schemas/LiveText"
+        measure:
+          $ref: "#/components/schemas/PageMeasure"
+        filter:
+          type: string
+          description: The ID of the filter variable whose picks the measure adds up or counts.
+        from:
+          type: string
+          description: "The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`."
+        to:
+          type: string
+          description: The last initiated date of the window, written as `from` is.
+        compare:
+          type: string
+          enum: [previous_year]
+          x-enum-varnames: [StatComparePreviousYear]
+          description: Compares with the same window a year earlier and the same filter.
         captions:
           type: array
           minItems: 1
@@ -8609,6 +8625,11 @@ components:
           enum: [left, center]
           x-enum-varnames: [StatLeft, StatCenter]
           description: Left when omitted. Centered, the value always sits above its details.
+    PageMeasure:
+      type: string
+      enum: [net_spend, net_income, net_flow, count, amount]
+      x-enum-varnames: [PageMeasureNetSpend, PageMeasureNetIncome, PageMeasureNetFlow, PageMeasureCount, PageMeasureAmount]
+      description: "What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles."
     LiveText:
       type: string
       minLength: 1
@@ -8626,6 +8647,8 @@ components:
           description: One entry for each different `{{…}}` of the widget, in order of first appearance.
           items:
             $ref: "#/components/schemas/WidgetFigure"
+        measure:
+          $ref: "#/components/schemas/WidgetMeasure"
         failures:
           type: array
           description: One entry for each variable the widget needs that could not be worked out by itself.
@@ -8655,6 +8678,65 @@ components:
         variable:
           type: string
           description: The ID of the variable in `failures` that failed it. Only in state `failed`.
+    WidgetMeasure:
+      type: object
+      description: The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+      required: [measure, counts, state, value, change_percent]
+      properties:
+        measure:
+          $ref: "#/components/schemas/PageMeasure"
+        counts:
+          type: string
+          enum: [transactions, records]
+          x-enum-varnames: [MeasureCountsTransactions, MeasureCountsRecords]
+          description: What its filter picks.
+        state:
+          type: string
+          enum: [value, missing, failed]
+          x-enum-varnames: [MeasureHasValue, MeasureMissing, MeasureFailed]
+          description: "`missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out."
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        matched:
+          type: integer
+          format: int64
+          description: How many transactions or records the filter picks in the window. This is what `count` shows.
+        value:
+          type: string
+          nullable: true
+          description: The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+        unconverted:
+          type: integer
+          format: int64
+          description: How many records the sum leaves out for lack of a stored USD amount.
+        baseline:
+          $ref: "#/components/schemas/WidgetMeasureBaseline"
+        change_percent:
+          type: string
+          nullable: true
+          description: The signed change from the baseline in percent. Null without `compare`, when either side has no value and when the baseline is zero.
+    WidgetMeasureBaseline:
+      type: object
+      description: The same window a year earlier. Only with `compare`.
+      required: [from, to, matched, value]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        matched:
+          type: integer
+          format: int64
+        value:
+          type: string
+          nullable: true
+          description: As in the measure.
     WidgetFailure:
       type: object
       required: [variable, label, message]

@@ -135,7 +135,7 @@ func TestLiveTextIsRejectedByField(t *testing.T) {
 	}
 	for _, tc := range []struct{ config, want string }{
 		{`{"value":"{{n}}"}`, "widgets[0].config.label: is required"},
-		{`{"label":"N"}`, "widgets[0].config.value: is required"},
+		{`{"label":"N"}`, "widgets[0].config.value: give either value or measure"},
 		{`{"label":"{{gone}}","value":"{{n}}"}`, "widgets[0].config.label: names {{gone}}"},
 		{`{"label":"N","value":" "}`, "widgets[0].config.value: must be nonblank plain text"},
 		{`{"label":"N","value":"{{n}}","captions":["fine","{{gone}}"]}`, "widgets[0].config.captions[1]: names {{gone}}"},

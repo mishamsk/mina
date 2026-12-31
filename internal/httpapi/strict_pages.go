@@ -119,10 +119,30 @@ func (s *strictServer) GetWidgetFigures(ctx context.Context, r openapi.GetWidget
 		}
 		response.Figures[index] = written
 	}
+	if read.Measure != nil {
+		response.Measure = new(widgetMeasure(*read.Measure))
+	}
 	for index, failure := range read.Failures {
 		response.Failures[index] = openapi.WidgetFailure{Variable: failure.Variable, Label: failure.Label, Message: failure.Message}
 	}
 	return openapi.GetWidgetFigures200JSONResponse(response), nil
+}
+
+func widgetMeasure(measure pages.MeasureFigures) openapi.WidgetMeasure {
+	written := openapi.WidgetMeasure{
+		Measure: openapi.PageMeasure(measure.Measure), Counts: openapi.WidgetMeasureCounts(measure.Counts),
+		State: openapi.WidgetMeasureState(measure.State), ChangePercent: nullableDecimalString(measure.ChangePercent),
+	}
+	if window := measure.Window; window != nil {
+		written.From, written.To = new(openAPIDate(window.From)), new(openAPIDate(window.To))
+		written.Matched, written.Unconverted, written.Value = &window.Matched, &window.Unconverted, nullableDecimalString(window.Value)
+	}
+	if baseline := measure.Baseline; baseline != nil {
+		written.Baseline = &openapi.WidgetMeasureBaseline{
+			From: openAPIDate(baseline.From), To: openAPIDate(baseline.To), Matched: baseline.Matched, Value: nullableDecimalString(baseline.Value),
+		}
+	}
+	return written
 }
 
 func pageInputs(given *openapi.PageInput) []string {

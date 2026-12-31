@@ -28,6 +28,8 @@ A page declares named variables once, and its filter variables and SQL read them
 | in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
 | in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
+| in a widget setting that takes only a page object | the bare id | `"filter": "home"` |
+| in a widget setting that takes a date | `$(name)` or `$(query.figure)` | `"to": "$(dates.cutoff)"` |
 
 - A query's list reads like any other list, `$(name)` in a filter and `$name` in SQL.
 - A text means different things in the two: on `account`, `category`, `tag` or `recurring_definition` in a filter it is a path that also matches everything under it, on `member` an exact name, and in SQL only the text.
@@ -107,6 +109,21 @@ A big number's `label`, `value` and `captions`, and the `text` of a Markdown blo
 - A save refuses an unknown name, a list, a filter and a format the figure's type does not take. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
 - A value is only ever text: it is never read as Markdown, and a figure inside code or a link address stays as written.
 
+## Measures
+
+A big number may take its value from a measure over one filter instead of a text. [Accounting semantics](accounting-semantics.md#contributions) says what each one counts.
+
+| Field | Holds |
+| --- | --- |
+| `measure` | `net_spend`, `net_income`, `net_flow`, `count`, or `amount` with a filter over records |
+| `filter` | the id of a filter variable, over transactions or records |
+| `from`, `to` | the first and last initiated date: a date, or the name of a date value, a date figure or `today` |
+| `compare` | optional `previous_year` |
+
+- The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `baseline` and the `change_percent`.
+- `matched` counts what the filter picks whatever its role, so transfers alone sum to zero with matches. A null `value` means that records count and none has a stored USD amount.
+- Its `state` is `missing` when a date of the window is missing, and `failed` when the filter or a date failed.
+
 ## Chart Displays
 
 A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
@@ -122,7 +139,7 @@ A SQL widget's `display` is `table`, `trend` or one of these. `chart` beside it 
 
 ## Dependency Order
 
-- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries that need it share its table.
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
 
 | A variable is | When | Then |

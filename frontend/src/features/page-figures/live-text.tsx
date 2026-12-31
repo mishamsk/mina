@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { WidgetFigure } from "@/api";
+import type { WidgetFigure, WidgetMeasure } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { FigureMarker } from "./figure-marker";
@@ -9,10 +9,11 @@ import { formatFigure } from "./format";
 /** A figure quoted in live text, with what stands between its braces, which is how the server names it. */
 const quoted = /\{\{([\s\S]*?)\}\}/g;
 
-/** The figures of the widget around live text, by what stands between their braces. */
+/** What was read for the widget around live text: its figures by what stands between their braces, and its measure. */
 export const FiguresContext = createContext<{
   readonly figures: ReadonlyMap<string, WidgetFigure>;
   readonly loading: boolean;
+  readonly measure?: WidgetMeasure;
 }>({ figures: new Map(), loading: true });
 
 const LiveFigure = ({

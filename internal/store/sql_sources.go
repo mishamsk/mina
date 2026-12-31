@@ -82,6 +82,12 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL AND ` + condition, nil
 }
 
+// The records of net spend and of net income, by role.
+const (
+	spendRoles  = "role IN ('expense', 'refund')"
+	incomeRoles = "role IN ('income', 'clawback')"
+)
+
 // recordsTable is every active record of every active transaction with its names, role and contributions.
 func recordsTable(db *AppDB) string {
 	return `WITH classified AS (
@@ -107,8 +113,8 @@ func recordsTable(db *AppDB) string {
 SELECT
 	record_id, transaction_id, initiated_date AS date, role, account_id, account, category_id, category,
 	member_id, member, tag_ids, COALESCE(tag_names.tags, CAST([] AS VARCHAR[])) AS tags, memo, currency, amount, amount_usd,
-	CASE WHEN role IN ('expense', 'refund') THEN CAST(contribution AS DECIMAL(18,8)) END AS net_spend,
-	CASE WHEN role IN ('income', 'clawback') THEN CAST(-contribution AS DECIMAL(18,8)) END AS net_income
+	CASE WHEN ` + spendRoles + ` THEN CAST(contribution AS DECIMAL(18,8)) END AS net_spend,
+	CASE WHEN ` + incomeRoles + ` THEN CAST(-contribution AS DECIMAL(18,8)) END AS net_income
 FROM classified LEFT JOIN tag_names USING (record_id)`
 }
 

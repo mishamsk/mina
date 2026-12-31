@@ -12,7 +12,10 @@ import (
 	"github.com/oapi-codegen/nullable"
 )
 
-func TestPageSQLRecordsSumLikeFlowReports(t *testing.T) {
+// newContributionLedger has a refund and a clawback in June, two stored USD amounts whose sign is not their record's own
+// and an unconverted purchase in July, and in August a transfer beside a cancelled, a deleted and an expected purchase.
+func newContributionLedger(t *testing.T) (*apptest.Client, *semanticFixture) {
+	t.Helper()
 	client := newSharedClient(t, apptest.WithClock(apptest.NewFakeClock(time.Date(2026, time.August, 15, 12, 0, 0, 0, time.UTC))))
 	f := newSemanticFixture(t, client)
 	usd := func(entry httpclient.CreateJournalRecordRequest, amountUSD string) httpclient.CreateJournalRecordRequest {
@@ -56,7 +59,11 @@ func TestPageSQLRecordsSumLikeFlowReports(t *testing.T) {
 			t.Fatalf("%s transactions = %d, want %d", lifecycle, listed.JSON200.TotalCount, want)
 		}
 	}
+	return client, f
+}
 
+func TestPageSQLRecordsSumLikeFlowReports(t *testing.T) {
+	client, _ := newContributionLedger(t)
 	requireSQLRows(t, client, "SELECT strftime(date, '%Y-%m'), sum(net_spend), sum(net_income), count(*) FROM records WHERE role <> 'balance' GROUP BY 1 ORDER BY 1",
 		"2026-06 50.00000000 900.00000000 4 / 2026-07 10.00000000 200.00000000 3 / 2026-08 1.00000000 NULL 1")
 	requireSQLRows(t, client, "SELECT role, currency, amount, amount_usd, net_spend, net_income FROM records WHERE date BETWEEN DATE '2026-07-01' AND DATE '2026-07-31' AND role <> 'balance' ORDER BY date",

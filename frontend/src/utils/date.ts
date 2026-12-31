@@ -72,6 +72,10 @@ export const formatLocalCivilDate = (value: string): string => {
   return formatter.format(new Date(date));
 };
 
+/** `Jan 1 – Oct 31, 2026`, always with the year. */
+export const formatCivilDateRange = (from: string, to: string): string =>
+  fullDate.formatRange(new Date(from), new Date(to));
+
 /** `Sep 2026`. */
 export const formatCivilMonth = (value: string): string =>
   monthYear.format(new Date(value.slice(0, 10)));

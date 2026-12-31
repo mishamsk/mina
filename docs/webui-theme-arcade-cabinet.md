@@ -68,6 +68,7 @@ Extended theme namespace (theme-owned, used by domain components): `--color-mone
 - Status chips (posted, pending, reconciliation when relevant): mint bright for settled/positive states, yellow bright for in-flight states, ink text always.
 - Chart series fill with the accents' ink forms, the one place an ink form is a large fill: `--chart-1` to `--chart-5` in order, then `--muted-foreground` as a sixth, neutral slot.
 - `--chart-1-bright` to `--chart-5-bright` are the bright forms of the same accents (sky, mint, magenta, coral, yellow). A lighter series fills with the bright form of the series before it and takes no slot of its own.
+- A big number's change is an arrow and a sign in ink, never an accent: a rise in spending is neither good nor bad by itself.
 
 ## Typography
 
@@ -136,6 +137,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Markdown block: a white card with ink outline and pixel shadow holding 14px sans prose with oblique emphasis; headings sans SemiBold, sized by rank and never uppercased because the text is the household's own; inline code and code blocks in mono on `--band`; links underlined with the standard focus ring; table cells and quotes ruled with `--hairline`.
 - Divider: a 2px `--frame-muted` rule on the ground.
 - Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem; captions 12px sans muted with live figures in ink.
+- Big number change line: 13px mono with a 16px pixel arrow, the percent SemiBold in ink and `vs a year earlier` muted.
 - Big number layout: from 28rem of card width the details sit right of the value behind a 1px `--hairline`. Inside a group card it is a flat `--band` tile.
 - A centered big number centers its label, value and lines, with no divider, and sits in the middle of a taller tile.
 - Figure markers: flat square badges in 12px mono with a 1px outline, never chips. `unavailable` is yellow-bright with an ink outline; `no value` is `--band` with a `--muted-foreground` outline and muted text.

@@ -15,7 +15,6 @@ import type {
   AccountingHistoryRange,
   HouseholdFlowBreakdownSeries,
   HouseholdFlowDataset,
-  HouseholdFlowMetricValue,
   HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
@@ -37,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UnconvertedDisclosure } from "@/components/unconverted-disclosure";
 import { formatDecimalAmount } from "@/features/ledger";
 import { seriesFormat } from "@/features/page-figures";
 import {
@@ -84,20 +84,6 @@ export const metricLabel = (dataset: HouseholdFlowDataset): string =>
     net_flow: "Net flow",
   })[dataset.configuration.core_metric];
 
-const UnconvertedDisclosure = ({
-  label,
-  value,
-}: {
-  readonly label?: string;
-  readonly value: HouseholdFlowMetricValue;
-}) =>
-  value.unconverted_count > 0 ? (
-    <span className="text-muted-foreground text-xs">
-      {label ? `${label}: ` : ""}
-      {value.unconverted_count} unconverted
-    </span>
-  ) : null;
-
 const ComparisonMetric = ({
   label,
   comparison,
@@ -119,8 +105,14 @@ const ComparisonMetric = ({
       {monthLabel(comparison.baseline_month)}
     </p>
     <div className="flex flex-wrap gap-x-3">
-      <UnconvertedDisclosure label="Current" value={comparison.current} />
-      <UnconvertedDisclosure label="Baseline" value={comparison.baseline} />
+      <UnconvertedDisclosure
+        label="Current"
+        count={comparison.current.unconverted_count}
+      />
+      <UnconvertedDisclosure
+        label="Baseline"
+        count={comparison.baseline.unconverted_count}
+      />
     </div>
   </div>
 );
@@ -148,7 +140,9 @@ export const FlowReportTopLine = ({
         <p className="text-muted-foreground mt-1 text-xs">
           Through today · {monthLabel(dataset.top_line.current_month, true)}
         </p>
-        <UnconvertedDisclosure value={dataset.top_line.current_month_total} />
+        <UnconvertedDisclosure
+          count={dataset.top_line.current_month_total.unconverted_count}
+        />
       </div>
       <div className="min-w-0 px-4 py-3">
         <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
@@ -165,7 +159,9 @@ export const FlowReportTopLine = ({
           {monthLabel(dataset.top_line.trailing_three_month_end)}
         </p>
         <UnconvertedDisclosure
-          value={dataset.top_line.trailing_three_month_average}
+          count={
+            dataset.top_line.trailing_three_month_average.unconverted_count
+          }
         />
       </div>
       <ComparisonMetric

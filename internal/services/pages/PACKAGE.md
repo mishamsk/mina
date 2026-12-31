@@ -12,6 +12,7 @@
 - `dependencies` is the one order of variables: saves and previews run it over all of them, which checks every query variable and refuses a cycle, and a read runs it over what its block needs.
 - `resolve` is the one path that works a block's names out. It fills in what each query returned before the next one runs, so later queries and filters read it. A figure left nil is missing. A failed variable ends a SQL read with its field. A figures read is partial: it starts over in a new snapshot without that variable, because a failed statement spoils its transaction, and marks all that needs it with the ID of the one that failed. A filter that cannot be compiled fails itself, not the query that reads it.
 - Live text is parsed here and in the browser by the same braces. The service checks each figure's name and format on save and never formats a value.
+- A big number's measure runs after its names are worked out, in the same snapshot. The store adds up; this package moves the window for a comparison and works out the change.
 - One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - The browser alone renders a figure. The service checks a format's name on save and its type on a read, once the query's columns are known.
 - `arrange` is the one step between a query's rows and its display. It checks the shape and works out every total and share, so the browser computes none.

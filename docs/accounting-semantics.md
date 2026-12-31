@@ -167,7 +167,7 @@ Only `expense`, `refund`, `income`, and `clawback` roles are reportable as spend
 
 ### Contributions
 
-One rule says what a record contributes in USD. [Flow reports](household-flow-reporting.md) sum it, and the `records` table of [page SQL](report-pages.md#reserved-tables) holds it for each record:
+One rule says what a record contributes in USD. [Flow reports](household-flow-reporting.md) sum it, a big number's [measure](report-pages.md#measures) sums it, and the `records` table of [page SQL](report-pages.md#reserved-tables) holds it for each record:
 
 - The sign comes from the record's own amount and the size from its absolute stored USD amount. Mina accepts a stored USD amount whose sign differs from the record's own; that sign never counts here.
 - **Net spend** adds `expense` and `refund` records with that sign, so refunds reduce it.
@@ -175,6 +175,14 @@ One rule says what a record contributes in USD. [Flow reports](household-flow-re
 - **Net flow** is net income less net spend.
 - A record of any other role adds to none of them.
 - A record without a stored USD amount contributes nothing. A report counts it as unconverted when its role would have added to the report.
+
+A measure adds up one page filter's picks among active transactions whose initiated date is inside its window, both ends included:
+
+- Over a filter on transactions, every record of each picked transaction adds by its role. A dinner of 54 with 18 lent to a friend is 54 of net spend.
+- Over a filter on records, only the picked records add. A shop split into 80 of groceries and 40 of household goods is 80 under a groceries filter, and a tag carried only by a `balance` record gives zero.
+- **Count** is how many transactions or records the filter picks, whichever it is over.
+- **Amount** takes a filter on records and adds their stored USD amounts with their stored signs, whatever their roles.
+- A comparison moves both ends of the window back one calendar year, February 29 to February 28, and keeps the filter. The change is in percent of the earlier figure's size, and there is none when that figure is zero.
 
 ## Transaction Shapes
 

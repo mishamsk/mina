@@ -304,7 +304,7 @@ const WidgetRows = ({
       <div
         key={row.map((widget) => widget.id).join(" ")}
         className={cn(
-          "paper:flex-row paper:flex-nowrap paper:gap-3.5 flex flex-col gap-6 xl:flex-row xl:flex-wrap",
+          "paper:flex-row paper:flex-wrap paper:gap-3.5 flex flex-col gap-6 xl:flex-row xl:flex-wrap",
           paperRowClassName,
         )}
       >
@@ -314,8 +314,8 @@ const WidgetRows = ({
             className={cn(
               "flex min-w-0 flex-col",
               widget.width === "narrow"
-                ? "paper:flex-[2_1_0] xl:flex-[2_1_18rem]"
-                : "paper:flex-[3_1_0] xl:flex-[3_1_27rem]",
+                ? "paper:flex-[2_1_16rem] xl:flex-[2_1_18rem]"
+                : "paper:flex-[3_1_24rem] xl:flex-[3_1_27rem]",
               widgetPlacement[widget.kind],
             )}
           >

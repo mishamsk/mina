@@ -34,7 +34,7 @@ func (e variableFailure) Error() string { return e.err.Error() }
 // resolve works out every variable in needs in one snapshot, each after those it reads itself, and then runs the block
 // with what the names hold. A variable that cannot be worked out ends the read with its error or, when partial, is left
 // out with all that needs it. A failed statement spoils its snapshot, so a partial read then starts over without it.
-func (s *Service) resolve(ctx context.Context, now time.Time, variables []variable, names SQLNames, needs []need, partial bool, block func(SQLRun, resolved) error) error {
+func (s *Service) resolve(ctx context.Context, now time.Time, variables []variable, names SQLNames, needs []need, partial bool, block func(SQLSnapshot, resolved) error) error {
 	select {
 	case s.slot <- struct{}{}:
 		defer func() { <-s.slot }()
@@ -43,7 +43,7 @@ func (s *Service) resolve(ctx context.Context, now time.Time, variables []variab
 	}
 	failed := map[int]error{}
 	for {
-		err := s.repo.ReadSQL(ctx, func(run SQLRun) error {
+		err := s.repo.ReadSQL(ctx, func(snapshot SQLSnapshot) error {
 			read := resolved{names: maps.Clone(names), causes: map[string]string{}}
 			for _, needed := range needs {
 				declared := variables[needed.index]
@@ -56,13 +56,13 @@ func (s *Service) resolve(ctx context.Context, now time.Time, variables []variab
 					read.failures = append(read.failures, Failure{Variable: declared.id, Label: declared.label, Message: err.Error()})
 					continue
 				}
-				name, err := s.workOut(ctx, run, now, variables, needed, read.names)
+				name, err := s.workOut(ctx, snapshot, now, variables, needed, read.names)
 				if err != nil {
 					return err
 				}
 				read.names[declared.id] = name
 			}
-			return blame(block(run, read), variables)
+			return blame(block(snapshot, read), variables)
 		})
 		failure := variableFailure{}
 		if !errors.As(err, &failure) {
@@ -87,7 +87,7 @@ func (r resolved) cause(variables []variable, needed need) string {
 
 // workOut gives one variable what it holds, with everything it reads worked out before it: a filter takes the values
 // its names hold, a query runs, and a value or a list stays as it is.
-func (s *Service) workOut(ctx context.Context, run SQLRun, now time.Time, variables []variable, needed need, names SQLNames) (SQLName, error) {
+func (s *Service) workOut(ctx context.Context, snapshot SQLSnapshot, now time.Time, variables []variable, needed need, names SQLNames) (SQLName, error) {
 	declared := variables[needed.index]
 	field := variableField(needed.index, declared.textField())
 	name, err := names[declared.id], needed.refused
@@ -99,7 +99,7 @@ func (s *Service) workOut(ctx context.Context, run SQLRun, now time.Time, variab
 		}
 	case declared.kind == variableQuery:
 		var returned SQLResult
-		if returned, err = s.run(ctx, run, field, declared.text, names); err == nil {
+		if returned, err = s.run(ctx, snapshot, field, declared.text, names); err == nil {
 			name, err = declared.name.filled(returned)
 			err = sqlError(field, err)
 		}

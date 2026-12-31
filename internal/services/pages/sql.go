@@ -13,15 +13,20 @@ import (
 )
 
 // SQLRunner parses without binding on save and rechecks before read-only execution. Page SQL reads the names it is given
-// as bound parameters and tables. CheckSQL returns the names a query uses, tables included. ReadSQL lets read run any
-// number of queries in one snapshot.
+// as bound parameters and tables. CheckSQL returns the names a query uses, tables included. ReadSQL gives read one
+// snapshot of the ledger.
 type SQLRunner interface {
 	CheckSQL(context.Context, string, SQLNames) (map[string]bool, error)
-	ReadSQL(ctx context.Context, read func(SQLRun) error) error
+	ReadSQL(ctx context.Context, read func(SQLSnapshot) error) error
 }
 
-// SQLRun checks and runs one query.
-type SQLRun func(context.Context, string, SQLNames) (SQLResult, error)
+// SQLSnapshot answers any number of reads from one state of the ledger.
+type SQLSnapshot interface {
+	// Run checks and runs one query.
+	Run(context.Context, string, SQLNames) (SQLResult, error)
+	// Measure adds up or counts what a filter picks in a window.
+	Measure(context.Context, MeasureQuery) (MeasureTotals, error)
+}
 
 // QueryError contains only safe, author-facing feedback from the runner.
 type QueryError string
@@ -159,8 +164,8 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 		return SQLResult{}, err
 	}
 	var result SQLResult
-	err = s.resolve(ctx, now, variables, names, needs, false, func(run SQLRun, read resolved) error {
-		result, err = s.run(ctx, run, "query", c.Query, read.names)
+	err = s.resolve(ctx, now, variables, names, needs, false, func(snapshot SQLSnapshot, read resolved) error {
+		result, err = s.run(ctx, snapshot, "query", c.Query, read.names)
 		return err
 	})
 	if err != nil {
@@ -199,7 +204,7 @@ func requestError(ctx context.Context) error {
 }
 
 // run gives one query its own two seconds.
-func (s *Service) run(ctx context.Context, run SQLRun, field string, query string, names SQLNames) (SQLResult, error) {
+func (s *Service) run(ctx context.Context, snapshot SQLSnapshot, field string, query string, names SQLNames) (SQLResult, error) {
 	deadline := s.clock.Now().Add(2 * time.Second)
 	limited, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -208,7 +213,7 @@ func (s *Service) run(ctx context.Context, run SQLRun, field string, query strin
 			cancel()
 		}
 	}()
-	result, err := run(limited, query, names)
+	result, err := snapshot.Run(limited, query, names)
 	if ctx.Err() != nil {
 		return SQLResult{}, requestError(ctx)
 	}

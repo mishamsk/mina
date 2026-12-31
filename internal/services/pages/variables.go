@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -218,6 +219,19 @@ func (names SQLNames) lookup(name string, spell func(string) string) (SQLName, e
 }
 
 func spellReference(name string) string { return "$(" + name + ")" }
+
+// writtenName is how a page writes a name: a variable, one figure of a query or today.
+const writtenName = `[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?`
+
+var referencePattern = regexp.MustCompile(`^\$\((` + writtenName + `)\)$`)
+
+// referenceName is the name a setting that otherwise holds a literal writes as $(name) alone, empty for a literal.
+func referenceName(text string) string {
+	if match := referencePattern.FindStringSubmatch(text); match != nil {
+		return match[1]
+	}
+	return ""
+}
 
 // parseFilter parses a filter variable with what the names it reads hold now, so one parser applies the rules of the
 // filter language to literals, saved values, session inputs and query results alike.

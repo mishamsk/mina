@@ -1219,6 +1219,33 @@ func (e PageListVariableType) Valid() bool {
 	}
 }
 
+// Defines values for PageMeasure.
+const (
+	PageMeasureAmount    PageMeasure = "amount"
+	PageMeasureCount     PageMeasure = "count"
+	PageMeasureNetFlow   PageMeasure = "net_flow"
+	PageMeasureNetIncome PageMeasure = "net_income"
+	PageMeasureNetSpend  PageMeasure = "net_spend"
+)
+
+// Valid indicates whether the value is a known member of the PageMeasure enum.
+func (e PageMeasure) Valid() bool {
+	switch e {
+	case PageMeasureAmount:
+		return true
+	case PageMeasureCount:
+		return true
+	case PageMeasureNetFlow:
+		return true
+	case PageMeasureNetIncome:
+		return true
+	case PageMeasureNetSpend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageQueryVariableColumns.
 const (
 	PageFigureDate    PageQueryVariableColumns = "date"
@@ -1849,6 +1876,21 @@ func (e StatWidgetConfigAlign) Valid() bool {
 	}
 }
 
+// Defines values for StatWidgetConfigCompare.
+const (
+	StatComparePreviousYear StatWidgetConfigCompare = "previous_year"
+)
+
+// Valid indicates whether the value is a known member of the StatWidgetConfigCompare enum.
+func (e StatWidgetConfigCompare) Valid() bool {
+	switch e {
+	case StatComparePreviousYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TagListPageWidgetKind.
 const (
 	TagListPageWidgetKindTagList TagListPageWidgetKind = "tag_list"
@@ -2248,6 +2290,45 @@ func (e WidgetFigureType) Valid() bool {
 	case FigureInteger:
 		return true
 	case FigureText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMeasureCounts.
+const (
+	MeasureCountsRecords      WidgetMeasureCounts = "records"
+	MeasureCountsTransactions WidgetMeasureCounts = "transactions"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMeasureCounts enum.
+func (e WidgetMeasureCounts) Valid() bool {
+	switch e {
+	case MeasureCountsRecords:
+		return true
+	case MeasureCountsTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMeasureState.
+const (
+	MeasureFailed   WidgetMeasureState = "failed"
+	MeasureHasValue WidgetMeasureState = "value"
+	MeasureMissing  WidgetMeasureState = "missing"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMeasureState enum.
+func (e WidgetMeasureState) Valid() bool {
+	switch e {
+	case MeasureFailed:
+		return true
+	case MeasureHasValue:
+		return true
+	case MeasureMissing:
 		return true
 	default:
 		return false
@@ -4995,6 +5076,9 @@ type PageListVariable_Values_Item struct {
 	union json.RawMessage
 }
 
+// PageMeasure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+type PageMeasure string
+
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
 	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; `scope` when the page scope it inherits no longer resolves; or a page variable the widget reads, such as `variables[0].expression`.
@@ -5734,7 +5818,7 @@ type Source string
 
 // StatPageWidget A big number, one value under its label with up to three caption lines.
 type StatPageWidget struct {
-	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
 	Config StatWidgetConfig `json:"config"`
 
 	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
@@ -5757,21 +5841,39 @@ type StatPageWidget struct {
 // StatPageWidgetKind defines model for StatPageWidget.Kind.
 type StatPageWidgetKind string
 
-// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
 type StatWidgetConfig struct {
 	// Align Left when omitted. Centered, the value always sits above its details.
 	Align    *StatWidgetConfigAlign `json:"align,omitempty"`
 	Captions *[]LiveText            `json:"captions,omitempty"`
 
+	// Compare Compares with the same window a year earlier and the same filter.
+	Compare *StatWidgetConfigCompare `json:"compare,omitempty"`
+
+	// Filter The ID of the filter variable whose picks the measure adds up or counts.
+	Filter *string `json:"filter,omitempty"`
+
+	// From The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
+	From *string `json:"from,omitempty"`
+
 	// Label Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
 	Label LiveText `json:"label"`
 
+	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+	Measure *PageMeasure `json:"measure,omitempty"`
+
+	// To The last initiated date of the window, written as `from` is.
+	To *string `json:"to,omitempty"`
+
 	// Value Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
-	Value LiveText `json:"value"`
+	Value *LiveText `json:"value,omitempty"`
 }
 
 // StatWidgetConfigAlign Left when omitted. Centered, the value always sits above its details.
 type StatWidgetConfigAlign string
+
+// StatWidgetConfigCompare Compares with the same window a year earlier and the same filter.
+type StatWidgetConfigCompare string
 
 // Tag defines model for Tag.
 type Tag struct {
@@ -6401,11 +6503,59 @@ type WidgetFigures struct {
 	// Figures One entry for each different `{{…}}` of the widget, in order of first appearance.
 	Figures []WidgetFigure `json:"figures"`
 
+	// Measure The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+	Measure *WidgetMeasure `json:"measure,omitempty"`
+
 	// Today The server's date this read used as `today`.
 	Today ReadToday `json:"today"`
 
 	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
 	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
+}
+
+// WidgetMeasure The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+type WidgetMeasure struct {
+	// Baseline The same window a year earlier. Only with `compare`.
+	Baseline *WidgetMeasureBaseline `json:"baseline,omitempty"`
+
+	// ChangePercent The signed change from the baseline in percent. Null without `compare`, when either side has no value and when the baseline is zero.
+	ChangePercent *string `json:"change_percent"`
+
+	// Counts What its filter picks.
+	Counts WidgetMeasureCounts `json:"counts"`
+	From   *openapi_types.Date `json:"from,omitempty"`
+
+	// Matched How many transactions or records the filter picks in the window. This is what `count` shows.
+	Matched *int64 `json:"matched,omitempty"`
+
+	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+	Measure PageMeasure `json:"measure"`
+
+	// State `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+	State WidgetMeasureState  `json:"state"`
+	To    *openapi_types.Date `json:"to,omitempty"`
+
+	// Unconverted How many records the sum leaves out for lack of a stored USD amount.
+	Unconverted *int64 `json:"unconverted,omitempty"`
+
+	// Value The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+	Value *string `json:"value"`
+}
+
+// WidgetMeasureCounts What its filter picks.
+type WidgetMeasureCounts string
+
+// WidgetMeasureState `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+type WidgetMeasureState string
+
+// WidgetMeasureBaseline The same window a year earlier. Only with `compare`.
+type WidgetMeasureBaseline struct {
+	From    openapi_types.Date `json:"from"`
+	Matched int64              `json:"matched"`
+	To      openapi_types.Date `json:"to"`
+
+	// Value As in the measure.
+	Value *string `json:"value"`
 }
 
 // WritableAccountType User-writable account semantic type. System accounts are installed and managed only by Mina.

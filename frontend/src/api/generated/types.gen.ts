@@ -1992,17 +1992,39 @@ export type StatPageWidget = {
 };
 
 /**
- * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}`.
+ * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give either `value` or `measure` with its `filter`, `from` and `to`.
  */
 export type StatWidgetConfig = {
     label: LiveText;
-    value: LiveText;
+    value?: LiveText;
+    measure?: PageMeasure;
+    /**
+     * The ID of the filter variable whose picks the measure adds up or counts.
+     */
+    filter?: string;
+    /**
+     * The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
+     */
+    from?: string;
+    /**
+     * The last initiated date of the window, written as `from` is.
+     */
+    to?: string;
+    /**
+     * Compares with the same window a year earlier and the same filter.
+     */
+    compare?: 'previous_year';
     captions?: Array<LiveText>;
     /**
      * Left when omitted. Centered, the value always sits above its details.
      */
     align?: 'left' | 'center';
 };
+
+/**
+ * What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+ */
+export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'amount';
 
 /**
  * Nonblank plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date` and a number as a SQL table shows it.
@@ -2016,6 +2038,7 @@ export type WidgetFigures = {
      * One entry for each different `{{…}}` of the widget, in order of first appearance.
      */
     figures: Array<WidgetFigure>;
+    measure?: WidgetMeasure;
     /**
      * One entry for each variable the widget needs that could not be worked out by itself.
      */
@@ -2041,6 +2064,53 @@ export type WidgetFigure = {
      * The ID of the variable in `failures` that failed it. Only in state `failed`.
      */
     variable?: string;
+};
+
+/**
+ * The measure of a `stat` widget that has one. Everything after `state` is there only in state `value`.
+ */
+export type WidgetMeasure = {
+    measure: PageMeasure;
+    /**
+     * What its filter picks.
+     */
+    counts: 'transactions' | 'records';
+    /**
+     * `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+     */
+    state: 'value' | 'missing' | 'failed';
+    from?: string;
+    to?: string;
+    /**
+     * How many transactions or records the filter picks in the window. This is what `count` shows.
+     */
+    matched?: number;
+    /**
+     * The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+     */
+    value: string | null;
+    /**
+     * How many records the sum leaves out for lack of a stored USD amount.
+     */
+    unconverted?: number;
+    baseline?: WidgetMeasureBaseline;
+    /**
+     * The signed change from the baseline in percent. Null without `compare`, when either side has no value and when the baseline is zero.
+     */
+    change_percent: string | null;
+};
+
+/**
+ * The same window a year earlier. Only with `compare`.
+ */
+export type WidgetMeasureBaseline = {
+    from: string;
+    to: string;
+    matched: number;
+    /**
+     * As in the measure.
+     */
+    value: string | null;
 };
 
 export type WidgetFailure = {

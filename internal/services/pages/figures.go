@@ -35,15 +35,16 @@ const (
 )
 
 // Figures is one read of what a widget's text quotes: every figure in order of first appearance, and every variable the
-// widget needs that failed by itself.
+// widget needs that failed by itself. Measure is the big number's own when it has one.
 type Figures struct {
 	Day
 	Figures  []Figure
+	Measure  *MeasureFigures
 	Failures []Failure
 }
 
 // figure is a value, a figure of a query's row or today, written with an optional format after a bar.
-var figurePattern = regexp.MustCompile(`^\s*([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\s*(?:\|\s*(\S+)\s*)?$`)
+var figurePattern = regexp.MustCompile(`^\s*(` + writtenName + `)\s*(?:\|\s*(\S+)\s*)?$`)
 
 // figures reads the {{name}} and {{name | format}} of one live text. It has no escape for {{.
 func (names SQLNames) figures(field string, text string) ([]Figure, error) {
@@ -78,16 +79,23 @@ func (names SQLNames) figures(field string, text string) ([]Figure, error) {
 
 func spellFigure(name string) string { return "{{" + name + "}}" }
 
-// textConfig is a widget whose live texts quote figures, each kept once by what stands between its braces.
+// textConfig is a widget whose live texts quote figures, each kept once by what stands between its braces. A big
+// number may take its value from a measure instead of a text.
 type textConfig struct {
 	emptyConfig
 	figures []Figure
+	measure *measure
 }
 
 func (c textConfig) variables() map[string]bool {
 	read := map[string]bool{}
 	for _, figure := range c.figures {
 		read[variableID(figure.name)] = true
+	}
+	if c.measure != nil {
+		for _, name := range c.measure.names() {
+			read[variableID(name)] = true
+		}
 	}
 	return read
 }
@@ -104,13 +112,28 @@ func (c *textConfig) quote(names SQLNames, field string, text string) error {
 
 const maxCaptions = 3
 
-// decodeStatConfig reads a big number, whose label, value and captions are live text.
+// decodeStatConfig reads a big number, whose label, value and captions are live text. A measure may give the value
+// instead.
 func decodeStatConfig(config object, at surroundings) (widgetConfig, error) {
-	if err := config.only("label", "value", "captions", "align"); err != nil {
+	_, measured := config.values["measure"]
+	if _, written := config.values["value"]; written == measured {
+		return nil, invalid(config.field("value"), "give either value or measure")
+	}
+	decoded, texts, fields := textConfig{}, []string{"label", "value"}, []string{"value"}
+	if measured {
+		texts, fields = texts[:1], measureFields
+	}
+	if err := config.only(slices.Concat([]string{"label", "captions", "align"}, fields)...); err != nil {
 		return nil, err
 	}
-	decoded := textConfig{}
-	for _, key := range []string{"label", "value"} {
+	if measured {
+		measure, err := decodeMeasure(config, at.names)
+		if err != nil {
+			return nil, err
+		}
+		decoded.measure = &measure
+	}
+	for _, key := range texts {
 		text, err := config.plainText(key)
 		if err != nil {
 			return nil, err
@@ -173,8 +196,15 @@ func (s *Service) readFigures(ctx context.Context, now time.Time, c textConfig, 
 		return Figures{}, err
 	}
 	result := Figures{Day: dayOf(now), Figures: slices.Clone(c.figures)}
-	err = s.resolve(ctx, now, variables, names, needs, true, func(_ SQLRun, read resolved) error {
+	err = s.resolve(ctx, now, variables, names, needs, true, func(snapshot SQLSnapshot, read resolved) error {
 		result.Failures = read.failures
+		if c.measure != nil {
+			measured, err := c.measure.work(ctx, snapshot, read)
+			if err != nil {
+				return err
+			}
+			result.Measure = &measured
+		}
 		for index := range result.Figures {
 			if err := result.Figures[index].fill(read); err != nil {
 				return err

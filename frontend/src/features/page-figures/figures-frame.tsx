@@ -72,7 +72,11 @@ export const FiguresFrame = ({
     reload();
   };
   const read = useMemo(
-    () => ({ figures, loading: loading || snapshot === undefined }),
+    () => ({
+      figures,
+      loading: loading || snapshot === undefined,
+      measure: snapshot?.measure,
+    }),
     [figures, loading, snapshot],
   );
   return (
