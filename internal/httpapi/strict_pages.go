@@ -169,6 +169,10 @@ func chartSettings(chart *openapi.SQLWidgetChart) *pages.ChartSettings {
 	settings := &pages.ChartSettings{
 		Stack:  chart.Stack != nil && *chart.Stack,
 		Shares: chart.Shares != nil && *chart.Shares,
+		ScatterColumns: pages.ScatterColumns{
+			X: optionalStringParam(chart.X), Y: optionalStringParam(chart.Y), Size: optionalStringParam(chart.Size),
+			Series: optionalStringParam(chart.Series), Name: optionalStringParam(chart.Name),
+		},
 	}
 	if chart.Orientation != nil {
 		settings.Orientation = string(*chart.Orientation)

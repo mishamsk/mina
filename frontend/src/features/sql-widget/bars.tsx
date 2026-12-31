@@ -37,6 +37,7 @@ import {
   barWidth,
   chartTextWidth,
   clipChartText,
+  fittingTicks,
   labelMode,
   longestTextWidth,
   niceTicks,
@@ -233,6 +234,7 @@ const valueLabel = "fill-foreground font-semibold";
 const valueLabelOnInk = "fill-white font-semibold";
 const tickLabel = "fill-muted-foreground";
 const shareTicks = [0, 25, 50, 75, 100];
+const longestShareTick = chartTextWidth("100%") + 10;
 
 /** The bars of an upright chart and how their value labels stand, which its width decides. */
 const uprightBars = (model: BarModel, width: number) => {
@@ -356,14 +358,11 @@ const sidewaysLayout = (model: BarModel, width: number): BarLayout => {
   );
   const right = shares ? 20 : longestTextWidth(labels) + 14;
   const plot = width - nameRoom - right;
-  let ticks = shares ? shareTicks : niceTicks(model.low, model.high);
-  for (let steps = 3; steps > 0; steps -= 1) {
-    const longest = longestTextWidth(ticks.map(model.formatTick));
-    if (longest + 10 <= plot / (ticks.length - 1)) break;
-    ticks = shares
-      ? shareTicks.filter((tick) => tick % 50 === 0)
-      : niceTicks(model.low, model.high, steps);
-  }
+  const ticks = shares
+    ? shareTicks.filter(
+        (tick) => plot >= 4 * longestShareTick || tick % 50 === 0,
+      )
+    : fittingTicks(model.low, model.high, plot, model.formatTick);
   const [first = 0, last = 1] = [ticks[0], ticks.at(-1)];
   return {
     bar: sidewaysBar(model),

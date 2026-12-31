@@ -13,22 +13,51 @@ export const clipChartText = (text: string, width: number): string => {
   return text.length > characters ? `${text.slice(0, characters - 1)}…` : text;
 };
 
-/** Round axis values from at or under `low` to at or over `high`, in at most `steps` steps. Zero is always one. */
-export const niceTicks = (low: number, high: number, steps = 4): number[] => {
-  const bottom = Math.min(0, low);
-  const top = Math.max(0, high);
-  if (top === bottom) return [0, 1];
-  const raw = (top - bottom) / steps;
+interface TickOptions {
+  readonly steps?: number;
+  /** Whether the axis stands on whole numbers alone. */
+  readonly whole?: boolean;
+  /** Whether the axis reaches zero. Marks that show a value by their place alone may do without. */
+  readonly zero?: boolean;
+}
+
+/** Round axis values from at or under `low` to at or over `high`, in about `steps` steps. */
+export const niceTicks = (
+  low: number,
+  high: number,
+  { steps = 4, whole = false, zero = true }: TickOptions = {},
+): number[] => {
+  const bottom = zero ? Math.min(0, low) : low;
+  const top = zero ? Math.max(0, high) : high;
+  if (top === bottom) return [bottom, bottom + 1];
+  const raw = Math.max((top - bottom) / steps, whole ? 1 : 0);
   const magnitude = 10 ** Math.floor(Math.log10(raw));
   const step =
     ([1, 2, 2.5, 5, 10].find(
-      (multiple) => multiple * magnitude >= raw * (1 - 1e-9),
+      (multiple) =>
+        multiple * magnitude >= raw * (1 - 1e-9) &&
+        !(whole && multiple * magnitude === 2.5),
     ) ?? 10) * magnitude;
   const first = Math.floor(bottom / step + 1e-9);
   const last = Math.ceil(top / step - 1e-9);
   return Array.from({ length: last - first + 1 }, (_, index) =>
     Number(((first + index) * step).toPrecision(10)),
   );
+};
+
+/** Round axis values in as many steps as leave each label its room along `width`. */
+export const fittingTicks = (
+  low: number,
+  high: number,
+  width: number,
+  format: (value: number) => string,
+  { steps = 4, ...options }: TickOptions = {},
+): number[] => {
+  for (let count = steps; ; count -= 1) {
+    const ticks = niceTicks(low, high, { ...options, steps: count });
+    const longest = longestTextWidth(ticks.map(format));
+    if (count === 1 || longest + 10 <= width / (ticks.length - 1)) return ticks;
+  }
 };
 
 export type LabelMode = "level" | "upright" | "none";

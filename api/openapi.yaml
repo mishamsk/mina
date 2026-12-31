@@ -8846,7 +8846,7 @@ components:
     SQLWidgetChart:
       type: object
       additionalProperties: false
-      description: 'How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}` or `{"lines":["Forecast"]}`.'
+      description: 'How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","stack":true,"shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.'
       properties:
         orientation:
           type: string
@@ -8867,6 +8867,21 @@ components:
           type: array
           description: One or two series drawn as lines, such as a forecast or a target.
           items: {type: string}
+        x:
+          type: string
+          description: The numeric column that places a mark along the horizontal axis, whose title is the column's name.
+        y:
+          type: string
+          description: The numeric column that places a mark along the vertical axis, whose title is the column's name.
+        size:
+          type: string
+          description: The numeric column that scales a mark's area.
+        series:
+          type: string
+          description: The column that gives a mark its color and shape and names them in the legend.
+        name:
+          type: string
+          description: The column that names a mark in its tooltip.
     SQLWidgetFormats:
       type: object
       description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column and a format that does not take the column''s type. Example: `{"Recorded":"usd","Bought":"month"}`.'
@@ -8888,9 +8903,9 @@ components:
         Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.
-      enum: [table, trend, bar, combo]
-      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo]
+      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.
+      enum: [table, trend, bar, combo, scatter]
+      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo, SQLDisplayScatter]
     SQLWidgetPreview:
       type: object
       additionalProperties: false

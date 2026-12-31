@@ -224,6 +224,33 @@ func TestSQLCombo(t *testing.T) {
 	}
 }
 
+func TestSQLScatter(t *testing.T) {
+	c := apptest.New(t)
+	const trips = "SELECT 'Lisbon' AS trip, 9 AS nights, 6210.40 AS cost, 4 AS travellers, 'City' AS kind UNION ALL SELECT NULL, NULL, 12, NULL, NULL"
+	for _, tc := range []struct {
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("travellers"), Series: new("kind"), Name: new("trip")}, ""},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost")}, ""},
+		{httpclient.SQLWidgetChart{X: new("nights")}, "chart: scatter needs the columns for x and y"},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Light: &[]string{"cost"}}, "chart.light: is not supported by the display scatter"},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("price")}, `display: y names no column "price"`},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Name: new("place")}, `display: name names no column "place"`},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("kind")}, `display: size must be integer or decimal, and "kind" is text`},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: trips, Display: httpclient.SQLDisplayScatter, Chart: &tc.chart})
+		status := 200
+		if tc.want != "" {
+			status = 400
+		}
+		requireClientResponse(t, tc.want, err, r.StatusCode(), status, r.Body)
+		if tc.want != "" && !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+}
+
 func TestSQLAuthentication(t *testing.T) {
 	fixture := apptest.NewAuthenticationFixture(t)
 	c := newSharedClient(t, apptest.WithAuthenticationFile(fixture.Path))

@@ -3471,15 +3471,15 @@ func Operations() []Operation {
 						{
 							Name:        "chart",
 							Type:        "object",
-							Description: "How a `bar` or `combo` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`, and `combo` takes `lines`, which it needs, and `light`. Series are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}` or `{\"lines\":[\"Forecast\"]}`.",
+							Description: "How a `bar`, `combo` or `scatter` display draws; no other display takes it. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines`, which it needs, and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{\"orientation\":\"sideways\",\"stack\":true,\"shares\":true}`, `{\"lines\":[\"Forecast\"]}` or `{\"x\":\"Nights\",\"y\":\"Cost\",\"size\":\"Travellers\",\"series\":\"kind\",\"name\":\"trip\"}`.",
 							Required:    false,
 						},
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale.",
+							Description: "Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps. Bar needs a text or integer axis, drawn in row order, followed by numeric series. Combo takes what bar takes and draws the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either.",
 							Required:    true,
-							Enum:        []string{"table", "trend", "bar", "combo"},
+							Enum:        []string{"table", "trend", "bar", "combo", "scatter"},
 						},
 						{
 							Name:        "formats",

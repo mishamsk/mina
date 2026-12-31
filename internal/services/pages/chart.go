@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -9,13 +10,21 @@ import (
 )
 
 const (
-	displayTable = "table"
-	displayTrend = "trend"
-	displayBar   = "bar"
-	displayCombo = "combo"
+	displayTable   = "table"
+	displayTrend   = "trend"
+	displayBar     = "bar"
+	displayCombo   = "combo"
+	displayScatter = "scatter"
 )
 
-var displays = []string{displayTable, displayTrend, displayBar, displayCombo}
+var displays = []string{displayTable, displayTrend, displayBar, displayCombo, displayScatter}
+
+// displaySettings names the settings each display takes. A display without any takes no chart.
+var displaySettings = map[string][]string{
+	displayBar:     {"orientation", "stack", "shares", "light"},
+	displayCombo:   {"lines", "light"},
+	displayScatter: {"x", "y", "size", "series", "name"},
+}
 
 const (
 	orientationUpright  = "upright"
@@ -33,6 +42,14 @@ type ChartSettings struct {
 	Light []string
 	// Lines names the series of a combined display drawn as lines over its bars.
 	Lines []string
+	// ScatterColumns are the columns a scatter reads.
+	ScatterColumns
+}
+
+// ScatterColumns says which column of a scatter's row is what. X and Y place its mark and Size scales it; Series gives
+// it a color and shape, and Name heads its tooltip. All but X and Y may be empty.
+type ScatterColumns struct {
+	X, Y, Size, Series, Name string
 }
 
 const maxLines = 2
@@ -51,16 +68,24 @@ func decodeChart(config object) (*ChartSettings, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	if err := chart.only("orientation", "stack", "shares", "light", "lines"); err != nil {
+	if err := chart.only(slices.Concat(slices.Collect(maps.Values(displaySettings))...)...); err != nil {
 		return nil, err
 	}
 	decoded := &ChartSettings{}
-	orientation, err := chart.text("orientation", false)
-	if err != nil {
-		return nil, err
-	}
-	if orientation != nil {
-		decoded.Orientation = *orientation
+	for _, setting := range []struct {
+		key   string
+		value *string
+	}{
+		{"orientation", &decoded.Orientation},
+		{"x", &decoded.X}, {"y", &decoded.Y}, {"size", &decoded.Size}, {"series", &decoded.Series}, {"name", &decoded.Name},
+	} {
+		written, err := chart.text(setting.key, false)
+		if err != nil {
+			return nil, err
+		}
+		if written != nil {
+			*setting.value = *written
+		}
 	}
 	for _, flag := range []struct {
 		key   string
@@ -83,32 +108,30 @@ func decodeChart(config object) (*ChartSettings, error) {
 
 // validate checks the settings of one display. Whether the names it holds are columns is known only once the query ran.
 func (c *ChartSettings) validate(chart object, display string) error {
-	var lines []string
-	if c != nil {
-		lines = c.Lines
-	}
-	if display == displayCombo && (len(lines) == 0 || len(lines) > maxLines) {
-		return invalid(chart.field("lines"), fmt.Sprintf("combo needs one to %d series to draw as lines", maxLines))
+	taken := displaySettings[display]
+	if c != nil && taken == nil {
+		return invalid(chart.path, "is not supported by the display "+display)
 	}
 	if c == nil {
-		return nil
-	}
-	if display != displayBar && display != displayCombo {
-		return invalid(chart.path, "is not supported by the display "+display)
+		c = &ChartSettings{}
 	}
 	for _, setting := range []struct {
 		field   string
 		written bool
-		display string
 	}{
-		{"orientation", c.Orientation != "", displayBar},
-		{"stack", c.Stack, displayBar},
-		{"shares", c.Shares, displayBar},
-		{"lines", c.Lines != nil, displayCombo},
+		{"orientation", c.Orientation != ""}, {"stack", c.Stack}, {"shares", c.Shares},
+		{"light", c.Light != nil}, {"lines", c.Lines != nil},
+		{"x", c.X != ""}, {"y", c.Y != ""}, {"size", c.Size != ""}, {"series", c.Series != ""}, {"name", c.Name != ""},
 	} {
-		if setting.written && setting.display != display {
+		if setting.written && !slices.Contains(taken, setting.field) {
 			return invalid(chart.field(setting.field), "is not supported by the display "+display)
 		}
+	}
+	if display == displayCombo && (len(c.Lines) == 0 || len(c.Lines) > maxLines) {
+		return invalid(chart.field("lines"), fmt.Sprintf("combo needs one to %d series to draw as lines", maxLines))
+	}
+	if display == displayScatter && (c.X == "" || c.Y == "") {
+		return invalid(chart.path, "scatter needs the columns for x and y")
 	}
 	if c.Orientation != "" && c.Orientation != orientationUpright && c.Orientation != orientationSideways {
 		return invalid(chart.field("orientation"), "must be upright or sideways")
@@ -149,8 +172,32 @@ func (r *SQLResult) arrange(config SQLConfig) error {
 			return err
 		}
 		r.Chart, err = r.stackFigures(settings)
+	case displayScatter:
+		return r.checkScatter(settings.ScatterColumns)
 	}
 	return err
+}
+
+func (r *SQLResult) checkScatter(named ScatterColumns) error {
+	for _, setting := range []struct {
+		field, name string
+		numeric     bool
+	}{
+		{"x", named.X, true}, {"y", named.Y, true}, {"size", named.Size, true},
+		{"series", named.Series, false}, {"name", named.Name, false},
+	} {
+		if setting.name == "" {
+			continue
+		}
+		index := slices.IndexFunc(r.Columns, func(column SQLColumn) bool { return column.Name == setting.name })
+		if index < 0 {
+			return displayError("%s names no column %q", setting.field, setting.name)
+		}
+		if setting.numeric && !isNumeric(r.Columns[index]) {
+			return displayError("%s must be integer or decimal, and %q is %s", setting.field, setting.name, r.Columns[index].Type)
+		}
+	}
+	return nil
 }
 
 // checkBars checks the axis, the series, the lines and the lighter bars of a display with bars. The database keeps

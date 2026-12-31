@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DefaultZIndexes, ZIndexLayer } from "recharts";
+import { DefaultZIndexes, Symbols, ZIndexLayer } from "recharts";
 
 /** One series color: the ink form it fills with and the bright form of a lighter series beside it. */
 export interface SeriesSlot {
@@ -130,6 +130,31 @@ export const OverlayLineSwatch = ({ index }: { readonly index: number }) => {
   );
 };
 
+const markShapes = ["square", "diamond", "triangle"] as const;
+
+/** How the marks of a scatter's series are drawn, by its position, for a Recharts symbol. */
+export const markStyle = (index: number) => {
+  const { ink } = seriesSlot(index);
+  return {
+    fill: ink,
+    fillOpacity: 0.65,
+    stroke: ink,
+    strokeWidth: 1.5,
+    type: markShapes[index % markShapes.length] ?? "square",
+  } as const;
+};
+
+export const MarkSwatch = ({ index }: { readonly index: number }) => (
+  <svg
+    aria-hidden="true"
+    width="14"
+    height="14"
+    className="shrink-0 overflow-visible"
+  >
+    <Symbols {...markStyle(index)} cx={7} cy={7} size={81} />
+  </svg>
+);
+
 /** The names of a chart's series above its plot. */
 export const ChartLegend = ({
   entries,
@@ -161,13 +186,13 @@ export const ChartTip = ({
   title,
 }: {
   readonly rows: readonly ChartTipRow[];
-  readonly title: string;
+  readonly title?: string;
 }) => (
   <div
     role="status"
     className="max-w-[75cqw] bg-[var(--border-ink)] p-2 text-xs/normal wrap-anywhere whitespace-normal text-[var(--frame-foreground)]"
   >
-    <div className="font-semibold">{title}</div>
+    {title && <div className="font-semibold">{title}</div>}
     {rows.map(({ name, value }, index) => (
       <div key={index} className="flex justify-between gap-4">
         <span>{name}</span>

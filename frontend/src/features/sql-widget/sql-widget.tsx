@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { WidgetProps } from "@/models/page-definition";
 
 import { Bars } from "./bars";
+import { Scatter } from "./scatter";
 import { ReportTable } from "./table";
 import { Trend } from "./trend";
 
@@ -66,6 +67,8 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
                 <p>No rows returned.</p>
               ) : result.display === "trend" ? (
                 <Trend result={result} formats={config.formats} />
+              ) : result.display === "scatter" ? (
+                <Scatter config={config} result={result} />
               ) : (
                 <Bars result={result} config={config} />
               )}

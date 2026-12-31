@@ -408,8 +408,8 @@ Needs Task 2. Add `combo` with `lines`: bars with one or two lines on one scale,
 
 Needs Task 1. Add `scatter` with its named columns: one mark for each row over two titled numeric axes, a size column scaling marks, a series column giving color and shape, and the row's name and values in the tooltip. It prints its marks against the grid.
 
-- [ ] App-tests cover a named column that is missing or of the wrong type.
-- [ ] Commit as `feat(pages): scatter display for SQL widgets`.
+- [x] App-tests cover a named column that is missing or of the wrong type.
+- [x] Commit as `feat(pages): scatter display for SQL widgets`.
 
 ### Task 14: Donut display
 
